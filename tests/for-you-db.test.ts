@@ -192,6 +192,29 @@ run('continuations and the Library Next segment use only the episode’s own ser
  expect((await continuationIds(owner,[pilot],false)).nextIds).toEqual([]);
 });
 
+run('a show rewatch affects its own episode continuations without resetting another show',async()=>{
+ const db=getDb(),owner=crypto.randomUUID();
+ const [firstShow,secondShow,firstPilot,firstNext,secondPilot,secondNext]=Array.from({length:6},()=>crypto.randomUUID());
+ await db.insert(s.users).values({id:owner,username:`rewatch-isolation-${owner}`});
+ await db.insert(s.media).values([
+  {id:firstShow,kind:'show',title:'Rewatched show'}, {id:secondShow,kind:'show',title:'Other show'},
+  ...[firstPilot,firstNext,secondPilot,secondNext].map(id=>({id,kind:'episode' as const,title:'Episode',releaseDate:'2019-01-01'})),
+ ]);
+ await db.insert(s.shows).values([{mediaId:firstShow},{mediaId:secondShow}]);
+ await db.insert(s.episodes).values([
+  {mediaId:firstPilot,showId:firstShow,seasonNumber:1,episodeNumber:1},
+  {mediaId:firstNext,showId:firstShow,seasonNumber:1,episodeNumber:2},
+  {mediaId:secondPilot,showId:secondShow,seasonNumber:1,episodeNumber:1},
+  {mediaId:secondNext,showId:secondShow,seasonNumber:1,episodeNumber:2},
+ ]);
+ await db.insert(s.trackingState).values([firstPilot,secondPilot].map(mediaId=>({
+  userId:owner,mediaId,watched:true,lastWatchedAt:new Date('2020-01-01T00:00:00Z'),
+ })));
+ await setRewatch(owner,{mediaId:firstShow,startedAt:'2021-01-01T00:00:00Z'});
+ const plan=await continuationIds(owner,[secondPilot],false);
+ expect(new Set(plan.nextIds)).toEqual(new Set([firstPilot,secondNext]));
+});
+
 run('pausing a movie or whole show hides each progress entry and preserves the position, queue and rewatch history',async()=>{
  const db=getDb(),owner=crypto.randomUUID(),movie=crypto.randomUUID(),queued=crypto.randomUUID();
  await db.insert(s.users).values({id:owner,username:`paused-${owner}`});
