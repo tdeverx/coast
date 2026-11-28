@@ -125,6 +125,8 @@
     open = true;
     await tick();
     if (!open) return;
+    // WebKit can leave focus on the scroll region after a pointer click.
+    trigger.focus({ preventScroll: true });
     if (topLayer) fit();
     const extraHeight = Math.max(0, Math.min(320, innerHeight * 0.55) - space.height);
     if (pinned && choices) {
