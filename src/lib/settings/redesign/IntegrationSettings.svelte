@@ -1,6 +1,8 @@
 <script lang="ts">
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import Field from '#lib/ui/components/Field.svelte';
   import { displayLabel } from '#lib/ui/labels.js';
@@ -209,11 +211,18 @@
     · <a class="text-accent" href="/settings/jobs">Manage schedules</a>
   </p>
 
-  {#each providers as instance (instance.id)}<div class="panel stack">
-      <Heading title={instance.name}>
-        {#snippet segments()}<span class="badge">{instance.enabled ? 'Enabled' : 'Disabled'}</span
-          >{/snippet}
-        {#snippet actions()}<Button menu
+  {#each providers as instance, index (instance.id)}
+    {#if index > 0}<GlassSeparator />{/if}
+    <section class="stack" aria-label={instance.name}>
+      <AuthSurface>
+        <div class="menu-row integration-summary">
+          <Icon name={providerChoices.find(choice => choice.id === instance.provider)?.icon ?? 'server'} size={16} />
+          <span class="menu-row-copy">
+            <span>{instance.name}</span>
+            <small>{displayLabel(instance.provider)} · {instance.baseUrl}</small>
+          </span>
+          <span class="menu-row-note">{instance.enabled ? 'Enabled' : 'Disabled'}</span>
+          <Button menu
             label={`${instance.name} integration actions`}
             disabled={busy}
           >
@@ -230,9 +239,9 @@
             <div class="menu-divider" role="separator"></div>
             <Button item danger keepOpen={false} onclick={() => void remove(instance)}
               >Delete integration</Button>
-          </Button>{/snippet}
-      </Heading>
-      <p class="small">{displayLabel(instance.provider)} · {instance.baseUrl}</p>
+          </Button>
+        </div>
+      </AuthSurface>
       <p class="small">
         {instance.provider === 'comic-vine'
           ? instance.enabled ? 'Used on demand for comic search and metadata.' : 'Comic discovery is disabled. Saved metadata and reading progress are retained.'
@@ -248,7 +257,8 @@
         <section class="stack" aria-label="Subtitle downloads">{@render subtitleDownloads()}</section>
       {/if}
       <ProviderAutomation {instance} />
-    </div>{/each}
+    </section>
+  {/each}
 </div>
 {#if !inline}
 <Dialog open={!!reviewInstance} onclose={()=>{if(!busy){reviewInstance=null;removingSubtitle=null;subtitleReview.cancel();}}} title="Subtitle downloads">
@@ -414,6 +424,8 @@
 {/snippet}
 
 <style>
+  .integration-summary .menu-row-copy { flex: 1; overflow-wrap: anywhere; }
+  .integration-summary .menu-row-note { flex: none; }
   .credential-state {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

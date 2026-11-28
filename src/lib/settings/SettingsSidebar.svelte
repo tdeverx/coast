@@ -116,6 +116,9 @@
   }
   @media (max-width: 767px) {
     .sidebar-effect { --settings-blur-width: 100%; }
+    /* The drawer fills the viewport here, including the normally clear side of the fade. */
+    .sidebar-effect :global(.blur-band:first-child),
+    .sidebar-effect :global(.tint) { mask-image: none; }
     .sidebar-content { padding-block-end: calc(54px + var(--auth-gap) + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

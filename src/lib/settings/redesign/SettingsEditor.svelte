@@ -19,9 +19,7 @@
   import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
   import { detailPanelHref } from '#lib/media/detail-target.js';
   import type { PageData } from '../../../routes/settings/[[section]]/$types';
-  import Toggle from '#lib/ui/components/Toggle.svelte';
-  import { liquidGlass } from '#lib/ui/materials/glass.js';
-  import SettingsRow from '#lib/ui/components/SettingsRow.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import { featureDefinitions, type Feature, type FeatureChoices } from '#lib/features.js';
   import {apiScopes,apiScopeLabels,type ApiScope} from '#lib/public-api.js';
   import { collectionCategories, collectionRules } from '#lib/collection/preferences.js';
@@ -38,11 +36,6 @@
     selectSettings,
   } from '#lib/settings/sections.js';
   import Heading from '#lib/ui/components/Heading.svelte';
-  import JobsSettings from '#lib/ui/components/JobsSettings.svelte';
-  import BackupSettings from '#lib/backups/BackupSettings.svelte';
-  import BenchmarkSettings from '#lib/benchmarks/BenchmarkSettings.svelte';
-  import AdminDemand from '#lib/settings/AdminDemand.svelte';
-  import IntegrationSettings from './IntegrationSettings.svelte';
   import ConflictList from '#lib/ui/components/ConflictList.svelte';
   import { page } from '$app/state';
   import { onDestroy, tick, untrack } from 'svelte';
@@ -57,6 +50,11 @@
   import ConnectionCard from './ConnectionCard.svelte';
   import QueueList from '#lib/ui/components/QueueList.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
+  const loadJobs = () => import('#lib/ui/components/JobsSettings.svelte');
+  const loadBackups = () => import('#lib/backups/BackupSettings.svelte');
+  const loadBenchmarks = () => import('#lib/benchmarks/BenchmarkSettings.svelte');
+  const loadDemand = () => import('#lib/settings/AdminDemand.svelte');
+  const loadIntegrations = () => import('./IntegrationSettings.svelte');
   let { data, target, open = true, onclose, onclosed }: {
     data: Pick<PageData, 'user' | 'capabilities' | 'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics'>
       & Awaited<ReturnType<typeof import('../data.server.js').loadSettingsData>>;
@@ -454,6 +452,12 @@
       <SettingsChoice label="Diagnostic settings" options={diagnosticOptions} bind:value={diagnosticPanel} />
     {/if}
   {/snippet}
+{#snippet loadingSection()}
+  <p class="small muted" role="status">Loading settings…</p>
+{/snippet}
+{#snippet failedSection()}
+  <p class="small" role="alert">Could not load this section. Reload Coast to try again.</p>
+{/snippet}
 {#snippet settingsContent()}
   <section class="settings-main" aria-label={titles[data.section]}>
     <p class="section-description small">{descriptions[data.section]}</p>
@@ -489,15 +493,12 @@
         >
           <p class="small">Explicitly collected items always stay in Collection. These rules only control automatic membership.</p>
           {#each collectionCategories.filter((category) => categoryEnabled({ ...data, features: page.data.capabilities }, category.value)) as category}
-            <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-              <legend class="sr-only">{category.label}</legend>
-              <h3>{category.label}</h3>
-
+            <SettingsGroup label={category.label} disabled={busy}>
               {#each collectionRules.filter((rule) => !['book', 'comic'].includes(category.value) || rule.value !== 'queue') as rule}
                 <SettingsSwitch label={rule.label}
                   bind:checked={prefs.collection[category.value][rule.value]} />
               {/each}
-            </fieldset>
+            </SettingsGroup>
           {/each}
           {@render saveControls()}
         </form>
@@ -509,14 +510,12 @@
             void saveDraft();
           }}
         >
-          <fieldset data-settings-panel hidden={privacyPanel !== 'audience'} class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-            <legend class="sr-only">Audience</legend>
-
-            <PreviewSelect topLayer disabled={busy} label="Profile audience" options={audiencesOptions} bind:value={prefs.social.audience} />
+          <SettingsGroup label="Audience" hidden={privacyPanel !== 'audience'} disabled={busy}>
+            <PreviewSelect topLayer grouped disabled={busy} label="Profile audience" options={audiencesOptions} bind:value={prefs.social.audience} />
             <p class="small">A private profile is hidden from everyone else. Other sections can have their own audience.</p>
 
             {#each socialSections as section (section)}
-              <PreviewSelect topLayer disabled={busy} label={section} options={profileAudiences}
+              <PreviewSelect topLayer grouped disabled={busy} label={section} options={profileAudiences}
                 value={prefs.social.sections?.[section] ?? 'default'}
                 onchange={value => {
                   prefs.social = {
@@ -527,18 +526,15 @@
             {/each}
 
             {#each socialCategories.filter(category => categoryEnabled({ ...data, features: page.data.capabilities }, category)) as category (category)}
-              <PreviewSelect topLayer disabled={busy} label={`${category} sharing`} options={categoryAudiences}
+              <PreviewSelect topLayer grouped disabled={busy} label={`${category} sharing`} options={categoryAudiences}
                 value={prefs.social.categories?.[category] ?? 'public'}
                 onchange={value => {
                   prefs.social = { ...prefs.social, categories: { ...prefs.social.categories, [category]: value } };
                 }} />
             {/each}
 
-          </fieldset>
-          <fieldset data-settings-panel hidden={privacyPanel !== 'notifications'} class="panel stack glass settings-glass"
-            use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-            <legend class="sr-only">Notifications</legend>
-
+          </SettingsGroup>
+          <SettingsGroup label="Notifications" hidden={privacyPanel !== 'notifications'} disabled={busy}>
             {#each socialNotificationOptions as [kind, label]}
               <SettingsSwitch {label}
                 checked={prefs.social.notifications?.[kind] !== false}
@@ -551,7 +547,7 @@
             {/each}
 
             <p class="small">Incoming friend requests appear in Friends.</p>
-          </fieldset>
+          </SettingsGroup>
           {@render saveControls()}
         </form>
       {:else if data.section === 'appearance'}<form id={draftForm}
@@ -561,49 +557,32 @@
             void saveDraft();
           }}
         >
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-            <legend class="sr-only">Display</legend>
-            <h3>Display</h3>
-
-            <SettingsRow
-              title="Liquid glass"
-              description="Use glass effects where supported. Turn off to use the blur fallback."
-            >
-              <Toggle label="Liquid glass"
-                bind:checked={prefs.liquidGlass}
-              />
-            </SettingsRow>
-
-            <SettingsRow
-              title="Full-width content"
-              description="Let your library make the most of the screen. Heroes always stay edge-to-edge."
-            >
-              <Toggle label="Full-width content"
-                bind:checked={prefs.fullWidth}
-              /></SettingsRow>
-            <SettingsRow title="Prefer original titles" description="Use a title’s original language where it is available."><Toggle label="Prefer original titles"
-                bind:checked={prefs.originalTitles}
-              /></SettingsRow>
-          <SettingsRow title="Black and white missing artwork" description="Show unavailable media in black and white."><Toggle label="Black and white missing artwork" bind:checked={prefs.monochromeMissing}/></SettingsRow>
-          <SettingsRow title="Sanitize odd page counts" description="Remove an unmatched final comic face after splitting spreads. Turn off to keep every face and add unprinted binding pages. Applies the next time you open the reader."><Toggle label="Sanitize odd page counts" bind:checked={prefs.sanitizeOddReadingPages}/></SettingsRow>
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-            <legend class="sr-only">Regional metadata</legend>
-            <h3>Regional metadata</h3>
-            <PreviewSelect topLayer disabled={busy} label="Region" options={regions.some(option => option.id === prefs.region)
+          <SettingsGroup label="Display" disabled={busy}>
+            <SettingsSwitch label="Liquid glass" bind:checked={prefs.liquidGlass}
+              description="Use glass effects where supported. Turn off to use the blur fallback." />
+            <SettingsSwitch label="Full-width content" bind:checked={prefs.fullWidth}
+              description="Let your library make the most of the screen. Heroes always stay edge-to-edge." />
+            <SettingsSwitch label="Prefer original titles" bind:checked={prefs.originalTitles}
+              description="Use a title’s original language where it is available." />
+            <SettingsSwitch label="Black and white missing artwork" bind:checked={prefs.monochromeMissing}
+              description="Show unavailable media in black and white." />
+            <SettingsSwitch label="Sanitize odd page counts" bind:checked={prefs.sanitizeOddReadingPages}
+              description="Remove an unmatched final comic face after splitting spreads. Turn off to keep every face and add unprinted binding pages. Applies the next time you open the reader." />
+          </SettingsGroup>
+          <GlassSeparator />
+          <SettingsGroup label="Regional metadata" disabled={busy} description="Used for age certificates and regional metadata.">
+            <PreviewSelect topLayer grouped disabled={busy} label="Region" options={regions.some(option => option.id === prefs.region)
               ? regions : [...regions, { id: prefs.region, label: prefs.region, icon: 'discover' }]} bind:value={prefs.region} />
-            <p class="small">Used for age certificates and regional metadata.</p>
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-            <legend class="sr-only">Notifications</legend>
-            <h3>Notifications</h3>
-            <SettingsSwitch label="Share missing demand with administrators" bind:checked={prefs.shareDemand} />
-            <p class="small">Administrators can see your needed titles and request status. This does not change profile visibility.</p>
-            <PreviewSelect topLayer disabled={busy || !data.allowNotificationSilencing} label="Toast duration"
+          </SettingsGroup>
+          <GlassSeparator />
+          <SettingsGroup label="Notifications" disabled={busy}>
+            <SettingsSwitch label="Share missing demand with administrators" bind:checked={prefs.shareDemand}
+              description="Administrators can see your needed titles and request status. This does not change profile visibility." />
+            <PreviewSelect topLayer grouped disabled={busy || !data.allowNotificationSilencing} label="Toast duration"
               options={personalNotifications} value={prefs.notificationLevel ?? 'default'}
               onchange={value => prefs.notificationLevel = value === 'default' ? null : value} />
             <p class="small">Important notices stay visible until dismissed.</p>
-          </fieldset>
+          </SettingsGroup>
           {@render saveControls()}
         </form>
       {:else if data.section === 'playback'}<form id={draftForm}
@@ -613,13 +592,10 @@
             void saveDraft();
           }}
         >
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} disabled={busy}>
-            <legend class="sr-only">Subtitles</legend>
-            <h3>Subtitles</h3>
+          <SettingsGroup label="Subtitles" disabled={busy}>
             {#if data.experimentalMusic}<label class="field">Listen threshold (%)<input type="number" min="1" max="100" step="1" bind:value={prefs.listenThreshold} /><small>Count a listen after this percentage is actually played. Captured when playback starts.</small></label>{/if}
-            <SettingsRow title="Always enable subtitles" description="Enable your preferred track, or the first available track if no language matches."><Toggle label="Always enable subtitles"
-                bind:checked={prefs.subtitlesAlways}
-              /></SettingsRow>
+            <SettingsSwitch label="Always enable subtitles" bind:checked={prefs.subtitlesAlways}
+              description="Enable your preferred track, or the first available track if no language matches." />
             <label class="field"
               >Preferred subtitle languages<input
                 bind:value={subtitleLanguagesText}
@@ -629,17 +605,12 @@
               <small>Language codes in preference order, separated by commas.</small>
             </label>
 
-            <SettingsRow
-              title="Ask before playback"
-              description="Choose subtitle preferences before starting a title."
-            >
-              <Toggle label="Ask before playback"
-                bind:checked={prefs.subtitlePrompt}
-              /></SettingsRow>
+            <SettingsSwitch label="Ask before playback" bind:checked={prefs.subtitlePrompt}
+              description="Choose subtitle preferences before starting a title." />
             <p class="small">
               When Always enable is off, the administrator’s default subtitle mode applies.
             </p>
-          </fieldset>
+          </SettingsGroup>
           <p class="small">
             Quality and delivery follow the administrator’s server policy. You can choose an
             available edition on a title’s details page.
@@ -966,32 +937,38 @@
           </AuthSurface>
           <p class="small">Your tracking stays in Coast when you disconnect.</p>
           <form id={draftForm}
-            class="panel stack"
+            class="stack"
             onsubmit={(event) => {
               event.preventDefault();
               void saveDraft();
             }}
           >
-            <h3>Conflict resolution</h3>
-            <PreviewSelect topLayer disabled={busy} label="Preferred winner" options={conflictOptions} bind:value={prefs.syncConflictWinner} />
-            <p class="small">
-              The winner replaces conflicting values in Coast and other enabled sync destinations.
-              Your choice applies when syncing; conflicts the preferred account cannot resolve stay
-              in Sync conflicts. Sync permissions and enabled categories still apply.
-            </p>
-            <SettingsSwitch label="Clear watch history when a title is marked unwatched" bind:checked={prefs.clearPlaysOnUnwatch} disabled={busy}
-              description="Clear all plays for that title in Coast and send removals to linked accounts that allow them." />
+            <SettingsGroup label="Conflict resolution" disabled={busy}
+              description="The preferred account resolves conflicts it can verify. Other changes stay in Sync conflicts.">
+              <PreviewSelect topLayer grouped disabled={busy} label="Preferred winner" options={conflictOptions} bind:value={prefs.syncConflictWinner} />
+            </SettingsGroup>
+            <GlassSeparator />
+            <SettingsGroup label="Watch history" disabled={busy}>
+              <SettingsSwitch label="Clear watch history when a title is marked unwatched" bind:checked={prefs.clearPlaysOnUnwatch} disabled={busy}
+                description="Clear all plays for that title in Coast and send removals to linked accounts that allow them." />
+            </SettingsGroup>
             {@render saveControls()}
           </form>
         </div>
-      {:else if data.section === 'jobs'}<JobsSettings redesigned commands={data.taskCommands}
-          tasteJob={data.tasteJob}
-          timing={data.jobTiming}
-          providers={data.providers}
-          actions={data.actions}
-        />
-      {:else if data.section === 'backups' && data.backups}<BackupSettings redesigned initial={data.backups} />
-      {:else if data.section === 'benchmarks' && data.benchmarks}<BenchmarkSettings history={data.benchmarks} />
+      {:else if data.section === 'jobs'}
+        {#await loadJobs()}{@render loadingSection()}
+        {:then { default: JobsSettings }}
+          <JobsSettings redesigned commands={data.taskCommands} tasteJob={data.tasteJob} timing={data.jobTiming}
+            providers={data.providers} actions={data.actions} />
+        {:catch}{@render failedSection()}{/await}
+      {:else if data.section === 'backups' && data.backups}
+        {#await loadBackups()}{@render loadingSection()}
+        {:then { default: BackupSettings }}{#if data.backups}<BackupSettings redesigned initial={data.backups} />{/if}
+        {:catch}{@render failedSection()}{/await}
+      {:else if data.section === 'benchmarks' && data.benchmarks}
+        {#await loadBenchmarks()}{@render loadingSection()}
+        {:then { default: BenchmarkSettings }}{#if data.benchmarks}<BenchmarkSettings history={data.benchmarks} />{/if}
+        {:catch}{@render failedSection()}{/await}
       {:else if data.section === 'pending'}
         <div class="stack">
           <AuthSurface>
@@ -1041,7 +1018,9 @@
             </div>{:else}<p class="small">
               No services are connected yet. You can still track titles in Coast.
             </p>{/if}
-          <AdminDemand query={data.demandQuery} />
+          {#await loadDemand()}{@render loadingSection()}
+          {:then { default: AdminDemand }}<AdminDemand query={data.demandQuery} />
+          {:catch}{@render failedSection()}{/await}
 
           <h3>Requests needing attention</h3>
           {#if data.requests.filter((r) => r.request.state === 'pending').length}<div
@@ -1137,8 +1116,11 @@
               <Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button>
               <Button href="/settings/integrations?view=unmatched-trakt" emphasis="subtle">Unmatched Trakt items</Button>
             </div>
-            <IntegrationSettings inline editId={settingsUrl.searchParams.get('integration') ?? undefined}
-              providers={data.providers} experimentalGaming experimentalComics />
+            {#await loadIntegrations()}{@render loadingSection()}
+            {:then { default: IntegrationSettings }}
+              <IntegrationSettings inline editId={settingsUrl.searchParams.get('integration') ?? undefined}
+                providers={data.providers} experimentalGaming experimentalComics />
+            {:catch}{@render failedSection()}{/await}
           </div>
         {/if}
       {:else if data.section === 'users'}<div class="stack">
@@ -1276,22 +1258,18 @@
             void saveDraft();
           }}
         >
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="development" data-settings-panel hidden={policyPanel !== 'system'} disabled={busy}>
-            <legend class="sr-only">Development</legend>
-            <SettingsRow title="Developer mode" description="Pause automatic jobs, queued background work and retention cleanup. Run and Retry remain available, as do actions you explicitly take. Running jobs finish their current run."><Toggle label="Developer mode" bind:checked={policy.developerMode}/></SettingsRow>
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="access" data-settings-panel hidden={policyPanel !== 'access'} disabled={busy}>
-            <legend class="sr-only">Access & registration</legend>
-            <h3>Access & registration</h3>
-            <PreviewSelect topLayer disabled={busy} label="Website access" options={siteAccessOptions} bind:value={policy.siteAccess} />
+          <SettingsGroup label="Development" id="development" hidden={policyPanel !== 'system'} disabled={busy}>
+            <SettingsSwitch label="Developer mode" bind:checked={policy.developerMode}
+              description="Pause automatic jobs, queued background work and retention cleanup. Run and Retry remain available, as do actions you explicitly take. Running jobs finish their current run." />
+          </SettingsGroup>
+          <SettingsGroup label="Access & registration" id="access" hidden={policyPanel !== 'access'} disabled={busy}>
+            <PreviewSelect topLayer grouped disabled={busy} label="Website access" options={siteAccessOptions} bind:value={policy.siteAccess} />
             <p class="small">Public profiles respect each user’s privacy settings.</p>
-            <PreviewSelect topLayer disabled={busy} label="Registration" options={registrationOptions} bind:value={policy.registrationMode} />
-            <PreviewSelect topLayer disabled={busy} label="Required connection" options={providerOptions} bind:value={policy.registrationProvider} />
+            <PreviewSelect topLayer grouped disabled={busy} label="Registration" options={registrationOptions} bind:value={policy.registrationMode} />
+            <PreviewSelect topLayer grouped disabled={busy} label="Required connection" options={providerOptions} bind:value={policy.registrationProvider} />
             <p class="small">New accounts complete their selected imports before entering Coast. Manage providers in Integrations.</p>
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="sessions" data-settings-panel hidden={policyPanel !== 'access'} disabled={busy}>
-            <legend class="sr-only">Sessions</legend>
-            <h3>Sessions</h3>
+          </SettingsGroup>
+          <SettingsGroup label="Sessions" id="sessions" hidden={policyPanel !== 'access'} disabled={busy}>
             <label class="field"
               >Session lifetime in days<input
                 type="number"
@@ -1305,11 +1283,9 @@
                 and refreshed sessions.</small
               ></label
             >
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="playback-policy" data-settings-panel hidden={policyPanel !== 'media'} disabled={busy}>
-            <legend class="sr-only">Playback</legend>
-            <h3>Playback</h3>
-            <PreviewSelect topLayer disabled={busy} label="Delivery policy" options={deliveryOptions} bind:value={policy.playbackDelivery} />
+          </SettingsGroup>
+          <SettingsGroup label="Playback" id="playback-policy" hidden={policyPanel !== 'media'} disabled={busy}>
+            <PreviewSelect topLayer grouped disabled={busy} label="Delivery policy" options={deliveryOptions} bind:value={policy.playbackDelivery} />
             <label class="field"
               >Maximum bitrate (Mbps)<input
                 type="number"
@@ -1318,8 +1294,11 @@
                 bind:value={policy.maxBitrateMbps}
                 required
               /><small>Per-stream ceiling for normal playback and shared viewers. Shared links have a separate aggregate budget.</small></label
-            ><SettingsSwitch label="Allow Jellyfin transcoding" bind:checked={policy.allowTranscoding} /><SettingsRow title="H.265 VRChat sharing" description="Allow an experimental H.265 / AAC fMP4 HLS option. H.264 remains the default; support depends on the world player and device."><Toggle label="H.265 VRChat sharing" bind:checked={policy.allowVrchatHevc}/></SettingsRow
-            ><label class="field"
+            >
+            <SettingsSwitch label="Allow Jellyfin transcoding" bind:checked={policy.allowTranscoding} />
+            <SettingsSwitch label="H.265 VRChat sharing" bind:checked={policy.allowVrchatHevc}
+              description="Allow an experimental H.265 / AAC fMP4 HLS option. H.264 remains the default; support depends on the world player and device." />
+            <label class="field"
               >VRChat idle timeout (minutes)<input
                 type="number"
                 min="1"
@@ -1330,30 +1309,26 @@
               /><small>How long an idle VRChat viewer keeps its stream and bandwidth reservation. Link expiration and auto-revoke can end it sooner.</small>
             </label
             >
-            <PreviewSelect topLayer disabled={busy} label="Default subtitle mode" options={subtitleOptions} bind:value={policy.subtitleDefault} />
+            <PreviewSelect topLayer grouped disabled={busy} label="Default subtitle mode" options={subtitleOptions} bind:value={policy.subtitleDefault} />
             <label class="field"
               >Default subtitle languages<input
                 bind:value={policyLanguagesText}
                 placeholder="en, fr"
               /></label
             >
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="metadata" data-settings-panel hidden={policyPanel !== 'media'} disabled={busy}>
-            <legend class="sr-only">Metadata</legend>
-            <h3>Metadata</h3>
+          </SettingsGroup>
+          <SettingsGroup label="Metadata" id="metadata" hidden={policyPanel !== 'media'} disabled={busy}>
             <p class="small muted">TMDB supplies film and TV catalogue titles and episode order. These settings control the sources for other fields. Personal choices and admin overrides still apply.</p>
             {#each metadataFamilies as family (family)}
               {@const preference = sourcePreference(policy.metadataSource, family)}
-              <PreviewSelect topLayer disabled={busy} label={familyLabels[family]} options={metadataOptions}
+              <PreviewSelect topLayer grouped disabled={busy} label={familyLabels[family]} options={metadataOptions}
                 value={Array.isArray(preference) ? preference.join(',') : preference}
                 onchange={value => chooseSourceOrder(family, value)} />
             {/each}
             <SettingsSwitch label="Cache TMDB artwork on this server" bind:checked={policy.cacheTmdbArtwork} />
             <SettingsSwitch label="Cache media server artwork on this server" bind:checked={policy.cacheServerArtwork} /><p class="small muted">Save local copies when viewed. Media server images remain permission checked and served through Coast. Turning either cache off bypasses saved copies and stops new disk writes.</p>
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="network" data-settings-panel hidden={policyPanel !== 'system'} disabled={busy}>
-            <legend class="sr-only">Integrations & network</legend>
-            <h3>Integrations & network</h3>
+          </SettingsGroup>
+          <SettingsGroup label="Integrations & network" id="network" hidden={policyPanel !== 'system'} disabled={busy}>
             <SettingsSwitch label="Allow Trakt synchronisation" bind:checked={policy.enableTrakt} /><label class="field"
               >Allowed provider ports<input bind:value={portsText} /><small
                 >Comma-separated ports (1–65535). Checked when connecting to services; changing this
@@ -1364,15 +1339,13 @@
                 >One hostname per line. Leave empty to use approved instances.</small
               ></label
             >
-          </fieldset>
-          <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="notifications" data-settings-panel hidden={policyPanel !== 'system'} disabled={busy}>
-            <legend class="sr-only">Notifications</legend>
-            <h3>Notifications</h3>
-            <PreviewSelect topLayer disabled={busy} label="Default presentation" options={notificationOptions}
+          </SettingsGroup>
+          <SettingsGroup label="Notifications" id="notifications" hidden={policyPanel !== 'system'} disabled={busy}>
+            <PreviewSelect topLayer grouped disabled={busy} label="Default presentation" options={notificationOptions}
               value={policy.notificationLevel === 'silent' ? 'normal' : policy.notificationLevel}
               onchange={value => policy && (policy.notificationLevel = value)} />
             <SettingsSwitch label="Allow personal toast duration preferences" bind:checked={policy.allowNotificationSilencing} />
-          </fieldset>
+          </SettingsGroup>
           {@render saveControls()}
         </form>
       {:else if data.section === 'activity'}
@@ -1512,14 +1485,12 @@
 
   .section-description {
     margin: 0 0 var(--auth-gap);
+    padding-inline: var(--auth-gap);
     color: var(--muted);
   }
   fieldset {
     min-width: 0;
     border: 1px solid var(--line);
-  }
-  fieldset:disabled {
-    opacity: 0.75;
   }
   .member-identity { min-block-size: 60px; text-align: start; }
   .member-identity input { margin-inline-start: auto; flex: none; }
@@ -1530,23 +1501,11 @@
     display: grid;
     gap: var(--auth-action-gap);
   }
-  fieldset[id] {
-    scroll-margin-block-start: var(--auth-gap);
-  }
   .settings-main {
     min-width: 0;
   }
   .section-label { margin: 0; padding-inline: var(--auth-gap); color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
   .account-note { margin-inline-start: auto; overflow-wrap: anywhere; text-align: end; }
-  .settings-main .settings-glass > h3 {
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-  }
-  .settings-main .settings-glass :global(.setting) {
-    padding: 0;
-    border: 0;
-    gap: var(--auth-gap);
-  }
   .health-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

@@ -362,7 +362,7 @@
       {@render settingsGroup(serviceRow)}
     {/if}
     <ServiceDisclosure id={serviceId} {expanded}>
-      {#if visited}<div class="panel stack">{@render controls()}</div>{/if}
+      {#if visited}<div class="stack">{@render controls()}</div>{/if}
     </ServiceDisclosure>
   </section>
 {:else}

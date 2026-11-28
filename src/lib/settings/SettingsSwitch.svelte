@@ -9,23 +9,25 @@
     disabled?: boolean;
     onchange?: (checked: boolean) => void;
   } = $props();
+  const descriptionId = $props.id();
 </script>
 
 <Toggle class="menu-row settings-switch" {label} {name} checked={checked ?? false} {disabled}
+  describedBy={description ? descriptionId : undefined}
   onchange={next => { checked = next; onchange?.(next); }}>
   <span class="menu-row-copy">
     <span>{label}</span>
-    {#if description}<small>{description}</small>{/if}
+    {#if description}<small id={descriptionId}>{description}</small>{/if}
   </span>
 </Toggle>
 
 <style>
   :global(.settings-switch.menu-row) {
     justify-content: space-between;
-    gap: var(--auth-gap);
-    min-block-size: calc(var(--leading-menu) + 2 * var(--auth-action-gap));
-    padding: var(--auth-action-gap);
+    min-block-size: var(--editor-row-height, var(--control-height));
+    padding-block: calc(var(--menu-item-inset, var(--auth-action-gap)) - var(--menu-inset, 0px));
   }
-  .menu-row-copy { flex: 1; }
+  :global(.settings-switch.menu-row:has(:focus-visible)) { background: var(--control-hover-fill); color: var(--ink); }
+  .menu-row-copy { flex: 1; overflow-wrap: anywhere; }
   small { line-height: var(--leading-normal); }
 </style>

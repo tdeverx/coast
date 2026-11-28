@@ -5297,6 +5297,14 @@
         "nullable": false
       },
       {
+        "name": "describedBy",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "kind": "text",
+        "nullable": false
+      },
+      {
         "name": "checked",
         "type": "boolean",
         "optional": true,

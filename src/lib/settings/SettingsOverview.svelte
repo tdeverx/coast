@@ -59,18 +59,26 @@
   const backHref = $derived(section === 'pending' ? '/settings/connections'
     : systemGroup ? `/settings?area=admin&group=${systemGroup}`
       : area === 'admin' ? '/settings?area=admin' : '/settings');
-  let scroller = $state<HTMLDivElement>();
+  let frame: HTMLDivElement;
   const pageKey = $derived(`${section ?? area}:${panelKey ?? ''}`);
+  const preferences = $derived(([
+    ['appearance', 'Appearance', appearanceNote],
+    ...libraryOnly ? [] : [['playback', 'Playback'], ['collection', 'Collection'], ['privacy', 'Privacy & social', privacyNote]],
+    ['features', 'Features'],
+  ] as [SettingsSection, string, string?][]));
 
   $effect(() => {
-    pageKey;
-    const scroll = scroller;
-    if (!scroll) return;
-    if (systemGroup || expanded && expanded !== 'account') {
-      void tick().then(() => scroll.querySelector<HTMLElement>('[data-settings-expanded]')?.scrollIntoView({ block: 'nearest' }));
-    } else {
-      scroll.scrollTop = 0;
-    }
+    const key = pageKey;
+    const currentArea = area;
+    const inline = systemGroup || (expanded && expanded !== 'account');
+    void tick().then(() => {
+      if (key !== pageKey || !frame?.isConnected) return;
+      const scroll = frame.querySelector<HTMLElement>(`[data-settings-scroll="${currentArea}"]`);
+      if (!scroll) return;
+      const target = inline && scroll.querySelector<HTMLElement>('[data-settings-expanded]');
+      scroll.scrollTop = target ? scroll.scrollTop + target.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+        - parseFloat(getComputedStyle(scroll).scrollPaddingBlockStart) : 0;
+    });
   });
 
 </script>
@@ -96,15 +104,8 @@
   </section>
 {/snippet}
 
-{#snippet sectionBody()}
-  <div class="section-heading">
-    <h2>{title}</h2>
-    {#if saveForm}
-      <AuthSurface anchor>
-        <Button size="segment" type="submit" form={saveForm} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</Button>
-      </AuthSurface>
-    {/if}
-  </div>
+{#snippet sectionBody(heading = true)}
+  {#if heading}<h2 class="section-heading">{title}</h2>{/if}
   {@render subnavigation?.()}
   {@render content()}
 {/snippet}
@@ -112,27 +113,26 @@
 {#snippet personalRow(id: SettingsSection, label = settingsTitles[id], note?: string, showContent = true)}
   {@const selected = showContent && expanded === id}
   {@const descriptionId = note ? `settings-note-${id}` : undefined}
-  <div class="personal-group" data-settings-expanded={selected ? '' : undefined}>
-    <AuthSurface>
-      <a class="menu-row overview-row" href={selected ? '/settings' : `/settings/${id}`}
-        aria-label={label} aria-describedby={descriptionId} aria-expanded={selected} aria-controls={selected ? 'settings-section-content' : undefined}>
-        <Icon name={icons[id]} size={16} />
-        <span class="overview-label">{label}</span>
-        {#if note}<span id={descriptionId} class="menu-row-note overview-note">{note}</span>{/if}
-        <span class="menu-chevron identity-chevron" class:expanded={selected}><Icon name="right" size={16} /></span>
-      </a>
-    </AuthSurface>
-    {#if selected}
-      {#key pageKey}
-        <div id="settings-section-content" class="inline-section">{@render sectionBody()}</div>
-      {/key}
-    {/if}
-  </div>
+  <a class="menu-row overview-row" href={selected ? '/settings' : `/settings/${id}`}
+    data-settings-expanded={selected ? '' : undefined}
+    aria-label={label} aria-describedby={descriptionId} aria-expanded={selected} aria-controls={selected ? 'settings-section-content' : undefined}>
+    <Icon name={icons[id]} size={16} />
+    <span class="overview-label">{label}</span>
+    {#if note}<span id={descriptionId} class="menu-row-note overview-note">{note}</span>{/if}
+    <span class="menu-chevron identity-chevron" class:expanded={selected}><Icon name="right" size={16} /></span>
+  </a>
+{/snippet}
+
+{#snippet inlineBody()}
+  {#key pageKey}
+    <div id="settings-section-content" class="inline-section">{@render sectionBody(false)}</div>
+  {/key}
 {/snippet}
 
 {#snippet personal(showContent: boolean)}
+  {@const selectedIndex = showContent ? preferences.findIndex(([id]) => id === expanded) : -1}
   {#if showContent && expanded === 'account'}
-    <div id="settings-section-content" class="inline-section">{@render sectionBody()}</div>
+    {@render inlineBody()}
     <GlassSeparator />
   {/if}
   {#if !libraryOnly}
@@ -141,19 +141,28 @@
   {/if}
   <section class="overview-group" aria-label="Preferences">
     <h2>Preferences</h2>
-    {@render personalRow('appearance', 'Appearance', appearanceNote, showContent)}
-    {#if !libraryOnly}
-      {@render personalRow('playback', 'Playback', undefined, showContent)}
-      {@render personalRow('collection', 'Collection', undefined, showContent)}
-      {@render personalRow('privacy', 'Privacy & social', privacyNote, showContent)}
+    <AuthSurface>
+      {#each selectedIndex === -1 ? preferences : preferences.slice(0, selectedIndex + 1) as [id, label, note] (id)}
+        {@render personalRow(id, label, note, showContent)}
+      {/each}
+    </AuthSurface>
+    {#if selectedIndex !== -1}
+      {@render inlineBody()}
+      {#if selectedIndex + 1 < preferences.length}
+        <AuthSurface>
+          {#each preferences.slice(selectedIndex + 1) as [id, label, note] (id)}
+            {@render personalRow(id, label, note, false)}
+          {/each}
+        </AuthSurface>
+      {/if}
     {/if}
-    {@render personalRow('features', 'Features', undefined, showContent)}
   </section>
   {#if !libraryOnly}
     <GlassSeparator />
     <section class="overview-group" aria-label="Account access">
       <h2>Account access</h2>
-      {@render personalRow('api', 'API access', undefined, showContent)}
+      <AuthSurface>{@render personalRow('api', 'API access', undefined, showContent)}</AuthSurface>
+      {#if showContent && expanded === 'api'}{@render inlineBody()}{/if}
     </section>
   {/if}
 {/snippet}
@@ -203,7 +212,7 @@
   <AuthSurface>{@render row('UI reference', 'sliders', '/ui-preview')}</AuthSurface>
 {/snippet}
 
-<div class="settings-frame">
+<div class="settings-frame" bind:this={frame}>
   <header class="settings-chrome">
     <h1 class="visually-hidden" tabindex="-1">{title}</h1>
     <AuthSurface>
@@ -213,15 +222,22 @@
         <span class="identity-chevron" class:expanded={section === 'account'}><Icon name="right" size={16} /></span>
       </a>
     </AuthSurface>
-    <nav aria-label="Settings navigation">
+    <nav aria-label="Settings navigation" class:save-only={!!saveForm && !showAdmin}>
       <AuthSurface anchor>
         <Button href={section ? backHref : undefined} onclick={section ? undefined : onclose}
           size="segment" icon="arrowLeft" label={section ? `Back to ${area === 'admin' ? 'Admin' : section === 'pending' ? 'Connections' : 'Personal'}` : 'Close Settings'} />
       </AuthSurface>
-      {#if showAdmin}
+      {#if saveForm}
         <AuthSurface anchor>
-          <SegmentedControl label="Settings area" {options} value={area} material="clear" />
+          <Button size="segment" type="submit" form={saveForm} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</Button>
         </AuthSurface>
+      {/if}
+      {#if showAdmin}
+        <div class="area-control">
+          <AuthSurface anchor>
+            <SegmentedControl label="Settings area" {options} value={area} material="clear" />
+          </AuthSurface>
+        </div>
       {/if}
     </nav>
   </header>
@@ -230,7 +246,7 @@
     {#snippet children(panel)}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard accessible.) -->
       <div class="settings-scroll" role="region" aria-label={`${title} content`} tabindex="0" data-select-viewport
-        bind:this={scroller}>
+        data-settings-scroll={panel}>
         <div class="settings-content">
           {#if section && !overview && !systemGroup && panel === area}
             {#key pageKey}
@@ -261,7 +277,9 @@
     min-block-size: 0;
   }
   .settings-chrome { display: grid; position: relative; z-index: 2; gap: var(--auth-gap); }
-  .settings-chrome nav { display: flex; align-items: center; justify-content: space-between; gap: var(--auth-action-gap); }
+  .settings-chrome nav { display: flex; align-items: center; gap: var(--auth-action-gap); }
+  .settings-chrome nav.save-only { justify-content: space-between; }
+  .area-control { margin-inline-start: auto; }
   .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .settings-scroll {
     min-block-size: 0;
@@ -275,12 +293,11 @@
     display: grid;
     align-content: start;
     gap: var(--auth-gap);
-    padding-block: calc(2 * var(--auth-gap)) var(--auth-gap);
+    padding-block: var(--auth-gap);
     min-inline-size: 0;
   }
-  .section-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--auth-gap); }
-  .section-heading h2 { color: var(--ink); font-size: var(--text-xl); font-weight: var(--weight-semibold); margin: 0; }
-  .overview-group, .personal-group { display: grid; gap: var(--auth-action-gap); }
+  .section-heading { color: var(--ink); font-size: var(--text-xl); font-weight: var(--weight-semibold); margin: 0; }
+  .overview-group { display: grid; gap: var(--auth-action-gap); }
   .inline-section { display: grid; gap: var(--auth-gap); min-inline-size: 0; margin-block: var(--auth-gap); }
   .overview-group h2 {
     margin: 0;
