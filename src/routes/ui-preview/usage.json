@@ -313,6 +313,7 @@
     "--detail-width": 2,
     "--direction": 2,
     "--ease": 39,
+    "--edge-fade": 2,
     "--editor-action-gap": 9,
     "--editor-arrow-bleed": 1,
     "--editor-arrow-space": 2,

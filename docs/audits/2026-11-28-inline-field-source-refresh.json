@@ -133,7 +133,7 @@
     },
     "src/routes/ui-preview/usage.json": {
       "previous": "52db698f9876e491528851bbdcbc7e0109a30f18a0fdbe81e37404ab87c66ce9",
-      "current": "5dd882623403de838196210ee0fe4ac62d128f1b356b59f13a52f8c5a25ea98f"
+      "current": "90140ebac7d041550f165790940f37cba9669ca001fb4230589ec4f508d5b74f"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "faba6e663aef660a2d47ed29e07b04bfb0545c4d3d92e62f301cf1fd65c5378b",
