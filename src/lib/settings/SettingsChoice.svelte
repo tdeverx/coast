@@ -14,11 +14,7 @@
   } = $props();
 </script>
 
-<div class="settings-choice">
+<div class="settings-control settings-choice">
   <PreviewSelect topLayer {label} bind:value {options} {icon} {hint} {disabled} {onchange} />
-  {#if hint}<p class="small muted" aria-hidden="true">{hint}</p>{/if}
+  {#if hint}<p class="settings-field-help" aria-hidden="true">{hint}</p>{/if}
 </div>
-
-<style>
-  .settings-choice { display: grid; gap: var(--auth-action-gap); min-inline-size: 0; }
-</style>

@@ -3,12 +3,17 @@
   import { quadOut, sineInOut } from 'svelte/easing';
   import { MediaQuery } from 'svelte/reactivity';
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
+  import ModalToastHost from '#lib/ui/controls/ModalToastHost.svelte';
+  import { useClient } from '#lib/ui/client-context.js';
 
   let { open, onclose, onclosed, children }: {
     open: boolean; onclose: () => void; onclosed?: () => void; children: Snippet;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
   const compact = new MediaQuery('(max-width: 767px)');
+  const { feedback } = useClient();
+  const toastHostId = $props.id();
+  $effect(() => { if (open) return feedback.host(toastHostId); });
 
   $effect(() => {
     if (!open || !dialog || dialog.open) return;
@@ -24,8 +29,7 @@
     return {
       duration: reducedMotion() ? 0 : 200,
       easing: quadOut,
-      css: (progress: number, remaining: number) =>
-        `translate: ${24 * remaining}px 0; --sidebar-blur-visibility: ${progress}`,
+      css: (progress: number) => `--sidebar-blur-visibility: ${progress}`,
     };
   }
 
@@ -46,10 +50,11 @@
 </script>
 
 {#if open}
-  <div class="sidebar-effect" aria-hidden="true" transition:fadeBackdrop>
-    <ProgressiveBlur edge="right" size="var(--settings-blur-width)" radius={5} steps={compact.current ? 2 : 4} />
-    <ProgressiveBlur edge="right" size="100%" radius={0}
-      tint="rgb(0 0 0 / var(--sidebar-blur-visibility, 1))" tintOpacity={0.5} tintSteps={4} />
+  <div class="sidebar-effect" aria-hidden="true" transition:fadeBackdrop|global>
+    <ProgressiveBlur edge="right" size="var(--settings-blur-width)" radius={5} steps={compact.current ? 2 : 4} trimBands />
+    <ProgressiveBlur edge="right" size="var(--settings-tint-width)" radius={0}
+      tint="rgb(0 0 0 / var(--sidebar-blur-visibility, 1))" tintOpacity={compact.current ? 0.5 : 0.9} tintSteps={4}
+      layeredTint={!compact.current} />
   </div>
 {/if}
 <dialog class="sidebar-dialog" aria-label="Settings" bind:this={dialog}
@@ -57,7 +62,7 @@
   oncancel={event => { event.preventDefault(); onclose(); }}>
   {#if open}
     <button type="button" class="dismiss-area" aria-label="Dismiss Settings" tabindex="-1" onclick={onclose}></button>
-    <div class="sidebar-content" in:slideSidebar={{ opening: true }} out:slideSidebar
+    <div class="sidebar-content" in:slideSidebar|global={{ opening: true }} out:slideSidebar
       onoutroend={() => {
         if (open) return;
         dialog?.close();
@@ -66,12 +71,14 @@
       {@render children()}
     </div>
   {/if}
+  <ModalToastHost id={toastHostId} />
 </dialog>
 
 <style>
   .sidebar-effect, .sidebar-dialog { --settings-sidebar-width: calc(var(--auth-width) + 2 * var(--gutter)); }
   .sidebar-effect {
-    --settings-blur-width: min(100%, calc(var(--settings-sidebar-width) + 112px));
+    --settings-blur-width: min(100%, calc(2 * var(--settings-sidebar-width)));
+    --settings-tint-width: min(100%, var(--settings-sidebar-width));
     position: fixed;
     inset: 0;
     z-index: 79;
@@ -115,7 +122,7 @@
     padding-block-end: max(var(--auth-gap), env(safe-area-inset-bottom));
   }
   @media (max-width: 767px) {
-    .sidebar-effect { --settings-blur-width: 100%; }
+    .sidebar-effect { --settings-blur-width: 100%; --settings-tint-width: 100%; }
     /* The drawer fills the viewport here, including the normally clear side of the fade. */
     .sidebar-effect :global(.blur-band:first-child),
     .sidebar-effect :global(.tint) { mask-image: none; }

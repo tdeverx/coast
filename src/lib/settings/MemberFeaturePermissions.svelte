@@ -2,6 +2,7 @@
   import { featureDefinitions, featureGranted, experimentalFeatures, type Feature, type FeatureChoices, type FeatureConfiguration, type FeaturePermissions } from '#lib/features.js';
   import type { UserSettings } from '#lib/server/db/schema.js';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
   import { message } from '#lib/ui/client.js';
@@ -92,23 +93,34 @@
       <p class="small">Allow makes the feature available in the member’s Settings. Enabled sets the member’s current preference. Members can change it themselves.</p>
       <fieldset disabled={pending} class="permission-editor">
         {#each [false, true] as experimental}
-          <h3>{experimental ? 'Experimental features' : 'Features'}</h3>
-          {#each featureDefinitions.filter(([key]) => experimentalFeatures.includes(key) === experimental) as [key, label] (key)}
-            {@const allowed = permissions[key] ?? granted(key)}
-            <div class="permission-row">
-              <span>{label}</span>
-              <label><input type="checkbox" aria-label={`Allow ${label}`} checked={allowed}
-                onchange={event => setPermission(key, event.currentTarget.checked)} /> Allow</label>
-              <label><input type="checkbox" aria-label={`Enable ${label}`} checked={preferences[key] ?? selected(key)}
-                disabled={!allowed} onchange={event => setPreference(key, event.currentTarget.checked)} /> Enabled</label>
-            </div>
-          {/each}
+          {@const label = experimental ? 'Experimental features' : 'Features'}
+          {#if classic}
+            <h3>{label}</h3>
+            {@render permissionRows(experimental)}
+          {:else}
+            <SettingsGroup {label} icon={experimental ? 'sliders' : 'sparkle'}>
+              {@render permissionRows(experimental)}
+            </SettingsGroup>
+          {/if}
         {/each}
       </fieldset>
       <Button size="segment" type="submit" disabled={pending || !dirty}>Save feature permissions</Button>
     </form>
   {/if}
 </div>
+
+{#snippet permissionRows(experimental: boolean)}
+  {#each featureDefinitions.filter(([key]) => experimentalFeatures.includes(key) === experimental) as [key, label] (key)}
+    {@const allowed = permissions[key] ?? granted(key)}
+    <div class="permission-row">
+      <span>{label}</span>
+      <label><input type="checkbox" aria-label={`Allow ${label}`} checked={allowed}
+        onchange={event => setPermission(key, event.currentTarget.checked)} /> Allow</label>
+      <label><input type="checkbox" aria-label={`Enable ${label}`} checked={preferences[key] ?? selected(key)}
+        disabled={!allowed} onchange={event => setPreference(key, event.currentTarget.checked)} /> Enabled</label>
+    </div>
+  {/each}
+{/snippet}
 
 <style>
   .permission-editor { display: grid; gap: var(--auth-gap); min-inline-size: 0; }

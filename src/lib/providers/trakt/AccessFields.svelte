@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
   import Toggle from '#lib/ui/components/Toggle.svelte';
   import type { TraktSync } from './access.js';
 
-  let { sync = $bindable(), disabled = false, form = false, group }: {
-    sync: TraktSync; disabled?: boolean; form?: boolean; group?: Snippet<[Snippet]>;
+  let { sync = $bindable(), disabled = false, form = false, group, standalone = false }: {
+    sync: TraktSync; disabled?: boolean; form?: boolean; group?: Snippet<[Snippet]>; standalone?: boolean;
   } = $props();
+  const id = $props.id();
   const rows = [
     { label: 'Watch history', icon: 'history', import: 'history', export: 'history',
       detail: 'Enabling export queues a backfill of existing dated plays as well as future watches.' },
@@ -39,7 +41,7 @@
   <div class="activity">
     <Icon name={row.icon} size={16} />
     <span>{row.label}</span>
-    {#if 'detail' in row}
+    {#if 'detail' in row && !standalone}
       <div class="sync-info-slot">
         <Button menu align="end" icon="info" iconSize={16} label={`About ${row.label}`} triggerClass="icon-button field-info">
           <Button item text={row.detail} />
@@ -65,26 +67,36 @@
   </label>
 {/snippet}
 
-{#if group}
-  {#snippet directionRows()}
-    {#each rows as row (row.import)}
+{#snippet directionRow(row: Activity)}
       {@const importing = sync.import[row.import]}
       {@const exporting = 'export' in row && sync.export[row.export]}
+      {@const describedBy = standalone && 'detail' in row ? `${id}-${row.import}` : undefined}
       <div class="menu-row sync-row" class:disabled>
         {@render activity(row)}
         <span class="menu-row-note sync-mode">{importing ? exporting ? 'Both' : 'Import' : exporting ? 'Export' : 'Off'}</span>
         <div class="sync-switches">
           <Toggle label={`Import ${row.label.toLowerCase()} from Trakt`} name={form ? `import.${row.import}` : undefined}
-            {disabled} bind:checked={sync.import[row.import]} />
+            {disabled} {describedBy} bind:checked={sync.import[row.import]} />
           {#if 'export' in row}
             <Toggle label={exportLabel(row)} name={form ? `export.${row.export}` : undefined}
-              {disabled} bind:checked={sync.export[row.export]} />
+              {disabled} {describedBy} bind:checked={sync.export[row.export]} />
           {:else}
             <Toggle label="Export recommendations to Trakt" disabled />
           {/if}
         </div>
       </div>
-    {/each}
+{/snippet}
+
+{#if standalone}
+  {#each rows as row (row.import)}
+    <div class="sync-setting">
+      <AuthSurface>{@render directionRow(row)}</AuthSurface>
+      {#if 'detail' in row}<p id={`${id}-${row.import}`} class="settings-field-help">{row.detail}</p>{/if}
+    </div>
+  {/each}
+{:else if group}
+  {#snippet directionRows()}
+    {#each rows as row (row.import)}{@render directionRow(row)}{/each}
   {/snippet}
   {@render group(directionRows)}
 {:else}
@@ -107,6 +119,7 @@
   </table>
 {/if}
 <style>
+  .sync-setting { display: grid; gap: var(--auth-action-gap); min-inline-size: 0; }
   .sync-switches {
     --toggle-on-tint: color-mix(in srgb, var(--trakt-purple) 60%, transparent);
     display: grid;

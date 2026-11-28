@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import Heading from '#lib/ui/components/Heading.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   import Pagination from '#lib/ui/components/Pagination.svelte';
@@ -10,7 +11,7 @@
   import { createResource } from '#lib/ui/resource.svelte.js';
   import type { listBenchmarks } from './service.server';
   const {api,preview}=useClient();
-  let {history}:{history:Awaited<ReturnType<typeof listBenchmarks>>}=$props();
+  let {history, redesigned = false}:{history:Awaited<ReturnType<typeof listBenchmarks>>; redesigned?: boolean}=$props();
   const resource=createResource(untrack(()=>history),true);
   let current=$derived(resource.data), busy=$state(false), queueError=$state('');
   let error=$derived(queueError||resource.error);
@@ -54,15 +55,36 @@
   reportFailure(()=>error);
 </script>
 <div class="stack">
-  <section>
-    <Heading title="Local benchmark" description="Checks local Collection queries and a fixed journal workload. Results are recorded for future comparisons.">
-      {#snippet actions()}<Button icon="play" disabled={busy||!!current.activeId} onclick={()=>void run()}>{busy?'Queueing…':current.activeId?'Benchmark queued or running':'Run benchmark'}</Button>{/snippet}
-    </Heading>
+  {#if redesigned}
+    <SettingsGroup label="Run a local benchmark" icon="play">
+      {@render runButton()}
+      <div class="settings-field-help stack">{@render explanation()}</div>
+    </SettingsGroup>
+    <SettingsGroup label="Benchmark history" icon="history" reveal={current.page > 1}>
+      {@render results()}
+    </SettingsGroup>
+  {:else}
+    <section>
+      <Heading title="Local benchmark" description="Checks local Collection queries and a fixed journal workload. Results are recorded for future comparisons.">
+        {#snippet actions()}{@render runButton()}{/snippet}
+      </Heading>
+      {@render explanation()}
+    </section>
+    <section>
+      <Heading title="Benchmark history" description={`${current.total} recorded ${current.total===1?'run':'runs'}`} />
+      {@render results()}
+    </section>
+  {/if}
+</div>
+
+{#snippet runButton()}
+  <Button icon="play" disabled={busy||!!current.activeId} onclick={()=>void run()}>{busy?'Queueing…':current.activeId?'Benchmark queued or running':'Run benchmark'}</Button>
+{/snippet}
+{#snippet explanation()}
     <p class="small">One run at a time. Queries are read only and make no provider requests. There is one warm-up followed by five measured rounds (ten for a database round trip). Each statement is limited to five seconds; the workload stops starting new probes after 30 seconds, allowing the current statement to finish.</p>
     <p class="small">Process CPU and memory observed during a run describe the whole Coast process, including other traffic. Observed peaks can miss short spikes. These checks do not measure browser rendering, playback or cold-cache performance. Comparisons require the same workload, runtime and hardware context, with no other background jobs observed; Collection comparisons also require matching account data and catalogue revision. The fixed journal and database round-trip checks can compare across catalogue changes. Changed hardware or limits start a new comparison group.</p>
-  </section>
-  <section>
-    <Heading title="Benchmark history" description={`${current.total} recorded ${current.total===1?'run':'runs'}`} />
+{/snippet}
+{#snippet results()}
     {#if !current.runs.length}<EmptyState title="No benchmark results" description="Run a benchmark to record a baseline for this installation." icon="clock" />
     {:else}{#each current.runs as run (run.id)}
       <div class="result">
@@ -88,8 +110,7 @@
       </div>
     {/each}{/if}
     <Pagination page={current.page} pages={current.pages} label="Benchmark history pages" onchange={changePage} />
-  </section>
-</div>
+{/snippet}
 <style>
   .result{padding:16px 0;border-bottom:1px solid var(--line);min-width:0;}
   h3{font-size:var(--text-md);margin:0 0 6px;}

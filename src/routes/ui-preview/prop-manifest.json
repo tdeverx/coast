@@ -417,7 +417,9 @@
           "calendar",
           "userCheck",
           "trakt",
-          "jellyfin"
+          "jellyfin",
+          "seerr",
+          "steam"
         ]
       },
       {
@@ -761,7 +763,9 @@
           "calendar",
           "userCheck",
           "trakt",
-          "jellyfin"
+          "jellyfin",
+          "seerr",
+          "steam"
         ],
         "defaultSource": "'right'",
         "defaultValue": "right"
@@ -1408,7 +1412,9 @@
           "calendar",
           "userCheck",
           "trakt",
-          "jellyfin"
+          "jellyfin",
+          "seerr",
+          "steam"
         ],
         "defaultSource": "'film'",
         "defaultValue": "film"
@@ -1884,7 +1890,9 @@
           "calendar",
           "userCheck",
           "trakt",
-          "jellyfin"
+          "jellyfin",
+          "seerr",
+          "steam"
         ]
       },
       {
@@ -2068,7 +2076,9 @@
           "calendar",
           "userCheck",
           "trakt",
-          "jellyfin"
+          "jellyfin",
+          "seerr",
+          "steam"
         ]
       },
       {
@@ -3845,6 +3855,26 @@
         "kind": "number",
         "nullable": false,
         "defaultSource": "progressiveTintSteps.default"
+      },
+      {
+        "name": "layeredTint",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
+        "name": "trimBands",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
       }
     ]
   },
@@ -4178,7 +4208,9 @@
           "calendar",
           "userCheck",
           "trakt",
-          "jellyfin"
+          "jellyfin",
+          "seerr",
+          "steam"
         ]
       },
       {

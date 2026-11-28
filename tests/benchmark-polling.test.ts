@@ -13,7 +13,7 @@ const resource=compile(await Bun.file(new URL('../src/lib/ui/resource.svelte.ts'
 const component=await Bun.file(new URL('../src/lib/benchmarks/BenchmarkSettings.svelte',import.meta.url)).text();
 const script=component.match(/<script lang="ts">([\s\S]*?)<\/script>/)![1]
  .replace(/^\s*import .*?;\s*$/gm,'')
- .replace('let {history}:{history:Awaited<ReturnType<typeof listBenchmarks>>}=$props();','let history=$state(initial);');
+ .replace(/^\s*let\s*\{\s*history\b[\s\S]*?=\s*\$props\(\);/m, 'let history=$state(initial);');
 const harness=compile(`import {untrack} from ${JSON.stringify(import.meta.resolve('svelte'))};
  import {createResource} from ${JSON.stringify(moduleUrl(resource))};
  export function createBenchmarkSettings(initial,transport,inPreview=false){

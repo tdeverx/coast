@@ -1,8 +1,11 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Sidebar from '#lib/settings/SettingsSidebar.svelte';
   import Overview from '#lib/settings/SettingsOverview.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
+  import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import Invites from '#lib/auth/ui/AdminInviteSettings.svelte';
   import InlineInvites from '#lib/settings/redesign/AdminInviteSettings.svelte';
@@ -20,6 +23,8 @@
   let open = $state(false);
   let useGlass = $state(true);
   let fullWidth = $state(true);
+  let region = $state('GB');
+  const regions = [{ id: 'GB', label: 'United Kingdom' }, { id: 'US', label: 'United States' }];
   const sources = [{id,name:'Home'}];
   const config = {experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,experimentalParties:true,experimentalPlanning:true,allowPlaybackSharing:false,enableRequests:true};
 </script>
@@ -31,9 +36,15 @@
         requestedArea={scenario} requestedGroup={null} identity={{name:'Alex'}}
         appearanceNote="Liquid glass" privacyNote="Friends" admin libraryOnly={false} busy={false} dirty={false} onclose={()=>open=false}>
         {#if scenario === 'appearance'}
-          <SettingsGroup label="Display">
-            <SettingsSwitch label="Liquid glass" description="Use glass effects where supported." bind:checked={useGlass} />
-            <SettingsSwitch label="Full-width content" bind:checked={fullWidth} />
+          <SettingsGroup label="Display" icon="sliders">
+            <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
+              description="Use glass effects where supported. Turn off to use the blur fallback." />
+            <SettingsSwitch label="Full-width content" icon="fullscreen" descriptionBelow bind:checked={fullWidth}
+              description="Let your library make the most of the screen. Heroes always stay edge-to-edge." />
+          </SettingsGroup>
+          <SettingsGroup label="Regional metadata" icon="discover">
+            <SettingsChoice label="Region" icon="discover" options={regions} bind:value={region}
+              hint="Used for age certificates and regional metadata." />
           </SettingsGroup>
         {/if}
       </Overview>
@@ -50,7 +61,9 @@
     <Permissions account={{id,username:'Alex',role:'user',settings:{}}} {config} classic={scenario==='classic'}/>
   {:else if name === 'admin.demand'}<Demand query=""/>
   {:else if name === 'account.invites'}<MemberInvites/>
-  {:else if name === 'settings.connection'}<Connection provider={{...provider,configured:true,connection:{id,username:'Alex',status:'connected',settings:{}}}}/>
+  {:else if name === 'settings.connection'}
+    {#snippet settingsGroup(rows: Snippet)}<AuthSurface>{@render rows()}</AuthSurface>{/snippet}
+    <Connection {settingsGroup} provider={{...provider,configured:true,connection:{id,username:'Alex',status:'connected',settings:{}}}}/>
   {:else if name === 'settings.projection'}<Projection connectionId={id} settings={{}} {sources}/>
   {:else if name === 'settings.integration'}<Integration providers={[provider]} inline/>
   {:else if name === 'settings.automation'}<Automation instance={provider}/>

@@ -143,7 +143,7 @@
     calendar: Calendar03Icon,
     userCheck: UserCheck01Icon,
   } as const;
-  export type IconName = keyof typeof icons | 'trakt' | 'jellyfin';
+  export type IconName = keyof typeof icons | 'trakt' | 'jellyfin' | 'seerr' | 'steam';
   // Fill only closed silhouettes; utility and navigation paths stay outlined.
   const transportIcons = new Set<IconName>(['play', 'pause', 'stop']);
   const fillableIcons = new Set<IconName>([...transportIcons, 'heart', 'star', 'sparkle', 'bookmark', 'collection', 'image']);
@@ -152,6 +152,8 @@
 <script lang="ts">
   import { HugeiconsIcon } from '@hugeicons/svelte';
   import jellyfinMark from '../icons/jellyfin.svg?url';
+  import seerrMark from '../icons/seerr.svg?url';
+  import steamMark from '../icons/steam.svg?url';
   const [[, imageSun], [, imageFrame], [, imageLandscape]] = Image01Icon;
   const imageMaskId = $props.id();
   let { name, size = 20, filled }: { name: IconName; size?: number; filled?: boolean } = $props();
@@ -164,6 +166,8 @@
 {#key name}
   {#if name === 'jellyfin'}
     <img src={jellyfinMark} width={size} height={size} alt="" />
+  {:else if name === 'steam' || name === 'seerr'}
+    <img src={name === 'seerr' ? seerrMark : steamMark} width={size} height={size} alt="" />
   {:else if name === 'trakt'}
     <!-- Trakt's branded logo mark, https://app.trakt.tv/branding -->
     <svg width={size} height={size} viewBox="-2 -2 64 64" aria-hidden="true" focusable="false">

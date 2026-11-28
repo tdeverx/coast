@@ -62,6 +62,7 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/settings/SettingsPanel.svelte': {owner:'src/routes/+layout.svelte',reason:'Shallow navigation opens the current Settings route over the application.'},
   'src/lib/settings/SettingsSidebar.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings owns the shared sidebar motion and progressive backdrop.'},
   'src/lib/settings/SettingsChoice.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates the shared field picker with persisted choices.'},
+  'src/lib/settings/SettingsField.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates form fields with help text below each control.'},
   'src/lib/settings/SettingsSwitch.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates toggle rows bound to form values.'},
   'src/lib/settings/redesign/AccountAccessControls.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Renderer owned by the opted-in Settings redesign.'},
   'src/lib/settings/redesign/AdminInviteSettings.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Renderer owned by the opted-in Settings redesign.'},
@@ -101,6 +102,7 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/ui/components/SubtitleMenu.svelte': { owner: 'src/lib/ui/work-menu/ScreenActions.svelte', reason: 'The media menu preview demonstrates installed tracks and subtitle language flyouts.' },
   'src/lib/ui/components/PlaybackQualityMenu.svelte': { owner: 'src/lib/ui/components/PersistentPlayer.svelte', reason: 'Playback controls read the active player session and its source capabilities.' },
   'src/lib/ui/components/SubtitleSearchDialog.svelte': { owner: 'src/lib/ui/work-menu/ScreenActions.svelte', reason: 'The advanced search is reached from the media menu preview.' },
+  'src/lib/ui/controls/ModalToastHost.svelte': { owner: 'src/lib/ui/components/Dialog.svelte', reason: 'Native modal surfaces render the existing toast stack above their own content.' },
 };
 
 /** These thin routes delegate presentation to registered detail compositions. */

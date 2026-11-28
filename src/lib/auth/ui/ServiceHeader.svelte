@@ -2,11 +2,12 @@
   import type { Snippet } from 'svelte';
   import AuthSurface from './AuthSurface.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
+  const names = { jellyfin: 'Jellyfin', trakt: 'Trakt', seerr: 'Seerr', steam: 'Steam' } as const;
   let {provider,note,expanded,controls,username='',onactivate,trailing,activateLabel,activationUrl,id}:{
-    provider:'jellyfin'|'trakt'; note:string; expanded?:boolean; controls?:string; username?:string;
+    provider:keyof typeof names; note:string; expanded?:boolean; controls?:string; username?:string;
     onactivate?:()=>void; trailing?:Snippet; activateLabel?:string; activationUrl?:string; id?:string;
   }=$props();
-  const name=$derived(provider==='jellyfin'?'Jellyfin':'Trakt');
+  const name=$derived(names[provider]);
 </script>
 {#snippet content()}
   <Icon name={provider} size={16}/>
@@ -16,7 +17,7 @@
     {#if onactivate}<span class="chevron" class:expanded class:muted={expanded===undefined}><Icon name="right" size={16}/></span>{/if}
   {/if}
 {/snippet}
-<div class="service-header" class:jellyfin={provider==='jellyfin'}><AuthSurface>
+<div class="service-header" data-provider={provider}><AuthSurface>
   <div class="service-content" class:pairing={!!trailing}>
     <h2 {id}>
       {#if onactivate}
@@ -29,7 +30,9 @@
 <style>
   h2 { margin:0; }
   .service-header { --tint:var(--trakt-purple); --end:var(--trakt-purple); --strength:36%; }
-  .jellyfin { --tint:var(--jellyfin-purple); --end:var(--jellyfin-blue); }
+  .service-header[data-provider='jellyfin'] { --tint:var(--jellyfin-purple); --end:var(--jellyfin-blue); }
+  .service-header[data-provider='seerr'] { --tint:var(--seerr-purple); --end:var(--seerr-blue); }
+  .service-header[data-provider='steam'] { --tint:var(--steam-navy); --end:var(--steam-blue); }
   .service-header:has(button.menu-row:is(:hover,:focus-visible)) { --strength:53%; }
   .service-content::before { content:'';position:absolute;inset:0;border-radius:var(--menu-radius);z-index:-1;pointer-events:none;background-image:linear-gradient(115deg,color-mix(in srgb,var(--tint) var(--strength),transparent),color-mix(in srgb,var(--end) var(--strength),transparent)); }
   @media (prefers-reduced-transparency:reduce), (forced-colors:active) { .service-content::before {display:none;} }

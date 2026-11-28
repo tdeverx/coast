@@ -11,6 +11,7 @@
   import { maintenanceKinds, serviceTasks, type ServiceTask } from '#lib/providers/tasks.js';
   import type { ProviderSchedule } from '#lib/providers/schedule.js';
   import Heading from './Heading.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import RowFilter from './RowFilter.svelte';
   import JobSchedule from './JobSchedule.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -129,12 +130,21 @@
   </Heading>
 
   {#each groups as group (group.id)}
-    <section class="service stack" aria-label={`${group.title} tasks`}>
-      <Heading title={group.title} description={group.description} />
+    {#snippet tasks()}
       <div class="task-list">{#each group.entries as entry (`${entry.provider.id}:${entry.task.id}`)}
         <JobSchedule provider={entry.provider} task={entry.task} jobs={entry.jobs} timing={entry.timing} local={entry.local} showSource {redesigned} />
       {/each}</div>
-    </section>
+    {/snippet}
+    {#if redesigned}
+      <SettingsGroup label={group.title} icon="clock">
+        {@render tasks()}
+      </SettingsGroup>
+    {:else}
+      <section class="service stack" aria-label={`${group.title} tasks`}>
+        <Heading title={group.title} description={group.description} />
+        {@render tasks()}
+      </section>
+    {/if}
   {:else}<EmptyState title="No matching tasks" description="Choose another filter to see active work, upcoming schedules or manual tasks." icon="clock" />{/each}
 </div>
 

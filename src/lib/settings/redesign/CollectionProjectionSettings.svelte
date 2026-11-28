@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { untrack } from 'svelte';
@@ -26,22 +27,22 @@
 
   reportFailure(()=>failure || (open && preview?.blocked ? blockedReason : ''));
 </script>
-<div class="stack">
-  <h3>Export Trakt Collection</h3>
-  <SettingsSwitch label="Export selected items to Trakt Collection" bind:checked={config.enabled} disabled={busy} />
+<SettingsGroup label="Export Trakt Collection" icon="collection">
+  <SettingsSwitch label="Export selected items" descriptionBelow bind:checked={config.enabled} disabled={busy}
+    description="Collection export is separate from watch history, ratings, watchlist and lists." />
   <SettingsChoice label="Export source" icon="collection" bind:value={config.source} disabled={busy}
+    hint="Personal Collection and server availability are separate."
     options={[{ id: 'collected', label: 'Collected items' }, { id: 'personal', label: 'All items in my Collection' },
       { id: 'server', label: 'All server items' }]} />
-  {#if config.source!=='server'}<SettingsSwitch label="Only export available items" bind:checked={config.availableOnly} disabled={busy} />{/if}
+  {#if config.source!=='server'}<SettingsSwitch descriptionBelow label="Only export available items" bind:checked={config.availableOnly} disabled={busy} />{/if}
   {#if config.source==='server'||config.availableOnly}
     <SettingsChoice label="Servers" icon="server" bind:value={config.scope} disabled={busy}
       options={[{ id: 'dynamic', label: 'All eligible linked servers' }, { id: 'fixed', label: 'Selected servers' }]} />
     {#if config.scope==='fixed'}{#each sources as source}<label class="check"><input type="checkbox" bind:group={config.sourceIds} value={source.id} disabled={busy} />{source.name}</label>{/each}{/if}
   {/if}
-  <p class="small">Personal Collection and server availability are separate. This export does not change history, ratings, watchlist or lists.</p>
   <div><Button  disabled={busy} onclick={prepare}>Preview export changes</Button></div>
 
-</div>
+</SettingsGroup>
 <Dialog bind:open title="Trakt Collection preview">
   {#if preview}<div class="stack">
     <p>{preview.additions.length} additions · {preview.removals.length} obsolete entries · {preview.uncertain.length} uncertain · {preview.conflicts.length} conflicts · {preview.unresolved.length} unresolved identities.</p>

@@ -8,11 +8,11 @@
   import type { inviteClaims, inviteOverview, listInvitePresets, listInvites } from '#lib/server/auth/invites.server.js';
   import Button from '#lib/ui/components/Button.svelte';
   import Dialog from '#lib/ui/components/Dialog.svelte';
-  import Heading from '#lib/ui/components/Heading.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
-  import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import ServiceDisclosure from '#lib/auth/ui/ServiceDisclosure.svelte';
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
   import InviteSecret from '#lib/auth/ui/InviteSecret.svelte';
@@ -26,7 +26,7 @@
   let activeClaim=$state(''),claimOpen=$state(false),busy=$state(false);
   let label=$state(''),days=$state(7),maxUses=$state(1),count=$state(1),presetId=$state(''),name=$state(''),codes=$state<string[]>([]);
   let expiry=$state(''),status=$state(''),issuer=$state(''),filterPreset=$state(''),before=$state(''),cursorStack=$state<string[]>([]);
-  let requestPreset=$state(''),showOverrides=$state(false);
+  let requestPreset=$state('');
   let creating = $state(false);
   const inviteFormId = $props.id();
   const presetOptions = $derived(presets.data.map(preset => ({ id: preset.id, label: preset.name })));
@@ -69,14 +69,13 @@
 </script>
 
 {#if view==='defaults'}
-  <div class="panel stack form-width">
-    <Heading title="Account defaults" description="Save presets for administrators and member-issued invitations." />
+  <div class="stack form-width">
     <SettingsChoice label="Preset" icon="ticket" value={presetId} onchange={select} options={[{ id: '', label: 'New preset' }, ...presetOptions]} disabled={busy} />
     <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
       const saved=await api<{id:string}>('admin/invites/presets',{id:presetId||undefined,name,defaults:$state.snapshot(defaults)},'POST');
       await loadPresets();select(saved.id);
     },'Preset saved.');}}>
-      <label class="field">Preset name<input bind:value={name} required maxlength="80" /></label>
+      <SettingsField label="Preset name"><input bind:value={name} required maxlength="80" /></SettingsField>
       <InviteDefaultsFields bind:defaults {connections} />
       <div class="row"><Button type="submit" disabled={busy}>Save preset</Button></div>
     </form>
@@ -92,33 +91,29 @@
       </button>
     </AuthSurface>
     <ServiceDisclosure id={inviteFormId} expanded={creating}>
-      <div class="panel stack">
+      <div class="stack">
     <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
       const result=await api<{issued:{code:string}[]}>('admin/invites',{days,count,maxUses,label,presetId:presetId||undefined,defaults:$state.snapshot(defaults)},'POST');
       codes=result.issued.map(item=>item.code);refresh();
     },'Invites created.');}}>
       <SettingsChoice label="Preset" icon="ticket" value={presetId} onchange={select} options={[{ id: '', label: 'Custom' }, ...presetOptions]} disabled={busy} />
-      <details class="stack" ontoggle={event=>showOverrides=event.currentTarget.open}><summary>Review or override defaults</summary>
-        {#if showOverrides}<InviteDefaultsFields bind:defaults {connections} />{/if}
-      </details>
-      <label class="field">Private label<input bind:value={label} maxlength="120" /></label>
-      <div class="row">
-        <label class="field">Expires in (days)<input type="number" min="1" max="30" required bind:value={days} /></label>
-        <label class="field">Number of codes<input type="number" min="1" max={inviteBatchLimit} required bind:value={count} /></label>
-        <label class="field">Uses per code<input type="number" min="1" max="50" required bind:value={maxUses} /></label>
-      </div>
+      <SettingsGroup label="Review or override defaults" icon="sliders">
+        <InviteDefaultsFields bind:defaults {connections} />
+      </SettingsGroup>
+      <SettingsField label="Private label"><input bind:value={label} maxlength="120" /></SettingsField>
+      <SettingsField label="Expires in (days)"><input type="number" min="1" max="30" required bind:value={days} /></SettingsField>
+      <SettingsField label="Number of codes"><input type="number" min="1" max={inviteBatchLimit} required bind:value={count} /></SettingsField>
+      <SettingsField label="Uses per code"><input type="number" min="1" max="50" required bind:value={maxUses} /></SettingsField>
       <div class="row"><Button type="submit" disabled={busy}>Create invites</Button></div>
     </form>
     <InviteSecret {codes} />
       </div>
     </ServiceDisclosure>
   </section>
-  <GlassSeparator />
-  <div class="stack">
-    <Heading title="Invitations" />
+  <SettingsGroup label="Issued invitations" icon="ticket">
     <form class="invite-filters" onsubmit={event=>{event.preventDefault();before='';cursorStack=[];void loadInvites();}}>
       <SettingsChoice label="Status" icon="checkCircle" bind:value={status} options={statuses} />
-      <label class="field">Issuer<input bind:value={issuer} maxlength="60" /></label>
+      <SettingsField label="Issuer"><input bind:value={issuer} maxlength="60" /></SettingsField>
       <SettingsChoice label="Preset" icon="ticket" bind:value={filterPreset} options={[{ id: '', label: 'All' }, ...presetOptions]} />
       <SettingsChoice label="Expiry" icon="calendar" bind:value={expiry} options={[{ id: '', label: 'Any date' }, { id: 'week', label: 'Next seven days' }]} />
       <Button type="submit" emphasis="subtle" disabled={invites.busy}>Filter</Button>
@@ -146,14 +141,15 @@
       {#if before}<Button emphasis="subtle" disabled={invites.busy} onclick={()=>{const previous=cursorStack.at(-1)??'';cursorStack=cursorStack.slice(0,-1);go(previous);}}>Previous</Button>{/if}
       {#if invites.data.next}<Button emphasis="subtle" disabled={invites.busy} onclick={()=>{cursorStack=[...cursorStack,before];go(invites.data.next??'');}}>Next</Button>{/if}
     </div>{/if}
-  </div>
+  </SettingsGroup>
   {#if summary.data}
-    <div class="stack">
-      <Heading title="Invite activity" description="Last 30 days" />
+    <SettingsGroup label="Invite activity" icon="history" description="Last 30 days">
+
       <p>{summary.data.funnel.find(row=>row.event==='invite.issued')?.total??0} issued · {summary.data.funnel.find(row=>row.event==='invite.claimed')?.total??0} claimed · {summary.data.funnel.find(row=>row.event==='invite.ready')?.total??0} ready · {summary.data.funnel.find(row=>row.event==='invite.provisioning-failed')?.total??0} failed attempts</p>
       <details><summary>Recent changes</summary><ul>{#each summary.data.audit as row (row.id)}<li>{new Date(row.createdAt).toLocaleString()} · {row.actor??'Coast'} · {row.event}{row.subjectName?' · '+row.subjectName:''}
         {#if row.details}<details><summary>Changes</summary><pre class="wrap">{JSON.stringify(row.details,null,2)}</pre></details>{/if}</li>{/each}</ul></details>
-      <Heading title="Member invite requests" />
+    </SettingsGroup>
+    <SettingsGroup label="Member invite requests" icon="friends">
       {#if summary.data.requests.length}<SettingsChoice label="Preset for the approved invite" icon="ticket" bind:value={requestPreset}
         options={[{ id: '', label: 'Choose a preset' }, ...presetOptions]} disabled={busy} />{/if}
       {#each summary.data.requests as request (request.id)}
@@ -164,7 +160,7 @@
             {requestId:request.id,decision:'denied'},'POST');void loadSummary();},'Request declined.')}>Decline</Button>
         </div>
       {:else}<p class="small">No pending requests.</p>{/each}
-    </div>
+    </SettingsGroup>
   {/if}
   {#if !inline}<Dialog bind:open={claimOpen} title="Invite claims" onclose={closeClaims}>
     {@render claimRows()}
