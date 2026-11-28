@@ -6,7 +6,8 @@
     "Use the login, onboarding and Personalisation glass controls in the opted-in settings sidebar.",
     "Retain independently collapsible groups, controls and help text, and preserve native validation and modal feedback.",
     "Limit filtering to the nontransparent blur bands and defer connection and invitation components until their settings are opened.",
-    "Poll Jellyfin scan progress only while the sidebar connection is open."
+    "Poll Jellyfin scan progress only while the sidebar connection is open.",
+    "Keep the demand-sharing opt-out available in Appearance for library-only accounts, with the regular account control in Privacy."
   ],
   "verification": {
     "hosted": false,
@@ -109,7 +110,7 @@
     },
     "src/lib/settings/redesign/SettingsEditor.svelte": {
       "previous": "625fdbec87d446b649a543e2d49cbf47bc62dc953e43194318ddedc1475b574e",
-      "current": "3b567e805f8bcf5764f8c7366bfbe0450e393d978f1d30ea742dd95f77479b18"
+      "current": "96cf117a8d76252634c94e130139751fb99ab807809d48ac480bce4e4c469fa3"
     },
     "src/lib/settings/sections.ts": {
       "previous": "0978a38c7488cdee1325254844b0174a77cbe00f90f113b1259a09acf1d339c0",

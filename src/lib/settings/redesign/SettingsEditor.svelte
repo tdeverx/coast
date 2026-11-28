@@ -205,7 +205,7 @@
       : data.section === 'activity'
         ? ['diagnosticLevel', 'diagnosticMaxSizeMiB', 'diagnosticMaxAgeDays']
         : data.section === 'appearance'
-          ? preferenceFields.appearance.filter(key => key !== 'shareDemand')
+          ? preferenceFields.appearance.filter(key => key !== 'shareDemand' || viewer?.access?.libraryOnly)
           : data.section === 'privacy'
             ? [...preferenceFields.privacy, 'shareDemand']
             : preferenceFields[data.section as keyof typeof preferenceFields] ?? []);
@@ -455,6 +455,12 @@
 {#snippet failedSection()}
   <p class="small" role="alert">Could not load this section. Reload Coast to try again.</p>
 {/snippet}
+{#snippet demandSharing()}
+  <SettingsGroup label="Share with administrators" icon="shield" disabled={busy}>
+    <SettingsSwitch label="Share missing demand" icon="share" descriptionBelow bind:checked={prefs.shareDemand}
+      description="Administrators can see your needed titles and request status. This does not change profile visibility." />
+  </SettingsGroup>
+{/snippet}
 {#snippet settingsContent()}
   <section class="settings-main" aria-label={titles[data.section]}>
     <p class="section-description settings-field-help">{descriptions[data.section]}</p>
@@ -549,10 +555,7 @@
             {/each}
 
           </SettingsGroup>
-          <SettingsGroup label="Share with administrators" icon="shield" disabled={busy}>
-            <SettingsSwitch label="Share missing demand" icon="share" descriptionBelow bind:checked={prefs.shareDemand}
-              description="Administrators can see your needed titles and request status. This does not change profile visibility." />
-          </SettingsGroup>
+          {@render demandSharing()}
           {@render saveControls()}
         </form>
       {:else if data.section === 'appearance'}<form id={draftForm}
@@ -587,6 +590,7 @@
               hint="Important notices stay visible until dismissed."
               onchange={value => prefs.notificationLevel = value === 'default' ? null : value} />
           </SettingsGroup>
+          {#if viewer?.access?.libraryOnly}{@render demandSharing()}{/if}
           {@render saveControls()}
         </form>
       {:else if data.section === 'playback'}<form id={draftForm}
