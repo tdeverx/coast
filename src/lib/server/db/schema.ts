@@ -58,6 +58,7 @@ export type UserSettings = {
   sharedBitrateMbps?: number;
   listenThreshold?: number;
   syncConflictWinner?: string;
+  clearPlaysOnUnwatch?: boolean;
   fullWidth?: boolean;
   liquidGlass?: boolean;
   originalTitles?: boolean;
@@ -382,6 +383,21 @@ export const jellyfinCatalogueIssues = pgTable('jellyfin_catalogue_issues', {
   primaryKey({ columns: [t.instanceId, t.externalId] }),
   index('jellyfin_catalogue_issues_recent_idx').on(t.updatedAt.desc(), t.instanceId, t.externalId),
 ]);
+export const traktCatalogueIssues = pgTable('trakt_catalogue_issues', {
+  instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+  externalId: text('external_id').notNull(),
+  title: text('title').notNull(),
+  kind: text('kind').notNull(),
+  showTitle: text('show_title'),
+  seasonNumber: integer('season_number'),
+  episodeNumber: integer('episode_number'),
+  providerIds: jsonb('provider_ids').$type<Record<string, string>>().notNull().default({}),
+  reason: text('reason').notNull(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  primaryKey({ columns: [t.instanceId, t.kind, t.externalId] }),
+  index('trakt_catalogue_issues_recent_idx').on(t.updatedAt.desc(), t.instanceId, t.kind, t.externalId),
+]);
 const metadataColumns = () => ({
   title: text('title'),
   originalTitle: text('original_title'),
@@ -527,6 +543,20 @@ export const removedTrackingSources = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.source, t.sourceEventId] })]
 );
+/** A null watch ID retains the provider identity after a confirmed removal. */
+export const watchProviderLinks = pgTable('watch_provider_links', {
+  accountId: uuid('account_id').notNull().references(() => syncAccounts.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  reference: text('reference').notNull(),
+  watchId: uuid('watch_id').references(() => trackingEvents.id, { onDelete: 'set null' }),
+  jellyfinObservation: jsonb('jellyfin_observation').$type<{ playCount: number; positionSeconds: number }>(),
+  traktAction: text('trakt_action'),
+  linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, (t) => [
+  primaryKey({ columns: [t.accountId, t.mediaId, t.reference] }),
+  index('watch_provider_links_watch_idx').on(t.watchId).where(sql`${t.watchId} is not null`),
+  uniqueIndex('watch_provider_links_trakt_ref_idx').on(t.accountId,t.reference).where(sql`${t.reference} ~ '^[0-9]+$'`),
+]);
 export const trackingState = pgTable(
   'tracking_state',
   {
@@ -814,6 +844,8 @@ export const traktImportStages = pgTable('trakt_import_stages', {
   cleanedThrough: uuid('cleaned_through'),
   imported: integer('imported').notNull().default(0),
   review: integer('review').notNull().default(0),
+  unmatched: integer('unmatched').notNull().default(0),
+  observationStartedAt: timestamp('observation_started_at', { withTimezone: true }),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('trakt_import_stage_action_unique').on(t.actionId,t.category),index('trakt_import_stage_retention_idx').on(t.updatedAt)]);
 export const traktImportRecords = pgTable('trakt_import_records', {
@@ -823,7 +855,8 @@ export const traktImportRecords = pgTable('trakt_import_records', {
   record: jsonb('record').$type<import('#lib/providers/trakt/adapter.server.js').TraktRecord>().notNull(),
   applied: boolean('applied').notNull().default(false),
   observedMediaId: uuid('observed_media_id'),
-}, t => [primaryKey({columns:[t.stageId,t.ordinal]}),index('trakt_import_records_apply_idx').on(t.stageId,t.sortKey,t.ordinal).where(sql`not ${t.applied}`),index('trakt_import_records_observed_idx').on(t.stageId,t.observedMediaId)]);
+}, t => [primaryKey({columns:[t.stageId,t.ordinal]}),index('trakt_import_records_apply_idx').on(t.stageId,t.sortKey,t.ordinal).where(sql`not ${t.applied}`),index('trakt_import_records_observed_idx').on(t.stageId,t.observedMediaId),
+  index('trakt_import_records_history_id_idx').on(t.stageId, sql`(${t.record}->>'id')`)]);
 export const syncCheckpoints = pgTable(
   'sync_checkpoints',
   {

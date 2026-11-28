@@ -23,7 +23,7 @@ import { mediaHistory } from '../src/lib/server/queries/media-actions';
 import { detailsData } from '../src/lib/server/queries/media';
 import { changeContinue } from '../src/lib/core/tracking/continue.server';
 import { setRewatch } from '../src/lib/core/tracking/rewatch.server';
-import { episodes, externalIds, listItems, lists, media, outboxActions, providerConnections, providerInstances, ratings, removedTrackingSources, rewatches, seasons, socialLiveDeliveries, socialScrobbleDeliveries, syncValues, trackingEvents, trackingState, traktImportRecords, traktImportStages, users } from '../src/lib/server/db/schema';
+import { episodes, externalIds, listItems, lists, media, outboxActions, providerConnections, providerInstances, ratings, removedTrackingSources, rewatches, seasons, socialLiveDeliveries, socialScrobbleDeliveries, syncValues, trackingEvents, trackingState, traktImportRecords, traktImportStages, users, watchProviderLinks } from '../src/lib/server/db/schema';
 import { jobExecution, JobYield } from '../src/lib/server/queue/execution';
 import type { SyncPreferences } from '../src/lib/providers/contracts';
 
@@ -454,7 +454,7 @@ run('an export-only account delivers native history and a private list without i
       if (route === `/search/trakt/${numericId}`) return [remoteItems[1]];
       if (route === `/sync/history/movies/${numericId}`) {
         historyReads.push(path);
-        return [];
+        return writes.some(row=>row.path==='/sync/history') ? [{ id:729, watched_at:occurredAt, movie:remoteItems[1].movie }] : [];
       }
       if(route==='/users/me/lists')return [];
       if(route==='/users/me/lists/45/items/movie,show,season,episode')return [remoteItems[1]];
@@ -477,7 +477,9 @@ run('an export-only account delivers native history and a private list without i
     expect(writes[0].body.movies).toEqual([{ids:{trakt:numericId},watched_at:occurredAt}]);
     const historyPath = `/sync/history/movies/${numericId}`;
     const dates = new URLSearchParams({ start_at: occurredAt, end_at: occurredAt, limit: '100' });
-    expect(historyReads).toEqual([`${historyPath}?limit=1`, `${historyPath}?${dates}`]);
+    expect(historyReads).toEqual([`${historyPath}?limit=1`, `${historyPath}?${dates}`, `${historyPath}?${dates}`]);
+    expect(await db.select().from(watchProviderLinks).where(eq(watchProviderLinks.accountId,account.syncAccountId!)))
+      .toEqual([expect.objectContaining({ mediaId:movieId, reference:'729' })]);
     expect(writes[1].body.privacy).toBe('private');
     const episode=await ingestMetadata({provider:'trakt',externalId:`${numericId}:episode:1:7`,kind:'episode',title:'Unmapped episode',seasonNumber:1,episodeNumber:7,runtimeMinutes:24},{showId,seasonId});
     mediaIds.push(episode.id);

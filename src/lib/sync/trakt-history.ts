@@ -6,7 +6,7 @@ export type TraktHistoryTitles = Map<string, Title>;
 /** Keep history ordering/event identity, without retaining unused page payloads. */
 export function compactTraktHistory(record: TraktRecord, titles: TraktHistoryTitles): TraktRecord {
   const compact: TraktRecord = {};
-  for (const key of ['id', 'watched_at', 'paused_at', 'rated_at', 'collected_at', 'listed_at'] as const)
+  for (const key of ['id', 'action', 'watched_at', 'paused_at', 'rated_at', 'collected_at', 'listed_at'] as const)
     if (record[key] !== undefined) Object.assign(compact, { [key]: record[key] });
   for (const kind of ['movie', 'show', 'season', 'episode'] as const) {
     const item = record[kind];

@@ -99,6 +99,7 @@
   });
   let initialized = '';
   let liveRead=$state(untrack(()=>provider.connection?.settings.liveRead!==false));
+  let syncWatchRemovals = $state(untrack(() => provider.connection?.settings.syncWatchRemovals === true));
   let reconcileTracking=$state(untrack(()=>provider.connection?.settings.reconcileTracking===true));
   let importPlayback = $state(
     untrack(() => provider.connection?.settings.importPlayback !== false)
@@ -116,6 +117,7 @@
     liveRead = provider.connection?.settings.liveRead !== false;
     importPlayback = provider.connection?.settings.importPlayback !== false;
     reconcileTracking = provider.connection?.settings.reconcileTracking === true;
+    syncWatchRemovals = provider.connection?.settings.syncWatchRemovals === true;
   });
   async function action<T = unknown>(path: string, body: unknown = {}, label?: string) {
     if (busy) return;
@@ -240,6 +242,10 @@
         <label class="check"><input type="checkbox" bind:checked={reconcileTracking} disabled={busy} />Apply Coast tracking when items become available</label>
         <p class="small">Fill empty supported fields. Divergent server state follows your conflict preference. This setting is independent of imports.</p>
         <div><Button  disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/reconciliation`,{enabled:reconcileTracking},'Reconciliation preference saved.')}>Save reconciliation preference</Button></div>
+        <label class="check"><input type="checkbox" bind:checked={syncWatchRemovals} disabled={busy} />Sync confirmed watch removals to Jellyfin</label>
+        <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/watch-removals`,
+          {enabled:syncWatchRemovals,accountGeneration:provider.connection!.accountGeneration},
+          'Watch removal preference saved.')}>Save watch removal preference</Button></div>
       </div>{/if}
     {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><label class="check"><input type="checkbox" bind:checked={liveRead} disabled={busy} />Read live activity</label><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
     {#if provider.provider === 'steam'}<div class="stack">

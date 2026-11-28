@@ -39,6 +39,7 @@ import { PermanentActionError, tagDiagnosticStage } from '#lib/server/queue/inde
 import { notify } from '#lib/server/notifications/index.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
+import { linkWatch } from './watch-links.server';
 import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity } from '#lib/catalogue/tmdb-match.server.js';
 import { anthologySeason, anthologyTmdb } from '#lib/catalogue/anthology.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
@@ -1063,6 +1064,7 @@ export async function executeJellyfinUserState(
       value: v.union([v.boolean(), v.pipe(v.number(), v.minValue(0))]),
       durationSeconds: v.optional(v.number()),
       playCount: v.optional(v.pipe(v.number(),v.integer(),v.minValue(0),v.maxValue(2147483647))),
+      watchEventId: v.optional(v.pipe(v.string(),v.uuid())),
       intentVersion: v.optional(v.pipe(v.string(),v.uuid())),
       backfill: v.optional(v.boolean(),false),
     }),
@@ -1102,6 +1104,7 @@ export async function executeJellyfinUserState(
   if (!sameValue(current, desired)) return;
   if(!items.length)return; // Durable intent remains; a future successful user sync can deliver it.
   const itemUserData = work.kind === 'book' || work.kind === 'comic' || work.kind === 'collection';
+  let deliveredWatch = false;
   for (const item of items) {
     const music = work?.category === 'music'
       ? await adapter.musicItem(connection.externalUserId!, item.id).catch(cause => { throw tagDiagnosticStage(cause, 'provider-read'); })
@@ -1140,11 +1143,24 @@ export async function executeJellyfinUserState(
         await adapter.setListeningSummary(connection.externalUserId!, item.id, Number(desired.playCount));
       else if (music && data.field === 'favourite')
         await adapter.setMusicFavourite(connection.externalUserId!, item.id, Boolean(data.value));
-      else if ((data.field === 'watched' ? remote?.played : remote?.favourite) !== Boolean(data.value))
-        await adapter.setUserState(connection.externalUserId!, item.id, data.field, Boolean(data.value));
+      else if ((data.field === 'watched' ? remote?.played : remote?.favourite) !== Boolean(data.value)) {
+        if (data.field === 'watched' && data.value === false) {
+          // Jellyfin's Mark Unplayed endpoint can also erase the play count and date.
+          if (!remote || !('playCount' in remote) || typeof remote.playCount !== 'number') continue;
+          const date = 'lastPlayedAt' in remote && typeof remote.lastPlayedAt === 'string' ? remote.lastPlayedAt : null;
+          await adapter.setViewingSummary(connection.externalUserId!, item.id,
+            { watched:false, playCount:remote.playCount, positionSeconds:0, lastWatchedAt:date });
+        } else {
+          await adapter.setUserState(connection.externalUserId!, item.id, data.field, Boolean(data.value));
+          deliveredWatch ||= data.field === 'watched' && Boolean(data.value);
+        }
+      }
     } catch (cause) { throw tagDiagnosticStage(cause, 'provider-write'); }
   }
-  await acknowledgeProviderValue(userId, connectionId, data.mediaId, category, desired);
+  const watchId = data.watchEventId;
+  if(deliveredWatch && watchId)await getDb().transaction(tx=>linkWatch(tx,userId,connectionId,
+    connection.accountGeneration,data.mediaId,`delivery:${watchId}`,watchId));
+  await acknowledgeProviderValue(userId, connectionId, data.mediaId, category, desired, connection.accountGeneration);
   if(intentFilter)await getDb().delete(reconciliationIntents).where(intentFilter);
 }
 
@@ -1163,7 +1179,7 @@ export async function executeJellyfinScrobble(
     }),
     input
   );
-  const { playbackSessions } = await import('#lib/server/db/schema.js');
+  const { playbackSessions, trackingEvents } = await import('#lib/server/db/schema.js');
   const [session] = await getDb()
     .select()
     .from(playbackSessions)
@@ -1195,4 +1211,12 @@ export async function executeJellyfinScrobble(
     paused: data.paused,
     method: session.delivery === 'direct' ? 'DirectPlay' : 'Transcode',
   });
+  if (session.mediaType === 'video' && data.event !== 'start' && session.durationSeconds && data.positionSeconds / session.durationSeconds >= 0.9) {
+    const viewing = session.viewingId ?? session.id;
+    await getDb().transaction(async tx => {
+      const [watch] = await tx.select({ id:trackingEvents.id }).from(trackingEvents).where(and(eq(trackingEvents.userId,userId),
+        eq(trackingEvents.source,'playback'),eq(trackingEvents.sourceEventId,`playback:${viewing}`)));
+      if (watch) await linkWatch(tx,userId,connectionId,connection.accountGeneration,session.mediaId,`playback:${viewing}`,watch.id);
+    });
+  }
 }

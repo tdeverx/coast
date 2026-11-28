@@ -1,47 +1,47 @@
 <script lang="ts">
-  import { preloadData } from '$app/navigation';
   import { page } from '$app/state';
-  import { tick, untrack } from 'svelte';
+  import { tick, untrack, type ComponentProps } from 'svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { backMediaDetails, closeMediaDetails } from '#lib/ui/media-navigation.js';
-  import { message } from '#lib/ui/client.js';
-  import type { PageData } from '../../routes/settings/[[section]]/$types';
+  import { api, message } from '#lib/ui/client.js';
+  import type { loadSettingsData } from './data.server.js';
   import { onSettingsRefresh } from './overlay-refresh.js';
-  import type { settingsTarget } from './navigation.js';
+  import { settingsTargetAllowed, type settingsTarget } from './navigation.js';
 
   let { target }: { target: ReturnType<typeof settingsTarget> } = $props();
   let SettingsPage = $state<typeof import('./redesign/SettingsEditor.svelte').default>();
-  let view = $state.raw<{ href: string; viewer: string; data: PageData }>();
+  let view = $state.raw<{ href: string; viewer: string; data: ComponentProps<NonNullable<typeof SettingsPage>>['data'] }>();
   let error = $state('');
-  let request = 0;
+  let pending: AbortController | undefined;
   const href = $derived(target?.href);
   const viewer = $derived(page.data.user);
   const viewerId = $derived(viewer?.id);
-  const allowed = $derived(page.data.capabilities?.settingsSidebar === true && target && viewer && (!target.admin || viewer.role === 'admin')
-    && (!viewer.access?.libraryOnly || !target.section || ['account', 'appearance', 'features'].includes(target.section)));
+  const allowed = $derived(page.data.capabilities?.settingsSidebar === true && target && viewer && settingsTargetAllowed(target,viewer));
   const open = $derived(!!target && !!allowed && view?.viewer === viewerId);
 
   async function load(href: string, viewer: string, navigateOnError: boolean) {
-    const id = ++request;
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
     try {
-      const [component, result] = await Promise.all([
+      const [component, data] = await Promise.all([
         SettingsPage ?? import('./redesign/SettingsEditor.svelte').then(module => module.default),
-        preloadData(href),
+        api<Awaited<ReturnType<typeof loadSettingsData>>>(`settings/sidebar?${new URLSearchParams({target:href})}`,undefined,'GET',{signal:controller.signal}),
       ]);
-      if (id !== request) return;
-      if (result.type !== 'loaded' || result.status !== 200) {
-        throw new Error(result.type === 'error' ? result.error.message : 'Settings are unavailable.');
-      }
+      if (controller.signal.aborted) return;
       SettingsPage = component;
-      view = { href, viewer, data: result.data as PageData };
+      const { user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } = page.data;
+      view = { href, viewer, data: { ...data, user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } };
       await tick();
     } catch (cause) {
-      if (id !== request) return;
+      if (controller.signal.aborted) return;
       error = message(cause);
       if (navigateOnError) {
         if (view && page.state.mediaDetailDepth && page.state.mediaDetailDepth > 1) void backMediaDetails();
         else void closeMediaDetails();
       }
+    } finally {
+      if (pending === controller) pending = undefined;
     }
   }
 
@@ -55,7 +55,7 @@
       return;
     }
     untrack(() => { void load(currentHref, id, true); });
-    return () => { request++; };
+    return () => { pending?.abort(); };
   });
 
   $effect(() => onSettingsRefresh(async () => {

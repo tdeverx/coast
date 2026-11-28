@@ -82,3 +82,16 @@ export async function updateJellyfinReconciliation(userId:string,connectionId:st
   if(enabled) await enqueueAction({userId,connectionId,kind:'jellyfin.sync',payload:{}});
   return {enabled};
 }
+
+export async function updateJellyfinWatchRemovals(userId: string, connectionId: string, input: unknown) {
+  await connectionFor(userId, connectionId, 'jellyfin');
+  const { enabled, accountGeneration } = v.parse(v.object({ enabled: v.boolean(), accountGeneration: uuid }), input);
+  const [updated] = await getDb().update(providerConnections).set({
+    settings: sql`${providerConnections.settings} || jsonb_build_object('syncWatchRemovals', ${enabled}::boolean)`,
+    updatedAt: new Date(),
+  }).where(and(eq(providerConnections.id, connectionId), eq(providerConnections.userId, userId),
+    eq(providerConnections.accountGeneration, accountGeneration), eq(providerConnections.status, 'connected')))
+    .returning({ id: providerConnections.id });
+  if (!updated) throw new AppError(409, 'The Jellyfin account changed. Reload before saving preferences.');
+  return { enabled };
+}

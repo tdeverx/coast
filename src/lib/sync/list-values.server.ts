@@ -130,7 +130,7 @@ export async function reconcileProviderList(
   listId: string,
   remote: ListValue,
   initial = false,
-  options: { direction?:'import'|'export'; accountGeneration?:string; initialSnapshot?:Pick<ListValue,'name'|'description'>; onReconciled?:(tx:Transaction,decision:'agree'|'local'|'remote'|'conflict')=>Promise<void> } = {}
+  options: { direction?:'import'|'export'; accountGeneration?:string; partial?:boolean; initialSnapshot?:Pick<ListValue,'name'|'description'>; onReconciled?:(tx:Transaction,decision:'agree'|'local'|'remote'|'conflict')=>Promise<void> } = {}
 ) {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
@@ -155,6 +155,16 @@ export async function reconcileProviderList(
     const previous = saved ? {...saved,remote:projectProviderList(saved.remote as ListValue,supported),
       agreed:saved.agreed ? projectProviderList(saved.agreed as ListValue,supported) : null} : undefined;
     const untouchedInitial=initial&&(!options.initialSnapshot||(!local.items.length&&local.name===options.initialSnapshot.name&&local.description===options.initialSnapshot.description));
+    if (options.partial) {
+      // Keep local edits and abstain from removal or reordering on a partial observation.
+      const agrees = previous?.agreed && !previous.conflict &&
+        sameValue(local, previous.agreed) && sameValue(previous.remote, previous.agreed);
+      if (!(untouchedInitial && !previous) && !agrees) {
+        await options.onReconciled?.(tx, 'local');
+        return 'local';
+      }
+      remote = { ...(previous ? local : remote), items: [...new Set([...local.items, ...remote.items])] };
+    }
     let decision:'agree'|'local'|'remote'|'conflict' = remote.deleted
       ? previous?.agreed?.deleted && !local.items.length ? 'agree' : 'conflict'
       : untouchedInitial && !previous
@@ -168,10 +178,10 @@ export async function reconcileProviderList(
       .from(syncListValues)
       .where(and(eq(syncListValues.listId, listId), eq(syncListValues.conflict, true)))
       .limit(1);
-    const automatic = (decision === 'conflict' || !!pending) && preference !== 'manual';
+    const automatic = !options.partial && (decision === 'conflict' || !!pending) && preference !== 'manual';
     if (!automatic && decision === 'remote') {
       await applyListValue(tx, listId, remote);
-      await exportLists(tx, userId, listId, connectionId);
+      if (!options.partial) await exportLists(tx, userId, listId, connectionId);
     }
     const agreed =
       decision === 'remote' || decision === 'agree' ? remote : (previous?.agreed ?? null);

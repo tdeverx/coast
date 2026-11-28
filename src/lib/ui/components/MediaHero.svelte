@@ -8,7 +8,6 @@
   import type { MediaView } from '#lib/ui/types.js';
   import { createHeroPresentation, screenItem, type HeroItem } from '#lib/ui/heroes/presentation.svelte.js';
   import { createHeroPlayback } from '#lib/ui/heroes/playback.svelte.js';
-  import { stretchHeroAtTop } from '#lib/ui/heroes/stretch.js';
   import { setHeroMuted } from '#lib/playback/client.svelte.js';
   import { usePlayback } from '#lib/playback/context.svelte.js';
   import { provideRetention } from '#lib/ui/retention.js';
@@ -97,7 +96,6 @@
   data-alignment={alignment}
   class:fading={hero.fading}
   bind:this={hero.host}
-  use:stretchHeroAtTop
   data-hero-id={identity?.id ?? hero.active?.id}
   data-hero-phase={identity ? undefined : hero.phase}
   aria-label={identity?.title ?? hero.active?.title}
@@ -288,14 +286,6 @@
   }
   .art.monochrome .artwork { filter: grayscale(1); }
   .artwork {position:absolute;inset:0;}
-  .artwork, .hero-video video {
-    transform: var(--hero-pull, none);
-    transform-origin: top center;
-    transition: transform 180ms var(--ease);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .artwork, .hero-video video { transform: none; transition: none; }
-  }
   .art img {
     position: absolute;
     inset: 0;

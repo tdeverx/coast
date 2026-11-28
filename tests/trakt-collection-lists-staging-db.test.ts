@@ -1,9 +1,12 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
+import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import * as tmdbConnection from '../src/lib/providers/tmdb/connection.server';
+import { ProviderHttpError } from '../src/lib/server/security/provider-fetch';
 import { importTraktFromAdapter } from '../src/lib/sync/trakt-import.server';
 import { reconcileProviderValue } from '../src/lib/sync/values.server';
 import { reconcileProviderList } from '../src/lib/sync/list-values.server';
@@ -19,7 +22,7 @@ const execute=(id:string,adapter:TraktAdapter,preferences:SyncPreferences,checkp
 const action=async(kind='trakt.import')=>(await getDb().insert(s.outboxActions).values({userId,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind,payload:{},state:'running',attempts:1}).returning())[0].id;
 async function finish(id:string,adapter:TraktAdapter,preferences:SyncPreferences){
   for(let chunk=0;chunk<100;chunk++){
-    try{await execute(id,adapter,preferences);return;}catch(error){if(!(error instanceof JobYield))throw error;}
+    try{return await execute(id,adapter,preferences);}catch(error){if(!(error instanceof JobYield))throw error;}
   }
   throw new Error('Fixture import did not finish in bounded chunks.');
 }
@@ -45,6 +48,29 @@ afterAll(async()=>{
   await getDb().delete(s.users).where(eq(s.users.id,userId));await getDb().delete(s.providerInstances).where(eq(s.providerInstances.id,instanceId));
   const roots=await getDb().execute<{id:string}>(sql`select distinct media_id as id from external_ids where provider='trakt' and external_id like '18900%'`);
   for(const {id} of roots){await getDb().delete(s.media).where(eq(s.media.id,id));await getDb().delete(s.works).where(eq(s.works.id,id));}
+});
+
+run('missing catalogue matches preserve collection observations and allow later items to import', async () => {
+  const db = getDb();
+  const id = await action();
+  const missing = { title: 'Unmatched collection movie', ids: { trakt: base + 901 } };
+  await reconcileProviderValue(userId, connection.id, absentId, 'collection', { value: true }, { source: 'trakt' });
+  const adapter = new TraktAdapter(async path => {
+    const url = new URL(path, 'https://fixture.invalid');
+    if (url.pathname === '/sync/last_activities') return { all: 'stable' };
+    if (url.pathname === '/sync/collection/movies') return [{ movie: missing }, { movie }];
+    if (url.pathname === '/sync/collection/episodes') return [];
+    throw new Error(`Unexpected fixture Trakt path: ${path}`);
+  }, 'client', 'secret');
+  expect(await finish(id, adapter, { ...sync, collection: true })).toMatchObject({ unmatched: 1 });
+  const state = await db.select().from(s.trackingState).where(eq(s.trackingState.userId, userId));
+  expect(state.filter(row => row.collected).map(row => row.mediaId)).toEqual(expect.arrayContaining([movieId, absentId]));
+  expect(await db.select().from(s.traktCatalogueIssues).where(eq(s.traktCatalogueIssues.externalId, String(missing.ids.trakt))))
+    .toEqual([expect.objectContaining({ kind: 'movie', reason: 'no-verified-match' })]);
+  await db.update(s.outboxActions).set({ state: 'succeeded' }).where(eq(s.outboxActions.id, id));
+  // Later fixtures establish their own observations for the same titles.
+  await db.delete(s.syncValues).where(eq(s.syncValues.connectionId, connection.id));
+  await db.delete(s.trackingState).where(eq(s.trackingState.userId, userId));
 });
 
 run('movie and episode pages resume; incomplete episode pages cannot publish absence',async()=>{
@@ -176,3 +202,59 @@ run('a local edit to a newly imported list between member pages remains on the c
   expect((await db.select().from(s.syncListValues).where(eq(s.syncListValues.listId,target.id)))[0].conflict).toBe(true);
   await db.update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,id));
 },30_000);
+
+run('Trakt lists continue after a missing season and clear its admin flag after a verified match', async () => {
+  const db = getDb();
+  const id = await action('trakt.lists-import');
+  const listId = base + 700;
+  const missing = { title: 'Unavailable series', ids: { trakt: base + 701, tmdb: base + 702 } };
+  const season = { number: 1, ids: { trakt: base + 703 } };
+  const [target] = await db.insert(s.lists).values({ userId, name: 'Partial list fixture', source: 'trakt',
+    sourceAccountId: connection.syncAccountId, sourceConnectionId: connection.id, externalId: String(listId) }).returning();
+  await reconcileProviderList(userId, connection.id, target.id, { name: target.name, description: '', items: [absentId] }, true);
+  const members = async () => (await db.select().from(s.listItems).where(eq(s.listItems.listId, target.id))
+    .orderBy(asc(s.listItems.position))).map(row => row.mediaId);
+  const flags = () => db.select().from(s.traktCatalogueIssues).where(and(eq(s.traktCatalogueIssues.instanceId, instanceId),
+    eq(s.traktCatalogueIssues.externalId, String(season.ids.trakt))));
+  const adapter = new TraktAdapter(async path => {
+    const url = new URL(path, 'https://fixture.invalid');
+    if (url.pathname === '/sync/last_activities') return { all: 'partial-list-fixture' };
+    if (url.pathname === '/users/me/lists') return [{ name: target.name, ids: { trakt: listId, slug: 'partial-fixture' } }];
+    if (url.pathname.includes(`/lists/${listId}/items/`)) return [{ show: missing, season }, { movie }];
+    throw new Error(`Unexpected fixture Trakt path: ${path}`);
+  }, 'client', 'secret');
+  let status = 503;
+  const tmdb = spyOn(tmdbConnection, 'getTmdb').mockResolvedValue(new TmdbAdapter(async path => {
+    expect(path).toStartWith(`/3/tv/${missing.ids.tmdb}?`);
+    throw new ProviderHttpError(status);
+  }));
+  const preferences = { ...sync, lists: true };
+  try {
+    await expect(finish(id, adapter, preferences)).rejects.toMatchObject({ status: 503 });
+    expect(await flags()).toEqual([]);
+    expect(await members()).toEqual([absentId]);
+
+    status = 404;
+    expect(await finish(id, adapter, preferences)).toMatchObject({ unmatched: 1 });
+    expect(await members()).toEqual([absentId, movieId]);
+    expect(await flags()).toEqual([expect.objectContaining({ kind: 'season', showTitle: missing.title,
+      seasonNumber: 1, reason: 'missing-tmdb-item', providerIds: { 'Show tmdb': String(missing.ids.tmdb) } })]);
+    await db.update(s.outboxActions).set({ state: 'succeeded' }).where(eq(s.outboxActions.id, id));
+
+    const retry = await action('trakt.lists-import');
+    expect(await finish(retry, adapter, preferences)).toMatchObject({ unmatched: 1 });
+    expect(await flags()).toHaveLength(1);
+    await db.update(s.outboxActions).set({ state: 'succeeded' }).where(eq(s.outboxActions.id, retry));
+
+    const matchedShow = await ingestMetadata({ provider: 'tmdb', externalId: String(missing.ids.tmdb), kind: 'show', title: missing.title });
+    const matchedSeason = await ingestMetadata({ provider: 'tmdb', externalId: `${missing.ids.tmdb}:season:1`, kind: 'season',
+      title: 'Season 1', seasonNumber: 1, externalIds: { trakt: String(season.ids.trakt) } }, { showId: matchedShow.id });
+    const corrected = await action('trakt.lists-import');
+    expect(await finish(corrected, adapter, preferences)).toMatchObject({ unmatched: 0 });
+    expect(await flags()).toEqual([]);
+    expect(await members()).toEqual([matchedSeason.id, movieId]);
+    await db.update(s.outboxActions).set({ state: 'succeeded' }).where(eq(s.outboxActions.id, corrected));
+  } finally {
+    tmdb.mockRestore();
+  }
+});

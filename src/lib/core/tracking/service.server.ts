@@ -100,7 +100,7 @@ async function warningFor(
   state: TrackingProjection
 ): Promise<string | null> {
   if (input.action === 'unwatch' && (state.positionSeconds >= 1200 || state.playCount >= 3))
-    return 'This will clear substantial viewing progress. Your viewing history will be preserved. Continue?';
+    return 'This will mark the title unwatched and clear substantial viewing progress. Continue?';
   if (
     input.action === 'progress' &&
     state.positionSeconds >= 1200 &&
@@ -216,35 +216,6 @@ async function applyChange(
   }
   const imported = input.source !== 'coast' && input.source !== 'playback';
   const occurredAtKnown = input.occurredAtKnown ?? (!imported || !!input.occurredAt);
-  if (state.watched && input.action === 'watch' && input.source === 'trakt' &&
-    input.sourceEventId && occurredAtKnown && input.occurredAt
-  ) {
-    const occurredAt = new Date(input.occurredAt);
-    // Pair one observation per provider. Identical timestamps within one provider
-    // can still represent distinct records, so consume each match only once.
-    const [watch] = await tx.execute<{ id: string }>(sql`
-      select e.id from tracking_events e
-      where e.user_id = ${userId} and e.media_id = ${input.mediaId} and e.occurred_at = ${occurredAt.toISOString()}::timestamptz
-        and e.action = 'watch' and e.applied and e.occurred_at_known and e.source = 'jellyfin'
-        and not exists (select 1 from tracking_events merged where merged.merged_into = e.id)
-      order by e.created_at, e.id limit 1
-    `);
-    if (watch) {
-      await tx.insert(trackingEvents).values({
-        userId,
-        mediaId: input.mediaId,
-        action: 'watch',
-        source: input.source,
-        sourceEventId: input.sourceEventId,
-        value: input.value,
-        rewatch: input.rewatch,
-        occurredAt,
-        applied: false,
-        mergedInto: watch.id,
-      });
-      return { state, eventId: watch.id, changed: false, progressChanged: false, duplicate: true, reviewRequired: false };
-    }
-  }
   const projected = projectTracking(state, {
     ...input,
     occurredAt: occurredAtKnown
@@ -647,7 +618,7 @@ export async function bulkTrackInTransaction(
     existing.some((state) => state.watched || state.positionSeconds > 0)
   )
     throw new AcknowledgementRequired(
-      `Mark ${ids.length} ${parent.kind === 'collection' ? 'titles and episodes' : 'episodes'} unwatched? Your viewing history will be preserved.`
+      `Mark ${ids.length} ${parent.kind === 'collection' ? 'titles and episodes' : 'episodes'} unwatched?`
     );
   const collectionEntries =
     !input.sequence && parent.kind === 'collection' && input.action === 'watch'
@@ -796,7 +767,9 @@ export async function rebuildHistoryInTransaction(
   tx: Transaction,
   userId: string,
   mediaIds: string[],
-  removed: (typeof trackingEvents.$inferSelect)[] = []
+  removed: (typeof trackingEvents.$inferSelect)[] = [],
+  clearPlayCount = false,
+  preserveImportedCounts = false
 ) {
   for (const mediaId of mediaIds) {
     const previous = await ensureProjection(tx, userId, mediaId);
@@ -833,7 +806,7 @@ export async function rebuildHistoryInTransaction(
     );
     // Jellyfin supplies a cumulative count, not an event for each historical play.
     // Keep that surplus unless its imported watch summary is explicitly removed.
-    if (!deleted.some((event) => event.action === 'watch' && event.source === 'jellyfin'))
+    if (!clearPlayCount && (preserveImportedCounts || !deleted.some((event) => event.action === 'watch' && event.source === 'jellyfin')))
       state.playCount += Math.max(0, previous.playCount - original.playCount);
     await tx
       .update(trackingState)
@@ -847,9 +820,9 @@ export async function rebuildHistoryInTransaction(
       })
       .where(trackingKey(userId, mediaId));
     // Old edition-specific seeks must not override the rebuilt canonical position.
-    await tx
-      .delete(editionProgress)
-      .where(and(eq(editionProgress.userId, userId), eq(editionProgress.mediaId, mediaId)));
+    if (!preserveImportedCounts || clearPlayCount || state.positionSeconds !== previous.positionSeconds)
+      await tx.delete(editionProgress)
+        .where(and(eq(editionProgress.userId, userId), eq(editionProgress.mediaId, mediaId)));
   }
   await refreshAncestors(tx, userId, mediaIds, true);
 }

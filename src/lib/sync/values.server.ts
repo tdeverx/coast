@@ -197,6 +197,7 @@ export async function reconcileProviderValue(
     importRemote?: boolean;
     traktDirection?: 'import'|'export';
     occurredAt?: string;
+    confirmedUnwatch?: boolean;
     apply?: (tx: Transaction) => Promise<unknown>;
     onReconciled?: (tx: Transaction, decision: 'agree' | 'local' | 'remote' | 'conflict') => Promise<void>;
   } = {}
@@ -216,7 +217,8 @@ export async function reconcileProviderValue(
     const isTrakt = options.source === 'trakt';
     if (isTrakt && !traktAllows(connection.settings, options.traktDirection ?? 'import', feature))
       throw new Error('This Trakt sync category is disabled.');
-    const importRemote = options.importRemote !== false && (!isTrakt || traktAllows(connection.settings, 'import', feature));
+    const importRemote = options.importRemote !== false && (!isTrakt || traktAllows(connection.settings, 'import', feature)) &&
+      (options.source !== 'jellyfin' || connection.settings.importPlayback !== false);
     const [previous] = await tx
       .select()
       .from(syncValues)
@@ -312,6 +314,7 @@ export async function reconcileProviderValue(
     // A preferred account can also settle conflicts first observed on another destination.
     const automatic = (decision === 'conflict' || !!pending) && preference !== 'manual';
     let duplicateObservation = false;
+    let watchEventId: string | undefined;
     if (automatic) {
       decision = preference;
       let winning = preference === 'remote' ? remote : local;
@@ -336,12 +339,13 @@ export async function reconcileProviderValue(
       let changed = true;
       if (options.apply) {
         const result = (await options.apply(tx)) as
-          | { changed?: boolean; duplicate?: boolean; reviewRequired?: boolean; importedPlayCount?:number }
+          | { changed?: boolean; duplicate?: boolean; reviewRequired?: boolean; importedPlayCount?:number; eventId?:string|null }
           | undefined;
         retainImportWatermark(result);
         changed = !!result?.changed && !result.duplicate && !result.reviewRequired;
         if (result?.reviewRequired) decision = 'conflict';
         else if (changed) decision = 'remote';
+        if (category === 'history' && changed) watchEventId = result?.eventId ?? undefined;
       } else if(musicHistory){
         const result=await applyRemote();
         retainImportWatermark(result);
@@ -357,7 +361,12 @@ export async function reconcileProviderValue(
           options.occurredAt
         );
       if (changed)
-        await enqueueSyncValueInTransaction(tx, userId, mediaId, category,musicHistory?await localSyncValue(tx,userId,mediaId,category):remote, connectionId);
+        await enqueueSyncValueInTransaction(tx, userId, mediaId, category,musicHistory?await localSyncValue(tx,userId,mediaId,category):remote, connectionId, watchEventId);
+    }
+    if (options.confirmedUnwatch && options.source === 'jellyfin' && category === 'history' &&
+      decision === 'remote' && previous?.remote.value === true && previous.agreed?.value === true && remote.value === false) {
+      const { clearPlaysOnUnwatch } = await import('./history-removal.server');
+      await clearPlaysOnUnwatch(tx,userId,mediaId,connectionId);
     }
     const agreed =
       automatic || decision === 'remote' || decision === 'agree'

@@ -52,7 +52,7 @@ export const preferenceFields = {
   privacy:['social'],
   appearance: ['shareDemand', 'fullWidth', 'liquidGlass', 'originalTitles', 'monochromeMissing', 'sanitizeOddReadingPages', 'region', 'notificationLevel'],
   playback: ['listenThreshold', 'subtitlesAlways', 'subtitleLanguages', 'subtitlePrompt'],
-  connections: ['syncConflictWinner'],
+  connections: ['syncConflictWinner', 'clearPlaysOnUnwatch'],
 } as const;
 
 export const policySegments = [

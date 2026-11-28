@@ -96,7 +96,7 @@
       "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/MemberFeaturePermissions.svelte",
       "src/lib/settings/SettingsOverview.svelte",
-      "src/lib/settings/UnmatchedJellyfinItems.svelte",
+      "src/lib/settings/UnmatchedCatalogueItems.svelte",
       "src/lib/settings/redesign/AccountAccessControls.svelte",
       "src/lib/settings/redesign/AdminInviteSettings.svelte",
       "src/lib/settings/redesign/CollectionProjectionSettings.svelte",

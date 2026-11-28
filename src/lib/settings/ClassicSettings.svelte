@@ -25,7 +25,7 @@
   import BackupSettings from '#lib/backups/BackupSettings.svelte';
   import BenchmarkSettings from '#lib/benchmarks/BenchmarkSettings.svelte';
   import AdminDemand from '#lib/settings/AdminDemand.svelte';
-  import UnmatchedJellyfinItems from '#lib/settings/UnmatchedJellyfinItems.svelte';
+  import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
   import IntegrationSettings from '#lib/ui/components/IntegrationSettings.svelte';
   import ConflictList from '#lib/ui/components/ConflictList.svelte';
   import { page } from '$app/state';
@@ -799,7 +799,9 @@
               Your choice applies when syncing; conflicts the preferred account cannot resolve stay
               in Sync conflicts. Sync permissions and enabled categories still apply.
             </p>
-            {@render saveControls('Save conflict preference')}
+            <label class="check"><input type="checkbox" bind:checked={prefs.clearPlaysOnUnwatch} disabled={busy} />Clear watch history when a title is marked unwatched</label>
+            <p class="small">Clear all plays for that title in Coast and send removals to linked accounts that allow them.</p>
+            {@render saveControls('Save sync preferences')}
           </form>
           {#each data.providers.filter((p) => p.enabled && !['tmdb', 'igdb'].includes(p.provider)) as p (p.id)}<ConnectionCard
               provider={p}
@@ -962,11 +964,14 @@
           </form>
         </div>
       {:else if data.section === 'integrations'}
-        {#if data.unmatchedJellyfin}
-          <UnmatchedJellyfinItems data={data.unmatchedJellyfin} />
+        {#if data.unmatchedCatalogue}
+          <UnmatchedCatalogueItems data={data.unmatchedCatalogue} />
         {:else}
           <div class="stack">
-            <div><Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button></div>
+            <div class="row">
+              <Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button>
+              <Button href="/settings/integrations?view=unmatched-trakt" emphasis="subtle">Unmatched Trakt items</Button>
+            </div>
             <IntegrationSettings providers={data.providers}
               experimentalGaming={data.classicIntegrationMedia.gaming}
               experimentalComics={data.classicIntegrationMedia.comics} />
