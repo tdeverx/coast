@@ -10,7 +10,7 @@
   } = $props();
   const selection = $derived(info.selection);
   const encode = $derived(info.allowTranscode && selection.mode !== 'direct');
-  const audio = $derived(info.audioTracks.find(track => track.index === selection.audioTrack) ??
+  const audio = $derived(info.audioTracks.find(track => track.index === (selection.audioTrack ?? info.audioIndex)) ??
     info.audioTracks.find(track => track.default) ?? info.audioTracks[0]);
   const directUnavailable = $derived(info.mode === 'transcode' && !requiresQualityEncoding(selection) && selection.mode !== 'direct');
   const video = [{ value: 'h264', label: 'H.264' }, { value: 'hevc', label: 'H.265 (HEVC)' }] as const;
@@ -44,7 +44,7 @@
   </Button>
 {:else if section === 'audio-track' && info.audioTracks.length}
   <Button menu label="Audio track" icon="volume" panel {disabled}>
-    <Button item selection="radio" checked={selection.audioTrack === undefined} onclick={() => set('audioTrack', undefined)}>Automatic</Button>
+    <Button item selection="radio" checked={selection.audioTrack === undefined} onclick={() => set('audioTrack', undefined)}>Automatic{#if audio} · {audio.label}{/if}</Button>
     <div class="menu-divider" role="separator"></div>
     {#each info.audioTracks as track (track.index)}
       <Button item selection="radio" checked={selection.audioTrack === track.index} disabled={!encode}

@@ -14,6 +14,7 @@
  import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
  import { api,message,ApiError,isFeatureDisabled } from '#lib/ui/client.js';
  let open=$state(false),error=$state('');
+ let pendingHref=$state<string>();
  let loadedViewer:string|undefined;
  let editionName=$state<string>();
  type Profile=Awaited<ReturnType<typeof import('#lib/profile/details.server.js').loadProfileDetails>>;
@@ -40,6 +41,7 @@
  const refreshKey=$derived(JSON.stringify([contentRevisionKey(page.data,['tracking']),page.data.capabilities]));
  const profileRevision=$derived(contentRevisionKey(page.data,['social']));
  const currentHref=$derived(detailPanelHref(panelAddress(page),page.state));
+ const loading=$derived(!!pendingHref&&pendingHref===currentHref&&shownHref!==pendingHref);
  async function publicProfile(href:string):Promise<Detail> {
    const result=await preloadData(href);
    if(result.type!=='loaded'||result.status!==200||!result.data.profile?.visibility.details)throw new ApiError('This profile is private or unavailable.',404);
@@ -50,6 +52,7 @@
  $effect(()=>{
   const href=currentHref,depth=page.state.mediaDetailDepth??1,viewer=page.data.user?.id;
   const settings=href&&settingsTarget(href,page.url);
+  pendingHref=undefined;
   if(!href||viewer!==loadedViewer||settings){open=false;resolved=null;editionName=undefined;}
   if(settings)return;
   const target=href?mediaDetailTarget(href,page.url)??sectionTarget(href,page.url):null;
@@ -65,6 +68,7 @@
     return;
   }
   refreshKey;
+  if ('kind' in target && target.kind !== 'personalise' && target.kind !== 'profile' && !target.section) pendingHref=href;
   const controller=new AbortController();
   if ('kind' in target && target.kind === 'profile') profileRevision;
   const response = !viewer ? publicProfile(target.href) : !('kind' in target) ? Promise.resolve<Detail>({kind:'row',data:{href:target.href}})
@@ -76,11 +80,10 @@
     if(controller.signal.aborted)return;
     let enhancement:Promise<EnhancedDetails>|undefined;
     if(result.kind==='screen'){
-     Details=(await import('#lib/media/Details.svelte')).default;
-     if(controller.signal.aborted)return;
      enhancement=api<{kind:string;data:EnhancedDetails}>(`media/details?href=${encodeURIComponent(target.href)}&enhance=true`,undefined,'GET',{signal:controller.signal})
       .then(enhanced=>{if(enhanced.kind!=='screen')throw new Error('This title changed. Open its details again.');return enhanced.data;})
       .catch(()=>({...result.data,requestable:false}));
+     Details=(await import('#lib/media/Details.svelte')).default;
     }else if(result.kind==='reading')ReadingDetails=(await import('#lib/reading/Details.svelte')).default;
     else if(result.kind==='game')GameDetails=(await import('#lib/games/Details.svelte')).default;
     else if(result.kind==='music')MusicDetails=(await import('#lib/music/Details.svelte')).default;
@@ -92,11 +95,12 @@
     else PersonDetails=(await import('#lib/media/PersonDetails.svelte')).default;
     if(!controller.signal.aborted){
      if(shownHref!==href)editionName=result.kind==='screen'&&'edition' in target&&target.edition!==null?namedEdition(target.edition,result.data.item.title).value:undefined;
-     resolved={href,depth,detail:result,enhancement};open=true;
+     resolved={href,depth,detail:result,enhancement};pendingHref=undefined;open=true;
     }
    })
    .catch(cause=>{
      if(controller.signal.aborted)return;
+     pendingHref=undefined;
      error=message(cause);
      // Unshared profile sections deliberately respond with 404. A refresh can revoke the visible one.
      const withdrawnProfile=cause instanceof ApiError && cause.status===404 && resolved?.detail.kind==='profile' && resolved.href===href;
@@ -113,11 +117,30 @@
 
   reportFailure(()=>error);
 </script>
-<DetailOverlay sectionPage={data?.kind==='row'} preserveHero={data?.kind==='profile'} customControls={data?.kind==='personalise'} title={data?.kind==='personalise'?'Personalise':undefined} open={open&&!playbackVisible(player)&&!reader.visible} {editions} bind:editionName onclose={data?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={shownHref}>
+<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} customControls={!loading&&data?.kind==='personalise'} title={!loading&&data?.kind==='personalise'?'Personalise':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
+
+ {#if loading}
+   <p class="sr-only" role="status">Loading media details…</p>
+   <div aria-hidden="true" class="detail-placeholder">
+     <div class="skeleton placeholder-hero">
+       <span class="skeleton-line placeholder-title"></span>
+       <span class="skeleton-line placeholder-meta"></span>
+     </div>
+     <div class="content placeholder-rows">
+       {#each [1, 2] as row (row)}
+         <div class="placeholder-row"><span class="skeleton skeleton-line placeholder-heading"></span>
+           <div class="placeholder-cards">
+             {#each [1, 2, 3] as card (card)}<div class="skeleton media-surface-edge"></div>{/each}
+           </div>
+         </div>
+       {/each}
+     </div>
+   </div>
+ {/if}
 
  <div class="detail-content" inert={shownHref!==currentHref} aria-busy={shownHref!==currentHref}>
  <!-- Each keyed item owns its payload until disposal, including outgoing section chrome reads. -->
- {#each resolved?[resolved]:[] as view (`${view.href}:${view.detail.kind}`)}
+ {#each !loading&&resolved?[resolved]:[] as view (`${view.href}:${view.detail.kind}`)}
   {#if view.detail.kind==='personalise'&&PersonaliseEditor}<PersonaliseEditor onclose={closed}/>
   {:else if view.detail.kind==='row'&&RowDetails}<RowDetails href={view.detail.data.href} artwork={view.detail.data.artwork}/>
   {:else if view.detail.kind==='reading'&&ReadingDetails}<ReadingDetails modal detailHref={view.href} data={view.detail.data}/>
@@ -132,4 +155,23 @@
  {/each}
  </div>
 </DetailOverlay>
-<style>.detail-content {display:contents;}</style>
+<style>
+ .detail-content {display:contents;}
+ .placeholder-hero {min-height:var(--hero-height);display:grid;align-content:end;gap:var(--auth-gap);padding:var(--hero-gutter);background:var(--detail-background,var(--surface));}
+ .placeholder-hero .skeleton-line {background:color-mix(in srgb,var(--white) 16%,transparent);}
+ .placeholder-title {width:min(60%,18rem);height:var(--text-xl);}
+ .placeholder-meta {width:min(40%,10rem);}
+ .placeholder-rows {display:grid;gap:var(--auth-gap);padding-block:var(--auth-gap);}
+ .placeholder-row {display:grid;gap:var(--auth-action-gap);}
+ .placeholder-heading {width:min(50%,8rem);}
+ .placeholder-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--auth-action-gap);}
+ .placeholder-cards > div {aspect-ratio:16/9;border-radius:var(--glass-surface-radius);}
+ @media (prefers-reduced-motion:no-preference) {
+  .detail-content :global(.detail-presentation > .details > *) {animation:detail-row-arrival 180ms var(--ease) backwards;}
+  .detail-content :global(.detail-presentation > .details > :nth-child(2)) {animation-delay:40ms;}
+  .detail-content :global(.detail-presentation > .details > :nth-child(3)) {animation-delay:80ms;}
+  .detail-content :global(.detail-presentation > .details > :nth-child(n+4)) {animation-delay:120ms;}
+  .detail-content :global(.detail-presentation > .details > :focus-within) {animation:none;}
+ }
+ @keyframes detail-row-arrival {from {opacity:0;translate:0 6px;}}
+</style>

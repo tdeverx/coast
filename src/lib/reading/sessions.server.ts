@@ -202,13 +202,22 @@ async function remoteReadingContext(userId:string,id:string,signal:AbortSignal,s
 export async function readingDeliverySource(userId:string,id:string,signal:AbortSignal,shareId?:string):Promise<ReadingCacheSource> {
  try {
   const {session,connection,instance,book,adapter}=await remoteReadingContext(userId,id,signal,shareId);
-  if(!await adapter.downloadAllowed(connection.externalUserId!,instance.serverIdentity,signal))throw new AppError(403,'Jellyfin has disabled downloads for this account.');
-
   if(!comicFormats.includes(session.format as typeof comicFormats[number]))throw new AppError(400,'This format uses its document reader.');
-  const credentials=v.parse(v.object({accessToken:v.string()}),JSON.parse(await decryptCredential(connection.credentials!)));
+  const policy=await adapter.downloadPolicy(connection.externalUserId!,instance.serverIdentity,signal);
+  // Only server-side extraction for an authorized reader can use the key.
+  const serverKey=!shareId&&policy.EnableContentDownloading===false&&policy.EnableMediaPlayback===true
+   &&typeof instance.settings.managementKeyGeneration==='string' ? instance.credentials : null;
+  if(policy.IsDisabled!==false||(!serverKey&&policy.EnableContentDownloading!==true))
+   throw new AppError(403,'Jellyfin has disabled downloads for this account.');
   const config={...await instanceFetchConfig(instance),timeoutMs:20000};
   return {key:JSON.stringify([instance.id,session.externalId,session.edition,session.format]),edition:session.edition,format:session.format as typeof comicFormats[number],bytes:typeof book.Size==='number'&&Number.isSafeInteger(book.Size)&&book.Size>0?book.Size:undefined,
-   open:owner=>secureProviderFetch(config,`/Items/${encodeURIComponent(session.externalId!)}/Download`,{headers:{Authorization:jellyfinAuthorization(userId,credentials.accessToken)},signal:owner},{stream:true,maxBytes:Infinity})};
+   async open(owner){
+    owner.throwIfAborted();
+    const credentials:unknown=JSON.parse(await decryptCredential(serverKey ?? connection.credentials!));
+    const token=serverKey ? v.parse(v.object({apiKey:v.pipe(v.string(),v.nonEmpty())}),credentials).apiKey
+     : v.parse(v.object({accessToken:v.string()}),credentials).accessToken;
+    return secureProviderFetch(config,`/Items/${encodeURIComponent(session.externalId!)}/Download`,{headers:{Authorization:jellyfinAuthorization(userId,token)},signal:owner},{stream:true,maxBytes:Infinity});
+   }};
  } catch(cause) {
   if((cause instanceof ProviderActionError && ['identity','permission'].includes(cause.code)) ||
      ((cause instanceof AppError||cause instanceof ProviderHttpError)&&[401,403,404,409,410].includes(cause.status)))(await readingCache()).release(readingLease(userId,id));

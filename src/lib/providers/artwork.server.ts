@@ -73,7 +73,7 @@ export async function streamArtwork(
         signal,
       },
       { maxBytes: 10 * 1024 * 1024 }
-    ),request.signal);
+    ),request.signal,type==='logo');
   } catch (error) {
     if (request.signal.aborted) throw error;
     return unavailable();

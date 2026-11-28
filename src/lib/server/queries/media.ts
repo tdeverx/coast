@@ -433,7 +433,7 @@ export async function mediaViews(
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())) {
       for (const key of artworkKeys) {
         if (tmdbImages[key]) continue;
-        const image = tmdbArtworkUrl(snapshot.artwork?.[key], config.cacheTmdbArtwork);
+        const image = tmdbArtworkUrl(snapshot.artwork?.[key], config.cacheTmdbArtwork, key === 'logo');
         if (image) tmdbImages[key] = image;
       }
     }

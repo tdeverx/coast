@@ -1,5 +1,5 @@
 import type { BrowserCapabilities, PlaybackPolicy, PlaybackSource } from '#lib/providers/contracts.js';
-import { requiresQualityEncoding, qualitySourceAllowed, type PlaybackQuality } from './quality';
+import { defaultAudioTrack, requiresQualityEncoding, qualitySourceAllowed, type PlaybackQuality } from './quality';
 export interface PlaybackPlan {
   source: PlaybackSource;
   mode: 'direct' | 'relay' | 'transcode';
@@ -26,10 +26,7 @@ export function planPlayback(
   const choices = sources
     .filter((s) => (!sourceId || s.id === sourceId) && qualitySourceAllowed(s, quality))
     .map((source): PlaybackPlan | null => {
-      const video = source.streams.find((s) => s.type === 'Video'),
-        audio =
-          source.streams.find((s) => s.type === 'Audio' && s.isDefault) ||
-          source.streams.find((s) => s.type === 'Audio');
+      const video = source.streams.find((s) => s.type === 'Video'), audio = defaultAudioTrack(source.streams);
       const compatible =
         !!source.container &&
         browser.containers.includes(source.container.toLowerCase()) &&

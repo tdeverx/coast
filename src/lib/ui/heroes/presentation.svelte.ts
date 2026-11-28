@@ -9,6 +9,7 @@ import type { MediaView, MediaHeroPresentation } from '#lib/ui/types.js';
 import { playbackVisible } from '#lib/playback/visibility.js';
 import { presentTrailer } from '#lib/playback/client.svelte.js';
 import { usePlayback } from '#lib/playback/context.svelte.js';
+import { useDetailSection } from '#lib/ui/detail-section.svelte.js';
 export type HeroItem = MediaView | MediaHeroPresentation;
 export type HeroOptions = {
   item?: HeroItem;
@@ -20,6 +21,7 @@ export function screenItem(item: HeroItem): item is MediaView { return !('href' 
 /** Selection, artwork fallbacks and trailer attachment for a visible hero slot. */
 export function createHeroPresentation(get: () => HeroOptions) {
   const { heroPlayer, player, preview } = usePlayback();
+  const detailHost = useDetailSection();
 
   const { api } = useClient();
 
@@ -83,7 +85,9 @@ export function createHeroPresentation(get: () => HeroOptions) {
   const presentation = $derived(parents.find((parent) => parent.kind === 'show') ?? active);
   const titleLogo = $derived(active?.logo ?? presentation?.logo);
   $effect(()=>{titleLogo;logoFailed=false;});
-  const hasTrailer = $derived(heroPlayer.id === active?.id && !!heroPlayer.url);
+  let attachment = $state<number>();
+  const attached = $derived(attachment !== undefined && heroPlayer.generation === attachment);
+  const hasTrailer = $derived(attached && heroPlayer.id === active?.id && !!heroPlayer.url);
   const showingTrailer = $derived(
     hasTrailer && heroPlayer.playing && heroPlayer.ready && heroPlayer.visible
   );
@@ -121,7 +125,7 @@ export function createHeroPresentation(get: () => HeroOptions) {
       deferredStep = by;
       return;
     }
-    if(heroPlayer.id===active?.id)heroPlayer.visible=false;
+    if(attached)heroPlayer.visible=false;
     fading = true;
     fadeTimer=setTimeout(()=>{
       if (retained) deferredStep = by;
@@ -143,14 +147,18 @@ export function createHeroPresentation(get: () => HeroOptions) {
     gestureLocked = true;
     void step(gestureDistance > 0 ? 1 : -1);
   }
-  let phase=$state<HeroPhase>('artwork'),attached=$state(false);
+  let phase=$state<HeroPhase>('artwork');
   let paused=$state(false),motionRequested=$state(false);
   let prepare=$state.raw<(()=>void)|null>(null);
   let cycle=$state.raw<ReturnType<typeof createHeroCycle>|null>(null);
   let intersecting=$state(false),foreground=$state(true),reducedMotion=$state(false);
   const motionSuspended=$derived(reducedMotion&&!motionRequested);
   const controlPaused=$derived(paused||motionSuspended||phase==='complete');
-  const obscured=$derived(playbackVisible(player)||reader.visible||!!detailPanelHref(panelAddress(page),page.state)||page.data.capabilities?.playback===false||page.data.capabilities?.screen===false);
+  const activePanel = $derived(detailPanelHref(panelAddress(page), page.state));
+  const panelObscuresHero = $derived(detailHost
+    ? !activePanel || detailHost.url.href !== new URL(activePanel, page.url.href).href
+    : !!activePanel);
+  const obscured=$derived(playbackVisible(player)||reader.visible||panelObscuresHero||page.data.capabilities?.playback===false||page.data.capabilities?.screen===false);
   $effect(()=>{
     const id=activeId,element=host;
     if(preview||!id||!element)return;
@@ -158,10 +166,12 @@ export function createHeroPresentation(get: () => HeroOptions) {
     const controller=new AbortController();
     let url=screenItem(title)?title.trailer:null;
     let crop:import('#lib/playback/crop.js').VideoCrop|null=null,pending=false;
-    phase='artwork';attached=false;
+    let generation: number | undefined;
+    const ownsTrailer = () => generation !== undefined && heroPlayer.generation === generation;
+    phase='artwork';attachment=undefined;
     intersecting=false;
     const owned=createHeroCycle({
-      phase:next=>{phase=next;if(next!=='trailer'&&heroPlayer.id===id)heroPlayer.visible=false;},
+      phase:next=>{phase=next;if(next!=='trailer'&&ownsTrailer())heroPlayer.visible=false;},
       trailer:()=>!controller.signal.aborted&&!!(url||pending),
       next:()=>{if(!controller.signal.aborted)step(1);},
     });
@@ -179,9 +189,11 @@ export function createHeroPresentation(get: () => HeroOptions) {
     // Discover crop data and buffer the active trailer during artwork, without starting playback.
     let requested=false;
     const attach=()=>{
-      if(!attached&&url&&(phase==='artwork'||phase==='trailer')&&intersecting&&foreground&&!obscured&&!motionSuspended&&!controller.signal.aborted){
+      if(!ownsTrailer()&&url&&(phase==='artwork'||phase==='trailer')&&intersecting&&foreground&&!obscured&&!motionSuspended&&!controller.signal.aborted){
         presentTrailer(id,url,crop);
-        heroPlayer.visible=phase==='trailer';heroPlayer.paused=paused;attached=true;
+        generation=heroPlayer.generation;
+        attachment=generation;
+        heroPlayer.visible=phase==='trailer';heroPlayer.paused=paused;
       }
     };
     prepare=()=>{
@@ -198,7 +210,7 @@ export function createHeroPresentation(get: () => HeroOptions) {
       if(untrack(()=>cycle)===owned)cycle=null;
       observer.disconnect();document.removeEventListener('visibilitychange',visibility);
       motion.removeEventListener('change',preference);
-      if(heroPlayer.id===id)heroPlayer.visible=false;
+      if(ownsTrailer())heroPlayer.visible=false;
     };
   });
   $effect(()=>{
@@ -263,7 +275,7 @@ export function createHeroPresentation(get: () => HeroOptions) {
     get showingTrailer() { return showingTrailer; },
     get chromeDimmed() { return chromeDimmed; },
     get phase() {return phase;},
-    get attached() {return attached;},
+    get attached() {return attached&&!obscured;},
     get fading() { return fading; },
     get transitionDuration() {return reducedMotion?0:450;},
     get host() { return host; }, set host(value) { host = value; },

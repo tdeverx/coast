@@ -9,6 +9,8 @@ const stubUrl=moduleUrl(compileRunes(`
  export const requests=[],presentations=[];
  export const useClient=()=>({api:(path,body,method,options)=>new Promise(resolve=>requests.push({path,signal:options?.signal,resolve}))});
  export const usePlayback=()=>({heroPlayer,player,preview:false});
+ let detailHost;
+ export const useDetailSection=()=>detailHost,setDetailHost=host=>{detailHost=host;};
  export const playbackVisible=()=>false,presentTrailer=(id,url,crop)=>{presentations.push([id,url,crop]);Object.assign(heroPlayer,{id,url,crop,visible:true,paused:false,playing:false,ready:false,outcome:'idle'});heroPlayer.generation++;};
  export const heroTitleIds=items=>items.map(item=>item.id),isHeroTitle=()=>true;
 `));
@@ -40,7 +42,7 @@ test('hero replacement and teardown abort optional trailer lookups and ignore la
  globalThis.setTimeout=((fn:()=>void)=>{timers.set(++timerId,fn);return timerId;}) as unknown as typeof setTimeout;
  globalThis.clearTimeout=((id:number)=>timers.delete(id)) as unknown as typeof clearTimeout;
  const options=runtime.state({item:{id:'title-a',kind:'movie',available:true,title:'A'}});
- let hero:any,dispose=()=>{};
+ let hero:any,overlay:any,dispose=()=>{},disposeOverlay=()=>{};
  const runTimers=()=>{const current=[...timers.values()];timers.clear();current.forEach(callback=>callback());};
  const settle=async()=>{for(let i=0;i<6;i++){runtime.flush();await Promise.resolve();}};
  try{
@@ -52,18 +54,26 @@ test('hero replacement and teardown abort optional trailer lookups and ignore la
   expect(stub.requests[0].signal.aborted).toBe(true);
   stub.requests[0].resolve({url:'stale-trailer'});await settle();expect(stub.presentations).toHaveLength(0);
   runTimers();await settle();expect(stub.requests).toHaveLength(2);expect(stub.requests[1].signal.aborted).toBe(false);
-  stub.page.state.mediaDetailHref='title-b';await settle();
+  stub.page.state.mediaDetailHref='/title-b';await settle();
   expect(stub.heroPlayer.visible).toBe(false);expect(stub.requests[1].signal.aborted).toBe(false);
   const crop={left:0,right:0,top:0.1,bottom:0.1};
   stub.requests[1].resolve({url:'cold-trailer',crop});await settle();
   expect(hero.phase).toBe('trailer');expect(hero.attached).toBe(false);expect(stub.presentations).toHaveLength(0);
+  stub.setDetailHost({url:new URL('/title-b',stub.page.url)});
+  disposeOverlay=runtime.effect_root(()=>overlay=createHeroPresentation(()=>({item:{id:'title-b',title:'B',trailer:'overlay-trailer'}})));
+  stub.setDetailHost(undefined);
+  overlay.host=hero.host;
+  await settle();runTimers();await settle();
+  expect(overlay.attached).toBe(true);expect(hero.attached).toBe(false);expect(stub.heroPlayer.visible).toBe(true);
   stub.page.state.mediaDetailHref=null;await settle();
-  expect(stub.presentations).toEqual([['title-b','cold-trailer',crop]]);expect(stub.requests).toHaveLength(2);
+  disposeOverlay();
+  expect(stub.presentations).toEqual([['title-b','overlay-trailer',null],['title-b','cold-trailer',crop]]);
+  expect(stub.heroPlayer.visible).toBe(true);expect(stub.requests).toHaveLength(2);
   runtime.set(options,{item:{id:'title-c',kind:'movie',available:true,title:'C'}});await settle();
   expect(stub.requests).toHaveLength(3);
   dispose();expect(stub.requests[2].signal.aborted).toBe(true);expect(timers.size).toBe(0);
-  stub.requests[2].resolve({url:'late-trailer'});await settle();expect(stub.presentations).toHaveLength(1);
- }finally{dispose();Object.assign(globalThis,previous);}
+  stub.requests[2].resolve({url:'late-trailer'});await settle();expect(stub.presentations).toHaveLength(2);
+ }finally{disposeOverlay();dispose();stub.setDetailHost(undefined);stub.page.state.mediaDetailHref=null;Object.assign(globalThis,previous);}
 });
 
 test('the mounted shared owner wires full-trailer completion, decoded item transitions, exact identity and teardown',async()=>{

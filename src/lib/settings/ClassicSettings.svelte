@@ -477,6 +477,13 @@
           }}
         >
           <fieldset class="panel stack" disabled={busy}>
+            <legend class="sr-only">Audio</legend>
+            <h3>Audio</h3>
+            <SettingsRow title="Prefer original audio" description="Use the original-language track when available. Otherwise, use the source’s default audio.">
+              <input type="checkbox" aria-label="Prefer original audio" bind:checked={prefs.preferOriginalAudio} />
+            </SettingsRow>
+          </fieldset>
+          <fieldset class="panel stack" disabled={busy}>
             <legend class="sr-only">Subtitles</legend>
             <h3>Subtitles</h3>
             {#if data.experimentalMusic}<label class="field">Listen threshold (%)<input type="number" min="1" max="100" step="1" bind:value={prefs.listenThreshold} /><small>Count a listen after this percentage is actually played. Captured when playback starts.</small></label>{/if}

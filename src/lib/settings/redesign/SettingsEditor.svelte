@@ -600,6 +600,10 @@
             void saveDraft();
           }}
         >
+          <SettingsGroup label="Audio" icon="volume" disabled={busy}>
+            <SettingsSwitch label="Prefer original audio" icon="volume" descriptionBelow bind:checked={prefs.preferOriginalAudio}
+              description="Use the original-language track when available. Otherwise, use the source’s default audio." />
+          </SettingsGroup>
           <SettingsGroup label="Subtitles" icon="subtitles" disabled={busy}>
             <SettingsSwitch label="Always enable subtitles" descriptionBelow bind:checked={prefs.subtitlesAlways}
               description="Use your preferred track or the first available track. Turn this off to use the installation default." />

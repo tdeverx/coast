@@ -69,6 +69,7 @@ export type UserSettings = {
   subtitleLanguages?: string[];
   subtitlesAlways?: boolean;
   subtitlePrompt?: boolean;
+  preferOriginalAudio?: boolean;
   notificationsSilenced?: boolean;
   notificationLevel?: 'silent' | 'normal' | 'persistent' | null;
 };

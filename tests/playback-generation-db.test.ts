@@ -10,7 +10,7 @@ import {createRoom} from '../src/lib/playback/synced/service.server';
 import * as connections from '../src/lib/providers/jellyfin/connection.server';
 import * as queries from '../src/lib/server/queries/media';
 import * as transport from '../src/lib/server/security/provider-fetch';
-import type {PlaybackSource} from '../src/lib/providers/contracts';
+import type {MediaStream,PlaybackSource} from '../src/lib/providers/contracts';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const user=crypto.randomUUID(),instance=crypto.randomUUID(),connection=crypto.randomUUID(),movie=crypto.randomUUID(),track=crypto.randomUUID();
 const browser={containers:['mp4','m4a'],videoCodecs:['h264'],audioCodecs:['aac'],nativeHls:false,hlsJs:true};
@@ -19,6 +19,7 @@ let config:CoastConfig,credential:string,onInfo:(signal?:AbortSignal)=>Promise<v
 let onIdentity:(signal?:AbortSignal)=>Promise<void>=async()=>{};
 let onCrop:(signal?:AbortSignal)=>Promise<void>=async()=>{};
 let infos=0,relays=0,scrobbles:string[]=[],editionSources:PlaybackSource[]=[];
+let alternateAudio:MediaStream[]=[], requestedAudio:{source?:string;index:number}[]=[];
 let restore:()=>void=()=>{};
 beforeAll(async()=>{
  if(process.env.COAST_DB_TEST!=='1')return;
@@ -42,8 +43,9 @@ beforeAll(async()=>{
   context.adapter.mediaCrop=async(_itemId,signal)=>{await onCrop(signal);return null;};
   context.adapter.playbackInfo=async(itemId,_userId,_capabilities,_maxBitrate,options)=>{
    infos++;await onInfo(options?.signal);
+   if(options?.quality?.audioTrack!==undefined)requestedAudio.push({source:options.sourceId,index:options.quality.audioTrack});
    const audio=itemId==='audio-item';
-   const source:PlaybackSource={id:'source',name:'Original',container:audio?'m4a':'mp4',bitrate:1_000_000,durationSeconds:120,directPlay:true,directStream:true,transcoding:true,transcodingUrl:`/${audio?'Audio':'Videos'}/${itemId}/master.m3u8`,raw:{},streams:audio?[{type:'Audio',codec:'aac',index:0}]:[{type:'Video',codec:'h264',index:0,width:1280,height:720},{type:'Audio',codec:'aac',index:1}]};
+   const source:PlaybackSource={id:'source',name:'Original',container:audio?'m4a':'mp4',bitrate:1_000_000,durationSeconds:120,directPlay:true,directStream:true,transcoding:true,transcodingUrl:`/${audio?'Audio':'Videos'}/${itemId}/master.m3u8`,raw:{},streams:audio?[{type:'Audio',codec:'aac',index:0}]:[{type:'Video',codec:'h264',index:0,width:1280,height:720},{type:'Audio',codec:'aac',index:1,isDefault:true,language:'eng'},...alternateAudio]};
    return {sources:[source,...editionSources],playSessionId:crypto.randomUUID()};
   };
   context.adapter.scrobble=async()=>{scrobbles.push(context.connection.externalUserId!);};
@@ -56,6 +58,7 @@ beforeAll(async()=>{
 beforeEach(async()=>{
  if(process.env.COAST_DB_TEST!=='1')return;
  onIdentity=async()=>{};onInfo=async()=>{};onCrop=async()=>{};onPresentation=async()=>{};infos=0;relays=0;scrobbles=[];editionSources=[];
+ alternateAudio=[];requestedAudio=[];
  const db=getSql();
  await db`DELETE FROM synced_rooms WHERE host_id=${user}`;
  await db`DELETE FROM playback_sessions WHERE user_id=${user}`;
@@ -70,6 +73,27 @@ afterAll(async()=>{
 });
 const sessionRows=()=>getSql()<{id:string;state:string;account_generation:string|null}[]>`SELECT id,state,account_generation FROM playback_sessions WHERE user_id=${user}`;
 async function replaceAccount(){await getSql()`UPDATE provider_connections SET external_user_id='account-b',credentials=${credential} WHERE id=${connection}`;}
+
+run('original audio is preferred with targeted negotiation and an explicit track or opt-out overrides it',async()=>{
+ const db=getSql();
+ alternateAudio=[{type:'Audio',codec:'aac',language:'jpn',index:3},{type:'Audio',codec:'aac',language:'ja',index:4,title:'Japanese commentary'}];
+ await db`INSERT INTO metadata_snapshots(media_id,provider,raw) VALUES(${movie},'tmdb',${{facts:{originalLanguage:'ja'}}}::jsonb)`;
+ try{
+  const automatic=await startPlayback(user,{mediaId:movie,browser});
+  expect(automatic).toMatchObject({kind:'hls',quality:{audioIndex:3,selection:{}}});
+  expect(requestedAudio).toEqual([{source:'source',index:3}]);
+  const manual=await startPlayback(user,{mediaId:movie,browser,quality:{audioTrack:1}});
+  expect(manual.quality).toMatchObject({audioIndex:1,selection:{audioTrack:1}});
+  expect(requestedAudio.map(track=>track.index)).toEqual([3,1]);
+  await db`update users set settings=settings||'{"preferOriginalAudio":false}'::jsonb where id=${user}`;
+  const defaulted=await startPlayback(user,{mediaId:movie,browser});
+  expect(defaulted).toMatchObject({kind:'direct',quality:{audioIndex:1,selection:{}}});
+  expect(requestedAudio).toHaveLength(2);
+ }finally{
+  await db`delete from metadata_snapshots where media_id=${movie} and provider='tmdb'`;
+  await db`update users set settings=settings-'preferOriginalAudio' where id=${user}`;
+ }
+});
 
 for(const operation of ['identity','playbackInfo'] as const) {
  run(`saturated ${operation} preserves retryable 503 for video, music and shared playback`,async()=>{
