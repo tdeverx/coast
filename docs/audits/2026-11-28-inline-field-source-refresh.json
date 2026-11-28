@@ -54,7 +54,8 @@
       "Isolated the stroke and side shadows separately on the open Zen Browse tab. With a 0.25px external spread Firefox and WebKit painted the right and bottom differently from the top and left. Measured equal coverage on all four edges at the final opacity in Chromium, Firefox and WebKit at 1× and 2×.",
       "Chromium SwiftShader, 1280×850, 12 consecutive animated highlight draws: static optical uniform writes fell from 108 to 0, with 0 texture uploads in both runs. Against liquidGL, all 80 RGBA comparisons stayed within one channel level.",
       "Exercised all eight Awards forms in the native editor at 1280×850 and 390×844. Checked ticket admission/reset, preview title selection, arcade issuance, weekly and shared travel logging, and the original depth worker. Verified live TMDB search, discovery and artwork selection from the ticket controls. Checked that the stub peels and fades before the ticket turns on all four dies with tilt disabled.",
-      "Opened the promoted Button menu from an old bookmark, toggled its menu item, and verified the sign-in fields, carousel, and normal Liquid lens controls in Chromium. Browse showed ten elements and ten components. The eleven slider controls were present and Reset lens was exercised."
+      "Opened the promoted Button menu from an old bookmark, toggled its menu item, and verified the sign-in fields, carousel, and normal Liquid lens controls in Chromium. Browse showed ten elements and ten components. The eleven slider controls were present and Reset lens was exercised.",
+      "Measured the carousel hover indicator at both edges in Chromium at 1280 and 390 px. Eight pixels into the 48 px fade, the indicator contributed 16–18% of its unmasked pixel contrast. Checked the centered arrow highlight under the same mask."
     ]
   },
   "files": {
@@ -212,7 +213,7 @@
     },
     "src/lib/ui/cards/editor/SettingsCarousel.svelte": {
       "previous": "1f413261ab9ebda2e0d2a1b40ffbf5c4ca0b2f43839cab8302e8d702ccf9a2d0",
-      "current": "806ef9d661593368dcf693c592b87bc917220835a01dc69f08d8b2ac57801473"
+      "current": "66d094f19e32686cdbbf905fb3c7f89904d7e328873c30331b5e41797439d6a8"
     },
     "src/lib/ui/components/SegmentedControl.svelte": {
       "previous": "37b6b11e105d0a973e73387b463e9a0f291fe2ec573cd7d5b695f034f7205172",

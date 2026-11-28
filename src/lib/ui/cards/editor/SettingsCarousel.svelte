@@ -11,7 +11,6 @@
 
   const middle = 2;
   const copies = [0, 1, middle, 3, 4];
-  const maxLabelFadeWidth = 48;
   const middleStart = $derived(middle * options.length);
   let position = $state<number>();
   const selected = $derived(position ?? middleStart + options.findIndex(option => option.value === value));
@@ -24,7 +23,7 @@
   let scrollTarget: number | undefined;
   let userScrolling = false;
   let frame = 0;
-  let sections: { label: HTMLElement; start: number; end: number; center: number; width: number }[] = [];
+  let sections: { center: number; width: number }[] = [];
 
   const allowPointerPreview = () => !pointerPreviewLocked && arrowHighlightWidth === undefined;
 
@@ -34,33 +33,10 @@
 
   function measureSections() {
     // Offset coordinates stay in track space even while the popup animates.
-    sections = Array.from(track.querySelectorAll<HTMLElement>('.segment-label'), label => {
-      const button = label.parentElement!;
-      const left = button.offsetLeft;
+    sections = Array.from(track.querySelectorAll('button'), button => {
       const width = button.offsetWidth;
-      const start = left + label.offsetLeft;
-      return { label, start, end: start + label.offsetWidth, center: left + width / 2, width };
+      return { center: button.offsetLeft + width / 2, width };
     });
-  }
-
-  function fadeLabels() {
-    if (!viewport) return;
-    const leftEdge = viewport.scrollLeft;
-    const width = viewport.clientWidth;
-    const rightEdge = leftEdge + width;
-    const labelFadeWidth = Math.min(maxLabelFadeWidth, width / 4);
-    for (const { label, start, end } of sections) {
-      const visible = end > leftEdge && start < rightEdge;
-      const nearEdge = start < leftEdge + labelFadeWidth || end > rightEdge - labelFadeWidth;
-      if (visible && nearEdge) {
-        const left = leftEdge - start;
-        const right = rightEdge - start;
-        label.style.maskImage = `linear-gradient(to right, transparent ${left}px, black ${left + labelFadeWidth}px,
-          black ${right - labelFadeWidth}px, transparent ${right}px)`;
-      } else if (label.style.maskImage) {
-        label.style.removeProperty('mask-image');
-      }
-    }
   }
 
   function center(index: number, behavior: ScrollBehavior = 'auto') {
@@ -72,7 +48,6 @@
     if (arrowHighlightWidth !== undefined) arrowHighlightWidth = segment.width;
     if (Math.abs(left - viewport.scrollLeft) < 1) scrollTarget = undefined;
     viewport.scrollTo({ left, behavior });
-    fadeLabels();
   }
 
   async function rebase(index: number) {
@@ -145,10 +120,7 @@
   function observeSize(node: HTMLElement) {
     const resize = new ResizeObserver(entries => {
       if (entries.some(entry => entry.target === node)) void rebase(middleStart + selected % options.length);
-      else {
-        measureSections();
-        fadeLabels();
-      }
+      else measureSections();
     });
     resize.observe(node);
     resize.observe(track);
@@ -160,29 +132,31 @@
 </script>
 
 <div class="picker-container glass" class:arrow-highlight={arrowHighlightWidth !== undefined} use:liquidGlass={{ variant: 'clear' }}>
-  {#if arrowHighlightWidth !== undefined}
-    <span class="sliding-pill-indicator centered-highlight" style:width={`${arrowHighlightWidth}px`} aria-hidden="true"></span>
-  {/if}
-  <!-- svelte-ignore a11y_no_static_element_interactions (The viewport's pointer events only manage the visual highlight.) -->
-  <div class="control-viewport" class:ready bind:this={viewport} use:observeSize onscroll={fadeLabels} onscrollend={settle}
-    onpointerleave={() => { pointerPreviewLocked = false; }} onpointerovercapture={enterTrack}
-    onpointerdown={event => {
-      arrowHighlightWidth = undefined;
-      if (event.pointerType !== 'mouse') { userScrolling = true; scrollTarget = undefined; }
-    }}
-    onwheel={event => { if (event.deltaX || event.shiftKey) { userScrolling = true; scrollTarget = undefined; } }}
-    onkeydown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { userScrolling = true; scrollTarget = undefined; } }}>
-    <div class="segmented-control" class:rebasing bind:this={track} role="group" aria-label="Settings section"
-      use:slidingPill={allowPointerPreview}>
-      {#each copies as copy}
-        {#each options as option, index (option.value)}
-          {@const occurrence = copy * options.length + index}
-          <button type="button" aria-pressed={occurrence === selected} aria-hidden={copy !== middle}
-            tabindex={copy === middle ? 0 : -1} class:current={option.value === value}
-            onmousedown={event => { if (copy !== middle) event.preventDefault(); }}
-            onclick={() => void select(occurrence)}><span class="segment-label">{option.label}</span></button>
+  <div class="segment-content">
+    {#if arrowHighlightWidth !== undefined}
+      <span class="sliding-pill-indicator centered-highlight" style:width={`${arrowHighlightWidth}px`} aria-hidden="true"></span>
+    {/if}
+    <!-- svelte-ignore a11y_no_static_element_interactions (The viewport's pointer events only manage the visual highlight.) -->
+    <div class="control-viewport" class:ready bind:this={viewport} use:observeSize onscrollend={settle}
+      onpointerleave={() => { pointerPreviewLocked = false; }} onpointerovercapture={enterTrack}
+      onpointerdown={event => {
+        arrowHighlightWidth = undefined;
+        if (event.pointerType !== 'mouse') { userScrolling = true; scrollTarget = undefined; }
+      }}
+      onwheel={event => { if (event.deltaX || event.shiftKey) { userScrolling = true; scrollTarget = undefined; } }}
+      onkeydown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { userScrolling = true; scrollTarget = undefined; } }}>
+      <div class="segmented-control" class:rebasing bind:this={track} role="group" aria-label="Settings section"
+        use:slidingPill={allowPointerPreview}>
+        {#each copies as copy}
+          {#each options as option, index (option.value)}
+            {@const occurrence = copy * options.length + index}
+            <button type="button" aria-pressed={occurrence === selected} aria-hidden={copy !== middle}
+              tabindex={copy === middle ? 0 : -1} class:current={option.value === value}
+              onmousedown={event => { if (copy !== middle) event.preventDefault(); }}
+              onclick={() => void select(occurrence)}>{option.label}</button>
+          {/each}
         {/each}
-      {/each}
+      </div>
     </div>
   </div>
 </div>
@@ -192,6 +166,12 @@
     min-inline-size:0;
     inline-size:100%;
     border-radius:999px;
+  }
+  .segment-content {
+    --edge-fade:min(48px,25%);
+    position:relative;
+    border-radius:inherit;
+    mask-image:linear-gradient(to right,transparent,black var(--edge-fade),black calc(100% - var(--edge-fade)),transparent);
   }
   .control-viewport {
     container-type:inline-size;
