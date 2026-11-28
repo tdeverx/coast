@@ -195,6 +195,51 @@ run('an in-flight Trakt history scan cannot remove a newly linked play', async (
   expect((await getTracking(user.id,movie.id)).playCount).toBe(1);
 });
 
+run('removing the last Trakt play refreshes its baseline and the next Coast watch exports', async () => {
+  const {db,user,trakt,traktSource,movie} = await fixture();
+  const title = {title:'Movie',ids:{trakt:77}};
+  let history = [{id:800,watched_at:date(4),movie:title}];
+  let activity = 'old play';
+  let exports = 0;
+  const adapter = new TraktAdapter(async (path,init)=>{
+    if (path === '/sync/last_activities') return {all:activity};
+    if (path.startsWith('/search/trakt/')) return [{movie:title}];
+    if (path.startsWith('/sync/history?') || path.startsWith('/sync/history/movies/77?')) return history;
+    if (path === '/sync/history' && init?.method === 'POST') {
+      const {movies:[play]} = JSON.parse(String(init.body));
+      history = [{id:801,watched_at:play.watched_at,movie:title}];
+      exports++;
+      return {added:{movies:1},not_found:{}};
+    }
+    throw new Error(`Unexpected Trakt call ${path}`);
+  },'fixture','secret');
+  const importHistory = async () => {
+    const [job] = await db.insert(s.outboxActions).values({userId:user.id,connectionId:trakt.id,
+      accountGeneration:trakt.accountGeneration,kind:'trakt.import',state:'running',attempts:1,payload:{}}).returning();
+    await finish(job.id,'scheduled',()=>importTraktFromAdapter(user.id,trakt.id,{adapter,sync:preferences}));
+    await db.update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,job.id));
+  };
+  await importHistory();
+  expect(await getTracking(user.id,movie.id)).toMatchObject({watched:true,playCount:1});
+  history = [];
+  activity = 'play removed';
+  await importHistory();
+  expect(await getTracking(user.id,movie.id)).toMatchObject({watched:false,playCount:0});
+  const [baseline] = await db.select().from(s.syncValues).where(and(eq(s.syncValues.connectionId,trakt.id),
+    eq(s.syncValues.mediaId,movie.id),eq(s.syncValues.category,'history')));
+  expect(baseline).toMatchObject({remote:{value:false},agreed:{value:false},conflict:false});
+
+  const {eventId} = await trackWithExports(user.id,{mediaId:movie.id,action:'watch',occurredAt:date(5),acknowledged:true});
+  const mock = spyOn(traktConnection,'getTrakt').mockResolvedValue({adapter,connection:trakt,instance:traktSource,sync:preferences});
+  try { await executeTraktExport(user.id,trakt.id,{category:'history',mediaId:movie.id,eventId}); }
+  finally { mock.mockRestore(); }
+  expect(exports).toBe(1);
+  expect(await getTracking(user.id,movie.id)).toMatchObject({watched:true,playCount:1});
+  const [receipt] = await db.select().from(s.watchProviderLinks).where(and(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!),
+    eq(s.watchProviderLinks.reference,'801')));
+  expect(receipt.watchId).toBe(eventId);
+});
+
 run('enabling Trakt history export backfills dated movie and episode plays once', async () => {
   const {db,user,trakt,traktSource,movie,episode} = await fixture();
   await track(user.id,{mediaId:movie.id,action:'watch',occurredAt:date(4),acknowledged:true});

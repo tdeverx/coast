@@ -201,7 +201,7 @@ export async function stagedTraktCategory(options: {
           await lockFeaturePolicyInTransaction(tx,userId);
           await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
           await assertLease(tx,userId,connectionId);
-          const [connection] = await tx.select({ settings: providerConnections.settings }).from(providerConnections)
+          const [connection] = await tx.select({ settings: providerConnections.settings, accountId: providerConnections.syncAccountId }).from(providerConnections)
             .where(eq(providerConnections.id,connectionId));
           if(!traktAllows(connection.settings,'import','history')) throw new PermanentActionError('Trakt watch history import is off.');
           await requireWorkFeature(tx,userId,item.mediaId);
@@ -209,6 +209,24 @@ export async function stagedTraktCategory(options: {
             eq(trackingEvents.mediaId,item.mediaId),eq(trackingEvents.action,'watch'),eq(trackingEvents.applied,true),
             isNull(trackingEvents.mergedInto),inArray(trackingEvents.id,item.watchIds)));
           const { removed } = await removeWatchEntries(tx,userId,entries,{ originConnectionId:connectionId });
+          if (removed) {
+            // Persist the origin's confirmed value so the next Coast watch can export.
+            // A receipt delivered after the snapshot makes its title baseline stale.
+            const [census] = await tx.execute<{ present: boolean; newer: boolean }>(sql`
+              select exists(select 1 from trakt_import_records r where r.stage_id=${stage.id} and r.observed_media_id=${item.mediaId})
+                or exists(select 1 from watch_provider_links l join trakt_import_records r
+                  on r.stage_id=${stage.id} and r.record->>'id'=l.reference
+                  where l.account_id=${connection.accountId} and l.media_id=${item.mediaId}) as present,
+                exists(select 1 from watch_provider_links l where l.account_id=${connection.accountId} and l.media_id=${item.mediaId}
+                  and l.watch_id is not null and l.linked_at>${stage.observationStartedAt?.toISOString() ?? null}::timestamptz
+                  and not exists(select 1 from trakt_import_records r where r.stage_id=${stage.id} and r.record->>'id'=l.reference)) as newer`);
+            if (!census.newer) {
+              const value = { value: census.present };
+              await tx.insert(syncValues).values({connectionId,mediaId:item.mediaId,category:'history',remote:value,agreed:value})
+                .onConflictDoUpdate({target:[syncValues.connectionId,syncValues.mediaId,syncValues.category],
+                  set:{remote:value,agreed:value,updatedAt:new Date()}});
+            }
+          }
           await tx.update(stages).set({cleanedThrough:item.mediaId,imported:sql`${stages.imported}+${removed}`,
             review:sql`${stages.review}+${entries.length && !removed ? 1 : 0}`,updatedAt:new Date()})
             .where(eq(stages.id,stage.id));

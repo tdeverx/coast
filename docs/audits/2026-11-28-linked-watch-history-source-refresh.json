@@ -125,7 +125,7 @@
     },
     "src/lib/sync/trakt-staging.server.ts": {
       "previous": "11757fd428641d1e7dc18df7baf5bb77641e3934209e73e1460cbab0bb8e1559",
-      "current": "9e0d85f96291d82d5fefad3c350bfc98b4583862f8e1c4e117cf870e0798ac3e"
+      "current": "bb53906e2c696339d1a9858c079694b770a1eb47245f76c5a59319b3764a0580"
     },
     "src/lib/sync/values.server.ts": {
       "previous": "c2cfddd733f46d7f67390547f819b2fadd05edd273633788c4c8dbef7685b112",
