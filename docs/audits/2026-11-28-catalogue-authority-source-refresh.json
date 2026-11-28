@@ -20,6 +20,10 @@
     ]
   },
   "files": {
+    "docs/providers.md": {
+      "previous": "c729fb9cf127bfc9d81fee23c81dceda1d64ba9e74e3070e09810c591e417f36",
+      "current": "1f2d351ffe758021de25af882dcf3af54846c0e24202ad97c62449dad42fa6b3"
+    },
     "docs/roadmap.md": {
       "previous": "db69b386e782cce7aeb130af4ffd261f0d4158f2d3b7d53a2a7c2c58d685d44a",
       "current": "8d6943a150b30e6d7d0fea271d161c3724b10a38e2c0d5f66b67d77cdd9b7e88"
@@ -46,7 +50,7 @@
     },
     "src/lib/catalogue/service.server.ts": {
       "previous": "fda78766181a9ceca4a7a72e7e79797e9e3fd31cf9c869e74ad1834f8c05b1e8",
-      "current": "6ab1b4159045718c19b71793803391d47b91f51692fbd257adc45cde60a706f3"
+      "current": "35d3031084951672c983b9744a30f25d686080f9be5e7b8e1d0f2cb88b38f1d8"
     },
     "src/lib/catalogue/trakt-identity.server.ts": {
       "previous": "b5452a940717bdca3bc240fdea0e8e96a4d59021eeefd2ffaec6322bcca94d7b",
@@ -138,7 +142,7 @@
     },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "434806a4cebe846219f6f9785767613158a998e21b90f99666b06db01da9192b",
-      "current": "35507cff272633d55ab0282db80413727ddf0c443fd52e6c1520c859f9e497b8"
+      "current": "54b997cd3bd89c1ba9d3d077703875f1d3ffb4ee67c56a94da59d3e98dfac209"
     },
     "src/lib/ui/component-manifest.json": {
       "previous": "4175beda77a881507793a4cfc66fcb132e8061995a4d75fde50531edbe989656",

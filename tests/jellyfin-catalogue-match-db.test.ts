@@ -35,10 +35,14 @@ run('Jellyfin gaps stay out of the catalogue and title mismatches keep a playabl
     ...episode, Id: id(), Name: 'The extra episode',
     IndexNumber: 9, ProviderIds: { Tvdb: '991009' },
   };
+  const legacy = {
+    ...episode, Id: id(), Name: 'Legacy extra episode',
+    IndexNumber: 10, ProviderIds: { Tmdb: '991010' },
+  };
   const special = {
     ...episode, Id: id(), Name: 'The special', ParentIndexNumber: 0, IndexNumber: 1, ProviderIds: { Tmdb: '991099' },
   };
-  const items = [show, episode, phantom, special];
+  const items = [show, episode, phantom, special, legacy];
   const jellyfin = new JellyfinAdapter(async path => {
     if (path === '/System/Info/Public') return {
       Id: 'catalogue-fixture', ServerName: 'Fixture library', ProductName: 'Jellyfin Server', Version: '12.1.0',
@@ -98,6 +102,21 @@ run('Jellyfin gaps stay out of the catalogue and title mismatches keep a playabl
     await sync([episode.Id]);
     expect(await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.externalId, episode.Id))).toEqual([]);
     expect((await detailsData(user.id, canonical.mediaId)).item.available).toBe(true);
+
+    const legacyEpisode = await ingestMetadata({ provider: 'jellyfin', externalId: legacy.Id, kind: 'episode',
+      title: legacy.Name, seasonNumber: 2, episodeNumber: 10, externalIds: { tmdb: legacy.ProviderIds.Tmdb } },
+    { instanceId: instance.id, showId: mapped.id, seasonId: canonical.seasonId! });
+    await db.insert(s.providerItems).values({ instanceId: instance.id, externalId: legacy.Id,
+      kind: 'episode', mediaId: legacyEpisode.id });
+    await track(user.id, { mediaId: canonical.mediaId, action: 'watch' });
+    const parents = () => mediaViewsForIds(user.id, [mapped.id, canonical.seasonId!]);
+    for (const parent of await parents())
+      expect(parent).toMatchObject({ totalEpisodes: 2, completedEpisodes: 1, watched: false });
+    await sync([legacy.Id]);
+    for (const parent of await parents())
+      expect(parent).toMatchObject({ totalEpisodes: 1, completedEpisodes: 1, watched: true });
+    expect((await db.select().from(s.media).where(eq(s.media.id, legacyEpisode.id)))[0].catalogueExcluded).toBe(true);
+    await db.delete(s.providerItems).where(eq(s.providerItems.mediaId, legacyEpisode.id));
   } finally {
     getTmdb.mockRestore();
   }

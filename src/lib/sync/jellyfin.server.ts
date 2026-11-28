@@ -38,7 +38,7 @@ import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { PermanentActionError, tagDiagnosticStage } from '#lib/server/queue/index.js';
 import { notify } from '#lib/server/notifications/index.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
-import { ingestMetadata } from '#lib/catalogue/service.server.js';
+import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
 import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity } from '#lib/catalogue/tmdb-match.server.js';
 import { anthologySeason, anthologyTmdb } from '#lib/catalogue/anthology.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
@@ -362,12 +362,15 @@ async function runJellyfinScan(
             .where(eq(providerItems.id, known.providerItem.id));
           await tx.update(availability).set({ state: 'unavailable', verifiedAt: new Date() })
             .where(and(eq(availability.providerItemId, known.providerItem.id), eq(availability.state, 'available')));
-          if (reason !== 'tmdb-unconfigured')
-            await tx.update(media).set({ catalogueExcluded: true }).where(and(eq(media.id, known.saved.id),
+          if (reason !== 'tmdb-unconfigured') {
+            const [excluded] = await tx.update(media).set({ catalogueExcluded: true }).where(and(eq(media.id, known.saved.id),
               eq(media.catalogueExcluded, false),
               sql`not exists (select 1 from metadata_snapshots m where m.media_id=${known.saved.id}
                 and m.provider='tmdb' and m.raw ? 'externalId')`,
-              sql`not exists (select 1 from provider_items p where p.media_id=${known.saved.id} and p.snapshot ? 'catalogueMatch')`));
+              sql`not exists (select 1 from provider_items p where p.media_id=${known.saved.id} and p.snapshot ? 'catalogueMatch')`))
+              .returning({ id: media.id, kind: media.kind });
+            if (excluded?.kind === 'episode') await refreshEpisodeMembership(tx, excluded.id);
+          }
         }
       });
       return null;
