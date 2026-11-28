@@ -1,10 +1,11 @@
-import {coastSample, getArtwork, imageUrl, loadTitle, readImage, type Gallery, type Kind, type Sample, type Title} from './artwork';
+import {coastSample, getArtwork, imageUrl, loadTitle, preferredArtwork, readImage, type ArtworkChoices, type Gallery, type Kind, type Sample, type Title} from './artwork';
 
 import samples from './samples.json';
 
 export const previewTitles=samples.map(({id,title,year})=>({id,label:title,detail:year}));
 export function awardArtworkPicker() {
   let sample=$state.raw<Sample>(), titles=$state<Title[]>([]), gallery=$state.raw<Gallery>(), selected=$state<Title>();
+  let pending=$state.raw<ArtworkChoices>();
   let localResults=false;
   let query=$state(''), notice=$state(''), busy=$state(false), request:AbortController|undefined;
   async function run(action:(signal:AbortSignal)=>Promise<void>) {
@@ -18,6 +19,7 @@ export function awardArtworkPicker() {
     const images=await getArtwork<Gallery>({id:title.id},signal);
     const result=await loadTitle(title,images,signal);
     signal.throwIfAborted();selected=title;gallery=images;
+    pending=result?undefined:preferredArtwork(images);
     if(result)sample=result;
     else notice='Choose the artwork for this title manually.';
     return Boolean(result);
@@ -38,9 +40,10 @@ export function awardArtworkPicker() {
       posters:title.poster?[{lang:null,path:'/'+title.poster}]:[]};
     const result=await loadTitle(title,images,signal);
     signal.throwIfAborted();
-    selected=title;gallery=images;sample=result;
+    selected=title;gallery=images;pending=undefined;sample=result;
   }
   return {
+    get pending(){return pending;},
     get sample(){return sample;},get titles(){return titles;},get gallery(){return gallery;},get selected(){return selected;},
     get notice(){return notice;},get busy(){return busy;},get query(){return query;},set query(value){query=value;},
     start:(surface:HTMLCanvasElement)=>run(async signal=>{
@@ -71,7 +74,17 @@ export function awardArtworkPicker() {
       }
     }),
     pick:(kind:Kind,path:string,slot:'logo'|'scene')=>run(async signal=>{
-      if(!sample || !selected || !gallery)return;
+      if(!selected || !gallery || !gallery[kind].some(asset=>asset.path===path))return;
+      if(pending){
+        const choices={...pending,[slot]:{kind,path}};
+        pending=choices;
+        const result=await loadTitle(selected,gallery,signal,choices);
+        signal.throwIfAborted();
+        if(result){sample=result;pending=undefined;}
+        else notice=choices.logo?'Choose a scene for this title.':'Choose a logo for this title.';
+        return;
+      }
+      if(sample?.title.id!==selected.id)return;
       const art=await readImage(imageUrl(kind,path),signal);signal.throwIfAborted();
       sample={...sample,title:selected,gallery,country:gallery.country,stats:gallery.stats,[slot]:art,logoPath:slot==='logo'?path:sample.logoPath,scenePath:slot==='scene'?path:sample.scenePath};
       notice='';

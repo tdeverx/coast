@@ -18,10 +18,15 @@ export async function readImage(url:string, signal:AbortSignal):Promise<Art> {
   if (!response.ok) throw Error('Could not load the selected image.');
   return decodeArtwork(await response.blob());
 }
-export async function loadTitle(title:Title, gallery:Gallery, signal:AbortSignal):Promise<Sample | undefined> {
+export type ArtworkChoices = Partial<Record<'logo'|'scene', {kind:Kind;path:string}>>;
+export function preferredArtwork(gallery:Gallery):ArtworkChoices {
   const logo = gallery.logos.find(asset => asset.lang === 'en'), scene = gallery.backdrops.find(asset => !asset.lang);
+  return {logo:logo && {kind:'logos',path:logo.path},scene:scene && {kind:'backdrops',path:scene.path}};
+}
+
+export async function loadTitle(title:Title, gallery:Gallery, signal:AbortSignal, {logo,scene}=preferredArtwork(gallery)):Promise<Sample | undefined> {
   if (!logo || !scene) return;
-  const [front,back] = await Promise.all([readImage(imageUrl('logos',logo.path),signal),readImage(imageUrl('backdrops',scene.path),signal)]);
+  const [front,back] = await Promise.all([readImage(imageUrl(logo.kind,logo.path),signal),readImage(imageUrl(scene.kind,scene.path),signal)]);
   return {title,gallery,logo:front,scene:back,scenePath:scene.path,logoPath:logo.path,country:gallery.country,stats:gallery.stats};
 }
 export async function coastSample(pattern: HTMLCanvasElement, signal:AbortSignal):Promise<Sample> {

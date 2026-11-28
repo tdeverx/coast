@@ -50,12 +50,12 @@
   let alt=$state.raw<Art>(),altStatus=$state('');
   const artwork=awardArtworkPicker(), diary=awardDiary(), scene=useCanvas(),sample=$derived(artwork.sample);
   let slot=$state<'logo'|'scene'>('logo'),kind=$state<Kind>('logos'),imagePage=$state(1);
-  const artworkSlot=$derived(form==='coin' ? (side==='front'?'logo':'scene') : form==='card' ? (side==='back'?'logo':'scene') :
+  const artworkSlot=$derived(artwork.pending ? slot : form==='coin' ? (side==='front'?'logo':'scene') : form==='card' ? (side==='back'?'logo':'scene') :
     ['arcade','passport','postcard','weekly'].includes(form)?'logo':slot);
   $effect(()=>{kind=artworkSlot==='logo'?'logos':'backdrops';imagePage=1;});
   const images=$derived(artwork.gallery?.[kind]??[]);
   const imageOptions=$derived(images.slice(0,imagePage*18).map((asset,i)=>({id:asset.path,label:capital(kind.slice(0,-1))+' '+(i+1)+(asset.lang?' · '+asset.lang:''),thumbnail:imageUrl(kind,asset.path)})));
-  const imageChoice=$derived(artworkSlot==='logo'?sample?.logoPath:sample?.scenePath);
+  const imageChoice=$derived(artwork.pending ? artwork.pending[artworkSlot]?.path : artworkSlot==='logo'?sample?.logoPath:sample?.scenePath);
   $effect(()=>{artwork.gallery;kind;artworkSlot;imagePage=1;});
   let started=false;
   $effect(()=>{if(scene.surface && !started){started=true;untrack(()=>artwork.start(scene.surface!));}});
@@ -178,7 +178,7 @@
       <p role="status">{form==='weekly'?(diary.week?.count ?? 0)+' of 7 days watched':diary.error || (sample?.country?travel!.total+' titles · '+travel!.country:'Choose a title with a country of origin.')}</p>
     {/if}
     <h3>Artwork</h3>
-    {#if ['ticket','stamp'].includes(form)}<ControlChoice label="Artwork slot" options={opts({logo:'Logo',scene:'Scene'})} value={slot} onchange={v=>slot=v as 'logo'|'scene'}/>{/if}
+    {#if artwork.pending || ['ticket','stamp'].includes(form)}<ControlChoice label="Artwork slot" options={opts({logo:'Logo',scene:'Scene'})} value={slot} onchange={v=>slot=v as 'logo'|'scene'}/>{/if}
     <PreviewSelect label="Preview title" options={sample&&!previewTitles.some(t=>t.id===sample.title.id)?[...previewTitles,{id:sample.title.id,label:sample.title.title,detail:sample.title.year}]:previewTitles}
       value={sample?.title.id??''} onchange={artwork.preview} topLayer/>
     <form onsubmit={e=>{e.preventDefault();if(artwork.query.trim())artwork.search();}}>
