@@ -66,19 +66,20 @@ test('nested detail links keep underlying route and filter values in their URL, 
 });
 test('settings deep links honor permissions and close back to the original detail', async () => {
  boundary.reset();
- expect(navigation.openMediaDetails('/settings')).toBe(false);
+ expect(navigation.openMediaDetails('/settings?panel=sidebar')).toBe(false);
  boundary.page.data.capabilities={settingsSidebar:true};
- expect(navigation.openMediaDetails('/settings/users')).toBe(false);
- expect(navigation.openMediaDetails('https://outside.invalid/settings')).toBe(false);
+ expect(navigation.openMediaDetails('/settings')).toBe(false);
+ expect(navigation.openMediaDetails('/settings/users?panel=sidebar')).toBe(false);
+ expect(navigation.openMediaDetails('https://outside.invalid/settings?panel=sidebar')).toBe(false);
  boundary.page.data.user={id:'viewer',access:{libraryOnly:true}};
- expect(navigation.openMediaDetails('/settings/connections')).toBe(false);
- expect(navigation.openMediaDetails('/settings/appearance')).toBe(true);
- await navigation.navigateMedia('/settings/appearance');
+ expect(navigation.openMediaDetails('/settings/connections?panel=sidebar')).toBe(false);
+ await navigation.navigateMedia('/settings/appearance?panel=sidebar');
+ expect(boundary.page.state.mediaDetailHref).toBe('/settings/appearance?panel=sidebar');
  await navigation.closeMediaDetails();
  boundary.page.data.user={id:'viewer',role:'admin'};
  await navigation.navigateMedia('/profile/alice');
- await navigation.navigateMedia('/settings/policies#features');
- expect(boundary.page.url.searchParams.get('detail')).toBe('/settings/policies#features');
+ await navigation.navigateMedia('/settings/policies?panel=sidebar#features');
+ expect(boundary.page.url.searchParams.get('detail')).toBe('/settings/policies?panel=sidebar#features');
  await navigation.navigateMedia('/settings/users?view=invites');
  await navigation.closeMediaDetails();
  expect(boundary.page.url.searchParams.get('detail')).toBe('/profile/alice');

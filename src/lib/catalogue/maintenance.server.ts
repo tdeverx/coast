@@ -9,7 +9,8 @@ import {
   metadataSnapshots,
   media,
 } from '#lib/server/db/schema.js';
-import { ingestMetadata, refreshMedia } from './service.server';
+import { refreshMedia } from './service.server';
+import { createTmdbCatalogueMatcher } from './tmdb-match.server';
 import { getTrakt } from '#lib/providers/trakt/connection.server.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import type {
@@ -44,16 +45,10 @@ export async function persistMissingTmdb(
     )
     .limit(1);
   if (existing) return false;
-  // Persist the verified reference first. The shared refresh task fills full TMDB
-  // details, so account scans never share TMDB credentials, cooldowns or retries.
-  await ingestMetadata({
-    provider: 'tmdb',
-    externalId: id,
-    kind,
-    title: reference?.title || 'Untitled',
-    externalIds: reference?.externalIds,
-  });
-  return true;
+  const match = await createTmdbCatalogueMatcher()({ kind, metadata: {
+    title: reference?.title ?? 'Untitled', externalIds: { ...reference?.externalIds, tmdb: id },
+  } });
+  return 'saved' in match;
 }
 
 const pageNumber = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10000));

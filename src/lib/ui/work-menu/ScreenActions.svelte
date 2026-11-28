@@ -136,6 +136,8 @@
   const featuredHere=$derived(!!featureTarget&&page.data.featuredHeroIds?.includes(featureTarget.id));
   const isGroup = $derived(isMediaGroup(active));
   const playable = $derived(data ? data.playable : isMediaGroup(item) ? next : item);
+  const canPlayTarget = $derived(playable ? (playable.canOpen ?? playable.available)
+    : item.kind === 'collection' && (item.canOpen ?? item.available));
   const playbackPending = $derived((playable ?? active).playbackPending === true);
   const editions = $derived(data?.editions ?? []);
   let editionChoice = $state<{ mediaId: string; edition: string }>();
@@ -352,6 +354,7 @@
     await startTarget();
   }
   export function request() {
+    if (!requestsAllowed || item.seasonNumber === 0) return;
     initialSeasons = undefined;
     request4k = false;
     requestOptions = undefined;
@@ -594,7 +597,7 @@
   {#if view === 'root'}
     {#if playbackPending}
       <Button item icon="clock" disabled disabledReason="In your Jellyfin library. Waiting for a playable stream.">Stream pending</Button>
-    {:else if playbackAllowed && (playable?.available || active.kind === 'collection' && active.available)}
+    {:else if playbackAllowed && canPlayTarget}
       {#if resumable || editions.length > 1 || subtitleTarget}
         {@render branch(playLabel, 'play', 'play', startTarget)}
       {:else}
@@ -616,7 +619,7 @@
     {@render branch('Mark as watched', 'watched', 'check', () => recordWatch('now'))}
     {@render branch(wholeWork.rewatchStartedAt ? 'Rewatch' : 'Start rewatch', 'rewatch', 'replay', wholeWork.rewatchStartedAt ? undefined : startRewatchNow)}
     {#if socialAllowed}<WorkActions section="reaction" workId={active.id} disabled={busy || loading} />{/if}
-    {#if active.kind !== 'collection' && requestsAllowed}{@render requestControls()}{/if}
+    {#if active.kind !== 'collection' && requestsAllowed && active.seasonNumber !== 0}{@render requestControls()}{/if}
     {@render branch('Manage', 'manage', 'sliders')}
     <div class="menu-divider" role="separator"></div>
     <WorkActions section="quick" workId={active.id} controls={[
@@ -776,13 +779,13 @@
           icon="arrow">Learn more</Button
         >
       {:else if (next ?? item).playbackPending}<span class="badge">Stream pending</span>
-      {:else if (next ?? item).available && playbackAllowed}<Button
+      {:else if canPlayTarget && playbackAllowed}<Button
           size={hero ? "hero" : "standard"}
           icon="play"
           disabled={player.loading}
           onclick={start}>{primaryLabel}</Button
         >
-      {:else if requestable || ['season', 'episode'].includes(item.kind)}<Button
+      {:else if requestsAllowed && item.seasonNumber !== 0 && (requestable || ['season', 'episode'].includes(item.kind))}<Button
           size={hero ? "hero" : "standard"}
           icon="request"
           onclick={request}>Request</Button

@@ -139,6 +139,9 @@ body {
   line-height: var(--leading-relaxed);
   -webkit-font-smoothing: antialiased;
 }
+html:has([data-hero-id]) {
+  overscroll-behavior-y: none;
+}
 button,
 input,
 select,

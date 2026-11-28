@@ -108,6 +108,7 @@ export interface AvailableItem {
   access?: { sourceType?: string | null; tags?: string[]; officialRating?: string | null; customRating?: string | null; locationType?: string | null };
   parentId?: string;
   showId?: string;
+  showTitle?: string;
   seasonNumber?: number;
   episodeNumber?: number;
   userData?: {

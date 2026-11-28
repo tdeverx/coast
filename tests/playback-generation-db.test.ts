@@ -248,19 +248,22 @@ run('quality handoffs preserve one viewing and one Trakt history export', async 
   const options = { mediaId: movie, browser };
   const first = await startPlayback(user, { ...options, fromStart: true });
   await progressPlayback(user, first.id, { event: 'start', positionSeconds: 0 });
-  await progressPlayback(user, first.id, { positionSeconds: 110 });
+  await db`UPDATE playback_sessions SET updated_at=now()-interval '110 seconds' WHERE id=${first.id}`;
+  await progressPlayback(user, first.id, { positionSeconds: 110, playedSeconds: 110 });
   const lower = await startPlayback(user, {
    ...options, quality: { maxHeight: 720 }, reconfigureSessionId: first.id, reconfigurePosition: 110,
   });
   expect(lower).toMatchObject({ kind: 'hls', startSeconds: 110 });
   await progressPlayback(user, lower.id, { event: 'start', positionSeconds: 110 });
   const automatic = await startPlayback(user, { ...options, quality: {}, reconfigureSessionId: lower.id });
-  expect(automatic).toMatchObject({ kind: 'direct', startSeconds: 110 });
+  expect(automatic).toMatchObject({ kind: 'direct', startSeconds: 110, playedBeforeRefresh: 110 });
   await progressPlayback(user, automatic.id, { event: 'start', positionSeconds: 110 });
-  await progressPlayback(user, automatic.id, { event: 'ended', positionSeconds: 120 });
+  await db`UPDATE playback_sessions SET updated_at=now()-interval '10 seconds' WHERE id=${automatic.id}`;
+  await progressPlayback(user, automatic.id, { event: 'ended', positionSeconds: 120, playedSeconds: 120 });
   const replay = await startPlayback(user, { ...options, fromStart: true });
   await progressPlayback(user, replay.id, { event: 'start', positionSeconds: 0 });
-  await progressPlayback(user, replay.id, { event: 'ended', positionSeconds: 120 });
+  await db`UPDATE playback_sessions SET updated_at=now()-interval '120 seconds' WHERE id=${replay.id}`;
+  await progressPlayback(user, replay.id, { event: 'ended', positionSeconds: 120, playedSeconds: 120 });
   const watches = await db<{ source_event_id: string; id: string }[]>`SELECT source_event_id, id FROM tracking_events
    WHERE user_id=${user} AND media_id=${movie} AND action='watch' AND source='playback'`;
   expect(watches.map(watch => watch.source_event_id).sort()).toEqual([`playback:${first.id}`, `playback:${replay.id}`].sort());
@@ -271,6 +274,38 @@ run('quality handoffs preserve one viewing and one Trakt history export', async 
   await db`DELETE FROM external_ids WHERE media_id=${movie} AND provider='tmdb'`;
   await db`DELETE FROM provider_instances WHERE id=${trakt}`;
  }
+});
+
+run('video grace period preserves the old resume point and completion clears every edition',async()=>{
+ const db=getSql();
+ await db`INSERT INTO tracking_state(user_id,media_id,position_seconds,duration_seconds)
+   VALUES(${user},${movie},23,300) ON CONFLICT(user_id,media_id)
+   DO UPDATE SET position_seconds=23,duration_seconds=300,watched=false`;
+ const readState=async()=>(await db`SELECT watched,play_count,position_seconds FROM tracking_state WHERE user_id=${user} AND media_id=${movie}`)[0];
+ const watchStartCount=(await readState()).play_count;
+ const short=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ await progressPlayback(user,short.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET duration_seconds=300,updated_at=now()-interval '15 seconds' WHERE id=${short.id}`;
+ expect(await progressPlayback(user,short.id,{event:'stop',positionSeconds:298,playedSeconds:15})).toMatchObject({complete:false});
+ expect(await readState()).toMatchObject({watched:false,play_count:watchStartCount,position_seconds:23});
+ expect(await db`SELECT id FROM outbox_actions WHERE user_id=${user} AND payload->>'sessionId'=${short.id}`).toEqual([]);
+
+ const active=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ await progressPlayback(user,active.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET duration_seconds=300,updated_at=now()-interval '119 seconds' WHERE id=${active.id}`;
+ await progressPlayback(user,active.id,{positionSeconds:259,playedSeconds:119});
+ expect(await readState()).toMatchObject({position_seconds:23});
+ await db`UPDATE playback_sessions SET updated_at=now()-interval '1 second' WHERE id=${active.id}`;
+ expect(await progressPlayback(user,active.id,{positionSeconds:269,playedSeconds:120})).toMatchObject({complete:false});
+ expect(await readState()).toMatchObject({watched:false,position_seconds:269});
+ await db`INSERT INTO edition_progress(user_id,media_id,edition_id,position_seconds,duration_seconds)
+   VALUES(${user},${movie},'old-edition',44,300)`;
+ expect(await progressPlayback(user,active.id,{positionSeconds:270,playedSeconds:120})).toMatchObject({complete:true});
+ await progressPlayback(user,active.id,{positionSeconds:70,playedSeconds:120});
+ await progressPlayback(user,active.id,{event:'stop',positionSeconds:70,playedSeconds:120});
+ expect(await readState()).toMatchObject({watched:true,play_count:watchStartCount+1,position_seconds:0});
+ const positions: { position_seconds: number }[] = await db`SELECT position_seconds FROM edition_progress WHERE user_id=${user} AND media_id=${movie}`;
+ expect(positions.map(row=>row.position_seconds)).toEqual([0]);
 });
 
 run('named edition selection retains quality policy and stores the exact selected source for sync',async()=>{

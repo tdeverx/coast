@@ -9,11 +9,12 @@ import { reconcileProviderValue } from '../src/lib/sync/values.server';
 import { reconcileProviderList } from '../src/lib/sync/list-values.server';
 import { jobExecution, JobYield } from '../src/lib/server/queue/execution';
 import type { SyncPreferences } from '../src/lib/providers/contracts';
+import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 
 const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip,tag=crypto.randomUUID(),base=1890000000;
 let userId:string,instanceId:string,connection:typeof s.providerConnections.$inferSelect,movieId:string,absentId:string;
 const sync:SyncPreferences={history:false,progress:false,ratings:false,watchlist:false,collection:false,lists:false,scrobble:false};
-const movie={title:'Paged collection movie',ids:{trakt:base}},show={title:'Paged collection show',ids:{trakt:base+1}};
+const movie={title:'Paged collection movie',ids:{trakt:base}},show={title:'Paged collection show',ids:{trakt:base+1,tmdb:base+1}};
 const execute=(id:string,adapter:TraktAdapter,preferences:SyncPreferences,checkpoints=0)=>jobExecution.run({id,attempts:1,purpose:'scheduled',started:performance.now(),checkpoints},()=>importTraktFromAdapter(userId,connection.id,{adapter,sync:preferences}));
 const action=async(kind='trakt.import')=>(await getDb().insert(s.outboxActions).values({userId,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind,payload:{},state:'running',attempts:1}).returning())[0].id;
 async function finish(id:string,adapter:TraktAdapter,preferences:SyncPreferences){
@@ -29,6 +30,15 @@ beforeAll(async()=>{
   [connection]=await getDb().insert(s.providerConnections).values({userId,instanceId,externalUserId:tag,settings:{sync}}).returning();
   movieId=(await ingestMetadata({provider:'trakt',externalId:String(base),kind:'movie',title:movie.title})).id;
   absentId=(await ingestMetadata({provider:'trakt',externalId:String(base+2),kind:'movie',title:'Absent collection movie'})).id;
+  const listMovies = Array.from({length:1005},(_,index)=>({
+    id:crypto.randomUUID(),kind:'movie' as const,title:`List movie ${index}`,tmdbId:String(base+10000+index),
+  }));
+  await getDb().insert(s.media).values(listMovies);
+  await getDb().insert(s.movies).values(listMovies.map(item=>({mediaId:item.id})));
+  await seedTmdbCatalogue(listMovies);
+  await getDb().insert(s.externalIds).values(listMovies.map(item=>({
+    provider:'trakt',externalId:item.tmdbId,mediaId:item.id,mediaKind:item.kind,
+  })));
 });
 afterAll(async()=>{
   if(!enabled)return;
@@ -39,6 +49,13 @@ afterAll(async()=>{
 
 run('movie and episode pages resume; incomplete episode pages cannot publish absence',async()=>{
   const id=await action(),preferences={...sync,collection:true};let fail=false,incomplete=false;
+  const root = await ingestMetadata({provider:'tmdb',externalId:String(show.ids.tmdb),externalIds:{trakt:String(show.ids.trakt)},kind:'show',title:show.title});
+  const leaves = Array.from({length:250},(_,index)=>({
+    id:crypto.randomUUID(),kind:'episode' as const,title:`Episode ${index+1}`,tmdbId:String(base+1000+index+1),
+  }));
+  await getDb().insert(s.media).values(leaves);
+  await getDb().insert(s.episodes).values(leaves.map((item,index)=>({mediaId:item.id,showId:root.id,seasonNumber:1,episodeNumber:index+1})));
+  await seedTmdbCatalogue(leaves);
   const reads:string[]=[];
   const adapter=new TraktAdapter(async(path)=>{
     const url=new URL(path,'https://fixture.invalid'),page=Number(url.searchParams.get('page')??1);
@@ -53,7 +70,7 @@ run('movie and episode pages resume; incomplete episode pages cannot publish abs
       if(incomplete&&page===2)return [{show,episode:null}];
       return Array.from({length:Math.max(0,Math.min(100,250-(page-1)*100))},(_,i)=>{
         const number=(page-1)*100+i+1;
-        return {show,episode:{season:1,number,ids:{trakt:base+1000+number}},collected_at:'2026-01-01T00:00:00.000Z'};
+        return {show,episode:{season:1,number,ids:{trakt:base+1000+number,tmdb:base+1000+number}},collected_at:'2026-01-01T00:00:00.000Z'};
       });
     }
     throw new Error(`Unexpected endpoint ${path}`);

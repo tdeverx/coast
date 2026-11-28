@@ -23,6 +23,7 @@ import {
   media,
   musicWorks, musicProgress,
   playbackSessions,
+  trackingEvents,
   trackingState,
   editionProgress,
   users,
@@ -49,6 +50,7 @@ import { audioChannelCounts, qualityStreamPath, requiresQualityEncoding, videoHe
 
 const uuid = v.pipe(v.string(), v.uuid());
 const seconds = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(2592000));
+const minimumVideoPlayedSeconds = 120;
 const browserSchema = v.object({
   containers: v.array(v.picklist(['mp4', 'm4v', 'webm', 'mov', 'mkv', 'ts', 'mp3', 'flac', 'ogg', 'opus', 'aac', 'm4a', 'wav'])),
   videoCodecs: v.array(v.picklist(['h264', 'hevc', 'vp8', 'vp9', 'av1'])),
@@ -585,18 +587,20 @@ async function preparePlayback(
   await requireFeatureInTransaction(tx,userId,mediaType==='audio'?'music':'screen');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
   signal?.throwIfAborted();
+  let playedSeconds = fallback?.playedSeconds ?? 0;
   if (fallback || previous) {
-    const [active] = await tx.select({id:playbackSessions.id, state:playbackSessions.state}).from(playbackSessions).where(and(
+    const [active] = await tx.select({id:playbackSessions.id, state:playbackSessions.state, playedSeconds:playbackSessions.playedSeconds}).from(playbackSessions).where(and(
       eq(playbackSessions.userId, userId), isNull(playbackSessions.shareId), ne(playbackSessions.state, 'stopped'),
       gt(playbackSessions.expiresAt, new Date())
     )).limit(1);
     if (previous ? active?.id !== previous.id : !!active) throw new AppError(409, 'The active playback session changed.');
+    if (previous && active) playedSeconds = active.playedSeconds;
     if (previous && (active?.state === 'active' || active?.state === 'paused')) {
       await enqueuePlaybackActionsInTransaction(tx, userId, {
         sessionId: previous.id, connectionId: previous.connectionId, mediaId: previous.mediaId,
         jellyfinEvent: 'stop', positionSeconds: data.reconfigurePosition ?? previous.positionSeconds,
         durationSeconds: previous.durationSeconds ?? 0,
-        paused: true, operationalOnly: true,
+        paused: true, operationalOnly: true, cleanupOnly: playedSeconds < minimumVideoPlayedSeconds,
       });
     }
   }
@@ -619,6 +623,7 @@ async function preparePlayback(
       shareViewerId: share?.viewerId,
       mediaId: item.id,
       mediaType,
+      playedSeconds,
       listenThreshold:Math.min(100,Math.max(1,Math.trunc(preferences.listenThreshold??50))),
       sequence: data.sequence,
       connectionId: best.row.availability.connectionId,
@@ -666,6 +671,7 @@ async function preparePlayback(
     kind: best.plan.useHls ? 'hls' : 'direct',
     startSeconds: position,
     durationSeconds: duration,
+    playedBeforeRefresh: session.playedSeconds,
     canFallback: !share && !fallback && mediaType === 'video' && !!best.duration && candidates.slice(1).some(candidate =>
       candidate.duration > 0 && Math.abs(candidate.duration - best.duration) <= 2 &&
       namedEdition(candidate.row.availability.edition, item.title).value === namedEdition(best.row.availability.edition, item.title).value &&
@@ -719,7 +725,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         or ${managedPlaybackFence(userId,session.mediaId,session.connectionId,session.providerItemId)}) as allowed`);
     if(!admission.allowed){
       if(session.state!=='stopped'){
-        await enqueuePlaybackActionsInTransaction(tx,userId,{sessionId,connectionId:session.connectionId,mediaId:session.mediaId,jellyfinEvent:'stop',positionSeconds:session.positionSeconds,durationSeconds:session.durationSeconds??0,paused:true,operationalOnly:true});
+        await enqueuePlaybackActionsInTransaction(tx,userId,{sessionId,connectionId:session.connectionId,mediaId:session.mediaId,jellyfinEvent:'stop',positionSeconds:session.positionSeconds,durationSeconds:session.durationSeconds??0,paused:true,operationalOnly:true,cleanupOnly:session.mediaType==='video'&&session.playedSeconds<minimumVideoPlayedSeconds});
         await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(eq(playbackSessions.id,sessionId));
       }
       return {complete:false,state:null,disabled:true};
@@ -750,7 +756,8 @@ export async function progressPlayback(userId: string, sessionId: string, input:
     }
     const duration = session.durationSeconds || data.durationSeconds || 0;
     const position = duration ? Math.min(data.positionSeconds, duration) : data.positionSeconds;
-    const complete = data.event !== 'start' && duration > 0 && position / duration >= 0.9;
+    const playedSeconds = acceptedPlayedTime(session.playedSeconds, data.playedSeconds ?? session.playedSeconds,
+      (Date.now() - session.updatedAt.getTime()) / 1000, session.state === 'active');
     const nextState = stop
       ? 'stopped'
       : data.event === 'start'
@@ -759,7 +766,6 @@ export async function progressPlayback(userId: string, sessionId: string, input:
           ? 'paused'
           : 'active';
     if(session.mediaType==='audio'){
-      const playedSeconds=acceptedPlayedTime(session.playedSeconds,data.playedSeconds??session.playedSeconds,(Date.now()-session.updatedAt.getTime())/1000,session.state==='active');
       const listened=session.listenRecorded||listenReached(playedSeconds,duration,session.listenThreshold);
       if(listened&&!session.listenRecorded)await recordMusicListen(tx,userId,session.mediaId,session.id,'playback');
       const savedPosition=data.event==='ended'?0:position;
@@ -769,64 +775,68 @@ export async function progressPlayback(userId: string, sessionId: string, input:
       await tx.update(playbackSessions).set({playedSeconds,listenRecorded:listened,positionSeconds:position,state:nextState,updatedAt:new Date()}).where(eq(playbackSessions.id,sessionId));
       return {complete:listened,state:{positionSeconds:position}};
     }
-    let updated = await trackInTransaction(tx, userId, {
-      mediaId: session.mediaId,
-      action: 'progress',
-      positionSeconds: position,
-      durationSeconds: duration || undefined,
-      editionId: `${session.connectionId}:${session.sourceId}`,
-      source: 'playback',
-      sequence: session.sequence ?? undefined,
-      acknowledged: true,
-    });
-    if (complete) {
-      const watched = await trackInTransaction(tx, userId, {
+    const qualified = playedSeconds >= minimumVideoPlayedSeconds;
+    const firstQualifiedReport = qualified && session.playedSeconds < minimumVideoPlayedSeconds;
+    const sourceEventId = `playback:${session.viewingId ?? session.id}`;
+    const [completed] = qualified ? await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(
+      eq(trackingEvents.userId, userId), eq(trackingEvents.source, 'playback'), eq(trackingEvents.sourceEventId, sourceEventId)
+    )).limit(1) : [];
+    const complete = qualified && data.event !== 'start' && duration > 0 && position / duration >= 0.9;
+    let state = null;
+    if (qualified && !completed && data.event !== 'start') {
+      const updated = await trackInTransaction(tx, userId, {
         mediaId: session.mediaId,
-        action: 'watch',
+        action: complete ? 'watch' : 'progress',
+        positionSeconds: complete ? 0 : position,
+        durationSeconds: duration || undefined,
+        editionId: `${session.connectionId}:${session.sourceId}`,
         source: 'playback',
         sequence: session.sequence ?? undefined,
-        sourceEventId: `playback:${session.viewingId ?? session.id}`,
-        rewatch: true,
-        editionId: `${session.connectionId}:${session.sourceId}`,
+        ...(complete ? { sourceEventId, rewatch: true } : {}),
         acknowledged: true,
       });
-      if (watched.changed && watched.eventId && !watched.duplicate)
+      state = updated.state;
+      if (complete && updated.changed && updated.eventId && !updated.duplicate)
         await enqueueTraktChangeInTransaction(tx, userId, {
           mediaId: session.mediaId,
           category: 'history',
-          eventId: watched.eventId,
+          eventId: updated.eventId,
           fromPlayback: true,
         });
-      updated = watched;
     }
-    await enqueuePlaybackActionsInTransaction(tx, userId, {
-      sessionId,
-      connectionId: session.connectionId,
-      mediaId: session.mediaId,
-      jellyfinEvent: firstStart ? 'start' : stop ? 'stop' : 'progress',
-      viewingId: session.viewingId ?? undefined,
-      traktEvent:
-        firstStart || resumed
-          ? 'start'
-          : stop
+    if ((qualified && (!completed || stop || firstStart)) || (!qualified && stop && session.delivery === 'hls')) {
+      await enqueuePlaybackActionsInTransaction(tx, userId, {
+        sessionId,
+        connectionId: session.connectionId,
+        mediaId: session.mediaId,
+        jellyfinEvent: stop ? 'stop' : firstStart || firstQualifiedReport ? 'start' : 'progress',
+        viewingId: session.viewingId ?? undefined,
+        traktEvent:
+          stop || complete
             ? 'stop'
-            : data.event === 'pause' || (nextState === 'paused' && session.state !== 'paused')
-              ? 'pause'
-              : undefined,
-      positionSeconds: position,
-      durationSeconds: duration,
-      paused: nextState === 'paused',
-    });
+            : firstStart || resumed || firstQualifiedReport
+              ? 'start'
+              : data.event === 'pause' || (nextState === 'paused' && session.state !== 'paused')
+                ? 'pause'
+                : undefined,
+        positionSeconds: completed || complete ? duration : position,
+        durationSeconds: duration,
+        paused: nextState === 'paused',
+        operationalOnly: !qualified || !!completed,
+        cleanupOnly: !qualified,
+      });
+    }
     await tx
       .update(playbackSessions)
       .set({
         positionSeconds: position,
+        playedSeconds,
         durationSeconds: duration || null,
         state: nextState,
         updatedAt: new Date(),
       })
       .where(eq(playbackSessions.id, sessionId));
-    return { complete, state: updated.state };
+    return { complete: !!completed || complete, state };
   });
 }
 /** Rewrite every HLS URI into an encrypted capability scoped to this authorised session. */

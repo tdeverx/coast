@@ -60,7 +60,7 @@ export function projectTracking(
         state.watched = true;
         state.playCount += 1;
         state.positionSeconds =
-          change.durationSeconds ?? state.durationSeconds ?? state.positionSeconds;
+          change.positionSeconds ?? change.durationSeconds ?? state.durationSeconds ?? state.positionSeconds;
         state.durationSeconds = change.durationSeconds ?? state.durationSeconds;
         const occurredAt = change.occurredAt === undefined ? new Date() : change.occurredAt;
         state.lastWatchedAt =

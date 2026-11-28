@@ -162,6 +162,7 @@ export const media = pgTable(
     year: integer('year'),
     runtimeMinutes: integer('runtime_minutes'),
     genres: text('genres').array().notNull().default([]),
+    catalogueExcluded: boolean('catalogue_excluded').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -365,6 +366,22 @@ export const providerItems = pgTable(
     index('provider_items_media_idx').on(t.mediaId),
   ]
 );
+export const jellyfinCatalogueIssues = pgTable('jellyfin_catalogue_issues', {
+  instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+  externalId: text('external_id').notNull(),
+  title: text('title').notNull(),
+  kind: text('kind').notNull(),
+  showTitle: text('show_title'),
+  tmdbTitle: text('tmdb_title'),
+  seasonNumber: integer('season_number'),
+  episodeNumber: integer('episode_number'),
+  providerIds: jsonb('provider_ids').$type<Record<string, string>>().notNull().default({}),
+  reason: text('reason').notNull(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  primaryKey({ columns: [t.instanceId, t.externalId] }),
+  index('jellyfin_catalogue_issues_recent_idx').on(t.updatedAt.desc(), t.instanceId, t.externalId),
+]);
 const metadataColumns = () => ({
   title: text('title'),
   originalTitle: text('original_title'),

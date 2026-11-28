@@ -61,12 +61,23 @@ async function tmdb(fixture:ArtworkFixture){
  .replace("import { createImageCache } from '#lib/server/storage/image-cache.server.js';",`const createImageCache=()=>globalThis[Symbol.for('coast.test.tmdb-lifecycle')];`)
  .replace("import { getConfig } from '#lib/server/config.js';",'const getConfig=async()=>({cacheTmdbArtwork:true});')
  .replace("import { dataDirectory } from '#lib/server/security/credentials.js';",'const dataDirectory=()=>"/synthetic";')
+ .replace("from '../artwork-timeout'", `from ${JSON.stringify(new URL('../src/lib/providers/artwork-timeout.ts', import.meta.url).pathname)}`)
+ .replace("from '#lib/server/diagnostics/index.js'", `from ${JSON.stringify(new URL('../src/lib/server/diagnostics/index.ts', import.meta.url).pathname)}`)
  .replace("import { secureProviderFetch } from '#lib/server/security/provider-fetch.js';",`const secureProviderFetch=(_config,_path,init)=>globalThis[Symbol.for('coast.test.tmdb-lifecycle')].fetch(init);`);
  return await import(compile(source+`\nexport const specimen=${specimen++};`)) as typeof import('../src/lib/providers/tmdb/artwork.server');
 }
 const image=()=>new Response(new Uint8Array([255,216,255,0]),{headers:{'content-type':'image/jpeg'}});
 const request=(signal?:AbortSignal)=>new Request('https://fixture.invalid/artwork',{signal});
 const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
+
+test('a timed-out TMDB proxy falls back to the original validated CDN URL',async()=>{
+ const module=await tmdb({get:async()=>null,put:async()=>true,fetch:async()=>{throw new DOMException('Upstream took too long','TimeoutError');}});
+ try{
+  const response=await module.streamTmdbArtwork('w342','fixture.jpg',request());
+  expect(response.status).toBe(302);
+  expect(response.headers.get('location')).toBe('https://image.tmdb.org/t/p/w342/fixture.jpg');
+ }finally{delete artworkGlobals[artworkBoundary];}
+});
 
 test('TMDB skips cancelled cache work and still delivers when optional persistence declines',async()=>{
  let calls=0,reads=0;

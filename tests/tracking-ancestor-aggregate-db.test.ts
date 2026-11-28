@@ -2,7 +2,7 @@ import {afterAll,expect,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {drizzle} from 'drizzle-orm/bun-sql';
 import {closeDb,getSql} from '../src/lib/server/db';
-import {episodes,trackingState} from '../src/lib/server/db/schema';
+import {episodes,media,trackingState} from '../src/lib/server/db/schema';
 
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const source=await Bun.file(new URL('../src/lib/core/tracking/service.server.ts',import.meta.url)).text();
@@ -22,15 +22,20 @@ function consumer(start:number,collection=false){
 if(episodeStart<0||episodeEnd<episodeStart||collectionStart<0||collectionEnd<collectionStart||queryStart<10||queryEnd<queryStart||!episodeQuery.includes('.from(episodes)')||!collectionQuery.includes('.from(trackingState)')||!episodeQuery.includes('minimumPlayCount')||!collectionQuery.includes('minimumPlayCount'))throw Error('Review both real ancestor aggregate statements before updating this contract.');
 const episodeConsumer=consumer(episodeEnd),collectionConsumer=consumer(collectionEnd,true);
 const compile=(expression:string,values:Record<string,unknown>)=>{
- const names=['tx','episodes','trackingState','and','eq','inArray','sql',...Object.keys(values)];
+ const names=['tx','episodes','media','trackingState','and','eq','inArray','sql',...Object.keys(values)];
  const body=new Bun.Transpiler({loader:'ts'}).transformSync('function query(){return '+expression+';}');
- return new Function(...names,body+';return query();')(drizzle.mock(),episodes,trackingState,and,eq,inArray,sql,...Object.values(values)).toSQL();
+ return new Function(...names,body+';return query();')(drizzle.mock(),episodes,media,trackingState,and,eq,inArray,sql,...Object.values(values)).toSQL();
 };
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const userId=id(900),otherUser=id(901),oldDate=new Date('2026-10-01T00:00:00Z'),early='2026-10-02T00:00:00Z',late='2026-10-03T00:00:00Z',clock=Date.UTC(2026,9,18);
 class ObservationDate extends Date{constructor(){super(clock);}}
 const existing={watched:false,playCount:7,lastWatchedAt:oldDate,dropped:true};
-const tables=(rows:unknown[],episodeRows:unknown[]=[])=>({episodes:[episodeRows,'media_id uuid,show_id uuid,season_id uuid,is_special boolean'],tracking_state:[rows,'user_id uuid,media_id uuid,watched boolean,play_count integer,last_watched_at timestamptz']});
+const tables=(rows:unknown[],episodeRows: {media_id:string;show_id:string;season_id:string;is_special:boolean}[] = [])=>({
+ episodes:[episodeRows.map(row=>({...row,season_number:row.media_id===id(10)?0:1})),
+   'media_id uuid,show_id uuid,season_id uuid,is_special boolean,season_number int'],
+ media:[episodeRows.map(row=>({id:row.media_id,catalogue_excluded:row.media_id===id(9)})),'id uuid,catalogue_excluded boolean'],
+ tracking_state:[rows,'user_id uuid,media_id uuid,watched boolean,play_count integer,last_watched_at timestamptz'],
+});
 async function execute(tx:any,query:{sql:string;params:unknown[]},data:ReturnType<typeof tables>){
  const params=[...query.params],ctes=Object.entries(data).map(([name,[rows,columns]])=>{params.push(JSON.stringify(rows));return `${name} as(select * from jsonb_to_recordset($${params.length}::text::jsonb) x(${columns}))`;});
  const rows=await tx.unsafe(`with ${ctes.join(',')} select total,completed,minimum_play_count as "minimumPlayCount",last_watched_at as "lastWatchedAt" from (${query.sql}) projected(total,completed,minimum_play_count,last_watched_at)`,params);
@@ -50,6 +55,8 @@ run('ancestor episode aggregates preserve empty, missing, partial, complete and 
  // Authored tableless correctness cases, never actual catalogue or performance evidence.
  const episodeRows=[1,2,3,4,5,6,7].map(n=>({media_id:id(n),show_id:id(n<=2?101:n<=6?102:103),season_id:id(n<=2?201:n<=6?202:203),is_special:n===6}));
  episodeRows.push({media_id:id(8),show_id:id(103),season_id:id(203),is_special:false});
+ episodeRows.push({media_id:id(9),show_id:id(103),season_id:id(203),is_special:false});
+ episodeRows.push({media_id:id(10),show_id:id(103),season_id:id(203),is_special:false});
  const states=[{user_id:userId,media_id:id(3),watched:true,play_count:3,last_watched_at:early},{user_id:userId,media_id:id(4),watched:false,play_count:1,last_watched_at:late},{user_id:otherUser,media_id:id(5),watched:true,play_count:9,last_watched_at:late},{user_id:userId,media_id:id(6),watched:true,play_count:10,last_watched_at:'2026-10-10T00:00:00Z'},{user_id:userId,media_id:id(7),watched:true,play_count:3,last_watched_at:early},{user_id:userId,media_id:id(8),watched:true,play_count:2,last_watched_at:late}];
  const cases=[{parent:100,total:0,completed:0,min:0,watched:false,date:null},{parent:101,total:2,completed:0,min:0,watched:false,date:null},{parent:102,total:3,completed:1,min:0,watched:false,date:late},{parent:103,total:2,completed:2,min:2,watched:true,date:late}];
  await readOnly(async tx=>{

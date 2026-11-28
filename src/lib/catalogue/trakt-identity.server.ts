@@ -1,6 +1,6 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
-import { media, externalIds, episodes, seasons } from '#lib/server/db/schema.js';
+import { media, externalIds, episodes } from '#lib/server/db/schema.js';
 import { traktEntry } from '#lib/sync/trakt-identity.server.js';
 import type { TraktRecord } from '#lib/providers/trakt/adapter.server.js';
 import { CatalogueIdentityConflict, ingestMetadata, importTmdb, refreshMedia } from './service.server';
@@ -8,6 +8,7 @@ import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import { anthologySource, anthologyTmdb, anthologyTrakt, isAnthologyRoot } from './anthology.server.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
+import { createTmdbCatalogueMatcher, tmdbShowIdentity } from './tmdb-match.server';
 
 const checkedAnthologies = providerCache<boolean>(128, 5 * 60_000);
 const refreshedStories = providerCache<boolean>(128, 5 * 60_000);
@@ -36,7 +37,7 @@ async function groupedTraktItem(record: TraktRecord, seasonId: string, boundSeas
   )` }).from(episodes)
     .innerJoin(media, eq(media.id, episodes.mediaId))
     .innerJoin(externalIds, and(eq(externalIds.mediaId, episodes.mediaId), eq(externalIds.mediaKind, 'episode')))
-    .where(and(eq(episodes.seasonId, seasonId), or(...identities.map(([provider, id]) =>
+    .where(and(eq(episodes.seasonId, seasonId), eq(media.catalogueExcluded, false), or(...identities.map(([provider, id]) =>
       and(eq(externalIds.provider, provider), eq(externalIds.externalId, String(id)))))));
   const [target] = targets;
   if (!target && !refreshed && tmdbId && parent.ids.tmdb && await anthologySource(seasonId) === String(parent.ids.tmdb)) {
@@ -90,7 +91,7 @@ async function bindTraktEpisodeByTmdb(
       .from(episodes).innerJoin(media, eq(media.id, episodes.mediaId))
       .innerJoin(externalIds, and(eq(externalIds.mediaId, episodes.mediaId), eq(externalIds.provider, 'tmdb'),
         eq(externalIds.mediaKind, 'episode'), eq(externalIds.externalId, String(episode.ids.tmdb))))
-      .where(and(eq(episodes.showId, showId),
+      .where(and(eq(episodes.showId, showId), eq(media.catalogueExcluded,false),
         sql`((${episodes.seasonNumber}=${episode.season} and ${episodes.episodeNumber}=${episode.number}) or exists (
           select 1 from metadata_snapshots snapshot where snapshot.media_id=${episodes.mediaId} and snapshot.provider='tmdb'
             and snapshot.raw->>'externalId'=${String(episode.ids.tmdb)}))`,
@@ -142,9 +143,9 @@ export async function resolveTrakt(
     if ((await getDb().execute(sql`select 1 where ${isAnthologyRoot(binding.legacy)}`)).length) return null;
   }
   if (binding.native) {
-    const [item] = await getDb().select().from(media).where(and(eq(media.id, binding.native),
+    const [item] = await getDb().select().from(media).where(and(eq(media.id, binding.native), eq(media.catalogueExcluded, false),
       kind === 'show' ? sql`not ${isAnthologyRoot(media.id)}` : undefined));
-    return item;
+    if (item) return item;
   }
   const ids = Object.fromEntries(
     Object.entries(primary.ids)
@@ -174,70 +175,36 @@ export async function resolveTrakt(
         .onConflictDoNothing();
       return item;
     }
-    return ingestMetadata({
-      provider: 'trakt',
-      externalId: String(primary.ids.trakt),
-      kind,
-      title: primary.title || 'Untitled',
-      runtimeMinutes: 'runtime' in primary ? (primary.runtime ?? undefined) : undefined,
-      externalIds: ids,
+    const verified = await createTmdbCatalogueMatcher()({
+      kind, metadata: { title: primary.title || 'Untitled', externalIds: ids },
     });
+    if ('reason' in verified) return null;
+    return ingestMetadata({
+      provider: 'trakt', externalId: String(primary.ids.trakt), kind, title: primary.title || verified.saved.title,
+      runtimeMinutes: 'runtime' in primary ? (primary.runtime ?? undefined) : undefined,
+    }, { mediaId: verified.saved.id });
   }
   if (!record.show) return null;
   const show = await resolveTrakt({ show: record.show });
   if (!show) return null;
   if (show.kind === 'season') return groupedTraktItem(record, show.id);
-  if (kind === 'season' && record.season)
-    return ingestMetadata(
-      {
-        provider: 'trakt',
-        externalId: String(record.season.ids.trakt),
-        kind: 'season',
-        title:
-          record.season.title ||
-          (record.season.number === 0 ? 'Specials' : `Season ${record.season.number}`),
-        seasonNumber: record.season.number,
-        externalIds: ids,
-      },
-      { showId: show.id }
-    );
-  if (!record.episode) return null;
-  const [existing] = await getDb()
-    .select()
-    .from(seasons)
-    .where(and(eq(seasons.showId, show.id), eq(seasons.seasonNumber, record.episode.season)));
-  const season = existing || {
-    mediaId: (
-      await ingestMetadata(
-        {
-          provider: 'trakt',
-          externalId: `${record.show.ids.trakt}:season:${record.episode.season}`,
-          kind: 'season',
-          title: record.episode.season === 0 ? 'Specials' : `Season ${record.episode.season}`,
-          seasonNumber: record.episode.season,
-        },
-        { showId: show.id }
-      )
-    ).id,
-  };
-  try {
-    return await ingestMetadata(
-      {
-        provider: 'trakt',
-        externalId: String(record.episode.ids.trakt),
-        kind: 'episode',
-        title: record.episode.title || `Episode ${record.episode.number}`,
-        seasonNumber: record.episode.season,
-        episodeNumber: record.episode.number,
-        runtimeMinutes: record.episode.runtime ?? undefined,
-        externalIds: ids,
-      },
-      { showId: show.id, seasonId: season.mediaId }
-    );
-  } catch (error) {
-    if (!(error instanceof CatalogueIdentityConflict)) throw error;
-    const episode = await bindTraktEpisodeByTmdb(show.id, record.show, record.episode);
-    if (episode) return episode;
-    throw error;
+  const tmdbId = await tmdbShowIdentity(show.id, sourceId);
+  if (sourceId && !tmdbId) throw new CatalogueIdentityConflict();
+  const seasonNumber = record.episode?.season ?? record.season?.number;
+  if (!tmdbId || seasonNumber === undefined) return null;
+  if (record.episode) {
+    const existing = await bindTraktEpisodeByTmdb(show.id, record.show, record.episode);
+    if (existing) return existing;
   }
+  const title = primary.title || (kind === 'episode' ? `Episode ${record.episode?.number}`
+    : seasonNumber === 0 ? 'Specials' : `Season ${seasonNumber}`);
+  const verified = await createTmdbCatalogueMatcher()({
+    kind, seasonNumber, episodeNumber: record.episode?.number, metadata: { title, externalIds: ids },
+  }, { showId: show.id, tmdbId, seasonNumber });
+  if ('reason' in verified) return null;
+  return ingestMetadata({
+    provider: 'trakt', externalId: String(primary.ids.trakt), kind, title,
+    seasonNumber, episodeNumber: record.episode?.number,
+    runtimeMinutes: record.episode?.runtime ?? undefined,
+  }, { mediaId: verified.saved.id });
 }

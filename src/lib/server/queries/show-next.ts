@@ -26,9 +26,12 @@ export async function showNext(userId: string, showId: string, requestedPage?: n
     .innerJoin(s.providerConnections,eq(s.providerConnections.id,s.availability.connectionId))
     .innerJoin(s.providerInstances,eq(s.providerInstances.id,s.providerConnections.instanceId))
     .where(and(permittedAvailability(userId),eq(s.availability.mediaId,s.media.id)));
-  const scope = and(eq(s.episodes.showId,showId),includeSpecials?undefined:eq(s.episodes.isSpecial,false),availableOnly?exists(available):undefined);
+  const scope = and(eq(s.episodes.showId,showId),eq(s.media.catalogueExcluded,false),
+    includeSpecials?undefined:sql`not ${s.episodes.isSpecial} and ${s.episodes.seasonNumber}>0`,
+    availableOnly?exists(available):undefined);
   const due = and(
     eq(s.episodes.isSpecial, false),
+    sql`${s.episodes.seasonNumber}>0`,
     sql`not coalesce(${s.trackingState.dropped}, false)`,
     sql`not (${state.watched})`,
     episodeHasAiredForProgress(sql`${s.media.id}`,metadataSource)

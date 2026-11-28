@@ -28,6 +28,7 @@
   import { profilePath } from '#lib/profile/url.js';
   import { copyProfileLink } from '#lib/profile/copy-link.js';
   import { navigateMedia } from '#lib/ui/media-navigation.js';
+  import { settingsSidebarHref } from '#lib/settings/navigation.js';
   import { page, navigating } from '$app/state';
   import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
@@ -234,7 +235,10 @@
             <Button item icon="settings05" href="/personalise">Personalise</Button>
           {/if}
           <Button item icon="settings" href="/settings">Settings</Button>
-          {#if user.role === 'admin'}<Button item icon="shield" href={page.data.capabilities?.settingsSidebar ? '/settings?area=admin' : '/settings/admin'}
+          {#if page.data.capabilities?.settingsSidebar === true}
+            <Button item icon="settings05" onclick={() => void navigateMedia(settingsSidebarHref)}>Settings sidebar</Button>
+          {/if}
+          {#if user.role === 'admin'}<Button item icon="shield" href="/settings/admin"
               >Admin</Button>{/if}
           <div class="menu-divider" role="separator"></div>
           <form method="POST" action="/logout" onsubmit={event=>{if(preview)event.preventDefault();}}>

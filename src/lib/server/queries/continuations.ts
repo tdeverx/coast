@@ -70,17 +70,18 @@ export async function continuationIds(userId: string, startedIds: string[], avai
   // before evaluating airtime or rewatch state on the resulting episode IDs.
   const allowedParent = (id: SQL) =>
     sql`not exists (select 1 from tracking_state parent_state where parent_state.media_id = ${id} and parent_state.user_id = ${userId} and (parent_state.dropped or parent_state.paused))`;
-  const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number
+  const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
     from episodes episode where episode.show_id in (
       select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])
       union select r.media_id from rewatches r where r.user_id=${userId})
-    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number
+    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
       from rewatches r join episodes episode on episode.season_id=r.media_id where r.user_id=${userId}
-    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number
+    union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
       from rewatches r join episodes episode on episode.media_id=r.media_id where r.user_id=${userId}`;
   // Filter blocked show and season branches before resolving episode airtime.
   const scopedEpisodes = sql`(select candidate.* from (${eligibleEpisodes}) candidate
-    where ${allowedParent(sql`candidate.show_id`)} and ${allowedParent(sql`candidate.season_id`)} offset 0)`;
+    where not candidate.is_special and candidate.season_number>0
+      and ${allowedParent(sql`candidate.show_id`)} and ${allowedParent(sql`candidate.season_id`)} offset 0)`;
   const episodeId = sql`e.media_id`;
   const { watched, progress } = rewatchFields(userId, episodeId, sql`tracking_state`, sql`rewatch.started_at`);
   const available = availableOnly
@@ -111,7 +112,7 @@ export async function continuationIds(userId: string, startedIds: string[], avai
           union all select rel.child_id,d.path||rel.child_id from descendants d join media_relationships rel on rel.parent_id=d.id
             where rel.kind in ('collection','franchise') and not rel.child_id=any(d.path)
         ) select 1 from descendants d
-          left join episodes e on (e.show_id=d.id or e.season_id=d.id) and not e.is_special
+          left join episodes e on (e.show_id=d.id or e.season_id=d.id) and not e.is_special and e.season_number>0
           join tracking_state t on t.media_id=coalesce(e.media_id,d.id) and t.user_id=${userId}
           where not t.dropped and (t.watched or t.position_seconds>0))`
           )

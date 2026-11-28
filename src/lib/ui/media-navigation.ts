@@ -19,9 +19,12 @@ export function inviteProfileTarget(href: string | undefined) {
 }
 
 function overlayTarget(href: string, section = false) {
+  const active = detailPanelHref(panelAddress(page), page.state);
+  const requestedSettings = page.data.capabilities?.settingsSidebar === true ? settingsTarget(href, page.url) : null;
+  const settings = requestedSettings && (requestedSettings.sidebar || (active && settingsTarget(active, page.url)))
+    ? requestedSettings : null;
   const target = page.data.user && !page.url.pathname.startsWith('/ui-preview')
-    ? (page.data.capabilities?.settingsSidebar === true && !settingsTarget(page.url.href, page.url) ? settingsTarget(href, page.url) : null)
-      ?? mediaDetailTarget(href,page.url) ?? (section || detailPanelHref(panelAddress(page),page.state) ? sectionTarget(href,page.url) : null)
+    ? settings ?? mediaDetailTarget(href,page.url) ?? (section || active ? sectionTarget(href,page.url) : null)
     : inviteProfileTarget(href);
   if (target && 'kind' in target) {
     if (target.kind === 'settings' && (target.admin && page.data.user?.role !== 'admin'

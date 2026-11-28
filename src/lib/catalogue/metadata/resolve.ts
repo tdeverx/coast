@@ -114,7 +114,11 @@ export function resolveMetadata(input: ResolutionInput): ResolvedMetadata {
         .sort((a, b) => compareMetadataSnapshots(sources, a, b));
       ranked.set(sources, candidates);
     }
-    const provider = candidates.find(
+    const cataloguedTitle = field === 'title' || field === 'originalTitle'
+      ? snapshots.filter(snapshot => snapshot.provider === 'tmdb' && present(snapshot[field]))
+        .sort((a, b) => compareMetadataSnapshots(tmdbSources, a, b))[0]
+      : undefined;
+    const provider = cataloguedTitle ?? candidates.find(
       (snapshot) =>
         present(snapshot[field]) &&
         (field !== 'certificate' || !input.region || snapshot.region === input.region)

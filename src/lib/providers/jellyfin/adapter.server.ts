@@ -95,6 +95,7 @@ const itemSchema = v.object({
   ParentIndexNumber: num,
   ParentId: str,
   SeriesId: str,
+  SeriesName: str,
   ProviderIds: v.optional(v.record(v.string(), v.string()), {}),
   Genres: v.nullish(v.array(v.string())),
   OfficialRating: str,
@@ -188,6 +189,7 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
     expectedMembers: (kind === 'show' || kind === 'season') ? i.RecursiveItemCount ?? undefined : undefined,
     parentId: i.ParentId || undefined,
     showId: i.SeriesId || undefined,
+    showTitle: i.SeriesName || undefined,
     seasonNumber: (kind === 'season' ? i.IndexNumber : i.ParentIndexNumber) ?? undefined,
     episodeNumber: kind === 'episode' ? (i.IndexNumber ?? undefined) : undefined,
     userData: i.UserData ? mapUserData(i.UserData) : undefined,
@@ -329,7 +331,7 @@ export class JellyfinAdapter {
       includeItemTypes: 'Movie,Series,Season,Episode',
       // Source identities/editions are needed for per-user access. Individual
       // streams are obtained from playback info when playback is requested.
-      fields: scope === 'user' ? 'DateCreated,MediaSources,RecursiveItemCount,Tags,CustomRating,ParentId' : 'DateCreated,ProviderIds,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,Tags,CustomRating,ParentId,AirTime,SortName,Taglines,Studios',
+      fields: scope === 'user' ? 'DateCreated,ProviderIds,MediaSources,RecursiveItemCount,Tags,CustomRating,ParentId' : 'DateCreated,ProviderIds,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,Tags,CustomRating,ParentId,AirTime,SortName,Taglines,Studios',
       enableImages: String(scope === 'library'),
       enableUserData: String(scope === 'user'),
       enableImageTypes: artworkKeys.map((type) => artworkTypes[type].jellyfin).join(','),

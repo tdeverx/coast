@@ -1,3 +1,4 @@
+import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll, expect, test} from 'bun:test';
 import {and, eq, inArray} from 'drizzle-orm';
 import {getDb, getSql} from '../src/lib/server/db';
@@ -28,7 +29,7 @@ beforeAll(async () => {
   await getDb().insert(s.systemSettings).values({key: 'coast', value: {experimentalMusic: true, developerMode: true}})
     .onConflictDoUpdate({target: s.systemSettings.key, set: {value: {experimentalMusic: true, developerMode: true}}});
 });
-type RemoteItem = {Id: string; Type: string; Name: string; UserData: {Played: boolean; IsFavorite: boolean; PlaybackPositionTicks: number; PlayCount: number}; RunTimeTicks: number; MediaSources?: object[]};
+type RemoteItem = {ProviderIds?:{Tmdb:string};Id: string; Type: string; Name: string; UserData: {Played: boolean; IsFavorite: boolean; PlaybackPositionTicks: number; PlayCount: number}; RunTimeTicks: number; MediaSources?: object[]};
 async function fixture(count = 1) {
   const db = getDb(), tag = crypto.randomUUID();
   const [user] = await db.insert(s.users).values({username: `bootstrap-${tag}`}).returning();
@@ -38,7 +39,8 @@ async function fixture(count = 1) {
   await db.insert(s.media).values(titles); await db.insert(s.movies).values(titles.map(title => ({mediaId: title.id})));
   const mappings = titles.map(title => ({instanceId: instance.id, externalId: crypto.randomUUID().replaceAll('-', ''), kind: 'movie' as const, mediaId: title.id, snapshot: {sharedMetadata: true}}));
   await db.insert(s.providerItems).values(mappings);
-  const items: RemoteItem[] = mappings.map((mapping, index) => ({Id: mapping.externalId, Type: 'Movie', Name: titles[index].title, RunTimeTicks: 12000000000, UserData: {Played: false, IsFavorite: false, PlaybackPositionTicks: 0, PlayCount: 0}}));
+  const catalogue = await seedTmdbCatalogue(titles);
+  const items: RemoteItem[] = mappings.map((mapping, index) => ({Id: mapping.externalId, Type: 'Movie', Name: titles[index].title, ProviderIds:{Tmdb:catalogue[index].tmdbId}, RunTimeTicks: 12000000000, UserData: {Played: false, IsFavorite: false, PlaybackPositionTicks: 0, PlayCount: 0}}));
   let visible = items, music: Record<string, any>[] = [], failure: string | null = null;
   const requests: URL[] = [];
   const adapter = new JellyfinAdapter(async path => {

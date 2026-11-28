@@ -56,7 +56,7 @@ export function requestSeasonChoices(destinations: readonly RequestDestination[]
   for (const destination of destinations) {
     const variant = destination.variants[quality];
     for (const season of variant?.seasons ?? []) {
-      if (only !== undefined && season.number !== only) continue;
+      if (season.number <= 0 || (only !== undefined && season.number !== only)) continue;
       const choice = choices.get(season.number) ?? {
         number: season.number, selectable: false, requested: false, available: false,
       };

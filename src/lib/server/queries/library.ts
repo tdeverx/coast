@@ -5,12 +5,12 @@ import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from './library-order';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
 import * as s from '../db/schema';
-import { mediaViews, hasPermittedMediaSource, hasPermittedWorkSource } from './media';
+import { mediaViews, hasPermittedWorkSource } from './media';
 import { pageNumberSchema, PAGE_SIZE, pagination, requestedPageInterval } from './pagination';
 
 import { pageInterval } from '#lib/page-window.js';
@@ -35,14 +35,16 @@ export function libraryTrackingCondition(
 ) {
   const child = rewatchFields(userId, sql`e.media_id`, sql`child`);
   const current = rewatchFields(userId, reference.id, reference.state);
+  const episodes = sql`from episodes e join media episode on episode.id=e.media_id and not episode.catalogue_excluded`;
+  const regular = sql`e.show_id=${reference.id} and not e.is_special and e.season_number>0`;
   const complete = sql`case when ${reference.kind} = 'show' then
-    exists (select 1 from episodes e where e.show_id=${reference.id} and not e.is_special)
-    and not exists (select 1 from episodes e left join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
-      where e.show_id=${reference.id} and not e.is_special and not (${child.watched}))
+    exists (select 1 ${episodes} where ${regular})
+    and not exists (select 1 ${episodes} left join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
+      where ${regular} and not (${child.watched}))
     else ${current.watched} end`;
   const started = sql`case when ${reference.kind} = 'show' then
-    exists (select 1 from episodes e join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
-      where e.show_id=${reference.id} and not e.is_special and (${child.watched} or (${child.progress}>0 and not child.dropped)))
+    exists (select 1 ${episodes} join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
+      where ${regular} and (${child.watched} or (${child.progress}>0 and not child.dropped)))
     else ${current.progress}>0 end`;
   return tracking === 'watched'
     ? sql`(${complete}) and not coalesce(${reference.dropped},false)`
@@ -60,6 +62,22 @@ export function libraryTrackingCondition(
           : undefined;
 }
 
+/** Probe the title and its episodes through the availability indexes. */
+function libraryScreenSource(userId: string, source: string, includesShows: boolean) {
+  const available = (id: SQL) => sql`exists (
+    select 1 from availability a
+    join provider_connections c on c.id=a.connection_id
+    join provider_instances i on i.id=c.instance_id
+    where a.media_id=${id} and a.user_id=${userId} and c.user_id=${userId}
+      and a.state='available' and c.status='connected' and i.enabled
+      ${source === 'all' ? sql`` : sql`and i.id=${source}`}
+  )`;
+  const direct = available(sql`${s.media.id}`);
+  return includesShows ? sql`(${direct} or (${s.media.kind}='show' and exists (
+    select 1 from episodes e where e.show_id=${s.media.id} and ${available(sql`e.media_id`)}
+  )))` : direct;
+}
+
 /** Share eligibility/count across a bounded range; preserve native 60-title hydration pages. */
 export async function libraryData(userId: string, rawOptions: unknown = {}, firstPage?: number, signal?: AbortSignal) {
   return withReadCancellation(signal,()=>libraryRead(userId,rawOptions,firstPage,signal));
@@ -70,7 +88,9 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
   const input = v.parse(libraryOptionsSchema, rawOptions);
   const interval = requestedPageInterval(input.page, firstPage);
   const pageSize = PAGE_SIZE;
-  const permittedSource = input.kind==='collection'?hasPermittedWorkSource(userId):hasPermittedMediaSource(userId, input.source);
+  const permittedSource = input.kind === 'collection'
+    ? hasPermittedWorkSource(userId)
+    : libraryScreenSource(userId, input.source, input.kind !== 'movie');
   const tracking = libraryTrackingCondition(userId, input.tracking);
   const config = await getFeatureConfig(userId);
   // Match the same override/provider precedence used by the cards, before pagination.
@@ -90,6 +110,7 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
     ? sql`(select * from ${s.media} where ${segment} offset 0) as media`
     : s.media;
   const where = and(
+    eq(s.media.catalogueExcluded, false),
     progressSegment ? undefined : segment,
     input.kind === 'all' ? inArray(s.media.kind, ['movie', 'show']) : eq(s.media.kind, input.kind),
     permittedSource,
@@ -103,7 +124,9 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
   const [result] = (await db.execute(sql`
     with eligible as materialized (
       select ${s.media.id} as id, ${s.media.updatedAt} as updated_at, ${s.media.createdAt} as created_at, ${s.media.title} as title
-      from ${catalogue} join ${s.works} on ${s.works.id}=${s.media.id} left join ${s.trackingState} on ${join} where ${where}
+      from ${catalogue} join ${s.works} on ${s.works.id}=${s.media.id}
+      ${tracking ? sql`left join ${s.trackingState} on ${join}` : sql``}
+      where ${where}
     ), total as (select count(*)::int as total from eligible)
     select total, coalesce((select jsonb_agg(id order by ${order})
       from (select * from eligible order by ${order} limit ${interval ? sql`(least(${interval.lastPage}, greatest(1, ceil(total::numeric / ${pageSize})::int))

@@ -398,7 +398,7 @@
       friendRequests={data.friendRequestCount}
       hasActiveLinks={!!activeShareUntil}
     />{/if}
-  <div class="page-shell" class:settings-route={data.capabilities?.settingsSidebar === true && page.route.id === '/settings/[[section]]'} class:watching inert={watching||reader.visible} aria-hidden={watching||reader.visible}>
+  <div class="page-shell" class:settings-route={!!settings && page.route.id === '/settings/[[section]]'} class:watching inert={watching||reader.visible} aria-hidden={watching||reader.visible}>
     <main bind:this={content} id="main-content" tabindex="-1">
       {#if page.data.authArtwork}
         <LoginBackdrop artwork={page.data.authArtwork}>

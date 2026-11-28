@@ -1,3 +1,4 @@
+import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll,expect,test} from 'bun:test';
 import {and,eq,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
@@ -13,7 +14,7 @@ const movies='a'.repeat(32),shows='b'.repeat(32);
 const unrestricted=()=>({IsDisabled:false,EnableMediaPlayback:true,EnableRemoteAccess:true,EnableAllDevices:true,
   EnableAllFolders:true,EnabledFolders:[],BlockedMediaFolders:[],
   BlockedTags:[],AllowedTags:[],BlockUnratedItems:[],AccessSchedules:[]});
-type Remote={Id:string;Type:string;Name:string;LocationType:string;SourceType?:string;RecursiveItemCount?:number;ParentId?:string;SeriesId?:string;IndexNumber?:number;ParentIndexNumber?:number;UserData:{Played:boolean;IsFavorite:boolean;PlayCount:number;PlaybackPositionTicks:number}};
+type Remote={ProviderIds?:{Tmdb:string};Id:string;Type:string;Name:string;LocationType:string;SourceType?:string;RecursiveItemCount?:number;ParentId?:string;SeriesId?:string;IndexNumber?:number;ParentIndexNumber?:number;UserData:{Played:boolean;IsFavorite:boolean;PlayCount:number;PlaybackPositionTicks:number}};
 beforeAll(async()=>{
   if(process.env.COAST_DB_TEST!=='1')return;
   await getDb().insert(s.systemSettings).values({key:'coast',value:{experimentalMusic:false,developerMode:true}})
@@ -27,7 +28,8 @@ async function fixture(count=104) {
   const mappings=titles.map(title=>({instanceId:instance.id,externalId:crypto.randomUUID().replaceAll('-',''),mediaId:title.id,kind:'movie' as const,snapshot:{title:title.title}}));
   await db.insert(s.providerItems).values(mappings);
   await db.insert(s.externalIds).values(mappings.map(mapping=>({provider:`jellyfin:${instance.id}`,externalId:mapping.externalId,mediaKind:mapping.kind,mediaId:mapping.mediaId})));
-  const remote:Remote[]=mappings.map((item,index)=>({Id:item.externalId,Type:'Movie',Name:titles[index].title,LocationType:'FileSystem',
+  const catalogue = await seedTmdbCatalogue(titles);
+  const remote:Remote[]=mappings.map((item,index)=>({Id:item.externalId,Type:'Movie',Name:titles[index].title,ProviderIds:{Tmdb:catalogue[index].tmdbId},LocationType:'FileSystem',
     UserData:{Played:index===0,IsFavorite:index===0,PlayCount:index===0?7:0,PlaybackPositionTicks:index===0?90000000:0}}));
   const accounts:JellyfinSyncContext[]=[];
   async function account(folders=[movies,shows],policy:Record<string,unknown>=unrestricted()) {
@@ -195,7 +197,10 @@ run('inherited show, season and leaf access is fresh and complete before B has f
   await db.insert(s.episodes).values(hierarchy.slice(2).map((item,index)=>({mediaId:item.id,showId:hierarchy[0].id,seasonId:hierarchy[1].id,seasonNumber:1,episodeNumber:index+1})));
   const mappings=hierarchy.map(item=>({instanceId:f.instance.id,externalId:crypto.randomUUID().replaceAll('-',''),mediaId:item.id,kind:item.kind,snapshot:{title:item.title}}));
   await db.insert(s.providerItems).values(mappings);
-  for(const [index,mapping] of mappings.entries())f.remote.push({Id:mapping.externalId,Name:hierarchy[index].title,Type:['Series','Season','Episode','Episode'][index],LocationType:'FileSystem',
+  const [showMatch] = await seedTmdbCatalogue([hierarchy[0]]);
+  const children = await seedTmdbCatalogue([{ ...hierarchy[1], tmdbId: showMatch.tmdbId + ':season:1' }, ...hierarchy.slice(2)]);
+  const catalogue = [showMatch, ...children];
+  for(const [index,mapping] of mappings.entries())f.remote.push({Id:mapping.externalId,Name:hierarchy[index].title,ProviderIds:{Tmdb:catalogue[index].tmdbId},Type:['Series','Season','Episode','Episode'][index],LocationType:'FileSystem',
     SeriesId:mappings[0].externalId,ParentId:index===1?mappings[0].externalId:mappings[1].externalId,IndexNumber:index===1?1:index-1,ParentIndexNumber:1,
     ...(index<2?{RecursiveItemCount:2}:{}),UserData:{Played:false,IsFavorite:false,PlayCount:0,PlaybackPositionTicks:0}});
   await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);

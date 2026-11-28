@@ -184,18 +184,26 @@ export async function ingestMetadata(metadata: Metadata, options: IngestOptions 
         });
       }
     }
-    if (addedEpisode) {
+    const restored = metadata.provider === 'tmdb'
+      ? await tx.update(media).set({ catalogueExcluded: false })
+        .where(and(eq(media.id, mediaId), eq(media.catalogueExcluded, true))).returning({ id: media.id })
+      : [];
+    if (metadata.kind === 'episode' && (metadata.seasonNumber ?? 0) > 0 && (addedEpisode || restored.length > 0)) {
       for (const [parentId, column] of [[options.showId, sql`show_id`], [options.seasonId, sql`season_id`]] as const) {
         if (!parentId) continue;
         await tx.select({ id: media.id }).from(media).where(eq(media.id,parentId)).for('no key update');
         // Take row locks before the aggregate statement gets its snapshot. Tracking
         // uses the same parent-row fence before reading its children.
         await tx.execute(sql`select user_id from tracking_state where media_id=${parentId} order by user_id for update`);
-        await tx.execute(sql`update tracking_state t set
-          total_episodes = (select count(*) from episodes e where e.${column}=${parentId} and not e.is_special),
-          completed_episodes = (select count(*) from episodes e join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where e.${column}=${parentId} and not e.is_special and child.watched),
-          watched = not exists(select 1 from episodes e left join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where e.${column}=${parentId} and not e.is_special and not coalesce(child.watched,false))
-            and exists(select 1 from episodes e where e.${column}=${parentId} and not e.is_special), updated_at=now()
+        await tx.execute(sql`with children as (
+          select e.media_id from episodes e join media m on m.id=e.media_id
+          where e.${column}=${parentId} and not e.is_special and e.season_number>0 and not m.catalogue_excluded
+        )
+        update tracking_state t set
+          total_episodes = (select count(*) from children),
+          completed_episodes = (select count(*) from children e join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where child.watched),
+          watched = not exists(select 1 from children e left join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where not coalesce(child.watched,false))
+            and exists(select 1 from children), updated_at=now()
           where t.media_id=${parentId}`);
       }
     }

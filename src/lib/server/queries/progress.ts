@@ -17,7 +17,7 @@ import { AppError } from '../security/errors';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { workAssessments, workCards } from '#lib/collection/query.server.js';
 import { applySequenceEntry, hasPermittedMediaSource, mediaViewsForIds } from './media';
-import { viewingRecency } from './viewing-recency';
+import { regularProgressItem, viewingRecency } from './viewing-recency';
 import { pagination, PAGE_SIZE } from './pagination';
 import { heroTitleIds } from '#lib/media/hero.js';
 import { readingCards, readingCardColumns } from '#lib/reading/query.server.js';
@@ -289,7 +289,8 @@ async function screenProgressInputs(userId: string, viewerId: string, firstEpiso
     .from(s.trackingState)
     .innerJoin(s.media, eq(s.media.id, s.trackingState.mediaId))
     .leftJoin(sql`(${rewatchBoundaries(userId)}) rewatch`, sql`rewatch.media_id=${s.media.id}`)
-    .where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${boundary} is not null)`))
+    .where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false),
+      regularProgressItem(sql`${s.media.id}`), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${boundary} is not null)`))
     .orderBy(desc(s.trackingState.updatedAt), s.media.id);
   reportSlowProgress('progress-seeds', started, states.length);
   const continuationStarted = performance.now();
@@ -345,8 +346,9 @@ async function screenProgressMembership(
     .innerJoin(s.media,eq(s.media.id,s.trackingState.mediaId))
     .where(and(eq(s.trackingState.userId,userId),eq(s.trackingState.watchlist,true),eq(s.trackingState.watched,false),eq(s.trackingState.dropped,false),inArray(s.media.kind,['movie','show','collection']),
       sql`(${s.media.kind}<>'show' or (${s.trackingState.positionSeconds}=0 and ${s.trackingState.completedEpisodes}=0 and not exists(
-        select 1 from episodes e join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
-        where e.show_id=${s.media.id} and not e.is_special and (child.watched or child.position_seconds>0))))`)) : [];
+        select 1 from episodes e join media episode on episode.id=e.media_id and not episode.catalogue_excluded
+        join tracking_state child on child.media_id=e.media_id and child.user_id=${userId}
+        where e.show_id=${s.media.id} and not e.is_special and e.season_number>0 and (child.watched or child.position_seconds>0))))`)) : [];
   const candidateIds = [
     ...new Set(
       options.view === 'watching'
@@ -365,6 +367,8 @@ async function screenProgressMembership(
   const sequenceIds = [...sequenceById.keys()];
   const nextIds = [...queued.map(row => row.id), ...saved.map(row => row.id), ...sequenceIds, ...planned.newSeasonIds];
   const where = and(
+        eq(s.media.catalogueExcluded,false),
+        regularProgressItem(sql`${s.media.id}`),
         member(candidateIds),
         options.view === 'watching'
           ? sql`(${member(activeIds)} or ${s.media.kind} = 'episode')`
@@ -372,8 +376,8 @@ async function screenProgressMembership(
               (${options.view === 'next'} and ${s.media.kind} = 'episode'))`,
         sql`case ${s.media.kind}
           when 'episode' then ${aired(sql`${s.media.id}`)}
-          when 'show' then exists(select 1 from episodes e where e.show_id=${s.media.id} and not e.is_special and ${aired(sql`e.media_id`)})
-          when 'season' then exists(select 1 from episodes e where e.season_id=${s.media.id} and not e.is_special and ${aired(sql`e.media_id`)})
+          when 'show' then exists(select 1 from episodes e where e.show_id=${s.media.id} and not e.is_special and e.season_number>0 and ${aired(sql`e.media_id`)})
+          when 'season' then exists(select 1 from episodes e where e.season_id=${s.media.id} and not e.is_special and e.season_number>0 and ${aired(sql`e.media_id`)})
           else true end`,
         options.kind === 'movie'
           ? eq(s.media.kind, 'movie')

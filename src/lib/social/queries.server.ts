@@ -1,8 +1,9 @@
 import { getFeatureConfig } from '#lib/server/features.js';
 import {statusesForUsers} from './status.server';
 import {activityAction,activityFiltersSchema,activityTypeEvents,workFriendFilters,workFriendOptions} from './model';
-import {activityRelationships,relationshipEdges,relationshipReasons,relationshipEventFilter} from './relationships.server';
+import {activityRelationships,relationshipReasons,relationshipEventFilter} from './relationships.server';
 import {getDb} from '#lib/server/db/index.js';
+import {withReadCancellation} from '#lib/server/db/read-cancellation.js';
 import {sql,type SQL} from 'drizzle-orm';
 import * as v from 'valibot';
 import {workCards} from '#lib/collection/query.server.js';
@@ -134,20 +135,44 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  return {items,events:page.filter(event=>!event.isRelationship),hasMore:rows.length>60,next:last?{before:new Date(last.occurredAt).toISOString(),beforeId:last.id,beforeKnown:String(last.dateKnown),...(o.relationship!==undefined?{beforeRelationship:String(last.isRelationship)}:{})}:null};
 }
 /** Compact media-card heads only; item Activity owns the detailed relationship view. */
-export async function workSocial(userId:string,ids:string[]) {
+export function workSocial(userId:string,ids:string[],signal?:AbortSignal) {
+ return withReadCancellation(signal,()=>readWorkSocial(userId,ids));
+}
+async function readWorkSocial(userId:string,ids:string[]) {
  v.parse(v.pipe(v.array(uuid),v.maxLength(60)),ids);if(!ids.length||!(await getFeatureConfig(userId)).features.social)return {};
  const list=sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`);
  const rows=await getDb().execute<{workId:string;userId:string;username:string;avatar:string|null;rating:number|null;watched:boolean;progress:number;total:number}>(sql`
- with recursive edges(parent_id,child_id) as (${relationshipEdges}), descendants(root,id) as(select id,id from works where id in (${list}) union select d.root,e.child_id from descendants d join edges e on e.parent_id=d.id), ancestors(root,id) as(select id,id from works where id in (${list}) union select a.root,e.parent_id from ancestors a join edges e on e.child_id=a.id), reasons as (${relationshipReasons}
+ with recursive roots as (select id from works where id in (${list})),
+ descendants(root,id) as (
+   select id,id from roots
+   union select d.root,child.id from descendants d cross join lateral (
+     select child_id as id from media_relationships where parent_id=d.id and kind='contains'
+     union all select media_id from episodes where show_id=d.id
+     union all select media_id from episodes where season_id=d.id
+     union all select media_id from seasons where show_id=d.id
+   ) child
+ ), ancestors(root,id) as (
+   select id,id from roots
+   union select a.root,parent.id from ancestors a cross join lateral (
+     select parent_id as id from media_relationships where child_id=a.id and kind='contains'
+     union all select show_id from episodes where media_id=a.id
+     union all select season_id from episodes where media_id=a.id and season_id is not null
+     union all select show_id from seasons where media_id=a.id
+   ) parent
+ ), reasons as (${relationshipReasons}), visible_related as materialized (
+ select distinct d.root,r.user_id,w.category
+ from descendants d join reasons r on r.id=d.id join works w on w.id=d.id
+ join users u on u.id=r.user_id and coast_feature_enabled(u.id,'social')
+ where exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(${userId}::uuid,u.id) and f.user_b=greatest(${userId}::uuid,u.id))
+   and social_visible(u.id,${userId}::uuid,r.section,w.category)
  ), visible_friends as (
- select distinct d.root as "workId",u.id as "userId",u.username,
+ select distinct w.root as "workId",u.id as "userId",u.username,
  case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,
  case when social_visible(u.id,${userId}::uuid,'ratings',w.category) then rating.value end as rating,
  case when w.category in ('book','comic') then social_visible(u.id,${userId}::uuid,'progress',w.category) and coalesce(rp.state='completed',false) when social_visible(u.id,${userId}::uuid,'activity',w.category) then coalesce(t.watched,false) else false end as watched,
  case when social_visible(u.id,${userId}::uuid,'progress',w.category) then case when w.category in ('book','comic') then coalesce(rp.page,0) else coalesce(t.position_seconds,0) end else 0 end as progress
- from descendants d join reasons r on r.id=d.id join works w on w.id=d.id join users u on u.id=r.user_id and coast_feature_enabled(u.id,'social')
- left join ratings rating on rating.user_id=u.id and rating.media_id=d.root left join tracking_state t on t.user_id=u.id and t.media_id=d.root left join reading_progress rp on rp.user_id=u.id and rp.work_id=d.root
- where exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(${userId}::uuid,u.id) and f.user_b=greatest(${userId}::uuid,u.id)) and social_visible(u.id,${userId}::uuid,r.section,w.category)
+ from visible_related w join users u on u.id=w.user_id
+ left join ratings rating on rating.user_id=u.id and rating.media_id=w.root left join tracking_state t on t.user_id=u.id and t.media_id=w.root left join reading_progress rp on rp.user_id=u.id and rp.work_id=w.root
  ), ranked_friends as (
  select *,count(*) over(partition by "workId")::int as total,
  row_number() over(partition by "workId" order by username,"userId") as ordinal from visible_friends

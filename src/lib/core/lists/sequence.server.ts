@@ -78,7 +78,7 @@ function sequenceRows(userId: string, sources: SequenceSource[], entryIds?: stri
       union all
       select e.media_id,row_number() over(order by e.season_number,e.episode_number,e.media_id)::int
       from episodes e where ((parent.kind='show' and e.show_id=n.media_id) or
-        (parent.kind='season' and e.season_id=n.media_id)) and not e.is_special
+        (parent.kind='season' and e.season_id=n.media_id)) and not e.is_special and e.season_number>0
         and ${entryPath === undefined ? sql`true` : sql`e.media_id=(${expectedPath})[cardinality(n.path)+1]`}
     ) edge on true where not edge.child_id=any(n.path)
   ), observed as (

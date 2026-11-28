@@ -71,7 +71,7 @@ type RequestOption = ReturnType<typeof groupDestination>[number] & {
 type RequestVariant = import('#lib/media/requests.js').RequestVariant;
 
 type RequestCache = {
-  version: 2;
+  version: 3;
   at: number;
   linkedInstanceId: string;
   linkedUserId: string;
@@ -87,7 +87,7 @@ async function requestIdentity(mediaId: string) {
       (${externalIds.provider}='tmdb' and ${externalIds.mediaKind} in ('movie','show') and not ${isAnthologyRoot(mediaId)})
       or (${externalIds.provider}=${anthologyTmdb} and ${externalIds.mediaKind}='season')
     )`));
-  if (!source) return;
+  if (!source || (source.provider === anthologyTmdb && (source.season ?? 0) <= 0)) return;
   return {
     id: Number(source.externalId), kind: (source.kind === 'movie' ? 'movie' : 'show') as DiscoverKind,
     season: source.provider === anthologyTmdb ? source.season : null,
@@ -129,6 +129,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
             )
           ),
       ]);
+      details.seasons = details.seasons.filter(season => season.seasonNumber > 0);
       if (mapping.season !== null) {
         const localSeason = mapping.season;
         const translate = <T extends { seasonNumber: number }>(rows: readonly T[]) =>
@@ -213,7 +214,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
           .slice(-19)
       );
       cache[mediaId] = {
-        version: 2,
+        version: 3,
         at: Date.now(),
         linkedInstanceId: instance.linkedMediaInstanceId!,
         linkedUserId: linkedJellyfinUserId,
@@ -258,7 +259,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
           connection?.settings.requestOptionsCache as Record<string, RequestCache> | undefined
         )?.[mediaId];
         if (
-          cached?.version !== 2 ||
+          cached?.version !== 3 ||
           Date.now() - cached.at > 30 * 60000 ||
           cached.linkedInstanceId !== instance.linkedMediaInstanceId
         )
@@ -294,7 +295,7 @@ export async function requestMedia(userId: string, input: unknown) {
       mediaId: uuid,
       instanceId: uuid,
       is4k: v.optional(v.boolean(), false),
-      seasons: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(0))), []),
+      seasons: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), []),
       addToWatchlist: v.optional(v.boolean(), true),
     }),
     input

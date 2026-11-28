@@ -94,7 +94,7 @@
     return covered;
   }
   function accountPlayed() {
-    if (!audioMode || !media) return;
+    if (!media) return;
     const now = performance.now();
     if (playedAt) playedSeconds += actualPlayedDelta(playedPosition, media.currentTime, (now - playedAt) / 1000, wasPlaying, seeking);
     // Native played ranges exclude seek gaps, pauses and buffering, and retain the
@@ -262,7 +262,7 @@
       durationSeconds: started && Number.isFinite(duration) ? duration : session.durationSeconds,
       event,
       paused: event === 'pause' || event === 'stop' || !!media?.paused,
-      ...(session.measureSharePlayback ? { playedSeconds: coveredPlayback() } : audioMode ? { playedSeconds } : {}),
+      playedSeconds: session.measureSharePlayback ? coveredPlayback() : playedSeconds,
     };
     const request = capturePlaybackApi();
     // Coalesce queued positions without crossing lifecycle or session boundaries.
@@ -304,7 +304,9 @@
     checkStreamFailure();
     duration = Number.isFinite(media.duration) ? media.duration : player.session?.durationSeconds ?? 0;
     publishSystemPosition();
-    if (audioMode) { playedPosition = media.currentTime; playedAt = performance.now(); wasPlaying = true; }
+    playedPosition = media.currentTime;
+    playedAt = performance.now();
+    wasPlaying = true;
     lastReport = Date.now();
     void report('start');
     tracePlayback('playback.playing');
@@ -705,7 +707,7 @@
     accountPlayed();
     savePlaybackSnapshot({
       viewer, session, position: switchingVideo ? current : media?.readyState >= 1 ? media.currentTime : session.startSeconds,
-      playedSeconds: audioMode ? playedSeconds : 0,
+      playedSeconds,
       subtitle, volume, crop, paused: player.paused, muted: player.muted, browsing: player.browsing,
       continuationId: player.continuationId, queue: player.audioQueue, queueIndex: player.audioIndex,
     });

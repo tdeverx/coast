@@ -649,6 +649,8 @@ const sessionActions = (sessionId: string) =>
       )
     )
     .orderBy(outboxActions.createdAt);
+const qualifyVideoFixture = (sessionId: string) => getDb().update(playbackSessions)
+  .set({ playedSeconds: 120 }).where(eq(playbackSessions.id, sessionId));
 run(
   'prepared playback and cancellation create no progress, history, or scrobble intent',
   async () => {
@@ -701,10 +703,11 @@ run(
   async () => {
     await getDb()
       .update(providerConnections)
-      .set({ settings: { sync: { scrobble: true } } })
+      .set({ settings: { sync: { scrobble: true }, traktAccess: { import: true, export: true } } })
       .where(eq(providerConnections.id, traktConnectionId));
     const session = await startPlayback(actorId, { mediaId, browser });
     try {
+      await qualifyVideoFixture(session.id);
       await Promise.all(
         Array.from({ length: 4 }, () =>
           progressPlayback(actorId, session.id, { positionSeconds: 0.1, event: 'start' })
@@ -772,9 +775,13 @@ run(
   }
 );
 run(
-  'first-start queue failure rolls back session and canonical progress so retry retains start',
+  'provider queue failure rolls back video qualification and canonical progress so retry retains start',
   async () => {
     const session = await startPlayback(actorId, { mediaId, browser });
+    await progressPlayback(actorId, session.id, { positionSeconds: 0, event: 'start' });
+    await getDb().update(playbackSessions).set({ updatedAt: new Date(Date.now() - 121_000) })
+      .where(eq(playbackSessions.id, session.id));
+    const qualify = () => progressPlayback(actorId, session.id, { positionSeconds: 0.5, playedSeconds: 120 });
     const [before] = await getDb()
       .select()
       .from(trackingState)
@@ -792,13 +799,13 @@ run(
     );
     try {
       await expect(
-        progressPlayback(actorId, session.id, { positionSeconds: 0.5, event: 'start' })
+        qualify()
       ).rejects.toThrow();
       const [prepared] = await getDb()
         .select()
         .from(playbackSessions)
         .where(eq(playbackSessions.id, session.id));
-      expect(prepared.state).toBe('prepared');
+      expect(prepared).toMatchObject({ state: 'active', playedSeconds: 0 });
       expect(await sessionActions(session.id)).toHaveLength(0);
       const [after] = await getDb()
         .select()
@@ -815,7 +822,7 @@ run(
       await getSql().unsafe(`DROP TRIGGER ${trigger} ON outbox_actions`);
       await getSql().unsafe(`DROP FUNCTION ${trigger}()`);
     }
-    await progressPlayback(actorId, session.id, { positionSeconds: 0.5, event: 'start' });
+    await qualify();
     expect(
       (await sessionActions(session.id)).filter((action) => action.payload.event === 'start')
     ).toHaveLength(1);
@@ -855,6 +862,7 @@ run('direct session streams a real MP4 range and rejects another Coast user', as
     new Request(`http://coast.test${session.url}`)
   );
   expect(denied.status).toBe(410);
+  await qualifyVideoFixture(session.id);
   await progressPlayback(actorId, session.id, { positionSeconds: 0, event: 'start' });
   await progressPlayback(actorId, session.id, { positionSeconds: 0.95, event: 'progress' });
   await progressPlayback(actorId, session.id, { positionSeconds: 0.99, event: 'ended' });
@@ -885,6 +893,7 @@ run(
       .from(trackingState)
       .where(and(eq(trackingState.userId, actorId), eq(trackingState.mediaId, mediaId)));
     expect(before.watched).toBe(true);
+    await qualifyVideoFixture(rewatch.id);
     await progressPlayback(actorId, rewatch.id, { positionSeconds: 0, event: 'start' });
     await progressPlayback(actorId, rewatch.id, { positionSeconds: 0.3, event: 'progress' });
     await progressPlayback(actorId, rewatch.id, { positionSeconds: 0.3, event: 'stop' });
@@ -927,6 +936,7 @@ run(
       const source = { kind: 'playlist' as const, id: list.id };
       const sequence = { ...source, entryId: entries[0].entryId };
       const first = await startPlayback(actorId, { mediaId, browser, sequence });
+      await qualifyVideoFixture(first.id);
       expect(first.startSeconds).toBe(0);
       expect(first.sequence).toEqual(sequence);
       await progressPlayback(actorId, first.id, { positionSeconds: 0, event: 'start' });
@@ -944,6 +954,7 @@ run(
       // session policy. Returning to the first entry requires a fresh preparation.
       const returning=await startPlayback(actorId,{mediaId,browser,sequence});
       expect(returning.startSeconds).toBeCloseTo(0.3);
+      await qualifyVideoFixture(returning.id);
       await progressPlayback(actorId, returning.id, { positionSeconds: 0.3, event: 'start' });
       await progressPlayback(actorId, returning.id, { positionSeconds: 0.99, event: 'ended' });
       expect((await sequenceEntries(actorId, source)).map((entry) => entry.watched)).toEqual([

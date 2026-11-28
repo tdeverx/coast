@@ -1,4 +1,4 @@
-import {beforeAll,afterAll,expect,test} from 'bun:test';
+import {beforeAll,afterAll,expect,spyOn,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
@@ -9,10 +9,14 @@ import type {CompanionPage} from '../src/lib/providers/jellyfin/companion';
 import type {OutboxAction} from '../src/lib/server/queue';
 import {jobExecution} from '../src/lib/server/queue/execution';
 import {encryptCredential} from '../src/lib/server/security/credentials';
+import {seedTmdbCatalogue} from './support/tmdb-catalogue';
+import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import * as tmdbConnection from '../src/lib/providers/tmdb/connection.server';
 const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip;
 const tag=crypto.randomUUID(),server='d'.repeat(32),epoch='e'.repeat(32),external=['a'.repeat(32),'b'.repeat(32),'c'.repeat(32)];
 let instance:typeof s.providerInstances.$inferSelect,accounts:(typeof s.providerConnections.$inferSelect)[]=[],userIds:string[]=[],works:string[]=[],oldConfig:Record<string,unknown>|null=null;
 const calls:string[]=[];
+const tmdbIds = new Map<string, string>();
 let allowed=true;
 let virtual=false;
 const adapter=new JellyfinAdapter(async(path)=>{
@@ -22,7 +26,7 @@ const adapter=new JellyfinAdapter(async(path)=>{
  if(url.pathname==='/Items'){
   const ids=(url.searchParams.get('ids')??'').split(',');
   if(!url.searchParams.has('ids'))return {Items:[],TotalRecordCount:0,StartIndex:0};
-  const items=allowed?ids.filter(id=>external.includes(id)).map(Id=>({Id,Type:'Movie',Name:'Changed movie',...(virtual?{LocationType:'Virtual',MediaSources:[{Id,MediaStreams:[]}]}:{}),UserData:{Played:true,PlayCount:1,IsFavorite:true,PlaybackPositionTicks:0,LastPlayedDate:'2026-10-06T20:00:00Z'}})):[];
+  const items=allowed?ids.filter(id=>external.includes(id)).map(Id=>({Id,Type:'Movie',Name:'Changed movie',ProviderIds:{Tmdb:tmdbIds.get(Id)!},...(virtual?{LocationType:'Virtual',MediaSources:[{Id,MediaStreams:[]}]}:{}),UserData:{Played:true,PlayCount:1,IsFavorite:true,PlaybackPositionTicks:0,LastPlayedDate:'2026-10-06T20:00:00Z'}})):[];
   return {Items:items,TotalRecordCount:items.length,StartIndex:0};
  }
  throw new Error(`Unexpected incremental request ${path}`);
@@ -42,6 +46,8 @@ beforeAll(async()=>{
  [instance]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:tag,baseUrl:'https://fixture.invalid',serverIdentity:server,settings:{schedule:{enabled:true,intervalMinutes:10,fullIntervalHours:24},screenLibraryCensus:{test:{complete:true}}}}).returning();
  for(let n=0;n<2;n++){const [account]=await db.insert(s.providerConnections).values({userId:userIds[n],instanceId:instance.id,externalUserId:String(n+1).repeat(32),credentials:'fixture',settings:{importPlayback:true}}).returning();accounts.push(account);}
  for(const externalId of external){const [work]=await db.insert(s.media).values({kind:'movie',title:`companion-${externalId}-${tag}`}).returning();works.push(work.id);await db.insert(s.movies).values({mediaId:work.id});
+  const [catalogue] = await seedTmdbCatalogue([{id:work.id,kind:'movie',title:work.title}]);
+  tmdbIds.set(externalId,catalogue.tmdbId);
   const [item]=await db.insert(s.providerItems).values({instanceId:instance.id,mediaId:work.id,externalId,kind:'movie'}).returning();
   for(let n=0;n<2;n++)await db.insert(s.availability).values({userId:userIds[n],connectionId:accounts[n].id,providerItemId:item.id,mediaId:work.id,sourceId:'default',state:'available',verifiedAt:new Date(Date.now()-86400000)});
  }
@@ -153,13 +159,22 @@ run('changed episodes use authenticated parents and a malformed episode does not
   const id=url.pathname.split('/').at(-1)!;
   parents.push(id);
   if(id===season)return {Id:season,Type:'Season',Name:'Season 1',IndexNumber:1,ParentId:show};
-  if(id===show)return {Id:show,Type:'Series',Name:'Show'};
+  if(id===show)return {Id:show,Type:'Series',Name:'Show',ProviderIds:{Tmdb:'482001'}};
   throw new Error(`Unexpected hierarchy read: ${path}`);
  },tag,'fixture');
  const ctx={...await context(),adapter:provider};
- expect(await syncJellyfinChanges(ctx.connection.userId,ctx.connection.id,'library',{
-  video:[first,orphan,second],music:[],
- },ctx)).toMatchObject({checked:3,review:1});
+ const tmdb = spyOn(tmdbConnection, 'getTmdb').mockResolvedValue(new TmdbAdapter(async path => {
+  if(path.startsWith('/3/tv/482001/season/1?'))return {id:482002,name:'Season 1',episodes:[
+    {id:482003,name:'First',episode_number:1},{id:482004,name:'Second',episode_number:2},
+  ]};
+  if(path.startsWith('/3/tv/482001?'))return {id:482001,name:'Show'};
+  throw new Error(`Unexpected TMDB fixture request: ${path}`);
+ }));
+ try {
+  expect(await syncJellyfinChanges(ctx.connection.userId,ctx.connection.id,'library',{
+   video:[first,orphan,second],music:[],
+  },ctx)).toMatchObject({checked:3,review:1});
+ } finally { tmdb.mockRestore(); }
  expect(parents).toEqual([season,show]);
  const db=getDb();
  const mapped=await db.select().from(s.providerItems).where(and(eq(s.providerItems.instanceId,ctx.instance.id),inArray(s.providerItems.externalId,[show,season,first,second,orphan])));

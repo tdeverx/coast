@@ -265,11 +265,10 @@ async function applyChange(
     : null;
   const reviewRequired = Boolean(warning && !input.acknowledged && imported);
   if (warning && !input.acknowledged && !imported) throw new AcknowledgementRequired(warning);
-  // An explicit position edit applies across editions; stale source-specific seeks must not win.
+  // A manual position edit or completed playback supersedes every saved edition seek.
   if (
-    input.source === 'coast' &&
-    input.action === 'progress' &&
-    !input.editionId &&
+    ((input.source === 'coast' && input.action === 'progress' && !input.editionId) ||
+      (input.source === 'playback' && input.action === 'watch' && input.positionSeconds === 0)) &&
     !reviewRequired
   )
     await tx
@@ -365,7 +364,9 @@ async function refreshAncestors(
   preserveTrackingStatus = rebuilding
 ) {
   if (!ids.length) return;
-  const changed = await tx.select().from(episodes).where(inArray(episodes.mediaId, ids));
+  const changed = await tx.select().from(episodes).where(and(
+    inArray(episodes.mediaId, ids), eq(episodes.isSpecial, false), sql`${episodes.seasonNumber}>0`,
+  ));
   const parents = new Map<string, 'show' | 'season'>();
   for (const episode of changed) {
     parents.set(episode.showId, 'show');
@@ -390,6 +391,7 @@ async function refreshAncestors(
         lastWatchedAt: sql<Date | null>`max(${trackingState.lastWatchedAt})`.mapWith(trackingState.lastWatchedAt),
       })
       .from(episodes)
+      .innerJoin(media, and(eq(media.id, episodes.mediaId), eq(media.catalogueExcluded, false)))
       .leftJoin(
         trackingState,
         and(eq(trackingState.mediaId, episodes.mediaId), eq(trackingState.userId, userId))
@@ -397,7 +399,8 @@ async function refreshAncestors(
       .where(
         and(
           eq(kind === 'show' ? episodes.showId : episodes.seasonId, parentId),
-          eq(episodes.isSpecial, false)
+          eq(episodes.isSpecial, false),
+          sql`${episodes.seasonNumber}>0`
         )
       );
     const total = children.total;

@@ -2,11 +2,13 @@
   import { blackFadeGradient } from '#lib/ui/materials/black-fade.js';
   import ProgressiveBlur from './ProgressiveBlur.svelte';
   import { untrack, type Snippet } from 'svelte';
+  import { page } from '$app/state';
   import { fade } from 'svelte/transition';
   import { cardRuntime } from '#lib/ui/card-caption.js';
   import type { MediaView } from '#lib/ui/types.js';
   import { createHeroPresentation, screenItem, type HeroItem } from '#lib/ui/heroes/presentation.svelte.js';
   import { createHeroPlayback } from '#lib/ui/heroes/playback.svelte.js';
+  import { stretchHeroAtTop } from '#lib/ui/heroes/stretch.js';
   import { setHeroMuted } from '#lib/playback/client.svelte.js';
   import { usePlayback } from '#lib/playback/context.svelte.js';
   import { provideRetention } from '#lib/ui/retention.js';
@@ -52,6 +54,8 @@
   const poster = $derived(identity ? identity.poster === backdrop ? undefined : identity.poster : hero.active?.poster);
   const titleLogo = $derived(identity || logoCard || hero.logoFailed ? undefined : hero.titleLogo);
   const overview = $derived(identity ? identity.description : hero.active?.overview);
+  const monochrome = $derived(!identity && !!page.data.user && page.data.user.settings?.monochromeMissing !== false
+    && hero.active && screenItem(hero.active) && !(hero.active.canOpen ?? hero.active.available));
   let backdropFailed = $state(false), posterFailed = $state(false);
   const hasBackdrop = $derived(!!(backdrop && !backdropFailed || poster && !posterFailed || playback.visible));
   $effect(() => { backdrop; backdropFailed = false; });
@@ -93,6 +97,7 @@
   data-alignment={alignment}
   class:fading={hero.fading}
   bind:this={hero.host}
+  use:stretchHeroAtTop
   data-hero-id={identity?.id ?? hero.active?.id}
   data-hero-phase={identity ? undefined : hero.phase}
   aria-label={identity?.title ?? hero.active?.title}
@@ -120,7 +125,7 @@
       onerror={playback.failed}
     ></video>
   </div>{/if}
-  <div class="art" class:video-visible={hero.showingTrailer && !hero.paused}>
+  <div class="art" class:monochrome class:video-visible={hero.showingTrailer && !hero.paused}>
     {#key identity?.id ?? hero.active?.id}<div class="artwork" transition:fade={{duration:hero.transitionDuration}}>{#if backdrop && !backdropFailed}<img
           src={backdrop}
           bind:this={backgroundImage}
@@ -281,7 +286,16 @@
   .art.video-visible {
     opacity: 0;
   }
+  .art.monochrome .artwork { filter: grayscale(1); }
   .artwork {position:absolute;inset:0;}
+  .artwork, .hero-video video {
+    transform: var(--hero-pull, none);
+    transform-origin: top center;
+    transition: transform 180ms var(--ease);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .artwork, .hero-video video { transform: none; transition: none; }
+  }
   .art img {
     position: absolute;
     inset: 0;
