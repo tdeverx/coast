@@ -10,14 +10,24 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 /** A viewing boundary, never a mutation of canonical watched history. */
 export function rewatchBoundary(userId: string | SQL, mediaId: SQL) {
   return sql<Date | null>`(select max(r.started_at) from rewatches r where r.user_id=${userId}
-    and (r.media_id=${mediaId}
-      or r.media_id in (select e.show_id from episodes e where e.media_id=${mediaId})
-      or r.media_id in (select e.season_id from episodes e where e.media_id=${mediaId})
-      or r.media_id in (select se.media_id from seasons se where se.show_id=${mediaId})
-      or r.media_id in (select se.show_id from seasons se where se.media_id=${mediaId})))`;
+    and r.media_id=any(array(
+      select ${mediaId}::uuid
+      union all
+      select parent.id from episodes rewatch_episode
+        cross join lateral (values (rewatch_episode.show_id), (rewatch_episode.season_id)) parent(id)
+        where rewatch_episode.media_id=${mediaId}
+      union all
+      select rewatch_season.media_id from seasons rewatch_season where rewatch_season.show_id=${mediaId}
+      union all
+      select rewatch_parent.show_id from seasons rewatch_parent where rewatch_parent.media_id=${mediaId}
+    )))`;
 }
-export function rewatchFields(userId: string | SQL, mediaId: SQL, state = sql`tracking_state`) {
-  const boundary = rewatchBoundary(userId, mediaId);
+export function rewatchFields(
+  userId: string | SQL,
+  mediaId: SQL,
+  state = sql`tracking_state`,
+  boundary: SQL = rewatchBoundary(userId, mediaId)
+) {
   return {
     watched: sql<boolean>`coalesce(${state}.watched,false) and (${boundary} is null or ${state}.last_watched_at >= ${boundary})`,
     progress: sql<number>`case when ${boundary} is null then coalesce(${state}.position_seconds,0)
@@ -27,6 +37,24 @@ export function rewatchFields(userId: string | SQL, mediaId: SQL, state = sql`tr
           and event.action in ('progress','watch','unwatch')
         order by event.occurred_at desc,event.id desc limit 1),0) end`,
   };
+}
+
+/** Expand the user's rewatch roots once when projecting a large set of tracking rows. */
+export function rewatchBoundaries(userId: string) {
+  return sql`select target.id as media_id, max(r.started_at) as started_at
+    from rewatches r cross join lateral (
+      select r.media_id as id
+      union all
+      select child.media_id from episodes child where child.show_id=r.media_id
+      union all
+      select child.media_id from episodes child where child.season_id=r.media_id
+      union all
+      select child.media_id from seasons child where child.show_id=r.media_id
+      union all
+      select child.show_id from seasons child where child.media_id=r.media_id
+    ) target
+    where r.user_id=${userId}
+    group by target.id`;
 }
 export async function setRewatch(userId: string, raw: unknown) {
   const input = v.parse(

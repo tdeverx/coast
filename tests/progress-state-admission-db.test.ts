@@ -2,12 +2,13 @@ import {afterAll,expect,test} from 'bun:test';
 import {and,desc,eq,sql} from 'drizzle-orm';
 import {getDb,getSql,closeDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
-import {rewatchBoundary,rewatchFields} from '../src/lib/core/tracking/rewatch.server';
+import {rewatchBoundaries,rewatchFields} from '../src/lib/core/tracking/rewatch.server';
 
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const source=await Bun.file(new URL('../src/lib/server/queries/progress.ts',import.meta.url)).text();
 const beforeWhere='.where(eq(s.trackingState.userId, userId))';
-const admittedWhere='.where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${rewatchBoundary(userId, sql`${s.media.id}`)} is not null)`))';
+const admittedWhere='.where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${boundary} is not null)`))';
+const boundary=sql`rewatch.started_at`;
 const start=source.indexOf('  const states = await db'),end=source.indexOf('\n  const planned =',start);
 const stateQuery=source.slice(start,end).replace('  const states = await ','').trim().replace(/;$/,'');
 const started=source.match(/states\.filter\(\(row\) => !row\.dropped[\s\S]*?\.map\(\(row\) => row\.id\)/)?.[0];
@@ -17,7 +18,7 @@ if(start<0||end<0||!stateQuery.includes(admittedWhere)||!started||activeStart<0|
  throw Error('Continue state admission or its consumers changed; review replay admission before updating this contract.');
 const compile=(expression:string,userId:string)=>{
  const body=new Bun.Transpiler({loader:'ts'}).transformSync(`function project(){return ${expression};}`);
- return new Function('db','s','and','desc','eq','sql','rewatchBoundary','rewatchFields','userId',body+';return project();')(getDb(),s,and,desc,eq,sql,rewatchBoundary,rewatchFields,userId).toSQL();
+ return new Function('db','s','and','desc','eq','sql','rewatchBoundaries','rewatchFields','boundary','userId',body+';return project();')(getDb(),s,and,desc,eq,sql,rewatchBoundaries,rewatchFields,boundary,userId).toSQL();
 };
 const used=(rows:unknown[])=>({started:new Function('states',`return ${started}`)(rows),active:new Function('states',`return ${active}`)(rows)});
 afterAll(async()=>{if(process.env.COAST_AUDIT_REAL_DATA_CLONE==='1')await closeDb();});

@@ -3,7 +3,7 @@ import { categoryEnabled } from '#lib/experimental.js';
 import { getConfig } from '../config';
 import { episodeHasAiredForProgress } from '#lib/catalogue/metadata/release-date.server.js';
 import { enabledCategories, requireEnabledCategory, selectedCategory } from '../experimental';
-import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
+import { rewatchBoundaries, rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import type { MediaView } from '#lib/ui/types.js';
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -276,18 +276,20 @@ async function screenProgressInputs(userId: string, viewerId: string, firstEpiso
   const db = getDb();
   const {metadataSource} = await getConfig();
   const started = performance.now();
+  const boundary = sql`rewatch.started_at`;
   const states = await db
     .select({
       id: s.trackingState.mediaId,
       ownRewatch: sql<boolean>`exists(select 1 from rewatches r where r.user_id=${userId} and r.media_id=${s.media.id})`,
-      ...rewatchFields(userId, sql`${s.media.id}`),
+      ...rewatchFields(userId, sql`${s.media.id}`, sql`tracking_state`, boundary),
       duration: s.trackingState.durationSeconds,
       dropped: s.trackingState.dropped,
       kind: s.media.kind,
     })
     .from(s.trackingState)
     .innerJoin(s.media, eq(s.media.id, s.trackingState.mediaId))
-    .where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${rewatchBoundary(userId, sql`${s.media.id}`)} is not null)`))
+    .leftJoin(sql`(${rewatchBoundaries(userId)}) rewatch`, sql`rewatch.media_id=${s.media.id}`)
+    .where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.dropped, false), eq(s.trackingState.paused, false), sql`(${s.trackingState.watched} or ${s.trackingState.positionSeconds}>0 or ${boundary} is not null)`))
     .orderBy(desc(s.trackingState.updatedAt), s.media.id);
   reportSlowProgress('progress-seeds', started, states.length);
   const continuationStarted = performance.now();

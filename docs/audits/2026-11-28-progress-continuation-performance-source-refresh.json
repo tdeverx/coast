@@ -1,0 +1,44 @@
+{
+  "epoch": "2026-11-28-progress-continuation-performance",
+  "baseline": "c1e0fd941384d0afc6325fcc9c1ebb4c584f037e",
+  "blanketAcceptance": false,
+  "scope": [
+    "Keep episode rewatch lookups on the episode, season, and show. Resolve rewatch boundaries in one query for Progress candidate selection.",
+    "Exclude paused and dropped branches before evaluating episode airtime."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "On an isolated PostgreSQL 17 copy of the live data, the original Continue query was still running at 112 seconds when sampled.",
+      "Two updated server reads took 686 and 1543 ms for Continue, 611 and 1283 ms for Next, and 740 and 1449 ms for Dropped.",
+      "The Dropped tab rendered in the local browser and returned all 142 imported dropped shows.",
+      "52 targeted database tests and 30 targeted unit tests passed."
+    ]
+  },
+  "files": {
+    "src/lib/core/tracking/rewatch.server.ts": {
+      "previous": "0842eafa4b44e4694e19771636546f316129ff48bc8395bf4eb15bbf94b016dc",
+      "current": "06253c74b8b75774f60b4bf5556c2671011a547e746adfad1e4ee5220aadb2b5"
+    },
+    "src/lib/server/queries/continuations.ts": {
+      "previous": "36437f55473c01655ee3198b0fb3b6b50bbca91ce77057b1fe2ee259c37d2f81",
+      "current": "f2438ff25fb5009fc1f4c4a676d16e23950fa1fb9db33c5d52c6f54fd7eea999"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "a874dfb2ba7b60f376fda928676fa23aa8be976905d9b16940bbd3681060128b",
+      "current": "2880999bba4500eab6ab9179b436412d4220b5970507d852d760998a493e115b"
+    },
+    "tests/for-you-db.test.ts": {
+      "previous": "8b301cf8a803f19388adb7d76f7495ca2f6bc2db362f46c91608d1222ff0a305",
+      "current": "6fbc809f611ccee29fb00fae65049d68aa167ace09c1bd7ce12f9a9ee4331684"
+    },
+    "tests/progress-state-admission-db.test.ts": {
+      "previous": "c3da3e31c06450ec6b6652cf9eb1109f7fc1068523f20e4fd15621070a8a580c",
+      "current": "a03e785855b4f1f24d5bf4e45975e77dd73479c30638766d7b8bddc789ff9a04"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "b1d42444f6fa8fdd484fe8ebeb6357e57de5d174682f966007a2fea7dcd1192f",
+      "current": "f1c6430aea98b97925ee42f5e6b46aa8c1efdde1950cc928823aa9081163413a"
+    }
+  }
+}
