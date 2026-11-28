@@ -347,6 +347,7 @@ const userSettingsPatchSchema = v.partial(v.object({
     v.literal('coast'),
     v.pipe(v.string(), v.uuid()),
   ]),
+  clearPlaysOnUnwatch: v.boolean(),
   features: featureChoicesSchema,
   social: socialSettingsSchema,
   collection: collectionPreferencesSchema,
@@ -437,7 +438,7 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
   return result;
 }
 
-const resettablePreferences = ['action','syncConflictWinner','collection','listenThreshold','fullWidth','liquidGlass',
+const resettablePreferences = ['action','syncConflictWinner','clearPlaysOnUnwatch','collection','listenThreshold','fullWidth','liquidGlass',
   'originalTitles','monochromeMissing','sanitizeOddReadingPages','region','theme','notificationLevel','notificationsSilenced',
   'subtitleLanguages','subtitlesAlways','subtitlePrompt'] as const;
 

@@ -9,10 +9,10 @@ import {
   removedTrackingSources,
   syncValues,
   syncListValues,
+  trackingEvents,
 } from '#lib/server/db/schema.js';
 import { notify } from '#lib/server/notifications/index.js';
 import { getTrakt } from '#lib/providers/trakt/connection.server.js';
-import { resolveTrakt } from '#lib/catalogue/trakt-identity.server.js';
 import { isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import type { SyncCategory } from '#lib/providers/contracts.js';
@@ -22,6 +22,8 @@ import { resolveTraktShowTarget, traktEntry } from '#lib/sync/trakt-identity.ser
 import { compactTraktHistory, type TraktHistoryTitles } from '#lib/sync/trakt-history.js';
 import { jobCheckpoint, jobExecution, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 import { stagedTraktCategory, stagedTraktLists, type StageCommit } from './trakt-staging.server';
+import { createTraktImportMatcher } from './trakt-import-match.server';
+import { linkWatch, traktPlayReference, nearbyUnlinkedWatch, watchLink } from './watch-links.server';
 
 export async function importTrakt(
   userId: string,
@@ -57,9 +59,11 @@ export async function importTraktFromAdapter(
   const completedCategories = new Set(Array.isArray(resume?.categories) ? resume.categories.filter((value): value is string => typeof value === 'string') : []);
   const completedLists = new Set(Array.isArray(resume?.lists) ? resume.lists.filter((value): value is string => typeof value === 'string') : []);
   let imported = typeof resume?.imported === 'number' ? resume.imported : 0,
-    review = typeof resume?.review === 'number' ? resume.review : 0;
+    review = typeof resume?.review === 'number' ? resume.review : 0,
+    unmatched = typeof resume?.unmatched === 'number' ? resume.unmatched : 0;
+  const match = createTraktImportMatcher(userId, connectionId);
   const commitChunk = async () => {
-    await saveJobCheckpoint({ task: 'trakt-import', categories: [...completedCategories], lists: [...completedLists], imported, review });
+    await saveJobCheckpoint({ task: 'trakt-import', categories: [...completedCategories], lists: [...completedLists], imported, review, unmatched });
     await jobCheckpoint();
   };
   const seen = new Set<string>();
@@ -75,10 +79,15 @@ export async function importTraktFromAdapter(
     staged?: StageCommit
   ) => {
     if (category === 'rewatch' && !record.reset_at) return;
-    const item = await resolveTrakt(record);
-    if (!item) {
-      if(category==='collection')throw new Error('Trakt returned a collection item that Coast could not match.');
+    const item = await match(record);
+    if (item === undefined) {
+      if(category==='collection')throw new Error('Trakt returned a collection observation without an item identity.');
       return;
+    }
+    if (item === null) {
+      if (staged) await staged.skipUnmatched();
+      else unmatched++;
+      return true;
     }
     if(category==='collection'){
       if(!staged)seen.add(item.id);
@@ -154,15 +163,45 @@ export async function importTraktFromAdapter(
         occurredAt: timestamp,
         ...(category === 'history'
           ? {
-              apply: (tx) =>
-                trackInTransaction(tx, userId, {
+              apply: async (tx) => {
+                const reference = traktPlayReference(record.id);
+                const evidence = { traktAction: record.action };
+                const [connection] = reference ? await tx.select({ id: providerConnections.syncAccountId,
+                  generation: providerConnections.accountGeneration }).from(providerConnections)
+                  .where(and(eq(providerConnections.id, connectionId), eq(providerConnections.userId, userId))) : [];
+                if (reference && connection?.id) {
+                  const [linked] = await watchLink(tx, connection.id, item.id, reference);
+                  if (linked) return { duplicate: true };
+                  const [legacy] = await tx.select({ id: trackingEvents.id, mergedInto: trackingEvents.mergedInto,
+                    applied: trackingEvents.applied }).from(trackingEvents).where(and(eq(trackingEvents.userId,userId),
+                    eq(trackingEvents.source,'trakt'),eq(trackingEvents.sourceEventId,sourceEventId),eq(trackingEvents.mediaId,item.id)));
+                  if (legacy && (legacy.applied || legacy.mergedInto)) {
+                    await linkWatch(tx,userId,connectionId,connection.generation,item.id,reference,legacy.mergedInto ?? legacy.id,evidence);
+                    return { duplicate: true };
+                  }
+                  const existing = timestamp && Number.isFinite(Date.parse(timestamp)) &&
+                    await nearbyUnlinkedWatch(tx,userId,connection.id,item.id,timestamp,{provider:'trakt',
+                      kind:record.movie?'movie':'episode',runtimeSeconds:(item.runtimeMinutes ?? record.movie?.runtime ?? record.episode?.runtime ?? 0)*60,
+                      action:record.action});
+                  if (existing) {
+                    await linkWatch(tx,userId,connectionId,connection.generation,item.id,reference,existing,evidence);
+                    await tx.insert(trackingEvents).values({ userId, mediaId: item.id, action: 'watch', source: 'trakt',
+                      sourceEventId, occurredAt: new Date(timestamp!), applied: false, mergedInto: existing }).onConflictDoNothing();
+                    return { duplicate: true };
+                  }
+                }
+                const result = await trackInTransaction(tx, userId, {
                   mediaId: item.id,
                   action: 'watch',
                   source: 'trakt',
                   sourceEventId,
                   occurredAt: timestamp,
                   rewatch: true,
-                }),
+                });
+                if (reference && connection?.id && result.eventId && !result.reviewRequired)
+                  await linkWatch(tx,userId,connectionId,connection.generation,item.id,reference,result.eventId,evidence);
+                return result;
+              },
             }
           : {}),
       }
@@ -189,12 +228,13 @@ export async function importTraktFromAdapter(
       const result=await stagedTraktCategory({userId,connectionId,category,adapter,
         readPage:isTraktShowTrackingFeature(category)?readPage:undefined,
         missingValue:category==='rewatch'?confirmedRewatch:undefined,apply:(record,commit)=>apply(category,record,commit)});
-      imported+=result.imported;review+=result.review;
+      imported+=result.imported;review+=result.review;unmatched+=result.unmatched;
       completedCategories.add(category);
       await commitChunk();
       continue;
     }
     seen.clear();
+    const unmatchedBefore = unmatched;
     const history: TraktRecord[] = [];
     const historyTitles: TraktHistoryTitles = new Map();
     for (let page = 1; ; page++) {
@@ -214,7 +254,7 @@ export async function importTraktFromAdapter(
       for await (const page of adapter.collectionEpisodePages())
         for (const record of page) await apply(category, record);
     }
-    const previous = await getDb()
+    const previous = unmatched !== unmatchedBefore ? [] : await getDb()
       .select()
       .from(syncValues)
       .where(and(eq(syncValues.connectionId, connectionId), eq(syncValues.category, category),
@@ -252,8 +292,9 @@ export async function importTraktFromAdapter(
     await commitChunk();
   }
   if(sync.lists&&jobExecution.getStore()){
-    const result=await stagedTraktLists(userId,connectionId,adapter);
+    const result=await stagedTraktLists(userId,connectionId,adapter,match);
     review+=result.review;
+    unmatched+=result.unmatched;
   }else if (sync.lists) {
     const [connection] = await getDb()
       .select()
@@ -300,9 +341,11 @@ export async function importTraktFromAdapter(
       observed.add(local.id);
       if (!initial && completedLists.has(String(remote.ids.trakt))) continue;
       const members: string[] = [];
+      const unmatchedBefore = unmatched;
       for (const record of await adapter.listItems(String(remote.ids.trakt))) {
-        const item = await resolveTrakt(record);
+        const item = await match(record);
         if (item) members.push(item.id);
+        else if (item === null) unmatched++;
       }
       const decision = await reconcileProviderList(
         userId,
@@ -317,7 +360,9 @@ export async function importTraktFromAdapter(
             .trim(),
           items: members,
         },
-        initial
+        initial,
+        { accountGeneration, partial: unmatched !== unmatchedBefore,
+          initialSnapshot: { name: remote.name, description: remote.description ?? '' } }
       );
       if (decision === 'conflict') review++;
       completedLists.add(String(remote.ids.trakt));
@@ -336,13 +381,13 @@ export async function importTraktFromAdapter(
           deleted: true,
         });
   }
-  if (imported||review)await notify({
+  if (imported||review||unmatched)await notify({
     userId,
     kind: 'sync',
     title: 'Trakt import complete',
-    body: `Imported ${imported} ${imported===1?'change':'changes'}.${review ? ` ${review} need review in Sync conflicts.` : ''}`,
+    body: `Imported ${imported} ${imported===1?'change':'changes'}.${review ? ` ${review} need review in Sync conflicts.` : ''}${unmatched ? ` ${unmatched} unmatched ${unmatched===1?'entry was':'entries were'} flagged for admin review.` : ''}`,
     data:{actorId:userId,subjectId:connectionId,destination:review?'/settings/pending':'/settings/connections'},
     sourceKey: `trakt-import:${connectionId}`,
   });
-  return { imported, review };
+  return { imported, review, unmatched };
 }

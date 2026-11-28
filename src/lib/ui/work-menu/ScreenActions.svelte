@@ -732,10 +732,12 @@
       onclick={() =>
         confirm(
           `Mark unwatched · ${active.title}`,
-          `Mark ${targetLabel(active)} unwatched and clear its saved playback position. Keep all past watches in your history.`,
+          page.data.user?.settings.clearPlaysOnUnwatch
+            ? `Mark ${targetLabel(active)} unwatched and clear its saved playback position and watch history. Linked services may also remove plays.`
+            : `Mark ${targetLabel(active)} unwatched and clear its saved playback position. Past watches stay in your history.`,
           async () => {
             if (
-              await perform(() => track('unwatch', {}, true), 'Marked unwatched. History kept.')
+              await perform(() => track('unwatch', {}, true), 'Marked unwatched.')
             )
               confirmOpen = false;
           },

@@ -62,7 +62,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { DomainError } from '#lib/core/errors.js';
 import { ProviderActionError } from '#lib/providers/contracts.js';
 import { trackWithExports } from '#lib/sync/changes.server.js';
-import { updateJellyfinReconciliation } from '#lib/providers/jellyfin/connection.server.js';
+import { updateJellyfinReconciliation, updateJellyfinWatchRemovals } from '#lib/providers/jellyfin/connection.server.js';
 import { playbackDetails, streamPlayback, streamTrailer } from '#lib/playback/service.server.js';
 import { streamArtwork } from '#lib/providers/artwork.server.js';
 import { handleUpNext } from './up-next.server';
@@ -318,6 +318,7 @@ export const handler: RequestHandler = async (event) => {
     const relationshipWork=path[0]==='collection'&&path.length===2?path[1]:['tracking','ratings','up-next','lists'].includes(path[0])?body.mediaId:undefined;
     if(relationshipWork){const [work]=await getDb().select().from(works).where(eq(works.id,uuid(relationshipWork)));if(!work)throw new AppError(404,'This work was not found.');requireEnabledCategory(await getFeatureConfig(uid),work.category);}
     if(path[0]==='providers' && path[2]==='reconciliation' && method==='POST') return Response.json(await updateJellyfinReconciliation(uid,uuid(path[1]),body));
+    if(path[0]==='providers' && path[2]==='watch-removals' && method==='POST') return Response.json(await updateJellyfinWatchRemovals(uid,uuid(path[1]),body));
     if(path[0]==='providers'&&path[2]==='collection-preview'&&method==='POST')return Response.json(await previewProjection(uid,uuid(path[1]),body));
     if(path[0]==='providers'&&path[2]==='collection-approve'&&method==='POST')return Response.json(await approveProjection(uid,uuid(path[1]),body));
     if(path[0]==='providers'&&path[2]==='collection-review'&&method==='POST')return Response.json(await reviewProjection(uid,uuid(path[1]),body));

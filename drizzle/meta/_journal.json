@@ -659,6 +659,20 @@
       "when": 1795889067542,
       "tag": "0094_jellyfin_catalogue_matching",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795893098685,
+      "tag": "0095_trakt_catalogue_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1795895905951,
+      "tag": "0096_linked_watch_history",
+      "breakpoints": true
     }
   ]
 }

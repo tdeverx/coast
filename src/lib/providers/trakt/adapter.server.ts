@@ -71,6 +71,7 @@ const syncShow = v.object({ ...title.entries, ids: v.object({
 export const traktRecordSchema = v.object({
   id: v.optional(v.number()),
   type: v.optional(v.string()),
+  action: v.optional(v.string()),
   watched_at: v.optional(v.string()),
   rated_at: v.optional(v.string()),
   collected_at: v.optional(v.string()),
@@ -237,8 +238,13 @@ export class TraktAdapter {
     return v.parse(category === 'collection' ? collectedMovies : v.array(traktRecordSchema), result);
   }
   /** Activity fence for a staged census; this is a change signal, not a snapshot. */
-  async lastActivity(): Promise<string> {
-    return v.parse(v.object({ all: v.string() }), await this.call('/sync/last_activities')).all;
+  async lastActivity(category?: 'history'): Promise<string> {
+    const activity = v.object({ watched_at: v.optional(v.string()) });
+    const value = v.parse(v.object({ all: v.string(), movies: v.nullish(activity), episodes: v.nullish(activity) }),
+      await this.call('/sync/last_activities'));
+    if (category === 'history' && value.movies?.watched_at && value.episodes?.watched_at)
+      return JSON.stringify([value.movies.watched_at, value.episodes.watched_at]);
+    return value.all;
   }
   async droppedShowsPage(page: number) {
     return v.parse(v.array(v.object({ show: syncShow })), await this.call(`/users/hidden/dropped?page=${page}&limit=100`));

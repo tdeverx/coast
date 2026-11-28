@@ -137,6 +137,7 @@ export function managedRoute(path:string, method:string) {
   if (['/','/library','/onboarding','/logout','/settings','/settings/account','/settings/appearance','/settings/features'].includes(path)) return true;
   if (path==='/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
+  if (path==='/api/v1/settings/sidebar') return method==='GET' || method==='HEAD';
   if (/^\/media\/[0-9a-f-]{36}$/.test(path)) return method==='GET' || method==='HEAD';
   if (!path.startsWith('/api/v1/')) return false;
   if (/^\/api\/v1\/notifications(?:\/(?:seen|toast-hidden|feedback|read-all|[0-9a-f-]{36}))?$/.test(path))

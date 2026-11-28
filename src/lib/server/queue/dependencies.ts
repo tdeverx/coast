@@ -12,6 +12,7 @@ const kinds = (values: string[]) => `(${values.map(value => `'${value}'`).join('
 export function dependencyScopeSql(action: string) {
   return `case
     when ${action}.kind in ${kinds(observationKinds)} then null
+    when ${action}.kind='trakt.export' and ${action}.payload->>'backfill'='true' then null
     when ${action}.kind in ('jellyfin.user-state','jellyfin.reconcile','trakt.export','trakt.progress','history.remove','trakt.scrobble')
       then coalesce('work:'||lower(${action}.payload->>'mediaId'),'*')
     when ${action}.kind='jellyfin.scrobble' then coalesce('work:'||(select p.media_id::text from playback_sessions p

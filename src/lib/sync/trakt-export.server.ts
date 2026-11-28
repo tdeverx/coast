@@ -7,7 +7,7 @@ import {
   type ValueCategory,
 } from '#lib/sync/values.server.js';
 import * as v from 'valibot';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import {
   media,
@@ -17,6 +17,7 @@ import {
   syncValues,
   socialScrobbleDeliveries,
   providerConnections,
+  watchProviderLinks,
   type JsonObject,
 } from '#lib/server/db/schema.js';
 import { PermanentActionError } from '#lib/server/queue/index.js';
@@ -24,9 +25,28 @@ import { getTrakt } from '#lib/providers/trakt/connection.server.js';
 import type { SyncPreferences } from '#lib/providers/contracts.js';
 import type { TraktRecord, TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
 import { traktEntry, traktPlurals, exportIdentity, exportTarget, resolveTraktHistoryTarget, resolveTraktShowTarget } from '#lib/sync/trakt-identity.server.js';
-import { isTraktShowTrackingFeature, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
+import { isTraktShowTrackingFeature, traktAllows, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
+import { linkWatch, traktPlayReference } from './watch-links.server';
+import { enqueueInTransaction } from './changes.server';
+import type { WatchTransaction } from './watch-links.server';
+import { recordedWatches } from '#lib/core/tracking/recorded-watches.server.js';
+import { assertJobLease, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 
 type HistoryTarget = NonNullable<Awaited<ReturnType<typeof resolveTraktHistoryTarget>>>;
+type TraktConnection = Pick<typeof providerConnections.$inferSelect, 'id'|'syncAccountId'|'accountGeneration'|'settings'>;
+
+async function saveHistoryReceipt(tx: WatchTransaction, userId: string, connection: TraktConnection,
+  mediaId: string, watchId: string, remoteId: unknown, traktAction?: string) {
+  const reference = traktPlayReference(remoteId);
+  if (!reference) return;
+  const [link] = await linkWatch(tx,userId,connection.id,connection.accountGeneration,mediaId,reference,watchId,{traktAction}) ?? [];
+  if (link?.watchId !== null || !traktAllows(connection.settings,'export','history')) return;
+  // A deletion can commit while the provider is acknowledging an outbound play.
+  await enqueueInTransaction(tx,{ userId, connectionId:connection.id, kind:'history.remove', payload:{
+    mediaId, provider:'trakt', automatic:true, accountId:connection.syncAccountId,
+    events:[{ action:'watch',source:'trakt',sourceEventId:`${connection.id}:history:${reference}`,occurredAt:null }],
+  }});
+}
 
 /** Read the provider value before overwriting it; imports alone cannot detect edits made since the last sync. */
 export async function readTraktValue(adapter: TraktAdapter, mediaId: string, category: Exclude<ValueCategory, 'history' | TraktShowTrackingFeature>) {
@@ -103,8 +123,16 @@ export async function executeTraktExport(
     return exportShowTracking(userId, connectionId, category, input, await getTrakt(userId, connectionId, 'export', category));
   if (category !== 'history' && category !== 'collection' && category !== 'ratings' && category !== 'watchlist')
     throw new PermanentActionError('Unsupported Trakt export.');
+  if (category === 'history' && input.remove === true) return;
   const context = await getTrakt(userId, connectionId, 'export', category);
   if (!context.sync[category]) return;
+  if (category === 'history' && input.backfill === true)
+    return backfillWatchHistory(userId, input.before, context);
+  if (category === 'history' && context.connection.syncAccountId && v.is(v.pipe(v.string(),v.uuid()),input.eventId)) {
+    const [linked] = await getDb().select({ id: watchProviderLinks.watchId }).from(watchProviderLinks)
+      .where(and(eq(watchProviderLinks.accountId,context.connection.syncAccountId),eq(watchProviderLinks.watchId,input.eventId))).limit(1);
+    if (linked) return;
+  }
   const mediaId = String(input.mediaId);
   const [item] = await getDb().select({ kind: media.kind }).from(media).where(eq(media.id, mediaId));
   if (item?.kind === 'show' && !(await exportTarget(mediaId, item.kind))) return;
@@ -142,6 +170,35 @@ export async function executeTraktExport(
   await acknowledgeProviderValue(userId, connectionId, String(input.mediaId), category, {
     value: category === 'ratings' ? (input.remove ? null : input.value) : !input.remove,
   },context.connection.accountGeneration);
+}
+
+async function backfillWatchHistory(userId: string, inputBefore: unknown, context: Awaited<ReturnType<typeof getTrakt>>) {
+  const before = v.parse(v.pipe(v.string(),v.isoTimestamp()),inputBefore);
+  const checkpoint = await readJobCheckpoint();
+  const previous = v.safeParse(v.nullable(v.pipe(v.string(),v.uuid())),checkpoint?.after ?? null);
+  let after = previous.success ? previous.output : null;
+  const { connection } = context;
+  if (!connection.syncAccountId) return;
+  const db = getDb();
+  for (;;) {
+    const events = await db.execute<{ eventId: string; mediaId: string }>(sql`
+      select w.event_id as "eventId",w.media_id as "mediaId" from (${recordedWatches(userId)}) w
+      join tracking_events event on event.id=w.event_id join media m on m.id=w.media_id and not m.catalogue_excluded
+      where w.occurred_at_known and event.created_at<=${before}::timestamptz
+        and (${after}::uuid is null or w.event_id>${after}::uuid)
+        and not exists(select 1 from watch_provider_links l where l.watch_id=w.event_id and l.account_id=${connection.syncAccountId})
+        and not exists(select 1 from sync_values s where s.connection_id=${connection.id} and s.media_id=w.media_id
+          and s.category='history' and s.conflict)
+      order by w.event_id limit 20`);
+    if (!events.length) return;
+    for (const event of events) {
+      await assertJobLease(db);
+      await dispatchTraktExport(userId, { category:'history', mediaId:event.mediaId, eventId:event.eventId }, context);
+      after = event.eventId;
+      await saveJobCheckpoint({ task:'trakt-history-backfill', after });
+      await jobCheckpoint();
+    }
+  }
 }
 
 export async function exportShowTracking(
@@ -195,7 +252,7 @@ export function exportTraktToAdapter(
 async function dispatchTraktExport(
   userId: string,
   input: Record<string, unknown>,
-  { adapter, sync }: { adapter: TraktAdapter; sync: SyncPreferences },
+  { adapter, sync, connection }: { adapter: TraktAdapter; sync: SyncPreferences; connection?: TraktConnection },
   history?: HistoryTarget
 ) {
   const data = v.parse(
@@ -210,6 +267,7 @@ async function dispatchTraktExport(
     input
   );
   if (!sync[data.category]) return;
+  if (data.category === 'history' && data.remove) return;
   const [item] = await getDb().select().from(media).where(eq(media.id, data.mediaId));
   if (!item) throw new PermanentActionError('The Coast media item no longer exists.');
   if (item.kind === 'collection')
@@ -269,9 +327,18 @@ async function dispatchTraktExport(
       : {}),
   };
   if (history && !data.remove && occurredAt) {
-    const existing = await adapter.historyFor(history.kind, history.id, occurredAt);
     const timestamp = Date.parse(occurredAt);
-    if (existing.some(event => event.watched_at && Date.parse(event.watched_at) === timestamp)) return;
+    const matching = async () => (await adapter.historyFor(history.kind, history.id, occurredAt))
+      .filter(event => event.watched_at && Date.parse(event.watched_at) === timestamp);
+    let matches = await matching();
+    if (!matches.length) {
+      await adapter.write('history', { [plural]: [record] });
+      if (connection && data.eventId) matches = await matching();
+    }
+    const watchId = data.eventId;
+    if (connection && watchId && matches.length === 1)
+      await getDb().transaction(tx => saveHistoryReceipt(tx,userId,connection,item.id,watchId,matches[0].id,matches[0].action));
+    return;
   }
   await adapter.write(data.category, { [plural]: [record] }, data.remove);
 }
@@ -316,9 +383,13 @@ export async function executeLiveScrobbleToAdapter(userId:string,connectionId:st
   if(completion){
     if(receipt.action!=='scrobble')throw new PermanentActionError('Trakt did not confirm a completed play. Review Trakt history before retrying.');
     await getDb().transaction(async tx=>{
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
       const [current]=await tx.select().from(providerConnections).where(eq(providerConnections.id,connectionId)).for('update');
       if(current?.accountGeneration!==connection.accountGeneration)return;
       await tx.update(socialScrobbleDeliveries).set({remoteId:String(receipt.id),state:'confirmed',updatedAt:new Date()}).where(and(eq(socialScrobbleDeliveries.connectionId,connectionId),eq(socialScrobbleDeliveries.sessionId,completion),eq(socialScrobbleDeliveries.accountGeneration,connection.accountGeneration)));
+      const [watch] = await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(eq(trackingEvents.userId,userId),
+        eq(trackingEvents.source,'playback'),eq(trackingEvents.sourceEventId,`playback:${completion}`)));
+      if (watch) await saveHistoryReceipt(tx,userId,current,data.mediaId,watch.id,receipt.id,'scrobble');
     });
   }
 }

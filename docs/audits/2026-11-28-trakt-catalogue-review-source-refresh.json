@@ -1,0 +1,85 @@
+{
+  "epoch": "2026-11-28-trakt-catalogue-review",
+  "baseline": "b3be5255044cb352fad30dc2490902d18574a1cd",
+  "blanketAcceptance": false,
+  "scope": [
+    "Keep Trakt imports running after confirmed unmatched titles and catalogue identity conflicts.",
+    "Retain cross-account catalogue flags for administrator review without storing personal list or watch details.",
+    "Apply compatible positive observations while retaining existing tracking and list membership on a partial import."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "Database scenarios verify retries after upstream outages, list and collection continuation, flag deduplication and clearing, and administrator-only access."
+    ]
+  },
+  "files": {
+    "docs/providers.md": {
+      "previous": "1f2d351ffe758021de25af882dcf3af54846c0e24202ad97c62449dad42fa6b3",
+      "current": "940a52b1d4f5e1ff8842f117bc4543cc23dabe4ccc166796a9add7ac4b09768f"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "c167f00191c00be0be4fb2c1e3366c6fd7eb0eb54ba45aa2e7c14e67a3c99ade",
+      "current": "fc9766cdfd22efc42036b6c29af6867d76dcca0be5bb99edc4f4f6a595d3f74e"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "3ce87019a7a7d5714a2d6ed81e5326fe84a913e0c4ea9606f6a1772d306f510d",
+      "current": "7943eb6adca70a666def28f52d4d8034a8e97004983594f500e6c46d487e2d03"
+    },
+    "src/lib/settings/ClassicSettings.svelte": {
+      "previous": "1531ff0d67c822089727bebd85970974ab1244c486d8247545e89f56da175c9c",
+      "current": "ac375e6e3af58c64e34a93e6a89414f6cc1859ce88cd806d64b96870edca69ea"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "e05c3dc64d4d7101c70917accf69b7476db8151881c8ab03f7d7b3a28cd27308",
+      "current": "b5e0aa63e10de3dd81788256c955d316b50c9f12ee457ffa810a529ea950cf6c"
+    },
+    "src/lib/sync/list-values.server.ts": {
+      "previous": "706e8542d4460f6eba03bc34cd488412250e3d1fc247b3580d724ac44934f7e4",
+      "current": "be3b89d879a6beef9e431fc2eb60ae672f04c6baddffe97288233192281e7248"
+    },
+    "src/lib/sync/trakt-import.server.ts": {
+      "previous": "fba47d59af45c6ad64c1d62061c1d2f4e6680f58f17d300024274889d3886ebe",
+      "current": "d9d60e8b7a59fa5c1c72942527342567428e585a8474c9f18933afe14545b657"
+    },
+    "src/lib/sync/trakt-staging.server.ts": {
+      "previous": "1e74595cfa50e129f5aad8f4fa1acfff8bacbd185dbd7f695275455194977b5c",
+      "current": "11757fd428641d1e7dc18df7baf5bb77641e3934209e73e1460cbab0bb8e1559"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "bd3227e67c7279935ae597fc39129f678fd1131c2a558a481f53071d8e8145f8",
+      "current": "80c7b67616a60a151c881f2d865aab3abf03a0525c2381f69347a5e80859511d"
+    },
+    "src/routes/settings/[[section]]/+page.server.ts": {
+      "previous": "ba246c2992a76a5787913ac137e407338e0cbb04cd812af9dc71441fc08c7cec",
+      "current": "810fffade4c87d8547044f1910f23641bb2a27558373c49f8c14de26cc49bb4d"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "5431b0b300a2b3f0f90c9e3119dc48da2d1c516da87b3375bf6e39426a9809bc",
+      "current": "69d69da40f3a29cd3b637b9327ff1d8b46d5c4d83c1dce2e31bbd11baf095324"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "e3c6a2dec1514b18c772c7f3a3d5142476abc0a32fbed9396385ed60d4978080",
+      "current": "74524575dfe96b7df41e48ddd7dcea85027660ff7bcac25589d57dfb4e6e0bde"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6f9b39250abe2a864a8d518af79de042275fca0fa8288ddef7770c215dd1c34f",
+      "current": "0c0f1b661ce2f3be582847b6bcf2faca87f7ec46e7af6f5356e6e6119e105555"
+    },
+    "tests/settings-db.test.ts": {
+      "previous": "0d8ae9c72163adef89f122bb4ae884982ba452067ed0e6bfc60ceac77e9ffc4c",
+      "current": "7274d07b5666497e0cc5a151051ddae09ba1b9db110a7de7fdb406d0632b8c16"
+    },
+    "tests/trakt-collection-lists-staging-db.test.ts": {
+      "previous": "433afeea1579d61e95e6c76d384e4e02f063369dc9b765bcd95e12099fef0af6",
+      "current": "6d36bb617f7cc4f9859d0d77067df33f3a83399119ed458c7e1a9acfdfb80273"
+    }
+  },
+  "movedFiles": {
+    "src/lib/settings/UnmatchedJellyfinItems.svelte": {
+      "path": "src/lib/settings/UnmatchedCatalogueItems.svelte",
+      "previous": "aa97e140860b36a674dc0bbe741a8f5677c009d3e3e77bb3c37fc7d42750ccc7",
+      "current": "f776bf0fb3512f73404051e01a59534a231ed9f0f43ed1ce07189cd570f1562c"
+    }
+  }
+}

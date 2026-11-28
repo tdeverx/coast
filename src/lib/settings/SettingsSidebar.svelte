@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { quadOut, sineInOut } from 'svelte/easing';
+  import { MediaQuery } from 'svelte/reactivity';
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
 
   let { open, onclose, onclosed, children }: {
     open: boolean; onclose: () => void; onclosed?: () => void; children: Snippet;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
+  const compact = new MediaQuery('(max-width: 767px)');
 
   $effect(() => {
     if (!open || !dialog || dialog.open) return;
@@ -45,11 +47,13 @@
 
 {#if open}
   <div class="sidebar-effect" aria-hidden="true" transition:fadeBackdrop>
-    <ProgressiveBlur edge="right" size="100%" radius={5} steps={4}
+    <ProgressiveBlur edge="right" size="var(--settings-blur-width)" radius={5} steps={compact.current ? 2 : 4} />
+    <ProgressiveBlur edge="right" size="100%" radius={0}
       tint="rgb(0 0 0 / var(--sidebar-blur-visibility, 1))" tintOpacity={0.5} tintSteps={4} />
   </div>
 {/if}
 <dialog class="sidebar-dialog" aria-label="Settings" bind:this={dialog}
+  data-sveltekit-preload-data="false" data-sveltekit-preload-code="false"
   oncancel={event => { event.preventDefault(); onclose(); }}>
   {#if open}
     <button type="button" class="dismiss-area" aria-label="Dismiss Settings" tabindex="-1" onclick={onclose}></button>
@@ -65,7 +69,9 @@
 </dialog>
 
 <style>
+  .sidebar-effect, .sidebar-dialog { --settings-sidebar-width: calc(var(--auth-width) + 2 * var(--gutter)); }
   .sidebar-effect {
+    --settings-blur-width: min(100%, calc(var(--settings-sidebar-width) + 112px));
     position: fixed;
     inset: 0;
     z-index: 79;
@@ -90,7 +96,7 @@
   .sidebar-dialog::backdrop { background: transparent; }
   .sidebar-dialog[open] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(100%, calc(var(--auth-width) + 2 * var(--gutter)));
+    grid-template-columns: minmax(0, 1fr) min(100%, var(--settings-sidebar-width));
   }
   .dismiss-area {
     border: 0;
@@ -109,6 +115,7 @@
     padding-block-end: max(var(--auth-gap), env(safe-area-inset-bottom));
   }
   @media (max-width: 767px) {
+    .sidebar-effect { --settings-blur-width: 100%; }
     .sidebar-content { padding-block-end: calc(54px + var(--auth-gap) + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

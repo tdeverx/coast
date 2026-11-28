@@ -16,3 +16,10 @@ export function settingsTarget(href: string, base: Pick<URL, 'href' | 'origin'>)
     section,
   };
 }
+
+export function settingsTargetAllowed(target: NonNullable<ReturnType<typeof settingsTarget>>, viewer: {
+  role: string; access?: { libraryOnly?: boolean };
+}) {
+  if (target.admin && viewer.role !== 'admin') return false;
+  return !viewer.access?.libraryOnly || !target.section || ['account', 'appearance', 'features'].includes(target.section);
+}

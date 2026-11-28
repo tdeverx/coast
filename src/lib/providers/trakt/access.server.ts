@@ -56,6 +56,11 @@ export async function enqueueExistingTraktShowTracking(
   const before = traktPreferences(previous ?? {}).export;
   const selected = traktPreferences(connection.settings).export;
   const { userId, id: connectionId, accountGeneration } = connection;
+  if (selected.history && !before.history && await canSeedHistory(tx,connectionId)) {
+    await tx.insert(outboxActions).values({ userId, connectionId, accountGeneration, kind:'trakt.export',
+      payload:{category:'history', backfill:true, before:new Date().toISOString(), _jobPurpose:'scheduled'},
+      compactionKey:'trakt-history-backfill' });
+  }
   const seedStatus = selected.trackingStatus && !before.trackingStatus;
   const seedRewatch = selected.rewatch && !before.rewatch;
   if (!seedStatus && !seedRewatch) return;
@@ -77,4 +82,11 @@ export async function enqueueExistingTraktShowTracking(
         and not exists (select 1 from sync_values review where review.connection_id=${connectionId}
           and review.media_id=edit.media_id and review.category=edit.category and review.conflict)
     `);
+}
+
+async function canSeedHistory(tx: Tx, connectionId: string) {
+  const [pending] = await tx.select({ id: outboxActions.id }).from(outboxActions).where(and(
+    eq(outboxActions.connectionId, connectionId),eq(outboxActions.compactionKey,'trakt-history-backfill'),
+    inArray(outboxActions.state,['pending','running','failed']))).limit(1);
+  return !pending;
 }

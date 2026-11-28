@@ -2,7 +2,8 @@
   import Button from '#lib/ui/components/Button.svelte';
   import type { PageData } from '../../routes/settings/[[section]]/$types';
 
-  let { data }: { data: NonNullable<PageData['unmatchedJellyfin']> } = $props();
+  let { data }: { data: NonNullable<PageData['unmatchedCatalogue']> } = $props();
+  const provider = $derived(data.provider === 'trakt' ? 'Trakt' : 'Jellyfin');
   const labels: Record<string, string> = {
     'missing-id': 'Jellyfin has no TMDB, IMDb or TVDB ID',
     'invalid-tmdb-id': 'Jellyfin reported an invalid TMDB ID',
@@ -17,28 +18,30 @@
     'missing-number': 'Jellyfin did not report a season or episode number',
     'tmdb-unconfigured': 'Connect TMDB to verify this Jellyfin item',
     'unverified': 'This entry was imported before TMDB matching',
+    'no-verified-match': 'Coast could not verify a catalogue match',
+    'missing-tmdb-item': 'TMDB could not find the referenced item',
   };
-  const path = (page: number) => `/settings/integrations?view=unmatched&page=${page}`;
+  const path = (page: number) => `/settings/integrations?view=${data.provider === 'trakt' ? 'unmatched-trakt' : 'unmatched'}&page=${page}`;
   const number = (value: number) => String(value).padStart(2, '0');
 </script>
 
 <section aria-labelledby="unmatched-heading">
   <div class="toolbar">
-    <h2 id="unmatched-heading">Unmatched Jellyfin items</h2>
+    <h2 id="unmatched-heading">Unmatched {provider} items</h2>
     <Button href="/settings/integrations" emphasis="subtle">Integrations</Button>
   </div>
-  <p>Correct the item in Jellyfin or its metadata source, then sync Jellyfin again to retry the match.</p>
+  <p>Correct the item in {provider} or its metadata source, then run the {provider} import again to retry the match.</p>
   {#if data.items.length}
     <ul>
-      {#each data.items as { item, server } (`${item.instanceId}:${item.externalId}`)}
+      {#each data.items as { item, server } (`${item.instanceId}:${item.kind}:${item.externalId}`)}
         <li>
           <strong>{item.title}</strong>
           <span>{[server, item.showTitle, item.seasonNumber === null ? item.kind :
             `S${number(item.seasonNumber)}${item.episodeNumber === null ? '' : `E${number(item.episodeNumber)}`}`].filter(Boolean).join(' · ')}</span>
           <span>{labels[item.reason] ?? item.reason}</span>
-          {#if item.tmdbTitle}<span>TMDB title · {item.tmdbTitle}</span>{/if}
+          {#if 'tmdbTitle' in item && item.tmdbTitle}<span>TMDB title · {item.tmdbTitle}</span>{/if}
           <span class="ids">
-            Jellyfin <code>{item.externalId}</code>
+            {provider} <code>{item.externalId}</code>
             {#each Object.entries(item.providerIds) as [provider, id] (provider)}
               · {provider.toUpperCase()} <code>{id}</code>
             {/each}
@@ -47,7 +50,7 @@
       {/each}
     </ul>
   {:else}
-    <p>{data.page > 1 ? 'There are no items on this page.' : 'No unmatched Jellyfin items.'}</p>
+    <p>{data.page > 1 ? 'There are no items on this page.' : `No unmatched ${provider} items.`}</p>
   {/if}
   {#if data.page > 1 || data.more}
     <nav class="toolbar" aria-label="Unmatched items pages">

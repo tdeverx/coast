@@ -149,6 +149,8 @@ export async function enqueueTraktChangeInTransaction(
   userId: string,
   change: ExportChange
 ) {
+  // Trakt derives watched state from history. Removals go through exact play IDs.
+  if (change.category === 'history' && change.remove) return;
   const [work] = await tx.select({ category: works.category, kind: works.kind }).from(works).where(eq(works.id, change.mediaId));
   if (!work || !supportsProviderField('trakt', work.category as MediaCategory, change.category, 'write')) return;
   if (isTraktShowTrackingFeature(change.category) && work.kind !== 'show' && work.kind !== 'season') return;
@@ -200,7 +202,8 @@ async function enqueueJellyfinChange(
   action: string,
   value?: boolean | number,
   excludeConnectionId?: string,
-  durationSeconds?: number
+  durationSeconds?: number,
+  watchEventId?: string
 ) {
   const field =
     action === 'watch' || action === 'unwatch'
@@ -255,6 +258,7 @@ async function enqueueJellyfinChange(
         ...(durationSeconds !== undefined ? { durationSeconds } : {}),
         value: action === 'unwatch' ? false : (value ?? true),
         playCount: desired.playCount,
+        ...(watchEventId ? { watchEventId } : {}),
       },
       compactionKey: `jellyfin:${action === 'progress' ? 'progress' : action === 'favourite' ? 'favourite' : 'watched'}:${mediaId}`,
     });
@@ -266,7 +270,8 @@ export async function enqueueSyncValueInTransaction(
   mediaId: string,
   category: import('./values.server').ValueCategory,
   value: Record<string, unknown>,
-  excludeConnectionId?: string
+  excludeConnectionId?: string,
+  watchEventId?: string
 ) {
   if (category === 'history' || category === 'favourite')
     await enqueueJellyfinChange(
@@ -275,7 +280,9 @@ export async function enqueueSyncValueInTransaction(
       mediaId,
       category === 'history' ? (value.value ? 'watch' : 'unwatch') : 'favourite',
       Boolean(value.value),
-      excludeConnectionId
+      excludeConnectionId,
+      undefined,
+      category === 'history' && value.value === true ? watchEventId : undefined
     );
   if (category === 'favourite') return;
   if (category === 'progress') {
@@ -316,6 +323,7 @@ export async function enqueueSyncValueInTransaction(
     category,
     value: typeof value.value === 'number' ? value.value : undefined,
     occurredAt: category === 'rewatch' && typeof value.value === 'string' ? value.value : undefined,
+    eventId: category === 'history' && value.value === true ? watchEventId : undefined,
     remove: value.value === false || value.value === null,
     excludeConnectionId,
   });
@@ -354,8 +362,16 @@ export async function trackWithExports(userId: string, input: TrackingInput, tra
         input.mediaId,
         input.action,
         input.action === 'favourite' ? result.state.favourite : input.action === 'progress' ? result.state.positionSeconds : undefined,
-        undefined, input.action === 'progress' ? result.state.durationSeconds ?? 0 : undefined
+        undefined, input.action === 'progress' ? result.state.durationSeconds ?? 0 : undefined,
+        input.action === 'watch' ? result.eventId ?? undefined : undefined
       );
+    if (result.changed && !result.reviewRequired && !result.duplicate && input.action === 'unwatch') {
+      const { clearPlaysOnUnwatch } = await import('./history-removal.server');
+      if (await clearPlaysOnUnwatch(tx, userId, input.mediaId)) {
+        const [state] = await tx.select().from(trackingState).where(and(eq(trackingState.userId,userId),eq(trackingState.mediaId,input.mediaId)));
+        if (state) result.state = state;
+      }
+    }
     if(result.changed && !result.reviewRequired){
       await enqueueCollectionProjectionInTransaction(tx,userId);
     }
@@ -376,7 +392,12 @@ export async function bulkTrackWithExports(
     for (const event of result.events) {
       await (await import('#lib/server/public-api/webhooks.server.js')).emitWebhook(tx,userId,'tracking.changed',{workId:event.mediaId,action:event.action});
       const state=progressById.get(event.mediaId);
-      await enqueueJellyfinChange(tx, userId, event.mediaId, event.action,event.action==='progress'?state?.positionSeconds??0:undefined,undefined,state?.durationSeconds??0);
+      await enqueueJellyfinChange(tx, userId, event.mediaId, event.action,event.action==='progress'?state?.positionSeconds??0:undefined,undefined,state?.durationSeconds??0,
+        event.action === 'watch' ? event.eventId ?? undefined : undefined);
+      if (event.action === 'unwatch') {
+        const { clearPlaysOnUnwatch } = await import('./history-removal.server');
+        await clearPlaysOnUnwatch(tx, userId, event.mediaId);
+      }
       if (event.action === 'progress') continue;
       await enqueueTraktChangeInTransaction(tx, userId, {
         mediaId: event.mediaId,

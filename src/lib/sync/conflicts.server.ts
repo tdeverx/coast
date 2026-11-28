@@ -201,9 +201,10 @@ export async function resolveConflict(
       return { decision, alreadyReviewed: !listConflict.entry.conflict };
     }
     const [providerConflict] = await tx
-      .select({ entry: syncValues })
+      .select({ entry: syncValues, provider: providerInstances.provider, settings: providerConnections.settings })
       .from(syncValues)
       .innerJoin(providerConnections, eq(providerConnections.id, syncValues.connectionId))
+      .innerJoin(providerInstances, eq(providerInstances.id, providerConnections.instanceId))
       .where(and(eq(syncValues.id, eventId), eq(providerConnections.userId, userId)));
     if (providerConflict) {
       const entry = providerConflict.entry;
@@ -266,6 +267,11 @@ export async function resolveConflict(
             sql`${syncValues.connectionId} in (${connections})`
           )
         );
+      if (decision === 'accepted' && category === 'history' && entry.agreed?.value === true && winning.value === false &&
+        providerConflict.provider === 'jellyfin' && providerConflict.settings.importPlayback !== false) {
+        const { clearPlaysOnUnwatch } = await import('./history-removal.server');
+        await clearPlaysOnUnwatch(tx,userId,entry.mediaId,entry.connectionId);
+      }
       await enqueueSyncValueInTransaction(tx, userId, entry.mediaId, category, winning);
       return { decision, alreadyReviewed: false };
     }

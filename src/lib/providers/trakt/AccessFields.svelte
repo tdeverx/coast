@@ -9,7 +9,8 @@
     sync: TraktSync; disabled?: boolean; form?: boolean; group?: Snippet<[Snippet]>;
   } = $props();
   const rows = [
-    { label: 'Watch history', icon: 'history', import: 'history', export: 'history' },
+    { label: 'Watch history', icon: 'history', import: 'history', export: 'history',
+      detail: 'Enabling export queues a backfill of existing dated plays as well as future watches.' },
     { label: 'Viewing progress', icon: 'play', import: 'progress', export: 'progress' },
     { label: 'Paused and dropped shows', icon: 'pause', import: 'trackingStatus', export: 'trackingStatus',
       detail: 'Trakt records paused and dropped shows as dropped.' },

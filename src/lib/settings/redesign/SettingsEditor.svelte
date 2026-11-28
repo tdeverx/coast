@@ -16,7 +16,7 @@
   import SettingsOverview from '#lib/settings/SettingsOverview.svelte';
   import MemberFeaturePermissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
-  import UnmatchedJellyfinItems from '#lib/settings/UnmatchedJellyfinItems.svelte';
+  import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
   import { detailPanelHref } from '#lib/media/detail-target.js';
   import type { PageData } from '../../../routes/settings/[[section]]/$types';
   import Toggle from '#lib/ui/components/Toggle.svelte';
@@ -58,7 +58,9 @@
   import QueueList from '#lib/ui/components/QueueList.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   let { data, target, open = true, onclose, onclosed }: {
-    data: PageData; target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void;
+    data: Pick<PageData, 'user' | 'capabilities' | 'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics'>
+      & Awaited<ReturnType<typeof import('../data.server.js').loadSettingsData>>;
+    target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void;
   } = $props();
   let mounted = true;
   onDestroy(() => { mounted = false; });
@@ -977,6 +979,8 @@
               Your choice applies when syncing; conflicts the preferred account cannot resolve stay
               in Sync conflicts. Sync permissions and enabled categories still apply.
             </p>
+            <SettingsSwitch label="Clear watch history when a title is marked unwatched" bind:checked={prefs.clearPlaysOnUnwatch} disabled={busy}
+              description="Clear all plays for that title in Coast and send removals to linked accounts that allow them." />
             {@render saveControls()}
           </form>
         </div>
@@ -1125,11 +1129,14 @@
           </form>
         </div>
       {:else if data.section === 'integrations'}
-        {#if data.unmatchedJellyfin}
-          <UnmatchedJellyfinItems data={data.unmatchedJellyfin} />
+        {#if data.unmatchedCatalogue}
+          <UnmatchedCatalogueItems data={data.unmatchedCatalogue} />
         {:else}
           <div class="stack">
-            <div><Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button></div>
+            <div class="row">
+              <Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button>
+              <Button href="/settings/integrations?view=unmatched-trakt" emphasis="subtle">Unmatched Trakt items</Button>
+            </div>
             <IntegrationSettings inline editId={settingsUrl.searchParams.get('integration') ?? undefined}
               providers={data.providers} experimentalGaming experimentalComics />
           </div>

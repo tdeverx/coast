@@ -6,6 +6,7 @@ import {
   createUser,
   updateUserSettings,
   resetUserSettings,
+  updateMemberFeatures,
   type SessionUser,
 } from '../src/lib/server/auth';
 import { defaultConfig, getConfig } from '../src/lib/server/config';
@@ -16,7 +17,9 @@ import { eq, sql } from 'drizzle-orm';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { effectiveReleaseDate, snapshotRank } from '../src/lib/catalogue/metadata/release-date.server';
 import { mediaViewsForIds, screenWorkSummaries } from '../src/lib/server/queries/media';
-import { metadataSnapshots, works } from '../src/lib/server/db/schema';
+import { metadataSnapshots, providerInstances, traktCatalogueIssues, works } from '../src/lib/server/db/schema';
+import { load as loadSettings } from '../src/routes/settings/[[section]]/+page.server';
+import { GET as loadSidebar } from '../src/routes/api/v1/settings/sidebar/+server';
 
 const target = process.env.TEST_DATABASE_URL;
 const enabled = !!target && new URL(target).pathname.startsWith('/coast_settings_test');
@@ -40,6 +43,45 @@ describe.skipIf(!enabled)('settings persistence', () => {
     });
   });
   afterAll(closeDb);
+
+  test('sidebar data honours its feature grant, administrator roles and Library-only navigation', async () => {
+    const sidebarMember = await createUser(admin,{username:'sidebar-member',password:'Sidebar-test-passphrase!'});
+    const request = (user: SessionUser | null, target: string) => loadSidebar({locals:{user},url:new URL(
+      `https://coast.fixture/api/v1/settings/sidebar?${new URLSearchParams({target})}`),
+    } as Parameters<typeof loadSidebar>[0]);
+    try {
+      expect((await request(null,'/settings/appearance')).status).toBe(401);
+      expect((await request(sidebarMember,'/settings/appearance')).status).toBe(403);
+      await updateMemberFeatures(admin,sidebarMember.id,{ permissions:{settingsSidebar:true}, preferences:{settingsSidebar:true} });
+      expect((await request(sidebarMember,'/settings/integrations')).status).toBe(403);
+      expect((await request(sidebarMember,'https://example.invalid/settings/appearance')).status).toBe(404);
+      const managed = {...sidebarMember,access:{...sidebarMember.access,libraryOnly:true}};
+      expect((await request(managed,'/settings/connections')).status).toBe(403);
+      const response = await request(managed,'/settings/appearance');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(await response.json()).toMatchObject({section:'appearance',config:null});
+      await updateMemberFeatures(admin,sidebarMember.id,{ permissions:{settingsSidebar:false} });
+      expect((await request(sidebarMember,'/settings/appearance')).status).toBe(403);
+    } finally {
+      await getSql()`delete from users where id=${sidebarMember.id}`;
+    }
+  });
+
+  test('only administrators can load Trakt catalogue flags', async () => {
+    const db = getDb();
+    const [source] = await db.insert(providerInstances).values({ provider: 'trakt', name: 'Review fixture',
+      baseUrl: 'https://trakt-review.fixture.invalid' }).returning();
+    await db.insert(traktCatalogueIssues).values({ instanceId: source.id, externalId: '42', title: 'Unmapped season',
+      kind: 'season', seasonNumber: 1, reason: 'missing-tmdb-item' });
+    const loadReview = (user: SessionUser) => loadSettings({ locals: { user }, params: { section: 'integrations' },
+      depends() {}, url: new URL('https://coast.fixture/settings/integrations?view=unmatched-trakt') } as Parameters<typeof loadSettings>[0]);
+    await expect(loadReview(member)).rejects.toMatchObject({ status: 403 });
+    expect(await loadReview(admin)).toMatchObject({ unmatchedCatalogue: { provider: 'trakt', items: [
+      { server: source.name, item: { title: 'Unmapped season', reason: 'missing-tmdb-item' } },
+    ] } });
+    await db.delete(providerInstances).where(eq(providerInstances.id, source.id));
+  });
 
   test('saving a section preserves unrelated preferences, inherited defaults and profile data', async () => {
     await updateUserSettings(member, {

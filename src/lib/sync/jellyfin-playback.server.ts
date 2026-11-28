@@ -4,6 +4,8 @@ import { providerConnections, providerInstances, syncValues, trackingState, user
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import { reconcileProviderValue, sameValue } from './values.server';
 import { assertJobLease } from '#lib/server/queue/execution.js';
+import { trackInTransaction } from '#lib/core/tracking/service.server.js';
+import { linkWatch, nearbyUnlinkedWatch, watchLink, type WatchTransaction } from './watch-links.server';
 
 export type JellyfinPlaybackObservation = {
   id: string; kind: AvailableItem['kind']; played: boolean; favourite: boolean | null;
@@ -135,19 +137,53 @@ export async function importJellyfinPlayback(
       { value: remote.favourite },
       { source: 'jellyfin',accountGeneration }
     );
-  if (!['movie', 'episode'].includes(item.kind)) return;
+  if (item.kind !== 'movie' && item.kind !== 'episode') return;
+  const kind = item.kind;
   const duration =
     item.sources.find((source) => source.durationSeconds)?.durationSeconds ??
     (item.metadata.runtimeMinutes ? item.metadata.runtimeMinutes * 60 : 0);
   const position = duration ? Math.min(remote.positionSeconds, duration) : remote.positionSeconds;
   if (!Number.isFinite(position) || position > 2592000 || duration > 2592000) return;
+  let removedObservation = false;
   const history = await reconcileProviderValue(
     userId,
     connectionId,
     mediaId,
     'history',
     { value: remote.played },
-    options
+    {
+      ...options,
+      confirmedUnwatch: !remote.played && remote.playCount === 0 && !remote.lastPlayedAt,
+      ...(remote.played ? { apply: async (tx: WatchTransaction) => {
+        const [connection] = await tx.select({ id: providerConnections.syncAccountId, generation: providerConnections.accountGeneration })
+          .from(providerConnections).where(and(eq(providerConnections.id, connectionId), eq(providerConnections.userId, userId)));
+        const at = options.occurredAt;
+        const reference = at ? `observed:${at}` : undefined;
+        const evidence = { jellyfin:{ playCount:remote.playCount,positionSeconds:position } };
+        if (reference && at && connection?.id) {
+          const [linked] = await watchLink(tx, connection.id, mediaId, reference);
+          if (linked) {
+            removedObservation = linked.watchId === null;
+            return { duplicate: true };
+          }
+          const nearby = await nearbyUnlinkedWatch(tx,userId,connection.id,mediaId,at,{provider:'jellyfin',kind,runtimeSeconds:duration});
+          if (nearby) {
+            await linkWatch(tx,userId,connectionId,connection.generation,mediaId,reference,nearby,evidence);
+            return { duplicate: true };
+          }
+        }
+        const [state] = await tx.select({ watched: trackingState.watched, playCount: trackingState.playCount, lastWatchedAt: trackingState.lastWatchedAt })
+          .from(trackingState).where(and(eq(trackingState.userId,userId),eq(trackingState.mediaId,mediaId)));
+        if (state?.watched && !(at && remote.playCount > state.playCount && Date.parse(at) > (state.lastWatchedAt?.getTime() ?? 0)))
+          return { duplicate: true };
+        const result = await trackInTransaction(tx, userId, { mediaId, action: 'watch', source: 'jellyfin',
+          ...(connection?.id && reference ? { sourceEventId: `${connection.id}:${mediaId}:${reference}` } : {}),
+          occurredAt: at, acknowledged: true, rewatch: state?.watched === true });
+        if (reference && connection?.id && result.eventId && !result.reviewRequired)
+          await linkWatch(tx,userId,connectionId,connection.generation,mediaId,reference,result.eventId,evidence);
+        return result;
+      } } : {}),
+    }
   );
   if (history === 'conflict') return;
   await reconcileProviderValue(
@@ -158,7 +194,7 @@ export async function importJellyfinPlayback(
     { positionSeconds: Math.round(position * 1000) / 1000, durationSeconds: Math.round(duration) },
     options
   );
-  if (remote.played && history !== 'local')
+  if (remote.played && !removedObservation && history !== 'local')
     await getDb()
       .update(trackingState)
       .set({
