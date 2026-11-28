@@ -2,6 +2,8 @@
   import Button from '#lib/ui/components/Button.svelte';
   import Sidebar from '#lib/settings/SettingsSidebar.svelte';
   import Overview from '#lib/settings/SettingsOverview.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
+  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import Invites from '#lib/auth/ui/AdminInviteSettings.svelte';
   import InlineInvites from '#lib/settings/redesign/AdminInviteSettings.svelte';
   import Member from '#lib/auth/ui/AccountAccessControls.svelte';
@@ -16,14 +18,26 @@
   import {id, provider} from './demo/fixtures';
   let {name,scenario}: {name:string;scenario:string} = $props();
   let open = $state(false);
+  let useGlass = $state(true);
+  let fullWidth = $state(true);
   const sources = [{id,name:'Home'}];
   const config = {experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,experimentalParties:true,experimentalPlanning:true,allowPlaybackSharing:false,enableRequests:true};
 </script>
 <div class="settings-example">
   {#if name === 'settings.sidebar'}
     <Button onclick={()=>open=true}>Open settings</Button>
-    <Sidebar {open} onclose={()=>open=false}><Overview requestedArea={scenario} requestedGroup={null} identity={{name:'Alex'}}
-      appearanceNote="Dark" privacyNote="Friends" admin libraryOnly={false} busy={false} dirty={false} onclose={()=>open=false}>{#snippet children()}{/snippet}</Overview></Sidebar>
+    <Sidebar {open} onclose={()=>open=false}>
+      <Overview section={scenario === 'appearance' ? 'appearance' : undefined}
+        requestedArea={scenario} requestedGroup={null} identity={{name:'Alex'}}
+        appearanceNote="Liquid glass" privacyNote="Friends" admin libraryOnly={false} busy={false} dirty={false} onclose={()=>open=false}>
+        {#if scenario === 'appearance'}
+          <SettingsGroup label="Display">
+            <SettingsSwitch label="Liquid glass" description="Use glass effects where supported." bind:checked={useGlass} />
+            <SettingsSwitch label="Full-width content" bind:checked={fullWidth} />
+          </SettingsGroup>
+        {/if}
+      </Overview>
+    </Sidebar>
   {:else if name === 'admin.invites'}
     {#if scenario.startsWith('sidebar')}<InlineInvites inline view={scenario.endsWith('defaults')?'defaults':'invites'} connections={sources}/>
     {:else}<Invites view={scenario==='defaults'?'defaults':'invites'} connections={sources}/>{/if}

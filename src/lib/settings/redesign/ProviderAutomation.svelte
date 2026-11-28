@@ -1,11 +1,11 @@
 <script lang="ts">
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { tick } from 'svelte';
   import type { ProviderSchedule } from '#lib/providers/schedule.js';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
-  import Heading from '#lib/ui/components/Heading.svelte';
 
   const { change, feedback } = useClient();
 
@@ -56,12 +56,7 @@
 </script>
 
 {#if ['jellyfin', 'trakt', 'seerr', 'tmdb', 'steam'].includes(instance.provider)}
-  <div class="automation stack">
-    <Heading title="Automatic work"
-      >{#snippet actions()}<a class="small text-accent" href="/settings/jobs"
-          >View tasks & schedules</a
-        >{/snippet}</Heading
-    >
+  <SettingsGroup label="Automatic work">
     <SettingsSwitch label="Run background jobs automatically" checked={schedule.enabled}
       disabled={busy || !instance.enabled} onchange={checked => void toggle('enabled', checked)} />
     {#each choices as choice (choice.key)}
@@ -76,16 +71,6 @@
           : 'Selected tasks run on their schedules.'} Already queued jobs remain available in Jobs.
     </p>
 
-  </div>
+  </SettingsGroup>
+  <a class="small text-accent" href="/settings/jobs">View tasks & schedules</a>
 {/if}
-
-<style>
-  .automation {
-    border-top: 1px solid var(--line);
-    padding-top: var(--auth-gap);
-    gap: var(--auth-action-gap);
-  }
-  .automation :global(.row-header) {
-    margin-bottom: 0;
-  }
-</style>

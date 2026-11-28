@@ -448,7 +448,6 @@
       "src/lib/settings/redesign/AccountAccessControls.svelte",
       "src/lib/settings/redesign/AdminInviteSettings.svelte",
       "src/lib/settings/redesign/IntegrationSettings.svelte",
-      "src/lib/settings/redesign/ProviderAutomation.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/components/FriendsPanel.svelte",
       "src/lib/ui/components/IntegrationSettings.svelte",
@@ -576,8 +575,7 @@
       "RowFilter"
     ],
     "usedBy": [
-      "src/lib/settings/ClassicSettings.svelte",
-      "src/lib/settings/redesign/SettingsEditor.svelte"
+      "src/lib/settings/ClassicSettings.svelte"
     ],
     "dynamicComposition": false
   },
@@ -977,8 +975,7 @@
     "elements": [],
     "usedBy": [
       "src/lib/backups/BackupSettings.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
-      "src/lib/settings/redesign/SettingsEditor.svelte"
+      "src/lib/settings/ClassicSettings.svelte"
     ],
     "dynamicComposition": true
   },
@@ -1096,7 +1093,6 @@
       "src/lib/planning/PlanAction.svelte",
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/settings/SettingsSwitch.svelte",
-      "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewToggle.svelte"
     ],
     "dynamicComposition": true

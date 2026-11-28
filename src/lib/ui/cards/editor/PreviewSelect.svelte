@@ -1,5 +1,5 @@
 <script lang="ts" generics="Value extends string">
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
@@ -16,7 +16,7 @@
     textSize?: 'small' | 'medium' | 'large';
   };
   let { label, options, value = $bindable(), defaultValue, onchange, valueEditor, presentation = 'pinned',
-    disabled = false, topLayer = false, icon, hint }: {
+    disabled = false, topLayer = false, grouped = false, icon, hint }: {
     label: string;
     options: readonly Option[];
     value: Value;
@@ -26,6 +26,7 @@
     presentation?: 'centered' | 'pinned';
     disabled?: boolean;
     topLayer?: boolean;
+    grouped?: boolean;
     icon?: IconName;
     hint?: string;
   } = $props();
@@ -33,8 +34,6 @@
   let open = $state(false);
   let revealed = $state(false);
   let root: HTMLDivElement;
-  let inSettingsGroup = $state(false);
-  onMount(() => { inSettingsGroup = !!root.closest('.settings-frame :is(.credential-fields, .settings-glass)'); });
   let anchor: HTMLDivElement;
   let panel: HTMLDivElement;
   let trigger: HTMLButtonElement;
@@ -247,13 +246,13 @@
   {/each}
 {/snippet}
 
-<div class="select-field" class:editable={!!valueEditor} bind:this={root}
+<div class="select-field" class:editable={!!valueEditor} class:grouped bind:this={root}
   onfocusout={event => { if (event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) open = false; }}>
   <div class="select-anchor" class:expanded={open} bind:this={anchor}>
     <div class="select-panel" class:revealed={open && revealed} bind:this={panel} popover={topLayer && open ? 'manual' : undefined}
       style:--above={open ? `${aboveSize}px` : '0px'} style:--below={open ? `${visibleBelow}px` : '0px'}
       style:--anchor-top={`${space.top}px`} style:--anchor-left={`${space.left}px`} style:--anchor-width={`${space.width}px`}>
-      <AuthSurface resizable material={open || !inSettingsGroup}>
+      <AuthSurface resizable material={open || !grouped}>
         <div id={pinned ? undefined : `${id}-choices`} class="menu-content options" class:pinned
           role="group" aria-label={`${label} options`} bind:this={menu}>
           {#if open && !pinned}{@render optionRows(aboveChoices)}{/if}
@@ -314,6 +313,7 @@
     transition:z-index 0s var(--fast);
   }
   .select-anchor.expanded { z-index:100; transition:none; }
+  .grouped .select-anchor { block-size:var(--field-content-height); }
   .select-panel {
     position:absolute;
     inset-inline:0;
@@ -325,6 +325,12 @@
     position:fixed;
     inset:calc(var(--anchor-top) - var(--above)) auto auto var(--anchor-left);
     inline-size:var(--anchor-width);
+  }
+  .grouped .select-panel { inline-size:calc(100% + 2 * var(--editor-menu-frame)); }
+  .grouped .select-anchor:not(.expanded) .select-panel { inset:calc(-1 * var(--editor-menu-frame)) auto auto calc(-1 * var(--editor-menu-frame)); }
+  .grouped .expanded .select-panel {
+    inset:calc(var(--anchor-top) - var(--above) - var(--editor-menu-frame)) auto auto calc(var(--anchor-left) - var(--editor-menu-frame));
+    inline-size:calc(var(--anchor-width) + 2 * var(--editor-menu-frame));
   }
   .select-panel[popover] { margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; }
   .select-panel.revealed { animation:reveal-select var(--fast) var(--ease); }

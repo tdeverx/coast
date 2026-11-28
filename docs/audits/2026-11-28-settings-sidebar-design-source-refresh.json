@@ -1,0 +1,83 @@
+{
+  "epoch": "2026-11-28-settings-sidebar-design",
+  "baseline": "2e30e103e30977b522bccac64aaac2393a216506",
+  "blanketAcceptance": false,
+  "scope": [
+    "Reuse clear menu surfaces and control spacing for the sidebar overview and grouped settings.",
+    "Keep the sidebar form action within its stable navigation and keep scrolling in the drawer.",
+    "Load administrative settings code on demand while preserving the gated JSON data endpoint."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "Compare local production builds at 1440 \u00d7 900 and 390 \u00d7 844.",
+      "Exercise Appearance, Region, save and reload, keyboard toggles, administration, and classic route isolation."
+    ]
+  },
+  "files": {
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "58c35f376a2401e07b838c511f13ca41f6dad125fd07898a27b82dfa82e25110",
+      "current": "17e7a0f806b9eef2a1b3d42c3c8e3463fded2511482168dadc00fe943d43357f"
+    },
+    "src/lib/settings/SettingsSidebar.svelte": {
+      "previous": "cae61100d0da0b4abef281633b28bff5c92fd4b4f2e9690b9240cf63da236b61",
+      "current": "ad46577537c9d98cacfb893be96c26642319a77a72331c3f84a324d377f19cdd"
+    },
+    "src/lib/settings/SettingsSwitch.svelte": {
+      "previous": "87be660236a90f4dd19123b9dfe19c7167d2a517c750207f77a952a6534bf92a",
+      "current": "1cd8a54d51a6086381bdcb4e814515dd8ffad26f8cc292a783409a6acc9f651c"
+    },
+    "src/lib/settings/redesign/ConnectionCard.svelte": {
+      "previous": "9a2241188df8fae4830bf22a6e959224d60d448631e5c84d2b3ebd7dd64e896c",
+      "current": "4c1b15c4d1ec45fbb19b8def197b2233befabf341526d1aa63058b1d8abfd8b5"
+    },
+    "src/lib/settings/redesign/IntegrationSettings.svelte": {
+      "previous": "35d3c03bd6118b2f1b8839e5a78687147b542685c2db7f5b371f173a2801c01f",
+      "current": "f47cd3d697a41132489def81d583fa985e2703b109ae2a4f43505b357a84c709"
+    },
+    "src/lib/settings/redesign/ProviderAutomation.svelte": {
+      "previous": "2b2ae8c65f109375b612e9faffe4f008f54895a4bfa5adcd5fa9ede87e0585f6",
+      "current": "c966dcb100ba6af50b14295ad4a2413a02aad5d8eff695bf6089b9f1cf0bc91e"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "158cf2b9be1afa7ff8821114fac0c5af62e64b81796cac186cbec650f75ba965",
+      "current": "625fdbec87d446b649a543e2d49cbf47bc62dc953e43194318ddedc1475b574e"
+    },
+    "src/lib/settings/settings-surface.css": {
+      "previous": "546468ef43b95b3761199bd8ebe021e6e600207dae53f2abdd7d53ad02449c76",
+      "current": "fa29185bdfe504d17fa71dd6f4043f3a176a0f43cc17ebac7031bb0c7e792d80"
+    },
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": {
+      "previous": "04abd1f62180bb391306d67e951c54bd90c5d0ccdd6290993f975c29f3d7c940",
+      "current": "f93ca40faa230c4d523740eda396821cf9f1c33b1cf1586206ae725642d6fbfc"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "80c7b67616a60a151c881f2d865aab3abf03a0525c2381f69347a5e80859511d",
+      "current": "c27b815a1d33cae9df69a04ecb63d1b0e0390d4c58b8f4bc95383dfe2dc6226a"
+    },
+    "src/lib/ui/components/Toggle.svelte": {
+      "previous": "3db9a135f9da8533515278442a35e1cef0631f25fb2a90b85a97e8f4ee546aa3",
+      "current": "779e9a569a031574f36b7b364ff62abee65f9e231a1038531d07850ce769d3f2"
+    },
+    "src/routes/ui-preview/SettingsExamples.svelte": {
+      "previous": "1b38b410ae82a3f93d2325f29e104ef34fe303b3aa6f009fde9b2d1aafb88067",
+      "current": "9ca7b8b2b63af4599b57590000af93bf9c3c4d3b1a06c4b52af388a718dc2f7a"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "ee12f351a523a09c8f797e62b6b48f3bdb4dc75cf8fdbda9ea0ed7f2ced30a3d",
+      "current": "f00c39781b2eb09eb75d8271ae4c2370fe0b0ad968219f64694719e7943e3e7e"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "69d69da40f3a29cd3b637b9327ff1d8b46d5c4d83c1dce2e31bbd11baf095324",
+      "current": "471f3f2b36c8c3fc493f0fa39e249c8b1f21ab0a0564da5ceab5428bab06908e"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "9e4930a78e6a69ff933715cfc77035d5473ac1afa49a3d144b578342eda3a884",
+      "current": "e98e84a7f753151ebb032e3b47dd70ffdeb49f6716e8e0ec06c89a58c44a1d08"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "70fa661f2fafd9671c1c83b9c0e0a2570727487dab26ff7b27f5b939fc488804",
+      "current": "a8cefd336e762c572f2529d271cd82ee8c794b89af376fefdb3ba29c3dbcd01a"
+    }
+  }
+}

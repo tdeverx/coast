@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { label, name, checked = $bindable(false), disabled = false, class: className, children, onchange }: {
+  let { label, name, describedBy, checked = $bindable(false), disabled = false, class: className, children, onchange }: {
     label: string;
     name?: string;
+    describedBy?: string;
     checked?: boolean;
     disabled?: boolean;
     class?: string;
@@ -15,7 +16,7 @@
 <label class={['toggle', className]} class:disabled title={label}>
   {@render children?.()}
   <span class="switch">
-    <input type="checkbox" role="switch" aria-label={label} {name} {disabled} bind:checked
+    <input type="checkbox" role="switch" aria-label={label} aria-describedby={describedBy} {name} {disabled} bind:checked
       onchange={event => onchange?.(event.currentTarget.checked)} />
     <span class="track" aria-hidden="true"></span>
   </span>
