@@ -1,5 +1,7 @@
 <script lang="ts">
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
   import {onDestroy} from 'svelte';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
@@ -9,7 +11,6 @@
   import type {listInvitePresets} from '#lib/server/auth/invites.server.js';
   import Dialog from '#lib/ui/components/Dialog.svelte';
   import Button from '#lib/ui/components/Button.svelte';
-  import Heading from '#lib/ui/components/Heading.svelte';
   import {emptyInviteDefaults,type InviteDefaults} from '#lib/auth/invites.js';
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
 
@@ -113,48 +114,54 @@
         <p>{connection.name} · {connection.username??'Unlinked'} · {connection.status}</p>
       {/each}
       {#if target.defaults}
-        <details><summary>Jellyfin settings applied in Coast</summary>
+        <SettingsGroup label="Jellyfin settings applied in Coast" icon="jellyfin">
           <p>{target.defaults.jellyfin.EnableAllFolders?'All libraries':target.defaults.folders.length+' assigned libraries'}</p>
           <ul>{#each Object.entries(target.defaults.jellyfin) as [key,value] (key)}<li>{key} · {displayValue(value)}</li>{/each}</ul>
-        </details>
+        </SettingsGroup>
       {/if}
       {#if Object.keys(target.access).length}<p>Coast access · {Object.entries(target.access).map(([key,value])=>key+' '+(value?'on':'off')).join(', ')}</p>{/if}
-      <div class="row"><Button emphasis="subtle" disabled={busy} onclick={()=>action('revoke-sessions')}>Revoke Coast sessions and tokens</Button></div>
-      {#if target.role==='user'}
-        <form class="row" onsubmit={event=>{event.preventDefault();void action('membership',expiry?new Date(expiry).toISOString():null);}}>
-          <label class="field">Membership expiry<input type="datetime-local" bind:value={expiry} /></label>
-          <Button type="submit" disabled={busy}>Save expiry</Button>
-        </form>
-        {#if target.remote && target.provisioning==='complete'}
-          <div class="row">
-            <Button emphasis="subtle" disabled={busy} onclick={()=>action('jellyfin-disable')}>Suspend Jellyfin and revoke sessions</Button>
-            <Button emphasis="subtle" disabled={busy||target.expired} onclick={()=>action('jellyfin-restore')}>Restore Jellyfin</Button>
-          </div>
-        {:else if !target.remote && ['creating','uncertain'].includes(target.provisioning??'')}
-          <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(()=>api('admin/members/'+userId+'/review',{remoteId},'POST'),'Account confirmed. The member can finish setup.');}}>
-            <p>Check the creation on Jellyfin, then confirm its exact user ID.</p>
-            <label class="field">Reviewed Jellyfin user ID<input bind:value={remoteId} required maxlength="36" /></label>
-            <div class="row"><Button type="submit" disabled={busy}>Confirm and allow retry</Button>
-              <Button emphasis="subtle" disabled={busy} onclick={()=>mutate(()=>api('admin/members/'+userId+'/review',{verifiedAbsent:true},'POST'),
-                'Creation retry approved.')}>I verified no account was created</Button>
-            </div>
+      <SettingsGroup label="Membership & sessions" icon="clock">
+        <div class="row"><Button emphasis="subtle" disabled={busy} onclick={()=>action('revoke-sessions')}>Revoke Coast sessions and tokens</Button></div>
+        {#if target.role==='user'}
+          <form class="row" onsubmit={event=>{event.preventDefault();void action('membership',expiry?new Date(expiry).toISOString():null);}}>
+            <SettingsField label="Membership expiry" stacked><input type="datetime-local" bind:value={expiry} /></SettingsField>
+            <Button type="submit" disabled={busy}>Save expiry</Button>
           </form>
+          {#if target.remote && target.provisioning==='complete'}
+            <div class="row">
+              <Button emphasis="subtle" disabled={busy} onclick={()=>action('jellyfin-disable')}>Suspend Jellyfin and revoke sessions</Button>
+              <Button emphasis="subtle" disabled={busy||target.expired} onclick={()=>action('jellyfin-restore')}>Restore Jellyfin</Button>
+            </div>
+          {:else if !target.remote && ['creating','uncertain'].includes(target.provisioning??'')}
+            <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(()=>api('admin/members/'+userId+'/review',{remoteId},'POST'),'Account confirmed. The member can finish setup.');}}>
+              <p>Check the creation on Jellyfin, then confirm its exact user ID.</p>
+              <SettingsField label="Reviewed Jellyfin user ID" stacked>
+                <input bind:value={remoteId} required maxlength="36" />
+              </SettingsField>
+              <div class="row"><Button type="submit" disabled={busy}>Confirm and allow retry</Button>
+                <Button emphasis="subtle" disabled={busy} onclick={()=>mutate(()=>api('admin/members/'+userId+'/review',{verifiedAbsent:true},'POST'),
+                  'Creation retry approved.')}>I verified no account was created</Button>
+              </div>
+            </form>
+          {/if}
         {/if}
-        <Heading title="Member invites" />
-        <form class="row" onsubmit={event=>{event.preventDefault();void mutate(()=>api('admin/invites/grant/'+userId,{presetId:memberPreset||null,limit:quota},'POST'),'Invite grant updated.');}}>
-          <SettingsChoice label="Preset" icon="ticket" bind:value={memberPreset}
-            options={[{ id: '', label: 'Member invites disabled' }, ...presets.data.map(item => ({ id: item.id, label: item.name }))]} disabled={busy} />
-          <label class="field">Quota per 30 days<input type="number" min="1" max="50" bind:value={quota} required /></label>
-          <Button type="submit" disabled={busy}>Save grant</Button>
-        </form>
+      </SettingsGroup>
+      {#if target.role==='user'}
+        <SettingsGroup label="Member invites" icon="ticket">
+          <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(()=>api('admin/invites/grant/'+userId,{presetId:memberPreset||null,limit:quota},'POST'),'Invite grant updated.');}}>
+            <SettingsChoice label="Preset" icon="ticket" bind:value={memberPreset}
+              options={[{ id: '', label: 'Member invites disabled' }, ...presets.data.map(item => ({ id: item.id, label: item.name }))]} disabled={busy} />
+            <SettingsField label="Quota per 30 days"><input type="number" min="1" max="50" bind:value={quota} required /></SettingsField>
+            <Button type="submit" disabled={busy}>Save grant</Button>
+          </form>
+        </SettingsGroup>
       {/if}
-      {#if target.audit.length}<details><summary>Recent account activity</summary><ul>{#each target.audit as item (item.id)}
-        <li>{new Date(item.createdAt).toLocaleString()} · {item.event}</li>{/each}</ul></details>{/if}
+      {#if target.audit.length}<SettingsGroup label="Recent account activity" icon="history"><ul>{#each target.audit as item (item.id)}
+        <li>{new Date(item.createdAt).toLocaleString()} · {item.event}</li>{/each}</ul></SettingsGroup>{/if}
     </div>
   {:else if userId}<p role="status">{detail.error||'Loading account…'}</p>{/if}
   {#if !userId || target?.role==='user'}
-    <div class="stack">
-      <Heading title="Apply access" />
+    <SettingsGroup label="Apply access" icon="shield" reveal={!userId}>
       {#if !userId}<p>{selection.length} selected accounts</p>{/if}
       {#if userId}
         <div class="row">
@@ -190,7 +197,7 @@
           preview=null;
         },'Access changes saved.')}>Apply reviewed changes</Button></div>
       {/if}
-    </div>
+    </SettingsGroup>
   {/if}
 {/snippet}
 

@@ -7,7 +7,7 @@
   --editor-row-highlight: var(--control-hover-fill);
   --editor-row-text-gap: var(--row-text-gap);
   --toggle-off-fill: var(--inset-control-fill);
-  --toggle-on-tint: color-mix(in srgb, var(--white) 26%, var(--inset-control-fill));
+  --toggle-on-tint: color-mix(in srgb, var(--inset-control-fill), var(--white) 24%);
   --toggle-thumb-fill: var(--white);
 }
 
@@ -16,7 +16,20 @@
   --settings-panel-line: color-mix(in srgb, var(--white) 10%, transparent);
 }
 
-.settings-frame [data-settings-panel][hidden] { display: none; }
+.settings-control {
+  display: grid;
+  gap: var(--auth-action-gap);
+  min-inline-size: 0;
+}
+
+.settings-field-help {
+  margin: 0;
+  padding-inline: var(--auth-gap);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
 
 .settings-frame :is(.settings-main, .settings-dialog) .stack {
   gap: var(--auth-gap);
@@ -27,9 +40,6 @@
   min-inline-size: 0;
   padding: var(--settings-panel-inset);
   border-radius: var(--glass-surface-radius);
-}
-
-.settings-frame :is(.settings-main, .settings-dialog) .panel {
   background: color-mix(in srgb, var(--canvas) 52%, transparent);
   border-color: var(--settings-panel-line);
   box-shadow:
@@ -37,9 +47,10 @@
     inset 0 -6px 8px -7px color-mix(in srgb, var(--white) 15%, transparent);
 }
 
-.settings-frame .settings-group .menu-content > :is(p, label.field) {
-  padding: var(--menu-item-inset);
-  color: var(--muted);
+/* Let the sidebar carry scroll for its static glass cells, including long member and feature lists. */
+.settings-frame .credential-fields > .menu-content:not(.options) {
+  max-block-size: none;
+  overflow: visible;
 }
 
 .settings-frame .settings-group label.field > :is(input, select, textarea) {
@@ -86,10 +97,6 @@
 
 .settings-frame :is(.settings-main, .settings-dialog) .row > .settings-choice {
   flex: 1 1 208px;
-}
-
-.settings-frame dialog:has(.select-anchor.expanded) {
-  padding-block-end: calc(3 * var(--editor-row-height));
 }
 
 .settings-frame dialog:not(.glass) {
@@ -173,16 +180,6 @@
 .settings-frame :is(.settings-main, .settings-dialog) .row-header h2 {
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .settings-frame .select-panel[popover].revealed {
-    animation: settings-expand-dropdown var(--fast) var(--ease);
-  }
-}
-
-@keyframes settings-expand-dropdown {
-  from { block-size: calc(var(--field-content-height) + 2 * var(--editor-menu-frame)); }
 }
 
 .settings-frame .select-panel .current .field-label { overflow-wrap: anywhere; }

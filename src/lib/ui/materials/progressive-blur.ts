@@ -38,3 +38,11 @@ export function progressiveTintStops(steps: number) {
     return `rgb(0 0 0 / ${sample(tintOpacities, position)}) ${sample(tintPositions, position)}%`;
   }).join(', ');
 }
+
+export function progressiveTintBands(steps: number, opacity: number) {
+  const count = stepCount(steps, progressiveTintSteps);
+  const peak = Math.min(1, Math.max(0, opacity));
+  return progressiveBlurBands(count).map(({ start, end }, index) => ({
+    start, end, opacity: Math.max(0, peak - (count - index - 1) / count),
+  }));
+}

@@ -56,21 +56,18 @@
 </script>
 
 {#if ['jellyfin', 'trakt', 'seerr', 'tmdb', 'steam'].includes(instance.provider)}
-  <SettingsGroup label="Automatic work">
-    <SettingsSwitch label="Run background jobs automatically" checked={schedule.enabled}
-      disabled={busy || !instance.enabled} onchange={checked => void toggle('enabled', checked)} />
+  <SettingsGroup label="Automatic work" icon="clock">
+    <SettingsSwitch label="Run background jobs automatically" descriptionBelow checked={schedule.enabled}
+      disabled={busy || !instance.enabled} onchange={checked => void toggle('enabled', checked)}
+      description={!instance.enabled
+        ? 'Enable this integration to run background work.'
+        : !schedule.enabled
+          ? 'Task settings are saved while automatic work is paused. Find queued jobs in Jobs.'
+        : 'Selected tasks run on their schedules. Already queued jobs remain available in Jobs.'} />
     {#each choices as choice (choice.key)}
-      <SettingsSwitch label={choice.label} checked={!!schedule[choice.key]}
+      <SettingsSwitch label={choice.label} descriptionBelow checked={!!schedule[choice.key]}
         disabled={busy || !instance.enabled} onchange={checked => void toggle(choice.key, checked)} />
     {/each}
-    <p class="small">
-      {!instance.enabled
-        ? 'Enable this integration to run background work.'
-        : !instance.schedule.enabled
-          ? 'Automatic work is paused. Your task settings are saved.'
-          : 'Selected tasks run on their schedules.'} Already queued jobs remain available in Jobs.
-    </p>
-
+    <a class="settings-field-help text-accent" href="/settings/jobs">View tasks &amp; schedules</a>
   </SettingsGroup>
-  <a class="small text-accent" href="/settings/jobs">View tasks & schedules</a>
 {/if}

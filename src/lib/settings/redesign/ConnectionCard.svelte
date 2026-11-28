@@ -49,8 +49,9 @@
   const serviceId = $props.id();
   let expanded = $state(false);
   let visited = $state(false);
-  const service = $derived(provider.provider === 'jellyfin' || provider.provider === 'trakt' ? provider.provider : undefined);
-  const serviceIcon = $derived(provider.provider === 'steam' ? 'gamepad' : 'request');
+  const service = $derived(provider.provider === 'jellyfin' || provider.provider === 'trakt' ||
+    provider.provider === 'seerr' || provider.provider === 'steam' ? provider.provider : undefined);
+  const serviceIcon = $derived(provider.provider === 'comic-vine' ? 'library' : 'link');
   const connectionNote = $derived(provider.connection?.status === 'connected' ? 'Connected' : 'Not connected');
 
   function toggleService() {
@@ -91,10 +92,15 @@
   );
 
   $effect(() => {
-    const connectionId = sourceId;
+    sourceId;
     sourceGeneration;
     untrack(() => scanStatus.replace(null));
-    if (!connectionId) return;
+  });
+
+  $effect(() => {
+    const connectionId = sourceId;
+    sourceGeneration;
+    if (!connectionId || (settingsGroup && !expanded)) return;
 
     let lastRefresh = -Infinity;
     async function poll() {
@@ -206,11 +212,8 @@
       Connected as {provider.connection.username}
     </p>
     {#if provider.provider === 'jellyfin'}<div class="stack">
-        <SettingsSwitch label="Import watched status, resume progress and favourites from Jellyfin" bind:checked={importPlayback} disabled={busy} />
-        <p class="small">
-          Enabled by default. User activity syncs import playback state from this Jellyfin account when
-          enabled. Turning it off keeps previously imported activity.
-        </p>
+        <SettingsSwitch descriptionBelow={!!settingsGroup} label="Import playback activity" bind:checked={importPlayback} disabled={busy}
+          description="Import watched status, resume progress and favourites from Jellyfin. Turning this off keeps previously imported activity." />
         <div>
           <Button
 
@@ -229,24 +232,27 @@
           Your administrator’s next scheduled user sync will import existing playback state. Conflicts
           follow your conflict resolution preference; unresolved changes appear in Sync conflicts.
         </p>
-        <SettingsSwitch label="Apply Coast tracking when items become available" bind:checked={reconcileTracking} disabled={busy} />
-        <p class="small">Fill empty supported fields. Divergent server state follows your conflict preference. This setting is independent of imports.</p>
+        <SettingsSwitch descriptionBelow={!!settingsGroup} label="Apply Coast tracking" bind:checked={reconcileTracking} disabled={busy}
+          description="Fill empty tracking fields when items become available. Differences follow your conflict preference. This setting works independently of imports." />
         <div><Button  disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/reconciliation`,{enabled:reconcileTracking},'Reconciliation preference saved.')}>Save reconciliation preference</Button></div>
-        <SettingsSwitch label="Sync confirmed watch removals to Jellyfin" bind:checked={syncWatchRemovals} disabled={busy} />
+        <SettingsSwitch descriptionBelow={!!settingsGroup} label="Sync confirmed watch removals to Jellyfin" bind:checked={syncWatchRemovals} disabled={busy} />
         <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/watch-removals`,
           {enabled:syncWatchRemovals,accountGeneration:provider.connection!.accountGeneration},
           'Watch removal preference saved.')}>Save watch removal preference</Button></div>
       </div>{/if}
-    {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><SettingsSwitch label="Read live activity" bind:checked={liveRead} disabled={busy} /><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
+    {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><SettingsSwitch descriptionBelow={!!settingsGroup} label="Read live activity" bind:checked={liveRead} disabled={busy} /><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
     {#if provider.provider === 'steam'}<div class="stack">
-      <SettingsSwitch label="Add newly imported owned games to Collection" bind:checked={steamImports.importOwned} disabled={busy} />
-      <SettingsSwitch label="Import Steam playtime totals" bind:checked={steamImports.importPlaytime} disabled={busy} />
-      <SettingsSwitch label="Import achievement progress" bind:checked={steamImports.importAchievements} disabled={busy} />
-      <p class="small">Ownership availability is read from Steam. It does not establish installation. Turning imports off retains previous data; Coast never writes achievements or creates sessions from playtime totals.</p>
+      <SettingsSwitch descriptionBelow={!!settingsGroup} label="Add owned games to Collection" bind:checked={steamImports.importOwned}
+        description="Add newly imported games you own on Steam. Coast reads ownership independently of installation." disabled={busy} />
+      <SettingsSwitch descriptionBelow={!!settingsGroup} label="Import Steam playtime totals" bind:checked={steamImports.importPlaytime}
+        description="Import totals without creating play sessions. Turning this off keeps previously imported totals." disabled={busy} />
+      <SettingsSwitch descriptionBelow={!!settingsGroup} label="Import achievement progress" bind:checked={steamImports.importAchievements}
+        description="Read Steam achievements. Turning this off keeps previously imported progress." disabled={busy} />
+
       <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/steam-imports`,steamImports,'Steam import preferences saved.')}>Save import preferences</Button></div>
     </div>{/if}
     {#if provider.provider === 'trakt'}
-      <AccessFields bind:sync={traktSync} disabled={busy} group={settingsGroup} />
+      <AccessFields bind:sync={traktSync} disabled={busy} group={settingsGroup} standalone={!!settingsGroup} />
       <div class="row">
         <Button disabled={busy} onclick={saveTraktSync}>Save sync preferences</Button>
       </div>
@@ -335,7 +341,7 @@
         </p>{/if}<Button  disabled={busy} onclick={finish}
         >I’ve authorised Coast</Button
       ><Button emphasis="subtle" disabled={busy} onclick={() => { device = null; pending = false; }}>Start again</Button>
-      {:else}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} group={settingsGroup} /><Button disabled={busy || !provider.configured} onclick={start}
+      {:else}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} group={settingsGroup} standalone={!!settingsGroup} /><Button disabled={busy || !provider.configured} onclick={start}
         >Connect Trakt</Button
       >{/if}{:else}<p class="small">
       Your account is linked through the associated Jellyfin server. Connect Jellyfin to request
@@ -369,15 +375,7 @@
   <section class="panel stack">
   <div class="spread">
     <div class="row">
-      <span class="provider-icon"
-        ><Icon
-          name={provider.provider === 'jellyfin'
-            ? 'play'
-            : provider.provider === 'trakt'
-              ? 'check'
-              : 'request'}
-        /></span
-      >
+      <span class="provider-icon"><Icon name={service ?? serviceIcon} /></span>
       <div class="row-text-stack">
         <h3>{provider.name}</h3>
         <p class="small">

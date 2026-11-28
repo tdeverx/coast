@@ -16,7 +16,7 @@
     textSize?: 'small' | 'medium' | 'large';
   };
   let { label, options, value = $bindable(), defaultValue, onchange, valueEditor, presentation = 'pinned',
-    disabled = false, topLayer = false, grouped = false, icon, hint }: {
+    disabled = false, topLayer = false, icon, hint }: {
     label: string;
     options: readonly Option[];
     value: Value;
@@ -26,7 +26,6 @@
     presentation?: 'centered' | 'pinned';
     disabled?: boolean;
     topLayer?: boolean;
-    grouped?: boolean;
     icon?: IconName;
     hint?: string;
   } = $props();
@@ -41,8 +40,10 @@
   let choices = $state<HTMLDivElement>();
   let aboveSize = $state(0);
   let belowSize = $state(0);
+  let opensAbove = $state(false);
   let space = $state({ above: 0, below: 0, row: 0, height: 0, top: 0, left: 0, width: 0 });
   const pinned = $derived(presentation === 'pinned');
+  const visibleAbove = $derived(pinned ? Math.min(space.above, aboveSize) : aboveSize);
   const visibleBelow = $derived(pinned ? Math.min(space.below, belowSize) : belowSize);
   const selectedIndex = $derived(options.findIndex(option => option.id === value));
   const selected = $derived(options[selectedIndex]);
@@ -121,6 +122,7 @@
     fit();
     aboveSize = 0;
     belowSize = 0;
+    opensAbove = false;
     revealed = false;
     open = true;
     await tick();
@@ -131,14 +133,10 @@
     const extraHeight = Math.max(0, Math.min(320, innerHeight * 0.55) - space.height);
     if (pinned && choices) {
       const gap = parseFloat(getComputedStyle(choices).marginBlockStart);
-      belowSize = options.length ? Math.min(extraHeight, choices.scrollHeight + gap) : 0;
-      const needed = Math.min(belowSize, 2 * space.row + gap) - space.below;
-      const scroller = topLayer ? viewport() : root.closest<HTMLElement>('.settings-scroll');
-      // Make room below low fields before revealing the choices.
-      if (needed > 0 && scroller) {
-        scroller.scrollTop += needed;
-        fit();
-      }
+      const listSize = options.length ? Math.min(extraHeight, choices.scrollHeight + gap) : 0;
+      opensAbove = topLayer && space.below < listSize && space.above > space.below;
+      if (opensAbove) aboveSize = listSize;
+      else belowSize = listSize;
       await tick();
       if (!open) return;
       const checkedChoice = choices.querySelector<HTMLElement>('[aria-current="true"]');
@@ -248,14 +246,15 @@
   {/each}
 {/snippet}
 
-<div class="select-field" class:editable={!!valueEditor} class:grouped bind:this={root}
+<div class="select-field" class:editable={!!valueEditor} bind:this={root}
   onfocusout={event => { if (event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) open = false; }}>
   <div class="select-anchor" class:expanded={open} bind:this={anchor}>
     <div class="select-panel" class:revealed={open && revealed} bind:this={panel} popover={topLayer && open ? 'manual' : undefined}
-      style:--above={open ? `${aboveSize}px` : '0px'} style:--below={open ? `${visibleBelow}px` : '0px'}
-      style:--anchor-top={`${space.top}px`} style:--anchor-left={`${space.left}px`} style:--anchor-width={`${space.width}px`}>
-      <AuthSurface resizable material={open || !grouped}>
-        <div id={pinned ? undefined : `${id}-choices`} class="menu-content options" class:pinned
+      style:--above={open ? `${visibleAbove}px` : '0px'} style:--below={open ? `${visibleBelow}px` : '0px'}
+      style:top={open ? `${space.top - visibleAbove}px` : undefined} style:left={open ? `${space.left}px` : undefined}
+      style:width={open ? `${space.width}px` : undefined} style:height={open ? `${space.height + visibleAbove + visibleBelow}px` : undefined}>
+      <AuthSurface resizable>
+        <div id={pinned ? undefined : `${id}-choices`} class="menu-content options" class:pinned class:opens-above={opensAbove}
           role="group" aria-label={`${label} options`} bind:this={menu}>
           {#if open && !pinned}{@render optionRows(aboveChoices)}{/if}
           <button type="button" class="menu-row current" bind:this={trigger} {disabled}
@@ -315,7 +314,6 @@
     transition:z-index 0s var(--fast);
   }
   .select-anchor.expanded { z-index:100; transition:none; }
-  .grouped .select-anchor { block-size:var(--field-content-height); }
   .select-panel {
     position:absolute;
     inset-inline:0;
@@ -325,16 +323,11 @@
   }
   .expanded .select-panel {
     position:fixed;
-    inset:calc(var(--anchor-top) - var(--above)) auto auto var(--anchor-left);
-    inline-size:var(--anchor-width);
-  }
-  .grouped .select-panel { inline-size:calc(100% + 2 * var(--editor-menu-frame)); }
-  .grouped .select-anchor:not(.expanded) .select-panel { inset:calc(-1 * var(--editor-menu-frame)) auto auto calc(-1 * var(--editor-menu-frame)); }
-  .grouped .expanded .select-panel {
-    inset:calc(var(--anchor-top) - var(--above) - var(--editor-menu-frame)) auto auto calc(var(--anchor-left) - var(--editor-menu-frame));
-    inline-size:calc(var(--anchor-width) + 2 * var(--editor-menu-frame));
+    right:auto;
+    bottom:auto;
   }
   .select-panel[popover] { margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; }
+  .select-panel[popover]:not(.revealed) { opacity:0; pointer-events:none; }
   .select-panel.revealed { animation:reveal-select var(--fast) var(--ease); }
   @keyframes reveal-select {
     from { clip-path:inset(var(--above) 0 var(--below) round var(--editor-menu-radius)); }
@@ -374,9 +367,11 @@
     scrollbar-width:thin;
     overscroll-behavior:contain;
   }
+  .opens-above > .choice-list { order: -1; margin-block-start: 0; }
   .options .menu-label { padding-block:calc(2 * var(--menu-inset)) var(--menu-inset); }
   @media (prefers-reduced-motion: reduce) {
     .select-anchor, .chevron { transition:none; }
+    .select-panel, .options, .choice-list, .current { transition-property:none; }
     .select-panel.revealed { animation:none; }
   }
 </style>

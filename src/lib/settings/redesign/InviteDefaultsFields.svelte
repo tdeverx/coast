@@ -1,6 +1,8 @@
 <script lang="ts">
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
   import { emptyInviteDefaults, scheduleDays, type InviteDefaults, type JellyfinSettings } from '#lib/auth/invites.js';
   import { jellyfinHasFamilyLimits, jellyfinPermissionFlags, jellyfinPlaybackFlags, jellyfinPreferenceFlags, subtitleModes, syncPlayOptions, unratedItems, type JellyfinConfiguration } from '#lib/auth/jellyfin-preset.js';
   import { audiences } from '#lib/social/model.js';
@@ -84,36 +86,34 @@
       onchange={id=>{defaults.connectionId=id||undefined;defaults.folders=[];}} />
   {/if}
   {#if defaults.connectionId}
-    <fieldset class="stack">
-      <legend>Jellyfin libraries</legend>
-      <SettingsSwitch label="All libraries" checked={defaults.jellyfin.EnableAllFolders===true&&!restricted} disabled={restricted}
+    <SettingsGroup label="Jellyfin libraries" icon="jellyfin">
+      <SettingsSwitch descriptionBelow label="All libraries" checked={defaults.jellyfin.EnableAllFolders===true&&!restricted} disabled={restricted}
         onchange={checked=>{set('EnableAllFolders',checked||undefined);if(checked)defaults.folders=[];}} />
       {#if libraries.busy}<p role="status">Loading libraries…</p>{/if}
       {#if libraries.error}<p role="status">{libraries.error}</p>{/if}
       {#each libraries.data as library (library.ItemId)}
         <label class="row"><input type="checkbox" bind:group={defaults.folders} disabled={defaults.jellyfin.EnableAllFolders&&!restricted} value={library.ItemId} /> {library.Name??library.ItemId}</label>
       {/each}
-    </fieldset>
+    </SettingsGroup>
     {#if defaults.account==='managed'}
-      <SettingsSwitch label="Library-only access in Coast" bind:checked={defaults.access.libraryOnly}
+      <SettingsSwitch descriptionBelow label="Library-only access in Coast" bind:checked={defaults.access.libraryOnly}
         onchange={checked=>{if(checked)set('EnableAllFolders',undefined);}} />
     {/if}
-    <details class="stack">
-      <summary>Jellyfin playback and family access</summary>
+    <SettingsGroup label="Jellyfin playback and family access" icon="play">
       {#each playbackFlags as [key,label] (key)}
         {@render policyToggle(key,label)}
       {/each}
-      <label class="field">Remote bitrate limit (Mbps)<input type="number" min="0" max="1000" step="0.1" placeholder="Use default"
+      <SettingsField label="Remote bitrate limit (Mbps)"><input type="number" min="0" max="1000" step="0.1" placeholder="Use default"
         value={defaults.jellyfin.RemoteClientBitrateLimit===undefined?'':defaults.jellyfin.RemoteClientBitrateLimit/1000000}
-        oninput={event=>set('RemoteClientBitrateLimit',event.currentTarget.value?Math.round(event.currentTarget.valueAsNumber*1000000):undefined)} /></label>
-      <label class="field">Maximum parental rating score<input type="number" min="0" max="1000" value={defaults.jellyfin.MaxParentalRating??''}
-        oninput={event=>set('MaxParentalRating',event.currentTarget.value?event.currentTarget.valueAsNumber:null)} /></label>
-      <label class="field">Maximum parental subrating score<input type="number" min="0" max="1000" value={defaults.jellyfin.MaxParentalSubRating??''}
-        oninput={event=>set('MaxParentalSubRating',event.currentTarget.value?event.currentTarget.valueAsNumber:null)} /></label>
-      <label class="field">Allowed tags (comma-separated)<input value={defaults.jellyfin.AllowedTags?.join(', ')??''}
-        onchange={event=>set('AllowedTags',event.currentTarget.value.split(',').map(tag=>tag.trim()).filter(Boolean))} /></label>
-      <label class="field">Blocked tags (comma-separated)<input value={defaults.jellyfin.BlockedTags?.join(', ')??''}
-        onchange={event=>set('BlockedTags',event.currentTarget.value.split(',').map(tag=>tag.trim()).filter(Boolean))} /></label>
+        oninput={event=>set('RemoteClientBitrateLimit',event.currentTarget.value?Math.round(event.currentTarget.valueAsNumber*1000000):undefined)} /></SettingsField>
+      <SettingsField label="Maximum parental rating score"><input type="number" min="0" max="1000" value={defaults.jellyfin.MaxParentalRating??''}
+        oninput={event=>set('MaxParentalRating',event.currentTarget.value?event.currentTarget.valueAsNumber:null)} /></SettingsField>
+      <SettingsField label="Maximum parental subrating score"><input type="number" min="0" max="1000" value={defaults.jellyfin.MaxParentalSubRating??''}
+        oninput={event=>set('MaxParentalSubRating',event.currentTarget.value?event.currentTarget.valueAsNumber:null)} /></SettingsField>
+      <SettingsField label="Allowed tags (comma-separated)" stacked><input value={defaults.jellyfin.AllowedTags?.join(', ')??''}
+        onchange={event=>set('AllowedTags',event.currentTarget.value.split(',').map(tag=>tag.trim()).filter(Boolean))} /></SettingsField>
+      <SettingsField label="Blocked tags (comma-separated)" stacked><input value={defaults.jellyfin.BlockedTags?.join(', ')??''}
+        onchange={event=>set('BlockedTags',event.currentTarget.value.split(',').map(tag=>tag.trim()).filter(Boolean))} /></SettingsField>
       <fieldset class="stack"><legend>Block unrated items</legend>
         {#each unratedItems as kind (kind)}
           <label class="row"><input type="checkbox" checked={defaults.jellyfin.BlockUnratedItems?.includes(kind)}
@@ -121,21 +121,20 @@
         {/each}
       </fieldset>
       <fieldset class="stack"><legend>Access hours in the Jellyfin server’s time zone</legend>
-        {#if schedule.length}<label class="field">Jellyfin server time zone<input placeholder="Europe/London" maxlength="80" value={defaults.jellyfinTimeZone??''}
-          oninput={event=>defaults.jellyfinTimeZone=event.currentTarget.value||undefined} /></label>{/if}
+        {#if schedule.length}<SettingsField label="Jellyfin server time zone"><input placeholder="Europe/London" maxlength="80" value={defaults.jellyfinTimeZone??''}
+          oninput={event=>defaults.jellyfinTimeZone=event.currentTarget.value||undefined} /></SettingsField>{/if}
         {#each schedule as window,index}
           <div class="row">
             <SettingsChoice label="Day" icon="calendar" bind:value={window.DayOfWeek} options={dayOptions} />
-            <label class="field">Start hour<input type="number" min="0" max="24" step="0.25" bind:value={window.StartHour} /></label>
-            <label class="field">End hour<input type="number" min="0" max="24" step="0.25" bind:value={window.EndHour} /></label>
+            <SettingsField label="Start hour"><input type="number" min="0" max="24" step="0.25" bind:value={window.StartHour} /></SettingsField>
+            <SettingsField label="End hour"><input type="number" min="0" max="24" step="0.25" bind:value={window.EndHour} /></SettingsField>
             <Button emphasis="subtle" onclick={()=>set('AccessSchedules',schedule.filter((_,i)=>i!==index))}>Remove</Button>
           </div>
         {/each}
         <div class="row"><Button emphasis="subtle" disabled={schedule.length>=35} onclick={()=>set('AccessSchedules',[...schedule,{DayOfWeek:'Everyday',StartHour:8,EndHour:20}])}>Add access window</Button></div>
       </fieldset>
-    </details>
-    <details class="stack">
-      <summary>Jellyfin permissions, devices and channels</summary>
+    </SettingsGroup>
+    <SettingsGroup label="Jellyfin permissions, devices and channels" icon="shield">
       {#each permissionFlags as [key,label] (key)}
         {@render policyToggle(key,label)}
       {/each}
@@ -144,45 +143,43 @@
       {@render policyToggle('EnableAllChannels','Allow all Live TV channels')}
       {@render policyToggle('EnableContentDeletion','Allow media deletion in all libraries')}
       {#each policyLists as [key,label] (key)}
-        <label class="field">{label}<input value={defaults.jellyfin[key]?.join(', ')??''}
-          onchange={event=>set(key,list(event.currentTarget.value))} /></label>
+        <SettingsField label={label} stacked><input value={defaults.jellyfin[key]?.join(', ')??''}
+          onchange={event=>set(key,list(event.currentTarget.value))} /></SettingsField>
       {/each}
       <SettingsChoice label="SyncPlay access" icon="party" value={defaults.jellyfin.SyncPlayAccess??''}
         options={[{ id: '', label: 'Use default' }, { id: syncPlayOptions[0], label: 'Disabled' },
           { id: syncPlayOptions[1], label: 'Join groups' }, { id: syncPlayOptions[2], label: 'Create and join groups' }]}
         onchange={value=>set('SyncPlayAccess',value||undefined)} />
-      <label class="field">Failed attempts before lockout<input type="number" min="-1" placeholder="Use default" value={defaults.jellyfin.LoginAttemptsBeforeLockout??''}
-        oninput={event=>set('LoginAttemptsBeforeLockout',event.currentTarget.value?event.currentTarget.valueAsNumber:undefined)} /></label>
-      <label class="field">Maximum active sessions<input type="number" min="0" placeholder="Use default" value={defaults.jellyfin.MaxActiveSessions??''}
-        oninput={event=>set('MaxActiveSessions',event.currentTarget.value?event.currentTarget.valueAsNumber:undefined)} /></label>
-      <label class="field">Jellyfin password reset provider ID<input maxlength="200" value={defaults.jellyfin.PasswordResetProviderId??''}
-        onchange={event=>set('PasswordResetProviderId',event.currentTarget.value.trim()||undefined)} /></label>
+      <SettingsField label="Failed attempts before lockout"><input type="number" min="-1" placeholder="Use default" value={defaults.jellyfin.LoginAttemptsBeforeLockout??''}
+        oninput={event=>set('LoginAttemptsBeforeLockout',event.currentTarget.value?event.currentTarget.valueAsNumber:undefined)} /></SettingsField>
+      <SettingsField label="Maximum active sessions"><input type="number" min="0" placeholder="Use default" value={defaults.jellyfin.MaxActiveSessions??''}
+        oninput={event=>set('MaxActiveSessions',event.currentTarget.value?event.currentTarget.valueAsNumber:undefined)} /></SettingsField>
+      <SettingsField label="Jellyfin password reset provider ID" stacked><input maxlength="200" value={defaults.jellyfin.PasswordResetProviderId??''}
+        onchange={event=>set('PasswordResetProviderId',event.currentTarget.value.trim()||undefined)} /></SettingsField>
       <p>Invited accounts use Jellyfin’s local password sign-in. Suspension is managed in Users.</p>
-    </details>
-    <details class="stack">
-      <summary>Jellyfin starting preferences</summary>
+    </SettingsGroup>
+    <SettingsGroup label="Jellyfin starting preferences" icon="sliders">
       {#each preferenceFlags as [key,label] (key)}
         <SettingsChoice {label} value={String(configuration[key]??'')} options={inheritedSwitches}
           onchange={value=>setConfiguration(key,checkboxValue(value))} />
       {/each}
       {#each configurationText as [key,label] (key)}
-        <label class="field">{label}<input maxlength="200" value={configuration[key]??''}
-          onchange={event=>setConfiguration(key,event.currentTarget.value.trim()||null)} /></label>
+        <SettingsField label={label} stacked><input maxlength="200" value={configuration[key]??''}
+          onchange={event=>setConfiguration(key,event.currentTarget.value.trim()||null)} /></SettingsField>
       {/each}
       <SettingsChoice label="Subtitle mode" icon="subtitles" value={configuration.SubtitleMode??''} options={subtitleOptions}
         onchange={value=>setConfiguration('SubtitleMode',value||undefined)} />
       {#each configurationLists as [key,label] (key)}
-        <label class="field">{label}<input value={configuration[key]?.join(', ')??''} onchange={event=>setConfiguration(key,list(event.currentTarget.value))} /></label>
+        <SettingsField label={label} stacked><input value={configuration[key]?.join(', ')??''} onchange={event=>setConfiguration(key,list(event.currentTarget.value))} /></SettingsField>
       {/each}
-    </details>
+    </SettingsGroup>
     {#if !accessOnly}<div class="row">
-      <label class="field">Copy settings from a Jellyfin user ID<input bind:value={sourceId} maxlength="36" /></label>
+      <SettingsField label="Copy settings from a Jellyfin user ID" stacked><input bind:value={sourceId} maxlength="36" /></SettingsField>
       <Button emphasis="subtle" onclick={preview} disabled={!sourceId||sourcePreview.busy}>Load preview</Button>
     </div>{/if}
   {/if}
 {/if}
-<fieldset class="stack">
-  <legend>Coast permissions</legend>
+<SettingsGroup label="Coast permissions" icon="shield">
   <SettingsChoice label="Coast playback sharing" icon="share" disabled={restricted}
     value={defaults.access.sharing===false?'block':defaults.sharingGrant?'grant':''}
     options={[{ id: '', label: 'Use account permission' }, { id: 'grant', label: 'Grant sharing' }, { id: 'block', label: 'Block sharing' }]}
@@ -193,28 +190,31 @@
       else delete defaults.sharingGrant;
     }} />
   {#each capabilities as [key,label] (key)}
-    <SettingsSwitch label={`Block ${label.toLowerCase()}`} checked={defaults.access[key]===false} disabled={restricted && key!=='social'}
+    <SettingsSwitch descriptionBelow label={`Block ${label.toLowerCase()}`} checked={defaults.access[key]===false} disabled={restricted && key!=='social'}
       onchange={checked=>{if(checked)defaults.access[key]=false;else delete defaults.access[key];}} />
   {/each}
-</fieldset>
-{#if !accessOnly}<fieldset class="stack">
-  <legend>Starting preferences</legend>
+</SettingsGroup>
+{#if !accessOnly}<SettingsGroup label="Starting preferences" icon="sliders">
   <SettingsChoice label="Theme" icon="layers" value={defaults.preferences.theme??''}
     options={[{ id: '', label: 'Use Coast default' }, { id: 'system', label: 'System' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]}
     onchange={value=>defaults.preferences.theme=value||undefined} />
-  <SettingsSwitch label="Prefer original titles" bind:checked={defaults.preferences.originalTitles} />
+  <SettingsSwitch descriptionBelow label="Prefer original titles" bind:checked={defaults.preferences.originalTitles} />
   <SettingsChoice label="Notifications" icon="bell" value={defaults.preferences.notificationLevel??''}
     options={[{ id: '', label: 'Use Coast default' }, { id: 'normal', label: 'Normal' }, { id: 'persistent', label: 'Persistent' }]}
     onchange={value=>defaults.preferences.notificationLevel=value||undefined} />
   <SettingsChoice label="Profile audience" icon="shield" value={defaults.preferences.social?.audience??''}
     options={audienceOptions} onchange={audience=>defaults.preferences.social=audience?{audience}:undefined} />
-  <label class="field">Preferred subtitle languages (comma-separated)<input value={defaults.preferences.subtitleLanguages?.join(', ')??''}
-    onchange={event=>defaults.preferences.subtitleLanguages=list(event.currentTarget.value)} /></label>
-  <SettingsSwitch label="Always show subtitles" bind:checked={defaults.preferences.subtitlesAlways} />
-  <SettingsSwitch label="Prompt for subtitles when available" bind:checked={defaults.preferences.subtitlePrompt} />
-</fieldset>
-<label class="field">Membership length (days)<input type="number" min="1" max="3650" placeholder="No expiry"
-  value={defaults.membershipDays??''} oninput={event=>defaults.membershipDays=event.currentTarget.value?event.currentTarget.valueAsNumber:emptyInviteDefaults.membershipDays} /></label>{/if}
+  <SettingsField label="Preferred subtitle languages" hint="Language codes in preference order, separated by commas.">
+    {#snippet children(help)}
+      <input aria-describedby={help} value={defaults.preferences.subtitleLanguages?.join(', ')??''}
+        onchange={event=>defaults.preferences.subtitleLanguages=list(event.currentTarget.value)} />
+    {/snippet}
+  </SettingsField>
+  <SettingsSwitch descriptionBelow label="Always show subtitles" bind:checked={defaults.preferences.subtitlesAlways} />
+  <SettingsSwitch descriptionBelow label="Prompt for subtitles when available" bind:checked={defaults.preferences.subtitlePrompt} />
+</SettingsGroup>
+<SettingsField label="Membership length (days)"><input type="number" min="1" max="3650" placeholder="No expiry"
+  value={defaults.membershipDays??''} oninput={event=>defaults.membershipDays=event.currentTarget.value?event.currentTarget.valueAsNumber:emptyInviteDefaults.membershipDays} /></SettingsField>{/if}
 
 
 {#snippet policyToggle(key: keyof typeof jellyfinPlaybackFlags | keyof typeof jellyfinPermissionFlags | 'EnableAllDevices' | 'EnableAllChannels' | 'EnableContentDeletion',label:string)}

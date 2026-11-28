@@ -55,16 +55,6 @@ export const preferenceFields = {
   connections: ['syncConflictWinner', 'clearPlaysOnUnwatch'],
 } as const;
 
-export const policySegments = [
-  { value: 'access', label: 'Access', groups: ['access', 'sessions'] },
-  { value: 'media', label: 'Media', groups: ['playback-policy', 'metadata'] },
-  { value: 'system', label: 'System', groups: ['development', 'network', 'notifications'] },
-] as const;
-
-export function policySegmentForGroup(group: string) {
-  return policySegments.find(segment => (segment.groups as readonly string[]).includes(group))?.value ?? 'access';
-}
-
 export const policyFields = [
   'developerMode',
   'siteAccess',

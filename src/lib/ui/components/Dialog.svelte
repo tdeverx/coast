@@ -3,9 +3,7 @@
   import {useRetention} from '#lib/ui/retention.js';
   import {onDestroy,tick} from 'svelte';
   import Button from './Button.svelte';
-  import Toast from './Toast.svelte';
-  import { temporaryFeedback } from '#lib/ui/action-feedback.svelte.js';
-  import { raiseToastStack } from '#lib/ui/controls/notification-toasts.js';
+  import ModalToastHost from '../controls/ModalToastHost.svelte';
   import { useMenuPreview } from '#lib/ui/controls/menu-preview.js';
   import { useClient } from '#lib/ui/client-context.js';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
@@ -263,14 +261,7 @@
       {@render floating?.()}
     </div>
   {:else}{@render dialogHeading()}{@render dialogContent()}{@render footer?.()}{/if}
-  {#if feedback.activeHost === hostId && (feedback.current || feedback.notifications)}
-    <div class="toasts" popover="manual" use:raiseToastStack>
-      {#if feedback.notifications}{@render feedback.notifications()}
-      {:else if feedback.current}{#key feedback.current}
-        <Toast text={feedback.current.text} kind={feedback.current.kind} error={feedback.current.error} busy={feedback.current.busy} persistent={!temporaryFeedback(feedback.current)} autoDismiss={temporaryFeedback(feedback.current)} actionLabel={feedback.current.undo?'Undo':feedback.current.actionLabel??'Retry'} onaction={feedback.current.undo || feedback.current.retry ? feedback.act : undefined} ondismiss={()=>feedback.clear()} dismissLabel="Dismiss action feedback" />
-      {/key}{/if}
-    </div>
-  {/if}
+  <ModalToastHost id={hostId} />
 </svelte:element>
 
 <style>

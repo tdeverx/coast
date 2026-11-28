@@ -260,8 +260,7 @@
   "Dialog": {
     "path": "src/lib/ui/components/Dialog.svelte",
     "elements": [
-      "Button",
-      "Toast"
+      "Button"
     ],
     "usedBy": [
       "src/lib/auth/ui/AccountAccessControls.svelte",
@@ -354,7 +353,6 @@
     "elements": [],
     "usedBy": [
       "src/lib/planning/PlanAction.svelte",
-      "src/lib/settings/redesign/IntegrationSettings.svelte",
       "src/lib/ui/components/AccountFields.svelte",
       "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/InlineField.svelte",
@@ -445,10 +443,6 @@
       "src/lib/profile/TasteComparison.svelte",
       "src/lib/settings/AdminDemand.svelte",
       "src/lib/settings/ClassicSettings.svelte",
-      "src/lib/settings/redesign/AccountAccessControls.svelte",
-      "src/lib/settings/redesign/AdminInviteSettings.svelte",
-      "src/lib/settings/redesign/IntegrationSettings.svelte",
-      "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/components/FriendsPanel.svelte",
       "src/lib/ui/components/IntegrationSettings.svelte",
       "src/lib/ui/components/JobsSettings.svelte",
@@ -479,7 +473,9 @@
       "src/lib/providers/trakt/PairingCode.svelte",
       "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/MemberFeaturePermissions.svelte",
+      "src/lib/settings/SettingsGroup.svelte",
       "src/lib/settings/SettingsOverview.svelte",
+      "src/lib/settings/SettingsSwitch.svelte",
       "src/lib/settings/redesign/AdminInviteSettings.svelte",
       "src/lib/settings/redesign/ConnectionCard.svelte",
       "src/lib/settings/redesign/IntegrationSettings.svelte",
@@ -531,6 +527,7 @@
       "src/lib/auth/ui/InviteCodeField.svelte",
       "src/lib/auth/ui/JellyfinFields.svelte",
       "src/lib/auth/ui/ProfileFields.svelte",
+      "src/lib/settings/SettingsField.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
       "src/lib/ui/components/AccountFields.svelte",
@@ -577,7 +574,7 @@
     "usedBy": [
       "src/lib/settings/ClassicSettings.svelte"
     ],
-    "dynamicComposition": false
+    "dynamicComposition": true
   },
   "MediaActivity": {
     "path": "src/lib/ui/components/MediaActivity.svelte",
@@ -1080,8 +1077,8 @@
       "Icon"
     ],
     "usedBy": [
-      "src/lib/ui/components/Dialog.svelte",
-      "src/lib/ui/components/NotificationToasts.svelte"
+      "src/lib/ui/components/NotificationToasts.svelte",
+      "src/lib/ui/controls/ModalToastHost.svelte"
     ],
     "dynamicComposition": true
   },
@@ -1089,7 +1086,6 @@
     "path": "src/lib/ui/components/Toggle.svelte",
     "elements": [],
     "usedBy": [
-      "src/lib/backups/BackupSettings.svelte",
       "src/lib/planning/PlanAction.svelte",
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/settings/SettingsSwitch.svelte",

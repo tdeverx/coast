@@ -40,7 +40,7 @@
     { value: 'personal', label: 'Personal', href: '/settings' },
     { value: 'admin', label: 'Admin', href: '/settings?area=admin' },
   ];
-  const inlinePersonal = new Set<SettingsSection>(['account', 'appearance', 'playback', 'collection', 'privacy', 'features', 'api']);
+  const inlinePersonal = new Set<SettingsSection>(['account', 'appearance', 'playback', 'collection', 'privacy', 'features', 'api', 'connections']);
   const expanded = $derived(section && inlinePersonal.has(section) ? section : undefined);
   const overview = $derived(!section || !!expanded);
   const showAdmin = $derived(admin && !libraryOnly);
@@ -61,6 +61,7 @@
       : area === 'admin' ? '/settings?area=admin' : '/settings');
   let frame: HTMLDivElement;
   const pageKey = $derived(`${section ?? area}:${panelKey ?? ''}`);
+  const standaloneSection = $derived(section && !overview && !systemGroup ? section : undefined);
   const preferences = $derived(([
     ['appearance', 'Appearance', appearanceNote],
     ...libraryOnly ? [] : [['playback', 'Playback'], ['collection', 'Collection'], ['privacy', 'Privacy & social', privacyNote]],
@@ -68,16 +69,12 @@
   ] as [SettingsSection, string, string?][]));
 
   $effect(() => {
-    const key = pageKey;
+    const current = standaloneSection;
+    if (!current) return;
     const currentArea = area;
-    const inline = systemGroup || (expanded && expanded !== 'account');
     void tick().then(() => {
-      if (key !== pageKey || !frame?.isConnected) return;
-      const scroll = frame.querySelector<HTMLElement>(`[data-settings-scroll="${currentArea}"]`);
-      if (!scroll) return;
-      const target = inline && scroll.querySelector<HTMLElement>('[data-settings-expanded]');
-      scroll.scrollTop = target ? scroll.scrollTop + target.getBoundingClientRect().top - scroll.getBoundingClientRect().top
-        - parseFloat(getComputedStyle(scroll).scrollPaddingBlockStart) : 0;
+      if (current !== standaloneSection) return;
+      frame?.querySelector<HTMLElement>(`[data-settings-scroll="${currentArea}"]`)?.scrollTo({ top: 0 });
     });
   });
 
@@ -114,7 +111,6 @@
   {@const selected = showContent && expanded === id}
   {@const descriptionId = note ? `settings-note-${id}` : undefined}
   <a class="menu-row overview-row" href={selected ? '/settings' : `/settings/${id}`}
-    data-settings-expanded={selected ? '' : undefined}
     aria-label={label} aria-describedby={descriptionId} aria-expanded={selected} aria-controls={selected ? 'settings-section-content' : undefined}>
     <Icon name={icons[id]} size={16} />
     <span class="overview-label">{label}</span>
@@ -130,32 +126,21 @@
 {/snippet}
 
 {#snippet personal(showContent: boolean)}
-  {@const selectedIndex = showContent ? preferences.findIndex(([id]) => id === expanded) : -1}
   {#if showContent && expanded === 'account'}
     {@render inlineBody()}
     <GlassSeparator />
   {/if}
   {#if !libraryOnly}
-    <AuthSurface>{@render sectionRow('connections')}</AuthSurface>
+    <AuthSurface>{@render personalRow('connections', 'Connections', undefined, showContent)}</AuthSurface>
+    {#if showContent && expanded === 'connections'}{@render inlineBody()}{/if}
     <GlassSeparator />
   {/if}
   <section class="overview-group" aria-label="Preferences">
     <h2>Preferences</h2>
-    <AuthSurface>
-      {#each selectedIndex === -1 ? preferences : preferences.slice(0, selectedIndex + 1) as [id, label, note] (id)}
-        {@render personalRow(id, label, note, showContent)}
-      {/each}
-    </AuthSurface>
-    {#if selectedIndex !== -1}
-      {@render inlineBody()}
-      {#if selectedIndex + 1 < preferences.length}
-        <AuthSurface>
-          {#each preferences.slice(selectedIndex + 1) as [id, label, note] (id)}
-            {@render personalRow(id, label, note, false)}
-          {/each}
-        </AuthSurface>
-      {/if}
-    {/if}
+    {#each preferences as [id, label, note] (id)}
+      <AuthSurface>{@render personalRow(id, label, note, showContent)}</AuthSurface>
+      {#if showContent && expanded === id}{@render inlineBody()}{/if}
+    {/each}
   </section>
   {#if !libraryOnly}
     <GlassSeparator />
@@ -194,6 +179,7 @@
           {#each item.sections as id (id)}
             <AuthSurface>
               <a class="menu-row overview-row" aria-expanded={section === id}
+                aria-controls={section === id ? 'settings-section-content' : undefined}
                 href={section === id ? `/settings?area=admin&group=${item.id}` : `/settings/${id}`}>
                 <Icon name={icons[id]} size={16} />
                 <span class="overview-label">{settingsTitles[id]}</span>
@@ -201,7 +187,7 @@
               </a>
             </AuthSurface>
             {#if section === id}
-              {#key pageKey}<div class="inline-section" data-settings-expanded>{@render sectionBody()}</div>{/key}
+              {@render inlineBody()}
             {/if}
           {/each}
         </div>
@@ -251,10 +237,6 @@
           {#if section && !overview && !systemGroup && panel === area}
             {#key pageKey}
               {@render sectionBody()}
-              {#if section === 'connections' && !libraryOnly}
-                <GlassSeparator />
-                <AuthSurface>{@render sectionRow('pending')}</AuthSurface>
-              {/if}
             {/key}
           {:else if panel === 'personal'}
             {@render personal(panel === area)}

@@ -70,6 +70,8 @@
   reportFailure(() => error);
 </script>
 
-{#if SettingsPage && view}
-  <SettingsPage data={view.data} target={view.href} {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
+{#if SettingsPage}
+  {#each view ? [view] : [] as loaded (loaded.viewer)}
+    <SettingsPage data={loaded.data} target={loaded.href} {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
+  {/each}
 {/if}

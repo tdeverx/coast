@@ -1,26 +1,70 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import ServiceDisclosure from '#lib/auth/ui/ServiceDisclosure.svelte';
+  import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
+  import './settings-surface.css';
 
-  let { label, id, description, disabled, hidden, children }: {
+  let { label, id, description, disabled, reveal = false, icon, children }: {
     label: string;
     id?: string;
     description?: string;
     disabled?: boolean;
-    hidden?: boolean;
+    reveal?: boolean;
+    icon?: IconName;
     children: Snippet;
   } = $props();
+  let expanded = $state(false);
+  let visited = $state(false);
+  const disclosureId = $props.id();
+
+  $effect(() => {
+    if (reveal) expanded = true;
+  });
+  $effect(() => {
+    if (expanded) visited = true;
+  });
+
+  async function revealInvalid(event: Event) {
+    if (expanded) return;
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement)) return;
+    event.preventDefault();
+    if (field.form?.querySelector('input:invalid, textarea:invalid, select:invalid') !== field) return;
+    expanded = true;
+    await tick();
+    if (!field.isConnected || field.validity.valid) return;
+    field.scrollIntoView({ block: 'nearest' });
+    field.focus();
+    field.reportValidity();
+  }
 </script>
 
-<fieldset class="settings-group" {id} {disabled} {hidden} data-settings-panel={hidden === undefined ? undefined : ''}>
-  <legend>{label}</legend>
-  {#if description}<p>{description}</p>{/if}
-  <AuthSurface>{@render children()}</AuthSurface>
+<fieldset class="settings-group" {id} {disabled} oninvalidcapture={revealInvalid}>
+  <legend class="sr-only">{label}</legend>
+  <AuthSurface>
+    <button type="button" class="menu-row" aria-expanded={expanded} aria-controls={disclosureId}
+      onclick={() => expanded = !expanded}>
+      {#if icon}<Icon name={icon} size={16} />{/if}
+      <span>{label}</span>
+      <span class="menu-chevron" class:expanded aria-hidden="true"><Icon name="right" size={16} /></span>
+    </button>
+  </AuthSurface>
+  <ServiceDisclosure id={disclosureId} {expanded}>
+    {#if expanded || visited}
+      <div class="disclosure-fields">
+        {#if description}<p class="settings-field-help">{description}</p>{/if}
+        {@render children()}
+      </div>
+    {/if}
+  </ServiceDisclosure>
 </fieldset>
 
 <style>
-  .settings-group { display: grid; gap: var(--auth-action-gap); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-  legend, p { padding-inline: var(--auth-gap); color: var(--muted); font-size: var(--text-sm); }
-  legend { margin-block-end: var(--auth-action-gap); font-weight: var(--weight-semibold); line-height: var(--leading-menu); }
-  .settings-group > :global(.credential-group .menu-content) { max-block-size: none; overflow: visible; }
+  .settings-group { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+  .menu-row { min-block-size: var(--editor-row-height, var(--control-height)); }
+  .disclosure-fields { display: grid; gap: var(--auth-gap); }
+  .menu-chevron { transition: transform var(--motion) var(--ease); }
+  .menu-chevron.expanded { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .menu-chevron { transition: none; } }
 </style>
