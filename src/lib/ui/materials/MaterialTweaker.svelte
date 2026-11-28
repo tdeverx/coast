@@ -2,36 +2,33 @@
   import {useClient,reportFailure} from '#lib/ui/client-context.js';
   const delivery=useClient().feedback;
   import { onMount, type Snippet } from 'svelte';
-  let { layout, picker }: { layout: Snippet<[{title:string;canvas:Snippet;inspector:Snippet;browser:Snippet<[{heading:Snippet}]>}]>; picker:Snippet<[{options:{value:string;label:string}[];value:string;change:(value:string)=>void;heading?:Snippet}]> } = $props();
+  let { layout, picker, approval, radius = $bindable(100) }: { radius?: number; approval: 'approved' | 'unapproved'; layout: Snippet<[{title:string;canvas:Snippet;inspector:Snippet;browser:Snippet<[{heading:Snippet}]>}]>; picker:Snippet<[{heading:Snippet}]> } = $props();
   import Heading from '../components/Heading.svelte';
   import Button from '../components/Button.svelte';
-  import SegmentedControl from '../components/SegmentedControl.svelte';
+  import { moveSpecimen } from './move-specimen';
   import { liquidGlass } from './glass';
-  import { experimentalMaterial, experimentalDefaults, effectGroups, readExperimentalEffects } from './experimental';
-  import { blendOptions, type GlassVariant } from './presets';
+  import PreviewSelect from '../cards/editor/PreviewSelect.svelte';
+  import { blendOptions, glassPresets, type GlassVariant } from './presets';
   import { exportMaterialPreset } from './export';
-  import { defaultMaterialDrafts, materialDraftOverrides, readMaterialDrafts, materialNames, sliderGroups, colorControls } from './tuning';
+  import { defaultMaterialDrafts, materialDraftOverrides, readMaterialDrafts, fillAndFilter, materialSurface, materialNames, sliderGroups, colorControls } from './tuning';
+  const helpId = $props.id();
   const previewModes = ['materials', 'fallbacks'] as const;
   const storageKey = 'coast.material-drafts.v2';
   const legacyStorageKey = 'coast.material-drafts.v1';
   let drafts = $state(defaultMaterialDrafts());
-  const experimentKey = 'coast.material-experiment.v1';
-  const choices = [...materialNames, { value: 'temporary', label: 'Temporary experiment' }];
-  let variant = $state<GlassVariant | 'temporary'>('clear');
-  let experiment = $state({ materials: { ...defaultMaterialDrafts().materials.clear }, fallbacks: { ...defaultMaterialDrafts().fallbacks.clear } });
-  let effects = $state({ ...experimentalDefaults });
-  const experimental = $derived(variant === 'temporary');
-  const baseVariant = $derived(variant === 'temporary' ? 'clear' : variant);
-  const selected = $derived(experimental ? experiment : { materials: drafts["materials"][baseVariant], fallbacks: drafts["fallbacks"][baseVariant] });
-  let layer = $state<'materials' | 'fallbacks'>('materials');
-  let samples = $state<Partial<Record<'materials' | 'fallbacks', HTMLDivElement>>>({});
+  let variant = $state<GlassVariant>('clear');
+  const variants = materialNames.map(({value, label}) => ({id: value, label}));
+  const selected = $derived(materialSurface(drafts, variant));
+  const sampleApproval = $derived(approval === 'approved' && Object.entries(glassPresets.materials[variant])
+    .every(([key, value]) => selected[key as keyof typeof selected] === value) ? 'approved' : 'unapproved');
+  let samples: Partial<Record<typeof previewModes[number], HTMLButtonElement>> = {};
   let loaded = $state(false);
   let failure = $state('');
   reportFailure(()=>failure);
   let exported = $state(false);
-  let radius = $state(24);
-  const surface = $derived(selected[layer]);
-  const title = $derived(experimental ? 'Temporary experiment' : materialNames.find(item => item.value === variant)?.label ?? 'Glass');
+  const surface = $derived(drafts.clear);
+  const fill = $derived(drafts[variant]);
+  const title = $derived(variant === 'clear' ? 'Glass' : `Glass · ${variants.find(option => option.id === variant)?.label}`);
   let source = $state('');
   let supportedBlends = $state(blendOptions.map(option => option.value));
   let supportedTintBlends = $state(blendOptions.map(option => option.value));
@@ -47,55 +44,38 @@
       }
     }
     catch { failure = 'Saved drafts could not be loaded.'; }
-    try {
-      const saved = localStorage.getItem(experimentKey);
-      if (saved) {
-        const data = JSON.parse(saved);
-        const validated = readMaterialDrafts({ materials: { clear: data.materials }, fallbacks: { clear: data.fallbacks } });
-        experiment = { materials: validated.materials.clear, fallbacks: validated.fallbacks.clear };
-        effects = readExperimentalEffects(data.effects);
-      }
-    } catch { failure = 'Temporary experiment could not be loaded.'; }
     loaded = true;
   });
   $effect(() => {
     const current = JSON.stringify(materialDraftOverrides(drafts));
     if (loaded) try { localStorage.setItem(storageKey, current); } catch { failure = 'Browser storage is unavailable. Export your draft to keep it.'; }
   });
-  $effect(() => {
-    const current = JSON.stringify({ ...experiment, effects });
-    if (loaded) try { localStorage.setItem(experimentKey, current); } catch { failure = 'Browser storage is unavailable. Export your experiment to keep it.'; }
-  });
-  function tryTogether() {
-    effects = { ...experimentalDefaults, sheenAmount: 16, vignetteAmount: 12, edgeAmount: 28, interactionAmount: 20 };
-    experiment.materials.noiseOpacity = 4; experiment.fallbacks.noiseOpacity = 4;
-    delivery.notify('Non-approved combination. Tune or disable each effect below.');
-  }
   function setColor(value: string, change: (value: string) => void) {
     if (CSS.supports('color', value)) { change(value); failure = ''; }
     else failure = 'Enter a valid CSS color or theme token.';
   }
   function reset(all = false) {
-    if (experimental) {
-      effects = { ...experimentalDefaults };
-      if (all) experiment = { materials: { ...defaultMaterialDrafts().materials.clear }, fallbacks: { ...defaultMaterialDrafts().fallbacks.clear } };
-      else experiment[layer] = { ...defaultMaterialDrafts()[layer].clear };
-    } else if (all) drafts = defaultMaterialDrafts();
-    else drafts[layer][baseVariant] = defaultMaterialDrafts()[layer][baseVariant];
-    delivery.notify(all ? 'All drafts reset.' : `${title} ${layer === 'materials' ? 'material' : 'fallback'} reset.`);
+    const defaults = defaultMaterialDrafts();
+    if (all) drafts = defaults;
+    else {
+      drafts.clear = { ...defaults.clear, ...fillAndFilter(surface) };
+      Object.assign(drafts[variant], fillAndFilter(defaults[variant]));
+    }
+    exported = false;
+    delivery.notify(all ? 'All drafts reset.' : `${title} reset.`);
   }
   function prepareExport() {
     const probe = document.createElement('span');
     probe.hidden = true;
     try {
-      source = JSON.stringify(exportMaterialPreset(variant, selected, (value, mode) => {
+      source = JSON.stringify(exportMaterialPreset(variant, selected, value => {
         if (!CSS.supports('color', value)) throw new Error('A draft contains an invalid color. Correct it before exporting.');
-        const sample = samples[mode];
+        const sample = samples.materials;
         if (!sample) throw new Error('Open the material preview before exporting.');
         if (probe.parentElement !== sample) sample.append(probe);
         probe.style.color = value;
         return getComputedStyle(probe).color;
-      }, experimental ? effects : undefined), null, 2);
+      }), null, 2);
     } catch (error) {
       failure = error instanceof Error ? error.message : 'The preset could not be exported.';
       return false;
@@ -105,72 +85,49 @@
   }
   async function copy() {
     if (!prepareExport()) return;
-    try { await navigator.clipboard.writeText(source); delivery.notify(`Copied ${title} with its fallback${experimental ? ' and effects' : ''}. All colors are resolved.`); }
+    try { await navigator.clipboard.writeText(source); delivery.notify(`Copied ${title} with its fallback. All colors are resolved.`); }
     catch { failure = 'Clipboard unavailable. Select the export below to copy it.'; }
   }
   function download() {
     if (!prepareExport()) return;
     const url = URL.createObjectURL(new Blob([source], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url; link.download = `coast-material-${variant}.json`; link.click(); URL.revokeObjectURL(url);
-    delivery.notify(`Downloaded ${title} with its fallback${experimental ? ' and effects' : ''}. All colors are resolved.`);
+    delivery.notify(`Downloaded ${title} with its fallback. All colors are resolved.`);
   }
 </script>
 
 {#snippet canvas()}
-<div class="preview-column">
-    <div class="preview" style:--preview-radius={`${radius}px`}>
+<div class="material-board">
+    <span class="sr-only" id={helpId}>Drag or use the arrow keys to move this sample. Home returns it to its starting position.</span>
       {#each previewModes as mode}
-        <div class="sample glass" class:light={variant === 'glassLight'}
+        <button type="button" class="sample glass material-specimen draggable" aria-describedby={helpId}
+          aria-label={mode === 'materials' ? 'Move native Glass sample' : 'Move fallback Glass sample'}
+          use:moveSpecimen={{slot: mode === 'materials' ? -1 : 1}} class:light={variant === 'glassLight'}
           data-material-sample={mode} bind:this={samples[mode]}
-          role={experimental ? 'group' : undefined}
-          aria-label={experimental ? `${mode === 'materials' ? 'Native' : 'Fallback'} experimental material sample` : undefined}
-          use:experimentalMaterial={{ enabled: experimental, effects }}
-          use:liquidGlass={{ variant: baseVariant, preview: true, surface: selected.materials, fallback: mode === 'materials' && selected.materials.refraction === 0 ? selected.materials : selected.fallbacks, renderer: mode === 'fallbacks' ? 'css' : 'auto' }}>
+          use:liquidGlass={{ variant, preview: true, surface: selected, renderer: mode === 'fallbacks' ? 'css' : 'auto' }}>
           <strong>{title}</strong><span>{mode === 'materials' ? 'Material · native where supported' : 'Fallback · CSS blur'}</span>
-          <span class="sample-detail" data-approval="unapproved">Unapproved</span>
-          {#if experimental}<Button >Focus highlight</Button>{/if}
-        </div>
+          <span class="sample-detail" data-approval={sampleApproval}>{sampleApproval === 'approved' ? 'Approved' : 'Unapproved'}</span>
+        </button>
       {/each}
-    </div>
   </div>
 {/snippet}
 {#snippet inspector()}
-<Heading title="Material tweaker" description="Material presets and fallbacks. Edits are saved as drafts in this browser.">
+<Heading title="Material tweaker" description="Fill and filter are specific to each variant. Other edits apply to all variants. Both previews use the same settings.">
   {#snippet actions()}
-    {#if experimental}<Button  onclick={tryTogether}>Try together</Button>{/if}
     <Button emphasis="subtle" onclick={() => reset()}>Reset selected</Button>
-    <Button emphasis="subtle" onclick={() => reset(true)}>{experimental ? 'Reset experiment' : 'Reset all'}</Button>
+    <Button emphasis="subtle" onclick={() => reset(true)}>Reset all</Button>
     <Button  onclick={copy}>Copy preset</Button>
     <Button  onclick={download}>Download</Button>
   {/snippet}
 </Heading>
 <div class="controls">
-    <label class="field">Preview corner radius · {radius}px<input type="range" min="0" max="80" step="1" aria-valuetext={`${radius} pixels`} bind:value={radius} /></label>
+    <PreviewSelect label="Variant" options={variants} value={variant} topLayer onchange={value => { variant = value; exported = false; }} />
+    <label class="field">Preview corner radius · {radius}px<input type="range" min="0" max="100" step="1" aria-valuetext={`${radius} pixels`} bind:value={radius} /></label>
     <p class="quiet">Native refraction depends on your browser. The CSS fallback has no refraction. Radius and canvas settings do not change presets.</p>
-    {#if experimental}
-      <p class="quiet">Temporary material only. Effects are shared by both previews for comparison; base surfaces remain independently editable. No app presets are changed.</p>
-      {#each effectGroups as group}
-        <section><Heading title={group.title} level={3} description={group.description} />
-          <div class="control-grid">
-            {@render colorControl(`effect-${group.color}`, `${group.title} color`, effects[group.color], value => effects[group.color] = value)}
-            <label class="field">Blend mode<select aria-label={`${group.title} blend`} bind:value={effects[group.blend]}>
-              {#each blendOptions as option}<option value={option.value} disabled={!supportedBlends.includes(option.value)}>{option.label}</option>{/each}
-            </select></label>
-            {#each group.controls as control}
-              <label class="field slider"><span>{control.label}<output>{effects[control.key]}{control.unit}</output></span>
-                <input type="range" aria-label={`${group.title}: ${control.label}`} min={control.min} max={control.max} step={control.step} aria-valuetext={`${effects[control.key]}${control.unit}`} bind:value={effects[control.key]} />
-              </label>
-            {/each}
-          </div>
-        </section>
-      {/each}
-      <section><Heading title="Base surface" level={3} /></section>
-    {/if}
-    <SegmentedControl label="Edit material or fallback" value={layer} options={[{ value: 'materials', label: 'Material' }, { value: 'fallbacks', label: 'Fallback' }]} onchange={value => layer = value as typeof layer} />
     <section>
       <Heading title="Colors" level={3} />
       <div class="control-grid">
-        {#each colorControls as control}
+        {#each colorControls.filter(control => control.key !== 'tint') as control}
           {@render colorControl(`material-${control.key}`, control.label, surface[control.key], value => surface[control.key] = value)}
         {/each}
         <label class="field">Stroke alignment<select bind:value={surface.strokeAlignment}><option value="internal">Internal</option><option value="external">External</option></select></label>
@@ -180,11 +137,11 @@
       <p class="quiet">Use any CSS color, including var(--white), var(--canvas), var(--surface) and color-mix().</p>
     </section>
     {#each sliderGroups as group}
+      {@const target = group.title === 'Fill and filter' ? fill : surface}
       <section>
         <Heading title={group.title} level={3} />
-        {#if group.title === 'Refraction' && layer === 'fallbacks'}<p class="quiet">Retained for export; the CSS fallback does not use these optical parameters.</p>{/if}
         {#if group.title === 'Texture'}
-          <p class="quiet">Non-approved · static monochrome grain sits beneath content. Amount zero keeps the current clean glass.</p>
+          <p class="quiet">Static monochrome grain sits beneath content. Amount zero keeps the current clean glass.</p>
           <div class="control-grid texture-options">
             <label class="field">Grain blend<select aria-label="Grain blend" bind:value={surface.noiseBlend}>{#each blendOptions as option}<option value={option.value} disabled={!supportedBlends.includes(option.value)}>{option.label}</option>{/each}</select></label>
             <label class="field">Grain tint blend<select aria-label="Grain tint blend" bind:value={surface.noiseTintBlend}>{#each blendOptions as option}<option value={option.value} disabled={!supportedTintBlends.includes(option.value)}>{option.label}</option>{/each}</select></label>
@@ -192,10 +149,13 @@
           </div>
         {/if}
         <div class="control-grid">
+          {#if group.title === 'Fill and filter'}
+            {@render colorControl('material-tint', 'Fill tint', fill.tint, value => fill.tint = value)}
+          {/if}
           {#each group.controls as control}
             <label class="field slider">
-              <span>{control.label} <output>{surface[control.key]}{control.unit}</output></span>
-              <input type="range" aria-label={`${group.title}: ${control.label}`} min={control.min} max={control.max} step={control.step} aria-valuetext={`${surface[control.key]}${control.unit}`} bind:value={surface[control.key]} disabled={(group.title === 'Refraction' && layer === 'fallbacks') || (control.key === 'noiseEdgeStart' && surface.noiseCoverage !== 'edges')} />
+              <span>{control.label} <output>{target[control.key]}{control.unit}</output></span>
+              <input type="range" aria-label={`${group.title}: ${control.label}`} min={control.min} max={control.max} step={control.step} aria-valuetext={`${target[control.key]}${control.unit}`} bind:value={target[control.key]} disabled={control.key === 'noiseEdgeStart' && surface.noiseCoverage !== 'edges'} />
             </label>
           {/each}
         </div>
@@ -205,7 +165,7 @@
 {#if exported}<section class="export"><Heading title="Preset export" description="Complete snapshot of the selected treatment and its fallback, with resolved colors. Copy again after further edits." /><textarea aria-label="Preset export" readonly value={source} rows="12"></textarea></section>{/if}
 {/snippet}
 {#snippet browser({heading}:{heading:Snippet})}
-  {@render picker({heading,options:choices,value:variant,change:value=>variant=value as typeof variant})}
+  {@render picker({heading})}
 {/snippet}
 {@render layout({title,canvas,inspector,browser})}
 
@@ -214,10 +174,8 @@
 {/snippet}
 
 <style>
-  .preview-column {position:static;padding:0;min-width:0;}
   .controls .control-grid {grid-template-columns:1fr;}
-  .preview { position: relative; overflow: visible; border-radius: 24px; min-height: 440px; padding: 0; display: grid; align-content: center; gap: var(--preview-gap,24px); }
-  .sample { border-radius: var(--preview-radius); padding: 24px; min-height: 140px; display: grid; align-content: center; gap: 8px; color: var(--white); }
+  .sample { appearance:none; font:inherit; padding: 8px min(6%, 24px); text-align:center; display: grid; align-content: center; gap: 8px; color: var(--white); }
   .sample.light { color: var(--canvas); }
   .sample strong { font-size: var(--text-xl); font-weight: var(--weight-bold); }
   .sample span { font-size: var(--text-md); }
@@ -237,6 +195,5 @@
   output { color: var(--muted); white-space: nowrap; }
   .quiet { font-size: var(--text-sm); color: var(--muted); line-height: var(--leading-normal); }
   .export textarea { width: 100%; font-size: var(--text-sm); }
-  @media (max-width: 900px) { .preview-column { position: static; } .preview { min-height: 360px; gap: var(--preview-gap,24px); } }
   @media (max-width: 480px) { .control-grid { grid-template-columns: 1fr; } }
 </style>

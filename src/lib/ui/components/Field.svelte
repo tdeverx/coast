@@ -1,7 +1,7 @@
 <script module lang="ts">
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  type Requirement = { label: string; icon?: IconName; met: boolean | undefined; detail?: string };
+  export type Requirement = { label: string; icon?: IconName; met: boolean | undefined; detail?: string };
   export type FieldValidation = { state: 'info' | 'pending' | 'valid' | 'verified' | 'invalid'; message: string };
 </script>
 

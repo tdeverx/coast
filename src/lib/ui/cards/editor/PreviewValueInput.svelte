@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import Button from '#lib/ui/components/Button.svelte';
+  import InlineField from '#lib/ui/components/InlineField.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
 
   let { label, value, defaultValue = '', placeholder, inputmode = 'text', update, onfocus, resettable = false }: PreviewValueEditor & {
@@ -21,11 +22,11 @@
 </script>
 
 <div class="value-control">
-  <label class="menu-row value-input">
+  <InlineField {label}>
     <Icon name="list" size={16} />
     <input type="text" aria-label={label} maxlength={200} {value} {placeholder} {inputmode} {onfocus} bind:this={input}
       oninput={event => update(event.currentTarget.value)} />
-  </label>
+  </InlineField>
   {#if resettable && value !== defaultValue}
     <div class="reset-action">
       <Button size="icon" emphasis="subtle" icon="retry" danger
@@ -43,5 +44,5 @@
     inset-block-start:50%;
     translate:0 -50%;
   }
-  .value-input { min-block-size:var(--editor-row-height); }
+  .value-control > :global(label.menu-row) { min-block-size:var(--editor-row-height); }
 </style>

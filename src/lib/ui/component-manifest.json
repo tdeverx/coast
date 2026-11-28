@@ -3,7 +3,7 @@
     "path": "src/lib/ui/components/AccountFields.svelte",
     "elements": [
       "Field",
-      "Icon"
+      "InlineField"
     ],
     "usedBy": [
       "src/lib/auth/ui/AccountAccess.svelte",
@@ -352,14 +352,11 @@
     "path": "src/lib/ui/components/Field.svelte",
     "elements": [],
     "usedBy": [
-      "src/lib/auth/ui/InviteCodeField.svelte",
-      "src/lib/auth/ui/JellyfinFields.svelte",
-      "src/lib/auth/ui/ProfileFields.svelte",
       "src/lib/planning/PlanAction.svelte",
       "src/lib/settings/redesign/IntegrationSettings.svelte",
-      "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/components/AccountFields.svelte",
       "src/lib/ui/components/AvatarPicker.svelte",
+      "src/lib/ui/components/InlineField.svelte",
       "src/lib/ui/components/IntegrationSettings.svelte",
       "src/lib/ui/components/JobSchedule.svelte",
       "src/lib/ui/components/MetadataEditor.svelte",
@@ -367,8 +364,7 @@
       "src/lib/ui/components/SubtitleSearchDialog.svelte",
       "src/lib/ui/work-menu/GameCommands.svelte",
       "src/lib/ui/work-menu/MusicCommands.svelte",
-      "src/lib/ui/work-menu/ReadingCommands.svelte",
-      "src/routes/onboarding/Services.svelte"
+      "src/lib/ui/work-menu/ReadingCommands.svelte"
     ],
     "dynamicComposition": true
   },
@@ -478,9 +474,6 @@
     "elements": [],
     "usedBy": [
       "src/lib/auth/ui/ImportRow.svelte",
-      "src/lib/auth/ui/InviteCodeField.svelte",
-      "src/lib/auth/ui/JellyfinFields.svelte",
-      "src/lib/auth/ui/ProfileFields.svelte",
       "src/lib/auth/ui/ServiceHeader.svelte",
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/providers/trakt/PairingCode.svelte",
@@ -496,12 +489,12 @@
       "src/lib/ui/cards/editor/PreviewSelect.svelte",
       "src/lib/ui/cards/editor/PreviewToggle.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
-      "src/lib/ui/components/AccountFields.svelte",
       "src/lib/ui/components/Button.svelte",
       "src/lib/ui/components/ConnectionCard.svelte",
       "src/lib/ui/components/EmptyState.svelte",
       "src/lib/ui/components/Header.svelte",
       "src/lib/ui/components/Heading.svelte",
+      "src/lib/ui/components/InlineField.svelte",
       "src/lib/ui/components/MediaCard.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PersistentPlayer.svelte",
@@ -525,6 +518,23 @@
     ],
     "usedBy": [
       "src/lib/ui/components/FriendRoster.svelte"
+    ],
+    "dynamicComposition": true
+  },
+  "InlineField": {
+    "path": "src/lib/ui/components/InlineField.svelte",
+    "elements": [
+      "Field",
+      "Icon"
+    ],
+    "usedBy": [
+      "src/lib/auth/ui/InviteCodeField.svelte",
+      "src/lib/auth/ui/JellyfinFields.svelte",
+      "src/lib/auth/ui/ProfileFields.svelte",
+      "src/lib/settings/redesign/SettingsEditor.svelte",
+      "src/lib/ui/cards/editor/PreviewValueInput.svelte",
+      "src/lib/ui/components/AccountFields.svelte",
+      "src/routes/onboarding/Services.svelte"
     ],
     "dynamicComposition": true
   },
@@ -955,7 +965,6 @@
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
-      "src/lib/ui/materials/MaterialTweaker.svelte",
       "src/routes/games/+page.svelte",
       "src/routes/music/+page.svelte",
       "src/routes/onboarding/+page.svelte"

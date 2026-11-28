@@ -1,3 +1,4 @@
+import {approvalStatus} from '../src/routes/ui-preview/reference';
 import {expect,test} from 'bun:test';
 import {menuEntries,menuConditions} from '../src/routes/ui-preview/menu-examples';
 import {createPreviewTransport,id,menuPreviewItem} from '../src/routes/ui-preview/demo/fixtures';
@@ -17,11 +18,13 @@ test('interactive menu fixtures retain modal dialog accessibility through their 
  }
 });
 
-test('menu selection stays flat and approval belongs only to the reviewed episode',()=>{
+test('menu families and their host components start unapproved',()=>{
  expect(new Set(menuEntries.map(entry=>entry.value)).size).toBe(menuEntries.length);
  expect(menuEntries.filter(entry=>entry.value==='media')).toHaveLength(1);
  expect(menuEntries.filter(entry=>entry.value==='filter')).toHaveLength(1);
- expect(menuEntries.flatMap(entry=>entry.examples.filter(example=>example.approval==='approved').map(example=>`${entry.value}:${example.value}`))).toEqual([]);
+ expect(approvalStatus('Header')).toBe('unapproved');
+ for(const entry of menuEntries) expect(approvalStatus('menu.'+entry.value)).toBe('unapproved');
+ expect(approvalStatus('menu.unknown')).toBe('unapproved');
  expect(menuEntries.some(entry=>entry.value==='party-member')).toBe(true);
  expect(menuEntries.some(entry=>entry.value==='profile-background')).toBe(true);
  for(const entry of menuEntries)for(const example of entry.examples){

@@ -4,10 +4,10 @@
   import Icon from '#lib/ui/components/Icon.svelte';
   import usage from './usage.json';
   const sourceCounts: Readonly<Record<string, number>> = {...usage.tokens,...usage.materials,...usage.charts};
-  import {approvalStatus} from './reference';
+  import {approvalStatus, type ApprovalStatus} from './reference';
   let { title, options, value, change, heading: sectionHeading, thumbnail, thumbnailHeight = 44, disabled = false, search = $bindable('') }: {
-    title: string; options: {value:string;label:string;uses?:number;detail?:string}[]; value:string; change:(value:string)=>void;
-    heading?:Snippet; thumbnail?:Snippet<[{value:string;label:string;uses?:number;detail?:string}]>; thumbnailHeight?:number; disabled?:boolean; search?:string;
+    title: string; options: {value:string;label:string;uses?:number;detail?:string;approval?:ApprovalStatus}[]; value:string; change:(value:string)=>void;
+    heading?:Snippet; thumbnail?:Snippet<[{value:string;label:string;uses?:number;detail?:string;approval?:ApprovalStatus}]>; thumbnailHeight?:number; disabled?:boolean; search?:string;
   } = $props();
   function uses(option: {value:string; uses?:number}) { return option.uses ?? sourceCounts[option.value] ?? 0; }
   const filtered = $derived(options.filter(option => `${option.label} ${option.detail ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())));
@@ -49,7 +49,7 @@
         <button type="button" class="menu-row item" aria-pressed={option.value === value} {disabled} onclick={() => change(option.value)}>
           {#if thumbnail}<span class="thumbnail" style:height={`${thumbnailHeight}px`} aria-hidden="true">{@render thumbnail(option)}</span>{/if}
           <span class="menu-row-copy">{option.label}{#if option.detail}<small>{option.detail}</small>{/if}</span>
-          <small class="trailing"><span title={option.uses === undefined ? 'Explicit references in production source' : 'Production render sites for this owner'}>{count} {count === 1 ? 'use' : 'uses'}</span><span>{approvalStatus(option.value) === 'approved' ? 'Approved' : 'Unapproved'}</span></small>
+          <small class="trailing"><span title={option.uses === undefined ? 'Explicit references in production source' : 'Production render sites for this owner'}>{count} {count === 1 ? 'use' : 'uses'}</span><span>{(option.approval ?? approvalStatus(option.value)) === 'approved' ? 'Approved' : 'Unapproved'}</span></small>
           {#if option.value === value}<Icon name="check" />{/if}
         </button>
       {/each}

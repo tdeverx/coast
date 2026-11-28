@@ -6,7 +6,7 @@ import { referenceEntries, referenceHref, referenceSection, resolveReference } f
 import { standard, variantGroups, variantProps, visibleProps } from '../src/routes/ui-preview/item-controls';
 import { contracts } from '../src/routes/ui-preview/props';
 import manifest from '../src/lib/ui/component-manifest.json';
-import { referenceRecipes, componentScenarios, dynamicOwners, scenarios } from '../src/routes/ui-preview/reference';
+import { approvalStatus, referenceRecipes, componentScenarios, dynamicOwners, scenarios } from '../src/routes/ui-preview/reference';
 import { renderedComponents, referenceDispatches, referenceRenderers, internalReferenceOwners, validateRecipeDispatches, validateReferenceCoverage } from '../scripts/ui-inventory';
 
 function sourceFiles(directory:string):string[]{
@@ -39,6 +39,31 @@ test('each named variant is selectable exactly once and quick controls reference
   expect(variantProps('MediaCard','catalogue.cards:rating')).toBeUndefined();
 });
 
+test('inline and stacked fields have distinct reference entries and existing editor links select the inline field', () => {
+  expect(resolveReference('InlineField')?.entry).toMatchObject({title:'Inline Field',category:'elements'});
+  expect(resolveReference('Field')?.entry.title).toBe('Field (old)');
+  expect(approvalStatus('InlineField')).toBe('approved');
+  expect(approvalStatus('Field')).toBe('unapproved');
+  expect(resolveReference('Field','editor.value:inline-value')).toMatchObject({
+    entry:{id:'InlineField'}, state:{reference:'editor.value',scenario:'inline-value'},
+  });
+});
+
+test('bookmarks for shared controls open the promoted owner and preserve its variant', () => {
+  for (const [id, scenario, owner, section] of [
+    ['Button', 'menu', 'Button', 'elements'],
+    ['Button', 'navigation', 'Button', 'elements'],
+    ['editor.toggle', 'toggle-row', 'Toggle', 'elements'],
+    ['onboarding.panels', 'horizontal', 'SegmentedControl', 'elements'],
+    ['editor.carousel', 'carousel', 'editor.carousel', 'components'],
+    ['editor.picker', 'pinned', 'editor.picker', 'components'],
+    ['onboarding.services', 'jellyfin', 'onboarding.services', 'components'],
+  ]) {
+    expect(resolveReference(id, scenario)).toMatchObject({entry:{id:owner, section},state:{scenario}});
+    expect(referenceSection(section + '-old', id)).toBe(section);
+  }
+});
+
 test('the browser lists each owner once and all specimen states resolve from owner and direct links', () => {
   const publicNames = readdirSync(new URL('../src/lib/ui/components/', import.meta.url))
     .filter(name => name.endsWith('.svelte') && !internalReferenceOwners[`src/lib/ui/components/${name}`]).map(name => name.slice(0, -7));
@@ -62,16 +87,21 @@ test('the browser lists each owner once and all specimen states resolve from own
   expect(resolveReference('ui.native', 'skeletons')?.state).toBe(resolveReference('catalogue.rows', 'loading')?.state);
   for (const entry of referenceEntries) {
     expect(new Set(entry.states.map(state => state.id)).size).toBe(entry.states.length);
+    const expectedSection = approvalStatus(entry.id)==='approved' ? entry.category : entry.category+'-old';
     const url = new URL(referenceHref(entry.id), 'http://localhost');
-    expect(url.searchParams.get('section')).toBe(entry.category);
+    expect(url.searchParams.get('section')).toBe(expectedSection);
     expect(url.searchParams.get('component')).toBe(entry.id);
-    for (const section of ['elements', 'components', 'compositions']) expect(referenceSection(section, entry.id)).toBe(entry.category);
+    for (const section of ['elements','components','compositions','elements-old','components-old','compositions-old']) expect(referenceSection(section, entry.id)).toBe(expectedSection);
     for (const child of entry.elements) expect(() => referenceHref(child)).not.toThrow();
   }
   expect(referenceSection('components', 'Toggle')).toBe('elements');
-  expect(referenceSection('elements', 'PlaybackTimeline')).toBe('components');
-  expect(referenceSection('components', 'Shelf')).toBe('compositions');
+  expect(referenceSection('elements', 'PlaybackTimeline')).toBe('components-old');
+  expect(referenceSection('components', 'Shelf')).toBe('compositions-old');
   expect(referenceSection('compositions', 'catalogue.cards')).toBe('components');
+  expect(referenceSection('components-old','WorkMenu')).toBe('components-old');
+  expect(referenceSection('elements-old','InlineField')).toBe('elements');
+  expect(referenceSection('components-old','MediaCard')).toBe('components');
+  expect(referenceSection('compositions')).toBe('compositions');
   expect(referenceSection('charts', 'Shelf')).toBe('charts');
   expect(referenceSection('materials')).toBe('materials');
   expect(referenceSection('charts')).toBe('charts');

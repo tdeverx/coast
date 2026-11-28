@@ -4,7 +4,6 @@ import { libraryTitles, type LibrarySurface } from '#lib/library.js';
 type MenuExample = {
   value: string;
   label: string;
-  approval: 'approved' | 'unapproved';
 } & (
   | { component: string; scenario: string }
   | { filters: 'library' | 'rows'; medium: LibrarySurface | 'all' }
@@ -19,15 +18,15 @@ const mediaExamples = [
 const filterExamples: MenuExample[] = (['library', 'rows'] as const).flatMap(filters =>
   (Object.keys(libraryTitles) as LibrarySurface[]).map(medium => ({
     value: `${filters}-${medium}`, label: `${filters === 'library' ? 'Library & Collection' : 'Rows'} · ${libraryTitles[medium]}`,
-    filters, medium, approval: 'unapproved' as const,
+    filters, medium,
   }))
 );
-filterExamples.push({ value: 'rows-mixed', label: 'Rows · Mixed media', filters: 'rows', medium: 'all', approval: 'unapproved' });
+filterExamples.push({ value: 'rows-mixed', label: 'Rows · Mixed media', filters: 'rows', medium: 'all' });
 
 function menu(value: string, label: string, component: string, inline: string, variants: [string, string][] = [['default', label]]): MenuEntry {
   return {
     value, label, inline, wrappers: ({ 'active-shared': ['Active streams'], 'shared-link': ['Active streams'], notifications: ['Notifications'], 'friend-options': ['Friends'], 'party-member': ['Friends'] } as Record<string, string[]>)[value], examples: variants.map(([scenario, label]) => ({
-      value: scenario, label, component, scenario, approval: 'unapproved',
+      value: scenario, label, component, scenario,
     })),
   };
 }
@@ -35,7 +34,6 @@ function menu(value: string, label: string, component: string, inline: string, v
 export const menuEntries: MenuEntry[] = [
   { value: 'media', label: 'Media', inline: 'Actions for ', examples: mediaExamples.map(([scenario, label]) => ({
     value: scenario, label, component: 'WorkMenu', scenario,
-    approval: 'unapproved',
   })) },
   { value: 'filter', label: 'Filter', inline: 'Filters', examples: filterExamples },
   menu('list-entry', 'List entry', 'WorkMenu', 'Actions for ', [['list-entry', 'List entry']]),

@@ -17,7 +17,7 @@
   {/if}
 {/snippet}
 <div class="service-header" class:jellyfin={provider==='jellyfin'}><AuthSurface>
-  <div class:pairing={!!trailing}>
+  <div class="service-content" class:pairing={!!trailing}>
     <h2 {id}>
       {#if onactivate}
         <button class="menu-row" type="button" aria-controls={controls} aria-expanded={expanded} onclick={onactivate}>{@render content()}</button>
@@ -31,7 +31,8 @@
   .service-header { --tint:var(--trakt-purple); --end:var(--trakt-purple); --strength:36%; }
   .jellyfin { --tint:var(--jellyfin-purple); --end:var(--jellyfin-blue); }
   .service-header:has(button.menu-row:is(:hover,:focus-visible)) { --strength:53%; }
-  .service-header :global(.credential-fields) { background-image:linear-gradient(115deg,color-mix(in srgb,var(--tint) var(--strength),transparent),color-mix(in srgb,var(--end) var(--strength),transparent)); }
+  .service-content::before { content:'';position:absolute;inset:0;border-radius:var(--menu-radius);z-index:-1;pointer-events:none;background-image:linear-gradient(115deg,color-mix(in srgb,var(--tint) var(--strength),transparent),color-mix(in srgb,var(--end) var(--strength),transparent)); }
+  @media (prefers-reduced-transparency:reduce), (forced-colors:active) { .service-content::before {display:none;} }
   .pairing { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--menu-inset); }
   .row-label { flex:1;min-width:0; }
   .approval-status a { color:inherit; text-decoration:inherit; }

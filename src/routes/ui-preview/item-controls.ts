@@ -66,7 +66,7 @@ const quickFields: Record<string,string> = {
   IdentityCard:'progress wrapActions', DetailCard:'title description footerText', EmptyState:'title description icon',
   ProfileRecap:'period movies episodes', SocialControls:'size compact showOverflow', FactList:'items', MetricGrid:'items',
   ConflictList:'conflicts', QueueList:'actions', JobsSettings:'actions redesigned', NotificationToasts:'notifications rich',
-  FormActions:'children', TextLink:'text dialog', Field:'label hint hideLabel', IntegrationSettings:'experimentalGaming experimentalComics',
+  FormActions:'children', TextLink:'text dialog', Field:'label hint hideLabel', InlineField:'label icon hideLabel', IntegrationSettings:'experimentalGaming experimentalComics',
   PartyCard:'inParty embedded', FriendRoster:'friends busy inviteDisabled', ChoiceGroup:'hideLabel defaultOption',
 };
 const labels:Record<string,string> = {initial4k:'Start in 4K',nonApproved:'Pending approval',showCaption:'Show caption',showArtworkMenu:'Show artwork menu',previewArtworkLoading:'Loading artwork'};

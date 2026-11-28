@@ -65,7 +65,7 @@
     {:else if name === 'account.identity'}
       <AuthSurface><div class="menu-row"><AccountIdentity name="Alex" detail={options.detail===false?undefined:'Administrator'} avatar={scenario==='artwork'?'/coast-mark.png':null} status={scenario==='status'?'online':undefined}/></div></AuthSurface>
     {:else if name === 'onboarding.panels'}
-      <SegmentedControl label="Onboarding sections" value={section} options={sections} onchange={value=>section=value}/>
+      <AuthSurface anchor><SegmentedControl label="Onboarding sections" material="clear" value={section} options={sections} onchange={value=>section=value}/></AuthSurface>
       <SegmentPanels index={sections.findIndex(option=>option.value===section)} vertical={scenario==='vertical'}>
         {#snippet children(index)}<AuthSurface><div class="menu-row">{sections[index].label}</div></AuthSurface>{/snippet}
       </SegmentPanels>

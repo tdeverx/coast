@@ -6,6 +6,8 @@
   import PreviewSelect from '#lib/ui/cards/editor/PreviewSelect.svelte';
   import Field from '#lib/ui/components/Field.svelte';
   import Heading from '#lib/ui/components/Heading.svelte';
+  import { useReferenceHandoff } from './handoff';
+  const handoff = useReferenceHandoff();
   import Browser from './Browser.svelte';
   import type { WorkspaceParts } from './workspace';
   let {section,layout}: {section:'typography'|'colors';layout:Snippet<[WorkspaceParts]>} = $props();
@@ -67,7 +69,7 @@
     {#if showExport}<Field label="Configuration"><textarea readonly rows="6" value={configuration}></textarea></Field>{/if}
   </div>
 {/snippet}
-{#snippet browser({heading}:{heading:Snippet})}<Browser title={section==='typography'?'Browse text tokens':'Browse colours'} {heading} {options} value={selected} change={change}>
+{#snippet browser({heading}:{heading:Snippet})}<Browser title={section==='typography'?'Browse text tokens':'Browse colours'} {heading} {options} value={selected} change={value => { if (value !== selected) void handoff('item', () => change(value)); }}>
   {#snippet thumbnail(option)}{#if section==='colors'}<span class="token-dot" style:background={`var(${option.value})`}></span>{:else}<span class="token-letters">Aa</span>{/if}{/snippet}
 </Browser>{/snippet}
 <style>

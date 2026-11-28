@@ -5,6 +5,7 @@
  import MenuPreviewScope from './MenuPreviewScope.svelte';
  import Button from '#lib/ui/components/Button.svelte';
  import Avatar from '#lib/ui/components/Avatar.svelte';
+ import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
  import Field from '#lib/ui/components/Field.svelte';
  import PlaybackTimeline from '#lib/ui/components/PlaybackTimeline.svelte';
  import {usePlayback} from '#lib/playback/context.svelte.js';
@@ -64,7 +65,7 @@
 
 {#snippet actionSlot()}{#if name==='FormActions'}<Button onclick={()=>onevent('slot.action',['Save'])}>Save</Button>{:else}<Button menu label="Preview actions"><Button item icon="heart" onclick={()=>onevent('slot.action',['Favourite'])}>Favourite</Button><Button item icon="bookmark" onclick={()=>onevent('slot.action',['Watchlist'])}>Watchlist</Button></Button>{/if}{/snippet}
 {#snippet avatarSlot()}<Avatar name="Alice" size={48} status="online" />{/snippet}
-{#snippet fieldSlot()}{#if name==='SettingsRow'}<input type="checkbox" aria-label="Preview enabled" />{:else if name==='Field'}<input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else}<Field label="Preview input"><input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} /></Field>{/if}{/snippet}
+{#snippet fieldSlot()}{#if name==='SettingsRow'}<input type="checkbox" aria-label="Preview enabled" />{:else if name==='InlineField'}<input placeholder={String(resolvedProps.label)} oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else if name==='Field'}<input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else}<Field label="Preview input"><input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} /></Field>{/if}{/snippet}
 {#snippet timelineSlot()}<PlaybackTimeline mediaId={movie.id} title={movie.title} detail="2026 · Movie" artwork={movie.poster} current={1800} duration={6600} />{/snippet}
 
 {#snippet profileFields(fields?: ProfileEditFields)}
@@ -104,6 +105,7 @@
     <MenuPreviewScope inline={`Preview ${name} menu`} conditions={{}}>
      <Button menu label={`Preview ${name} menu`}>{@render component()}</Button>
     </MenuPreviewScope>
+   {:else if name==='InlineField' || (name==='AccountFields' && resolvedProps.menuRows)}<div class="inline-field-example"><AuthSurface>{@render component()}</AuthSurface></div>
    {:else if name==='ProgressBar'}<div class="passive-bar">{@render component()}</div>
    {:else if name==='ProgressiveBlur'}<BlurBackdrop>{@render component()}</BlurBackdrop>
    {:else if ['PlaybackTimeline','PartyCard'].includes(name)}<div class="panel-specimen">{@render component()}</div>
@@ -118,6 +120,7 @@
   .component-specimen {position:relative;contain:layout;min-width:0;min-height:min(320px,32dvh);display:grid;grid-template-columns:minmax(0,1fr);align-content:safe center;justify-items:center;gap:16px;width:100%;}
  .component-specimen.wide {justify-items:stretch;}
  .component-specimen > :global(*) {max-width:100%;min-width:0;}
+ .inline-field-example {width:min(100%,var(--auth-width));}
  .panel-specimen {width:min(100%,480px);}
  .specimen-card {width:min(300px,100%);}
  .passive-bar {width:min(360px,100%);height:6px;}

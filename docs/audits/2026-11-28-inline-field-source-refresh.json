@@ -1,0 +1,284 @@
+{
+  "epoch": "2026-11-28-inline-field",
+  "baseline": "0ac2f43a6e1547c5e362639d09a89f40bee2be87",
+  "blanketAcceptance": false,
+  "scope": [
+    "Extract the login row into the Inline Field element and mark the stacked Field as old.",
+    "Split the owner collections by manual approval, clear all approvals including the menus, and group the old collections under one submenu.",
+    "Retire the temporary material experiment and group the four Glass treatments under one owner with variant-specific fill and filter. Share all edits with the CSS fallback and keep refraction native-only.",
+    "Add independent black left and right inset shadows to shared Glass.",
+    "Promote the tuned Glass preview to the production defaults and use its 80px radius on the preview samples.",
+    "Set Default Glass to 120% brightness and 20% canvas fill in both renderers.",
+    "Set Light, Dark and Prominent Glass to 40% fill with their specified blur and brightness.",
+    "Use the shared Glass outer stroke in the CSS fallback.",
+    "Approve the Glass material family, keep brand and hover decorations separate from the shared surface, and limit observer work to surfaces eligible for native refraction.",
+    "Add an independent liquid lens experiment to the admin material preview, with optical controls and a CSS fallback.",
+    "Make Pattern the default shared background for the entire UI reference, sample that canvas at the lens position, and align experimental frost with liquidGL’s source-texel kernel.",
+    "Keep the editor tab and Browse filter during item changes. Use one movable preview silhouette with a shared 100px corner radius across both Glass renderers and Liquid lens.",
+    "Animate Browse selections inside the preview and category changes across the preview and inspector, with the page canvas and navigation stationary.",
+    "Replace background modes in the UI reference with a page-wide pattern, palette, gradient and spacing editor sharing its rendered texture with Liquid lens.",
+    "Match the experimental Liquid lens optics and inspector ranges to liquidGL, with velocity-driven fluid interaction, pointer tilt, capture resolution and reveal controls.",
+    "Normalize unitless Liquid lens controls to percentages, coordinate motion on one animation clock and reuse the snapshot texture when its dimensions match.",
+    "Default the shared canvas to Coast dots with a radial gradient and 25px spacing. Clarify the reference optics preset and let admins copy the current Liquid lens settings.",
+    "Add a separate CSS-pixel backdrop frost to Liquid lens, with cached separable Gaussian blur and a default radius of zero.",
+    "Use the moving pill as the segment hover fill and apply its former 8% fill within button corners.",
+    "Replace both Liquid lens frost sliders with independent CSS-pixel blur, grain size and grain intensity. Generate monochrome grain procedurally and remove fluid deformation.",
+    "Restore liquidGL v3 Frost sampling, its 0–10 control and its fixed 12px CSS fallback. Remove the separate grain and backdrop blur.",
+    "Match the Liquid lens controls to liquidGL, retain the shared preview shape and map each numeric control to 0–100% in 0.5% increments.",
+    "Retain native inset Glass shadows and paint fractional external strokes with whole-pixel coverage and proportional opacity. Set stroke opacity to 20%, side shadows to 80% and top and bottom lights to 30% and 20%.",
+    "Port the eight award forms into the admin reference with the native workspace, per-form controls, title artwork and browser-local diary. Retain the on-demand depth model.",
+    "Upload optical settings when they change and reuse them across animated Liquid lens frames.",
+    "Keep the selected compact editor section stable through native snap and focus events, and fit dropdowns to their own scrolling inspector."
+  ],
+  "verification": {
+    "hosted": false,
+    "localBrowser": [
+      "Checked native login field names, password masking, sequential focus and submit readiness in Chromium against the local test database.",
+      "Exercised the editable Inline Field, the stacked Field (old), their standalone and previously bookmarked examples, and candidate search.",
+      "Checked the Old submenu using keyboard at 1200 px and touch at 390 px. Verified the empty approved collection, the Inline Field bookmark, the old Work Menu entry and all 20 menu families reporting Unapproved.",
+      "Verified all four Glass variants at 1200 px and 390 px. Checked live stroke edits on both renderers, independent fill per variant, draft reload, exported surface equality except for refraction, and reset.",
+      "Verified opposite signed horizontal depths on both preview renderers, independent shadow controls, variant switching, persistence, export and reset at 1200 px and 390 px.",
+      "Read the selected Default variant from the open material editor. Verified the tuned blur, stroke, four edge controls and preview radius in fresh 1200px and 390px browser sessions, including the rendered native and fallback edge shadows.",
+      "Compared every exported material property and computed outer, inner and stroke shadows across four variants with native and CSS renderers at 1200px and 390px.",
+      "Checked real frost against the clear sample using pixel differences in Chromium at 1280px (WebGL) and 390px (CSS fallback), plus preset selection, keyboard placement, dragging and reset. Exercised image upload and removal on desktop.",
+      "Compared the computed Glass surface, filter and edge styles with shared Glass across 349 reference states and eight app views. All 702 visible surfaces matched.",
+      "Exercised Browse item changes and reference category changes in Chromium at 1280px and 390px. Inspected the preview at mid-transition, confirmed the inspector only joins on category changes, and exercised reduced motion and the animation fallback.",
+      "Checked that all six patterns, five palettes and four gradient choices produce distinct pixels at 1280px and 390px. Verified spacing, lens updates, cross-section retention and restoration of the default canvas.",
+      "Exercised optical slider endpoints at 1280px and 390px, capture density, fluid strength/radius/viscosity, eased tilt, reveal, reset, reduced motion, and CSS and forced-color fallbacks. Measured composited fluid deformation beyond all four edges against the Grid canvas.",
+      "Checked percentage endpoints and shader mappings, keyboard input, texture reuse on pattern changes, zero idle draws with highlights paused, and fluid, tilt and fallback response in Chromium.",
+      "Measured stripe contrast at 6 CSS px across 0.5×, 1× and 2× capture in desktop and mobile Chromium. Checked cache reuse during drag, repaint on canvas edits, independent sliders, reset and the CSS fallback.",
+      "Checked hover fill, button radius and the sliding indicator on the dev preview in Chromium, Firefox and WebKit. Compared side-shadow contribution on both sides and the top and bottom edges of a rounded test surface.",
+      "Measured stationary grain at 0, 6 and 16 px blur and compared 1 px and 4 px grain in Chromium at 1280 px and 390 px. Checked blur against stripe contrast at three capture densities, cache reuse on drag, reset, CSS fallback and forced colors.",
+      "Compared the opaque interior RGB channels against the upstream WebGL shader in Chromium at Frost 0, 0.1, 4 and 10, corner radii 8 and 64, and with refraction and aberration on and off. All 16 comparisons were exact. Verified the live control, reset default and CSS-only fallback.",
+      "Compared the WebGL output to the liquidGL shader across 80 parameter and display-density cases. The largest per-channel difference was one level out of 255. Exercised all 11 slider mappings, preset round trips, tilt, capture, specular and reset at 1280 px and 390 px.",
+      "Isolated the stroke and side shadows separately on the open Zen Browse tab. With a 0.25px external spread Firefox and WebKit painted the right and bottom differently from the top and left. Measured equal coverage on all four edges at the final opacity in Chromium, Firefox and WebKit at 1× and 2×.",
+      "Chromium SwiftShader, 1280×850, 12 consecutive animated highlight draws: static optical uniform writes fell from 108 to 0, with 0 texture uploads in both runs. Against liquidGL, all 80 RGBA comparisons stayed within one channel level.",
+      "Exercised all eight Awards forms in the native editor at 1280×850 and 390×844. Checked ticket admission/reset, preview title selection, arcade issuance, weekly and shared travel logging, and the original depth worker. Verified live TMDB search, discovery and artwork selection from the ticket controls. Checked that the stub peels and fades before the ticket turns on all four dies with tilt disabled.",
+      "Opened the promoted Button menu from an old bookmark, toggled its menu item, and verified the sign-in fields, carousel, and normal Liquid lens controls in Chromium. Browse showed ten elements and ten components. The eleven slider controls were present and Reset lens was exercised.",
+      "Measured the carousel hover indicator at both edges in Chromium at 1280 and 390 px. Eight pixels into the 48 px fade, the indicator contributed 16–18% of its unmasked pixel contrast. Checked the centered arrow highlight under the same mask."
+    ]
+  },
+  "files": {
+    "docs/design.md": {
+      "previous": "69e96392affbbc53973732581acecb79f0e14a97258c9e7102f6a465d456c660",
+      "current": "f66947fefc36f4cc031c92cf485fff6e302fe8e8c153d8d799e884486bc2b1e8"
+    },
+    "src/lib/auth/ui/InviteCodeField.svelte": {
+      "previous": "8d49cf5487b1ab87e59cde2d7202bf0fc97373d2c5b0e27fb52173bdda7cf4cb",
+      "current": "84691a0b8678380e04c72b19b75ec70a72bb1af6685a55d5512edd71d39771aa"
+    },
+    "src/lib/auth/ui/JellyfinFields.svelte": {
+      "previous": "9f4f99ad7af1171c6141c18455a7e3a36beca8a1fdc14ea0d0abaec9d01c8c2e",
+      "current": "8a8cc1169eb422ae80a926b1a1542141ebfe4fc6ffed14d3e4fe468d829b96e2"
+    },
+    "src/lib/auth/ui/ProfileFields.svelte": {
+      "previous": "8175d2dd22041233a3cb27334f9574acbdfb3ced64d837902906093b9ce4c6ff",
+      "current": "f0453e11f6b6ab66816002f5c718e97827f2fbe32d4a6f2296e7640ab7598a18"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "3aeed964e6dd8caa57f849cb0e5d856932efde8030b79b75dfb830138e43ec8e",
+      "current": "dcbc17e5baebdadc9af1d44daff256cc63aabd5c7ee5c99b376b56e9093dc1b4"
+    },
+    "src/lib/ui/cards/editor/PreviewValueInput.svelte": {
+      "previous": "ea16cb35285b637cb1cfff6e49782aff7fb9e2ff105a94089a08581f605c7284",
+      "current": "2fdb751ed915925935bed5daed335a1f12d79215eb38adcbc9a5914a617656f6"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "4dee3fb799ac69410c0eea36c10842b4f98ee1284d0028f5ea5fb58ea937c037",
+      "current": "4175beda77a881507793a4cfc66fcb132e8061995a4d75fde50531edbe989656"
+    },
+    "src/lib/ui/components/AccountFields.svelte": {
+      "previous": "35f8ec0cd6f0aa270402ca7263e909c770b16c226a772ce3114e8b6485dade16",
+      "current": "6a45a85364b5ec8f41afd7e975c943d8acd66f618a21726e340b4f5e8182d41b"
+    },
+    "src/lib/ui/components/Field.svelte": {
+      "previous": "bd5f5168a22c350939fdc94454a2410efc2173739abd5235ac6f3be15e02be72",
+      "current": "c02441cda683ad5b78e05810dd43456e21d6487ebf60d439ad480be1cfc43f1b"
+    },
+    "src/routes/onboarding/Services.svelte": {
+      "previous": "55bcaffcb6a571260b1e468e3b8ce5177d6a181c066335bb9767cf8724e0a0e8",
+      "current": "e30596c202a1fc33925f22bb2258ed27f63835761c7a068df9e14bfd25bcedea"
+    },
+    "src/routes/ui-preview/ComponentSpecimen.svelte": {
+      "previous": "94eaf59cce201ccdf38cf1471bfaea49243268eb61276af55733d366199defe7",
+      "current": "8863ecf5517a6ea6cd385535093c9f482f3654ca571926927a22b9561adabfde"
+    },
+    "src/routes/ui-preview/Demo.svelte": {
+      "previous": "0f07ea41b533997223fcb9a620a9290527b7f9f4d3143538898549ba87a3deb5",
+      "current": "0c00a6fb5fd96aefec5f79a542ce4b3bbc2cc657ded5eafea18b7578b89a5962"
+    },
+    "src/routes/ui-preview/catalog.ts": {
+      "previous": "a79e6e6806a978b2cc622393fd60ac72096a67d33c7a46704bfb4820c36dfb6a",
+      "current": "9dbcc6c3d0d7f86a6a15b0c8ecd15525e3210d727f62884dc8d410ff928f46cd"
+    },
+    "src/routes/ui-preview/demo/+page.svelte": {
+      "previous": "0d6d7aa226fff08ff79fa0e86ccc831c0d6e272fc00347f9a29fc56f9b3ac70f",
+      "current": "c0cf915daf52dc72568aa717b6b7b94ee6aa90469dadbc113f07a13a9d928a47"
+    },
+    "src/routes/ui-preview/item-controls.ts": {
+      "previous": "7ead60350564ef70e997408b4668beec8e7ef3f4583d91077aae93da0048c8ec",
+      "current": "5792542eb6b32107adf92cf7296010b96e8c16343626a26d2b81034f184b7a73"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "926a7125fa23d6421cdae0a23f6ae75ee1c441593b504eff3c6dc7896aa4c645",
+      "current": "ee12f351a523a09c8f797e62b6b48f3bdb4dc75cf8fdbda9ea0ed7f2ced30a3d"
+    },
+    "src/routes/ui-preview/props.ts": {
+      "previous": "59b0b292193b67a80b1d646273bbe8272555e3a631d267bef3008e96c11785d7",
+      "current": "8b012f9d9ead636c6ba5cb42533b035c88dc8c9fdd87a317ec3a0f165e1a14a6"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "159b57411dda4dfb5e035951f1574a3bae602b0b6daa634798572ec77e302c78",
+      "current": "8835c0a9567680a02c411707a3ea54fc8dac5ee03b0d3d13184578a3967cfd6f"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "52db698f9876e491528851bbdcbc7e0109a30f18a0fdbe81e37404ab87c66ce9",
+      "current": "90140ebac7d041550f165790940f37cba9669ca001fb4230589ec4f508d5b74f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "faba6e663aef660a2d47ed29e07b04bfb0545c4d3d92e62f301cf1fd65c5378b",
+      "current": "b1d42444f6fa8fdd484fe8ebeb6357e57de5d174682f966007a2fea7dcd1192f"
+    },
+    "tests/ui-reference.test.ts": {
+      "previous": "c1cecf99763335856d03d86ff19a63fe9fc37ea85d04e6050ecbea6b3aa67fac",
+      "current": "94b83945eb2997963f128548ca75073d0b7bebac363747a87092ba39157db6f7"
+    },
+    "src/routes/ui-preview/+page.svelte": {
+      "previous": "317daf9c0721422945e41d7c8962722171143b974423e840106956027525e049",
+      "current": "a9f565e98f1c294621b506cf91b8dcd519194826b5cc5da3f36bd5e8583aeb05"
+    },
+    "src/routes/ui-preview/Browser.svelte": {
+      "previous": "6b912fe50202540b452d00c98df60790ec998cbffb3b22012cd938f51e44ef74",
+      "current": "6d795ed5a00ccdf8f6fd616b765ce4f91aaf9158b34ba278b15232be628d0f46"
+    },
+    "src/routes/ui-preview/MenusPreview.svelte": {
+      "previous": "617fc332ec389ff7cc6605c66592b208ef886ace2f1ac78e9b9cc39a82350dbe",
+      "current": "b3cff5c8d8aefbf1e58f52ecc5e3946e7d3e26b617dc58a2483260885002acc0"
+    },
+    "src/routes/ui-preview/menu-examples.ts": {
+      "previous": "953d22b3a9d74dc6d78fc370beb44ec2802692c39c1deba0d266e2eb499744e9",
+      "current": "01661c37f0dda83f9f5f92a4b636a4112321827510343d7a4d6673529521c478"
+    },
+    "tests/ui-menu-preview.test.ts": {
+      "previous": "fbb00dfdc1b02bc48179fe2e1d11ecfb4687523fa587678122936a086e8311f7",
+      "current": "72976b4697cce9b01c987b99e03c07f645b32acd8c1c7b7e27df6b0b94bcddf0"
+    },
+    "docs/experimental-features.md": {
+      "previous": "b61887b20106f387afcda3de1ec315d817bc77380bf068d35248f678779ce567",
+      "current": "6d3c4009c79d39a6a15a97f0e4437e0a84901a9b304a68920d1d8f46deccc947"
+    },
+    "src/app.css": {
+      "previous": "002c482500be85158eddab05129939d1a9e862a041bd7812e977a48cc9d0367e",
+      "current": "a2a8d5c488e79417732c01cf0da854e6b3b35f53fb3b0aa32935150ef6a3dd5d"
+    },
+    "src/lib/ui/materials/MaterialTweaker.svelte": {
+      "previous": "5d39c9e865790c010ab5e3c33d002ae8e26b7eaed98b58de77f03b531ad31b5c",
+      "current": "d4e095ac59fda997af8b9680221b19cdc9b7c064c27eb386c5b485a8b7ad8a38"
+    },
+    "src/lib/ui/materials/export.ts": {
+      "previous": "333a8060477f272e3153d09a2a265526b0e81452a9ac00b059b5f6de12aaab6c",
+      "current": "2ca4af97a488bbf765dacefc93f3e8ba7089bd5fa7937442513a5f3d450f42ed"
+    },
+    "src/lib/ui/materials/tuning.ts": {
+      "previous": "8bc1a8e0de11cfd63a4308c9a85e1b6232537a3fb0a4d5b49b91fd95963ce8fe",
+      "current": "160649f6f235c08c695dc8735c3be889c4e1eeb455237b96c9d293cef6f0eb3f"
+    },
+    "tests/material-export.test.ts": {
+      "previous": "742c8f9eb001da6b16506d95b6e4ee203afaaeb597859038dc64d688b2c44108",
+      "current": "39fd75f5f0e2fb5b15722d6dac7d823d596c41fa06de2eae16f2e274eff09837"
+    },
+    "tests/material-tuning.test.ts": {
+      "previous": "890ac629bdb81e6be7acc264268ddecb4fd6628b4c0871e57df543d4f2290db1",
+      "current": "63c5bfc7556a51276c40471abd0882b44d0d2e4d9020014065dc0dd0d1081cbc"
+    },
+    "src/lib/ui/materials/glass.ts": {
+      "previous": "8cef3d0234e1eedbdfb55c5b7e5f53f4c0bf52c5aac58194bbd0869b01d058fb",
+      "current": "70f01ccd0ba00505e122822d7d2e58b78639bd4b5f07e9cf342f2cfc0e64b71b"
+    },
+    "src/lib/ui/materials/presets.ts": {
+      "previous": "99f763a5d72ee1d7189fd9580e5278cfdda69a2ddf281f7a54745d0d7fb49e77",
+      "current": "afdf79822ff2042042e3d354c259a19caf0a90fefe72f4882595a118b4c0da17"
+    },
+    "src/lib/auth/ui/AuthSurface.svelte": {
+      "previous": "ce21460e8977131f999db5dbb693bce72d90ddb3db8a15c9e183f79ef58b5d4c",
+      "current": "5a624e99e11e831562e691afa3af5931206406b0fb2b95e6585555a7bd6dea25"
+    },
+    "src/lib/auth/ui/ServiceHeader.svelte": {
+      "previous": "88d62ea979706480a4f68389bfb145830dd9a794aebd2a2e7a5163fc148ced19",
+      "current": "4f58d9ccd568d2edb7e7897fb210dcd3494d407b15876b60695f4cce9fbb4888"
+    },
+    "src/lib/ui/components/Button.svelte": {
+      "previous": "2b25ca2f6a2ee3524c130727cbadf42dfe8c2d18edd82d8bdb31fb4115498200",
+      "current": "b598c7bf58b9997a8fc0920e1d4e97c40e20447c6f6af3d6481afd88f3fd2479"
+    },
+    "src/lib/ui/cards/editor/SettingsCarousel.svelte": {
+      "previous": "1f413261ab9ebda2e0d2a1b40ffbf5c4ca0b2f43839cab8302e8d702ccf9a2d0",
+      "current": "66d094f19e32686cdbbf905fb3c7f89904d7e328873c30331b5e41797439d6a8"
+    },
+    "src/lib/ui/components/SegmentedControl.svelte": {
+      "previous": "37b6b11e105d0a973e73387b463e9a0f291fe2ec573cd7d5b695f034f7205172",
+      "current": "39f78ed3fdef1eb5f1ec28b6eca7c12081e71258552c483416bac9f1708bec6d"
+    },
+    "src/lib/settings/settings-surface.css": {
+      "previous": "930530a26c6524a7fa20edc6284a6dd10ff7eb0355503430cefe3bf716bdec03",
+      "current": "546468ef43b95b3761199bd8ebe021e6e600207dae53f2abdd7d53ad02449c76"
+    },
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": {
+      "previous": "76c1a82e81a2f814ab2badecd0e72ce31ef65988bb33d4770dacf490e9ddcd3d",
+      "current": "04abd1f62180bb391306d67e951c54bd90c5d0ccdd6290993f975c29f3d7c940"
+    },
+    "tests/glass-lifecycle.test.ts": {
+      "previous": "d0ea63773a3834c1057950afdede64558eeca2ea869d26362b506aea8dc7bf85",
+      "current": "9c1311b002961310b7cde9805328039a32defcc07ef4cf9b95636544d6a71b09"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "feb3227e02ce5b402bfe7edc2f48c8f9f08f4cb335acb108a49885ba543602bd",
+      "current": "c7d19501b73a248cfeb4cee6fe8cc25dbb5abdf6d53e0638c90d510ed177d892"
+    },
+    "src/routes/ui-preview/workspace.ts": {
+      "previous": "6d0750b2513866d5e106a987860f9105c77f8f91fe2dc54285d6abb38590355b",
+      "current": "acb8507b53f0f75bf4a60f87e5382567f1673f23f5271a6331b9c085e9e80ba7"
+    },
+    "src/routes/ui-preview/Workspace.svelte": {
+      "previous": "405deb6985c3b6d5bedb84adf41eadbd6deae260441f7d557f98e414c490c14c",
+      "current": "1fc10953f4ac66be5a1d1a9ff22c2bb93f9f6df3760126be333ce53ab4ca8db8"
+    },
+    "src/routes/ui-preview/BlurBackdrop.svelte": {
+      "previous": "990be45fe3e4613efffc741bcd5e1d7344672dc5271f4a3e51dc256b17e37134",
+      "current": "50eec40cc9310a123e161da7d1506e48a95b87d830edc2d2d7ea97b991453726"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "d484ab188ffd91b7a51603e690f3034b6b607980ab46a80f33bb6c37be3629fd",
+      "current": "161c3333b523ac16ab64853acfceb9528b0c4bb73d1f8ef259ad1106c3011906"
+    },
+    "src/routes/ui-preview/Foundations.svelte": {
+      "previous": "e06d860e0915653618454e206580f0ac3e912f233546b16ffc8d8a4ea3781f41",
+      "current": "92d73877a3d5a483694fe35bc06f14e5cc7a58922df1ea4572d61cd667c3d35b"
+    },
+    "src/routes/ui-preview/charts/ChartGallery.svelte": {
+      "previous": "68d6da0401a8faf48fc2a3aeee3d295ebce643a6217b9453e14be8429173c147",
+      "current": "c43ad375074985535389a287b2ffcb3d1cb45dd4680e8531cdfb844210462f6c"
+    },
+    "src/routes/ui-preview/ComponentPlayground.svelte": {
+      "previous": "ed934e89c0afd0d8e29cb7bf249eb4a891b5fa8c44855b4a2e9e8a4be3c6fcc7",
+      "current": "f7fac65ea4958c33f77b9b0b751c5840d8fa9d6fdca16c15b189dd643796efbc"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "3c1467d56680f11f5a62fca12668e7a473c0bf28cd548cd0c82f833545b1d77d",
+      "current": "2dd58f37d8604565d81ef2005578cadce3780a32dbe8b9131aec632d4a84c8d0"
+    }
+  },
+  "addedFiles": {
+    "src/lib/ui/components/InlineField.svelte": "c92472040bc19813ab3cf74f09c2f386060934129c80d06b22b61a09e55c6e08",
+    "src/lib/ui/materials/liquid-lens.ts": "dc3a60c71b7308f7d748e2cebd4d027ef86bb6f96da96c3d1733ad0117bef007",
+    "src/routes/ui-preview/materials/LiquidLens.svelte": "a3e59b2cd743adb70d46d0d60dca978fcab05df7d2771852b49cddcb56ff264d",
+    "src/routes/ui-preview/ReferenceCanvas.svelte": "29edb57bc3359d12025ab35c691df745923f5a1ab7dc9d8b4783deee87adafa7",
+    "src/lib/ui/materials/move-specimen.ts": "b32d7c5eefe9af2dceca6c2c79f240772a9eef5aba21468d58cd7f17a9de6981",
+    "src/routes/ui-preview/handoff.ts": "a23b341d14705aab9b346726e5b51751375019af755beb7c1790df66872fa9b7",
+    "src/routes/ui-preview/pattern.ts": "af3ecaf125ea27f62409977fc2c3ae2ce98cbebb81eeda53c3a241dfd18c69c9"
+  },
+  "retiredFiles": {
+    "src/lib/ui/materials/experimental.ts": "e28fdab493940eb7181e2d1beb069b5a49693e7eef0072e7aafdf02f76f79f93",
+    "tests/material-experiment.test.ts": "6fa265bb4e830de7aec228f5b62683df4d459e338333368ec8c35775a0465ec3"
+  }
+}

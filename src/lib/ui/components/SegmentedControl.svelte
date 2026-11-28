@@ -49,7 +49,6 @@
     max-width: 100%;
     width: max-content;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--white) 5%, transparent);
   }
   .segmented-control {
     width: max-content;
@@ -61,6 +60,6 @@
   }
   .segmented-control > button:disabled {color:var(--muted);opacity:.55;cursor:default;}
   .control-viewport {max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:inherit;}
-  .picker-container.glass {background:var(--coast-glass-fill);}
+  .picker-container:where(:not(.glass)) {background:color-mix(in srgb, var(--white) 5%, transparent); }
   .navigation button {padding-inline:18px;}
 </style>

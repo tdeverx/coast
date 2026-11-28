@@ -2,6 +2,7 @@
   import { useMenuPreview } from '#lib/ui/controls/menu-preview.js';
   import { reportFailure } from '#lib/ui/client-context.js';
  import AvatarPicker from '#lib/ui/components/AvatarPicker.svelte';
+ import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
  import AccountFields from '#lib/ui/components/AccountFields.svelte';
  import { availabilityControl } from '#lib/ui/controls/actions.js';
   import { tick, untrack } from 'svelte';
@@ -15,6 +16,7 @@
   import { id,today,movie,show,episode,items,facts,days,journal,provider,job,music,track,menuPreviewItem,menuPreviewJob } from './demo/fixtures';
   let Avatar = $state<typeof import('#lib/ui/components/Avatar.svelte').default>(null!);
   let ChoiceGroup = $state<typeof import('#lib/ui/components/ChoiceGroup.svelte').default>(null!);
+  let InlineField = $state<typeof import('#lib/ui/components/InlineField.svelte').default>(null!);
   let Field = $state<typeof import('#lib/ui/components/Field.svelte').default>(null!);
   let FormActions = $state<typeof import('#lib/ui/components/FormActions.svelte').default>(null!);
   let WorkListActions = $state<typeof import('#lib/ui/components/WorkListActions.svelte').default>(null!);
@@ -112,7 +114,7 @@
   function openStyleMenu() { styleMenu?.openAt({ x: 24, y: 84 }); }
   const options=[{value:'all',label:'All'},{value:'watching',label:'Watching'},{value:'completed',label:'Completed'}];
   const loaders = import.meta.glob<{default: any}>('/src/lib/ui/components/*.svelte');
-  const recipes: Record<string,string[]> = {"PersistentPlayer":[],"SyncedControls":[],"OperationProgress":["OperationProgress","Button"],"SettingsRow":["SettingsRow","Button"],"Toast":["Toast","Button"],"AvatarPicker": ["Avatar", "Button", "Field", "RowFilter"], "AccountFields": ["Field"], "PartyCard": ["PartyCard", "Button", "PlaybackTimeline"], "ActivityHeader": ["ActivityHeader"], "ProgressBar": ["ProgressBar"], "ProgressiveBlur": ["ProgressiveBlur"], "IdentityCard": ["Avatar", "Button", "IdentityCard"], "FriendsPanel": ["Button", "FriendsPanel"], "StreamsPanel": ["Button", "StreamsPanel"], "FriendRoster": ["Button", "FriendRoster"], "NotificationInbox": ["Button", "NotificationInbox"], "RecommendAction": ["Button", "RecommendAction"], "ReactionActions": ["Button", "ReactionActions"], "SocialControls": ["Button", "SocialControls"], "Brand": ["Brand", "Button"], "Button": ["Button"], "CollectionProjectionSettings": ["Button", "CollectionProjectionSettings"], "ConflictList": ["Button", "ConflictList"], "ConnectionCard": ["Button", "ConnectionCard"], "DetailCard": ["Button", "DetailCard", "Shelf"], "Dialog": ["Button", "Dialog"], "EmptyState": ["Button", "EmptyState"], "FactList": ["Button", "FactList"], "Heading": ["Button", "Heading", "RowFilter"], "Header": ["Button", "Header"], "Icon": ["Button", "Icon"], "IntegrationSettings": ["Button", "IntegrationSettings"], "JobSchedule": ["Button", "JobSchedule"], "JobsSettings": ["Button", "JobsSettings"], "WorkMenu": ["Button", "WorkMenu"], "MediaActivity": ["Button", "MediaActivity"], "MediaCard": ["Button", "MediaCard"], "MediaDetailRows": ["Button", "MediaDetailRows"], "MediaDetails":["MediaDetails"],"DetailOverlay":["DetailOverlay","MediaDetails","Button"], "MediaPage": ["Button", "MediaPage", "RowFilter"], "MediaHero": ["Button", "MediaHero"], "MetadataEditor": ["Button", "MetadataEditor"], "MetricGrid": ["Button", "MetricGrid"], "NotificationToasts": ["Button", "NotificationToasts"], "Pagination": ["Button", "Pagination"], "PlaybackTimeline": ["Button", "PlaybackTimeline"], "ProfileEditor": ["Button", "ProfileEditor"], "ProfileRecap": ["Button", "ProfileRecap"], "ProviderAutomation": ["Button", "ProviderAutomation"], "QueueList": ["Button", "QueueList"], "TextLink": ["TextLink"], "Rating": ["Button", "Rating"], "RequestDialog": ["Button", "RequestDialog"], "RowFilter": ["Button", "RowFilter"], "RowStyleMenu": ["Button", "RowStyleMenu"], "SegmentedControl": ["Button", "SegmentedControl"], "Toggle": ["Toggle"], "Shelf": ["Button", "RowFilter", "Shelf"], "Avatar": ["Button", "Avatar"], "ChoiceGroup": ["Button", "ChoiceGroup"], "Field": ["Button", "Field"], "FormActions": ["Button", "FormActions"], "WorkActions": ["Button", "WorkActions"], "PartyMenu": ["Button", "PartyMenu"], "WorkListActions": ["Button", "WorkListActions"]};
+  const recipes: Record<string,string[]> = {"PersistentPlayer":[],"SyncedControls":[],"OperationProgress":["OperationProgress","Button"],"SettingsRow":["SettingsRow","Button"],"Toast":["Toast","Button"],"AvatarPicker": ["Avatar", "Button", "Field", "RowFilter"], "AccountFields": ["Field"], "PartyCard": ["PartyCard", "Button", "PlaybackTimeline"], "ActivityHeader": ["ActivityHeader"], "ProgressBar": ["ProgressBar"], "ProgressiveBlur": ["ProgressiveBlur"], "IdentityCard": ["Avatar", "Button", "IdentityCard"], "FriendsPanel": ["Button", "FriendsPanel"], "StreamsPanel": ["Button", "StreamsPanel"], "FriendRoster": ["Button", "FriendRoster"], "NotificationInbox": ["Button", "NotificationInbox"], "RecommendAction": ["Button", "RecommendAction"], "ReactionActions": ["Button", "ReactionActions"], "SocialControls": ["Button", "SocialControls"], "Brand": ["Brand", "Button"], "Button": ["Button"], "CollectionProjectionSettings": ["Button", "CollectionProjectionSettings"], "ConflictList": ["Button", "ConflictList"], "ConnectionCard": ["Button", "ConnectionCard"], "DetailCard": ["Button", "DetailCard", "Shelf"], "Dialog": ["Button", "Dialog"], "EmptyState": ["Button", "EmptyState"], "FactList": ["Button", "FactList"], "Heading": ["Button", "Heading", "RowFilter"], "Header": ["Button", "Header"], "Icon": ["Button", "Icon"], "IntegrationSettings": ["Button", "IntegrationSettings"], "JobSchedule": ["Button", "JobSchedule"], "JobsSettings": ["Button", "JobsSettings"], "WorkMenu": ["Button", "WorkMenu"], "MediaActivity": ["Button", "MediaActivity"], "MediaCard": ["Button", "MediaCard"], "MediaDetailRows": ["Button", "MediaDetailRows"], "MediaDetails":["MediaDetails"],"DetailOverlay":["DetailOverlay","MediaDetails","Button"], "MediaPage": ["Button", "MediaPage", "RowFilter"], "MediaHero": ["Button", "MediaHero"], "MetadataEditor": ["Button", "MetadataEditor"], "MetricGrid": ["Button", "MetricGrid"], "NotificationToasts": ["Button", "NotificationToasts"], "Pagination": ["Button", "Pagination"], "PlaybackTimeline": ["Button", "PlaybackTimeline"], "ProfileEditor": ["Button", "ProfileEditor"], "ProfileRecap": ["Button", "ProfileRecap"], "ProviderAutomation": ["Button", "ProviderAutomation"], "QueueList": ["Button", "QueueList"], "TextLink": ["TextLink"], "Rating": ["Button", "Rating"], "RequestDialog": ["Button", "RequestDialog"], "RowFilter": ["Button", "RowFilter"], "RowStyleMenu": ["Button", "RowStyleMenu"], "SegmentedControl": ["Button", "SegmentedControl"], "Toggle": ["Toggle"], "Shelf": ["Button", "RowFilter", "Shelf"], "Avatar": ["Button", "Avatar"], "ChoiceGroup": ["Button", "ChoiceGroup"], "Field": ["Button", "Field"], "InlineField": ["InlineField"], "FormActions": ["Button", "FormActions"], "WorkActions": ["Button", "WorkActions"], "PartyMenu": ["Button", "PartyMenu"], "WorkListActions": ["Button", "WorkListActions"]};
   $effect(() => {
     const selected = name;
     ready = false;
@@ -124,6 +126,7 @@
       switch(component) {
         case 'Avatar': Avatar = module.default; break;
         case 'ChoiceGroup': ChoiceGroup = module.default; break;
+        case 'InlineField': InlineField = module.default; break;
         case 'Field': Field = module.default; break;
         case 'FormActions': FormActions = module.default; break;
         case 'WorkActions': WorkActions = module.default; break;
@@ -207,6 +210,7 @@
     {:else if name==='AccountFields'}<form class="stack"><AccountFields /></form>
     {:else if name==='Avatar'}<Avatar name="Alice" /><Avatar name="Sam" size={48} />
     {:else if name==='ChoiceGroup'}<Button menu label="Choose"><ChoiceGroup label="Status" value={choice} {options} change={value=>choice=value ?? 'all'} /></Button>
+    {:else if name==='InlineField'}<AuthSurface><InlineField label="Username" icon="user"><input placeholder="Username" /></InlineField></AuthSurface>
     {:else if name==='Field'}{#if scenario==='select'}<Field label="Language"><select><option>English</option><option>French</option></select></Field>
       {:else if scenario==='file'}<Field label="Profile image"><input type="file" accept="image/*" /></Field>
       {:else if scenario==='range'}<Field label="Vertical position"><input type="range" min="0" max="100" value="50" /></Field>
@@ -221,11 +225,19 @@
       <Brand /><Brand compact size={44} />
     {:else if name==='Button'}
 
-      <p class="small quiet">Non-approved · unified button treatment pending visual review.</p>
+      {#if scenario==='menu'}
+        <Button menu text="Options" label="Options">
+          <Button item icon="heart" {checked} keepOpen onclick={()=>checked=!checked}>Favourite</Button>
+          <Button menu label="More options" icon="list"><Button item icon="bookmark">Watchlist</Button></Button>
+        </Button>
+      {:else if scenario==='navigation'}
+        <AuthSurface anchor><Button size="segment" icon="arrowLeft" label="Back"/></AuthSurface>
+      {:else}
       <div class="stack">
         <div class="row"><Button disabled={scenario==='disabled'||scenario==='busy'} pressed={scenario==='pressed'}>{scenario==='busy'?'Saving…':'Text'}</Button><Button icon="plus" label="Icon only" /><Button icon="plus">Icon + text</Button><Button emphasis="subtle">Subtle</Button><Button danger>Destructive</Button></div>
         <div class="row"><Button fallback>Blur fallback</Button><Button {...availabilityControl(available,value=>available=value)} /><Button menu text="Action menu" label="Action menu"><Button item icon="heart" checked>Favourite</Button><Button item icon="bookmark">Watchlist</Button><Button menu label="More actions" icon="list"><Button item icon="plus">Add to list</Button><Button item disabled disabledReason="This example is unavailable">Unavailable action</Button></Button><Button item danger icon="close">Remove</Button></Button></div>
       </div>
+      {/if}
 
     {:else if name==='CollectionProjectionSettings'}
       <CollectionProjectionSettings connectionId={id} settings={{collectionProjection:{enabled:false,source:"collected"}}} sources={[{id,name:"Preview server"}]} />
@@ -271,7 +283,7 @@
       <MediaActivity mediaId={id} period="month" />
     {:else if name==='MediaCard'}
       <a href="/ui-preview/media-cards" data-preview-navigation>Open media card playground</a>
-      <div class="card-examples">{#each ["poster","square","circle","fanart","banner"] as shape}<div><MediaCard item={movie} shape={shape as MediaCardShape} /><small>{shape}</small></div>{/each}<div><MediaCard item={{...movie,captionActor:{username:"preview"},captionSubtitle:"Watched 3 episodes",captionActivity:{id:movie.id,kind:"watch",dateKnown:true,occurredAt:new Date().toISOString(),action:"Watched",detail:"3 episodes"}}} shape="fanart" /><small>Friend activity · Non-approved</small></div><div><MediaCard item={episode} shape="fanart">
+      <div class="card-examples">{#each ["poster","square","circle","fanart","banner"] as shape}<div><MediaCard item={movie} shape={shape as MediaCardShape} /><small>{shape}</small></div>{/each}<div><MediaCard item={{...movie,captionActor:{username:"preview"},captionSubtitle:"Watched 3 episodes",captionActivity:{id:movie.id,kind:"watch",dateKnown:true,occurredAt:new Date().toISOString(),action:"Watched",detail:"3 episodes"}}} shape="fanart" /><small>Friend activity</small></div><div><MediaCard item={episode} shape="fanart">
         {#snippet captionAction()}<Button size="icon" icon="check" pressed={checked} label={checked?'Mark unwatched':'Mark watched'} onclick={()=>checked=!checked}/>{/snippet}
         {#snippet body()}<p>{episode.overview}</p>{/snippet}
         {#snippet footer()}<time datetime={today}>1 Oct 2026</time>{/snippet}

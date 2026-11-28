@@ -1,3 +1,4 @@
+import type { CanvasAppearance } from './pattern';
 import type { Snippet } from 'svelte';
 import { getContext, setContext } from 'svelte';
 
@@ -10,7 +11,7 @@ export type WorkspaceParts = {
   browser: Snippet<[{heading:Snippet}]>;
 };
 
-export type CanvasSettings = { background: string; color: string; image: string };
+export type CanvasSettings = { appearance: CanvasAppearance; surface?: HTMLCanvasElement; revision: number };
 const canvasKey = Symbol('UI preview canvas');
 export function provideCanvas(settings: CanvasSettings) { setContext(canvasKey, settings); }
 export function useCanvas() { return getContext<CanvasSettings>(canvasKey); }

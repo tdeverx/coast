@@ -12,6 +12,7 @@
   import MenuPreviewScope from './MenuPreviewScope.svelte';
   import type { MenuConditions } from '#lib/ui/controls/menu-preview.js';
   import MenuFilterExample from './MenuFilterExample.svelte';
+  import { approvalStatus } from './reference';
   import { menuConditions, menuEntries } from './menu-examples';
   import type { WorkspaceParts } from './workspace';
 
@@ -22,6 +23,7 @@
     layout: Snippet<[WorkspaceParts]>;
   } = $props();
   const current = $derived(menuEntries.find(entry => entry.value === menu) ?? menuEntries[0]);
+  const approval = $derived(approvalStatus('menu.'+current.value));
   const example = $derived(current.examples.find(entry => entry.value === variant) ?? current.examples[0]);
   const controls = $derived(menuConditions(current, example));
   let rowContext=$state('general');
@@ -39,7 +41,7 @@
 
 {#snippet canvas()}
   <div class="menu-example">
-    <p class="small" data-approval={example.approval}>{example.approval === 'approved' ? 'Approved' : 'Unapproved'}</p>
+    <p class="small" data-approval={approval}>{approval === 'approved' ? 'Approved' : 'Unapproved'}</p>
     {#key fixtureKey}
       <MenuPreviewScope conditions={values} inline={current.inline} wrappers={current.wrappers}>
         {#if 'filters' in example}
@@ -60,7 +62,7 @@
   {/if}
   {#if current.examples.length > 1}
     <PreviewSelect topLayer label={`${current.label} example`} value={example.value}
-      options={current.examples.map(option => ({id:option.value,label:option.label,detail:option.approval === 'approved' ? 'Approved' : 'Unapproved'}))}
+      options={current.examples.map(option => ({id:option.value,label:option.label,detail:approval === 'approved' ? 'Approved' : 'Unapproved'}))}
       onchange={value => select(current.value,value)} />
   {/if}
   {#if controls.length}
@@ -77,7 +79,7 @@
 {/snippet}
 
 {#snippet browser({ heading }: { heading: Snippet })}
-  <Browser title="Browse menus" {heading} options={menuEntries.map(item => ({...item,uses:contextualMenus[item.value] ?? mounts['src/lib/ui/components/'+sharedMenus[item.value]+'.svelte'] ?? 0}))} value={current.value}
+  <Browser title="Browse menus" {heading} options={menuEntries.map(item => ({...item,approval:approvalStatus('menu.'+item.value),uses:contextualMenus[item.value] ?? mounts['src/lib/ui/components/'+sharedMenus[item.value]+'.svelte'] ?? 0}))} value={current.value}
     change={value => select(value, null)} />
 {/snippet}
 

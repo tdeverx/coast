@@ -21,7 +21,7 @@ export function defaultSlot(name:string,prop:PropContract):SlotChoice {
   DetailCard:{children:{kind:'text',text:'Existing detail-card content.'}},
   IdentityCard:{identity:{kind:'avatar',text:'Alice'},title:{kind:'text',text:'Alice'},details:{kind:'text',text:'Watching · Preview title'},actions:{kind:'actions',text:'Actions'}},
   PartyCard:{actions:{kind:'actions',text:'Party actions'},footer:{kind:'timeline',text:''},memberActions:{kind:'actions',text:'Member actions'}},
-  Field:{children:{kind:'field',text:'Your display name'}},SettingsRow:{children:{kind:'field',text:'Enabled'}},FormActions:{children:{kind:'actions',text:'Save'}},
+  Field:{children:{kind:'field',text:'Your display name'}},InlineField:{children:{kind:'field',text:'Username'}},SettingsRow:{children:{kind:'field',text:'Enabled'}},FormActions:{children:{kind:'actions',text:'Save'}},
  };
  return slots[name]?.[prop.name]??{kind:prop.optional?'hidden':'text',text:'Preview content'};
 }
@@ -31,7 +31,7 @@ const room={id,createdAt:today+'T18:00:00Z',hostId:id,mediaId:movie.id,mediaType
 
 const choices=[{value:'all',label:'All'},{value:'saved',label:'Saved'},{value:'watching',label:'Watching'}];
 const examples:Record<string,Record<string,unknown>>={
-  AccountFields:{},Avatar:{name:'Alice',size:64},AvatarPicker:{name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},
+  AccountFields:{menuRows:true,progressive:true,signIn:true,showDisplayName:false},Avatar:{name:'Alice',size:64},AvatarPicker:{name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},
   ActivityHeader:{username:'Alice',avatar:null,status:'online',showAvatar:true,nonApproved:false},
   Brand:{compact:false,size:44},Button:{text:'Play',icon:'play',label:'Play',emphasis:'standard',size:'standard'},
   ChoiceGroup:{label:'Status',value:'all',options:choices},
@@ -39,7 +39,7 @@ const examples:Record<string,Record<string,unknown>>={
   ConflictList:{conflicts:[{id,mediaId:id,title:movie.title,source:'Jellyfin',action:'watched',value:true,positionSeconds:null,durationSeconds:null,occurredAt:today,reason:'Different watch states',localValue:{value:false},remoteValue:{value:true}}]},
   ConnectionCard:{provider:{id,name:provider.name,provider:'jellyfin',configured:true,connection:{id,username:'preview',status:'connected',settings:{}}},sources:[{id,name:'Preview library'}],dynamicCollectionExports:[]},
   DetailOverlay:{open:false,editions:[{value:'theatrical',label:'Theatrical'},{value:'extended',label:'Extended Edition'}],editionName:'theatrical'},DetailCard:{title:'Detail card',description:'Supporting information'},Dialog:{open:false,title:'Preview dialog',message:'An isolated dialog'},EmptyState:{title:'Nothing here yet',description:'Items appear here when you add them.',icon:'library'},
-  FactList:{items:facts},Field:{label:'Display name',hint:'Preview input'},FormActions:{},FriendRoster:{friends:[friend],userId:id,busy:false,inviteDisabled:false},FriendsPanel:{open:false,initialView:'accepted'},
+  FactList:{items:facts},Field:{label:'Display name',hint:'Preview input'},InlineField:{label:'Username',icon:'user'},FormActions:{},FriendRoster:{friends:[friend],userId:id,busy:false,inviteDisabled:false},FriendsPanel:{open:false,initialView:'accepted'},
   Header:{user:{username:'preview',role:'admin'},unread:2,friendRequests:1,publicBrowse:false},Heading:{title:'Stories to explore',description:'A little more to discover.',variant:'row',level:2},
   Icon:{name:'play',size:32,filled:true},IdentityCard:{label:'Identity preview',background:movie.backdrop,progress:.42,wrapActions:false},
   IntegrationSettings:{providers:[provider],experimentalGaming:true,experimentalComics:true},JobSchedule:{provider,task:serviceTasks('jellyfin')[0],jobs:[job],local:false,showSource:true},JobsSettings:{providers:[provider],actions:[job],tasteJob:null},
@@ -54,7 +54,7 @@ const examples:Record<string,Record<string,unknown>>={
   QueueList:{actions:[job],emptyTitle:'No queued jobs',emptyDescription:'Work appears here when queued.'},TextLink:{href:`/media/${id}`,text:'Preview title'},Rating:{mediaId:id,value:4},ReactionActions:{targetId:id,targetKind:'work',disabled:false,initialReaction:null},RecommendAction:{workId:id,disabled:false},
   RequestDialog:{open:false,item:movie,initial4k:false,options:[{id,name:'Preview request server',variants:{standard:{serverId:1,requestable:true,available:false,requested:false,seasons:[]},fourK:{serverId:2,requestable:true,available:false,requested:false,seasons:[]}}}]},
   RowFilter:{label:'Filters',selection:false,submenus:false,icon:'filter',groups:[{label:'Selection',value:'all',options:choices}]},RowStyleMenu:{title:'Preview row',artworkOptions:true,mediaKind:'screen',overridePriority:null,overrideShape:null,overrideArtwork:null,overrideOverlay:null},
-  SegmentedControl:{label:'Preview segments',options:choices,value:'all'},SettingsRow:{title:'Social',description:'Friends, recommendations and shared activities.'},
+  SegmentedControl:{label:'Preview segments',material:'clear',options:choices,value:'all'},SettingsRow:{title:'Social',description:'Friends, recommendations and shared activities.'},
   ProgressiveBlur:{size:'78%',steps:progressiveBlurSteps.default,tintSteps:progressiveTintSteps.default},
   Toggle:{label:'Preview switch',checked:true},
   Shelf:{title:'Your next favourites',items,shape:'poster',layout:'row',artworkOptions:true,hideEmpty:false,enrichSocial:false},SocialControls:{friends:[{username:'Alice',status:'online'},{username:'Sam',status:'away'},{username:'Taylor',status:'busy'}],total:7,showOverflow:true,size:32},

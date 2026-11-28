@@ -41,7 +41,6 @@ export type LiquidGlassOptions = {
   variant?: GlassVariant;
   enabled?: boolean;
   surface?: Partial<GlassSurface>;
-  fallback?: Partial<GlassSurface>;
   renderer?: 'auto' | 'css';
   /** UI reference previews are independent of the user's Liquid glass preference. */
   preview?: boolean;
@@ -127,13 +126,20 @@ function supported() {
 /** The hard-pinned Coast SVG backdrop material. Unsupported browsers retain stylesheet frost. */
 export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassOptions = true) {
   const nativeSupported = supported();
+  const schedule = () => scheduleSurface(render);
+  let resize: ResizeObserver | undefined;
+  let stopSetting: (() => void) | undefined;
   const filterId = `coast-liquid-glass-${Date.now()}-${++filterSequence}`;
   let definition: SVGSVGElement | null = null;
   let definitionKey: string | undefined;
   let grain: HTMLSpanElement | undefined;
   let mapCache: { key: string; url: string | null } | undefined;
   const materialProperties = new Set<string>();
+  let appliedSurface: Readonly<GlassSurface> | undefined;
   function applySurface(variant: GlassVariant, surface: Readonly<GlassSurface>) {
+    // A resize can rebuild the optical map without repainting every preset property.
+    if (appliedSurface === surface && node.dataset.coastGlassVariant === variant) return;
+    appliedSurface = surface;
     node.dataset.coastGlassVariant = variant;
     if (surface.noiseOpacity > 0) {
       if (!grain) {
@@ -158,6 +164,10 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       grain = undefined;
     }
     const outerStroke = surface.strokeAlignment === 'external' ? surface.strokeWidth : 0;
+    // A fractional, zero-blur outer spread can snap to one side of the box.
+    // Paint a whole-pixel ring and preserve the requested coverage in its alpha.
+    const outerPaintWidth = Math.ceil(outerStroke);
+    const outerPaintOpacity = outerPaintWidth ? surface.strokeOpacity * outerStroke / outerPaintWidth : 0;
     const values = {
       fill: `color-mix(in srgb, ${surface.tint} ${surface.fillOpacity}%, transparent)`,
       'solid-fill': variant === 'glassLight' ? 'var(--white)' : variant === 'glassProminent' ? 'var(--accent)' : 'var(--surface-hover)',
@@ -166,8 +176,8 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       'stroke-opacity': `${surface.strokeOpacity}%`,
       'stroke-blend': surface.strokeBlend,
       'stroke-inner-width': `${surface.strokeAlignment === 'internal' ? surface.strokeWidth : 0}px`,
-      'stroke-outer-width': `${outerStroke}px`,
-      'stroke-outer-weight': `${Math.min(outerStroke, 1)}`,
+      'stroke-outer-width': `${outerPaintWidth}px`,
+      'stroke-outer-opacity': `${outerPaintOpacity}%`,
       'top-inner-color': surface.topInnerColor,
       'top-inner-depth': `${surface.topInnerWidth}px`,
       'top-inner-opacity': `${surface.topInnerOpacity}%`,
@@ -180,6 +190,18 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       'bottom-inner-softness': `${surface.bottomInnerSoftness}px`,
       'bottom-inner-x': `${surface.bottomInnerOffsetX}px`,
       'bottom-inner-spread': `${surface.bottomInnerSpread}px`,
+      'left-inner-color': surface.leftInnerColor,
+      'left-inner-depth': `${surface.leftInnerWidth}px`,
+      'left-inner-opacity': `${surface.leftInnerOpacity}%`,
+      'left-inner-softness': `${surface.leftInnerSoftness}px`,
+      'left-inner-y': `${surface.leftInnerOffsetY}px`,
+      'left-inner-spread': `${surface.leftInnerSpread}px`,
+      'right-inner-color': surface.rightInnerColor,
+      'right-inner-depth': `${surface.rightInnerWidth}px`,
+      'right-inner-opacity': `${surface.rightInnerOpacity}%`,
+      'right-inner-softness': `${surface.rightInnerSoftness}px`,
+      'right-inner-y': `${surface.rightInnerOffsetY}px`,
+      'right-inner-spread': `${surface.rightInnerSpread}px`,
       shadow: `${surface.shadowPosition === 'inner' ? 'inset ' : ''}${surface.shadowOffsetX}px ${surface.shadowOffsetY}px ${surface.shadowBlur}px ${surface.shadowSpread}px color-mix(in srgb, ${surface.shadowColor} ${surface.shadowOpacity}%, transparent)`,
     };
     for (const [key, value] of Object.entries(values)) {
@@ -188,11 +210,9 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       materialProperties.add(property);
     }
   }
-  function clearNative(state: string, variant: GlassVariant, override?: Partial<GlassSurface>) {
-    node.classList.remove('liquid-glass-active');
+  function clearNative(state: string, variant: GlassVariant, surface: Readonly<GlassSurface>) {
     node.dataset.coastGlassRenderer = state;
-    const preset = glassPresets.fallbacks[variant];
-    applySurface(variant, override ? { ...preset, ...override } : preset);
+    applySurface(variant, surface);
     // Literal values also avoid Safari 18/Sonoma's backdrop CSS-variable bug (297620).
     const filter = node.style.getPropertyValue('--coast-glass-filter');
     node.style.setProperty('-webkit-backdrop-filter', filter);
@@ -206,19 +226,30 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
     node.style.setProperty('-webkit-backdrop-filter', value);
     node.style.setProperty('backdrop-filter', value);
     applySurface(variant, material);
-    node.classList.add('liquid-glass-active');
     node.dataset.coastGlassRenderer = 'original-svg-backdrop';
   }
   function render() {
     const options = typeof requested === 'boolean' ? { enabled: requested } : requested;
+    // CSS surfaces have no size-dependent map and follow accessibility settings in CSS.
+    const needsNative = nativeSupported && options.enabled !== false && options.renderer !== 'css' && options.surface?.refraction !== 0;
+    if (needsNative && !resize) {
+      resize = new ResizeObserver(schedule);
+      resize.observe(node);
+      stopSetting = watchSetting(schedule);
+    } else if (!needsNative && resize) {
+      resize.disconnect();
+      resize = undefined;
+      stopSetting?.();
+      stopSetting = undefined;
+    }
     if (options.enabled === false) {
-      node.classList.remove('liquid-glass-active');
       node.dataset.coastGlassRenderer = 'disabled';
       delete node.dataset.coastGlassVariant;
       node.style.removeProperty('-webkit-backdrop-filter');
       node.style.removeProperty('backdrop-filter');
       for (const property of materialProperties) node.style.removeProperty(property);
       materialProperties.clear();
+      appliedSurface = undefined;
       grain?.remove();
       grain = undefined;
       mapCache = undefined;
@@ -237,7 +268,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       material.refraction > 0 &&
       (options.preview || document.querySelector('[data-coast-glass="on"]'));
     if (!enabled) {
-      clearNative(options.renderer === 'css' || !nativeSupported || material.refraction === 0 ? 'css' : 'disabled', variant, options.fallback);
+      clearNative(options.renderer === 'css' || !nativeSupported || material.refraction === 0 ? 'css' : 'disabled', variant, material);
       return;
     }
     const width = Math.round(node.offsetWidth),
@@ -246,7 +277,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       // Retained panels can stay mounted while hidden. Their resize owner will
       // rebuild on return; no native filter or encoded map is needed meanwhile.
       mapCache = undefined;
-      clearNative('hidden', variant, options.fallback);
+      clearNative('hidden', variant, material);
       return;
     }
     const scale = -(material.depth * 2 * material.refraction);
@@ -263,7 +294,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       mapCache = { key: mapKey, url: displacementMap(width, height, padding, radius, material.depth) };
     const mapUrl = mapCache.url;
     if (!mapUrl) {
-      clearNative('css', variant, options.fallback);
+      clearNative('css', variant, material);
       return;
     }
     const nextDefinitionKey = `${mapKey}:${scale}:${dispersion}:${material.blur}`;
@@ -337,10 +368,6 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
     definitionKey = nextDefinitionKey;
     applyNativeSurface(variant, material);
   }
-  const schedule = () => scheduleSurface(render);
-  const resize = new ResizeObserver(schedule);
-  resize.observe(node);
-  const stopSetting = watchSetting(schedule);
   render();
   return {
     update(next: boolean | LiquidGlassOptions = true) {
@@ -349,20 +376,19 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
     },
     destroy() {
       pendingSurfaces.delete(render);
-      resize.disconnect();
-      stopSetting();
+      resize?.disconnect();
+      stopSetting?.();
       grain?.remove();
       grain = undefined;
       node.style.removeProperty('-webkit-backdrop-filter');
       node.style.removeProperty('backdrop-filter');
-      node.classList.remove('liquid-glass-active');
       delete node.dataset.coastGlassRenderer;
       delete node.dataset.coastGlassVariant;
       for (const property of materialProperties) node.style.removeProperty(property);
       const stale = definition;
       definition = null;
       definitionKey = undefined;
-      setTimeout(() => requestAnimationFrame(() => stale?.remove()), 500);
+      if (stale) setTimeout(() => requestAnimationFrame(() => stale.remove()), 500);
     },
   };
 }
