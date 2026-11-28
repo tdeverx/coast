@@ -1,3 +1,4 @@
+import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {afterAll,beforeAll,expect,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
@@ -189,7 +190,7 @@ run('reading resume rejects changed totals and repeated earlier files before wit
 });
 
 run('reset during a yielded user traversal re-reads the earlier page under the new fence',async()=>{
- const rows=Array.from({length:2},()=>({Id:id(),Type:'Movie',Name:'Reset title',UserData:{Played:false,IsFavorite:false,PlayCount:0,PlaybackPositionTicks:0}}));
+ const rows=Array.from({length:2},()=>({Id:id(),Type:'Movie',Name:'Reset title',ProviderIds:{Tmdb:''},UserData:{Played:false,IsFavorite:false,PlayCount:0,PlaybackPositionTicks:0}}));
  const offsets:number[]=[];
  const f=await fixture(async path=>{
   const q=new URL(path,'https://fixture.invalid').searchParams,offset=Number(q.get('startIndex')??0);
@@ -197,7 +198,9 @@ run('reset during a yielded user traversal re-reads the earlier page under the n
   offsets.push(offset);const execution=jobExecution.getStore();if(execution&&offset===0)execution.started=performance.now()-11000;
   return {Items:rows.slice(offset,offset+1),TotalRecordCount:rows.length,StartIndex:offset};
  });
- const db=getDb();for(const row of rows){const [work]=await db.insert(s.media).values({kind:'movie',title:'Reset title'}).returning();workIds.push(work.id);await db.insert(s.movies).values({mediaId:work.id});await db.insert(s.providerItems).values({instanceId:f.instance.id,mediaId:work.id,externalId:row.Id,kind:'movie'});}
+ const db=getDb();for(const row of rows){const [work]=await db.insert(s.media).values({kind:'movie',title:'Reset title'}).returning();workIds.push(work.id);await db.insert(s.movies).values({mediaId:work.id});await db.insert(s.providerItems).values({instanceId:f.instance.id,mediaId:work.id,externalId:row.Id,kind:'movie'});
+  const [catalogue] = await seedTmdbCatalogue([{ id: work.id, kind: 'movie', title: work.title }]);
+  row.ProviderIds.Tmdb = catalogue.tmdbId;}
  const [job]=await db.insert(s.outboxActions).values({userId:f.user.id,connectionId:f.connection.id,accountGeneration:f.connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,payload:{}}).returning();
  await expect(jobExecution.run({id:job.id,attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},f.sync)).rejects.toBeInstanceOf(JobYield);
  expect(offsets).toEqual([0]);rows[0].UserData={Played:true,IsFavorite:true,PlayCount:1,PlaybackPositionTicks:0};

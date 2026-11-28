@@ -24,8 +24,8 @@ const adapter=new TraktAdapter(async(path,init)=>{
  if(url.pathname==='/sync/collection/episodes'){
   if(!showPages)return[];const page=Number(url.searchParams.get('page')??1);
   return showIds.slice((page-1)*100,page*100).map((_,i)=>({
-    show:{title:`Show ${i}`,ids:{trakt:base+200+(page-1)*100+i}},
-    episode:{season:1,number:1,ids:{trakt:base+400+(page-1)*100+i}},
+    show:{title:`Show ${i}`,ids:{trakt:base+200+(page-1)*100+i,tmdb:base+200+(page-1)*100+i}},
+    episode:{season:1,number:1,ids:{trakt:base+400+(page-1)*100+i,tmdb:base+400+(page-1)*100+i}},
     collected_at:'2020-01-01T00:00:00.000Z',metadata:{resolution:'1080p'}
   }));
  }
@@ -54,8 +54,8 @@ beforeAll(async()=>{if(!enabled)return;
  const [instance]=await getDb().insert(s.providerInstances).values({provider:'trakt',name:'Projection fixture',baseUrl:'https://fixture.invalid',serverIdentity:'trakt'}).returning();instanceId=instance.id;
  [connection]=await getDb().insert(s.providerConnections).values({userId,instanceId,externalUserId:`account-${tag}`}).returning();
  for(let i=0;i<101;i++){const movie=await ingestMetadata({provider:'trakt',externalId:String(base+i),kind:'movie',title:`Movie ${i}`,releaseDate:'2020-01-01'});movieIds.push(movie.id);allIds.push(movie.id);
-  const show=await ingestMetadata({provider:'trakt',externalId:String(base+200+i),kind:'show',title:`Show ${i}`});showIds.push(show.id);allIds.push(show.id);
-  const episode=await ingestMetadata({provider:'trakt',externalId:`${base+200+i}:episode:1:1`,kind:'episode',title:'Episode 1',releaseDate:'2020-01-01',seasonNumber:1,episodeNumber:1},{showId:show.id});episodeIds.push(episode.id);allIds.push(episode.id);
+  const show=await ingestMetadata({provider:'tmdb',externalId:String(base+200+i),kind:'show',title:`Show ${i}`,externalIds:{trakt:String(base+200+i)}});showIds.push(show.id);allIds.push(show.id);
+  const episode=await ingestMetadata({provider:'tmdb',externalId:String(base+400+i),kind:'episode',title:'Episode 1',releaseDate:'2020-01-01',seasonNumber:1,episodeNumber:1},{showId:show.id});episodeIds.push(episode.id);allIds.push(episode.id);
  }
  const [server]=await getDb().insert(s.providerInstances).values({provider:'jellyfin',name:'Availability fixture',baseUrl:'https://fixture.invalid'}).returning();sourceInstance=server.id;
  const [source]=await getDb().insert(s.providerConnections).values({userId,instanceId:sourceInstance,externalUserId:'source-fixture'}).returning();sourceId=source.id;

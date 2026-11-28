@@ -190,6 +190,13 @@ export class TmdbAdapter implements MetadataProvider {
     });
     return `${path}?${query}`;
   }
+  async findExternalId(source: 'imdb' | 'tvdb', id: string, kind: DiscoverKind | 'episode') {
+    const key = kind === 'movie' ? 'movie_results' : kind === 'show' ? 'tv_results' : 'tv_episode_results';
+    const match = v.object({ ...item.entries, show_id: number });
+    const data = v.parse(v.object({ [key]: v.array(match) }),
+      await this.request(this.path(`/3/find/${encodeURIComponent(id)}`, { external_source: `${source}_id` })));
+    return (data[key] ?? []).map(result => ({ id: String(result.id), showId: result.show_id == null ? undefined : String(result.show_id) }));
+  }
   async search(query: string, page = 1) {
     const data = v.parse(
       result,

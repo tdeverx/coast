@@ -3,6 +3,7 @@ import { sourceOrder, sourcePreference, type MetadataFamily, type MetadataSource
 
 const overrideDate = (id: SQL) => sql`(select o.release_date from metadata_overrides o where o.media_id=${id})`;
 const storedDate = (id: SQL) => sql`(select fallback.release_date from media fallback where fallback.id=${id})`;
+const admittedEpisode = (id: SQL) => sql`exists (select 1 from media item where item.id=${id} and not item.catalogue_excluded)`;
 export function snapshotRank(policy: MetadataSource, family: MetadataFamily, provider: SQL) {
   const sources = sourceOrder(policy, family);
   return sql`coalesce(array_position(${`{${sources.join(',')}}`}::text[],${provider}),${sources.length + 1})`;
@@ -27,7 +28,7 @@ export function effectiveReleaseDate(id: SQL, policy: MetadataSource) {
 export function episodeHasAired(id: SQL, policy: MetadataSource, { includeToday = true } = {}) {
   // Episode dates have no broadcast time. Progress can require a full elapsed day.
   const comparison = includeToday ? sql`<=` : sql`<`;
-  return sql<boolean>`coalesce(${effectiveReleaseDate(id, policy)} ${comparison} (now() at time zone 'UTC')::date, false)`;
+  return sql<boolean>`(${admittedEpisode(id)} and coalesce(${effectiveReleaseDate(id, policy)} ${comparison} (now() at time zone 'UTC')::date, false))`;
 }
 
 /** Prefer the episode timestamp, then the series' zoned schedule. */
@@ -43,7 +44,7 @@ export function episodeHasAiredForProgress(id: SQL, policy: MetadataSource) {
     order by ${snapshotRank(policy,'release',sql`timing.provider`)},timing.updated_at desc,timing.id limit 1)`;
   // Read episode dates and timestamps in one indexed snapshot lookup. A series
   // schedule only needs checking around the air date, including across UTC midnight.
-  return sql<boolean>`(select case
+  return sql<boolean>`(${admittedEpisode(id)} and (select case
     when resolved.first_aired is not null and resolved.override_date is null then resolved.first_aired::timestamptz<=now()
     when resolved.air_date is null then false
     when resolved.air_date < ${today}-1 then true
@@ -57,5 +58,5 @@ export function episodeHasAiredForProgress(id: SQL, policy: MetadataSource) {
         (array_agg(snapshot.raw->>'firstAiredAt' order by ${datePreference(policy)})
           filter(where snapshot.raw->>'firstAiredAt' is not null))[1] as first_aired
         from metadata_snapshots snapshot where snapshot.media_id=${id}) snapshot_timing
-    ) resolved)`;
+    ) resolved))`;
 }

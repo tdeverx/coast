@@ -15,8 +15,8 @@ const groupBy=(rows:any[],key:(row:any)=>string)=>{const result=new Map<string,a
 
 test('identity metadata retains original-title, viewer preference, locks and provider year policy without personal reads',async()=>{
  for(const [originalTitles,locked,alias,policy,title,year] of [
-  [false,false,null,'local-first','Local',1998],[true,false,null,'local-first','Original local',1998],
-  [true,false,'Viewer alias','local-first','Viewer alias',1998],[true,true,'Viewer alias','local-first','Local',1998],
+  [false,false,null,'local-first','TMDB',1998],[true,false,null,'local-first','Original TMDB',1998],
+  [true,false,'Viewer alias','local-first','Viewer alias',1998],[true,true,'Viewer alias','local-first','TMDB',1998],
   [false,false,null,'tmdb-only','TMDB',2010],[true,false,'','local-first','',1998],
  ] as const){
   const reads:unknown[]=[],tables=new Map<unknown,unknown[]>([

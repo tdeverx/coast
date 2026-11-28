@@ -11,6 +11,7 @@ import {getConfig} from '#lib/server/config.js';
 import {lockFeaturePolicyInTransaction} from '#lib/server/features.js';
 import {ProviderHttpError} from '#lib/server/security/provider-fetch.js';
 import { ingestMetadata } from '#lib/catalogue/service.server.js';
+import { createTmdbCatalogueMatcher } from '#lib/catalogue/tmdb-match.server.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import {getTrakt} from '#lib/providers/trakt/connection.server.js';
 import {igdbRecommendations} from '#lib/providers/igdb/service.server.js';
@@ -127,14 +128,18 @@ export async function refreshProviderRecommendations(action:OutboxAction){
  if(checkpoint.next>=checkpoint.seeds.length)return {checked:checkpoint.next,added:checkpoint.added};
  const trakt=instance.provider==='trakt'?(await getTrakt(action.userId,action.connectionId!, 'import', 'recommendations')).adapter:null;
  const tmdb=instance.provider==='tmdb'?await getTmdb('en-US','GB',instance.id):null;
+ const matchTmdb = createTmdbCatalogueMatcher();
  const consentChanged=instance.provider!=='trakt'&&checkpoint.policyRevision!==await interestPolicyRevision();
  for(;checkpoint.next<checkpoint.seeds.length;){
   const seed=checkpoint.seeds[checkpoint.next],ids:string[]=[];
   if(consentChanged){checkpoint.next++;await saveJobCheckpoint(checkpoint);await jobCheckpoint();continue;}
   if(trakt&&seed.kind!=='game'){
    for(const item of (await trakt.recommendations(seed.kind)).slice(0,40)){
-    if(!item.ids.tmdb)continue;
-    const saved=await ingestMetadata({provider:'tmdb',externalId:String(item.ids.tmdb),kind:seed.kind,title:item.title,externalIds:{trakt:String(item.ids.trakt),...(item.ids.imdb?{imdb:item.ids.imdb}:{})}});ids.push(saved.id);
+    const externalIds = Object.fromEntries(Object.entries(item.ids)
+      .filter(([provider, id]) => ['tmdb','imdb','tvdb'].includes(provider) && id != null)
+      .map(([provider, id]) => [provider, String(id)]));
+    const match = await matchTmdb({ kind: seed.kind, metadata: { title: item.title, externalIds } });
+    if ('saved' in match) ids.push(match.saved.id);
    }
   }else if(tmdb&&seed.kind!=='game'){
    let suggestions:Metadata[];

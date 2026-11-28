@@ -158,7 +158,7 @@ describe('metadata provenance and policy', () => {
     expect(resolved.values.title).toBe('TMDB title');
     expect(resolved.values.posterPath).toBe('/global.jpg');
     expect(resolved.values.certificate).toBeUndefined();
-    expect(resolveMetadata({ fallback: {}, snapshots }).values.title).toBe('Local title');
+    expect(resolveMetadata({ fallback: {}, snapshots }).values.title).toBe('TMDB title');
   });
   test('original titles are a user presentation preference', () => {
     expect(

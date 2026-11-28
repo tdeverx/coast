@@ -63,6 +63,29 @@ type IngestOptions = {
 };
 export type CatalogueTransaction = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
+/** Rebuild existing watch totals when an episode enters or leaves the catalogue. */
+export async function refreshEpisodeMembership(tx: CatalogueTransaction, episodeId: string) {
+  const [episode] = await tx.select({ showId: episodes.showId, seasonId: episodes.seasonId }).from(episodes)
+    .where(and(eq(episodes.mediaId, episodeId), eq(episodes.isSpecial, false), sql`${episodes.seasonNumber}>0`));
+  if (!episode) return;
+  for (const [parentId, column] of [[episode.showId, sql`show_id`], [episode.seasonId, sql`season_id`]] as const) {
+    if (!parentId) continue;
+    // Use the same show-before-season fence as tracking before reading the children.
+    await tx.select({ id: media.id }).from(media).where(eq(media.id, parentId)).for('no key update');
+    await tx.execute(sql`select user_id from tracking_state where media_id=${parentId} order by user_id for update`);
+    await tx.execute(sql`with children as (
+      select e.media_id from episodes e join media m on m.id=e.media_id
+      where e.${column}=${parentId} and not e.is_special and e.season_number>0 and not m.catalogue_excluded
+    )
+    update tracking_state t set
+      total_episodes = (select count(*) from children),
+      completed_episodes = (select count(*) from children e join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where child.watched),
+      watched = not exists(select 1 from children e left join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where not coalesce(child.watched,false))
+        and exists(select 1 from children), updated_at=now()
+      where t.media_id=${parentId}`);
+  }
+}
+
 export async function ingestMetadata(metadata: Metadata, options: IngestOptions = {}, transaction?: CatalogueTransaction) {
   const apply = async (tx: CatalogueTransaction) => {
     const identityProvider =
@@ -184,21 +207,12 @@ export async function ingestMetadata(metadata: Metadata, options: IngestOptions 
         });
       }
     }
-    if (addedEpisode) {
-      for (const [parentId, column] of [[options.showId, sql`show_id`], [options.seasonId, sql`season_id`]] as const) {
-        if (!parentId) continue;
-        await tx.select({ id: media.id }).from(media).where(eq(media.id,parentId)).for('no key update');
-        // Take row locks before the aggregate statement gets its snapshot. Tracking
-        // uses the same parent-row fence before reading its children.
-        await tx.execute(sql`select user_id from tracking_state where media_id=${parentId} order by user_id for update`);
-        await tx.execute(sql`update tracking_state t set
-          total_episodes = (select count(*) from episodes e where e.${column}=${parentId} and not e.is_special),
-          completed_episodes = (select count(*) from episodes e join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where e.${column}=${parentId} and not e.is_special and child.watched),
-          watched = not exists(select 1 from episodes e left join tracking_state child on child.media_id=e.media_id and child.user_id=t.user_id where e.${column}=${parentId} and not e.is_special and not coalesce(child.watched,false))
-            and exists(select 1 from episodes e where e.${column}=${parentId} and not e.is_special), updated_at=now()
-          where t.media_id=${parentId}`);
-      }
-    }
+    const restored = metadata.provider === 'tmdb'
+      ? await tx.update(media).set({ catalogueExcluded: false })
+        .where(and(eq(media.id, mediaId), eq(media.catalogueExcluded, true))).returning({ id: media.id })
+      : [];
+    if (metadata.kind === 'episode' && (addedEpisode || restored.length > 0))
+      await refreshEpisodeMembership(tx, mediaId);
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`metadata:${mediaId}`},0))`
     );

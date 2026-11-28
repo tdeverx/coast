@@ -13,7 +13,7 @@ import * as s from '../db/schema';
 import { enabledCategories } from '../experimental';
 import { AppError } from '../security/errors';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
-import { viewingRecency } from './viewing-recency';
+import { regularProgressItem, viewingRecency } from './viewing-recency';
 import { mediaViews, hasPermittedMediaSource, hasPermittedWorkSource } from './media';
 import { PAGE_SIZE, pageNumberSchema, pagination } from './pagination';
 const day = v.pipe(
@@ -513,6 +513,8 @@ export async function profileActivity(
 type ProfileProgressFilters = { kind?: 'all' | 'movie' | 'show'; scope?: 'all' | 'available' };
 function profileProgressWhere(userId:string, selected:'watched'|'progress'|'dropped', filters:ProfileProgressFilters,viewerId:string) {
   return and(
+    eq(s.media.catalogueExcluded, false),
+    selected === 'dropped' ? regularProgressItem(sql`${s.media.id}`) : undefined,
     filters.kind === 'movie'
       ? eq(s.media.kind, 'movie')
       : selected === 'dropped'
@@ -533,7 +535,7 @@ function screenHistorySource(userId:string,status:'watched'|'dropped') {
   const candidates=sql`select t.media_id as id from tracking_state t
     where t.user_id=${userId} and ${status==='watched'?sql`t.watched`:sql`t.dropped`}
     ${status==='watched'?sql`union select e.show_id from tracking_state t join episodes e on e.media_id=t.media_id
-      where t.user_id=${userId} and t.watched and not e.is_special`:sql``}`;
+      where t.user_id=${userId} and t.watched and not e.is_special and e.season_number>0`:sql``}`;
   return sql`from (${candidates}) candidate
     join ${s.media} on ${s.media.id}=candidate.id
     left join ${s.trackingState} on ${s.trackingState.mediaId}=${s.media.id} and ${s.trackingState.userId}=${userId}

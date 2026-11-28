@@ -18,9 +18,10 @@ import {
   media,
   providerInstances,
   providerConnections,
+  jellyfinCatalogueIssues,
   users,
 } from '#lib/server/db/schema.js';
-import { and, eq, desc } from 'drizzle-orm';
+import { and, eq, asc, desc } from 'drizzle-orm';
 import { seerrAllows, SeerrPermission } from '#lib/providers/seerr/adapter.server.js';
 import { getFeatureConfig, sharedProviderFeatures, userFeatureGrant } from '#lib/server/features.js';
 import { jobTimings } from '#lib/providers/job-timing.server.js';
@@ -42,6 +43,15 @@ export const load = (async ({locals, params, depends, url}) => {
   const config = await getConfig();
   const requestAccess=section==='admin'?await getFeatureConfig(locals.user!.id):null;
   const integrationAccess = section === 'integrations' ? await sharedProviderFeatures(config) : undefined;
+  const showUnmatched = section === 'integrations' && url.searchParams.get('view') === 'unmatched';
+  const unmatchedPage = Math.max(1, Math.min(10000, Math.trunc(Number(url.searchParams.get('page'))) || 1));
+  const unmatchedRows = showUnmatched ? await getDb().select({
+    server: providerInstances.name,
+    item: jellyfinCatalogueIssues,
+  }).from(jellyfinCatalogueIssues)
+    .innerJoin(providerInstances, eq(providerInstances.id, jellyfinCatalogueIssues.instanceId))
+    .orderBy(desc(jellyfinCatalogueIssues.updatedAt), asc(jellyfinCatalogueIssues.instanceId), asc(jellyfinCatalogueIssues.externalId))
+    .limit(51).offset((unmatchedPage - 1) * 50) : [];
   const usersTab: 'users'|'invites'|'defaults'=section==='users' && url.searchParams.get('view')==='invites' ? 'invites' :
     section==='users' && url.searchParams.get('view')==='defaults' ? 'defaults' : 'users';
   const accounts=(section==='users'&&usersTab==='users'||section==='features-policy') ? await listUsers(locals.user,url.searchParams.get('before')) : {items:[],next:null};
@@ -59,6 +69,7 @@ export const load = (async ({locals, params, depends, url}) => {
       from users where id=${locals.user!.id}`)[0] : null;
   return {
     section,usersTab,accounts,inviteAuthorities,
+    unmatchedJellyfin: showUnmatched ? { items: unmatchedRows.slice(0, 50), page: unmatchedPage, more: unmatchedRows.length > 50 } : null,
     featurePermissions: section === 'features' && locals.user
       ? Object.fromEntries(featureDefinitions.map(([key]) => [key, userFeatureGrant(config, locals.user!, key)])) : {},
     installationFeatureDefaults: section === 'users' || section === 'features-policy' ? config : null,

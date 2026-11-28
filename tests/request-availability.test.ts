@@ -67,6 +67,17 @@ test('fully covered shows retain standard/4K season rows, including season/episo
  expect(f.counters.inserts).toBe(0);
 });
 
+test('Seerr specials are hidden and Season 0 requests are rejected before provider reads', async () => {
+ const f = fixture('show', { ...show, seasons: [{ seasonNumber: 0, episodeCount: 5 }, ...show.seasons] });
+ const destinations = await f.requestOptions();
+ expect(destinations[0].seasons.map((season: { seasonNumber: number }) => season.seasonNumber)).toEqual([1, 2]);
+ expect(requestSeasonChoices(destinations, 'fourK', 0)).toEqual([]);
+ const reads = f.counters.providerReads;
+ await expect(f.requestMedia(false, [0, 1])).rejects.toThrow();
+ expect(f.counters.providerReads).toBe(reads);
+ expect(f.counters.inserts).toBe(0);
+});
+
 test('stored Seerr season statuses disable only the matching quality without claiming someone requested them',async()=>{
  const f=fixture('show',{id:1,seasons:[{seasonNumber:1,episodeCount:8},{seasonNumber:2,episodeCount:10}],
   mediaInfo:{status:4,status4k:4,requests:[],seasons:[{seasonNumber:1,status:3,status4k:7},{seasonNumber:2,status:1,status4k:4}]}});

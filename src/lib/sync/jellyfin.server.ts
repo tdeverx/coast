@@ -25,7 +25,7 @@ import {
   availability,
   providerItems,
   syncCheckpoints,
-  seasons,
+  jellyfinCatalogueIssues, externalIds,
   providerConnections,
   trackingState,
   providerInstances,
@@ -38,15 +38,13 @@ import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { PermanentActionError, tagDiagnosticStage } from '#lib/server/queue/index.js';
 import { notify } from '#lib/server/notifications/index.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
-import { ingestMetadata } from '#lib/catalogue/service.server.js';
+import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
+import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity } from '#lib/catalogue/tmdb-match.server.js';
 import { anthologySeason, anthologyTmdb } from '#lib/catalogue/anthology.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import {captureScreenAccessProof,observeScreenLibraryPage,publishScreenLibraryCensus,sameScreenAccessProof,tryReuseScreenAccess,type ScreenAccessProof} from '#lib/providers/jellyfin/access-proof.server.js';
 
 export type JellyfinSyncContext=Awaited<ReturnType<typeof getJellyfin>>;
-class MissingJellyfinShowIdentity extends Error {
-  constructor() { super('Jellyfin returned an item without its show identity.'); }
-}
 async function jellyfinContext(userId:string,connectionId:string,provided?:JellyfinSyncContext){
   if(!provided)return getJellyfin(userId,connectionId);
   const [current]=await getDb().select({connection:providerConnections,instance:providerInstances}).from(providerConnections)
@@ -273,14 +271,23 @@ async function runJellyfinScan(
   const hierarchyItems = new Map<string, AvailableItem | null>();
   const missingItems = new Set<string>();
   const listedItems = new Set<string>();
+  const episodePlacement = (id: ReturnType<typeof sql>) => sql<string | null>`(
+    select jsonb_build_array(e.show_id,e.season_number,e.episode_number,
+      (select title from metadata_snapshots tmdb where tmdb.media_id=e.media_id and tmdb.provider='tmdb'
+        order by tmdb.updated_at desc,tmdb.id limit 1))::text
+    from episodes e where e.media_id=${id}
+  )`;
+  const knownColumns = { providerItem: providerItems, saved: media,
+    episodePlacement: sql<string | null>`case when ${media.kind}='episode' then ${episodePlacement(sql`${media.id}`)} end` };
   const knownItems = new Map<
     string,
-    { providerItem: typeof providerItems.$inferSelect; saved: typeof media.$inferSelect }
+    { providerItem: typeof providerItems.$inferSelect; saved: typeof media.$inferSelect; episodePlacement: string | null }
   >();
   const pendingAvailability = new Map<string, typeof availability.$inferInsert>();
   const pendingAddedDates = new Map<string, string>();
   const availableTitles = new Map<string, string>();
   const expectedMembers = new Map<string, number>();
+  const matchCatalogue = createTmdbCatalogueMatcher();
   async function ensureConnected(store: Pick<Database, 'select'> = db, lock = false) {
     const query = store
       .select({ settings: providerConnections.settings, signature })
@@ -323,31 +330,60 @@ async function runJellyfinScan(
     ancestry.add(item.id);
     const [known] = knownItems.has(item.id)
       ? [knownItems.get(item.id)!]
-      : userScope
-        ? await db
-            .select({ providerItem: providerItems, saved: media })
-            .from(providerItems)
-            .innerJoin(media, eq(media.id, providerItems.mediaId))
-            .where(
-              and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, item.id))
-            )
-            .limit(1)
-        : [];
-    // An account may see a title outside the source account's libraries. Fill that single
-    // missing identity once, without re-importing the catalogue for every user.
+      : await db.select(knownColumns).from(providerItems)
+        .innerJoin(media, eq(media.id, providerItems.mediaId))
+        .where(and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, item.id))).limit(1);
     if (userScope && !known) {
       const detail = hydratedItems.get(item.id) ?? await adapter.itemIfAvailable(connection.externalUserId!, item.id);
       if (!detail) return null;
       item = detail;
     }
-    let showId: string | undefined, seasonId: string | undefined;
-    let canonicalSeason = item.seasonNumber;
-    if (!known && (item.kind === 'episode' || item.kind === 'season')) {
+    const identity = jellyfinCatalogueIdentity(item);
+    const verified = known && !known.saved.catalogueExcluded && known.providerItem.snapshot.catalogueMatch === identity
+      && (item.kind !== 'episode' || known.providerItem.snapshot.cataloguePlacement === known.episodePlacement);
+    const issueValues = (reason: string, tmdbTitle: string | null = null) => ({
+      instanceId: instance.id, externalId: item.id, kind: item.kind,
+      title: item.metadata.title, showTitle: item.showTitle ?? null, tmdbTitle,
+      seasonNumber: item.seasonNumber ?? null, episodeNumber: item.episodeNumber ?? null,
+      providerIds: item.metadata.externalIds ?? {}, reason, updatedAt: new Date(),
+    });
+    const recordIssue = async (reason: string) => {
+      missingItems.add(item.id);
+      const values = issueValues(reason);
+      await db.transaction(async tx => {
+        await ensureConnected(tx, true);
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instance.id}:${item.id}`},0))`);
+        await tx.insert(jellyfinCatalogueIssues).values(values).onConflictDoUpdate({
+          target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId],
+          set: values,
+        });
+        if (known) {
+          await tx.update(providerItems).set({ snapshot: sql`${providerItems.snapshot} - 'catalogueMatch' - 'screenAccess'` })
+            .where(eq(providerItems.id, known.providerItem.id));
+          await tx.update(availability).set({ state: 'unavailable', verifiedAt: new Date() })
+            .where(and(eq(availability.providerItemId, known.providerItem.id), eq(availability.state, 'available')));
+          if (reason !== 'tmdb-unconfigured') {
+            const [excluded] = await tx.update(media).set({ catalogueExcluded: true }).where(and(eq(media.id, known.saved.id),
+              eq(media.catalogueExcluded, false),
+              sql`not exists (select 1 from metadata_snapshots m where m.media_id=${known.saved.id}
+                and m.provider='tmdb' and m.raw ? 'externalId')`,
+              sql`not exists (select 1 from provider_items p where p.media_id=${known.saved.id} and p.snapshot ? 'catalogueMatch')`))
+              .returning({ id: media.id, kind: media.kind });
+            if (excluded?.kind === 'episode') await refreshEpisodeMembership(tx, excluded.id);
+          }
+        }
+      });
+      return null;
+    };
+    let catalogueParent: { showId: string; tmdbId: string; seasonNumber: number } | undefined;
+    if (!verified && (item.kind === 'episode' || item.kind === 'season')) {
       let sourceShowId = item.showId;
+      let sourceSeason: AvailableItem | undefined;
       if (!sourceShowId && item.parentId) {
         const directParent = await readHierarchyItem(item.parentId);
         if (directParent?.kind === 'show') sourceShowId = directParent.id;
-        if (item.kind === 'episode' && directParent?.kind === 'season') {
+        if (directParent?.kind === 'season') {
+          sourceSeason = directParent;
           sourceShowId = directParent.showId;
           if (!sourceShowId && directParent.parentId) {
             const grandparent = await readHierarchyItem(directParent.parentId);
@@ -355,42 +391,33 @@ async function runJellyfinScan(
           }
         }
       }
-      if (!sourceShowId) throw new MissingJellyfinShowIdentity();
-      const [parent] = await db
-        .select({
-          mediaId: providerItems.mediaId,
-          storyNumber: item.seasonNumber === 1 ? sql<number | null>`(
-            select season.season_number from external_ids source join seasons season on season.media_id=source.media_id
-            where (source.provider,source.external_id,source.media_kind)=
-              (${anthologyTmdb},provider_items.snapshot->'externalIds'->>'tmdb','season') and season.show_id=provider_items.media_id
-          )` : sql<null>`null`,
-        })
-        .from(providerItems)
-        .where(
-          and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, sourceShowId), eq(providerItems.kind, 'show'))
-        )
+      if (!sourceShowId) return recordIssue('missing-show');
+      const [parent] = await db.select({
+        mediaId: providerItems.mediaId,
+        tmdbId: sql<string | null>`provider_items.snapshot->'externalIds'->>'tmdb'`,
+        storyNumber: item.seasonNumber === 1 ? sql<number | null>`(
+          select season.season_number from external_ids source join seasons season on season.media_id=source.media_id
+          where (source.provider,source.external_id,source.media_kind)=
+            (${anthologyTmdb},provider_items.snapshot->'externalIds'->>'tmdb','season') and season.show_id=provider_items.media_id
+        )` : sql<null>`null`,
+      }).from(providerItems).innerJoin(media, eq(media.id, providerItems.mediaId))
+        .where(and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, sourceShowId),
+          eq(providerItems.kind, 'show'), eq(media.catalogueExcluded, false), sql`${providerItems.snapshot} ? 'catalogueMatch'`))
         .limit(1);
-      const parentItem = parent?.mediaId ? null : await readHierarchyItem(sourceShowId);
-      const resolvedShow = parent?.mediaId || (parentItem?.kind === 'show' ? await importItem(parentItem, ancestry) : null);
-      if (!resolvedShow) return null;
-      showId = resolvedShow;
-      const tmdbId = parentItem?.metadata.externalIds?.tmdb;
-      const story = item.seasonNumber === 1 && tmdbId ? await anthologySeason(tmdbId) : undefined;
-      canonicalSeason = parent?.storyNumber ?? (story?.showId === showId ? story?.seasonNumber : undefined) ?? item.seasonNumber;
-      if (item.kind === 'episode') {
-        const [existing] = await db
-          .select()
-          .from(seasons)
-          .where(and(eq(seasons.showId, showId), eq(seasons.seasonNumber, canonicalSeason ?? 0)));
-        if (existing) seasonId = existing.mediaId;
-        else if (item.parentId && jellyfinItemKey(item.parentId) !== jellyfinItemKey(sourceShowId)) {
-          const parentItem = await readHierarchyItem(item.parentId);
-          const resolvedSeason = parentItem?.kind === 'season' ? await importItem(parentItem, ancestry) : null;
-          if (!resolvedSeason) return null;
-          seasonId = resolvedSeason;
-        }
-      }
+      const parentItem = parent ? null : await readHierarchyItem(sourceShowId);
+      const showId = parent?.mediaId ?? (parentItem?.kind === 'show' ? await importItem(parentItem, ancestry) : null);
+      if (!showId) return recordIssue('missing-show');
+      const tmdbId = await tmdbShowIdentity(showId, parent?.tmdbId ?? parentItem?.metadata.externalIds?.tmdb);
+      if (!tmdbId) return recordIssue('missing-show');
+      const story = item.seasonNumber === 1 && !parent?.storyNumber ? await anthologySeason(tmdbId) : undefined;
+      const seasonNumber = parent?.storyNumber ?? (story?.showId === showId ? story.seasonNumber : undefined) ?? item.seasonNumber;
+      if (seasonNumber === undefined) return recordIssue('missing-number');
+      catalogueParent = { showId, tmdbId, seasonNumber };
+      if (sourceSeason) await importItem(sourceSeason, ancestry);
     }
+    const match = verified ? { saved: known.saved, tmdbTitle: undefined } : await matchCatalogue(item, catalogueParent);
+    if ('reason' in match) return recordIssue(match.reason);
+    const { saved } = match;
     item.metadata.artwork = Object.fromEntries(
       artworkKeys.flatMap((type) => {
         const image = item.artwork?.[type];
@@ -406,35 +433,43 @@ async function runJellyfinScan(
     );
     item.metadata.posterPath = item.metadata.artwork.primary;
     item.metadata.backdropPath = item.metadata.artwork.backdrop;
-    const saved =
-      known?.saved ??
-      (await ingestMetadata({ ...item.metadata, seasonNumber: canonicalSeason }, {
-        instanceId: instance.id,
-        showId,
-        seasonId,
-        isolateConflictingProviderIds: true,
-      }));
+    const providerItem = verified && scope !== 'library' ? known.providerItem : await db.transaction(async tx => {
+      await ensureConnected(tx, true);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instance.id}:${item.id}`},0))`);
+      const [placement] = item.kind === 'episode' && !verified
+        ? await tx.execute<{ value: string | null }>(sql`select ${episodePlacement(sql`${saved.id}::uuid`)} as value`)
+        : [];
+      const snapshot = { ...item.metadata, addedAt: item.addedAt, catalogueMatch: identity,
+        cataloguePlacement: verified ? known.episodePlacement : placement?.value };
+      const [linked] = await tx.insert(providerItems).values({
+        instanceId: instance.id, externalId: item.id, kind: item.kind, mediaId: saved.id, snapshot, lastSeenAt: new Date(),
+      }).onConflictDoUpdate({
+        target: [providerItems.instanceId, providerItems.externalId],
+        set: { mediaId: saved.id, snapshot: sql`${snapshot}::jsonb ||
+          case when ${!item.addedAt} and ${providerItems.snapshot} ? 'addedAt' then jsonb_build_object('addedAt',${providerItems.snapshot}->'addedAt') else '{}'::jsonb end ||
+          case when ${item.access?.locationType==='FileSystem'&&(item.access?.sourceType==null||item.access.sourceType==='Library')} and ${providerItems.snapshot}->'screenAccess' is not null then jsonb_build_object('screenAccess',${providerItems.snapshot}->'screenAccess') else '{}'::jsonb end`,
+          lastSeenAt: new Date() },
+      }).returning();
+      await tx.update(availability).set({ state: 'unavailable' }).where(and(
+        eq(availability.providerItemId, linked.id), ne(availability.mediaId, saved.id), eq(availability.state, 'available')));
+      await tx.insert(externalIds).values({ mediaId: saved.id, provider: `jellyfin:${instance.id}`,
+        externalId: item.id, mediaKind: item.kind }).onConflictDoUpdate({
+        target: [externalIds.provider, externalIds.externalId, externalIds.mediaKind], set: { mediaId: saved.id },
+      });
+      // Store presentation data independently from TMDB identity and episode placement.
+      if (scope === 'library' || !known)
+        await ingestMetadata({ ...item.metadata, externalIds: undefined }, { mediaId: saved.id, instanceId: instance.id, identitiesLocked: true }, tx);
+      if (match.tmdbTitle) {
+        const values = issueValues('episode-title', match.tmdbTitle);
+        await tx.insert(jellyfinCatalogueIssues).values(values).onConflictDoUpdate({
+          target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId], set: values,
+        });
+      } else if (!verified) {
+        await tx.delete(jellyfinCatalogueIssues).where(and(eq(jellyfinCatalogueIssues.instanceId, instance.id), eq(jellyfinCatalogueIssues.externalId, item.id)));
+      }
+      return linked;
+    });
     visited.set(item.id, saved.id);
-    const snapshot = { ...item.metadata, addedAt: item.addedAt };
-    const [providerItem] = known
-      ? [known.providerItem]
-      : await db
-          .insert(providerItems)
-          .values({
-            instanceId: instance.id,
-            externalId: item.id,
-            kind: item.kind,
-            mediaId: saved.id,
-            snapshot,
-            lastSeenAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: [providerItems.instanceId, providerItems.externalId],
-            set: { mediaId: saved.id, snapshot: sql`${snapshot}::jsonb ||
-              case when ${!item.addedAt} and ${providerItems.snapshot} ? 'addedAt' then jsonb_build_object('addedAt',${providerItems.snapshot}->'addedAt') else '{}'::jsonb end ||
-              case when ${item.access?.locationType==='FileSystem'&&(item.access?.sourceType==null||item.access.sourceType==='Library')} and ${providerItems.snapshot}->'screenAccess' is not null then jsonb_build_object('screenAccess',${providerItems.snapshot}->'screenAccess') else '{}'::jsonb end`, lastSeenAt: new Date() },
-          })
-          .returning();
     if (scope === 'library' && item.expectedMembers !== undefined) expectedMembers.set(providerItem.id, item.expectedMembers);
     if (scope === 'library') return saved.id;
     if (known && item.addedAt && providerItem.snapshot.addedAt !== item.addedAt) {
@@ -597,13 +632,7 @@ async function runJellyfinScan(
     const items=featureConfig.features.screen?await adapter.items(connection.externalUserId!,changes.video):[];
     for(const item of items)hydratedItems.set(item.id,item);
     let review = 0;
-    for (const item of items) {
-      try { await importItem(item); }
-      catch (error) {
-        if (!(error instanceof MissingJellyfinShowIdentity)) throw error;
-        review++;
-      }
-    }
+    for (const item of items) if (!await importItem(item)) review++;
     if (review) void logDiagnostic('warn','job.item-skipped',{provider:'jellyfin',jobKind:'jellyfin.delta',
       actionId:jobExecution.getStore()?.id,stage:'item-import',errorCode:'jellyfin.item-missing-show-identity',count:review});
     const touched=[...visited.values()];
@@ -767,9 +796,9 @@ async function runJellyfinScan(
     hydratedItems.clear();
     hierarchyItems.clear();
     missingItems.clear();
-    if (userScope && featureConfig.features.screen && page.items.length) {
+    if (featureConfig.features.screen && page.items.length) {
       const mapped = await db
-        .select({ providerItem: providerItems, saved: media })
+        .select(knownColumns)
         .from(providerItems)
         .innerJoin(media, eq(media.id, providerItems.mediaId))
         .where(
@@ -783,7 +812,7 @@ async function runJellyfinScan(
         );
       for (const row of mapped) knownItems.set(row.providerItem.externalId, row);
       const missing = page.items.filter(item => !knownItems.has(item.id));
-      if (missing.length) {
+      if (userScope && missing.length) {
         const details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
         for (const item of details) hydratedItems.set(item.id,item);
         for (const item of missing) if(!hydratedItems.has(item.id))missingItems.add(item.id);
@@ -808,7 +837,7 @@ async function runJellyfinScan(
     await flushPage();
     if(seed)return publishSeed();
     if(inventoryProof) {
-      try {await observeScreenLibraryPage(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.items,offset);}
+      try {await observeScreenLibraryPage(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.items.filter(item => visited.has(item.id)),offset);}
       catch(error) {
         await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
         throw error;
@@ -1130,6 +1159,7 @@ export async function executeJellyfinScrobble(
       event: v.picklist(['start', 'progress', 'stop']),
       positionSeconds: v.pipe(v.number(), v.minValue(0)),
       paused: v.optional(v.boolean()),
+      cleanupOnly: v.optional(v.boolean()),
     }),
     input
   );
@@ -1152,6 +1182,11 @@ export async function executeJellyfinScrobble(
   if (!item) return;
   const { adapter, connection } = await getJellyfin(userId, connectionId);
   if(session.accountGeneration!==connection.accountGeneration || session.shareId)return;
+  if (data.cleanupOnly) {
+    if (session.delivery === 'hls' && session.providerSessionId)
+      await adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId);
+    return;
+  }
   await adapter.scrobble(data.event, {
     itemId: item.externalId,
     sourceId: session.sourceId,

@@ -46,7 +46,8 @@
   const failure = $derived(error || read.error);
   const active = $derived(destinations.find((d) => d.id === destination));
   const variant = $derived(is4k ? active?.variants.fourK : active?.variants.standard);
-  const selectable = $derived(new Set((variant?.seasons ?? []).filter(season => canRequestSeason(variant, season)).map(season => season.number)));
+  const seasons = $derived((variant?.seasons ?? []).filter(season => season.number > 0));
+  const selectable = $derived(new Set(seasons.filter(season => canRequestSeason(variant, season)).map(season => season.number)));
   const canSubmit = $derived(!!variant?.requestable && (item.kind !== 'show' || (selected.length > 0 && selected.every(number => selectable.has(number)))));
   function chooseSeasons() {
     const initial = initialSeasons && is4k === initial4k ? initialSeasons : seasonNumber === undefined ? [] : [seasonNumber];
@@ -144,7 +145,7 @@
         >{/if}
       {#if item.kind === 'show'}<div class="stack">
           <h3>Seasons</h3>
-          {#each variant?.seasons ?? [] as season}
+          {#each seasons as season (season.number)}
             {@const status = requestSeasonStatus(season)}
             <label class="check"
               ><input

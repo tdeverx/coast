@@ -26,7 +26,7 @@ for(const audio of [false,true])test(`actual ${audio?'audio':'video'} close rele
  const response=deferred<unknown>(),f=fixture(()=>response.promise,false,audio);await f.close();
  expect(f.player.session).toBeNull();expect(f.player.role).toBe('idle');expect(f.player.paused).toBe(true);
  let ready=false;const waiting=f.wait().then(()=>{ready=true;});await settle();expect(ready).toBe(false);
- expect(f.calls).toHaveLength(1);expect(f.calls[0]).toMatchObject({event:'stop',positionSeconds:38,paused:true});expect(f.calls[0].playedSeconds).toBe(audio?24:undefined);
+ expect(f.calls).toHaveLength(1);expect(f.calls[0]).toMatchObject({event:'stop',positionSeconds:38,paused:true,playedSeconds:24});
  f.setPosition(90);response.resolve({});await waiting;
  expect(f.calls[0].positionSeconds).toBe(38);expect(f.refreshes).toEqual(['tracking']);expect(f.states).toEqual(['saving','idle']);
 });

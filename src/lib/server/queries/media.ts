@@ -101,15 +101,15 @@ function cardAvailability(userId: string, ids: string[]) {
   // query above starts from every source the viewer can access.
   const scope = sql`${`{${ids.join(',')}}`}::uuid[]`;
   return getDb().execute<{ mediaId: string; name: string; playbackState: 'ready' | 'pending' | 'unknown' | null }>(sql`
-    with targets as (select ${scope} as ids), related(media_id, source_id) as (
-      select id, id from targets cross join lateral unnest(targets.ids) as target(id)
+    with targets as (select ${scope} as ids), related(media_id, source_id, playable) as (
+      select id, id, true from targets cross join lateral unnest(targets.ids) as target(id)
       union all
-      select e.show_id, e.media_id from targets join episodes e on e.show_id = any(targets.ids)
+      select e.show_id, e.media_id, not e.is_special and e.season_number>0 from targets join episodes e on e.show_id = any(targets.ids)
       union all
-      select e.season_id, e.media_id from targets join episodes e on e.season_id = any(targets.ids)
+      select e.season_id, e.media_id, not e.is_special and e.season_number>0 from targets join episodes e on e.season_id = any(targets.ids)
     )
     select distinct related.media_id as "mediaId", p.name,
-      case when p.provider = 'jellyfin' and leaf.kind in ('movie', 'episode')
+      case when related.playable and p.provider = 'jellyfin' and leaf.kind in ('movie', 'episode')
         then coalesce(a.playback_state, 'unknown') end as "playbackState"
     from related
     join media leaf on leaf.id = related.source_id
@@ -122,7 +122,7 @@ function cardAvailability(userId: string, ids: string[]) {
     ) a on true
     join provider_connections c on c.id = a.connection_id
     join provider_instances p on p.id = c.instance_id
-    where c.user_id = ${userId} and c.status = 'connected' and p.enabled
+    where c.user_id = ${userId} and c.status = 'connected' and p.enabled and not leaf.catalogue_excluded
   `);
 }
 
@@ -211,6 +211,7 @@ export async function mediaViews(
     .from(s.media)
     .where(
       and(
+        eq(s.media.catalogueExcluded, false),
         options.ids ? inArray(s.media.id, options.ids) : undefined,
         options.kind
           ? eq(s.media.kind, options.kind)
@@ -269,8 +270,9 @@ export async function mediaViews(
     .filter((row) => row.kind === 'show' || row.kind === 'season')
     .map((row) => row.mediaId);
   const episodeRows = await db
-    .select()
+    .select(getTableColumns(s.episodes))
     .from(s.episodes)
+    .innerJoin(s.media, and(eq(s.media.id, s.episodes.mediaId), eq(s.media.catalogueExcluded, false)))
     .where(
       or(
         inArray(s.episodes.mediaId, hierarchyIds),
@@ -544,7 +546,7 @@ export async function mediaViews(
       genres: metadata.genres ?? [],
       certification: metadata.certificate,
       category: 'screen',
-      canOpen: sources.size > 0,
+      canOpen: canTryPlayback,
       ...(hasPendingStream && !canTryPlayback ? { playbackPending: true } : {}),
       status: state?.paused ? 'paused' : lifecycle({
         completed: watched,
@@ -745,6 +747,7 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
       and(
         eq(item.kind === 'season' ? s.episodes.seasonId : s.episodes.showId, item.id),
         eq(s.episodes.isSpecial, false),
+        sql`${s.episodes.seasonNumber}>0`,
         episodeHasAired(sql`${id}`, metadataSource),
         sql`exists (select 1 from availability a join provider_connections c on c.id = a.connection_id join provider_instances p on p.id = c.instance_id where a.media_id = ${id} and a.user_id = ${userId} and c.user_id = ${userId} and a.state = 'available' and c.status = 'connected' and p.enabled and (a.source->>'coastPlaybackState') is distinct from 'pending')`
       )
@@ -766,13 +769,15 @@ export async function detailsData(userId: string, id: string, includeChildren = 
   const contextId = item.showId ?? id;
   const [episodeIds, seasonRows, relationships, availability, history, ids] = await Promise.all([
     includeChildren ? db
-      .select()
+      .select(getTableColumns(s.episodes))
       .from(s.episodes)
+      .innerJoin(s.media, and(eq(s.media.id, s.episodes.mediaId), eq(s.media.catalogueExcluded, false)))
       .where(item.kind === 'season' ? eq(s.episodes.seasonId, id) : sql`false`)
       .orderBy(asc(s.episodes.seasonNumber), asc(s.episodes.episodeNumber)) : [],
     includeChildren ? db
-      .select()
+      .select(getTableColumns(s.seasons))
       .from(s.seasons)
+      .innerJoin(s.media, and(eq(s.media.id, s.seasons.mediaId), eq(s.media.catalogueExcluded, false)))
       .where(or(eq(s.seasons.showId, id), eq(s.seasons.mediaId, id)))
       .orderBy(asc(s.seasons.seasonNumber)) : [],
     db

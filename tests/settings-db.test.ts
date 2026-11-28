@@ -117,7 +117,7 @@ describe.skipIf(!enabled)('settings persistence', () => {
       expect(config.metadataSource).toEqual(sources);
       const [card] = await mediaViewsForIds(admin.id,[item.id]);
       const [summary] = await screenWorkSummaries(admin.id,[item.id]);
-      expect(card).toMatchObject({title:'Trakt title',releaseDate:'2000-06-01',genres:['Comedy'],poster:base.posterPath});
+      expect(card).toMatchObject({title:base.title,releaseDate:'2000-06-01',genres:['Comedy'],poster:base.posterPath});
       expect(summary).toMatchObject({title:card.title,year:card.year});
       const [resolved] = await getDb().execute<{date:string;provider:string}>(sql`select
         ${effectiveReleaseDate(sql`${item.id}::uuid`,config.metadataSource)}::text as date,

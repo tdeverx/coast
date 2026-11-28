@@ -9,6 +9,7 @@ import { instanceFetchConfig } from './instances.server';
 import { jellyfinAuthorization } from './jellyfin/adapter.server';
 import { decryptCredential } from '#lib/server/security/credentials.js';
 import { secureProviderFetch } from '#lib/server/security/provider-fetch.js';
+import { artworkTimeoutMs } from './artwork-timeout';
 
 /** Relay authorized Jellyfin artwork; use TMDB when the source image is missing. */
 export async function streamArtwork(
@@ -65,7 +66,7 @@ export async function streamArtwork(
   let response: Response;
   try {
     response = await serverArtwork([instance.id,instance.serverIdentity??'',instance.baseUrl,connection.id,String(connection.accountGeneration),itemId,type,index,query.toString(),tag || String(Math.floor(Date.now()/3600000))],async signal=>secureProviderFetch(
-      await instanceFetchConfig(instance),
+      { ...await instanceFetchConfig(instance), timeoutMs: artworkTimeoutMs },
       `/Items/${encodeURIComponent(itemId)}/Images/${artworkTypes[type].jellyfin}/${Number(index)}?${query}`,
       {
         headers: { Authorization: jellyfinAuthorization(userId, credentials.accessToken) },

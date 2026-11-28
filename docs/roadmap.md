@@ -34,6 +34,9 @@ Playback Stop semantics are selected and implemented: close immediately, wait fo
 
 ## Acceptance and reliability
 
+- Strengthen the missing-episode pipeline. Distinguish unaired episodes, released episodes with no stream, and Jellyfin items waiting for a TMDB match. In Progress, preserve the exact next episode and make it clear when availability hides that continuation. Verify that correcting Jellyfin metadata or adding a source restores the right episode without resetting watch history or skipping a gap.
+- Improve dedicated tracking for specials. Give Season 0 its own progress and rewatch behaviour, keep special episode history visible, and decide how users can choose where specials belong in a viewing order.
+
 - After the menu rollout, investigate shared material repaint artifacts using a temporary Clear material built and tested one layer at a time. Hovering adjacent Customiser checkboxes or bottom segments can leave sharp rectangular backdrop patches. SVG bypass, border-blend and isolation comparisons did not resolve it; a separate backdrop-plane experiment also failed once glass was restored. All material experiments were reverted at the user's request. Preserve existing materials until the cause and a working fix are verified.
 
 - Real-account provider/social acceptance: Jellyfin video, audio and reading access; Trakt linking, history and live activity; Steam ownership/achievements; Seerr requests, cancellations and partial-season updates. Exercise reconnects/account switching, genuine sync conflicts, privacy and taste results with intentional accounts.

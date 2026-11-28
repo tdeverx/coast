@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, test, expect } from 'bun:test';
+import { beforeAll, afterAll, afterEach, test, expect } from 'bun:test';
 import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
@@ -8,6 +8,7 @@ import {
   updateProviderSchedule,
 } from '../src/lib/providers/maintenance.server';
 import { persistMissingTmdb } from '../src/lib/catalogue/maintenance.server';
+import { mockCatalogueMovieLookup } from './support/tmdb-catalogue';
 import {
   claimNextAction,
   listActions,
@@ -20,6 +21,8 @@ const admin = crypto.randomUUID(),
   instance = crypto.randomUUID(),
   jellyfin = crypto.randomUUID();
 const mediaIds = [crypto.randomUUID(), crypto.randomUUID()];
+let tmdbLookup: ReturnType<typeof mockCatalogueMovieLookup> | undefined;
+afterEach(() => { tmdbLookup?.mockRestore(); tmdbLookup = undefined; });
 beforeAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;
   await getDb()
@@ -222,6 +225,7 @@ run(
   'missing verified references are persisted once without personal state or recommendations',
   async () => {
     const id = String(1950000000 + Math.floor(Math.random() * 10000000));
+    tmdbLookup = mockCatalogueMovieLookup('Confirmed catalogue title');
     expect(
       await persistMissingTmdb('movie', id, { title: 'Remote direct title' })
     ).toBe(true);

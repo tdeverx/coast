@@ -30,7 +30,8 @@ export async function progressEpisodes(
     left join lateral (
       select e.media_id, e.season_id, e.season_number from episodes e
       ${resume ? sql`left join tracking_state tracking on tracking.media_id = e.media_id and tracking.user_id = ${userId}` : sql``}
-      where not e.is_special and ((root.kind = 'show' and e.show_id = root.id) or (root.kind = 'season' and e.season_id = root.id))
+      where not e.is_special and e.season_number>0
+        and ((root.kind = 'show' and e.show_id = root.id) or (root.kind = 'season' and e.season_id = root.id))
       ${aired ? sql`and ${aired} and not coalesce(tracking.dropped, false)` : sql``}
       order by ${resume ? sql`case when not (${state.watched}) and (${state.progress}) > 0 then 0 when not (${state.watched}) then 1 else 2 end,` : sql``}
         e.season_number, e.episode_number, e.media_id limit 1

@@ -25,6 +25,7 @@
   import BackupSettings from '#lib/backups/BackupSettings.svelte';
   import BenchmarkSettings from '#lib/benchmarks/BenchmarkSettings.svelte';
   import AdminDemand from '#lib/settings/AdminDemand.svelte';
+  import UnmatchedJellyfinItems from '#lib/settings/UnmatchedJellyfinItems.svelte';
   import IntegrationSettings from '#lib/ui/components/IntegrationSettings.svelte';
   import ConflictList from '#lib/ui/components/ConflictList.svelte';
   import { page } from '$app/state';
@@ -960,11 +961,17 @@
             ><Button type="submit" disabled={busy}>Send notice</Button>
           </form>
         </div>
-      {:else if data.section === 'integrations'}<IntegrationSettings
-          providers={data.providers}
-          experimentalGaming={data.classicIntegrationMedia.gaming}
-          experimentalComics={data.classicIntegrationMedia.comics}
-        />
+      {:else if data.section === 'integrations'}
+        {#if data.unmatchedJellyfin}
+          <UnmatchedJellyfinItems data={data.unmatchedJellyfin} />
+        {:else}
+          <div class="stack">
+            <div><Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button></div>
+            <IntegrationSettings providers={data.providers}
+              experimentalGaming={data.classicIntegrationMedia.gaming}
+              experimentalComics={data.classicIntegrationMedia.comics} />
+          </div>
+        {/if}
       {:else if data.section === 'users'}<div class="stack">
 
           <SegmentedControl label="User management" value={data.usersTab} options={[{value:'users',label:'Users'},{value:'invites',label:'Invites'},{value:'defaults',label:'Defaults'}]}
@@ -1148,7 +1155,7 @@
           <fieldset class="panel stack" id="metadata" disabled={busy}>
             <legend class="sr-only">Metadata</legend>
             <h3>Metadata</h3>
-            <p class="small muted">Film and TV sources are checked in order for each field. Personal choices and admin overrides still apply. Jellyfin artwork requires server access.</p>
+            <p class="small muted">TMDB supplies film and TV catalogue titles and episode order. These settings control the sources for other fields. Personal choices and admin overrides still apply.</p>
             {#each metadataFamilies as family (family)}
               {@const preference = sourcePreference(policy.metadataSource, family)}
               <SettingsRow title={familyLabels[family]}>

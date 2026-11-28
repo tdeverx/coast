@@ -425,6 +425,7 @@ export async function enqueuePlaybackActionsInTransaction(
     durationSeconds: number;
     paused: boolean;
     operationalOnly?: boolean;
+    cleanupOnly?: boolean;
   }
 ) {
   await enqueueInTransaction(tx, {
@@ -436,6 +437,7 @@ export async function enqueuePlaybackActionsInTransaction(
       event: input.jellyfinEvent,
       positionSeconds: input.positionSeconds,
       paused: input.paused,
+      ...(input.cleanupOnly ? { cleanupOnly: true } : {}),
     },
     compactionKey:
       input.jellyfinEvent === 'progress' ? `playback:${input.sessionId}:progress` : undefined,

@@ -35,7 +35,7 @@ const sync: SyncPreferences = {history:false,progress:false,collection:false,rat
 let userId: string, otherId: string, instanceId: string, showId: string, seasonId: string, movieId: string, extraMovieId: string;
 let connection: typeof providerConnections.$inferSelect;
 const mediaIds: string[] = [];
-const show = {title:`Trakt fixture ${prefix}`,ids:{trakt:numericId}};
+const show = {title:`Trakt fixture ${prefix}`,ids:{trakt:numericId,tmdb:numericId}};
 const season = {number:1,ids:{trakt:numericId}};
 const remoteListId = numericId + 20;
 const remoteItems = [
@@ -154,14 +154,19 @@ beforeAll(async()=>{
   const [instance]=await getDb().insert(providerInstances).values({provider:'trakt',name:`Trakt fixture ${prefix}`,baseUrl:'https://fixture.invalid'}).returning();
   instanceId=instance.id;
   [connection]=await getDb().insert(providerConnections).values({userId,instanceId,externalUserId:'fixture',settings:{sync}}).returning();
-  const canonicalShow=await ingestMetadata({provider:'trakt',externalId:String(numericId),kind:'show',title:show.title});
+  const canonicalShow=await ingestMetadata({provider:'tmdb',externalId:String(numericId),kind:'show',title:show.title,externalIds:{trakt:String(numericId)}});
   showId=canonicalShow.id;mediaIds.push(showId);
-  const canonicalSeason=await ingestMetadata({provider:'trakt',externalId:`${numericId}:season:1`,kind:'season',title:'Season 1',seasonNumber:1},{showId});
+  const canonicalSeason=await ingestMetadata({provider:'tmdb',externalId:`${numericId}:season:1`,kind:'season',title:'Season 1',seasonNumber:1},{showId});
   seasonId=canonicalSeason.id;mediaIds.push(seasonId);
+  const secondSeason=await ingestMetadata({provider:'tmdb',externalId:`${numericId}:season:2`,kind:'season',title:'Season 2',seasonNumber:2},{showId});
+  mediaIds.push(secondSeason.id);
   const movie=await ingestMetadata({provider:'trakt',externalId:String(numericId),kind:'movie',title:'Movie sharing show ID'});
   movieId=movie.id;mediaIds.push(movieId);
   const extraMovie=await ingestMetadata({provider:'trakt',externalId:String(numericId+9),kind:'movie',title:'Movie sharing absent show ID'});
   extraMovieId=extraMovie.id;mediaIds.push(extraMovieId);
+  const unwantedShow=await ingestMetadata({provider:'tmdb',externalId:String(numericId+1000),kind:'show',
+    title:'Unwanted show sharing a wanted movie ID',externalIds:{trakt:String(numericId+9)}});
+  mediaIds.push(unwantedShow.id);
   await getDb().insert(ratings).values({userId,mediaId:seasonId,value:4.5,source:'coast'});
 });
 afterAll(async()=>{
@@ -422,7 +427,7 @@ run('mixed-list reconciliation scopes matching and rank to media kind, including
   },'fixture-client','fixture-secret');
   await exportTraktListToAdapter(userId,connection.id,{listId:list.id},{adapter,sync,connection});
   expect(calls).toEqual([
-    {path:`/users/me/lists/${remoteListId}/items`,body:{movies:[{ids:{trakt:numericId}},{ids:{trakt:numericId+9}}],shows:[{ids:{trakt:numericId}}],seasons:[{ids:{trakt:numericId}}],episodes:[]}},
+    {path:`/users/me/lists/${remoteListId}/items`,body:{movies:[{ids:{trakt:numericId}},{ids:{trakt:numericId+9}}],shows:[{ids:{tmdb:numericId,trakt:numericId}}],seasons:[{ids:{trakt:numericId}}],episodes:[]}},
     {path:`/users/me/lists/${remoteListId}/items/remove`,body:{movies:[],shows:[{ids:{trakt:numericId+9}}],seasons:[],episodes:[]}},
     {path:`/users/me/lists/${remoteListId}/items/reorder`,body:{rank:[300,200,100,500]}},
   ]);
@@ -512,11 +517,10 @@ run('history export skips a Trakt ID already attached to another Coast movie', a
 
 run('staged history follows a verified TMDB episode across numbering differences and a conflicting IMDb alias', async () => {
   const db = getDb();
-  const tmdbShow = numericId + 60;
+  const tmdbShow = numericId;
   const tmdbEpisode = numericId + 61;
   const traktEpisode = numericId + 62;
   const imdb = `tt${numericId + 63}`;
-  await db.insert(externalIds).values({mediaId:showId,provider:'tmdb',externalId:String(tmdbShow),mediaKind:'show'});
   const single = await ingestMetadata({provider:'tmdb',externalId:String(tmdbEpisode),kind:'episode',title:'Single segment',seasonNumber:1,episodeNumber:5},{showId,seasonId});
   const bundled = await ingestMetadata({provider:'imdb',externalId:imdb,kind:'episode',title:'Two segments',seasonNumber:1,episodeNumber:8},{showId,seasonId});
   mediaIds.push(single.id,bundled.id);

@@ -5,6 +5,8 @@ import { getConfig } from '#lib/server/config.js';
 import { dataDirectory } from '#lib/server/security/credentials.js';
 import { secureProviderFetch } from '#lib/server/security/provider-fetch.js';
 import { createArtworkFlights } from '../artwork-flight.server';
+import { artworkTimeoutMs } from '../artwork-timeout';
+import { classifyFailure } from '#lib/server/diagnostics/index.js';
 
 const caches = new Map<string, ReturnType<typeof createImageCache>>();
 const flights = createArtworkFlights();
@@ -59,10 +61,11 @@ export async function streamTmdbArtwork(size: string, filename: string, request:
   if (cached) return respond(cached);
   const pendingKey = `${directory}/${key}`;
   // Bound aggregate memory/network work. Saturation still delivers artwork via the CDN.
-  if (!flights.has(pendingKey) && flights.active >= 4) return new Response(null, { status: 302, headers: { Location: `${origin}/t/p${path}`, 'Cache-Control': 'no-store' } });
+  const redirectToOrigin = () => new Response(null, { status: 302, headers: { Location: `${origin}/t/p${path}`, 'Cache-Control': 'no-store' } });
+  if (!flights.has(pendingKey) && flights.active >= 4) return redirectToOrigin();
   const store = cache;
   const bytes = await flights.run(pendingKey, request.signal, async signal => {
-      const upstream = await secureProviderFetch({ baseUrl: origin, approved: true }, `/t/p${path}`, {signal}, { maxBytes: 20 * 1024 * 1024 });
+      const upstream = await secureProviderFetch({ baseUrl: origin, approved: true, timeoutMs: artworkTimeoutMs }, `/t/p${path}`, {signal}, { maxBytes: 20 * 1024 * 1024 });
       if (signal.aborted) { await upstream.body?.cancel(); signal.throwIfAborted(); }
       if (!upstream.ok || !upstream.headers.get('content-type')?.startsWith('image/')) {
         await upstream.body?.cancel();
@@ -73,7 +76,11 @@ export async function streamTmdbArtwork(size: string, filename: string, request:
       if (!imageType(bytes)) return null;
       if ((await getConfig()).cacheTmdbArtwork) { signal.throwIfAborted(); await store.put(key, bytes); }
       return bytes;
+  }).catch(error => {
+    if (request.signal.aborted || classifyFailure(error) !== 'timeout') throw error;
+    return undefined;
   });
   request.signal.throwIfAborted();
+  if (bytes === undefined) return redirectToOrigin();
   return bytes ? respond(bytes) : new Response('Image unavailable.', { status: 404 });
 }

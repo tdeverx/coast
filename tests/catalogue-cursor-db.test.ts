@@ -3,16 +3,20 @@ import { getSql } from '../src/lib/server/db';
 import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
 import { persistMissingTmdb, scanTraktCatalogue } from '../src/lib/catalogue/maintenance.server';
 import { JobYield, jobExecution, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '../src/lib/server/queue/execution';
+import { mockCatalogueMovieLookup } from './support/tmdb-catalogue';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
 const user = crypto.randomUUID(), action = crypto.randomUUID();
 const base = 1600000000 + Math.floor(Math.random() * 1000000);
+let tmdbLookup: ReturnType<typeof mockCatalogueMovieLookup> | undefined;
 beforeAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;
+  tmdbLookup = mockCatalogueMovieLookup('Confirmed catalogue title');
   await getSql()`insert into users(id,username) values(${user},${`catalogue-cursor-${user}`})`;
   await getSql()`insert into outbox_actions(id,user_id,kind,state,attempts,payload) values(${action},${user},'catalogue.user-scan','running',1,'{"_jobPurpose":"scheduled"}'::jsonb)`;
 });
 afterAll(async () => {
+  tmdbLookup?.mockRestore();
   if (process.env.COAST_DB_TEST !== '1') return;
   await getSql()`delete from works where id in (select media_id from external_ids where provider='tmdb' and external_id::text between ${String(base)} and ${String(base + 101)})`;
   await getSql()`delete from users where id=${user}`;

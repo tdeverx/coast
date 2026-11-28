@@ -1,0 +1,89 @@
+{
+  "epoch": "2026-11-28-loading-playback",
+  "baseline": "1e594e889897643aeb48fd16a8e58804f71bbd25",
+  "blanketAcceptance": false,
+  "scope": [
+    "Limit social traversal to requested cards and cancel reads when abandoned.",
+    "Check Library availability without materializing every available episode. Preserve Progress order.",
+    "Bound upstream artwork timeouts and retain the TMDB CDN fallback.",
+    "Require two minutes of video playback before saving progress or recording a watch. Clear resume positions when a viewing reaches 90%."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "On an isolated PostgreSQL copy, a 60-card social response dropped from about 1 second to 205 ms and a warm available-shows Library query dropped from about 119 ms to 95 ms. Both workloads returned identical results.",
+      "Progress and Library cards rendered in the isolated preview.",
+      "Playback database checks covered seeking, grace, completion, edition cleanup, source changes, and late reports."
+    ]
+  },
+  "files": {
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "84b254f215bd135002c2bb62451854412b07b0d8d1addb3097ebb8c4ce6247e9",
+      "current": "0f88ce9df706766706e995760596fe1f724a6b6cf8b584f9f8ec7b099f256d1e"
+    },
+    "src/lib/core/tracking/state.ts": {
+      "previous": "b5593162dc100da4b98bdbd8a4026522cf063be3e28f99b124d475ae0038cd75",
+      "current": "827638d9babdbcd2c71769762b7d540529dde722bd8d2211da72a781a134ee78"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "adbb017a61ff53a4f8c0bec0709c519c46ebe57d1a7ca9cfae27ea643b4f286b",
+      "current": "2e0ff314ee8c192b9ec2ed2b1309e281e90056d5f09e03d1bc80526ec3b3eef3"
+    },
+    "src/lib/providers/artwork.server.ts": {
+      "previous": "8cc9841d612a2c0336814e11f24f90b4f0b3b4ba913097980414285a0306724d",
+      "current": "487f5b12102acf6e42f5b8d2ac75c27c5ffa77366eb05887cbe571918b674c8e"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "2687291d2e85eac4ec3dfee0f0eb307e910f1142dac6a09fc5a34903a78cfaed",
+      "current": "e9eea59e14eb66d0ccff6addca2cb07e450df76f6bd721476e78cc5ec74a3ee8"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "65422b10a333e16fab29c7e75e3133a3c425cb21154ae4a94108b9b19bc8c04d",
+      "current": "73e19795d246de9ebd7f8fd7506cd8222ef48e53a82e505e3f34595ed6df8f3c"
+    },
+    "src/lib/server/queries/library.ts": {
+      "previous": "88fee21c8a45fa1b483b76a155af93857b151aa1b694aa93494f469354281316",
+      "current": "e2cbd710f8afe92a578e3b2dd6a65709e0a18615f9bd7565935e60fd8262d57a"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "57df229d35eca923680fa7aaaec83f6bde6f1c4770ebcc97f51ff6be69f1d7d8",
+      "current": "3d3dec51dea90bab6b7c0db24791982581764e25bc1dfe20c9d6a404f38a0f4d"
+    },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "1f4c11e5c221aa56df0ff9acd6e8b4626174138f533b4479eb918018460998e6",
+      "current": "fb6910744761b0871dc7625e05280bbe42344ba068925e4a36b4472b3c0b6760"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "c6effc615cdedcc0859dee26f352214181c22c9464943ec41788a7041f4a0e19",
+      "current": "434806a4cebe846219f6f9785767613158a998e21b90f99666b06db01da9192b"
+    },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "70c94912313f8b351090d5fcbd819d6b9ff4be2abf7d559f1a3df961e1389b63",
+      "current": "b3f8f12ba62e6656e1bf4fc499376456268fef699de6a091c8480b5aa0929a4f"
+    },
+    "tests/artwork-cache-lifecycle.test.ts": {
+      "previous": "8deb22b818ed875680ce92d423a2e22cd7531076dc111d76cd9348831eab3006",
+      "current": "a20af7a8f2774ff6201ab0bac4c3095f33e5ce73af4f0f38c70ee233ad9cfeca"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f1c6430aea98b97925ee42f5e6b46aa8c1efdde1950cc928823aa9081163413a",
+      "current": "fadc388960338e88b28e71fa26155a486d2cc34b371cca0038b72d75ddd5a06b"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "6b702c569c2118596cd556f1e882002f6396273f479b9bb5fede0f3627a05ff7",
+      "current": "e9c7aab53bc997cba24bb57afc9f7010f8ce40602a4d1644076e902a4557084d"
+    },
+    "tests/player-stop-lifecycle.test.ts": {
+      "previous": "22a189f0924aa4c5a0770373a24498904bf4bb48b9a866f4067608453fe5fdf3",
+      "current": "720fd60cc84df399bf83e3c2f4a4604fafba245d315b0290060b612db36a72e8"
+    },
+    "tests/provider-http.test.ts": {
+      "previous": "2dcf2ee5768fb20e4810e500a89740170dbfb52a0ee6c2a65a240e71679f35b4",
+      "current": "a1c9ca10f0f2bb66bdbe49a41bea78616b306eeb2a77c85380b177c05ddf153c"
+    },
+    "tests/read-projections.test.ts": {
+      "previous": "b3287237341ebf1cda11d30c4935cda45f59c56b73de45674111752592bb0069",
+      "current": "e7ae92dfa5f0e437108fe53ee4dd8ff4bed87fa623d431a8375150d80c023722"
+    }
+  }
+}

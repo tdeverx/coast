@@ -220,10 +220,13 @@
   const contextReadOnly = getContext<() => boolean>('profile-read-only') ?? (() => false);
   const readOnly = () => !page.data.user || contextReadOnly() || ('href' in item&&(item.href===null&&!primaryMenu||item.kind==='collection'&&!item.workId&&!readingVolumeId(item)));
   const hasCardMenu = $derived(showArtworkMenu && !readOnly() && !cornerMenu && item.kind !== 'person');
-  const hasPrimaryControl = $derived(showPrimaryAction && (!readOnly() || (preview && !!primaryMenu)));
   const canActivateMetric = (kind: 'rating' | 'match') =>
     preview && !!onPreviewMetric || (kind === 'rating' ? hasCardMenu && !primaryMenu : !!tasteId);
   const trackedItem = $derived('href' in item ? undefined : item);
+  const screenMissingStream = $derived(!!trackedItem && (trackedItem.category ?? 'screen') === 'screen'
+    && !(trackedItem.canOpen ?? trackedItem.available));
+  const hideUnavailableGroupAction = $derived(screenMissingStream && ['show', 'season'].includes(item.kind)
+    && trackedItem?.requestable !== true);
   const href = $derived('href' in item ? item.href??undefined : `/media/${item.id}`);
   function headerSlot(field: NonNullable<typeof preferences>['headerLeading']) {
     if (field === 'none') return;
@@ -309,10 +312,14 @@
       ? primaryMediaAction({
           category: trackedItem.category ?? 'screen',
           canOpen: trackedItem.canOpen ?? trackedItem.available,
-          canRequest: page.data.capabilities?.requests!==false && (trackedItem.requestable ?? ((trackedItem.category ?? 'screen') === 'screen' && !trackedItem.available)),
+          canRequest: page.data.capabilities?.requests!==false && trackedItem.seasonNumber !== 0
+            && (trackedItem.requestable ?? ((trackedItem.category ?? 'screen') === 'screen' && !trackedItem.available)),
         })
       : (item.kind === 'book' || item.kind === 'comic') && item.workId && item.available ? 'read' : canPlayMusicCard(item) ? 'play' : 'open'
   );
+  const hasPrimaryControl = $derived(showPrimaryAction && (primaryMenu || !hideUnavailableGroupAction)
+    && (trackedItem?.seasonNumber !== 0 || primaryAction === 'play' || !!primaryMenu)
+    && (!readOnly() || (preview && !!primaryMenu)));
   const cardProgress = $derived(artworkCardProgress(item, showWorkMetadata && preferences?.progressBar !== true, activityProgress));
   const primaryLabel = $derived(
     {
@@ -511,7 +518,8 @@
   <div
     class="art media-surface-edge {shape}"
     class:skeleton={loading}
-    class:unavailable={(monochromeMissing ?? (!!page.data.user && page.data.user.settings?.monochromeMissing !== false)) && item.available === false}
+    class:unavailable={(monochromeMissing ?? (!!page.data.user && page.data.user.settings?.monochromeMissing !== false))
+      && (screenMissingStream || item.available === false)}
     class:has-artwork-menu={hasCardMenu || !!(showArtworkMenu && cornerMenu)}
     class:contained
     title={artworkHint}

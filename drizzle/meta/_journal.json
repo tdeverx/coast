@@ -652,6 +652,13 @@
       "when": 1795564800000,
       "tag": "0093_user_feature_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795889067542,
+      "tag": "0094_jellyfin_catalogue_matching",
+      "breakpoints": true
     }
   ]
 }

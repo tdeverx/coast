@@ -1,3 +1,4 @@
+import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll,afterAll,expect,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
@@ -136,7 +137,8 @@ run('duplicate accessible copies reconcile once after a complete, paginated user
  const db=getDb(),movie=crypto.randomUUID(),external=['c'.repeat(32),'d'.repeat(32)];
  await db.insert(s.media).values({id:movie,kind:'movie',title:'Two editions'});await db.insert(s.movies).values({mediaId:movie});
  for(const id of external)await db.insert(s.providerItems).values({instanceId:instance.id,mediaId:movie,externalId:id,kind:'movie'});
- screenCopies=external.map((Id,index)=>({Id,Type:'Movie',Name:'Two editions',RunTimeTicks:1200000000,UserData:{Played:index===1,IsFavorite:index===1,PlayCount:index,PlaybackPositionTicks:0,...(index===1?{LastPlayedDate:'2025-01-01T00:00:00Z'}:{})}}));
+ const [catalogue] = await seedTmdbCatalogue([{ id: movie, kind: 'movie', title: 'Two editions' }]);
+ screenCopies=external.map((Id,index)=>({Id,Type:'Movie',Name:'Two editions',ProviderIds:{Tmdb:catalogue.tmdbId},RunTimeTicks:1200000000,UserData:{Played:index===1,IsFavorite:index===1,PlayCount:index,PlaybackPositionTicks:0,...(index===1?{LastPlayedDate:'2025-01-01T00:00:00Z'}:{})}}));
  try{
   await settings({importPlayback:true,reconcileTracking:false});
   await syncJellyfinUser(userId,connection.id,undefined,context());await syncJellyfinUser(userId,connection.id,undefined,context());
@@ -155,7 +157,8 @@ run('screen reconciliation crosses its 100-title boundary without skipping or re
  const copies=titles.map(title=>({externalId:crypto.randomUUID().replaceAll('-',''),mediaId:title.id}));
  copies.push({externalId:crypto.randomUUID().replaceAll('-',''),mediaId:titles[100].id});
  await db.insert(s.providerItems).values(copies.map(copy=>({...copy,instanceId:instance.id,kind:'movie' as const})));
- screenCopies=copies.map(copy=>({Id:copy.externalId,Type:'Movie',Name:'Paged observation',UserData:{Played:true,IsFavorite:false,PlayCount:1,PlaybackPositionTicks:0,LastPlayedDate:'2025-01-01T00:00:00Z'}}));
+ const catalogue = new Map((await seedTmdbCatalogue(titles)).map(item => [item.id, item.tmdbId]));
+ screenCopies=copies.map(copy=>({Id:copy.externalId,Type:'Movie',Name:'Paged observation',ProviderIds:{Tmdb:catalogue.get(copy.mediaId)!},UserData:{Played:true,IsFavorite:false,PlayCount:1,PlaybackPositionTicks:0,LastPlayedDate:'2025-01-01T00:00:00Z'}}));
  screenPageSize=100;
  try{
   await settings({importPlayback:true,reconcileTracking:false});

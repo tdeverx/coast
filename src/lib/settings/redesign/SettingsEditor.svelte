@@ -16,6 +16,7 @@
   import SettingsOverview from '#lib/settings/SettingsOverview.svelte';
   import MemberFeaturePermissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
+  import UnmatchedJellyfinItems from '#lib/settings/UnmatchedJellyfinItems.svelte';
   import { detailPanelHref } from '#lib/media/detail-target.js';
   import type { PageData } from '../../../routes/settings/[[section]]/$types';
   import Toggle from '#lib/ui/components/Toggle.svelte';
@@ -1123,12 +1124,16 @@
             <SettingsSwitch name="locked" label="Mark as important" /><Button type="submit" disabled={busy}>Send notice</Button>
           </form>
         </div>
-      {:else if data.section === 'integrations'}<IntegrationSettings inline
-            editId={settingsUrl.searchParams.get('integration') ?? undefined}
-          providers={data.providers}
-          experimentalGaming
-          experimentalComics
-        />
+      {:else if data.section === 'integrations'}
+        {#if data.unmatchedJellyfin}
+          <UnmatchedJellyfinItems data={data.unmatchedJellyfin} />
+        {:else}
+          <div class="stack">
+            <div><Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button></div>
+            <IntegrationSettings inline editId={settingsUrl.searchParams.get('integration') ?? undefined}
+              providers={data.providers} experimentalGaming experimentalComics />
+          </div>
+        {/if}
       {:else if data.section === 'users'}<div class="stack">
           {#if data.usersTab!=='users'}
             {#key data.usersTab}<AdminInviteSettings inline view={data.usersTab} connections={data.inviteAuthorities} />{/key}
@@ -1329,7 +1334,7 @@
           <fieldset class="panel stack glass settings-glass" use:liquidGlass={{ variant: 'clear', renderer: 'css' }} id="metadata" data-settings-panel hidden={policyPanel !== 'media'} disabled={busy}>
             <legend class="sr-only">Metadata</legend>
             <h3>Metadata</h3>
-            <p class="small muted">Film and TV sources are checked in order for each field. Personal choices and admin overrides still apply. Jellyfin artwork requires server access.</p>
+            <p class="small muted">TMDB supplies film and TV catalogue titles and episode order. These settings control the sources for other fields. Personal choices and admin overrides still apply.</p>
             {#each metadataFamilies as family (family)}
               {@const preference = sourcePreference(policy.metadataSource, family)}
               <PreviewSelect topLayer disabled={busy} label={familyLabels[family]} options={metadataOptions}
