@@ -6,7 +6,6 @@
   import { paintPattern } from '../pattern';
   import { useClient } from '#lib/ui/client-context.js';
   import Button from '#lib/ui/components/Button.svelte';
-  import PreviewSelect from '#lib/ui/cards/editor/PreviewSelect.svelte';
   import Toggle from '#lib/ui/components/Toggle.svelte';
 
   let {layout, picker, radius = $bindable(100)}: {radius?: number; layout: Snippet<[WorkspaceParts]>; picker: Snippet<[{heading:Snippet}]>} = $props();
@@ -30,24 +29,6 @@
     }
   }
 
-  const looks = [
-    { id: 'reference', label: 'liquidGL optics', settings: {} },
-    { id: 'balanced', label: 'Balanced', settings: { dispersion: 0.15, zoom: 1.06, dye: 0.08, tint: '#8baeff' } },
-    { id: 'frosted', label: 'Frosted', settings: { frost: 6, dispersion: 0, zoom: 1, depth: 0.04, dye: 0 } },
-    { id: 'clear', label: 'Clear', settings: { dispersion: 0.15, depth: 0.06 } },
-    { id: 'prism', label: 'Prismatic', settings: { dispersion: 0.7, depth: 0.12, bevel: 0.20, zoom: 1.06, dye: 0.08, tint: '#8baeff' } }
-  ];
-  const opticalKeys = ['frost', 'refraction', 'bevel', 'depth', 'dispersion', 'zoom', 'specular', 'dye', 'tint'] as const;
-  const look = $derived(looks.find(item => {
-    const recipe = {...defaults, ...item.settings};
-    return opticalKeys.every(key => options[key] === recipe[key]);
-  })?.id ?? 'custom');
-  function changeLook(id: string) {
-    const selected = looks.find(item => item.id === id);
-    if (!selected) return;
-    const recipe = {...defaults, ...selected.settings};
-    options = {...options, ...Object.fromEntries(opticalKeys.map(key => [key, recipe[key]]))};
-  }
   const optics = [
     ['refraction','Refraction',0,0.1], ['bevel','Bevel width',0,0.5],
     ['depth','Bevel depth',0,0.2], ['dispersion','Chromatic aberration',0,1],
@@ -63,13 +44,8 @@
   }
   function changeSlider([key,,min,max]: Slider, tick: number) {
     let native = Number((min + (max - min) * tick / 100).toFixed(8));
-    // Keep exact preset values reachable, e.g. neutral 1× magnification is between grid points.
-    if (key === 'zoom') {
-      for (const look of looks) {
-        const zoom = look.settings.zoom ?? defaults.zoom;
-        if (percent(zoom, min, max) === tick) { native = zoom; break; }
-      }
-    }
+    // Neutral magnification falls between two half-percent ticks.
+    if (key === 'zoom' && tick === percent(defaults.zoom, min, max)) native = defaults.zoom;
     if (key === 'radius') radius = native;
     else options[key] = native;
   }
@@ -298,8 +274,6 @@
 {#snippet inspector()}
   <p class="small muted" data-approval="unapproved">Experimental · {opaque ? 'Solid surface' : renderer ? 'WebGL' : 'CSS fallback'}</p>
   <div class="controls">
-    <PreviewSelect label="Look" value={look} options={look === 'custom' ? [...looks, {id: 'custom', label: 'Custom'}] : looks}
-      onchange={changeLook} topLayer disabled={opaque} />
     <fieldset><legend>Optics</legend>
       {#each optics as item}{@render slider(item, !renderer)}{/each}
     </fieldset>

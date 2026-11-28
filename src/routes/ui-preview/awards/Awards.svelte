@@ -7,7 +7,7 @@
     finishNames,
     dayKey
   } from '../../../../renderers/awards/index.js';
-  import {onMount,tick,untrack} from 'svelte';
+  import {onMount,untrack} from 'svelte';
   import Browser from '../Browser.svelte';
   import {useCanvas} from '../workspace';
   import ControlChoice from '../ControlChoice.svelte';
@@ -89,12 +89,14 @@
     ticketVersion;
     return {...tickets.get(key)!,key};
   });
+  $effect(()=>{
+    if(ticket) sideByForm.ticket=ticket.admission?'back':'front';
+  });
   function admit(used:boolean){
     if(!ticket)return;
     const saved=tickets.get(ticket.key)!;
-    saved.admission=used?{stamp:{x:Math.random(),y:Math.random(),angle:(Math.random()-.5)*Math.PI/7},animate:true}:null;
-    sideByForm.ticket=used?'back':'front';ticketVersion++;
-    if(saved.admission)tick().then(()=>{if(saved.admission)saved.admission.animate=false;});
+    saved.admission=used?{stamp:{x:Math.random(),y:Math.random(),angle:(Math.random()-.5)*Math.PI/7}}:null;
+    ticketVersion++;
   }
   function dispense(){if(!sample)return;strip=[...strip,{serial:++issued,title:sample.title.title,art:sample.logo}].slice(-3);}
   const travelOptions=$derived(isTravel?diary.pages(sample,form==='passport'):[]);

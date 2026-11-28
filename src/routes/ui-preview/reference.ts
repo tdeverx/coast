@@ -33,7 +33,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id: 'editor.value', category: 'elements', title: 'Inline value field', family: 'production', example: 'editor.value', sources: ['src/lib/ui/cards/editor/PreviewValueInput.svelte'], scenarios: ['inline-value'] },
   { id: 'editor.carousel', category: 'components', title: 'Section carousel', family: 'production', example: 'editor.carousel', sources: ['src/lib/ui/cards/editor/SettingsCarousel.svelte', 'src/lib/ui/cards/editor/SettingsPanels.svelte'], scenarios: ['carousel'] },
   { id: 'editor.personalise', category: 'compositions', title: 'Personalise', family: 'production', example: 'editor.personalise', sources: ['src/lib/ui/cards/editor/CardLayoutEditor.svelte'], scenarios: ['editor'] },
-  { id: 'onboarding.services', category: 'compositions', title: 'Onboarding services', family: 'production', example: 'onboarding.services', sources: ['src/lib/auth/ui/ServiceHeader.svelte', 'src/lib/auth/ui/ServiceDisclosure.svelte', 'src/lib/auth/ui/JellyfinFields.svelte', 'src/lib/providers/trakt/PairingCode.svelte', 'src/lib/providers/trakt/AccessFields.svelte', 'src/lib/auth/ui/ProfileFields.svelte'], scenarios: ['jellyfin', 'trakt-pairing', 'trakt-permissions', 'profile-fields'] },
+  { id: 'onboarding.services', category: 'components', title: 'Service connection row', family: 'production', example: 'onboarding.services', sources: ['src/lib/auth/ui/ServiceHeader.svelte', 'src/lib/auth/ui/ServiceDisclosure.svelte', 'src/lib/auth/ui/JellyfinFields.svelte', 'src/lib/providers/trakt/PairingCode.svelte', 'src/lib/providers/trakt/AccessFields.svelte', 'src/lib/auth/ui/ProfileFields.svelte'], scenarios: ['jellyfin', 'trakt-pairing', 'trakt-permissions', 'profile-fields'] },
   { id: 'onboarding.import', category: 'components', title: 'Import status row', family: 'production', example: 'onboarding.import', sources: ['src/lib/auth/ui/ImportRow.svelte'], scenarios: ['importing', 'queued', 'completed'] },
   { id:'catalogue.progress', category: 'compositions',title:'Mixed-media Progress',family:'catalogue',example:'progress-experiment',sources:['src/lib/ui/components/Shelf.svelte','src/lib/ui/mixed-card.ts','src/lib/ui/shelves/progress-experiment.svelte.ts','src/routes/progress-experiment/+page.svelte'],scenarios:['settled','loading','empty','refresh'] },
   { id: 'catalogue.cards', category: 'components', title: 'Media card variants', family: 'catalogue', example: 'media-cards', sources: ['src/lib/ui/components/MediaCard.svelte', 'src/lib/ui/cards/editor/CardLayoutEditor.svelte'], scenarios: ['movie', 'show', 'season', 'episode', 'collection', 'game', 'album', 'track', 'artist', 'book', 'comic', 'person', 'available', 'unavailable', 'missing-art', 'broken-art', 'long-copy', 'rating', 'match', 'for-you', 'collection-match'] },
@@ -80,7 +80,7 @@ export const componentScenarios: Record<string, string[]> = {
   ConnectionCard: ['connected', 'disconnected', 'error'],
   AvatarPicker: ['upload', 'connected', 'error'],
   Field: ['text', 'select', 'file', 'range', 'checkbox', 'invalid'],
-  Button: ['default', 'disabled', 'pressed', 'busy'],
+  Button: ['default', 'menu', 'navigation', 'disabled', 'pressed', 'busy'],
   Dialog: ['default', 'long'],
   MediaHero: ['movie', 'show', 'collection', 'missing-art'],
   RequestDialog: ['empty', 'movie', 'show', 'four-k'],
@@ -95,7 +95,13 @@ export function scenarios(id: string) { return recipe(id)?.scenarios ?? componen
 export function scenarioLabel(value: string) { return value.replace(/-/g, ' ').replace(/^./, letter => letter.toUpperCase()); }
 export type ApprovalStatus='unapproved'|'approved';
 // Add an owner only after an explicit design review. Its variants travel with it.
-const approvals: ReadonlySet<string> = new Set(['glass']);
+const approvals: ReadonlySet<string> = new Set([
+  'glass',
+  'Avatar', 'Button', 'Icon', 'InlineField', 'OperationProgress', 'SegmentedControl', 'TextLink', 'Toggle',
+  'account.surface', 'editor.separator',
+  'AccountFields', 'ActivityHeader', 'Dialog', 'EmptyState', 'MediaCard', 'account.identity',
+  'editor.carousel', 'editor.disclosure', 'editor.picker', 'onboarding.services',
+]);
 export function approvalStatus(id:string): ApprovalStatus { return approvals.has(id) ? 'approved' : 'unapproved'; }
 
 /** Dynamic owners are declarations only: reference browsing must not eagerly import them. */

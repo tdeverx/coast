@@ -225,11 +225,19 @@
       <Brand /><Brand compact size={44} />
     {:else if name==='Button'}
 
-      <p class="small quiet">Non-approved · unified button treatment pending visual review.</p>
+      {#if scenario==='menu'}
+        <Button menu text="Options" label="Options">
+          <Button item icon="heart" {checked} keepOpen onclick={()=>checked=!checked}>Favourite</Button>
+          <Button menu label="More options" icon="list"><Button item icon="bookmark">Watchlist</Button></Button>
+        </Button>
+      {:else if scenario==='navigation'}
+        <AuthSurface anchor><Button size="segment" icon="arrowLeft" label="Back"/></AuthSurface>
+      {:else}
       <div class="stack">
         <div class="row"><Button disabled={scenario==='disabled'||scenario==='busy'} pressed={scenario==='pressed'}>{scenario==='busy'?'Saving…':'Text'}</Button><Button icon="plus" label="Icon only" /><Button icon="plus">Icon + text</Button><Button emphasis="subtle">Subtle</Button><Button danger>Destructive</Button></div>
         <div class="row"><Button fallback>Blur fallback</Button><Button {...availabilityControl(available,value=>available=value)} /><Button menu text="Action menu" label="Action menu"><Button item icon="heart" checked>Favourite</Button><Button item icon="bookmark">Watchlist</Button><Button menu label="More actions" icon="list"><Button item icon="plus">Add to list</Button><Button item disabled disabledReason="This example is unavailable">Unavailable action</Button></Button><Button item danger icon="close">Remove</Button></Button></div>
       </div>
+      {/if}
 
     {:else if name==='CollectionProjectionSettings'}
       <CollectionProjectionSettings connectionId={id} settings={{collectionProjection:{enabled:false,source:"collected"}}} sources={[{id,name:"Preview server"}]} />
@@ -275,7 +283,7 @@
       <MediaActivity mediaId={id} period="month" />
     {:else if name==='MediaCard'}
       <a href="/ui-preview/media-cards" data-preview-navigation>Open media card playground</a>
-      <div class="card-examples">{#each ["poster","square","circle","fanart","banner"] as shape}<div><MediaCard item={movie} shape={shape as MediaCardShape} /><small>{shape}</small></div>{/each}<div><MediaCard item={{...movie,captionActor:{username:"preview"},captionSubtitle:"Watched 3 episodes",captionActivity:{id:movie.id,kind:"watch",dateKnown:true,occurredAt:new Date().toISOString(),action:"Watched",detail:"3 episodes"}}} shape="fanart" /><small>Friend activity · Non-approved</small></div><div><MediaCard item={episode} shape="fanart">
+      <div class="card-examples">{#each ["poster","square","circle","fanart","banner"] as shape}<div><MediaCard item={movie} shape={shape as MediaCardShape} /><small>{shape}</small></div>{/each}<div><MediaCard item={{...movie,captionActor:{username:"preview"},captionSubtitle:"Watched 3 episodes",captionActivity:{id:movie.id,kind:"watch",dateKnown:true,occurredAt:new Date().toISOString(),action:"Watched",detail:"3 episodes"}}} shape="fanart" /><small>Friend activity</small></div><div><MediaCard item={episode} shape="fanart">
         {#snippet captionAction()}<Button size="icon" icon="check" pressed={checked} label={checked?'Mark unwatched':'Mark watched'} onclick={()=>checked=!checked}/>{/snippet}
         {#snippet body()}<p>{episode.overview}</p>{/snippet}
         {#snippet footer()}<time datetime={today}>1 Oct 2026</time>{/snippet}

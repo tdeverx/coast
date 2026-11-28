@@ -105,7 +105,7 @@
     <MenuPreviewScope inline={`Preview ${name} menu`} conditions={{}}>
      <Button menu label={`Preview ${name} menu`}>{@render component()}</Button>
     </MenuPreviewScope>
-   {:else if name==='InlineField'}<div class="inline-field-example"><AuthSurface>{@render component()}</AuthSurface></div>
+   {:else if name==='InlineField' || (name==='AccountFields' && resolvedProps.menuRows)}<div class="inline-field-example"><AuthSurface>{@render component()}</AuthSurface></div>
    {:else if name==='ProgressBar'}<div class="passive-bar">{@render component()}</div>
    {:else if name==='ProgressiveBlur'}<BlurBackdrop>{@render component()}</BlurBackdrop>
    {:else if ['PlaybackTimeline','PartyCard'].includes(name)}<div class="panel-specimen">{@render component()}</div>

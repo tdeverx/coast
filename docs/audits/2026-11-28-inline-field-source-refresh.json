@@ -53,13 +53,14 @@
       "Compared the WebGL output to the liquidGL shader across 80 parameter and display-density cases. The largest per-channel difference was one level out of 255. Exercised all 11 slider mappings, preset round trips, tilt, capture, specular and reset at 1280 px and 390 px.",
       "Isolated the stroke and side shadows separately on the open Zen Browse tab. With a 0.25px external spread Firefox and WebKit painted the right and bottom differently from the top and left. Measured equal coverage on all four edges at the final opacity in Chromium, Firefox and WebKit at 1× and 2×.",
       "Chromium SwiftShader, 1280×850, 12 consecutive animated highlight draws: static optical uniform writes fell from 108 to 0, with 0 texture uploads in both runs. Against liquidGL, all 80 RGBA comparisons stayed within one channel level.",
-      "Exercised all eight Awards forms in the native editor at 1280×850 and 390×844. Checked ticket admission/reset, preview title selection, arcade issuance, weekly and shared travel logging, and the original depth worker. The dev restore cannot decrypt its TMDB credentials. Live provider search and discovery could not be verified against that restore."
+      "Exercised all eight Awards forms in the native editor at 1280×850 and 390×844. Checked ticket admission/reset, preview title selection, arcade issuance, weekly and shared travel logging, and the original depth worker. Verified live TMDB search, discovery and artwork selection from the ticket controls. Checked that the stub peels and fades before the ticket turns on all four dies with tilt disabled.",
+      "Opened the promoted Button menu from an old bookmark, toggled its menu item, and verified the sign-in fields, carousel, and normal Liquid lens controls in Chromium. Browse showed ten elements and ten components. The eleven slider controls were present and Reset lens was exercised."
     ]
   },
   "files": {
     "docs/design.md": {
       "previous": "69e96392affbbc53973732581acecb79f0e14a97258c9e7102f6a465d456c660",
-      "current": "04edb7b3954a073159a62d6d35da44ca1b5c3ab508a4eea0be840ef2b4c22aa4"
+      "current": "f66947fefc36f4cc031c92cf485fff6e302fe8e8c153d8d799e884486bc2b1e8"
     },
     "src/lib/auth/ui/InviteCodeField.svelte": {
       "previous": "8d49cf5487b1ab87e59cde2d7202bf0fc97373d2c5b0e27fb52173bdda7cf4cb",
@@ -99,11 +100,11 @@
     },
     "src/routes/ui-preview/ComponentSpecimen.svelte": {
       "previous": "94eaf59cce201ccdf38cf1471bfaea49243268eb61276af55733d366199defe7",
-      "current": "9979d2de12d4d695b52ecc4d99f00a47bda77a0e4bbd445543646fc183552a81"
+      "current": "8863ecf5517a6ea6cd385535093c9f482f3654ca571926927a22b9561adabfde"
     },
     "src/routes/ui-preview/Demo.svelte": {
       "previous": "0f07ea41b533997223fcb9a620a9290527b7f9f4d3143538898549ba87a3deb5",
-      "current": "d392aeb244e0f817d65252ae5f1bcfb41a438e6215036e9bfb9d051e3660c2ed"
+      "current": "0c00a6fb5fd96aefec5f79a542ce4b3bbc2cc657ded5eafea18b7578b89a5962"
     },
     "src/routes/ui-preview/catalog.ts": {
       "previous": "a79e6e6806a978b2cc622393fd60ac72096a67d33c7a46704bfb4820c36dfb6a",
@@ -123,11 +124,11 @@
     },
     "src/routes/ui-preview/props.ts": {
       "previous": "59b0b292193b67a80b1d646273bbe8272555e3a631d267bef3008e96c11785d7",
-      "current": "581c67003dbd9d46da68783fe7a59f672c29a82842258e2f1ee952a628216c18"
+      "current": "8b012f9d9ead636c6ba5cb42533b035c88dc8c9fdd87a317ec3a0f165e1a14a6"
     },
     "src/routes/ui-preview/reference.ts": {
       "previous": "159b57411dda4dfb5e035951f1574a3bae602b0b6daa634798572ec77e302c78",
-      "current": "4351b423909fa5c758a3307b698164ed94e32010d1d98509a5aa3f5c31cb5872"
+      "current": "8835c0a9567680a02c411707a3ea54fc8dac5ee03b0d3d13184578a3967cfd6f"
     },
     "src/routes/ui-preview/usage.json": {
       "previous": "52db698f9876e491528851bbdcbc7e0109a30f18a0fdbe81e37404ab87c66ce9",
@@ -139,7 +140,7 @@
     },
     "tests/ui-reference.test.ts": {
       "previous": "c1cecf99763335856d03d86ff19a63fe9fc37ea85d04e6050ecbea6b3aa67fac",
-      "current": "bcb09f17927fbebdb0dc4216cbf53b5e8fa78000099080507bb4b3245d7df32d"
+      "current": "94b83945eb2997963f128548ca75073d0b7bebac363747a87092ba39157db6f7"
     },
     "src/routes/ui-preview/+page.svelte": {
       "previous": "317daf9c0721422945e41d7c8962722171143b974423e840106956027525e049",
@@ -269,7 +270,7 @@
   "addedFiles": {
     "src/lib/ui/components/InlineField.svelte": "c92472040bc19813ab3cf74f09c2f386060934129c80d06b22b61a09e55c6e08",
     "src/lib/ui/materials/liquid-lens.ts": "dc3a60c71b7308f7d748e2cebd4d027ef86bb6f96da96c3d1733ad0117bef007",
-    "src/routes/ui-preview/materials/LiquidLens.svelte": "940442ec27a0856cd01adf9330516fb01c75ee2702cadb47e40174784e5d4be9",
+    "src/routes/ui-preview/materials/LiquidLens.svelte": "a3e59b2cd743adb70d46d0d60dca978fcab05df7d2771852b49cddcb56ff264d",
     "src/routes/ui-preview/ReferenceCanvas.svelte": "29edb57bc3359d12025ab35c691df745923f5a1ab7dc9d8b4783deee87adafa7",
     "src/lib/ui/materials/move-specimen.ts": "b32d7c5eefe9af2dceca6c2c79f240772a9eef5aba21468d58cd7f17a9de6981",
     "src/routes/ui-preview/handoff.ts": "a23b341d14705aab9b346726e5b51751375019af755beb7c1790df66872fa9b7",

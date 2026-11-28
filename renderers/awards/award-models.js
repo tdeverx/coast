@@ -24,7 +24,7 @@ function stockPattern(g,edition,x,y,w,h) {
   g.restore();
 }
 
-function ticket({front,scene,title,edition,ticketShape,ticket:details,ticketStyles,admission,redraw}) {
+function ticket({front,scene,title,edition,ticketShape,ticket:details,ticketStyles,admission,tearStart,redraw}) {
   const design=ticketShapes[ticketShape];
   const {width:w,height:h=640}=design;
   const stub=w-384,lower=Boolean(design.tearY),splice=ticketShape==='splice';
@@ -98,7 +98,7 @@ function ticket({front,scene,title,edition,ticketShape,ticket:details,ticketStyl
     logoPlate:picture,logoInk:foil,foilCoverage,scene,box:[ax,ay,aw,ah],redraw});
   const backMaterial=printCardFace(reverse,{settings:ticketStyles.back.settings,lettering:backType,stamp:backTrim,logoPlate:backStamp});
   const model=makeSheet(outline,w,h,5,Math.min(2.23,2.12*w/h),frontMaterial,backMaterial,stock,ticketShape==='classic'?5:12);
-  if(admission)model.userData.animateAdmission=tearTicket(model,design,ticketShape,admission);
+  if(admission)model.userData.animateAdmission=tearTicket(model,design,ticketShape,tearStart);
   return model;
 }
 
@@ -488,7 +488,7 @@ export function awardModels(coin) {
       if(lastSerial!==undefined && serial>lastSerial) {
         const stub=displayed.children.at(-1);
         feed={stub,angle:stub.rotation.y,x:stub.position.x,z:stub.position.z,
-          half:displayed.userData.ticketWidth/2,start:performance.now()};
+          half:displayed.userData.ticketWidth/2,start:null};
       }
       lastSerial=serial;
     }
@@ -500,6 +500,7 @@ export function awardModels(coin) {
       return more;
     }
     if(!feed)return false;
+    feed.start??=time;
     const {stub,angle,x,z,half,start}=feed;
     const remaining=reducedMotion?0:Math.max(0,1-(time-start)/360);
     // Unfold the new stub about the perforated seam, keeping its left edge attached.

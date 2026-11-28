@@ -221,7 +221,8 @@ export function coinView(stage, bases) {
   models.root.visible = false;
   const rotation = models.root.rotation;
   let currentForm = 'coin', selected = 0, cardFace = 0, tiltPhase = 0;
-  let ticketViewKey=null,ticketTurn=null;
+  let previousTicket, previousAdmission, ticketTurn=null, tearStart=null;
+  let animationTime=0, previousFrame=null;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let closed = false, frame = 0, visible = true;
   const events = new AbortController();
@@ -256,8 +257,13 @@ export function coinView(stage, bases) {
   function draw() {
     if (queued || closed || !visible || document.hidden) return;
     queued = true;
-    frame = requestAnimationFrame(time => {
+    frame = requestAnimationFrame(timestamp => {
       queued = false;
+      if (closed || !visible || document.hidden) { previousFrame=null; return; }
+      // Count presented frames. A cold shader compile or a hidden tab must not swallow the tear.
+      if (previousFrame !== null) animationTime += Math.min(64, Math.max(0,timestamp-previousFrame));
+      previousFrame=timestamp;
+      const time=animationTime;
       if (spinning && !drag && !ticketTurn) {
         if (previous) {
           const dt = Math.min(time - previous, 80);
@@ -271,8 +277,8 @@ export function coinView(stage, bases) {
         previous = time;
       } else previous = 0;
       let animating = models.animateFeed(time,motion.matches);
+      if (currentForm==='ticket' && !animating) tearStart=null;
       if(ticketTurn){
-        ticketTurn.start??=time;
         const elapsed=time-ticketTurn.start;
         const t=motion.matches?1:THREE.MathUtils.smoothstep(elapsed,720,1480);
         rotation.y=ticketTurn.fromY+t*ticketTurn.deltaY;
@@ -282,7 +288,8 @@ export function coinView(stage, bases) {
       }
       for (const state of relief) if (animateRelief(state, time)) animating = true;
       renderer.render(scene, camera);
-      if (animating || (spinning && !drag)) draw();
+      if (animating || (models.root.visible && spinning && !drag)) draw();
+      else previousFrame=null;
     });
   }
   function setMotion(value) { spinning = value; previous = 0; draw(); }
@@ -294,7 +301,10 @@ export function coinView(stage, bases) {
     previous=0; draw();
   }
   function showFace(index) {
-    if(currentForm==='ticket'){reset();rotation.y+=index*Math.PI;return;}
+    if(currentForm==='ticket'){
+      if(index===1 && ticketTurn)return;
+      reset();rotation.y+=index*Math.PI;return;
+    }
     if(currentForm==='card') cardFace=index;
     else if(currentForm==='coin') selected=index;
     else return;
@@ -335,9 +345,9 @@ export function coinView(stage, bases) {
     camera.updateProjectionMatrix(); draw();
   });
   resize.observe(stage);
-  const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; previous = 0; draw(); });
+  const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; previousFrame=null; previous = 0; draw(); });
   visibility.observe(stage);
-  document.addEventListener('visibilitychange', draw, {signal: events.signal});
+  document.addEventListener('visibilitychange', () => { previousFrame=null; previous=0; draw(); }, {signal: events.signal});
   reset();
   function updateBase(state,base){
     state.coverage.value.dispose();state.coverage.value=mintTexture(base);
@@ -360,7 +370,7 @@ export function coinView(stage, bases) {
     draw();
   }
   function refresh(updates) {
-    const now = performance.now();
+    const now = animationTime;
     const flatten = updates.some(({ index }) => relief[index].strength.value > 0);
     for (const update of updates) {
       const state = relief[update.index];
@@ -395,24 +405,28 @@ export function coinView(stage, bases) {
         material.roughness=centre.roughness;
       }
     }
-    if (artwork) models.show(form,{...artwork,redraw:draw});
+    const ticket=form==='ticket'?artwork?.ticket:undefined;
+    const admission=ticket?.admission;
+    const sameTicket=!!ticket && ticket.serial===previousTicket;
+    const redeeming=sameTicket && !!admission && !previousAdmission;
+    if (redeeming) tearStart=animationTime;
+    else if (!sameTicket || !admission) tearStart=null;
+    if (artwork) models.show(form,{...artwork,tearStart,redraw:draw});
     if (form !== currentForm) {
       currentForm=form;
       reset();
     }
     // Reveal the stamped reverse only after the stub starts to leave. Manual
     // rotation takes over immediately, including during the automatic turn.
-    const key=form==='ticket' && artwork
-      ?JSON.stringify([artwork.issueNumber,artwork.ticketShape,artwork.edition,Boolean(artwork.admission)])
-      :null;
-    if(form==='ticket' && artwork?.admission?.animate){
+    if(redeeming){
       const delta=Math.PI-.14-rotation.y;
-      ticketTurn={fromX:rotation.x,fromY:rotation.y,deltaY:Math.atan2(Math.sin(delta),Math.cos(delta))};
-    }else if(key!==ticketViewKey && form==='ticket' && artwork){
+      ticketTurn={start:tearStart,fromX:rotation.x,fromY:rotation.y,deltaY:Math.atan2(Math.sin(delta),Math.cos(delta))};
+    } else if(ticket && (!sameTicket || !!admission!==!!previousAdmission)){
       reset();
-      if(artwork.admission)rotation.y+=Math.PI;
+      if(admission)rotation.y+=Math.PI;
     }
-    ticketViewKey=key;
+    previousTicket=ticket?.serial;
+    previousAdmission=admission;
     draw();
   }
   function flip() { ticketTurn=null;rotation.y+=Math.PI; draw(); }

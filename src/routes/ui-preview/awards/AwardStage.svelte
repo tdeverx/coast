@@ -50,7 +50,6 @@
   $effect(()=>{if (view) view.setMotion(moving);});
   $effect(()=>{
     if(!view || !side || !['coin','ticket','card'].includes(form))return;
-    if(form==='ticket' && side==='back' && untrack(()=>design?.admission?.animate))return;
     view.showFace(side==='back'?1:0);
   });
   $effect(()=>{

@@ -97,8 +97,17 @@ export function printAttendance(g,trim,stamp,{design,title,details,admission,dat
   g.restore();
 }
 
-export function tearTicket(model,design,shape,admission){
+export function tearTicket(model,design,shape,start){
   const {width:w,height:h=640,tearY}=design;
+  const finalX=tearY?0:model.scale.x*192;
+  const finalY=tearY?-model.scale.y*(h-tearY)*.5:0;
+  // Reopening a redeemed ticket only needs the retained print and its final position.
+  if(start===null){
+    for(const mesh of model.children)cutMaterial(mesh.material,'keep',design,shape);
+    model.position.x=finalX;
+    model.position.y=finalY;
+    return;
+  }
   // Move the original meshes into a group without changing their print-space
   // translations. Each stub pivots at the last paper bridge on its own seam.
   const keep=new THREE.Group();
@@ -116,10 +125,8 @@ export function tearTicket(model,design,shape,admission){
   for(const mesh of keep.children)cutMaterial(mesh.material,'keep',design,shape);
   const origin=stub.position.clone();
   const duration=1200;
-  let start;
   return (time,reduced)=>{
-    start??=time;
-    const t=reduced||!admission.animate?1:THREE.MathUtils.clamp((time-start)/duration,0,1);
+    const t=reduced?1:THREE.MathUtils.clamp((time-start)/duration,0,1);
     const peel=THREE.MathUtils.smoothstep(t,0,.53),drop=THREE.MathUtils.smoothstep(t,.28,.85);
     const twist=tearY ? .12 : -.14;
     stub.rotation.set(tearY ? .47*peel : 0,tearY ? 0 : -.65*peel,twist*peel-.16*drop);
@@ -129,8 +136,8 @@ export function tearTicket(model,design,shape,admission){
     stub.visible=alpha>0;
     // Recenter the souvenir as the stub leaves the stage.
     const settled=THREE.MathUtils.smoothstep(t,.47,1);
-    model.position.x=tearY?0:model.scale.x*192*settled;
-    model.position.y=tearY?-model.scale.y*(h-tearY)*.5*settled:0;
+    model.position.x=finalX*settled;
+    model.position.y=finalY*settled;
     return t<1;
   };
 }

@@ -31,7 +31,7 @@ const room={id,createdAt:today+'T18:00:00Z',hostId:id,mediaId:movie.id,mediaType
 
 const choices=[{value:'all',label:'All'},{value:'saved',label:'Saved'},{value:'watching',label:'Watching'}];
 const examples:Record<string,Record<string,unknown>>={
-  AccountFields:{},Avatar:{name:'Alice',size:64},AvatarPicker:{name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},
+  AccountFields:{menuRows:true,progressive:true,signIn:true,showDisplayName:false},Avatar:{name:'Alice',size:64},AvatarPicker:{name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},
   ActivityHeader:{username:'Alice',avatar:null,status:'online',showAvatar:true,nonApproved:false},
   Brand:{compact:false,size:44},Button:{text:'Play',icon:'play',label:'Play',emphasis:'standard',size:'standard'},
   ChoiceGroup:{label:'Status',value:'all',options:choices},
@@ -54,7 +54,7 @@ const examples:Record<string,Record<string,unknown>>={
   QueueList:{actions:[job],emptyTitle:'No queued jobs',emptyDescription:'Work appears here when queued.'},TextLink:{href:`/media/${id}`,text:'Preview title'},Rating:{mediaId:id,value:4},ReactionActions:{targetId:id,targetKind:'work',disabled:false,initialReaction:null},RecommendAction:{workId:id,disabled:false},
   RequestDialog:{open:false,item:movie,initial4k:false,options:[{id,name:'Preview request server',variants:{standard:{serverId:1,requestable:true,available:false,requested:false,seasons:[]},fourK:{serverId:2,requestable:true,available:false,requested:false,seasons:[]}}}]},
   RowFilter:{label:'Filters',selection:false,submenus:false,icon:'filter',groups:[{label:'Selection',value:'all',options:choices}]},RowStyleMenu:{title:'Preview row',artworkOptions:true,mediaKind:'screen',overridePriority:null,overrideShape:null,overrideArtwork:null,overrideOverlay:null},
-  SegmentedControl:{label:'Preview segments',options:choices,value:'all'},SettingsRow:{title:'Social',description:'Friends, recommendations and shared activities.'},
+  SegmentedControl:{label:'Preview segments',material:'clear',options:choices,value:'all'},SettingsRow:{title:'Social',description:'Friends, recommendations and shared activities.'},
   ProgressiveBlur:{size:'78%',steps:progressiveBlurSteps.default,tintSteps:progressiveTintSteps.default},
   Toggle:{label:'Preview switch',checked:true},
   Shelf:{title:'Your next favourites',items,shape:'poster',layout:'row',artworkOptions:true,hideEmpty:false,enrichSocial:false},SocialControls:{friends:[{username:'Alice',status:'online'},{username:'Sam',status:'away'},{username:'Taylor',status:'busy'}],total:7,showOverflow:true,size:32},
