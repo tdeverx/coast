@@ -9,7 +9,7 @@
   import ServiceHeader from '#lib/auth/ui/ServiceHeader.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
-  import Field from '#lib/ui/components/Field.svelte';
+  import InlineField from '#lib/ui/components/InlineField.svelte';
   import PairingCode from '#lib/providers/trakt/PairingCode.svelte';
   import AccessFields from '#lib/providers/trakt/AccessFields.svelte';
   import { beginTraktActivation, traktActivationUrl } from '#lib/providers/trakt/activation.js';
@@ -72,9 +72,9 @@
             <AuthSurface><button class="menu-row" onclick={()=>creating=true}><Icon name="user"/>Create one for me</button></AuthSurface>
           {:else}
             <form class="auth-action-frame" method="POST" action="?/provision" use:enhance={submit}>
-              <AuthSurface><Field label="Coast password" hideLabel class="menu-row" validation={{state:'info',message:'Confirm your Coast password to set up your invited Jellyfin account.'}}>
-                <Icon name="key"/><input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required maxlength="128"/>
-              </Field></AuthSurface>
+              <AuthSurface><InlineField label="Coast password" icon="key" validation={{state:'info',message:'Confirm your Coast password to set up your invited Jellyfin account.'}}>
+                <input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required maxlength="128"/>
+              </InlineField></AuthSurface>
               <div class="auth-side-action"><AuthSurface anchor><Button type="submit" size="segment" icon="link" label="Set up Jellyfin" disabled={busy||(!setup.provisioning.canRetry&&['creating','uncertain'].includes(setup.provisioning.state))}/></AuthSurface></div>
             </form>
             {#if !setup.provisioning.canRetry&&['creating','uncertain'].includes(setup.provisioning.state)}<p class="small">An administrator needs to review the previous setup attempt.</p>{/if}
@@ -83,12 +83,12 @@
         {#if existing}
           <form class="fields" method="POST" action="?/connect" use:enhance={submit}>
             {#if setup.services.length>1 || setup.allowServerUrl}
-              <AuthSurface><Field class="menu-row" label="Jellyfin server" hideLabel>
-                <Icon name="server"/><select aria-label="Jellyfin server" name={useUrl?undefined:'instanceId'} bind:value={server}>
+              <AuthSurface><InlineField label="Jellyfin server" icon="server">
+                <select aria-label="Jellyfin server" name={useUrl?undefined:'instanceId'} bind:value={server}>
                   {#each setup.services as service}<option value={service.id}>{service.name}</option>{/each}
                   {#if setup.allowServerUrl}<option value="url">Enter server URL</option>{/if}
                 </select>
-              </Field></AuthSurface>
+              </InlineField></AuthSurface>
             {:else}<input type="hidden" name="instanceId" value={setup.services[0]?.id}/>{/if}
             {#if useUrl}<AuthSurface><JellyfinFields mode="server" bind:serverUrl={url}/></AuthSurface>{/if}
             <div class="auth-action-frame"><AuthSurface>
@@ -130,7 +130,7 @@
     {#if !data.traktLinked}
       <form bind:this={traktForm} method="POST" action="?/trakt" use:enhance={pair}>
         {#if !device && setup.traktServices.length>1}
-          <AuthSurface><Field label="Trakt service" class="menu-row"><select name="instanceId">{#each setup.traktServices as service}<option value={service.id}>{service.name}</option>{/each}</select></Field></AuthSurface>
+          <AuthSurface><InlineField label="Trakt service" hideLabel={false}><select name="instanceId">{#each setup.traktServices as service}<option value={service.id}>{service.name}</option>{/each}</select></InlineField></AuthSurface>
         {:else}<input type="hidden" name="instanceId" value={device?.instanceId ?? setup.traktServices[0]?.id}/>{/if}
         <div hidden><AccessFields bind:sync form/></div>
         <noscript><Button type="submit">Connect Trakt</Button></noscript>

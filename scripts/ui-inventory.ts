@@ -83,7 +83,7 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/ui/charts/StandardChart.svelte': { owner: 'src/lib/ui/charts/ChartView.svelte', reason: 'Demand-loaded standard chart implementation.' },
   'src/lib/ui/charts/ExtendedChart.svelte': { owner: 'src/lib/ui/charts/ChartView.svelte', reason: 'Demand-loaded extended chart implementation.' },
   'src/lib/ui/charts/ChartMark.svelte': { owner: 'src/lib/ui/charts/StandardChart.svelte', reason: 'Interactive marks are part of the chart renderer contract.' },
-  'src/lib/ui/materials/MaterialTweaker.svelte': { owner: 'src/routes/ui-preview/+page.svelte', reason: 'The Materials section already represents this isolated non-approved editor.' },
+  'src/lib/ui/materials/MaterialTweaker.svelte': { owner: 'src/routes/ui-preview/+page.svelte', reason: 'The Materials section already owns the Glass material editor.' },
   'src/lib/ui/work-menu/ScreenActions.svelte': { owner: 'src/lib/ui/components/WorkMenu.svelte', reason: 'Screen-specific action composition behind the shared work menu.' },
   'src/lib/ui/work-menu/CatalogueActions.svelte': { owner: 'src/lib/ui/components/WorkMenu.svelte', reason: 'Other media action composition behind the shared work menu.' },
   'src/lib/ui/work-menu/GameCommands.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Game command dialogs owned by the catalogue action composition.' },

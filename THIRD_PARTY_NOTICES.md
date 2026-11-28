@@ -10,8 +10,12 @@ The optional CBR/CB7/CBT reader uses `libarchive-wasm` 1.2.0 (MIT). Its WebAssem
 
 The physical book/comic presentation uses Three.js 0.186.1 (MIT), copyright 2010–2026 three.js authors. Its complete upstream notice is retained at `static/licenses/three-MIT.txt`. The MIT terms permit its inclusion in Coast's existing AGPL-3.0-only distribution. No project licence is changed.
 
+The experimental Liquid lens preview adapts optical shader code from liquidGL v3.0.0 by NaughtyDuk. The upstream MIT notice is included in `static/licenses/liquidGL-MIT.txt`.
+
 Contributions are accepted under the same AGPL-3.0-only license. Coast does not require a separate CLA or claim an additional proprietary license.
 
 TMDB, Jellyfin, Trakt and Seerr are independent services. Their names are used to identify integrations. Metadata and artwork remain subject to their providers' terms. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 The server reading cache uses a separately built, dynamically linked libarchive helper (BSD-style upstream terms) and sharp 0.35.5 (Apache-2.0) for image header metadata. Sharp's prebuilt libvips bundle is dynamically loaded under LGPL-3.0-or-later and includes additional open-source codecs; retain the package READMEs, source/build references and notices in the distributed node_modules. Debian runtime libarchive copyright/source-package notices remain in `/usr/share/doc/libarchive13/`. Corresponding application/helper source and Docker build instructions remain in this AGPL-3.0-only repository. These dependencies do not change Coast's licence. See `static/licenses/reading-server.txt` for retained upstream notices and source/rebuild links.
+
+The admin Awards preview uses Transformers.js 3.8.1 and ONNX Community’s quantized Depth Anything V2 Small model for local depth estimation. The browser downloads the pinned runtime and model when a relief needs them. Both are distributed upstream under Apache-2.0. [Transformers.js](https://github.com/huggingface/transformers.js) and [model card](https://huggingface.co/onnx-community/depth-anything-v2-small).

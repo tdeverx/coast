@@ -3,7 +3,10 @@
  import { passwordRequirements, passwordSchema, usernameRequirements } from '#lib/auth/registration.js';
  import { slideFade } from '#lib/ui/slide-fade.js';
  import Field, { type FieldValidation } from './Field.svelte';
- import Icon from './Icon.svelte';
+ import type { ComponentProps, Snippet } from 'svelte';
+ import type { IconName } from './Icon.svelte';
+ import InlineField from './InlineField.svelte';
+ type RowOptions = Pick<ComponentProps<typeof Field>, 'hint' | 'validation' | 'requirements'>;
  let { menuRows = false, progressive = false, signIn = false, disabled = false, showDisplayName = true, registrationDefaults, signInReady = $bindable(false), registerReady = $bindable(false) }: {
    menuRows?: boolean; progressive?: boolean; signIn?: boolean; disabled?: boolean; showDisplayName?: boolean; signInReady?: boolean; registerReady?: boolean;
    registrationDefaults?: { username: string; password: string };
@@ -11,7 +14,6 @@
  const hintId = $props.id();
  const usernameHint = usernameRequirements.map(rule => rule.detail).join(' ');
  const passwordHint = 'Use 8 to 128 characters. Include one uppercase letter, one lowercase letter, and one symbol.';
- const fieldClass = $derived(menuRows ? 'menu-row' : 'field');
  let username = $state(''), password = $state(''), displayName = $state(''), confirmation = $state('');
  let passwordInput = $state<HTMLInputElement>(), confirmationInput = $state<HTMLInputElement>();
  const usernameReady = $derived(username.trim().length > 0 && username.length <= 32);
@@ -50,30 +52,42 @@
  }
 
 </script>
-{#snippet displayNameField()}
-  <Field label="Display name" hideLabel={menuRows} class={fieldClass}>
-    {#if menuRows}<Icon name="userCheck" />{/if}
-    <input name="displayName" bind:value={displayName} required maxlength="60" autocomplete="nickname" placeholder={menuRows ? 'Display name' : undefined} />
-  </Field>
-{/snippet}
-{#snippet confirmPasswordField()}
-  <Field label="Confirm password" hideLabel={menuRows} class={fieldClass}
-    requirements={[{ icon: 'key', label: 'Password match', detail: 'Re-enter your password exactly, including capital letters and symbols.', met: confirmation ? passwordMatches : undefined }]}
-    validation={validationFor(confirmation, passwordMatches, 'Re-enter your password.', 'Passwords match.', 'Passwords must match.')}>
-    {#if menuRows}<Icon name="key" />{/if}
-    <input name="passwordConfirmation" type="password" bind:this={confirmationInput} bind:value={confirmation} required minlength="8" maxlength="128"
-      autocomplete="new-password" placeholder={menuRows ? 'Confirm password' : undefined} />
-  </Field>
+
+{#snippet row(label: string, icon: IconName, input: Snippet, options: RowOptions = {})}
+  {#if menuRows}
+    <InlineField {label} {icon} validation={options.validation} requirements={options.requirements}>{@render input()}</InlineField>
+  {:else}
+    <Field {label} hint={options.hint}>{@render input()}</Field>
+  {/if}
 {/snippet}
 
-<Field label="Username" hint={menuRows || signIn ? undefined : usernameHint} hideLabel={menuRows} class={fieldClass}
-  requirements={usernameChecks}
-  validation={validationFor(username, usernameValid, usernameHint, 'Username format is valid.', usernameChecks?.find(rule => !rule.met)?.detail)}>
-  {#if menuRows}<Icon name="user" />{/if}
+{#snippet displayNameField()}
+  {#snippet displayNameInput()}
+    <input name="displayName" bind:value={displayName} required maxlength="60" autocomplete="nickname" placeholder={menuRows ? 'Display name' : undefined} />
+  {/snippet}
+  {@render row('Display name', 'userCheck', displayNameInput)}
+{/snippet}
+{#snippet confirmPasswordField()}
+  {#snippet confirmationControl()}
+    <input name="passwordConfirmation" type="password" bind:this={confirmationInput} bind:value={confirmation} required minlength="8" maxlength="128"
+      autocomplete="new-password" placeholder={menuRows ? 'Confirm password' : undefined} />
+  {/snippet}
+  {@render row('Confirm password', 'key', confirmationControl, {
+    requirements: [{ icon: 'key', label: 'Password match', detail: 'Re-enter your password exactly, including capital letters and symbols.', met: confirmation ? passwordMatches : undefined }],
+    validation: validationFor(confirmation, passwordMatches, 'Re-enter your password.', 'Passwords match.', 'Passwords must match.')
+  })}
+{/snippet}
+
+{#snippet usernameControl()}
   <input name="username" bind:value={username} {disabled} required minlength={signIn ? undefined : 3} maxlength="32" pattern={signIn ? undefined : '[A-Za-z0-9][A-Za-z0-9_.\\-]{2,31}'} autocomplete="username"
     onchange={event => { username = event.currentTarget.value; }}
     placeholder={menuRows ? 'Username' : undefined} title={menuRows && !signIn ? usernameHint : undefined} aria-describedby={menuRows && !signIn ? `${hintId}-username` : undefined} />
-</Field>
+{/snippet}
+{@render row('Username', 'user', usernameControl, {
+  hint: signIn ? undefined : usernameHint,
+  requirements: usernameChecks,
+  validation: validationFor(username, usernameValid, usernameHint, 'Username format is valid.', usernameChecks?.find(rule => !rule.met)?.detail)
+})}
 {#if showDisplayName && !progressive && !signIn}
   {@render displayNameField()}
 {:else if showDisplayName && usernameValid}
@@ -83,16 +97,18 @@
     {@render displayNameField()}
   </fieldset>
 {/if}
-<Field label="Password" hint={menuRows || signIn ? undefined : passwordHint} hideLabel={menuRows} class={fieldClass}
-  requirements={menuRows && progressive && !signIn && !disabled ? passwordRequirements.map(rule => ({
-    ...rule, met: safeParse(rule.schema, password).success,
-  })) : undefined}
-  validation={validationFor(password, passwordCheck?.success === true, passwordHint, 'Password meets the requirements.', passwordIssue || passwordHint)}>
-  {#if menuRows}<Icon name="key" />{/if}
+{#snippet passwordControl()}
   <input name="password" type="password" bind:this={passwordInput} bind:value={password} disabled={passwordLocked} required minlength={signIn ? undefined : 8} maxlength="128" autocomplete={signIn ? 'current-password' : 'new-password'}
     onchange={event => { password = event.currentTarget.value; }}
     placeholder={menuRows ? 'Password' : undefined} title={menuRows && !signIn ? passwordHint : undefined} aria-describedby={menuRows && !signIn ? `${hintId}-password` : undefined} />
-</Field>
+{/snippet}
+{@render row('Password', 'key', passwordControl, {
+  hint: signIn ? undefined : passwordHint,
+  requirements: menuRows && progressive && !signIn && !disabled ? passwordRequirements.map(rule => ({
+    ...rule, met: safeParse(rule.schema, password).success,
+  })) : undefined,
+  validation: validationFor(password, passwordCheck?.success === true, passwordHint, 'Password meets the requirements.', passwordIssue || passwordHint)
+})}
 {#if !progressive && !signIn}
   {@render confirmPasswordField()}
 {:else if passwordCheck?.success}

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Field, { type FieldValidation } from '#lib/ui/components/Field.svelte';
-  import Icon from '#lib/ui/components/Icon.svelte';
+  import type { FieldValidation } from '#lib/ui/components/Field.svelte';
+  import InlineField from '#lib/ui/components/InlineField.svelte';
   let { mode, serverUrl = $bindable(''), jellyfinName = $bindable(''), jellyfinPassword = $bindable('') }: {
     mode: 'server' | 'credentials'; serverUrl?: string; jellyfinName?: string; jellyfinPassword?: string;
   } = $props();
@@ -15,18 +15,18 @@
   const passwordHint = 'Enter your Jellyfin password. Leave this blank if your account has no password.';
 </script>
 {#if mode === 'server'}
-  <Field label="Jellyfin server URL" hideLabel class="menu-row" validation={urlStatus}
+  <InlineField label="Jellyfin server URL" icon="link" validation={urlStatus}
     requirements={[{ icon: 'link', label: 'Server address', detail: urlStatus.message, met: serverUrl ? validServer : undefined }]}>
-    <Icon name="link" /><input type="url" name="serverUrl" placeholder="Server URL" bind:value={serverUrl} aria-invalid={urlStatus.state === 'invalid' || undefined} required autocomplete="url" />
-  </Field>
+    <input type="url" name="serverUrl" placeholder="Server URL" bind:value={serverUrl} aria-invalid={urlStatus.state === 'invalid' || undefined} required autocomplete="url" />
+  </InlineField>
 {:else}
-  <Field label="Jellyfin username" hideLabel class="menu-row" validation={nameStatus}
+  <InlineField label="Jellyfin username" icon="user" validation={nameStatus}
     requirements={[{ icon: 'user', label: 'Account username', detail: nameStatus.message, met: jellyfinName ? !!jellyfinName.trim() : undefined }]}>
-    <Icon name="user" /><input name="username" placeholder="Username" bind:value={jellyfinName} aria-invalid={nameStatus.state === 'invalid' || undefined} required maxlength="250" autocomplete="section-jellyfin username" />
-  </Field>
-  <Field label="Jellyfin password" hideLabel class="menu-row" validation={{ state: 'info', message: passwordHint }}
+    <input name="username" placeholder="Username" bind:value={jellyfinName} aria-invalid={nameStatus.state === 'invalid' || undefined} required maxlength="250" autocomplete="section-jellyfin username" />
+  </InlineField>
+  <InlineField label="Jellyfin password" icon="key" validation={{ state: 'info', message: passwordHint }}
     requirements={[{ icon: 'key', label: 'Account password', detail: passwordHint, met: undefined }]}>
-    <Icon name="key" /><input name="password" type="password" placeholder="Password" maxlength="4096"
+    <input name="password" type="password" placeholder="Password" maxlength="4096"
       autocomplete="section-jellyfin current-password" bind:value={jellyfinPassword} />
-  </Field>
+  </InlineField>
 {/if}

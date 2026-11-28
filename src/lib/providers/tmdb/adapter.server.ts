@@ -1,3 +1,4 @@
+import { awardArtwork } from './award-artwork.server';
 import { tmdbArtwork } from './artwork';
 import { tmdbCastFeatures, tmdbCrewFeatures } from './taste-credits';
 import * as v from 'valibot';
@@ -197,6 +198,16 @@ export class TmdbAdapter implements MetadataProvider {
     return data.results
       .filter((x) => x.media_type === 'movie' || x.media_type === 'tv')
       .map((x) => mapItem(x, x.media_type === 'tv' ? 'show' : 'movie', this.language, this.region));
+  }
+  awardArtwork(id: string, signal: AbortSignal) {
+    return awardArtwork(this.request, id, signal);
+  }
+  async awardDiscovery(signal: AbortSignal) {
+    const movie = Math.random() < 0.5;
+    const data = v.parse(result, await this.request(this.path('/3/discover/' + (movie ? 'movie' : 'tv'), {
+      page: 1 + Math.floor(Math.random() * 100), sort_by: 'popularity.desc', include_adult: 'false',
+    }), {signal}));
+    return data.results.map(item => mapItem(item, movie ? 'movie' : 'show', this.language, this.region));
   }
   async trending(page = 1, signal?: AbortSignal) {
     const data = v.parse(result, await this.request(this.path('/3/trending/all/week', { page }), { signal }));

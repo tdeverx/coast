@@ -3,8 +3,8 @@
   import { fade } from 'svelte/transition';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
   import { getArtworkSample } from './artwork-context';
-  let { children, anchor = false, invite = false, expanded, resizable = false, sideActions = false }: {
-    children: Snippet; anchor?: boolean; invite?: boolean; expanded?: boolean; resizable?: boolean; sideActions?: boolean;
+  let { children, anchor = false, invite = false, expanded, resizable = false, material = true, sideActions = false }: {
+    children: Snippet; anchor?: boolean; invite?: boolean; expanded?: boolean; resizable?: boolean; material?: boolean; sideActions?: boolean;
   } = $props();
   const sample = getArtworkSample();
   function fadeFrame(node: Element) {
@@ -26,9 +26,9 @@
   </div>
 {:else}
   <div class="credential-group" class:resizable>
-    {@render sample?.()}
-    <div class="menu-surface glass credential-fields" class:invite class:side-actions={sideActions}
-      use:liquidGlass={{ variant: 'clear', renderer: resizable ? 'css' : 'auto' }}>
+    {#if material}{@render sample?.()}{/if}
+    <div class="menu-surface credential-fields" class:glass={material} class:invite class:side-actions={sideActions}
+      use:liquidGlass={{ enabled: material, variant: 'clear', renderer: resizable ? 'css' : 'auto' }}>
       {#if resizable}
         <!-- Dropdowns own their scroll region and keep the same renderer while resizing. -->
         {@render children()}
@@ -74,7 +74,13 @@
   .credential-fields:is(.side-actions, :has(:global(.auth-side-action))),
   .credential-fields:is(.side-actions, :has(:global(.auth-side-action))) > .menu-content { overflow:visible; }
   .credential-fields :global(.auth-side-action) { margin-inline-start:var(--menu-frame-inset); }
-  .credential-fields.invite {
+  .credential-fields.invite > .menu-content::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--menu-radius);
+    z-index: -1;
+    pointer-events: none;
     background-image:
       linear-gradient(110deg, transparent,
         color-mix(in srgb, var(--invite-gold) 8%, transparent) 25%,
@@ -87,8 +93,11 @@
     background-repeat: no-repeat;
     background-position: 200% center, center;
   }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .credential-fields.invite > .menu-content::before { display: none; }
+  }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    .credential-fields.invite { animation: invite-shimmer 6.5s var(--ease) infinite; }
+    .credential-fields.invite > .menu-content::before { animation: invite-shimmer 6.5s var(--ease) infinite; }
     @keyframes invite-shimmer {
       /* Oversized backgrounds move right as their position percentage decreases. */
       0%, 5% { background-position: 200% center, center; }

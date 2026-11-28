@@ -1,18 +1,26 @@
 import usage from './usage.json';
 import manifest from '#lib/ui/component-manifest.json';
-import { referenceRecipes, scenarios, scenarioLabel, type ReferenceCategory } from './reference';
+import { approvalStatus, referenceRecipes, scenarios, scenarioLabel, type ReferenceCategory } from './reference';
 const publicComponents = Object.keys(manifest) as (keyof typeof manifest)[];
+
+const itemCategories = [
+  { value: 'elements', label: 'Elements' },
+  { value: 'components', label: 'Components' },
+  { value: 'compositions', label: 'Compositions' },
+] as const;
+
+export const oldCategories = itemCategories.map(({value,label}) => ({value: value + '-old', label: label + ' (old)'}));
 
 export const referenceSections = [
   { value: 'typography', label: 'Typography' },
   { value: 'colors', label: 'Colors' },
   { value: 'materials', label: 'Materials' },
   { value: 'charts', label: 'Charts' },
-  { value: 'elements', label: 'Elements' },
-  { value: 'components', label: 'Components' },
-  { value: 'compositions', label: 'Compositions' },
+  { value: 'awards', label: 'Awards' },
+  ...itemCategories,
   { value: 'menus', label: 'Menus' },
 ];
+export const allReferenceSections = [...referenceSections,...oldCategories];
 
 // Classify the thing being previewed independently of how its example is rendered.
 const publicCategories = {
@@ -32,6 +40,7 @@ const publicCategories = {
   EmptyState: 'components',
   FactList: 'components',
   Field: 'elements',
+  InlineField: 'elements',
   FormActions: 'components',
   FriendRoster: 'compositions',
   FriendsPanel: 'compositions',
@@ -93,7 +102,7 @@ const variants: Readonly<Record<string, VariantPlacement>> = {
   'settings.automation': {owner:'ProviderAutomation'},
   'account.invites': {owner:'FriendsPanel'},
   'editor.toggle': {owner:'Toggle'},
-  'editor.value': {owner:'Field'},
+  'editor.value': {owner:'InlineField'},
   'onboarding.services': {states:{'profile-fields':'ProfileEditor'}},
   'onboarding.panels': {owner:'SegmentedControl',prefix:'Onboarding transition'},
   'onboarding.import': {owner:'OperationProgress', prefix:'Onboarding'},
@@ -110,7 +119,7 @@ const variants: Readonly<Record<string, VariantPlacement>> = {
 };
 
 const specimens = [
-  ...publicComponents.map(id => ({id, category: publicCategories[id], title: id.replace(/([a-z])([A-Z])/g,'$1 $2'), sources: [manifest[id].path], elements: manifest[id].elements, usedBy: manifest[id].usedBy, dynamicComposition: manifest[id].dynamicComposition})),
+  ...publicComponents.map(id => ({id, category: publicCategories[id], title: id === 'Field' ? 'Field (old)' : id.replace(/([a-z])([A-Z])/g,'$1 $2'), sources: [manifest[id].path], elements: manifest[id].elements, usedBy: manifest[id].usedBy, dynamicComposition: manifest[id].dynamicComposition})),
   ...referenceRecipes.map(item => ({id: item.id, category: item.category, title: item.title, sources: item.sources, elements: [] as string[], usedBy: [] as string[], dynamicComposition: false})),
 ];
 
@@ -125,7 +134,23 @@ function countUses(specimen: typeof specimens[number]) {
   const sidebar = path.replace('src/lib/ui/components/', 'src/lib/settings/redesign/');
   return (mounts[path] ?? 0) + (sidebar !== path ? mounts[sidebar] ?? 0 : 0);
 }
-const entries = specimens.map(specimen => ({...specimen, uses: countUses(specimen), sources:[...specimen.sources], states:[] as ExampleState[]}));
+// Review priorities are hints in Browse. Only the approval register moves items.
+const reviewAreas = [
+  {label:'Login', owners:['account.auth','AccountFields','account.surface','account.identity']},
+  {label:'Onboarding', owners:['onboarding.services','AccountFields','account.surface','SegmentedControl','OperationProgress']},
+  {label:'Personalisation', owners:['editor.personalise','editor.picker','editor.disclosure','editor.carousel','editor.separator','Toggle','account.surface']},
+  {label:'Cards', owners:['MediaCard','ActivityHeader','SocialControls','TextLink','Shelf']},
+];
+
+function itemSection(entry: {id:string; category:ReferenceCategory}) {
+  return approvalStatus(entry.id) === 'approved' ? entry.category : entry.category + '-old';
+}
+
+const entries = specimens.map(specimen => ({
+  ...specimen, uses:countUses(specimen), sources:[...specimen.sources], states:[] as ExampleState[],
+  section:itemSection(specimen),
+  reviewAreas:reviewAreas.filter(area => area.owners.includes(specimen.id)).map(area => area.label),
+}));
 const byId = new Map(entries.map(entry => [entry.id, entry]));
 for (const specimen of specimens) {
   if (specimen.id === 'SyncedControls') continue;
@@ -148,13 +173,15 @@ export const referenceEntries = entries.filter(entry => entry.states.length);
 
 export function resolveReference(id: string | null, requested?: string | null) {
   if (!id) return;
+  if (id === 'Field' && requested === 'editor.value:inline-value') id = 'InlineField';
   if (id === 'SyncedControls') { id = 'FriendsPanel'; requested = 'active-party'; }
   if (id === 'ui.native' && requested === 'skeletons') {
     id = 'catalogue.rows';
     requested = 'loading';
   }
   const placement = variants[id];
-  const owner = byId.get((requested && placement?.states?.[requested]) || placement?.owner || id);
+  const ownerId = (requested && placement?.states?.[requested]) || placement?.owner || id;
+  const owner = byId.get(ownerId);
   if (!owner) return;
   const selected = owner.states.find(state => state.reference === id && state.scenario === requested)
     ?? owner.states.find(state => state.id === requested)
@@ -166,16 +193,16 @@ export function resolveReference(id: string | null, requested?: string | null) {
 export function referenceHref(id: string) {
   const result = resolveReference(id);
   if (!result) throw new Error(`Unknown UI reference: ${id}`);
-  const query = new URLSearchParams({section:result.entry.category, component:result.entry.id});
+  const query = new URLSearchParams({section:result.entry.section, component:result.entry.id});
   if (id !== result.entry.id) query.set('scenario', result.state.id);
   return `/ui-preview?${query}`;
 }
 
 export function referenceSection(value: string | null, item?: string | null) {
-  if (item && (value === null || value === 'elements' || value === 'components' || value === 'compositions')) {
-    const category = resolveReference(item)?.entry.category;
-    if (category) return category;
+  if (item && (value === null || [...itemCategories,...oldCategories].some(section => section.value === value))) {
+    const owner = resolveReference(item)?.entry;
+    if (owner) return owner.section;
   }
   if (value === null) return 'elements';
-  return referenceSections.find(section => section.value === value)?.value ?? 'typography';
+  return allReferenceSections.find(section => section.value === value)?.value ?? 'typography';
 }

@@ -94,8 +94,9 @@ export function recipe(id: string) { return referenceRecipes.find(item => item.i
 export function scenarios(id: string) { return recipe(id)?.scenarios ?? componentScenarios[id] ?? ['default']; }
 export function scenarioLabel(value: string) { return value.replace(/-/g, ' ').replace(/^./, letter => letter.toUpperCase()); }
 export type ApprovalStatus='unapproved'|'approved';
-const approvals: Readonly<Record<string, ApprovalStatus>> = {};
-export function approvalStatus(id:string): ApprovalStatus { return approvals[id] ?? 'unapproved'; }
+// Add an owner only after an explicit design review. Its variants travel with it.
+const approvals: ReadonlySet<string> = new Set(['glass']);
+export function approvalStatus(id:string): ApprovalStatus { return approvals.has(id) ? 'approved' : 'unapproved'; }
 
 /** Dynamic owners are declarations only: reference browsing must not eagerly import them. */
 export const dynamicOwners = {

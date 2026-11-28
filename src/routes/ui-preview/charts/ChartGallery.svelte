@@ -2,6 +2,8 @@
   import { page } from '$app/state';
   import type { Snippet } from 'svelte';
   import type { WorkspaceParts } from '../workspace';
+  import { useReferenceHandoff } from '../handoff';
+  const handoff = useReferenceHandoff();
   import Browser from '../Browser.svelte';
   import PreviewSelect from '#lib/ui/cards/editor/PreviewSelect.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
@@ -143,7 +145,7 @@
   </div>
 {/snippet}
 {#snippet browser({heading}:{heading:import('svelte').Snippet})}
-  <Browser title="Browse styles" {heading} options={filteredStyles.map(item=>({value:item.id,label:item.name,detail:item.family}))} value={style.id} change={value=>void change({chart:value})} thumbnailHeight={48} disabled={navigating}>
+  <Browser title="Browse styles" {heading} options={filteredStyles.map(item=>({value:item.id,label:item.name,detail:item.family}))} value={style.id} change={value=>{if(value!==style.id)void handoff('item',()=>change({chart:value}));}} thumbnailHeight={48} disabled={navigating}>
     {#snippet thumbnail(option)}<ChartThumbnail styleId={option.value} height={48} />{/snippet}
   </Browser>
 {/snippet}

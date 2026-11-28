@@ -1,5 +1,5 @@
 <script lang="ts" generics="Value extends string">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
@@ -33,6 +33,8 @@
   let open = $state(false);
   let revealed = $state(false);
   let root: HTMLDivElement;
+  let inSettingsGroup = $state(false);
+  onMount(() => { inSettingsGroup = !!root.closest('.settings-frame :is(.credential-fields, .settings-glass)'); });
   let anchor: HTMLDivElement;
   let panel: HTMLDivElement;
   let trigger: HTMLButtonElement;
@@ -251,7 +253,7 @@
     <div class="select-panel" class:revealed={open && revealed} bind:this={panel} popover={topLayer && open ? 'manual' : undefined}
       style:--above={open ? `${aboveSize}px` : '0px'} style:--below={open ? `${visibleBelow}px` : '0px'}
       style:--anchor-top={`${space.top}px`} style:--anchor-left={`${space.left}px`} style:--anchor-width={`${space.width}px`}>
-      <AuthSurface resizable>
+      <AuthSurface resizable material={open || !inSettingsGroup}>
         <div id={pinned ? undefined : `${id}-choices`} class="menu-content options" class:pinned
           role="group" aria-label={`${label} options`} bind:this={menu}>
           {#if open && !pinned}{@render optionRows(aboveChoices)}{/if}

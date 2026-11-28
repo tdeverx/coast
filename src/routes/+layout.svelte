@@ -261,6 +261,8 @@
   const watching = $derived((!!data.user || page.url.pathname === '/share') && playbackVisible(player));
   onNavigate(async (navigation) => {
     if (navigation.shallow) return;
+    // The reference editor handles transitions between its own selections.
+    if (navigation.from?.route.id === '/ui-preview' && navigation.to?.route.id === '/ui-preview') return;
     if (player.session && player.session.mediaType !== 'audio' && !syncedPlayer.room && !player.paused) pausePlayback();
 
     const hero = document.querySelector<HTMLElement>('[data-hero-id]');

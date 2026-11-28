@@ -1,27 +1,19 @@
-import { effectGroups, type ExperimentalEffects } from './experimental';
 import type { GlassSurface, GlassVariant } from './presets';
 import { colorControls } from './tuning';
 
 /** Complete selected treatment, independent of theme tokens and editor-only state. */
 export function exportMaterialPreset(
-  variant: GlassVariant | 'temporary',
-  surfaces: { materials: GlassSurface; fallbacks: GlassSurface },
-  resolveColor: (value: string, mode: 'materials' | 'fallbacks') => string,
-  effects?: ExperimentalEffects,
+  variant: GlassVariant,
+  surface: GlassSurface,
+  resolveColor: (value: string) => string,
 ) {
-  const concrete = (surface: GlassSurface, mode: 'materials' | 'fallbacks') => {
-    const result = { ...surface };
-    for (const { key } of colorControls) result[key] = resolveColor(result[key], mode);
-    return result;
-  };
-  const experiment = effects ? { ...effects } : undefined;
-  if (experiment) for (const { color } of effectGroups) experiment[color] = resolveColor(experiment[color], 'materials');
+  const materials = { ...surface };
+  for (const { key } of colorControls) materials[key] = resolveColor(materials[key]);
   return {
     format: 'coast-material-preset',
     version: 1,
     variant,
-    materials: concrete(surfaces.materials, 'materials'),
-    fallbacks: concrete(surfaces.fallbacks, 'fallbacks'),
-    ...(experiment ? { effects: experiment } : {}),
+    materials,
+    fallbacks: { ...materials, refraction: 0 },
   };
 }

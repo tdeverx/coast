@@ -7,7 +7,7 @@
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
-  import Field from '#lib/ui/components/Field.svelte';
+  import InlineField from '#lib/ui/components/InlineField.svelte';
   import { profilePath } from '#lib/profile/url.js';
   import { diagnosticLevels } from '#lib/diagnostics.js';
   import PreviewSelect from '#lib/ui/cards/editor/PreviewSelect.svelte';
@@ -840,11 +840,11 @@
               if (await save('profile', { action: 'display-name', displayName }, 'Display name saved.')) restoreDraft();
             }}>
               <AuthSurface>
-                <Field label="Display name" class="menu-row" hideLabel>
+                <InlineField label="Display name">
                   <Icon name="user" size={16} />
                   <input aria-label="Display name" bind:value={displayName} placeholder="Display name"
                     maxlength="60" autocomplete="nickname" disabled={busy} />
-                </Field>
+                </InlineField>
               </AuthSurface>
               {#if dirty}{@render saveControls()}{/if}
             </form>
@@ -1526,10 +1526,6 @@
   }
   .section-label { margin: 0; padding-inline: var(--auth-gap); color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
   .account-note { margin-inline-start: auto; overflow-wrap: anywhere; text-align: end; }
-  .settings-main .settings-glass {
-    background: var(--coast-glass-fill);
-    border: 0;
-  }
   .settings-main .settings-glass > h3 {
     font-size: var(--text-md);
     font-weight: var(--weight-semibold);

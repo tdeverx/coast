@@ -16,7 +16,7 @@
 </script>
 <svelte:head><title>{selected?.entry.title ?? 'Unknown example'} · UI preview</title></svelte:head>
 {#if selected}
-  <p class="small quiet">{selected.entry.title} · {approvalStatus(selected.state.reference)}</p>
+  <p class="small quiet">{selected.entry.title} · {approvalStatus(selected.entry.id)}</p>
   {#if selected.entry.states.length > 1}
     <RowFilter selection groups={[{label:'Example state', value:selected.state.id, options:selected.entry.states.map(state => ({value:state.id, label:state.label})), change:changeScenario}]} />
   {/if}

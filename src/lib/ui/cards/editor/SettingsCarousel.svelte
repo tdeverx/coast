@@ -22,6 +22,7 @@
   let arrowHighlightWidth = $state<number>();
   let pointerPreviewLocked = false;
   let scrollTarget: number | undefined;
+  let userScrolling = false;
   let frame = 0;
   let sections: { label: HTMLElement; start: number; end: number; center: number; width: number }[] = [];
 
@@ -43,6 +44,7 @@
   }
 
   function fadeLabels() {
+    if (!viewport) return;
     const leftEdge = viewport.scrollLeft;
     const width = viewport.clientWidth;
     const rightEdge = leftEdge + width;
@@ -91,6 +93,7 @@
     pointerPreviewLocked = viewport.matches(':hover');
     arrowHighlightWidth = fromArrow ? arrowHighlightWidth ?? sections[selected]?.width : undefined;
     const direction = index < selected ? -1 : 1;
+    userScrolling = false;
     scrollTarget = index;
     position = index;
     onchange(options[index % options.length].value, direction);
@@ -109,6 +112,8 @@
   }
 
   function settle() {
+    if (!viewport || !track || !ready || rebasing) return;
+    measureSections();
     const center = viewport.scrollLeft + viewport.clientWidth / 2;
     let closest = selected;
     let distance = Infinity;
@@ -121,6 +126,13 @@
     }
     // A pending native snap can finish after a new arrow or segment has already been selected.
     if (scrollTarget !== undefined && closest !== scrollTarget) return;
+    // Native snapping can also run after a resize or a focus change outside this rail.
+    // Only a gesture on the rail can select another section by scrolling.
+    if (!userScrolling && closest !== selected) {
+      void rebase(middleStart + selected % options.length);
+      return;
+    }
+    userScrolling = false;
     scrollTarget = undefined;
     const option = closest % options.length;
     if (closest !== selected) onchange(options[option].value, closest < selected ? -1 : 1);
@@ -156,9 +168,10 @@
     onpointerleave={() => { pointerPreviewLocked = false; }} onpointerovercapture={enterTrack}
     onpointerdown={event => {
       arrowHighlightWidth = undefined;
-      if (event.pointerType === 'touch') scrollTarget = undefined;
+      if (event.pointerType !== 'mouse') { userScrolling = true; scrollTarget = undefined; }
     }}
-    onwheel={event => { if (event.deltaX) scrollTarget = undefined; }}>
+    onwheel={event => { if (event.deltaX || event.shiftKey) { userScrolling = true; scrollTarget = undefined; } }}
+    onkeydown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { userScrolling = true; scrollTarget = undefined; } }}>
     <div class="segmented-control" class:rebasing bind:this={track} role="group" aria-label="Settings section"
       use:slidingPill={allowPointerPreview}>
       {#each copies as copy}
@@ -179,7 +192,6 @@
     min-inline-size:0;
     inline-size:100%;
     border-radius:999px;
-    background:var(--coast-glass-fill);
   }
   .control-viewport {
     container-type:inline-size;

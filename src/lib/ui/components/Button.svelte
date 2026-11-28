@@ -146,12 +146,18 @@
   .menu-surface {visibility:visible;pointer-events:auto;}
   .menu-surface.inline-preview { position: relative; }
   .menu-surface.drill-hidden {visibility:hidden;pointer-events:none;}
-  .button.control-standard {color:var(--ink);background:var(--coast-glass-fill);border:0;}
-  .button.control-standard:hover:where(:not(:disabled, [aria-disabled="true"])) {background:color-mix(in srgb,var(--coast-glass-fill),var(--white) 5%);}
-  .button.segment.control-standard:hover:not(:disabled):not([aria-disabled='true']) {
-    background: color-mix(in srgb, var(--coast-glass-fill), var(--white) var(--control-hover-opacity));
+  .button.control-standard {color:var(--ink);border:0;}
+  .button.control-standard > :global(.glass-button-content)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--control-hover-fill);
+    opacity: 0;
+    transition: opacity var(--fast);
   }
-  .button.control-standard.hero:hover:where(:not(:disabled, [aria-disabled="true"])) {background:var(--coast-glass-fill);}
+  .button.control-standard:hover:where(:not(:disabled, [aria-disabled="true"])) > :global(.glass-button-content)::before { opacity: 1; }
   .button.segment {
     min-height: var(--segment-height);
     padding-inline: calc(var(--segment-padding-inline) + var(--segment-inset));
@@ -161,7 +167,7 @@
     line-height: var(--leading-relaxed);
   }
   .button.control-subtle {color:var(--muted);background:transparent;border-color:transparent;}
-  .button.control-subtle:hover {color:var(--ink);background:color-mix(in srgb,var(--white) 5%,transparent);}
+  .button.control-subtle:hover:not(:disabled, [aria-disabled="true"]) {color:var(--ink);background:var(--control-hover-fill);}
   .button.control-subtle.inset-row-action {
     padding-inline:var(--menu-item-inset, 10px);
     border-radius:var(--menu-row-radius, 8px);

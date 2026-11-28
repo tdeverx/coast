@@ -83,7 +83,7 @@ test('unchanged effective native updates retain SVG identity and the existing di
     const current=env.mount(),definition=current.definition(),mapCount=env.maps;
     current.action.update({});env.resize();env.resize();expect(env.frames.size).toBe(1);env.flush();
     expect(current.definition()).toBe(definition);expect(env.maps).toBe(mapCount);expect(definition.isConnected).toBe(true);
-    expect(current.node.dataset.coastGlassRenderer).toBe('original-svg-backdrop');expect(current.node.classes.has('liquid-glass-active')).toBe(true);
+    expect(current.node.dataset.coastGlassRenderer).toBe('original-svg-backdrop');
     definition.remove();current.action.update({});env.flush();expect(current.definition()).not.toBe(definition);expect(env.maps).toBe(mapCount);
   }finally{env.restore();}
 });
@@ -96,7 +96,7 @@ test('native inputs remain live and zero-size surfaces release and rebuild nativ
     for(const surface of [{...base,depth:5},{...base,refraction:0.75},{...base,dispersion:2},{...base,blur:3}])change(()=>current.action.update({surface}));
     const last=current.definition(),maps=env.maps;current.node.offsetWidth=0;env.resize();env.flush();
     expect(last.isConnected).toBe(false);expect(current.definition()).toBeUndefined();expect(env.maps).toBe(maps);
-    expect(current.node.dataset.coastGlassRenderer).toBe('hidden');expect(current.node.classes.has('liquid-glass-active')).toBe(false);
+    expect(current.node.dataset.coastGlassRenderer).toBe('hidden');
     env.resize();env.flush();expect(current.definition()).toBeUndefined();expect(env.maps).toBe(maps);
     current.node.offsetWidth=33;env.resize();env.flush();expect(current.definition()).not.toBe(last);expect(env.maps).toBe(maps+1);
     expect(current.node.dataset.coastGlassRenderer).toBe('original-svg-backdrop');
@@ -129,6 +129,7 @@ test('native gate transitions, shared observers and deferred teardown preserve o
     env.setting(true);env.flush();expect(one.definition()).not.toBe(first);expect(env.body.children.filter(node=>node.tag==='svg')).toHaveLength(2);
     env.appearance(true);env.flush();expect(env.body.children.filter(node=>node.tag==='svg')).toHaveLength(0);env.appearance(false);env.flush();
     one.action.update({renderer:'css'});env.flush();expect(one.node.dataset.coastGlassRenderer).toBe('css');
+    expect(env.resizes.filter(entry=>!entry.disconnected)).toHaveLength(1);
     one.action.update({enabled:false});env.flush();expect(one.node.dataset.coastGlassRenderer).toBe('disabled');
     expect(one.node.style.getPropertyValue('backdrop-filter')).toBe('');
     expect(one.node.style.getPropertyValue('--coast-glass-fill')).toBe('');
@@ -158,16 +159,16 @@ test('closed menu surfaces release material owners and reopening survives stale 
     try{
       expect(observers()).toBe(0);expect(settings()).toBe(0);expect(env.mediaListeners.size).toBe(0);
       controller.open=true;material.update(options(controller));
-      expect(observers()).toBe(1);expect(settings()).toBe(1);expect(env.mediaListeners.size).toBe(1);
+      expect(observers()).toBe(blink ? 1 : 0);expect(settings()).toBe(blink ? 1 : 0);expect(env.mediaListeners.size).toBe(blink ? 1 : 0);
       expect(node.dataset.coastGlassRenderer).toBe(blink?'original-svg-backdrop':'css');
       const first=env.body.children.find(child=>child.tag==='svg'),maps=env.maps;
-      material.update(options(controller));expect(observers()).toBe(1);expect(env.maps).toBe(maps);
+      material.update(options(controller));expect(observers()).toBe(blink ? 1 : 0);expect(env.maps).toBe(maps);
       // A queued old resize must not run after close; the wrapper retains the
       // menu/controller itself and destroys only its owned material action.
       env.resize();controller.open=false;material.update(options(controller));env.flush();
       expect(observers()).toBe(0);expect(settings()).toBe(0);expect(env.mediaListeners.size).toBe(0);expect(node.style.values.size).toBe(0);
       env.setting(false);controller.open=true;material.update(options(controller));
-      expect(observers()).toBe(1);expect(node.dataset.coastGlassRenderer).toBe(blink?'disabled':'css');
+      expect(observers()).toBe(blink ? 1 : 0);expect(node.dataset.coastGlassRenderer).toBe(blink?'disabled':'css');
       env.setting(true);env.flush();
       expect(node.dataset.coastGlassRenderer).toBe(blink?'original-svg-backdrop':'css');
       const current=env.body.children.filter(child=>child.tag==='svg').at(-1);
