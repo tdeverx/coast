@@ -108,7 +108,7 @@ export async function fallbackArtwork(id: string, type: string) {
       status: 404,
       headers: { 'Cache-Control': 'private, max-age=3600' },
     });
-  const url = tmdbArtworkUrl(source, (await getConfig()).cacheTmdbArtwork)!;
+  const url = tmdbArtworkUrl(source, (await getConfig()).cacheTmdbArtwork, type === 'logo')!;
   return new Response(null, {
     status: 302,
     headers: { Location: url, 'Cache-Control': 'private, max-age=300' },

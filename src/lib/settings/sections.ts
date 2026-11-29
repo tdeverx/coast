@@ -51,7 +51,7 @@ export const preferenceFields = {
   collection: ['collection'],
   privacy:['social'],
   appearance: ['shareDemand', 'fullWidth', 'liquidGlass', 'originalTitles', 'monochromeMissing', 'sanitizeOddReadingPages', 'region', 'notificationLevel'],
-  playback: ['listenThreshold', 'subtitlesAlways', 'subtitleLanguages', 'subtitlePrompt'],
+  playback: ['listenThreshold', 'preferOriginalAudio', 'subtitlesAlways', 'subtitleLanguages', 'subtitlePrompt'],
   connections: ['syncConflictWinner', 'clearPlaysOnUnwatch'],
 } as const;
 

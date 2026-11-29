@@ -11,10 +11,14 @@ index 2dc88c6529f0cbaf47a68e3fcb1ceda704665574..599c332f07364fd3bc0b1f6b946ff5bb
  	'REUSE_PORT',
  	'IPV6_ONLY',
 diff --git a/src/handler.js b/src/handler.js
-index a5cce744b7873975a161beb1deb02766e5635deb..7edfeed48ac03ffffd5dffb2924b7681a58fd475 100644
+index a5cce744b7873975a161beb1deb02766e5635deb..d4d4fc28bb53d86e51c2f4c76ff0a98ca24f3bd6 100644
 --- a/src/handler.js
 +++ b/src/handler.js
-@@ -3,6 +3,18 @@ import { env_prefix, origin, server } from '#@sveltejs/adapter-bun';
+@@ -1,8 +1,21 @@
+ /** @import { Server as BunServer } from 'bun' */
+-import { env_prefix, origin, server } from '#@sveltejs/adapter-bun';
++import { app_dir, base, dir, embed, env_prefix, origin, server } from '#@sveltejs/adapter-bun';
++import { retainBrowserAssets } from '#coast-browser-assets';
  import { server_assets } from './routes.js';
  import { env, number_env } from './env.js';
  
@@ -33,7 +37,32 @@ index a5cce744b7873975a161beb1deb02766e5635deb..7edfeed48ac03ffffd5dffb2924b7681
  const address_header = env('ADDRESS_HEADER', '').toLowerCase();
  const protocol_header = env('PROTOCOL_HEADER', '').toLowerCase();
  const host_header = env('HOST_HEADER', '').toLowerCase();
-@@ -46,7 +58,7 @@ function normalize_request(request) {
+@@ -14,6 +27,10 @@ await server.init({
+ 	read: (file) => server_assets.get(file)?.stream() ?? null
+ });
+ 
++const retained_asset = embed ? undefined : await retainBrowserAssets(dir, Bun.env.COAST_DATA_DIR || '/data', app_dir, base).catch((error) => {
++	console.warn('Could not retain previous browser assets:', error.message);
++});
++
+ /**
+  * The Bun-native SvelteKit request handler used by the generated server.
+  * @param {Request} request
+@@ -24,6 +41,13 @@ export async function handler(request, bun_server) {
+ 	const normalized_request = normalize_request(request);
+ 	if (normalized_request instanceof Response) return normalized_request;
+ 
++	// Bun's exact static routes handled current assets before falling back here.
++	const retained = retained_asset?.(normalized_request);
++	if (retained) {
++		const response = await retained;
++		if (response) return response;
++	}
++
+ 	const response = await server.respond(normalized_request, {
+ 		platform: { server: bun_server },
+ 		getClientAddress: () => get_client_address(request, bun_server)
+@@ -46,7 +70,7 @@ function normalize_request(request) {
  	try {
  		// an empty Host header makes request.url relative, so parsing belongs in the try
  		const url = new URL(request.url);

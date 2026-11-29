@@ -38,7 +38,7 @@ let fetches=0,releases=0;
 let restoreAccount:(()=>void)|undefined,restoreFetch:(()=>void)|undefined,restoreCache:(()=>void)|undefined;
 const adapter=new JellyfinAdapter(async path=>{
  if(path==='/System/Info/Public')return {Id:instance,ProductName:'Jellyfin Server',ServerName:'Fixture',Version:'10.11.0'};
- if(path==='/Users/Me')return {Id:'fixture-reader',ServerId:instance,Policy:{IsDisabled:false,EnableContentDownloading:downloads}};
+ if(path==='/Users/Me')return {Id:'fixture-reader',ServerId:instance,Policy:{IsDisabled:false,EnableContentDownloading:downloads,EnableMediaPlayback:true}};
  if(!allowed)throw new AppError(403,'File access denied.');
  const id=Object.keys(files).find(id=>path.includes(id));if(id){await beforeItem?.();return files[id];}
  throw new Error('Unexpected fixture request '+path);
@@ -50,7 +50,8 @@ beforeAll(async()=>{
  const value={...config,experimentalBooks:true,experimentalComics:true,allowPlaybackSharing:true};
  await db.insert(s.systemSettings).values({key:'coast',value}).onConflictDoUpdate({target:s.systemSettings.key,set:{value}});
  await db.insert(s.users).values([{id:owner,username:actor.username,role:'admin'},{id:other,username:'reading-link-other'}]);
- await db.insert(s.providerInstances).values({id:instance,provider:'jellyfin',name:'Reading source',baseUrl:'https://fixture.invalid',serverIdentity:instance});
+ await db.insert(s.providerInstances).values({id:instance,provider:'jellyfin',name:'Reading source',baseUrl:'https://fixture.invalid',serverIdentity:instance,
+  settings:{managementKeyGeneration:crypto.randomUUID()},credentials:await encryptCredential(JSON.stringify({apiKey:'fixture-server-api-key'}))});
  await db.insert(s.providerConnections).values({id:connection,userId:owner,instanceId:instance,accountGeneration:generation,externalUserId:'fixture-reader',credentials:await encryptCredential(JSON.stringify({accessToken:'private-source-token'}))});
  await db.insert(s.works).values([{id:book,category:'book',kind:'book'},{id:comic,category:'comic',kind:'comic'}]);
  await db.insert(s.readingWorks).values([{id:book,kind:'book',provider:'openlibrary',externalId:'OL192837W',title:'Document',sourceUrl:'https://fixture.invalid'},
@@ -178,6 +179,9 @@ run('warm comic resources and delayed file headers reauthorize revocation before
  const manifest=await sharedReadingResource(comicInvite.token,session.id,'manifest',new Request('http://coast/manifest'));
  expect(await manifest.text()).toContain('"manifest"');
  const page=await sharedReadingResource(comicInvite.token,session.id,'pages',new Request('http://coast/page'),'0');expect(await page.text()).toBe('page');
+ downloads=false;
+ try{await expect(sharedReadingResource(comicInvite.token,session.id,'pages',new Request('http://coast/page'),'0')).rejects.toMatchObject({status:403});}
+ finally{downloads=true;}
  pageHook=()=>revokeShare(actor,comicInvite.share.id);
  await expect(sharedReadingResource(comicInvite.token,session.id,'pages',new Request('http://coast/page'),'0')).rejects.toMatchObject({status:410});pageHook=undefined;
  expect(releases).toBeGreaterThan(0);

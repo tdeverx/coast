@@ -46,7 +46,7 @@ import {
 import { comparePlaybackPlans, planPlayback, type PlaybackPlan } from './planning';
 import type { PlaybackView } from '#lib/ui/types.js';
 import { subtitlePath, subtitleTrack, textSubtitle } from './subtitles';
-import { audioChannelCounts, qualityStreamPath, requiresQualityEncoding, videoHeights } from './quality';
+import { audioChannelCounts, defaultAudioTrack, originalAudioTrack, qualityStreamPath, requiresQualityEncoding, videoHeights } from './quality';
 
 const uuid = v.pipe(v.string(), v.uuid());
 const seconds = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(2592000));
@@ -351,10 +351,23 @@ async function preparePlayback(
     instance: Awaited<ReturnType<typeof getJellyfin>>['instance'];
     accountGeneration: string;
     adapter: Awaited<ReturnType<typeof getJellyfin>>['adapter'];
+    originalAudio: boolean;
+    automaticAudioIndex?: number;
   }[] = [];
   const queried = new Set<string>();
-  const [account] = await getDb().select({settings:users.settings}).from(users).where(eq(users.id,userId));
+  const useAutomaticAudio = !!screen && !share && quality?.audioTrack === undefined;
+  const [account] = await getDb().select({
+    settings: users.settings,
+    originalLanguage: useAutomaticAudio ? sql<string | null>`case when ${users.settings}->>'preferOriginalAudio' is distinct from 'false' then (
+      select raw#>>'{facts,originalLanguage}' from metadata_snapshots
+      where media_id in (${item.id}, (select show_id from episodes where media_id=${item.id}))
+        and provider in ('tmdb', 'trakt') and raw#>>'{facts,originalLanguage}' ~* '^[a-z]{2,3}([_-][a-z0-9]+)*$'
+        and lower(raw#>>'{facts,originalLanguage}') not in ('und', 'zxx', 'mul')
+      order by (media_id=${item.id}) desc, (provider='tmdb') desc, updated_at desc limit 1
+    ) end` : sql<null>`null`,
+  }).from(users).where(eq(users.id,userId));
   const preferences = account?.settings ?? {};
+  const preferOriginalAudio = useAutomaticAudio && preferences.preferOriginalAudio !== false;
   const personalBitrate = playbackLimits(config.maxBitrateMbps, preferences).personal;
   const bitrateLimit = Math.min(config.managedBitrate ?? Infinity, personalBitrate,
     data.browser.maxBitrate ?? Infinity, previous?.bitrateCeiling ?? Infinity);
@@ -363,6 +376,11 @@ async function preparePlayback(
     share?.vrchatCodec ? vrchatMaximumBitrate : Infinity, fallback?.maxBitrate ?? Infinity);
   if(share&&maximum<minimumSharedBitrate)throw new Error('Shared playback requires a bitrate limit of at least 0.5 Mbps.');
   const providerDeviceId = share ? crypto.randomUUID() : userId;
+  const playbackPolicy = {
+    delivery: share || config.playbackDelivery === 'relay-only' ? 'relay-only' as const : 'allow-direct' as const,
+    maxBitrate: maximum,
+    allowTranscoding: config.allowTranscoding,
+  };
   const negotiationStarted = performance.now();
   const playbackChange = share ? 'shared' : previous ? 'reconfigure' : fallback ? 'fallback' : 'start';
   let providerBusy: ProviderQueueBusyError | undefined;
@@ -417,14 +435,36 @@ async function preparePlayback(
           sourceFailures.add('duration');
           continue;
         }
+        let plan: PlaybackPlan | undefined;
+        let playSessionId = info.playSessionId;
         try {
-          const plan = planPlayback([share?.vrchatCodec?{...source,directPlay:false,directStream:false}:source], data.browser, {
-            delivery: share || config.playbackDelivery === 'relay-only' ? 'relay-only' : 'allow-direct',
-            maxBitrate: maximum,
-            allowTranscoding: config.allowTranscoding,
-          },undefined,mediaType,quality);
-          candidates.push({ row: sourceRow, adapter, plan, duration, playSessionId: info.playSessionId, instance, accountGeneration: connection.accountGeneration });
-        } catch {
+          plan = planPlayback([share?.vrchatCodec ? {...source, directPlay: false, directStream: false} : source],
+            data.browser, playbackPolicy, undefined, mediaType, quality);
+        } catch { /* An alternate audio track may still be playable. */ }
+        const original = preferOriginalAudio ? originalAudioTrack(source.streams, account?.originalLanguage) : undefined;
+        const fileDefault = defaultAudioTrack(source.streams)?.index;
+        const activeAudio = plan?.mode === 'transcode' ? source.defaultAudioStreamIndex ?? fileDefault : fileDefault;
+        let originalAudio = !!(original && plan && original.index === activeAudio);
+        let automaticAudioIndex: number | undefined;
+        if (original && !originalAudio && source.transcoding && config.allowTranscoding && quality?.mode !== 'direct' &&
+            (data.browser.nativeHls || data.browser.hlsJs)) {
+          // Jellyfin only applies selection reliably when PlaybackInfo also identifies the exact media source.
+          const selectedQuality = { ...quality, audioTrack: original.index };
+          try {
+            const selected = await adapter.playbackInfo(row.providerItem.externalId, connection.externalUserId!,
+              data.browser, maximum, { deviceId: providerDeviceId, signal, sourceId: source.id, quality: selectedQuality });
+            const selectedSource = selected.sources.find(candidate => candidate.id === source.id);
+            if (selectedSource) {
+              plan = planPlayback([selectedSource], data.browser, playbackPolicy, undefined, mediaType, selectedQuality);
+              playSessionId = selected.playSessionId;
+              automaticAudioIndex = original.index;
+              originalAudio = true;
+            }
+          } catch { signal?.throwIfAborted(); }
+        }
+        if (plan) candidates.push({ row: sourceRow, adapter, plan, duration, playSessionId, instance,
+          accountGeneration: connection.accountGeneration, originalAudio, automaticAudioIndex });
+        else {
           sourceFailures.add('device-policy');
         }
       }
@@ -447,7 +487,7 @@ async function preparePlayback(
   }
   const negotiationMs = performance.now() - negotiationStarted;
   signal?.throwIfAborted();
-  candidates.sort((a, b) => comparePlaybackPlans(a.plan, b.plan));
+  candidates.sort((a, b) => Number(b.originalAudio) - Number(a.originalAudio) || comparePlaybackPlans(a.plan, b.plan));
   const best = candidates[0];
   if (!best && providerBusy) throw providerBusy;
   if (!best) {
@@ -482,7 +522,8 @@ async function preparePlayback(
       : `/${mediaType==='audio'?'Audio':'Videos'}/${best.row.providerItem.externalId}/stream?${query}`;
   // PlaybackInfo paths can be absolute from the server's own origin or rooted below its reverse-proxy prefix.
   let streamPath = jellyfinPlaybackResource(best.instance, best.row.providerItem.externalId, upstream, mediaType);
-  if (quality && best.plan.mode === 'transcode') streamPath = qualityStreamPath(streamPath, quality);
+  const streamQuality = best.automaticAudioIndex === undefined ? quality : { ...quality, audioTrack: best.automaticAudioIndex };
+  if (streamQuality && best.plan.mode === 'transcode') streamPath = qualityStreamPath(streamPath, streamQuality);
   if(share) {
     streamPath=sharedResourcePath(streamPath,{providerSessionId:best.playSessionId??crypto.randomUUID(),providerDeviceId,maxBitrate:maximum,mediaType,vrchatCodec:share.vrchatCodec});
     if(share.vrchatCodec){
@@ -688,6 +729,7 @@ async function preparePlayback(
       bitrateLimit, allowTranscode: config.allowTranscoding && source.transcoding && (data.browser.nativeHls || data.browser.hlsJs),
       videoCodecs: data.browser.videoCodecs.filter(codec => codec === 'h264' || codec === 'hevc'),
       audioCodecs: data.browser.audioCodecs.filter(codec => codec === 'aac' || codec === 'ac3' || codec === 'eac3'),
+      audioIndex: streamQuality?.audioTrack ?? (best.plan.mode === 'transcode' ? source.defaultAudioStreamIndex : undefined) ?? defaultAudioTrack(source.streams)?.index,
       audioTracks: source.streams.filter(stream => stream.type === 'Audio').map(stream => ({ index: stream.index,
         label: stream.title || stream.language || `Audio ${stream.index + 1}`, channels: stream.channels, default: stream.isDefault })),
     } : undefined,

@@ -2,6 +2,7 @@ import adapter from '@sveltejs/adapter-bun';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -13,5 +14,8 @@ export default defineConfig({
       output: { linkHeaderPreload: false }
     })
   ],
+  resolve: {
+    alias: { '#coast-browser-assets': fileURLToPath(new URL('./scripts/browser-asset-retention.ts', import.meta.url)) }
+  },
   server: { fs: { strict: true } }
 });

@@ -1,4 +1,4 @@
-import type { PlaybackSource } from '#lib/providers/contracts.js';
+import type { MediaStream, PlaybackSource } from '#lib/providers/contracts.js';
 
 export const videoHeights = [480, 720, 1080, 1440, 2160] as const;
 export const audioChannelCounts = [1, 2, 6, 8] as const;
@@ -23,8 +23,36 @@ export type PlaybackQualityInfo = {
   videoCodecs: VideoEncoding[];
   audioCodecs: AudioEncoding[];
   audioTracks: { index: number; label: string; channels?: number; default?: boolean }[];
+  audioIndex?: number;
   selection: PlaybackQuality;
 };
+
+// Jellyfin containers can use the bibliographic forms of ISO 639-2.
+const bibliographicLanguages: Record<string, string> = {
+  alb: 'sq', arm: 'hy', baq: 'eu', bur: 'my', chi: 'zh', cze: 'cs', dut: 'nl', fre: 'fr',
+  geo: 'ka', ger: 'de', gre: 'el', ice: 'is', mac: 'mk', mao: 'mi', may: 'ms', per: 'fa',
+  rum: 'ro', slo: 'sk', tib: 'bo', wel: 'cy',
+};
+function audioLanguage(value?: string | null) {
+  const code = value?.trim().toLowerCase().replaceAll('_', '-');
+  if (!code || !/^[a-z]{2,3}(?:-[a-z0-9]+)*$/.test(code) || /^(und|zxx|mul)(-|$)/.test(code)) return;
+  try {
+    const language = new Intl.Locale(code).language;
+    return bibliographicLanguages[language] ?? language;
+  } catch { return undefined; }
+}
+
+export function defaultAudioTrack(streams: readonly MediaStream[]) {
+  return streams.find(track => track.type === 'Audio' && track.isDefault) ?? streams.find(track => track.type === 'Audio');
+}
+
+export function originalAudioTrack(streams: readonly MediaStream[], language?: string | null) {
+  const original = audioLanguage(language);
+  const tracks = streams.filter(track => track.type === 'Audio' && track.index >= 0 &&
+    !/\b(commentary|audio description|descriptive audio)\b/i.test(track.title ?? ''));
+  const matches = tracks.filter(track => track.isOriginal || (original && audioLanguage(track.language) === original));
+  return matches.find(track => track.isOriginal && track.isDefault) ?? matches.find(track => track.isOriginal) ?? defaultAudioTrack(matches);
+}
 
 export function requiresQualityEncoding(quality?: PlaybackQuality) {
   return !!quality && (quality.mode === 'transcode' || quality.maxHeight !== undefined || quality.audioTrack !== undefined ||

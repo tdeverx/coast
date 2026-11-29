@@ -27,7 +27,8 @@
   import type { CardTasteResponse } from '#lib/social/card-taste.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import { onMount, onDestroy, untrack } from 'svelte';
-  import { page } from '$app/state';
+  import { version } from '$app/env';
+  import { page, updated } from '$app/state';
   import { onNavigate, goto } from '$app/navigation';
   import { inviteProfileTarget, mediaDetailLinks } from '#lib/ui/media-navigation.js';
   import { detailPanelHref, detailPanelUrl, panelAddress } from '#lib/media/detail-target.js';
@@ -36,7 +37,7 @@
   import Header from '#lib/ui/components/Header.svelte';
   import PersistentPlayer from '#lib/ui/components/PersistentPlayer.svelte';
   import { player, pausePlayback, stopPlayback } from '#lib/playback/client.svelte.js';
-  const { api } = useClient();
+  const { api, preview } = useClient();
   const scoreScope=$derived(data.user && data.experimentalCardTasteScores && data.tastePublication
     ? data.user.id+':'+data.tastePublication.scope : undefined);
   const scoreBatch = $derived(scoreScope ? createCardTasteBatch(fetchCardScores) : undefined);
@@ -66,7 +67,8 @@
   let expiredViewer = $state<string>();
   let content: HTMLElement;
   const activePanelUrl = $derived(panelAddress(page));
-  const notificationOpen = $derived(!!data.user && (page.state.notificationPopover ?? activePanelUrl.searchParams.get('notifications') === 'true'));
+  const notificationViewer = $derived(data.user?.id);
+  const notificationOpen = $derived(!!notificationViewer && (page.state.notificationPopover ?? activePanelUrl.searchParams.get('notifications') === 'true'));
   const friendsOpen = $derived(!!data.user && data.capabilities.social && (page.state.friendsPopover ?? activePanelUrl.searchParams.get('friends') === 'true'));
   const notificationView = $derived(notificationSegments.find(option=>option.value===activePanelUrl.searchParams.get('panelView'))?.value);
   const friendsView = $derived(linkedPanelView(activePanelUrl, data.experimentalParties ? friendViews : ['accepted','pending','invites'] as const));
@@ -208,8 +210,33 @@
     ? 'Title details could not load. Reload the page to try again.'
     : '', 'current-viewer');
 
+  function reloadUpdatedNotifications(signal: AbortSignal): undefined {
+    signal.throwIfAborted();
+    const key = `coast:notifications-reload:${version}`;
+    if (!preview && notificationOpen) {
+      try {
+        if (!window.sessionStorage.getItem(key)) {
+          window.sessionStorage.setItem(key, '1');
+          window.location.reload();
+          return undefined;
+        }
+      } catch { /* Keep explicit reload available when session storage is inaccessible. */ }
+    }
+    throw new Error('Coast was updated. Reload the page to open Notifications.');
+  }
+
   function loadNotifications() {
-    if (notificationOpen && !notificationImport.busy) return notificationImport.load(async () => (await import('#lib/ui/components/NotificationInbox.svelte')).default);
+    // Layout refreshes should not retry a module the browser has already failed to import.
+    if (!notificationOpen || notificationImport.busy || notificationImport.error) return;
+    return notificationImport.load(async signal => {
+      try {
+        return (await import('#lib/ui/components/NotificationInbox.svelte')).default;
+      } catch {
+        signal.throwIfAborted();
+        if (updated.current || await updated.check()) return reloadUpdatedNotifications(signal);
+        throw new Error('Notifications could not load. Reload the page to try again.');
+      }
+    });
   }
 
   function loadFriends() {
@@ -217,9 +244,7 @@
   }
 
   $effect(() => {
-    const viewer = data.user?.id;
-
-    if (!viewer || !notificationOpen) return;
+    if (!notificationViewer || !notificationOpen) return;
 
     untrack(() => {
       if (!notificationImport.data) void loadNotifications();
@@ -240,9 +265,7 @@
     return () => friendsImport.cancel();
   });
 
-  reportImportFailure(() => notificationOpen && notificationImport.error
-    ? 'Notifications could not load. Reload the page to try again.'
-    : '', 'current-viewer');
+  reportImportFailure(() => notificationOpen ? notificationImport.error : '', 'current-viewer');
 
   reportImportFailure(() => friendsOpen && friendsImport.error
     ? 'Friends could not load. Reload the page to try again.'

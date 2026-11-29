@@ -72,6 +72,7 @@ export interface MediaStream {
   language?: string;
   title?: string;
   isDefault?: boolean;
+  isOriginal?: boolean;
   isForced?: boolean;
   isExternal?: boolean;
   subtitleFingerprint?: string;
@@ -92,6 +93,7 @@ export interface PlaybackSource {
   transcoding: boolean;
   transcodingUrl?: string;
   transcodingContainer?: string;
+  defaultAudioStreamIndex?: number;
   streams: MediaStream[];
   raw: Record<string, unknown>;
 }

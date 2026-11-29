@@ -112,6 +112,7 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
       subtitleLanguages: config.subtitleLanguages,
       subtitlesAlways: config.subtitleDefault === 'always',
       subtitlePrompt: false,
+      preferOriginalAudio: true,
       notificationLevel: null,
     },
     health: section === 'admin' ? await systemHealth(user) : null,

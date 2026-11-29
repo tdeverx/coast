@@ -23,10 +23,10 @@ const {createRoot,createFeed,createStartup}=await import(moduleUrl(compileRunes(
  import {createResource} from ${JSON.stringify(resourceUrl)};
  import {detailPanelHref, detailPanelUrl, panelAddress} from ${JSON.stringify(new URL('../src/lib/media/detail-target.ts',import.meta.url).href)};
  import {settingsTarget} from ${JSON.stringify(new URL('../src/lib/settings/navigation.ts',import.meta.url).href)};
- export function createRoot(initial,transport,inPreview=false){
+ export function createRoot(initial,transport,inPreview=false,updated={current:false,check:async()=>false},storage=new Map()){
   let data=$state(initial);const reader=$state({visible:false,session:null}),page=$state({state:{},url:new URL('https://example.invalid/library')});
   const cleanups=[],onDestroy=callback=>cleanups.push(callback),feedback=[],reportFailure=(read,retry)=>feedback.push({read,retry});
-  let reloads=0;const useClient=()=>({preview:inPreview,feedback:{watch:(read,retry)=>feedback.push({read,retry})}}),window={location:{reload:()=>reloads++}};
+  let reloads=0;const version='controlled-build',useClient=()=>({preview:inPreview,feedback:{watch:(read,retry)=>feedback.push({read,retry})}}),window={location:{reload:()=>reloads++},sessionStorage:{getItem:(key)=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}};
   ${imports(importReporter)}
   const replaceState=(_url,state)=>{page.state=state;};
   const notificationSegments=[],friendViews=[], streamViews=[],linkedPanelView=()=>undefined;
@@ -94,6 +94,41 @@ test('successful root imports retain cached components across closing and reopen
   controller.setReader(false);controller.setState({});runtime.flush();controller.setReader(true);controller.setState({streamsPopover:true,notificationPopover:true,friendsPopover:true,mediaDetailHref:'/media/current'});runtime.flush();
   expect(calls).toBe(5);expect(controller.components).toEqual(cached);expect(controller.reloads).toBe(0);
  }finally{controller.dispose();dispose();}
+});
+
+test('a stale document opens notifications using its retained module without reloading',async()=>{
+ let imports=0,checks=0,controller:any;
+ const dispose=runtime.effect_root(()=>controller=createRoot(user(),async(path:string)=>{
+  imports++;return moduleFor(path);
+ },false,{current:true,async check(){checks++;return true;}}));
+ try{
+  controller.setState({notificationPopover:true});await settle();
+  expect(controller.components.NotificationInbox).toBeDefined();
+  expect(activeFeedback(controller)).toBeUndefined();
+  expect({imports,checks,reloads:controller.reloads}).toEqual({imports:1,checks:0,reloads:0});
+ }finally{controller.dispose();dispose();}
+});
+
+test('a failed outdated notifications module reloads once across layout refreshes and repeated stale documents',async()=>{
+ let imports=0,checks=0,controller:any;
+ const storage=new Map();
+ const dispose=runtime.effect_root(()=>controller=createRoot(user(),async()=>{
+  imports++;throw new TypeError('Controlled missing module');
+ },false,{current:false,async check(){checks++;return true;}},storage));
+ try{
+  controller.setState({notificationPopover:true});await settle();
+  for(let n=0;n<3;n++){controller.setData(user());await settle();}
+  expect({imports,checks,reloads:controller.reloads}).toEqual({imports:1,checks:1,reloads:1});
+  expect(activeFeedback(controller)).toBeUndefined();
+ }finally{controller.dispose();dispose();}
+ const disposeStale=runtime.effect_root(()=>controller=createRoot(user(),async()=>{
+  imports++;throw new TypeError('Controlled missing module');
+ },false,{current:true},storage));
+ try{
+  controller.setState({notificationPopover:true});await settle();
+  expect(failureText(activeFeedback(controller))).toBe('Coast was updated. Reload the page to open Notifications.');
+  expect({imports,reloads:controller.reloads}).toEqual({imports:2,reloads:0});
+ }finally{controller.dispose();disposeStale();}
 });
 
 test('root demand/viewer cleanup fences late imports, errors and reload admission after close or logout',async()=>{

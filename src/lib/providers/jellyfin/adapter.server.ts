@@ -30,6 +30,7 @@ const streamSchema = v.object({
   DisplayTitle: str,
   Path: str,
   IsDefault: bool,
+  IsOriginal: bool,
   IsForced: bool,
   IsExternal: bool,
   DeliveryUrl: str,
@@ -50,6 +51,7 @@ const sourceSchema = v.object({
   SupportsTranscoding: bool,
   TranscodingUrl: str,
   TranscodingContainer: str,
+  DefaultAudioStreamIndex: num,
   MediaStreams: v.optional(v.array(streamSchema)),
 });
 const subtitleSourceSchema = v.object({
@@ -138,6 +140,7 @@ function source(data: v.InferOutput<typeof sourceSchema>): PlaybackSource {
     transcoding: data.SupportsTranscoding,
     transcodingUrl: data.TranscodingUrl || undefined,
     transcodingContainer: data.TranscodingContainer || undefined,
+    defaultAudioStreamIndex: data.DefaultAudioStreamIndex ?? undefined,
     streams: (data.MediaStreams ?? []).filter(
       (s) => s.Type === 'Video' || s.Type === 'Audio' || s.Type === 'Subtitle'
     ).map((s) => ({
@@ -148,6 +151,7 @@ function source(data: v.InferOutput<typeof sourceSchema>): PlaybackSource {
       language: s.Language || undefined,
       title: s.DisplayTitle || undefined,
       isDefault: s.IsDefault,
+      isOriginal: s.IsOriginal,
       isForced: s.IsForced,
       isExternal: s.IsExternal,
       subtitleFingerprint:s.Type==='Subtitle'?subtitleFingerprint(s):undefined,
@@ -367,12 +371,15 @@ export class JellyfinAdapter {
     if(jellyfinItemKey(user.Id)!==jellyfinItemKey(userId))throw new ProviderActionError('Jellyfin returned an unexpected user identity.','identity');
     return user;
   }
-  /** Reading cache reuse must prove the token owner's separate download policy. */
-  async downloadAllowed(userId: string, serverId: string | null, signal?: AbortSignal) {
+  async downloadPolicy(userId: string, serverId: string | null, signal?: AbortSignal) {
     const user = await this.accessIdentity(userId, signal);
     if (!serverId || user.ServerId !== serverId)
       throw new ProviderActionError('Jellyfin server identity changed. Administrator review is required.', 'identity');
-    return user.Policy.IsDisabled === false && user.Policy.EnableContentDownloading === true;
+    return user.Policy;
+  }
+  async downloadAllowed(userId: string, serverId: string | null, signal?: AbortSignal) {
+    const policy = await this.downloadPolicy(userId, serverId, signal);
+    return policy.IsDisabled === false && policy.EnableContentDownloading === true;
   }
   /** Real visible CollectionFolder IDs, before optional custom view grouping. */
   async screenLibraries(userId: string) {
@@ -521,7 +528,7 @@ export class JellyfinAdapter {
     userId: string,
     capabilities: BrowserCapabilities,
     maxBitrate: number,
-    options: { shared?: boolean; vrchatCodec?: VrchatVideoCodec; deviceId?: string; signal?: AbortSignal; probe?: boolean; quality?: PlaybackQuality } = {}
+    options: { shared?: boolean; vrchatCodec?: VrchatVideoCodec; deviceId?: string; signal?: AbortSignal; probe?: boolean; quality?: PlaybackQuality; sourceId?: string } = {}
   ) {
     options.signal?.throwIfAborted();
     const { quality } = options;
@@ -588,6 +595,7 @@ export class JellyfinAdapter {
           EnableDirectPlay: direct,
           EnableDirectStream: direct,
           EnableTranscoding: quality?.mode !== 'direct',
+          ...(options.sourceId ? { MediaSourceId: options.sourceId } : {}),
           ...(quality?.audioTrack !== undefined ? { AudioStreamIndex: quality.audioTrack } : {}),
           ...(quality?.audioChannels ? { MaxAudioChannels: quality.audioChannels } : {}),
           ...(options.probe ? {AutoOpenLiveStream: false} : {}),

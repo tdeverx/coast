@@ -50,8 +50,8 @@ test('Personalise opens in a detail panel and closes when its feature is withdra
  f.controller.cardLayouts(false);await f.drain();expect(f.controller.resolved).toBeNull();expect(f.calls).toEqual(['close']);
  }finally{f.destroy();}
 });
-test('initial failure retains one manual close and grants no native close authority without a presenter',async()=>{
- const f=fixture();try{f.navigate(href);expect(f.controller.hasNativeCloseOwner).toBe(false);await f.fail(403);expect(f.calls).toEqual(['close']);expect(f.controller.resolved).toBeNull();f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);}finally{f.destroy();}
+test('the loading presenter can close, and a failed request withdraws its close authority',async()=>{
+ const f=fixture();try{f.navigate(href);expect(f.controller.hasNativeCloseOwner).toBe(true);await f.fail(403);expect(f.calls).toEqual(['close']);expect(f.controller.resolved).toBeNull();expect(f.controller.hasNativeCloseOwner).toBe(false);f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);}finally{f.destroy();}
 });
 test('terminal refresh withdraws native close authority before a late callback can repeat its manual close',async()=>{
  const f=fixture();try{f.navigate(href);await f.answer();expect(f.controller.hasNativeCloseOwner).toBe(true);f.refresh();await f.fail(403);expect(f.controller.open).toBe(false);expect(f.controller.resolved).toBeNull();expect(f.controller.hasNativeCloseOwner).toBe(false);expect(f.calls).toEqual(['close']);f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);}finally{f.destroy();}
@@ -70,7 +70,7 @@ test('refreshing a now-private friend taste section removes the displayed compar
  }finally{f.destroy();}
 });
 test('a resolved presenter retains ordinary user close while generic refresh and viewer reset preserve their contracts',async()=>{
- const f=fixture();try{f.navigate(href);await f.answer();f.refresh();await f.fail(500);expect(f.controller.open).toBe(true);expect(f.controller.hasNativeCloseOwner).toBe(true);expect(f.calls).toEqual([]);f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);f.calls.length=0;f.controller.viewer('replacement');runtime.flush();expect(f.controller.resolved).toBeNull();expect(f.controller.hasNativeCloseOwner).toBe(false);f.controller.emitNativeClose();expect(f.calls).toEqual([]);f.navigate(undefined);expect(f.controller.hasNativeCloseOwner).toBe(false);}finally{f.destroy();}
+ const f=fixture();try{f.navigate(href);await f.answer();f.refresh();await f.fail(500);expect(f.controller.open).toBe(true);expect(f.controller.hasNativeCloseOwner).toBe(true);expect(f.calls).toEqual([]);f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);f.calls.length=0;f.controller.viewer('replacement');runtime.flush();expect(f.controller.resolved).toBeNull();expect(f.controller.hasNativeCloseOwner).toBe(true);f.navigate(undefined);expect(f.controller.hasNativeCloseOwner).toBe(false);f.controller.emitNativeClose();expect(f.calls).toEqual([]);}finally{f.destroy();}
 });
 test('hidden initial player401 and reader500 request cleanup once without changing their foreground owner',async()=>{
  for(const [owner,status] of [['player',401],['reader',500]] as const){const f=fixture();try{f.foreground(owner,true);f.navigate(href);const state=f.controller.foregroundState;await f.fail(status);expect(f.calls).toEqual(['close']);expect(f.controller.resolved).toBeNull();expect(f.controller.hasNativeCloseOwner).toBe(false);expect(f.controller.foregroundState).toBe(state);f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);}finally{f.destroy();}}

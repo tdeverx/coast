@@ -1,0 +1,180 @@
+{
+  "epoch": "2026-11-28-comic-and-inbox-recovery",
+  "baseline": "1c3864b90631096afe69c1a16839e2ffa5a9dc49",
+  "blanketAcceptance": false,
+  "scope": [
+    "Authorize the signed-in reader and exact comic edition before server-key archive extraction. Keep invitation and raw-file credentials on the reader path.",
+    "Serve immutable browser assets from up to two replaced builds for seven days using the persistent data volume, with current assets served through the existing Bun adapter routes.",
+    "Load the inbox module before considering a reload. Reload once per stale deployment after the import fails and a version change has been confirmed.",
+    "Show a loading shell on media detail entry and keep trailer ownership on the currently visible hero.",
+    "Crop empty alpha from bounded media logo requests without changing provider authorization or artwork disk-cache preferences.",
+    "Prefer eligible original video audio on automatic playback, using scoped Jellyfin negotiation and preserving explicit track and policy choices."
+  ],
+  "verification": {
+    "hosted": false,
+    "incident": "Ten inbox feedback records and ten immutable chunk 404s followed the 20:53 GMT deployment. The installed build did not contain the requested chunk.",
+    "local": [
+      "Controlled reader transport and layout lifetimes, plus a disposable PostgreSQL reading invitation fixture.",
+      "Controlled deployment asset retention and stale inbox import lifetimes.",
+      "Served retired JavaScript and CSS byte-for-byte on the built Bun server after rebuilding and restarting against the same temporary data directory.",
+      "Isolated PostgreSQL playback and settings suites verify original-audio selection, explicit track precedence and opting out.",
+      "In a private restore of live Coast, the copied administrator opened Settings and Notifications, saved and reloaded the audio preference, and opened a real catalogue title with the 240 ms loading skeleton and a local test trailer.",
+      "Twelve stored TMDB logos relayed successfully. A controlled transparent border on a real logo was removed. In an interleaved local 1920 \u00d7 960 fixture benchmark, tight PNGs took 6.08 ms before and 3.52 ms after the edge scan change. A padded PNG took 10.89 ms before and 8.38 ms after.",
+      "The production build, unit suite, 890 disposable PostgreSQL tests and backup recovery drill passed. The backup archive test passed on retry with PostgreSQL 17 tools in the isolated container."
+    ],
+    "remaining": [
+      "The restored database uses a separate credential key. Live Jellyfin playback, provider-backed artwork and comic access were exercised with fixtures, while real catalogue and public TMDB image reads were verified locally.",
+      "Hosted rollout and device frame timing remain unmeasured."
+    ]
+  },
+  "files": {
+    "docs/deployment.md": {
+      "previous": "730708c6e2935a4c255c348470b1d76586e45e34fe40f9465847d367222c0240",
+      "current": "96a259a47b260f9d485b8faaf77e7e93d7e2dc8d34b3503a77f3f3fd201507b0"
+    },
+    "docs/reading.md": {
+      "previous": "f3d4917b5f6ec2d79ac04aff1c2d4e70d573bc9ee6eebb2e4bbd934627294ec4",
+      "current": "9a8673e6dfdf0afdbbe38ed2082b382a7323fc86dfe2fcd075701985b82d0dd9"
+    },
+    "patches/sveltejs-adapter-bun-1.0.0.patch": {
+      "previous": "bbc9bf17ecefa3ecb283907985a5391f3e756c06a3d809661d081a3bf8ba53a0",
+      "current": "626317bbad12f81b9480353c376b7c9b8a6694fe5342de48bc992a6644abe031"
+    },
+    "scripts/check-bun-adapter.ts": {
+      "previous": "50812f06ed2c6717fa0e5648dfdf8e1571cb9eb9114221a5794720ff16d188f2",
+      "current": "3322a385841efa001f19f7d16a6e2312afb747d811adcb010ad29bdeaa507fdf"
+    },
+    "src/lib/media/DetailPanel.svelte": {
+      "previous": "3d59534389169a5f1856a9c4980d44a4e8af7c951d85bed58ede043ae65334cd",
+      "current": "afa6cd901217e5290aaa11931505c28f2cc29506559ccdafb075f86d8cdb4066"
+    },
+    "src/lib/playback/planning.ts": {
+      "previous": "fc0971b3db1dc76e8fe9aefe105febe24f96b2b7c467feec119d8ec59512aa87",
+      "current": "dfab708d4277301d019f4a9df7866118408925b3d7d28e67b3430e73555ce79a"
+    },
+    "src/lib/playback/quality.ts": {
+      "previous": "f581540006f0c60f53f53cfef4549d665c1c42db285338137a08f3ccd6712b62",
+      "current": "499b130e66bebb7d20ee2cdf3690896ac4fc72b694fde8dda42bcb097020203b"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "2e0ff314ee8c192b9ec2ed2b1309e281e90056d5f09e03d1bc80526ec3b3eef3",
+      "current": "f684225b84b08ddcde6528ceda66257b112c50cbf5e8f13ef0cdac34a17bd8d1"
+    },
+    "src/lib/providers/artwork.server.ts": {
+      "previous": "487f5b12102acf6e42f5b8d2ac75c27c5ffa77366eb05887cbe571918b674c8e",
+      "current": "dcbd9a5ed20845843538a10ed80b7c0b33e0057e272d6f0e65e067abec9d4bc1"
+    },
+    "src/lib/providers/contracts.ts": {
+      "previous": "8b5fe2e2d2afc1d51e2e5a329455ee8d7d306b3c910011ac11c6505c1f045bf1",
+      "current": "957a168fa332558e1f5713836ec93f26e47908ac2e560e5629f274924cb81d27"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "27d2924a145f2d5edf8ce3237d6f8658a81b94848ec66bd22934f24f6939a9d4",
+      "current": "2c328793073c08c914da2d1514b8d2e164f9c7ab2aa6a13086385809ec771124"
+    },
+    "src/lib/providers/server-artwork.server.ts": {
+      "previous": "c6d88d7d52035547560a559b330381c8d0b8079945cd5fb50048f4098a35cd12",
+      "current": "4d743c163ad25ee86097887a2397e818ad21fc6bdbf02b2725076d306450208d"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "e9eea59e14eb66d0ccff6addca2cb07e450df76f6bd721476e78cc5ec74a3ee8",
+      "current": "fc29369c110c500dff89282b0b4abefc4f4671961e2ba3c765a3854b1c8a585f"
+    },
+    "src/lib/providers/tmdb/fallback.server.ts": {
+      "previous": "15f9f17b3d01878eb79a3de4475cf69254814b0aa5275a14a0950854d1a0ecee",
+      "current": "375baf78098842155b250fd72d8458e100d70cc0a74cc0d786dedd074ff29640"
+    },
+    "src/lib/reading/sessions.server.ts": {
+      "previous": "b434b2479fa0b59056bc120b5360acc3718798ae801f369ecf07bdcfe7cbadf6",
+      "current": "140d55438379ffd22c1109c5d9488ad4adee219b20994890631382e3ef11d925"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "a04affc1095405a003ac40b1a395853b83c3935da58f986a45aa1903710b9a31",
+      "current": "6dc649f8cbec5da65ccfaa6c070d6fa25f8edc9add905a7e4282e6da74c5dfa2"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "54b46d09f3625f687e6afaf52a39acc457b867eb90e53133b1c8ece09d37603e",
+      "current": "7e5974c13e08361873d5450674bdb1395e364276c6249e37a22c24687b708c59"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "f8bf47713526677134df4a1efab71a27a4c55fd7783ee8581356b081718d1b67",
+      "current": "0cb75ea57dfbad2360cc02d41f159384b7cf1ad32099de1293801cfbd72bbe99"
+    },
+    "src/lib/settings/ClassicSettings.svelte": {
+      "previous": "a1198b7f2b2ac12f05a133388a885fd863db652320196845a93df2a2bb5141b2",
+      "current": "eb09920ad7b3164f04211da0ecb5adf8839fd80acade241d43983748c37dea8d"
+    },
+    "src/lib/settings/data.server.ts": {
+      "previous": "a1fc22af300864c07ea3539a7ef79f0b7f1370cf56afc255fb27f32eaf446c2d",
+      "current": "4f757d9093c68034eb3d530b3a6c95c3f26a626168e02df6fa677c75647c9af1"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "96cf117a8d76252634c94e130139751fb99ab807809d48ac480bce4e4c469fa3",
+      "current": "1d566562771fe6abe8a20ded4570a64625aa6f9bf198cdc94b741a7136b4afb3"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "39443588a278268d14432fbb59114dd90b8e6d1cd33caa1369229f79621c2b68",
+      "current": "13310defb29681ebf2a888a18fd869fd914e668543687e264147ffdfcc877432"
+    },
+    "src/lib/ui/components/Dialog.svelte": {
+      "previous": "cba7eb0f360e50d06f0aa78119a57db85dbdb3c1b568d0244f7096c94d54f5d3",
+      "current": "cc7fcd6e22bb82fbb615ec19082f8b52e2e6eb51f352d486187f5f935ae0e983"
+    },
+    "src/lib/ui/components/PlaybackQualityMenu.svelte": {
+      "previous": "bae49d82a5922e73790f379af50ea0cb7168e09b1ad67d787a1075cc0fe6d7bb",
+      "current": "6d973e808f6d0eb18b6ca739ab5ab1cac407a24be536383a8601089699a5d644"
+    },
+    "src/lib/ui/heroes/presentation.svelte.ts": {
+      "previous": "284bcbe252231ee35d04d8ee297166536ad37a23fa4fafdf6482759b3875c53b",
+      "current": "e9ec6414a58cebc8196cb88a5da3796800b0c5abb463341e082285deb2a98b73"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "54571ed4bf1d90a3956c62ce3b599d83d2ebc620e9f462003e74c6972f882b72",
+      "current": "423b38719f2e6f274fcda96e869b88f612f5d2fce69276650a82850d52ebfcb6"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "62262e202779087985a8e55e4133852a4ebe82d9bfef4ba02fd2da48f879b029",
+      "current": "17efb566a0905893b9fe812b9df30378053b6425cf57af14de235c8009ada307"
+    },
+    "tests/bun-adapter-origin.test.ts": {
+      "previous": "b0eaa9ebe8c07a7aa45d843add52153c44bc3829bf6754ec79bd927d100991e3",
+      "current": "d3dff7a7005701e961900960f167509662026b1bd9b8c07b1d91bcc16a98322d"
+    },
+    "tests/detail-panel-close-owner.test.ts": {
+      "previous": "ec2f2d40b0e4499e03e84c2bae373350b98bfaa375fd1f531a2c182dd9f67041",
+      "current": "f0993626a9e0b3e200ef680018c9d4b72fd4fe7487c7ec9b7983138c7234074f"
+    },
+    "tests/fixtures/reading-request-context.ts": {
+      "previous": "6d5e8396675a209d12ce9c368e05f9dd12e9fa292451b8770eec74fc28697f34",
+      "current": "c7c8bd75d47e1c04404c55b6ce00c6f77ca5457449e18e01754a1e42503fe1db"
+    },
+    "tests/hero-lifecycle.test.ts": {
+      "previous": "16055f296c67b80a9ef9e6ea08dccb84177a0b1a3a02cc5638e5c412c06aece8",
+      "current": "b24be916b8f9b7fad65784a9fea3d06c7784fecbdecd7dcd170fdc360223ab68"
+    },
+    "tests/lazy-import-lifetimes.test.ts": {
+      "previous": "3eb2d4a01e11970b4f60ac783c23cba60f28cb537e54944904f8d4c6b239ef05",
+      "current": "60486015911002067a2bc59d56fba601d8ba9e3f5f70b9b6201be0b039197c5c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "125dbe49c2681bade08d29ca50e45714a2b3c38cafb16288ceebd5d3493b6e9e",
+      "current": "0452b1fde4fdec814dbef468bad30673393c45da484604a5d5af795aaddb8096"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "e9c7aab53bc997cba24bb57afc9f7010f8ce40602a4d1644076e902a4557084d",
+      "current": "8e68fcb574e1ab3f2f63ceea3b1a4f80c536f6f6ce08af1b610d3e55b3bd1143"
+    },
+    "tests/reading-request-context.test.ts": {
+      "previous": "9e850e6139b82f712234be134a44ac2ef43e1aa4ec59359562113525217d0aca",
+      "current": "95a7aeb11d88f89534aca4672808c5f5eb7109ff6a4d7870eca32d7e05d74144"
+    },
+    "tests/reading-sharing-db.test.ts": {
+      "previous": "b9ba9ba13ae32d2b3ef6ff1970bf5b1a8b0c6126d33cb2cb485c05f9d43a763c",
+      "current": "e56088af379dce15570b392b8a11b1bbb45beb777c96ee9f5b48bc77e696dc7e"
+    },
+    "vite.config.ts": {
+      "previous": "377bfe540ebdecd3114f913e781c9f7e36e3ef39a3627b8960a5455a03b54f41",
+      "current": "bf95e6d3e178477750cb752d346449367814d4e72f24dd092f15d4ea1ba8b2db"
+    }
+  }
+}

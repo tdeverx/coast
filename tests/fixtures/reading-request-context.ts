@@ -12,11 +12,12 @@ const expectedContexts=Number(process.env.COAST_EXPECT_READING_CONTEXTS??1);
 const userId=crypto.randomUUID(),workId=crypto.randomUUID(),sessionId=crypto.randomUUID(),connectionId=crypto.randomUUID(),instanceId=crypto.randomUUID();
 const generation=crypto.randomUUID(),externalId='123456781234123412341234567890ab';
 const source={id:connectionId,userId,instanceId,status:'connected',externalUserId:'controlled-user',accountGeneration:generation,credentials:'controlled-encrypted'};
-const instance={id:instanceId,provider:'jellyfin',enabled:true,baseUrl:'https://reading-context.invalid',serverIdentity:'controlled-server',settings:{approved:true}};
+const instance={id:instanceId,provider:'jellyfin',enabled:true,baseUrl:'https://reading-context.invalid',serverIdentity:'controlled-server',credentials:null as string|null,settings:{approved:true,managementKeyGeneration:undefined as string|undefined}};
 const book={Id:externalId,Type:'Book' as const,Name:'Controlled file',Path:'/controlled/file.cbr',Etag:'v1',DateModified:'2026-01-01',Size:4,ProviderIds:{}};
 const session:{id:string;userId:string;workId:string;connectionId:string|null;externalId:string|null;accountGeneration:string;format:'cbr';edition:string}={id:sessionId,userId,workId,connectionId,externalId,accountGeneration:generation,format:'cbr',edition:''};
-const state={hasSession:true,enabledUser:true,hasWork:true,connected:true,enabledInstance:true,featureEnabled:true,metadataAllowed:true,wrongItem:false,version:'v1',downloadStatus:206,headStatus:0,probe:false,malformedSize:false,downloadAllowed:true,wrongPolicyUser:false,wrongPolicyServer:false};
+const state={hasSession:true,enabledUser:true,hasWork:true,connected:true,enabledInstance:true,featureEnabled:true,metadataAllowed:true,wrongItem:false,version:'v1',downloadStatus:206,headStatus:0,probe:false,malformedSize:false,downloadAllowed:true,playbackAllowed:true,disabledReader:false,wrongPolicyUser:false,wrongPolicyServer:false};
 let policies=0,releasedLeases=0;
+let downloadToken='controlled-token';
 let selects:Record<string,number>={},decryptions=0,metadata=0,downloads=0,cancelledBodies=0,featureChecks=0;
 const tables=new Map<unknown,string>([[users,'users'],[readingWorks,'reading_works'],[readingSessions,'reading_sessions'],[providerConnections,'provider_connections'],[providerInstances,'provider_instances']]);
 const db={select(){return {from(table:unknown){return {async where(){
@@ -33,12 +34,16 @@ mock.module('../../src/lib/server/db',()=>({getDb:()=>db,getSql:()=>{throw Error
 mock.module('../../src/lib/server/config',()=>({...configModule,getConfig:async()=>({serverAllowlist:[],allowedProviderPorts:[443]})}));
 mock.module('../../src/lib/server/features',()=>({...featuresModule,lockFeaturePolicyInTransaction:async()=>{},requireFeature:async()=>{featureChecks++;if(!state.featureEnabled)throw new AppError(403,'This feature is disabled.');return {};},requireFeatureInTransaction:async()=>{throw Error('File read attempted a transaction feature check');}}));
 mock.module('../../src/lib/server/experimental',()=>({...experimentalModule,requireEnabledCategory(){}}));
-mock.module('../../src/lib/server/security/credentials',()=>({decryptCredential:async(value:string)=>{expect(value).toBe(source.credentials);decryptions++;return JSON.stringify({accessToken:'controlled-token'});},encryptCredential:async()=>{throw Error('Unexpected credential write');}}));
+mock.module('../../src/lib/server/security/credentials',()=>({decryptCredential:async(value:string)=>{
+ decryptions++;
+ if(value==='encrypted-fixture-server-key')return JSON.stringify({apiKey:'fixture-server-key'});
+ expect(value).toBe(source.credentials);return JSON.stringify({accessToken:'controlled-token'});
+},encryptCredential:async()=>{throw Error('Unexpected credential write');}}));
 mock.module('../../src/lib/catalogue/reading-files.server',()=>({observeReadingFile:async()=>{throw Error('File read attempted file observation');}}));
 mock.module('../../src/lib/core/reading/service.server',()=>({updateReading:async()=>{throw Error('File read attempted progress mutation');}}));
 mock.module('../../src/lib/server/security/provider-fetch',()=>({...providerFetch,
  createProviderTransport:()=>async(path:string,init?:RequestInit)=>{
-  if(path==='/Users/Me'){policies++;return {Id:state.wrongPolicyUser?'different-user':source.externalUserId,ServerId:state.wrongPolicyServer?'different-server':instance.serverIdentity,Policy:{IsDisabled:false,EnableContentDownloading:state.downloadAllowed}};}
+  if(path==='/Users/Me'){policies++;expect(new Headers(init?.headers).get('authorization')).toContain('controlled-token');return {Id:state.wrongPolicyUser?'different-user':source.externalUserId,ServerId:state.wrongPolicyServer?'different-server':instance.serverIdentity,Policy:{IsDisabled:state.disabledReader,EnableContentDownloading:state.downloadAllowed,EnableMediaPlayback:state.playbackAllowed}};}
   metadata++;expect(path).toContain(`/Users/${source.externalUserId}/Items/${externalId}?`);
   expect(new Headers(init?.headers).get('authorization')).toContain('controlled-token');
   if(!state.metadataAllowed)throw new AppError(403,'File access denied.');
@@ -46,10 +51,10 @@ mock.module('../../src/lib/server/security/provider-fetch',()=>({...providerFetc
  },
  secureProviderFetch:async(_config:unknown,path:string,init?:RequestInit)=>{
   downloads++;expect(path).toBe(`/Items/${externalId}/Download`);
-  expect(new Headers(init?.headers).get('authorization')).toContain('controlled-token');
+  expect(new Headers(init?.headers).get('authorization')).toContain(downloadToken);
   const range=new Headers(init?.headers).get('range');
   if(state.headStatus&&init?.method==='HEAD')return new Response(null,{status:state.headStatus});
-  expect(range).toBe(state.probe?'bytes=0-0':'bytes=0-3');
+  expect(range).toBe(downloadToken==='fixture-server-key'?null:state.probe?'bytes=0-0':'bytes=0-3');
   init?.signal?.throwIfAborted();
   return new Response(new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('DATA'));},cancel(){cancelledBodies++;}}),{status:state.downloadStatus,headers:{'content-range':state.malformedSize?'bytes 0-0/*':state.probe?'bytes 0-0/10':'bytes 0-3/10','content-length':state.downloadStatus===200?'10':state.probe?'1':'4','accept-ranges':'bytes',etag:'controlled-etag','last-modified':'controlled-date'}});
  }
@@ -116,4 +121,25 @@ for(const flag of ['wrongPolicyUser','wrongPolicyServer'] as const){
  reset();policies=releasedLeases=0;state[flag]=true;
  try{await expect(readingDeliverySource(userId,sessionId,new AbortController().signal)).rejects.toMatchObject({code:'identity'});expect(policies).toBe(1);expect(releasedLeases).toBe(1);expect(downloads).toBe(0);cases.push({name:flag,...metrics(),policies,releasedLeases});}finally{state[flag]=false;}
 }
+instance.credentials='encrypted-fixture-server-key';instance.settings.managementKeyGeneration=generation;
+state.downloadAllowed=false;
+reset();downloadToken='fixture-server-key';
+try{
+ const source=await readingDeliverySource(userId,sessionId,new AbortController().signal);
+ expect(decryptions).toBe(1);expect(downloads).toBe(0);
+ expect(JSON.stringify(source)).not.toContain(downloadToken);
+ const response=await source.open(new AbortController().signal);
+ await response.body?.cancel();expect(downloads).toBe(1);expect(decryptions).toBe(2);
+ cases.push({name:'authorized_server_key_archive_fetch',...metrics()});
+}finally{downloadToken='controlled-token';}
+for(const flag of ['playbackAllowed','metadataAllowed','disabledReader'] as const){
+ reset();state[flag]=!state[flag];
+ try{
+  await expect(readingDeliverySource(userId,sessionId,new AbortController().signal)).rejects.toMatchObject({status:403});
+  expect(downloads).toBe(0);expect(decryptions).toBe(1);
+  cases.push({name:`server_key_still_checks_${flag}`,...metrics()});
+ }finally{state[flag]=!state[flag];}
+}
+reset();const raw=await streamReading(userId,sessionId,request());await raw.body?.cancel();
+expect(downloads).toBe(1);cases.push({name:'raw_file_keeps_reader_token',...metrics()});
 console.log(JSON.stringify({boundary:'Controlled supplementary correctness and local owner call-count probe; no actual database, credential, file or provider was used.',expectedContexts,cases}));
