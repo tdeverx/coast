@@ -40,6 +40,7 @@ import { importTraktFromAdapter } from '../src/lib/sync/trakt-import.server';
 import { exportTraktToAdapter } from '../src/lib/sync/trakt-export.server';
 import { startPlayback, streamPlayback, progressPlayback } from '../src/lib/playback/service.server';
 import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { runQueueOnce, registerActionHandler, enqueueAction } from '../src/lib/server/queue';
 import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
 import { defaultSyncPreferences } from '../src/lib/providers/contracts';
@@ -168,7 +169,8 @@ beforeAll(async () => {
       }
       if (path === `/search/trakt/${traktId}`) return json([{ movie: historyRecords[0].movie }]);
       if (path.startsWith('/sync/history/movies/')) return json(exportedHistory);
-      if (path === '/sync/history' && request.method === 'GET') return json(historyRecords);
+      if (path === '/sync/history' && request.method === 'GET')
+        return json(url.searchParams.get('page') === '1' ? historyRecords : []);
       if (path === '/sync/history' && request.method === 'POST') {
         traktWrites++;
         const body = await request.json();
@@ -313,6 +315,7 @@ beforeAll(async () => {
   connectionId = (
     await connectJellyfin(actorId, { instanceId, username: 'fixture', password: 'synthetic' })
   ).id;
+  await ingestMetadata({ provider: 'tmdb', externalId: movie.ProviderIds.Tmdb, kind: 'movie', title: movie.Name });
   await syncLibraryAndUser(actorId, connectionId, true);
   const [identity] = await getDb()
     .select()
@@ -1122,7 +1125,7 @@ run(
       .select()
       .from(trackingState)
       .where(and(eq(trackingState.userId, actorId), eq(trackingState.mediaId, mediaId)));
-    expect(state.playCount).toBe(beforeImport.playCount + 2);
+    expect(state.playCount).toBe((beforeImport?.playCount ?? 0) + 2);
   }
 );
 run('Trakt durable export reconciles a lost response before retrying history', async () => {

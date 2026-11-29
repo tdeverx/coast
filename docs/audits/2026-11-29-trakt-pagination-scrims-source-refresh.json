@@ -94,6 +94,10 @@
       "previous": "29329a277ce3e972c691cdfc5bfd3fae7c68fcdde3936e01cd3981560608cc7d",
       "current": "dcf2338a25981fd3542e5e340208e8b05f43b34e9d51790c1379e764c81ad0d9"
     },
+    "tests/linked-watch-history-db.test.ts": {
+      "previous": "97fa2dd827c18da543886a8b95d12149a547c0de6d1464a78c81d4c8e2f38109",
+      "current": "50d1385eccb960e220e0158f04827dbfb98b48c21411056c78d5a5b3e623e4ba"
+    },
     "tests/performance-audit-register.test.ts": {
       "previous": "bad97f38a1d347f862814c0add5fb63576479d99d2a25e00431907da931fa5b8",
       "current": "e3c51e3fcbe6a7e8c39fa53753c36853aa59d9559079d192350f4ab28e3b09e9"
@@ -101,6 +105,10 @@
     "tests/progressive-blur.test.ts": {
       "previous": "f05f2592e697140edf31dbc672bbcad2adc78e22f27c8986efbb0780eb2fb72f",
       "current": "e9ad7af710bb0868e9ca8cc951350d9268724c04b3636924af1cd8c6729a42d4"
+    },
+    "tests/provider-http.test.ts": {
+      "previous": "a1c9ca10f0f2bb66bdbe49a41bea78616b306eeb2a77c85380b177c05ddf153c",
+      "current": "ab3f1e6f4d9b00fd34471d057d1b4bc87889fbc0865b57254018c08ec0ced72c"
     },
     "tests/trakt-staging-db.test.ts": {
       "previous": "7e96b8701b8963e57b631e985cb3850ac35c8df91f818d0a8bbdec2c16b7ea05",
