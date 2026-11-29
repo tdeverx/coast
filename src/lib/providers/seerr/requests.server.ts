@@ -42,6 +42,7 @@ import { jobExecution, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } fro
 import { createRequestPlaybackCheck, requestPlaybackCandidates } from './playback-readiness.server';
 
 const uuid = v.pipe(v.string(), v.uuid());
+const requestTimestamp = v.pipe(v.string(), v.isoTimestamp(), v.check(value => Number.isFinite(Date.parse(value))));
 type RequestState = typeof mediaRequests.$inferSelect.state;
 
 function seerrRequestState(remote: SeerrRequest): RequestState {
@@ -522,13 +523,18 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
             for (const id of entry.probedIds) if (present.has(id)) probedSourceIds.add(id);
           }
           const state=entry.state==='available' && !sourceId ? 'processing' : entry.state;
+          const remoteCreatedAt = v.is(requestTimestamp, remote.createdAt) ? new Date(remote.createdAt) : undefined;
           if(local){
-            if(local.state===state && local.playbackVerifiedSourceId===sourceId)unchanged.push(local.id);
+            // Repair old import timestamps while retaining an earlier Coast submission time.
+            const createdAt = remoteCreatedAt && remoteCreatedAt < local.createdAt ? remoteCreatedAt : undefined;
+            const statusChanged = local.state !== state || local.playbackVerifiedSourceId !== sourceId;
+            if (!statusChanged && !createdAt) unchanged.push(local.id);
             else{
-              await tx.update(mediaRequests).set({state,playbackVerifiedSourceId:sourceId,observedScanId:point.scanId,updatedAt:new Date()}).where(eq(mediaRequests.id,local.id));
+              await tx.update(mediaRequests).set({state,playbackVerifiedSourceId:sourceId,observedScanId:point.scanId,
+                createdAt,updatedAt:statusChanged ? new Date() : undefined}).where(eq(mediaRequests.id,local.id));
               if (local.state!==state) notices.push({id:local.id,mediaId:local.mediaId,remoteId:remote.id,state});
             }
-          }else if(workId)insertions.push({userId,instanceId,mediaId:workId,externalId:String(remote.id),serverId:remote.serverId,is4k:remote.is4k,seasons:entry.seasonNumbers,state,observedScanId:point.scanId});
+          }else if(workId)insertions.push({userId,instanceId,mediaId:workId,externalId:String(remote.id),serverId:remote.serverId,is4k:remote.is4k,seasons:entry.seasonNumbers,state,createdAt:remoteCreatedAt,observedScanId:point.scanId});
         }
         for (const [state, ids] of [['pending',[...pendingSourceIds].filter(id=>!readyIds.has(id))],['ready',[...readyIds]]] as const) {
           if (ids.length) await tx.update(availability).set({source:sql`${availability.source} || jsonb_build_object('coastPlaybackState', ${state}::text)`})

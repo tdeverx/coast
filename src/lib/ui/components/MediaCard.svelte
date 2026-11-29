@@ -684,16 +684,6 @@
     inherits: true;
     initial-value: 1;
   }
-  @property --card-edge-width {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 1.5px;
-  }
-  @property --card-edge-opacity {
-    syntax: '<number>';
-    inherits: true;
-    initial-value: 0.5;
-  }
   .caption-status[data-tone='positive'] {color:var(--success);}
   .caption-status[data-tone='pending'] {color:var(--rating);}
   .caption-status[data-tone='negative'] {color:var(--danger);}
@@ -809,8 +799,6 @@
   }
   .art {
     --card-primary-size: 58px;
-    --card-edge-width:var(--media-surface-edge-width);
-    --card-edge-opacity:var(--media-surface-edge-opacity);
     position: relative;
     flex:none;
     min-height:0;
@@ -818,7 +806,7 @@
     border-radius: var(--media-card-corner-radius);
     isolation: isolate;
     background: var(--surface);
-    transition: transform var(--fast) var(--ease), --card-edge-width var(--fast), --card-edge-opacity var(--fast);
+    transition: transform var(--fast) var(--ease);
   }
   .art.circle{aspect-ratio:1;border-radius:50%;}
   .loading .fallback,.loading .play,.loading .card-menu{visibility:hidden;}
@@ -905,14 +893,17 @@
   .selection-edge {
     z-index:2;
     border:0;
-    box-shadow:inset 0 0 0 var(--card-edge-width) var(--white);
-    opacity:var(--card-edge-opacity);
+    box-shadow:inset 0 0 0 var(--card-edge-width, var(--media-surface-edge-width)) var(--white);
   }
-  .media-card:not(.loading) .art:is(:hover, :has(:focus-visible)) {
+  .art::after {
+    transition:box-shadow var(--fast), opacity var(--fast);
+  }
+  .media-card:not(.loading) .art:is(:hover, :has(:focus-visible))::after {
     --card-edge-width:var(--media-card-hover-edge-width);
-    --card-edge-opacity:1;
+    opacity:1;
   }
   .selection-edge {
+    --card-edge-width:var(--media-card-hover-edge-width);
     position:absolute;
     inset:0;
     border-radius:inherit;

@@ -2,7 +2,7 @@ import {afterAll,afterEach,beforeAll,expect,spyOn,test} from 'bun:test';
 import {and,eq,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
-import {ingestMetadata} from '../src/lib/catalogue/service.server';
+import * as catalogue from '../src/lib/catalogue/service.server';
 import {SeerrAdapter,SeerrPermission} from '../src/lib/providers/seerr/adapter.server';
 import * as accountModule from '../src/lib/providers/seerr/connection.server';
 import {type getSeerr,type SeerrAccountScope} from '../src/lib/providers/seerr/connection.server';
@@ -15,6 +15,7 @@ import * as jellyfinAccount from '../src/lib/providers/jellyfin/connection.serve
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import {encryptCredential} from '../src/lib/server/security/credentials';
 import {mediaViewsForIds,nextPlayable} from '../src/lib/server/queries/media';
+import {requestList} from '../src/lib/server/queries/requests';
 
 const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip;
 let scope:SeerrAccountScope,instance:typeof s.providerInstances.$inferSelect,connection:typeof s.providerConnections.$inferSelect,mediaId:string;
@@ -29,12 +30,12 @@ beforeAll(async()=>{
  const [linked]=await db.insert(s.providerConnections).values({userId:user.id,instanceId:linkedInstance.id,externalUserId:tag}).returning();
  [connection]=await db.insert(s.providerConnections).values({userId:user.id,instanceId:instance.id,externalUserId:'42'}).returning();
  scope={userId:user.id,instanceId:instance.id,connectionId:connection.id,accountGeneration:connection.accountGeneration,externalUserId:'42',linkedInstanceId:linkedInstance.id,linkedConnectionId:linked.id,linkedGeneration:linked.accountGeneration,linkedExternalUserId:tag};
- mediaId=(await ingestMetadata({provider:'tmdb',externalId:'1992000002',kind:'movie',title:'Seerr refresh fixture'})).id;
+ mediaId=(await catalogue.ingestMetadata({provider:'tmdb',externalId:'1992000002',kind:'movie',title:'Seerr refresh fixture'})).id;
 });
 afterAll(async()=>{
  if(!enabled||!scope)return;const db=getDb();await db.delete(s.users).where(eq(s.users.id,scope.userId));await db.delete(s.providerInstances).where(eq(s.providerInstances.id,scope.instanceId));await db.delete(s.providerInstances).where(eq(s.providerInstances.id,scope.linkedInstanceId));await db.delete(s.works).where(eq(s.works.id,mediaId));
 });
-async function fixture(total:number,listed=total,options:{partial?:boolean;status?:number;mediaStatus?:number;details?:(id:number)=>Promise<void>}={}){
+async function fixture(total:number,listed=total,options:{partial?:boolean;status?:number;mediaStatus?:number;createdAt?:Record<number,string>;details?:(id:number)=>Promise<void>}={}){
  const db=getDb();
  await db.delete(s.outboxActions).where(eq(s.outboxActions.userId,scope.userId));await db.delete(s.mediaRequests).where(eq(s.mediaRequests.userId,scope.userId));
  await db.update(s.providerConnections).set({settings:{}}).where(eq(s.providerConnections.id,connection.id));
@@ -48,6 +49,7 @@ async function fixture(total:number,listed=total,options:{partial?:boolean;statu
    const offset=Number(url.searchParams.get('skip'));pages.push(offset);
    if(injectPartial){injectPartial=false;jobExecution.getStore()!.started=performance.now()-10001;}
    return {results:Array.from({length:Math.max(0,Math.min(100,listed-offset))},(_,index)=>({id:offset+index+1,status:options.status??1,requestedBy:{id:42},
+    createdAt:options.createdAt?.[offset+index+1],
     ...(options.mediaStatus?{media:{id:1,tmdbId:1992000002,status:options.mediaStatus}}:{})}))};
   }
   const id=Number(url.pathname.split('/').at(-1));details.push(id);await options.details?.(id);return{id,status:1,requestedBy:{id:42}};
@@ -68,6 +70,27 @@ run('Seerr scan yields after five pages and resumes with constant-size cursor an
  const requests=await db.select().from(s.mediaRequests).where(eq(s.mediaRequests.userId,scope.userId));expect(requests).toHaveLength(600);expect(requests.every(request=>request.updatedAt.getTime()===old.getTime())).toBe(true);
  expect(new Set(requests.map(request=>request.observedScanId))).toEqual(new Set([String(point.scanId)]));expect((await f.checkpoint()).phase).toBe('complete');
  const [after]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,connection.id));expect(typeof after.settings.requestsVerifiedAt).toBe('string');
+});
+
+run('Seerr creation dates repair imported requests and order the pending segment without changing status timestamps',async()=>{
+ const db=getDb();
+ const imported=new Date('2026-01-06T12:00:00Z'), submitted=new Date('2023-01-06T12:00:00Z');
+ const dates={1:'2020-01-06T12:00:00.000Z',2:'2023-01-07T12:00:00.000Z',3:'unknown',4:'2019-01-06T12:00:00.000Z'};
+ const f=await fixture(3,4,{mediaStatus:1,createdAt:dates});
+ const owner=eq(s.mediaRequests.userId,scope.userId);
+ await db.update(s.mediaRequests).set({createdAt:imported}).where(owner);
+ await db.update(s.mediaRequests).set({createdAt:submitted}).where(and(owner,eq(s.mediaRequests.externalId,'2')));
+ const before=await db.select({id:s.notifications.id}).from(s.notifications).where(eq(s.notifications.userId,scope.userId));
+ const [work]=await db.select().from(s.media).where(eq(s.media.id,mediaId));
+ const resolve=spyOn(catalogue,'importTmdb').mockResolvedValue(work);
+ try { await f.execute(); } finally { resolve.mockRestore(); }
+ const result=await requestList(scope.userId,1,undefined,{state:'pending',summarizeStates:true});
+ expect(result.requests.map(request=>[request.externalId,request.createdAt])).toEqual([
+  ['3',imported],['2',submitted],['1',new Date(dates[1])],['4',new Date(dates[4])],
+ ]);
+ expect(result.requests.slice(0,3).map(request=>request.updatedAt)).toEqual([old,old,old]);
+ expect(result.availableStates).toEqual(['pending']);
+ expect(await db.select({id:s.notifications.id}).from(s.notifications).where(eq(s.notifications.userId,scope.userId))).toEqual(before);
 });
 
 run('a catalogue-only request stays in progress until a mapped Jellyfin stream passes the playback probe',async()=>{

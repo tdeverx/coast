@@ -1,0 +1,38 @@
+{
+  "epoch": "2026-11-29-request-dates-card-edge",
+  "baseline": "4a4980284da2d7dc45b791546082e174233653db",
+  "blanketAcceptance": false,
+  "scope": [
+    "Use a verified Seerr request creation timestamp on import and repair later local timestamps during ordinary refresh.",
+    "Animate the overlay card edge on hover and retain the full-width normal edge while a card is selected."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "Disposable PostgreSQL verified imported and existing request dates, pending segment ordering, and absence of status changes or duplicate notifications during date repair.",
+      "An isolated fixture with compiled MediaCard styles verified hover-in and hover-out interpolation, selection width and reduced motion in Chromium, Firefox and WebKit."
+    ]
+  },
+  "files": {
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "90bcc5ebde5311b7b574b219311d145c5cc575d0a275764a4b37c71fe461b181",
+      "current": "d1eed8415a5f6b90c8086e3f1217509d4b3c5ef9f17d4ee09e32cdb4d198b363"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "3bf3620c8d11bd1be6fe65a8997f54957e32c71ebd5b41d0132712e658ba4f4f",
+      "current": "5131697674b66b3d2f0eb2865cbc582731131d2046755369c97b061734449d66"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "edf6b192cd8270ba70e57b0bc86cbcfc0bdaafd5402ff3bc3e70bfa85e066718",
+      "current": "669c6894beaf0385307134338357beb94f95f8e756d2c09637176130438d7d43"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8918008837b454def41f2c1d3abde4571f5d05458d1e16a40041bf44fc388032",
+      "current": "9e5c753d6affc61720661572e5a0c1de56cbd4c6a240181998d939608b4ab390"
+    },
+    "tests/seerr-refresh-db.test.ts": {
+      "previous": "259e4a792aa27c6c4ea98d525f72913ee2d56c75d0294f32863d95ee270aed1e",
+      "current": "f66e03bc142d52ecfe090fac2e3f38c9392771e2568b9b516efebd12fae798eb"
+    }
+  }
+}
