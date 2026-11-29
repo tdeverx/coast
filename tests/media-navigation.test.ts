@@ -8,6 +8,7 @@ const base=new URL('https://coast.invalid/for-you?friends=true');
 test('shared detail routing covers local media, source previews, reading groups, cast and row-section links',()=>{
  const paths=[`/media/${id}`,`/games/${id}`,`/music/work/${id}`,`/media/reading-collection/${id}`,'/media/openlibrary/OL123W','/media/comic-vine/4000-123',`/games/igdb/${id}/123`,`/music/${id}/${'a'.repeat(32)}`,'/people/123'];
  for(const href of paths){const target=mediaDetailTarget(href,base);expect(target?.href).toBe(href);}
+ expect(mediaDetailTarget(`/media/${id}/history`,base)).toMatchObject({kind:'history',id});
  expect(mediaDetailTarget(`/media/${id}?section=insights&insight=community&source=trakt&period=month`,base)).toMatchObject({kind:'work',id,section:'insights'});
  expect(mediaDetailTarget(`/games/${id}?playthrough=${other}&page=2&section=activity`,base)).toMatchObject({playthrough:other,page:2});
  for(const query of ['section=progress&view=episodes&available=true&specials=true','section=progress&view=seasons&available=false','section=seasons&rowKind=all&rowProgress=unwatched&rowAvailable=true','section=credits&credits=crew','section=activity&relationship=lists','section=all&type=show&department=Acting&available=true'])expect(mediaDetailTarget(`/media/${id}?${query}`,base)).not.toBeNull();
@@ -26,8 +27,8 @@ test('reading section links retain provider identity until a canonical work exis
   }
  }
 });
-test('detail routing leaves commands, history, core pages, fragments and external addresses alone',()=>{
- const invalid=['/for-you','/progress?view=watching','/search?q=movie',`/media/${id}/history`,`/media/${id}?action=progress`,`/media/${id}?section=credits&section=reviews`,`/media/${id}?page=0`,`/media/${id}?playthrough=bad`,`/media/${id}#credits`,`/media/${id}#`,`https://elsewhere.invalid/media/${id}`,'javascript:alert(1)','/media/comic-vine/OL123W','/media/openlibrary/4000-123','/people/nope'];
+test('detail routing leaves commands, core pages, fragments and external addresses alone',()=>{
+ const invalid=['/for-you','/progress?view=watching','/search?q=movie',`/media/${id}?action=progress`,`/media/${id}?section=credits&section=reviews`,`/media/${id}?page=0`,`/media/${id}?playthrough=bad`,`/media/${id}#credits`,`/media/${id}#`,`https://elsewhere.invalid/media/${id}`,'javascript:alert(1)','/media/comic-vine/OL123W','/media/openlibrary/4000-123','/people/nope'];
  for(const href of invalid)expect(mediaDetailTarget(href,base)).toBeNull();
 });
 const boundaryUrl=moduleUrl(`
@@ -66,20 +67,17 @@ test('nested detail links keep underlying route and filter values in their URL, 
 });
 test('settings deep links honor permissions and close back to the original detail', async () => {
  boundary.reset();
- expect(navigation.openMediaDetails('/settings?panel=sidebar')).toBe(false);
- boundary.page.data.capabilities={settingsSidebar:true};
- expect(navigation.openMediaDetails('/settings')).toBe(false);
- expect(navigation.openMediaDetails('/settings/users?panel=sidebar')).toBe(false);
- expect(navigation.openMediaDetails('https://outside.invalid/settings?panel=sidebar')).toBe(false);
+ expect(navigation.openMediaDetails('/settings/users')).toBe(false);
+ expect(navigation.openMediaDetails('https://outside.invalid/settings')).toBe(false);
  boundary.page.data.user={id:'viewer',access:{libraryOnly:true}};
- expect(navigation.openMediaDetails('/settings/connections?panel=sidebar')).toBe(false);
- await navigation.navigateMedia('/settings/appearance?panel=sidebar');
- expect(boundary.page.state.mediaDetailHref).toBe('/settings/appearance?panel=sidebar');
+ expect(navigation.openMediaDetails('/settings/connections')).toBe(false);
+ await navigation.navigateMedia('/settings/appearance');
+ expect(boundary.page.state.mediaDetailHref).toBe('/settings/appearance');
  await navigation.closeMediaDetails();
  boundary.page.data.user={id:'viewer',role:'admin'};
  await navigation.navigateMedia('/profile/alice');
- await navigation.navigateMedia('/settings/policies?panel=sidebar#features');
- expect(boundary.page.url.searchParams.get('detail')).toBe('/settings/policies?panel=sidebar#features');
+ await navigation.navigateMedia('/settings/policies#features');
+ expect(boundary.page.url.searchParams.get('detail')).toBe('/settings/policies#features');
  await navigation.navigateMedia('/settings/users?view=invites');
  await navigation.closeMediaDetails();
  expect(boundary.page.url.searchParams.get('detail')).toBe('/profile/alice');

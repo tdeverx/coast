@@ -1,8 +1,8 @@
 <script lang="ts">
   import Button from '#lib/ui/components/Button.svelte';
-  import type { PageData } from '../../routes/settings/[[section]]/$types';
+  import type { loadSettingsData } from './data.server.js';
 
-  let { data }: { data: NonNullable<PageData['unmatchedCatalogue']> } = $props();
+  let { data }: { data: NonNullable<Awaited<ReturnType<typeof loadSettingsData>>['unmatchedCatalogue']> } = $props();
   const provider = $derived(data.provider === 'trakt' ? 'Trakt' : 'Jellyfin');
   const labels: Record<string, string> = {
     'missing-id': 'Jellyfin has no TMDB, IMDb or TVDB ID',

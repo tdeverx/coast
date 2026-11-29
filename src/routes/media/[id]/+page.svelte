@@ -1,4 +1,5 @@
 <script lang="ts">
+ import RequestDialog from '#lib/ui/components/RequestDialog.svelte';
  import Button from '#lib/ui/components/Button.svelte';
  import TextLink from '#lib/ui/components/TextLink.svelte';
  import { openReading } from '#lib/reading/client.svelte.js';
@@ -6,9 +7,9 @@
  import { reportFailure } from '#lib/ui/client-context.js';
  import { message } from '#lib/ui/client.js';
  let failure=$state('');
+ let requesting=$state(false);
  reportFailure(()=>failure);
  import Details from '#lib/media/Details.svelte';
- import ReadingDetails from '#lib/reading/Details.svelte';
  let {data}=$props();
 </script>
 <svelte:head>{#if 'scoped' in data && data.scoped}<title>{data.scoped.work.title} · Coast</title>{/if}</svelte:head>
@@ -24,6 +25,13 @@
       </p>
     {/if}
     {#if model.work.overview}<p>{model.work.overview}</p>{/if}
+    {#if data.requests && (model.work.kind==='movie' || model.work.kind==='show' || model.work.kind==='season')}
+      {@const item={id:model.work.id,title:model.work.title,kind:model.work.kind==='movie'?'movie' as const:'show' as const,
+        available:true,watched:false,watchlist:false,favourite:false,collected:false,dropped:false,rating:null,
+        progress:0,duration:0,playCount:0}}
+      <div class="row"><Button icon="request" onclick={()=>requesting=true}>Request</Button></div>
+      {#if requesting}<RequestDialog {item} bind:open={requesting} allowWatchlist={false} />{/if}
+    {/if}
     {#if model.work.kind==='movie'||model.work.kind==='episode'||model.work.kind==='track'}
       <div class="row"><Button icon="play" onclick={()=>{failure='';void playMedia(model.work.id,{mediaType:model.work.kind==='track'?'audio':'video'}).catch(cause=>failure=message(cause));}}>{model.work.position>0?'Resume':'Play'}</Button></div>
     {:else if model.work.kind==='book'||model.work.kind==='comic'}
@@ -38,7 +46,6 @@
       {#if model.next}<div class="row"><Button href={'/media/'+model.work.id+'?after='+model.next}>Next page</Button></div>{/if}
     {/if}
   </div>
-{:else if 'reading' in data && data.reading}<ReadingDetails data={data.reading}/>
 {:else}<Details {data}/>{/if}
 
 <style>

@@ -1,0 +1,526 @@
+import * as v from 'valibot';
+import { primaryProfile, profileArtwork, type HomeAccessScope, type ManagedProfileAccess, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
+import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
+import { accountSchema, hashToken, newSession, publicUser, randomToken, requireAdmin, requireUser, verifyPassword, type SessionUser } from './index';
+import { getSql } from '../db';
+import { featureChoicesSchema, getFeatureConfig, requireFeature } from '../features';
+import { decryptCredential, encryptCredential } from '../security/credentials';
+import { homeProfileFeatures } from '#lib/features.js';
+import { emptyInviteDefaults, memberPreferencesSchema, memberTimeZoneSchema, type InviteDefaults } from '#lib/auth/invites.js';
+import { homeJellyfinConfigurationSchema, homeJellyfinInheritedFlags, homeJellyfinOptionalFlags, homeJellyfinPolicySchema, jellyfinSettingsSchema, syncPlayOptions, provisioningAccessWindows } from '#lib/auth/jellyfin-preset.js';
+import { provisionHouseholdJellyfin } from '#lib/providers/jellyfin/provisioning.server.js';
+import { queueHouseholdLifecycle, queueHouseholdPolicy, stopHomeMemberSessions } from './account-management.server';
+import { AppError } from '../security/errors';
+
+export type HomeProfile = { id: string; name: string };
+export type HomeSession = { sessionId: string; ownerId: string; profileId: string | null; choosing: boolean; ownerVerified: boolean; name?:string; artwork?:string };
+
+const uuid = v.pipe(v.string(), v.uuid());
+const pinSchema = v.pipe(v.string(), v.regex(/^\d{4}$/));
+const libraryId = v.pipe(v.string(), v.regex(/^[a-f0-9-]{36}:[a-f0-9]{32}$/));
+const homeAccessSchema = v.pipe(v.object({
+  permissions:featureChoicesSchema,preferences:featureChoicesSchema,defaults:memberPreferencesSchema,
+  jellyfin:homeJellyfinPolicySchema,jellyfinConfiguration:v.optional(homeJellyfinConfigurationSchema),jellyfinTimeZone:memberTimeZoneSchema,
+  expiresAt:v.nullable(v.pipe(v.string(),v.isoTimestamp())),suspended:v.boolean(),
+}), v.check(value => !value.jellyfin.AccessSchedules?.length || !!value.jellyfinTimeZone,'Choose a time zone for access hours.'));
+
+const profileSchema = v.object({
+  id: v.optional(v.union([uuid,v.literal(primaryProfile)])),
+  name: v.pipe(v.string(), v.trim(), v.minLength(1, 'Enter a profile name.'), v.maxLength(32, 'Use 32 characters or fewer.')),
+  artwork: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(600)))),
+  locked: v.optional(v.boolean()),
+  pin: v.optional(pinSchema),
+  libraries: v.optional(v.pipe(v.array(libraryId), v.maxLength(100))),
+  maximumRating: v.optional(v.picklist(['none','all','7','13','16'])),
+  hideUnrated: v.optional(v.boolean()),
+  access:v.optional(homeAccessSchema),
+});
+type ProfileRow = {
+  id: string; name: string; artwork: string | null; owner_profile: boolean; locked: boolean;
+  libraries: string[]; maximum_rating: number | null; hide_unrated: boolean;
+  linked_username: string | null; claim_pending: boolean;
+  unavailable: boolean; jellyfin_status: string | null; access: ManagedProfileAccess | null;
+};
+const profileWait = 'Too many PIN attempts. Try again in 15 minutes.';
+const profileMissing = 'Profile not found.';
+const invalidPin = 'Incorrect PIN. Try again.';
+
+async function protectProfilePin(pin: string) {
+  return encryptCredential(await Bun.password.hash(pin));
+}
+
+function checked<T extends v.GenericSchema>(schema: T, input: unknown): v.InferOutput<T> {
+  const result = v.safeParse(schema, input);
+  if (!result.success) throw new AppError(400, result.issues[0].message);
+  return result.output;
+}
+
+export async function listHomeProfiles(actor: SessionUser | null) {
+  const owner = requireUser(actor);
+  await requireFeature(owner.id, 'homeProfiles');
+  return getSql()<HomeProfile[]>`
+    SELECT id, name FROM home_profiles WHERE owner_id=${owner.id} AND NOT owner_profile ORDER BY created_at,id
+  `;
+}
+
+export async function homeProfilePicker(ownerId: string, manage=false): Promise<Profile[]> {
+  await requireFeature(ownerId, 'homeProfiles');
+  const db = getSql();
+  const [owner] = await db<{ name: string }[]>`
+    SELECT coalesce(nullif(settings#>>'{profile,displayName}',''),username) AS name FROM users WHERE id=${ownerId}
+  `;
+  const rows = await db<ProfileRow[]>`
+    SELECT p.id,p.name,p.artwork,p.owner_profile,p.pin_hash IS NOT NULL AS locked,p.libraries,p.maximum_rating,p.hide_unrated,
+      CASE WHEN member.password_hash IS NOT NULL THEN member.username END AS linked_username,
+      p.claim_expires_at > now() AS claim_pending,
+      coalesce(member.disabled,false) OR p.admin_suspended OR NOT coalesce(member.membership_expires_at>now(),true) AS unavailable,
+      CASE WHEN provision.lifecycle='apply-pending' THEN 'applying' ELSE provision.state END AS jellyfin_status,
+      CASE WHEN ${manage} AND member.id IS NOT NULL AND member.password_hash IS NULL THEN jsonb_build_object(
+        'permissions',coalesce(member.settings->'featurePermissions','{}'::jsonb),'preferences',coalesce(member.settings->'features','{}'::jsonb),
+        'defaults',jsonb_strip_nulls(jsonb_build_object('theme',member.settings->'theme','originalTitles',member.settings->'originalTitles',
+          'notificationLevel',member.settings->'notificationLevel','subtitlesAlways',member.settings->'subtitlesAlways',
+          'subtitlePrompt',member.settings->'subtitlePrompt','subtitleLanguages',member.settings->'subtitleLanguages')),
+        'jellyfin',p.policy->'jellyfin','jellyfinConfiguration',coalesce(p.policy->'jellyfinConfiguration','{}'::jsonb),'jellyfinTimeZone',p.policy->'jellyfinTimeZone','expiresAt',member.membership_expires_at,
+        'suspended',member.disabled,'adminSuspended',p.admin_suspended) END AS access
+    FROM home_profiles p LEFT JOIN users member ON member.id=p.member_id
+    LEFT JOIN onboarding_provisioning provision ON provision.user_id=member.id
+    WHERE p.owner_id=${ownerId} AND (${manage} OR NOT coalesce(member.disabled,false)
+      AND coalesce(member.membership_expires_at > now(),true))
+    ORDER BY p.owner_profile DESC,p.created_at,p.id
+  `;
+  const profiles = rows.map((row): Profile => ({
+    id: row.owner_profile ? primaryProfile : row.id, name: row.name, artwork: profileArtwork(row.artwork),
+    locked: row.locked, libraries: row.libraries, maximumRating: row.maximum_rating === null ? 'none'
+      : row.maximum_rating === 0 ? 'all' : String(row.maximum_rating) as Profile['maximumRating'],
+    hideUnrated: row.hide_unrated, unavailable:row.unavailable,
+    jellyfinStatus:manage ? row.jellyfin_status ?? undefined : undefined,
+    access:row.access ? {...row.access,jellyfinTimeZone:row.access.jellyfinTimeZone ?? undefined} : undefined,
+    promotion: row.claim_pending ? 'pending' : undefined,
+    linkedAccount: row.linked_username ? { username: row.linked_username } : undefined,
+  }));
+  if (!profiles.some(profile => profile.id === primaryProfile)) profiles.unshift({
+    id: primaryProfile, name: owner.name, locked: false, libraries: [], maximumRating: 'none', hideUnrated: false,
+  });
+  return profiles;
+}
+
+export async function listHomeLibraries(ownerId: string): Promise<ProfileLibrary[]> {
+  const connections = await getSql()<{id: string; name: string}[]>`
+    SELECT c.id,i.name FROM provider_connections c JOIN provider_instances i ON i.id=c.instance_id
+    WHERE c.user_id=${ownerId} AND c.status='connected' AND c.credentials IS NOT NULL AND i.provider='jellyfin'
+      AND i.enabled AND i.credentials IS NOT NULL AND i.settings ? 'managementKeyGeneration'
+    ORDER BY i.name,c.id
+  `;
+  const results = await Promise.allSettled(connections.map(async connection => {
+    const source = await getJellyfin(ownerId, connection.id);
+    await source.adapter.identity(source.instance.serverIdentity ?? undefined);
+    const folders = await source.adapter.visibleLibraries(source.connection.externalUserId!);
+    const census = source.instance.settings.screenLibraryCensus as Record<string,{serverIdentity?:string;expiresAt?:string;total?:number}> | undefined;
+    return folders.filter(folder => {
+      const proof = census?.[folder.id];
+      return proof?.serverIdentity === source.instance.serverIdentity &&
+        Date.parse(proof?.expiresAt ?? '') > Date.now() && (proof?.total ?? 0) > 0;
+    }).map(folder => ({
+      id: connection.id + ':' + folder.id, name: connections.length > 1 ? `${folder.name} · ${connection.name}` : folder.name,
+      ownerHasAccess: true,
+    }));
+  }));
+  return results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+}
+
+export async function homeAccessScope(ownerId:string, db=getSql()):Promise<HomeAccessScope> {
+  const [owner] = await db<{expiry:Date|null; personal:number|null; shared:number|null}[]>`SELECT membership_expires_at AS expiry,
+    (settings->>'personalBitrateMbps')::numeric AS personal,(settings->>'sharedBitrateMbps')::numeric AS shared FROM users WHERE id=${ownerId}`;
+  const config = await getFeatureConfig(ownerId,db);
+  return {features:config.features,expiresAt:owner?.expiry?.toISOString() ?? null,
+    maxBitrateMbps:Math.min(config.maxBitrateMbps,owner?.personal ?? config.maxBitrateMbps),
+    allowTranscoding:config.allowTranscoding,sharedBitrateMbps:owner?.shared ?? 20};
+}
+
+async function managedOwner(actor:SessionUser,adminOwner?:string) {
+  if (!adminOwner) return actor;
+  requireAdmin(actor);
+  const [owner] = await getSql()`SELECT * FROM users WHERE id=${checked(uuid,adminOwner)} AND NOT disabled`;
+  if (!owner) throw new AppError(404,'Household owner not found.');
+  return publicUser(owner);
+}
+
+async function writeManagedAccess(db:ReturnType<typeof getSql>,memberId:string,profileId:string,ownerId:string,
+  access:v.InferOutput<typeof homeAccessSchema>,asAdmin:boolean) {
+  const scope = await homeAccessScope(ownerId,db);
+  if (access.expiresAt && (Date.parse(access.expiresAt)<=Date.now() ||
+    scope.expiresAt && Date.parse(access.expiresAt)>Date.parse(scope.expiresAt)))
+    throw new AppError(400,'Choose a future expiry within the owner’s membership.');
+  if (access.jellyfin.RemoteClientBitrateLimit && access.jellyfin.RemoteClientBitrateLimit>scope.maxBitrateMbps*1_000_000)
+    throw new AppError(403,'The playback limit cannot exceed the owner’s.');
+  if (access.jellyfin.EnableVideoPlaybackTranscoding && !scope.allowTranscoding)
+    throw new AppError(403,'Transcoding is unavailable to the owner.');
+  const [current] = await db`SELECT u.disabled,u.settings,p.admin_suspended FROM users u JOIN home_profiles p ON p.member_id=u.id
+    WHERE u.id=${memberId} AND p.id=${profileId} AND u.password_hash IS NULL FOR UPDATE OF u,p`;
+  if (!current) throw new AppError(404,profileMissing);
+  const allowed = new Set<string>(homeProfileFeatures.filter(key=>scope.features[key]));
+  for (const [field,patch] of [['featurePermissions',access.permissions],['features',access.preferences]] as const) {
+    for (const [key,value] of Object.entries(patch)) if (value && !allowed.has(key) && current.settings[field]?.[key]!==true)
+      throw new AppError(403,'A selected feature is unavailable to the owner.');
+  }
+  const managedKeys = [...new Set([...Object.keys(access.permissions),...Object.keys(access.preferences)])];
+  const permissions = {...current.settings.featurePermissions,...access.permissions};
+  const preferences = {...current.settings.features,...access.preferences};
+  for (const key of managedKeys as (keyof typeof permissions)[]) if (permissions[key]===false) preferences[key]=false;
+  const suspended = access.suspended || current.admin_suspended && !asAdmin;
+  await db`UPDATE home_profiles SET policy=${{jellyfin:access.jellyfin,jellyfinConfiguration:access.jellyfinConfiguration,jellyfinTimeZone:access.jellyfinTimeZone}}::jsonb,
+    admin_suspended=CASE WHEN ${asAdmin} THEN ${access.suspended} ELSE admin_suspended END WHERE id=${profileId}`;
+  const preferenceKeys=Object.keys(memberPreferencesSchema.entries);
+  await db`UPDATE users SET settings=(settings-${db.array(preferenceKeys,'TEXT')}::text[]) ||
+    ${{...access.defaults,featurePermissions:permissions,features:preferences}}::jsonb,
+    disabled=${suspended},membership_expires_at=${access.expiresAt}::timestamptz,
+    membership_expired_at=CASE WHEN membership_expires_at IS DISTINCT FROM ${access.expiresAt}::timestamptz
+      THEN null ELSE membership_expired_at END WHERE id=${memberId}`;
+  if(suspended) await db`DELETE FROM sessions WHERE home_profile_id=${profileId}`;
+}
+
+export async function saveHomeProfile(actor: SessionUser | null, input: unknown,adminOwner?:string) {
+  const editor = requireUser(actor);
+  const owner = await managedOwner(editor,adminOwner);
+  await requireFeature(owner.id, 'homeProfiles');
+  const data = checked(profileSchema,input);
+  const primary = data.id === primaryProfile;
+  if (adminOwner && (!data.id || primary || data.pin !== undefined)) throw new AppError(403,'Choose a managed profile to edit.');
+  const libraries = data.libraries?.length ? [...new Set(data.libraries)] : [];
+  const [saved] = !primary && data.id && libraries.length ? await getSql()<{libraries:string[]}[]>`
+    SELECT libraries FROM home_profiles WHERE owner_id=${owner.id} AND id=${data.id}` : [];
+  const needsLibraryProof = !primary && libraries.some(id => !saved?.libraries.includes(id));
+  const allowed = new Set(needsLibraryProof ? (await listHomeLibraries(owner.id)).map(library => library.id) : []);
+  const hash = data.pin && data.locked !== false ? await protectProfilePin(data.pin) : null;
+  const rating = data.maximumRating === 'none' || !data.maximumRating ? null : data.maximumRating === 'all' ? 0 : Number(data.maximumRating);
+  if (data.artwork && !profileArtwork(data.artwork)) throw new AppError(400,'Choose an image from an avatar pack.');
+  return getSql().begin(async tx => {
+    await requireFeature(owner.id,'homeProfiles',tx);
+    const [existing] = primary
+      ? await tx`SELECT p.* FROM home_profiles p WHERE owner_id=${owner.id} AND owner_profile FOR UPDATE`
+      : data.id ? await tx`SELECT p.* FROM home_profiles p LEFT JOIN users member ON member.id=p.member_id
+          WHERE p.id=${data.id} AND p.owner_id=${owner.id} AND NOT p.owner_profile AND member.password_hash IS NULL FOR UPDATE OF p` : [];
+    if (data.id && !primary && !existing) throw new AppError(404,profileMissing);
+    if (!primary && libraries.some(id => !existing?.libraries.includes(id) && !allowed.has(id)))
+      throw new AppError(403,'A selected library is no longer available.');
+    if (data.locked && !hash && !existing?.pin_hash) throw new AppError(400,'Set a four-digit PIN.');
+    if (existing?.claim_hash && new Date(existing.claim_expires_at) > new Date())
+      throw new AppError(409,'Finish or cancel promotion before editing this profile.');
+    const pin = !adminOwner && data.locked === false ? null : hash ?? existing?.pin_hash ?? null;
+    const artwork = data.artwork === undefined ? existing?.artwork ?? null : data.artwork;
+    if (existing) {
+      const [updated] = await tx<HomeProfile[]>`
+        UPDATE home_profiles SET name=${data.name},artwork=${artwork},pin_hash=${pin},
+          libraries=coalesce(${{libraries:data.libraries === undefined ? undefined : libraries}}::jsonb->'libraries',libraries),
+          maximum_rating=case when ${data.maximumRating === undefined} then maximum_rating else ${rating} end,
+          hide_unrated=coalesce(${data.hideUnrated ?? null},hide_unrated),
+          pin_failures=case when pin_hash is distinct from ${pin} then 0 else pin_failures end,
+          pin_retry_at=case when pin_hash is distinct from ${pin} then null else pin_retry_at end
+        WHERE id=${existing.id} RETURNING id,name
+      `;
+      if (existing.member_id) await tx`UPDATE users SET settings=settings ||
+        jsonb_build_object('profile',coalesce(settings->'profile','{}'::jsonb)||jsonb_build_object('displayName',${data.name}::text))
+        WHERE id=${existing.member_id} AND password_hash IS NULL`;
+      if (!primary && existing.member_id && data.access) await writeManagedAccess(tx,existing.member_id,existing.id,owner.id,data.access,!!adminOwner);
+      return updated;
+    }
+    const memberId = primary ? null : crypto.randomUUID();
+    if (memberId) {
+      await tx`INSERT INTO users (id,username,settings,access_defaults) VALUES (${memberId},${'home-' + memberId},
+        ${{profile:{displayName:data.name},featurePermissions:{music:false,book:false,comic:false,game:false,social:false}}}::jsonb,
+        '{"libraryOnly":true,"social":false,"sharing":false,"requests":false,"parties":false}'::jsonb)`;
+    }
+    const [created] = await tx<HomeProfile[]>`
+      INSERT INTO home_profiles (owner_id,member_id,owner_profile,name,artwork,pin_hash,libraries,maximum_rating,hide_unrated)
+      VALUES (${owner.id},${memberId},${primary},${data.name},${artwork},${pin},(${{libraries}}::jsonb->'libraries'),${rating},${data.hideUnrated ?? false})
+      ON CONFLICT (owner_id) WHERE owner_profile DO UPDATE SET name=excluded.name,artwork=excluded.artwork,pin_hash=excluded.pin_hash
+      RETURNING id,name
+    `;
+    if (memberId && data.access) await writeManagedAccess(tx,memberId,created.id,owner.id,data.access,false);
+    return created;
+  });
+}
+
+export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,adminOwner?:string) {
+  const owner = await managedOwner(editor,adminOwner);
+  await requireFeature(owner.id,'homeProfiles');
+  const profileId = checked(uuid,id);
+  const db = getSql();
+  const [profile] = await db<{member_id:string;libraries:string[];policy:Pick<ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'jellyfinConfiguration'>;
+    state:string|null;authority_instance_id:string|null;disabled:boolean;hide_unrated:boolean}[]>`
+    SELECT h.member_id,h.libraries,h.policy,p.state,p.authority_instance_id,u.disabled,h.hide_unrated
+    FROM home_profiles h JOIN users u ON u.id=h.member_id AND u.password_hash IS NULL
+    LEFT JOIN onboarding_provisioning p ON p.user_id=u.id
+    WHERE h.id=${profileId} AND h.owner_id=${owner.id}`;
+  if (!profile) throw new AppError(404,profileMissing);
+  if (profile.disabled) throw new AppError(409,'Restore the profile before setting up Jellyfin.');
+  const allowed = new Set((await listHomeLibraries(owner.id)).map(library=>library.id));
+  const grants = profile.libraries.filter(library=>allowed.has(library)).map(library=>library.split(':'));
+  const [connectionId] = grants[0] ?? [];
+  if (!connectionId || grants.some(([id])=>id!==connectionId))
+    throw new AppError(400,'Choose verified libraries from one Jellyfin server.');
+  const source = await getJellyfin(owner.id,connectionId);
+  if (profile.authority_instance_id && profile.authority_instance_id!==source.instance.id)
+    throw new AppError(409,'Choose libraries on the profile’s existing Jellyfin server.');
+  const proof = await source.adapter.accessIdentity(source.connection.externalUserId!);
+  if (proof.ServerId!==source.instance.serverIdentity || proof.Policy.IsDisabled!==false)
+    throw new AppError(403,'The owner’s Jellyfin account is unavailable.');
+  const parent = proof.Policy;
+  const desired = profile.policy.jellyfin;
+  const configuration = profile.policy.jellyfinConfiguration;
+  const folderIds = new Set(grants.map(([,id])=>id));
+  for (const key of ['GroupedFolders','OrderedViews','LatestItemsExcludes','MyMediaExcludes'] as const)
+    if (configuration?.[key]?.some(id=>!folderIds.has(id.replaceAll('-','').toLowerCase())))
+      throw new AppError(403,'Jellyfin display preferences can only reference libraries granted to this profile.');
+  const scopedFlags = {
+    ...Object.fromEntries(Object.keys(homeJellyfinInheritedFlags).map(key=>[
+      key,parent[key]===true && desired[key as keyof typeof homeJellyfinInheritedFlags]!==false,
+    ])),
+    ...Object.fromEntries(Object.keys(homeJellyfinOptionalFlags).map(key=>[
+      key,parent[key]===true && desired[key as keyof typeof homeJellyfinOptionalFlags]===true,
+    ])),
+  };
+  const boundedIds = (all:'EnableAllDevices'|'EnableAllChannels',key:'EnabledDevices'|'EnabledChannels') => {
+    const requested = desired[key] ?? [];
+    const inherited = Array.isArray(parent[key]) ? parent[key].filter((id):id is string=>typeof id==='string') : [];
+    if (desired[all]!==false) return parent[all]===true ? [] : inherited;
+    if (parent[all]!==true) return inherited.filter(id=>requested.includes(id));
+    return requested;
+  };
+  const boundedNumber = (key:'LoginAttemptsBeforeLockout'|'MaxActiveSessions',unlimited:number) => {
+    const owner = typeof parent[key]==='number' && parent[key]>0 ? parent[key] : Infinity;
+    const value = Math.min(owner, (desired[key] ?? 0)>0 ? desired[key]! : Infinity);
+    return Number.isFinite(value) ? value : unlimited;
+  };
+  const scope = await homeAccessScope(owner.id);
+  function parentalLimit(key:'MaxParentalRating'|'MaxParentalSubRating') {
+    const ownerLimit = typeof parent[key]==='number' ? parent[key] : Infinity;
+    const limit = Math.min(ownerLimit,desired[key] ?? Infinity);
+    return Number.isFinite(limit) ? limit : null;
+  }
+  const parentTags = (key:string) => Array.isArray(parent[key]) ? parent[key].filter((item):item is string=>typeof item==='string') : [];
+  const parentSync = syncPlayOptions.findIndex(value=>value===parent.SyncPlayAccess);
+  const sync = syncPlayOptions[Math.max(0,Math.min(parentSync,syncPlayOptions.indexOf(desired.SyncPlayAccess ?? 'None')))];
+  const ownerAllowed = parentTags('AllowedTags'), ownerBlocked = parentTags('BlockedTags');
+  const requested = desired.AllowedTags ?? [];
+  const tags = ownerAllowed.length && requested.length
+    ? ownerAllowed.filter(tag=>requested.some(value=>value.toLowerCase()===tag.toLowerCase()))
+    : ownerAllowed.length ? ownerAllowed : requested;
+  if (ownerAllowed.length && requested.length && !tags.length)
+    throw new AppError(403,'The profile and owner have no allowed tags in common.');
+  const capRate = Math.min(scope.maxBitrateMbps*1_000_000,desired.RemoteClientBitrateLimit || Infinity,
+    typeof parent.RemoteClientBitrateLimit==='number' && parent.RemoteClientBitrateLimit>0 ? parent.RemoteClientBitrateLimit : Infinity);
+  const ownerSchedule = checked(jellyfinSettingsSchema.entries.AccessSchedules,provisioningAccessWindows(parent.AccessSchedules)) ?? [];
+  // Jellyfin accepts a union of windows. Preserve the parent's server-side window and intersect in Coast.
+  const defaults:InviteDefaults = {...emptyInviteDefaults,account:'managed',folders:grants.map(([,folder])=>folder),
+    access:{libraryOnly:true},jellyfinTimeZone:profile.policy.jellyfinTimeZone,jellyfinConfiguration:configuration,
+    jellyfin:{...desired,...scopedFlags,AllowedTags:tags,BlockedTags:[...new Set([...ownerBlocked,...desired.BlockedTags??[]])],
+      EnableAllFolders:false,EnableMediaPlayback:scope.features.playback && parent.EnableMediaPlayback!==false,
+      EnableVideoPlaybackTranscoding:scope.allowTranscoding && parent.EnableVideoPlaybackTranscoding===true
+        && desired.EnableVideoPlaybackTranscoding!==false,
+      IsHidden:desired.IsHidden!==false || parent.IsHidden!==false,
+      ForceRemoteSourceTranscoding:parent.ForceRemoteSourceTranscoding===true || desired.ForceRemoteSourceTranscoding===true,
+      EnableLiveTvManagement:scopedFlags.EnableLiveTvAccess===true && scopedFlags.EnableLiveTvManagement===true,
+      EnableAllDevices:parent.EnableAllDevices===true && desired.EnableAllDevices!==false,
+      EnabledDevices:boundedIds('EnableAllDevices','EnabledDevices'),
+      EnableAllChannels:scopedFlags.EnableLiveTvAccess===true && parent.EnableAllChannels===true && desired.EnableAllChannels!==false,
+      EnabledChannels:boundedIds('EnableAllChannels','EnabledChannels'),
+      BlockedChannels:[...new Set([...parentTags('BlockedChannels'),...desired.BlockedChannels??[]])],
+      LoginAttemptsBeforeLockout:boundedNumber('LoginAttemptsBeforeLockout',-1),
+      MaxActiveSessions:boundedNumber('MaxActiveSessions',0),SyncPlayAccess:sync,
+      RemoteClientBitrateLimit:Math.floor(capRate),
+      MaxParentalRating:parentalLimit('MaxParentalRating'),
+      MaxParentalSubRating:parentalLimit('MaxParentalSubRating'),
+      AccessSchedules:ownerSchedule.length ? ownerSchedule : desired.AccessSchedules,
+      BlockUnratedItems:[...new Set([...parentTags('BlockUnratedItems'),...desired.BlockUnratedItems??[],...(profile.hide_unrated ? ['Movie','Series'] : [])])] as InviteDefaults['jellyfin']['BlockUnratedItems'],
+    },
+  };
+  if (profile.state==='complete') {
+    await queueHouseholdPolicy(editor,owner.id,profileId,defaults);
+    return;
+  }
+  const generation = source.instance.settings.managementKeyGeneration;
+  if (typeof generation!=='string') throw new AppError(409,'This server has no Jellyfin management authority.');
+  await db.begin(async tx=>{
+    await requireFeature(owner.id,'homeProfiles',tx);
+    const [current] = await tx`SELECT h.id FROM home_profiles h JOIN users m ON m.id=h.member_id
+      WHERE h.id=${profileId} AND h.owner_id=${owner.id} AND m.id=${profile.member_id} AND NOT m.disabled AND m.password_hash IS NULL
+      AND h.libraries=(${{grants:profile.libraries}}::jsonb->'grants') AND h.policy=${profile.policy}::jsonb FOR UPDATE OF h`;
+    if (!current) throw new AppError(409,'The profile settings changed. Try again.');
+    const result = await tx`INSERT INTO onboarding_provisioning(user_id,authority_instance_id,account_generation,folders,active_defaults)
+      VALUES(${profile.member_id},${source.instance.id},${generation},(${{folders:defaults.folders}}::jsonb->'folders'),${defaults}::jsonb)
+      ON CONFLICT(user_id) DO UPDATE SET folders=excluded.folders,active_defaults=excluded.active_defaults,
+        account_generation=excluded.account_generation,updated_at=now()
+      WHERE onboarding_provisioning.state IN ('pending','configuring') AND onboarding_provisioning.authority_instance_id=excluded.authority_instance_id
+      RETURNING user_id`;
+    if (!result.length) throw new AppError(409,'Jellyfin setup already needs review or is in progress.');
+  });
+  await provisionHouseholdJellyfin(profile.member_id);
+}
+
+export async function changeManagedHomeSuspension(editor:SessionUser,id:string,suspended:boolean,adminOwner?:string) {
+  const owner=await managedOwner(editor,adminOwner);
+  await requireFeature(owner.id,'homeProfiles');
+  return queueHouseholdLifecycle(editor,owner.id,id,suspended);
+}
+
+export async function revokeManagedHomeSessions(editor:SessionUser,id:unknown,adminOwner?:string) {
+  const owner=await managedOwner(editor,adminOwner);
+  await requireFeature(owner.id,'homeProfiles');
+  return stopHomeMemberSessions(editor,owner.id,checked(uuid,id));
+}
+
+export async function beginHomePicker(ownerId: string, token: string) {
+  const hash = await hashToken(token);
+  return getSql().begin(async tx => {
+    await requireFeature(ownerId,'homeProfiles',tx);
+    const [session] = await tx`
+      UPDATE sessions SET home_picker=true,home_profile_id=null,home_link_hash=null,previous_token_hash=null,previous_valid_until=null
+      WHERE user_id=${ownerId} AND token_hash=${hash} AND expires_at>now() RETURNING id
+    `;
+    if (!session) throw new AppError(401,'Sign in again to choose a profile.');
+  });
+}
+
+export async function chooseHomeProfile(context: HomeSession, currentToken: string, id: unknown, digits: unknown, password?: string) {
+  const requested = checked(v.union([uuid,v.literal(primaryProfile)]),id);
+  const pin = digits == null ? null : checked(pinSchema,digits);
+  const token = randomToken(), tokenHash = await hashToken(token), currentHash = await hashToken(currentToken);
+  let verifiedOwner = false;
+  if (requested === primaryProfile && !context.ownerVerified && password) {
+    const [owner] = await getSql()`SELECT username FROM users WHERE id=${context.ownerId}`;
+    verifiedOwner = !!owner && (await verifyPassword({username:owner.username,password},'home:'+context.ownerId)).id === context.ownerId;
+  }
+  const result = await getSql().begin(async tx => {
+    await requireFeature(context.ownerId,'homeProfiles',tx);
+    const [session] = await tx`SELECT id,expires_at,home_owner_verified FROM sessions WHERE id=${context.sessionId}
+      AND user_id=${context.ownerId} AND token_hash=${currentHash} AND expires_at>now() FOR UPDATE`;
+    if (!session) return { error: new AppError(401,'Sign in again to choose a profile.') };
+    const [selected] = requested === primaryProfile
+      ? await tx`SELECT * FROM home_profiles WHERE owner_id=${context.ownerId} AND owner_profile FOR UPDATE`
+      : await tx`SELECT p.* FROM home_profiles p JOIN users m ON m.id=p.member_id AND m.role='user' AND NOT m.disabled
+          AND coalesce(m.membership_expires_at>now(),true) WHERE p.id=${requested} AND p.owner_id=${context.ownerId}
+          AND NOT p.owner_profile AND (m.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
+          FOR UPDATE OF p`;
+    if (!selected && requested !== primaryProfile) return { error:new AppError(404,profileMissing) };
+    if (requested === primaryProfile && !selected?.pin_hash && !session.home_owner_verified && !verifiedOwner)
+      return { error:new AppError(403,'Enter the account password to open the owner profile.') };
+    if (selected?.pin_hash) {
+      const locked = selected.pin_retry_at && new Date(selected.pin_retry_at) > new Date();
+      if (locked) return { error:new AppError(429,profileWait) };
+      if (!pin) return { error:new AppError(403,'Enter the profile PIN.') };
+      if (!await Bun.password.verify(pin,await decryptCredential(selected.pin_hash))) {
+        const failures = selected.pin_retry_at ? 1 : selected.pin_failures + 1;
+        await tx`UPDATE home_profiles SET pin_failures=${failures},
+          pin_retry_at=case when ${failures}>=5 then now()+interval '15 minutes' else null end WHERE id=${selected.id}`;
+        return { error:new AppError(failures>=5 ? 429 : 403,failures>=5 ? profileWait : invalidPin) };
+      }
+      await tx`UPDATE home_profiles SET pin_failures=0,pin_retry_at=null WHERE id=${selected.id} AND pin_failures>0`;
+    }
+    const target = requested === primaryProfile ? null : selected.id;
+    await tx`UPDATE sessions SET home_picker=false,home_profile_id=${target},token_hash=${tokenHash},home_link_hash=null,
+      home_owner_verified=${target === null},
+      previous_token_hash=null,previous_valid_until=null,last_seen_at=now() WHERE id=${session.id}`;
+    return { token, expiresAt:new Date(session.expires_at), managed: !!target };
+  });
+  if (result.error) throw result.error;
+  return result;
+}
+
+export async function verifyHomeMember(owner: SessionUser, sessionId: string, input: unknown, clientKey: string) {
+  await requireFeature(owner.id,'homeProfiles');
+  const member = await verifyPassword(input,clientKey);
+  if (member.id === owner.id || member.role !== 'user' || member.access?.libraryOnly)
+    throw new AppError(400,'Choose a different Coast member account.');
+  const name = member.settings.profile?.displayName || member.username;
+  const proof = await encryptCredential(JSON.stringify({ kind:'home-link', sessionId, memberId:member.id, expiresAt:Date.now()+300_000 }));
+  await getSql()`UPDATE sessions SET home_link_hash=${await hashToken(proof)}
+    WHERE id=${sessionId} AND user_id=${owner.id} AND NOT home_picker AND home_profile_id IS NULL`;
+  return { name, username:member.username, proof };
+}
+
+export async function linkHomeMember(owner: SessionUser, sessionId: string, input: unknown) {
+  await requireFeature(owner.id,'homeProfiles');
+  const {proof,pin} = checked(v.object({proof:v.pipe(v.string(),v.maxLength(2048)),pin:pinSchema}),input);
+  const hash = await protectProfilePin(pin);
+  const proofHash = await hashToken(proof);
+  const capability = await decryptCredential(proof).then(plain => JSON.parse(plain)).catch(() => null);
+  if (capability?.kind !== 'home-link' || capability.sessionId !== sessionId || capability.expiresAt < Date.now()
+    || capability.memberId === owner.id) throw new AppError(403,'Sign in to the member account again.');
+  return getSql().begin(async tx => {
+    await requireFeature(owner.id,'homeProfiles',tx);
+    const [consumed] = await tx`UPDATE sessions SET home_link_hash=null WHERE id=${sessionId}
+      AND user_id=${owner.id} AND NOT home_picker AND home_profile_id IS NULL AND home_link_hash=${proofHash}
+      AND expires_at>now() RETURNING id`;
+    if (!consumed) throw new AppError(403,'Sign in to the member account again.');
+    const [member] = await tx`SELECT id,username,settings FROM users WHERE id=${capability.memberId} AND role='user'
+      AND NOT disabled AND coalesce(membership_expires_at>now(),true) AND password_hash IS NOT NULL
+      AND access_defaults->>'libraryOnly' IS DISTINCT FROM 'true' FOR SHARE`;
+    if (!member) throw new AppError(403,'The member account is unavailable.');
+    const name = Array.from(member.settings.profile?.displayName || member.username).slice(0,32).join('');
+    const [linked] = await tx`INSERT INTO home_profiles (owner_id,member_id,name,pin_hash)
+      VALUES (${owner.id},${member.id},${name},${hash}) ON CONFLICT (owner_id,member_id) DO NOTHING RETURNING id`;
+    if (!linked) throw new AppError(409,'This Coast account is already linked.');
+  });
+}
+
+export async function unlinkHomeMember(actor: SessionUser, id: unknown, asMember = false) {
+  const profileId = checked(uuid,id);
+  const [removed] = await getSql()`
+    DELETE FROM home_profiles p USING users m WHERE p.id=${profileId} AND m.id=p.member_id AND m.password_hash IS NOT NULL
+      AND (CASE WHEN ${asMember} THEN p.member_id ELSE p.owner_id END)=${actor.id} RETURNING p.id
+  `;
+  if (!removed) throw new AppError(404,profileMissing);
+}
+
+export async function offerHomePromotion(owner: SessionUser,id: unknown) {
+  await requireFeature(owner.id,'homeProfiles');
+  const profileId = checked(uuid,id), claim = randomToken(), hash = await hashToken(claim);
+  const [row] = await getSql().begin(async tx => {
+    await requireFeature(owner.id,'homeProfiles',tx);
+    return tx`UPDATE home_profiles p SET claim_hash=${hash},claim_expires_at=now()+interval '24 hours'
+      FROM users member WHERE p.id=${profileId} AND p.owner_id=${owner.id} AND member.id=p.member_id AND member.password_hash IS NULL
+        AND NOT member.disabled RETURNING p.id`;
+  });
+  if (!row) throw new AppError(404,profileMissing);
+  return claim;
+}
+
+export async function cancelHomePromotion(owner: SessionUser,id: unknown) {
+  const profileId = checked(uuid,id);
+  await getSql().begin(async tx => {
+    await requireFeature(owner.id,'homeProfiles',tx);
+    await tx`UPDATE home_profiles SET claim_hash=null,claim_expires_at=null
+      WHERE id=${profileId} AND owner_id=${owner.id}`;
+  });
+}
+
+export async function claimHomeProfile(input: unknown) {
+  const data = checked(v.object({...accountSchema.entries,code:v.pipe(v.string(),v.regex(/^[a-zA-Z0-9_-]{43}$/))}),input);
+  const claim = await hashToken(data.code), passwordHash = await Bun.password.hash(data.password);
+  try {
+    const member = await getSql().begin(async tx => {
+      const [candidate] = await tx`SELECT owner_id FROM home_profiles WHERE claim_hash=${claim} AND claim_expires_at>now()`;
+      if (!candidate) throw new AppError(404,'This profile invite has expired.');
+      await requireFeature(candidate.owner_id,'homeProfiles',tx);
+      const [profile] = await tx`SELECT p.* FROM home_profiles p JOIN users member ON member.id=p.member_id
+        WHERE claim_hash=${claim} AND claim_expires_at>now() AND member.password_hash IS NULL AND NOT member.disabled FOR UPDATE OF p`;
+      if (!profile) throw new AppError(404,'This profile invite has expired.');
+      const [member] = await tx`UPDATE users SET username=${data.username},password_hash=${passwordHash},email=${data.email || null},
+        settings=(settings-'featurePermissions') || ${{profile:{displayName:data.displayName || profile.name}}}::jsonb,
+        access_defaults='{}'::jsonb WHERE id=${profile.member_id} RETURNING *`;
+      await tx`UPDATE playback_sessions SET state='stopped',updated_at=now() WHERE user_id=${profile.member_id} AND state<>'stopped'`;
+      await tx`UPDATE provider_connections SET status='disconnected',credentials=null
+        WHERE user_id=${profile.member_id} AND instance_id IN (
+          SELECT authority_instance_id FROM onboarding_provisioning WHERE user_id=${profile.member_id}
+        )`;
+      await tx`DELETE FROM onboarding_provisioning WHERE user_id=${profile.member_id}`;
+      await tx`DELETE FROM home_profiles WHERE id=${profile.id}`;
+      return publicUser(member);
+    });
+    return newSession(member);
+  } catch (error) {
+    if ((error as {errno?:string}).errno === '23505') throw new AppError(409,'That username is already in use.');
+    throw error;
+  }
+}

@@ -68,7 +68,11 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
   ];
   const adapter = new TraktAdapter(async path => {
     if (path === '/sync/last_activities') return {all:activity};
-    if (path.startsWith('/sync/history?')) { historyReads++; return records; }
+    const url = new URL(path, 'https://trakt.fixture.invalid');
+    if (url.pathname === '/sync/history') {
+      historyReads++;
+      return url.searchParams.get('page') === '1' ? records : [];
+    }
     throw new Error(`Unexpected Trakt call ${path}`);
   },'fixture','secret');
   const importHistory = async () => {
@@ -86,7 +90,7 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
   expect(receipts.find(link=>link.accountId===jellyfin.syncAccountId)?.watchId).toBe(first.watchId);
   expect((await getTracking(user.id,movie.id)).playCount).toBe(2);
   await importHistory();
-  expect(historyReads).toBe(1);
+  expect(historyReads).toBe(2);
 
   activity = 'removed play';
   const [removed] = records.splice(0,1);
@@ -161,11 +165,12 @@ run('check-ins before playback link in reverse order and ambiguous rewatches sta
   await track(user.id,{mediaId:episode.id,action:'watch',occurredAt:date(7),acknowledged:true});
   await track(user.id,{mediaId:episode.id,action:'watch',occurredAt:date(7,30*60),rewatch:true,acknowledged:true});
   const adapter = new TraktAdapter(async path=>{
-    if (path.startsWith('/sync/history?')) return [
+    const url = new URL(path, 'https://trakt.fixture.invalid');
+    if (url.pathname === '/sync/history') return url.searchParams.get('page') === '1' ? [
       { id:610, action:'checkin', watched_at:date(6,-4*60), movie:{title:'Movie',ids:{trakt:77}} },
       { id:611, action:'watch', watched_at:date(7,3600), show:{title:'Show',ids:{trakt:79,tmdb:100}},
         episode:{title:'Episode',season:1,number:1,ids:{trakt:78}} },
-    ];
+    ] : [];
     throw new Error(`Unexpected Trakt call ${path}`);
   },'fixture','secret');
   await importTraktFromAdapter(user.id,trakt.id,{adapter,sync:preferences});
@@ -204,7 +209,9 @@ run('removing the last Trakt play refreshes its baseline and the next Coast watc
   const adapter = new TraktAdapter(async (path,init)=>{
     if (path === '/sync/last_activities') return {all:activity};
     if (path.startsWith('/search/trakt/')) return [{movie:title}];
-    if (path.startsWith('/sync/history?') || path.startsWith('/sync/history/movies/77?')) return history;
+    if (path.startsWith('/sync/history?'))
+      return new URL(path, 'https://trakt.fixture.invalid').searchParams.get('page') === '1' ? history : [];
+    if (path.startsWith('/sync/history/movies/77?')) return history;
     if (path === '/sync/history' && init?.method === 'POST') {
       const {movies:[play]} = JSON.parse(String(init.body));
       history = [{id:801,watched_at:play.watched_at,movie:title}];

@@ -23,6 +23,12 @@ export function playbackLimits(serverMbps: number, settings: {personalBitrateMbp
     shared: Math.floor((settings.sharedBitrateMbps ?? 20) * 1_000_000),
   };
 }
+/** Give each playable managed profile an equal slot. Link viewers share one slot. */
+export function homeBandwidth(budget: number, profiles: number, links: boolean) {
+  const slot = Math.floor(budget / Math.max(1,profiles + Number(links)));
+  return { profile:profiles ? Math.floor(slot * 0.85) : 0, links:profiles ? links ? slot : 0 : budget };
+}
+
 /** Leave headroom for audio, transport overhead and variable-bitrate bursts. Not an egress shaper. */
 export function sharedAllocation(budget: number, viewers: number) {
   const usable = Math.floor(budget * 0.85);

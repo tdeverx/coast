@@ -17,7 +17,8 @@ export async function profileUser(username: string, viewerId?: string) {
     .select({ id: users.id, username: users.username, settings: users.settings, canCompareTaste })
     .from(users)
     .where(
-      and(sql`lower(${users.username}) = ${username.toLowerCase()}`, eq(users.disabled, false))
+      and(sql`lower(${users.username}) = ${username.toLowerCase()}`, eq(users.disabled, false),
+        sql`not exists (select 1 from home_profiles p where p.member_id=${users.id} and ${users.passwordHash} is null)`)
     );
   if (!user) throw new AppError(404, 'Profile not found.');
   return user;

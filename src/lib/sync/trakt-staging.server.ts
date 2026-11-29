@@ -24,6 +24,7 @@ export type StageCommit = {
   skipUnmatched: () => Promise<void>;
 };
 type Category = 'history'|'progress'|'ratings'|'watchlist'|'collection'|'lists'|TraktShowTrackingFeature;
+const fullHistoryActivityPrefix = 'history-through-empty-page:';
 
 /** Stage and account effects share the worker lease and account generation. A
  * replaced worker rolls back its reconciliation instead of advancing a cursor. */
@@ -54,12 +55,16 @@ export async function stagedTraktCategory(options: {
   const execution=jobExecution.getStore()!;
   const db=getDb();
   const key=options.stageKey??category;
+  // Old stages and checkpoints can have treated a short page as complete.
+  const readActivity = category === 'history'
+    ? async () => fullHistoryActivityPrefix + await adapter.lastActivity('history')
+    : () => adapter.lastActivity();
   let [stage]=await db.select().from(stages).where(and(eq(stages.actionId,execution.id),eq(stages.category,key)));
   if(!stage){
     const [clock] = category === 'history'
       ? await db.execute<{ started_at: Date }>(sql`select clock_timestamp() as started_at`)
       : [];
-    const activity=await adapter.lastActivity(category === 'history' ? 'history' : undefined);
+    const activity=await readActivity();
     stage=await db.transaction(async tx=>{
       const generation=await assertLease(tx,userId,connectionId);
       const [checkpoint] = category === 'history' && execution.purpose === 'scheduled' ? await tx.select()
@@ -77,13 +82,16 @@ export async function stagedTraktCategory(options: {
     if(!current)throw new JobYield();
     stage=current;
   };
+  const needsHistoryRevalidation = () => category === 'history' && !stage.activity.startsWith(fullHistoryActivityPrefix);
   async function restart(activity:string){
-    const exhausted=stage.restarts>=3;
+    const restarts = needsHistoryRevalidation() ? 0 : stage.restarts + 1;
+    const exhausted = restarts > 3;
     await db.transaction(async tx=>{
       await assertLease(tx,userId,connectionId);
       await tx.delete(records).where(eq(records.stageId,stage.id));
       if(category==='lists')await tx.delete(stages).where(and(eq(stages.actionId,execution.id),sql`${stages.category} like 'list:%'`));
-      await tx.update(stages).set({phase:'fetching',nextPage:1,activity,restarts:exhausted?0:stage.restarts+1,cleanedThrough:null,unmatched:0,updatedAt:new Date()}).where(eq(stages.id,stage.id));
+      await tx.update(stages).set({phase:'fetching',nextPage:1,activity,restarts:exhausted?0:restarts,cleanedThrough:null,unmatched:0,
+        observationStartedAt:category==='history'?sql`clock_timestamp()`:undefined,updatedAt:new Date()}).where(eq(stages.id,stage.id));
     });
     await reload();
     // Retain a fresh starting fence before backoff so a later stable retry can
@@ -91,9 +99,10 @@ export async function stagedTraktCategory(options: {
     if(exhausted)throw new Error('Trakt changed repeatedly during the import. Retry when account activity has settled; incomplete coverage has not been published.');
     await jobCheckpoint();
   }
+  if (needsHistoryRevalidation()) await restart(await readActivity());
   for(;;){
     if(stage.phase==='done'){
-      if(options.retainRecords){const activity=await adapter.lastActivity(category === 'history' ? 'history' : undefined);if(activity!==stage.activity){await restart(activity);continue;}}
+      if(options.retainRecords){const activity=await readActivity();if(activity!==stage.activity){await restart(activity);continue;}}
       return {stageId:stage.id,generation:stage.accountGeneration,imported:stage.imported,review:stage.review,unmatched:stage.unmatched};
     }
     if(stage.phase==='fetching'){
@@ -103,7 +112,8 @@ export async function stagedTraktCategory(options: {
       const episodes=category==='collection'&&stage.nextPage<0;
       const page:TraktRecord[]=options.readPage?await options.readPage(stage.nextPage):episodes?await adapter.collectionEpisodesPage(-stage.nextPage):await adapter.read(category as Exclude<Category,'lists'|TraktShowTrackingFeature>,stage.nextPage);
       if(page.length>100)throw new Error('Trakt returned an oversized import page; incomplete coverage has not been published.');
-      const complete=(isTraktShowTrackingFeature(category)?!page.length:page.length<100)&&(category!=='collection'||episodes);
+      // A short history page is not evidence of absence. Read through the empty page.
+      const complete=(category==='history'||isTraktShowTrackingFeature(category)?!page.length:page.length<100)&&(category!=='collection'||episodes);
       const nextPage=episodes?stage.nextPage-1:category==='collection'&&page.length<100?-1:stage.nextPage+1;
       const titles=new Map();
       await db.transaction(async tx=>{
@@ -114,7 +124,7 @@ export async function stagedTraktCategory(options: {
       });
       await reload();
       if(complete){
-        const activity=await adapter.lastActivity(category === 'history' ? 'history' : undefined);
+        const activity=await readActivity();
         if(activity!==stage.activity){await restart(activity);continue;}
         await db.transaction(async tx=>{await assertLease(tx,userId,connectionId);await tx.update(stages).set({phase:'applying',updatedAt:new Date()}).where(eq(stages.id,stage.id));});
         await reload();
@@ -141,7 +151,7 @@ export async function stagedTraktCategory(options: {
         if(performance.now()-execution.started>=10_000)await jobCheckpoint();
       }
       if(!batch.length){
-        const activity=await adapter.lastActivity(category === 'history' ? 'history' : undefined);
+        const activity=await readActivity();
         if(activity!==stage.activity){await restart(activity);continue;}
         // An unrecognized positive observation does not establish absence.
         const done=options.skipCleanup || (category!=='lists' && stage.unmatched>0);
@@ -157,7 +167,7 @@ export async function stagedTraktCategory(options: {
     }
     // Keep all observations until the entire absence pass finishes. Cursor and
     // each negative reconciliation commit together; partial fetch never enters here.
-    const activity=await adapter.lastActivity(category === 'history' ? 'history' : undefined);
+    const activity=await readActivity();
     if(activity!==stage.activity){await restart(activity);continue;}
     if(category==='history') {
       // A complete, stable census of exact play IDs proves absence. A title's

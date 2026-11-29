@@ -22,7 +22,8 @@ const remoteInTransaction = async (tx:Tx,userId:string) => [...await tx.execute<
   where p.user_id=${userId} and p.state='complete' for no key update of p`)] as Remote[];
 
 async function stopLocalSessions(tx:Tx,userId:string) {
-  await tx.execute(sql`delete from sessions where user_id=${userId}`);
+  await tx.execute(sql`delete from sessions where user_id=${userId}
+    or home_profile_id in (select id from home_profiles where member_id=${userId})`);
   await tx.execute(sql`update api_tokens set revoked_at=now() where user_id=${userId} and revoked_at is null`);
   await tx.execute(sql`update playback_sessions set state='stopped',cleanup_pending=true
     where user_id=${userId} and state in ('active','paused','prepared') and expires_at>now()`);
@@ -39,6 +40,52 @@ async function queueRemote(tx:Tx,target:Remote,operation:RemoteOperation,reason:
   await enqueueInTransaction(tx,{userId:owner,connectionId:target.connection_id??undefined,kind:'jellyfin.member-policy',
     payload:{userId:target.user_id,actorId,version:change.version,operation,reason,previousVersion:target.version,restoreExpiry:target.lifecycle==='disabled-expiry',...(defaults ? {defaults} : {})},
     compactionKey:'member-policy:'+target.user_id});
+}
+
+export async function queueHouseholdPolicy(actor:SessionUser,ownerId:string,profileId:string,defaults:InviteDefaults) {
+  if (actor.id!==ownerId) requireAdmin(actor);
+  await getDb().transaction(async tx=>{
+    const [member] = await tx.execute<{id:string}>(sql`select u.id from home_profiles h join users u on u.id=h.member_id
+      where h.id=${profileId} and h.owner_id=${ownerId} and u.password_hash is null and not u.disabled
+      and coast_feature_enabled(h.owner_id,'homeProfiles') for no key update of u`);
+    if (!member) throw new AppError(404,'Managed profile not found.');
+    const [remote] = await remoteInTransaction(tx,member.id);
+    if (!remote) throw new AppError(409,'Set up the profile’s Jellyfin account first.');
+    if (remote.lifecycle.startsWith('disabled') || remote.lifecycle==='disable-pending' || remote.lifecycle==='restore-pending')
+      throw new AppError(409,'Restore the Jellyfin account before applying access.');
+    await queueRemote(tx,remote,'apply','access',defaults,actor.id);
+    await tx.execute(sql`insert into account_audit(event,actor_id,subject_id)
+      values('account.home-policy',${actor.id},${member.id})`);
+  });
+}
+
+export async function queueHouseholdLifecycle(actor:SessionUser,ownerId:string,profileId:string,suspended:boolean) {
+  if (actor.id!==ownerId) requireAdmin(actor);
+  await getDb().transaction(async tx=>{
+    const [member] = await tx.execute<{id:string}>(sql`select u.id from home_profiles h join users u on u.id=h.member_id
+      where h.id=${profileId} and h.owner_id=${ownerId} and u.password_hash is null and u.disabled=${suspended}
+      and coast_feature_enabled(h.owner_id,'homeProfiles') for no key update of u`);
+    if (!member) return;
+    if (suspended) await stopLocalSessions(tx,member.id);
+    const [remote] = await remoteInTransaction(tx,member.id);
+    if (remote && (suspended ? ['', 'active','apply-pending','restore-pending'].includes(remote.lifecycle)
+      : ['disabled-manual','disable-pending'].includes(remote.lifecycle)))
+      await queueRemote(tx,remote,suspended?'disable':'restore','manual',undefined,actor.id);
+    await tx.execute(sql`insert into account_audit(event,actor_id,subject_id)
+      values(${suspended?'account.suspended':'account.restored'},${actor.id},${member.id})`);
+  });
+}
+
+export async function stopHomeMemberSessions(actor:SessionUser,ownerId:string,profileId:string) {
+  if (actor.id!==ownerId) requireAdmin(actor);
+  await getDb().transaction(async tx=>{
+    const [member] = await tx.execute<{id:string}>(sql`select u.id from home_profiles h join users u on u.id=h.member_id
+      where h.id=${profileId} and h.owner_id=${ownerId} and u.password_hash is null for no key update of u`);
+    if (!member) throw new AppError(404,'Managed profile not found.');
+    await stopLocalSessions(tx,member.id);
+    await tx.execute(sql`insert into account_audit(event,actor_id,subject_id)
+      values('account.revoke-sessions',${actor.id},${member.id})`);
+  });
 }
 
 function writeAccess(tx:Tx,userId:string,access:CoastAccess,sharingGrant:boolean|null) {
@@ -60,12 +107,14 @@ export async function accountDetails(actor:SessionUser|null,userId:string) {
   const [data]=await db<{
     id:string;username:string;role:'admin'|'user';disabled:boolean;access:CoastAccess;expiresAt:Date|null;expired:boolean;provisioning:string|null;
     remote:string|null;remoteState:string|null;setupStarted:Date|null;readyAt:Date|null;inviter:string|null;lastActiveAt:Date|null;
-    memberPreset:string|null;quota:number|null;remoteFailure:boolean;source:string;defaults:InviteDefaults|null;authority:string|null;authorityName:string|null;presetName:string|null;sharingGranted:boolean;
+    memberPreset:string|null;quota:number|null;remoteFailure:boolean;source:string;defaults:InviteDefaults|null;authority:string|null;authorityName:string|null;presetName:string|null;sharingGranted:boolean;homeProfileCount:number;
   }[]>`select u.id,u.username,u.role,u.disabled,u.access_defaults as access,u.membership_expires_at as "expiresAt",
     coalesce(u.settings#>>'{featurePermissions,sharing}',u.settings->>'allowPlaybackSharing','false')='true' as "sharingGranted",
     coalesce(u.membership_expires_at<=now(),false) as expired,
     p.state as provisioning,p.remote_id as remote,p.lifecycle as "remoteState",p.active_defaults as defaults,coalesce(p.authority_instance_id,p.connection_id) as authority,server.name as "authorityName",i.preset_name as "presetName",o.requested_at as "setupStarted",o.completed_at as "readyAt",
     issuer.username as inviter,seen.active_at as "lastActiveAt",g.preset_id as "memberPreset",g.quota,
+    (select count(*)::int from home_profiles h join users member on member.id=h.member_id
+      where h.owner_id=u.id and member.password_hash is null) as "homeProfileCount",
     case when claim.id is not null then 'Invitation' when o.user_id is not null then 'Registration' else 'Administrator' end as source,
     exists(select 1 from outbox_actions task where task.user_id=case when p.authority_instance_id is not null then p.user_id else authority.user_id end and task.connection_id is not distinct from p.connection_id
       and task.compaction_key='member-policy:'||p.user_id::text and task.kind='jellyfin.member-policy' and task.state='failed'
@@ -158,7 +207,8 @@ export async function executeMemberPolicy(job:OutboxAction) {
   const {userId,actorId,version,operation,reason,defaults,previousVersion,restoreExpiry}=v.parse(v.object({userId:uuid,actorId:v.optional(uuid),version:v.string(),operation:v.picklist(['disable','restore','apply']),
     reason:v.picklist(['manual','expiry','access']),defaults:v.optional(inviteDefaultsSchema),previousVersion:v.optional(v.string()),restoreExpiry:v.optional(v.boolean())}),job.payload);
   const db=getSql();
-  const [target]=await db`select p.*,c.user_id as admin_id,u.disabled,u.membership_expired_at,coalesce(u.membership_expires_at<=now(),false) as expired
+  const [target]=await db`select p.*,c.user_id as admin_id,u.disabled,u.membership_expired_at,coalesce(u.membership_expires_at<=now(),false) as expired,
+    u.password_hash is null and exists(select 1 from home_profiles h where h.member_id=u.id) as household
     from onboarding_provisioning p join users u on u.id=p.user_id left join provider_connections c on c.id=p.connection_id
     where p.user_id=${userId} and p.connection_id is not distinct from ${job.connectionId??null}::uuid
       and case when p.authority_instance_id is not null then p.user_id else c.user_id end=${job.userId}::uuid
@@ -193,7 +243,8 @@ export async function executeMemberPolicy(job:OutboxAction) {
     else if(wasDisabled)lifecycle='disabled-external';
   } else if(defaults) {
     await validatePresetLibraries(authority.adapter,defaults.folders,defaults.jellyfin);
-    await applyJellyfinPreset(authority.adapter,target.remote_id,remote,defaults,userId,remote.Policy.IsDisabled===true,target.active_defaults?.jellyfin);
+    await applyJellyfinPreset(authority.adapter,target.remote_id,remote,defaults,userId,remote.Policy.IsDisabled===true,target.active_defaults?.jellyfin,
+      target.household ? target.active_defaults?.jellyfinConfiguration : undefined);
     if(remote.Policy.IsDisabled===true)lifecycle='disabled-external';
   }
   await getDb().transaction(async tx=>{

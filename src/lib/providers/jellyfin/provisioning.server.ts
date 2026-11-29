@@ -43,13 +43,25 @@ function confirmed(applied:Record<string,unknown>,expected:Record<string,unknown
   return keys.every(key=>JSON.stringify(normalize(key,applied[key]))===JSON.stringify(normalize(key,expected[key])));
 }
 
+const jellyfinPreferenceDefaults = {
+  DisplayMissingEpisodes:false, DisplayCollectionsView:false, EnableLocalPassword:false,
+  AudioLanguagePreference:null, SubtitleLanguagePreference:null, CastReceiverId:null,
+  SubtitleMode:'Default', PlayDefaultAudioTrack:true, HidePlayedInLatest:true, RememberAudioSelections:true,
+  RememberSubtitleSelections:true, EnableNextEpisodeAutoPlay:true,
+  GroupedFolders:[], OrderedViews:[], LatestItemsExcludes:[], MyMediaExcludes:[],
+} satisfies Required<NonNullable<InviteDefaults['jellyfinConfiguration']>>;
+
 export async function applyJellyfinPreset(adapter:JellyfinAdapter,id:string,remote:Awaited<ReturnType<JellyfinAdapter['userForProvisioning']>>,
-  defaults:InviteDefaults,coastUserId:string,disabled=false,previous:JellyfinSettings={}) {
+  defaults:InviteDefaults,coastUserId:string,disabled=false,previous:JellyfinSettings={},
+  previousConfiguration?: InviteDefaults['jellyfinConfiguration']) {
   const policy={...provisionPolicy(remote.Policy,defaults.folders,defaults.jellyfin,previous),IsDisabled:disabled};
   // Coast is the managed account's connection. Keep it in an explicit allowlist.
   if(!policy.EnableAllDevices)policy.EnabledDevices=[...new Set([...(defaults.jellyfin.EnabledDevices??[]),coastUserId])];
-  const preferences=defaults.jellyfinConfiguration;
-  if(preferences && Object.keys(preferences).length){
+  const released=Object.fromEntries(Object.entries(jellyfinPreferenceDefaults)
+    .filter(([key])=>previousConfiguration && Object.hasOwn(previousConfiguration,key) &&
+      !Object.hasOwn(defaults.jellyfinConfiguration??{},key)));
+  const preferences={...released,...defaults.jellyfinConfiguration};
+  if(Object.keys(preferences).length){
     if(!remote.Configuration)throw new AppError(409,'Jellyfin did not provide this user’s configuration.');
     await adapter.setProvisionConfiguration(id,{...remote.Configuration,...preferences});
   }
@@ -57,7 +69,7 @@ export async function applyJellyfinPreset(adapter:JellyfinAdapter,id:string,remo
   const applied=await adapter.userForProvisioning(id);
   const policyKeys=['IsAdministrator','IsDisabled','IsHidden','EnableAllFolders','EnabledFolders','EnableLiveTvAccess','EnableAllChannels',
     'EnableContentDeletion','EnableContentDeletionFromFolders','EnableAllDevices','EnabledDevices',...Object.keys(defaults.jellyfin),...Object.keys(previous)];
-  if(!confirmed(applied.Policy,policy,policyKeys) || preferences && !confirmed(applied.Configuration??{},preferences,Object.keys(preferences)))
+  if(!confirmed(applied.Policy,policy,policyKeys) || !confirmed(applied.Configuration??{},preferences,Object.keys(preferences)))
     throw new Error('Jellyfin did not confirm the requested settings.');
 }
 
@@ -102,10 +114,19 @@ export async function provisioningOffer(userId:string){
 export async function provisionOnboarding(userId:string,input:unknown){
  checkLoginRate('provision:'+userId);
  const password=v.parse(passwordSchema,typeof input==='string'?input:v.parse(v.pipe(v.strictObject({password:passwordSchema,passwordConfirmation:v.string()}),v.check(data=>data.password===data.passwordConfirmation,'Passwords must match.')),input).password);
+ return provisionMember(userId,password,false);
+}
+
+export async function provisionHouseholdJellyfin(userId:string) {
+ return provisionMember(userId,'Coast-'+randomToken()+'!a',true);
+}
+
+async function provisionMember(userId:string,password:string,household:boolean) {
  const db=getSql();
- const [entry]=await db`select p.*,c.user_id as admin_id,u.username,u.password_hash,i.defaults from onboarding_provisioning p left join invite_claims claim on claim.user_id=p.user_id left join registration_invites i on i.id=claim.invite_id left join provider_connections c on c.id=p.connection_id join users u on u.id=p.user_id where p.user_id=${userId} and not u.disabled and coalesce(u.membership_expires_at>now(),true) and exists(select 1 from user_onboarding o where o.user_id=p.user_id and o.completed_at is null)`;
+ const [entry]=await db`select p.*,c.user_id as admin_id,u.username,u.password_hash,case when ${household} then p.active_defaults else i.defaults end as defaults from onboarding_provisioning p left join invite_claims claim on claim.user_id=p.user_id left join registration_invites i on i.id=claim.invite_id left join provider_connections c on c.id=p.connection_id join users u on u.id=p.user_id where p.user_id=${userId} and not u.disabled and coalesce(u.membership_expires_at>now(),true) and (case when ${household} then u.password_hash is null and exists(select 1 from home_profiles home where home.member_id=p.user_id)
+   else exists(select 1 from user_onboarding o where o.user_id=p.user_id and o.completed_at is null) end)`;
  if(!entry)throw new AppError(403,'This invitation does not include Jellyfin provisioning.');
- if(entry.defaults && (!entry.password_hash || !await Bun.password.verify(password,entry.password_hash))) throw new AppError(403,'Enter your Coast password to finish setting up Jellyfin.');
+ if(!household && entry.defaults && (!entry.password_hash || !await Bun.password.verify(password,entry.password_hash))) throw new AppError(403,'Enter your Coast password to finish setting up Jellyfin.');
  if(['creating','uncertain'].includes(entry.state) && !(entry.remote_id && Date.now()-new Date(entry.updated_at).getTime()>120000))throw new AppError(409,'The previous creation needs administrator review. Connect again after an administrator reviews this claim.');
  if(entry.state==='complete')throw new AppError(409,'Jellyfin is already provisioned.');
  const defaults=entry.defaults as InviteDefaults|null;
@@ -116,7 +137,7 @@ export async function provisionOnboarding(userId:string,input:unknown){
      throw new AppError(409,'This invitation has no permitted libraries.');
    await validatePresetLibraries(authority.adapter,entry.folders,defaults?.jellyfin??{});
  } catch(cause) {
-   if(defaults)await recordProvisioningFailure(userId);
+   if(defaults&&!household)await recordProvisioningFailure(userId);
    throw cause;
  }
  const [lease]=await db`update onboarding_provisioning set state='creating',updated_at=now() where user_id=${userId} and state=${entry.state} and date_trunc('milliseconds',updated_at)=${entry.updated_at} returning user_id`;
@@ -140,7 +161,11 @@ export async function provisionOnboarding(userId:string,input:unknown){
   else await authority.adapter.setProvisionPolicy(id,provisionPolicy(remote.Policy,entry.folders));
   await authority.adapter.setProvisionPassword(id,password);
   const started=new Date();
-  const connection=await connectJellyfin(userId,{instanceId:authority.instance.id,username:entry.username,password},entry.defaults ? id : undefined);
+  const connection=await connectJellyfin(userId,{instanceId:authority.instance.id,username:entry.username,password},entry.defaults ? id : undefined,
+    household ? async (tx,connection) => {
+      const { sql } = await import('drizzle-orm');
+      await tx.execute(sql`UPDATE provider_connections SET settings=settings||'{"importPlayback":false,"reconcileTracking":false}'::jsonb WHERE id=${connection.id}`);
+    } : undefined);
   await db.begin(async tx=>{
    await tx`update user_onboarding o set connection_id=c.id,account_generation=c.account_generation,requested_at=${started}
      from provider_connections c where o.user_id=${userId} and o.completed_at is null and c.id=${connection.id} and c.user_id=o.user_id`;
@@ -151,8 +176,8 @@ export async function provisionOnboarding(userId:string,input:unknown){
   // Lost create responses cannot safely be attributed to Coast. Never adopt an existing account by name.
   const state=id?'configuring':cause instanceof AppError || cause instanceof ProviderHttpError&&cause.status>=400&&cause.status<500?'pending':'uncertain';
   await db`update onboarding_provisioning set state=${state},updated_at=now() where user_id=${userId}`;
-  if(defaults)await recordProvisioningFailure(userId);
-  throw new AppError(502,id?'Jellyfin was created but setup is incomplete. Retry with your Coast password.':'Jellyfin creation did not complete. If its outcome is uncertain, an administrator must review the server.');
+  if(defaults&&!household)await recordProvisioningFailure(userId);
+  throw new AppError(502,id?(household?'Jellyfin was created. Retry setup to complete the connection.':'Jellyfin was created but setup is incomplete. Retry with your Coast password.'):'Jellyfin creation did not complete. If its outcome is uncertain, an administrator must review the server.');
  }
 }
 

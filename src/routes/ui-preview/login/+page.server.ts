@@ -9,7 +9,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 const previewInviteCode = 'COAST-PREVIEW-MapPSwyTL-nm8pWhnYRfgorRij_dl';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ url }) => {
   const config = await getConfig();
   const [host] = config.siteAccess === 'private' ? [] : await getSql()`
     select id, username, settings#>>'{profile,avatar}' as avatar from users
@@ -24,6 +24,7 @@ export const load: PageServerLoad = async () => {
     enableTrakt: config.enableTrakt,
     allowCustomJellyfinUrl: config.allowArbitraryServers,
     previewInviteCode,
+    profilesPreview: url.searchParams.get('profiles'),
   };
 };
 
@@ -40,6 +41,7 @@ export const actions = {
     if (typeof name === 'string' && name.trim() && name.length <= 32 && typeof password === 'string' && password.length && password.length <= 128) {
       switch (fields.get('previewLogin')) {
         case 'pending': return { mode: 'login' as const, onboarding: { name } };
+        case 'profiles': return { mode: 'login' as const, profiles: true };
         case 'returning': return { mode: 'login' as const, destination: 'For You' };
         case 'library': return { mode: 'login' as const, destination: 'Library' };
       }

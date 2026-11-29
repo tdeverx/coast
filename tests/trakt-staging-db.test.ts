@@ -55,6 +55,7 @@ run('history pages survive interruption; stale leases roll back effects; apply r
   expect((await db.select().from(s.trackingState).where(eq(s.trackingState.mediaId,absentId)))[0].watched).toBe(true);
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
+  await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   expect((await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id)))[0].phase).toBe('applying');
   await expect(execute(id,adapter,0,2)).rejects.toBeInstanceOf(JobYield);
   expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.mediaId,mediaId))).toHaveLength(0);
@@ -75,6 +76,74 @@ run('history pages survive interruption; stale leases roll back effects; apply r
   expect(await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id))).toHaveLength(0);
 },30_000);
 
+run('history rechecks a legacy snapshot and keeps linked watches after a short page', async () => {
+  const db = getDb();
+  const [person] = await db.insert(s.users).values({ username: `trakt-short-page-${tag}` }).returning();
+  try {
+    const [account] = await db.insert(s.providerConnections).values({
+      userId: person.id, instanceId, externalUserId: 'short-history-fixture', settings: { sync },
+    }).returning();
+    async function newAction() {
+      const [job] = await db.insert(s.outboxActions).values({ userId: person.id,
+        connectionId: account.id, accountGeneration: account.accountGeneration, kind: 'trakt.import',
+        payload: {}, state: 'running', attempts: 1 }).returning();
+      return job.id;
+    }
+    const record = (id: number) => ({ id, watched_at: date(id), movie });
+    let pages = [[record(903), record(902), record(901)]];
+    const reads: number[] = [];
+    let interrupted = false;
+    const adapter = new TraktAdapter(async path => {
+      if (path === '/sync/last_activities') return { all: 'same-activity' };
+      const page = Number(new URL(path, 'https://fixture.invalid').searchParams.get('page'));
+      reads.push(page);
+      if (page === 2 && interrupted) throw new Error('Next history page unavailable');
+      return pages[page - 1] ?? [];
+    }, 'client', 'secret');
+    const execute = (id: string) => jobExecution.run({ id, attempts: 1, purpose: 'scheduled',
+      started: performance.now(), checkpoints: 0 }, () => importTraktFromAdapter(person.id, account.id, { adapter, sync }));
+    async function finish(id: string) {
+      for (let chunk = 0; chunk < 10; chunk++) {
+        try { return await execute(id); }
+        catch (error) { if (!(error instanceof JobYield)) throw error; }
+      }
+      throw new Error('The history fixture did not finish.');
+    }
+    const links = () => db.select({ reference: s.watchProviderLinks.reference, watchId: s.watchProviderLinks.watchId })
+      .from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId, account.syncAccountId!))
+      .orderBy(asc(s.watchProviderLinks.reference));
+
+    await db.insert(s.syncCheckpoints).values({ connectionId: account.id, kind: 'trakt-linked-history',
+      scanId: account.accountGeneration, cursor: 'same-activity', completedAt: new Date() });
+    await finish(await newAction());
+    const original = await links();
+    expect(original.map(link => link.reference)).toEqual(['901', '902', '903']);
+    expect(original.every(link => link.watchId)).toBe(true);
+
+    const id = await newAction();
+    const [partial] = await db.insert(s.traktImportStages).values({ actionId: id,
+      connectionId: account.id, accountGeneration: account.accountGeneration, category: 'history',
+      activity: 'same-activity', phase: 'cleaning', nextPage: 2, observationStartedAt: new Date() }).returning();
+    await db.insert(s.traktImportRecords).values({ stageId: partial.id, ordinal: 0, sortKey: date(903),
+      record: record(903), applied: true, observedMediaId: mediaId });
+    pages = [[record(903)], [record(901)]];
+    reads.length = 0;
+    interrupted = true;
+    await expect(execute(id)).rejects.toThrow('Next history page unavailable');
+    expect(reads).toEqual([1, 2]);
+    expect(await links()).toEqual(original);
+
+    interrupted = false;
+    await finish(id);
+    expect(reads).toEqual([1, 2, 2, 3]);
+    expect(await links()).toEqual([original[0], { reference: '902', watchId: null }, original[2]]);
+    const watches = await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId, person.id));
+    expect(watches.map(watch => watch.id).sort()).toEqual([original[0].watchId!, original[2].watchId!].sort());
+  } finally {
+    await db.delete(s.users).where(eq(s.users.id, person.id));
+  }
+}, 30_000);
+
 run('changed provider activity restarts incomplete census before applying observations',async()=>{
   const db=getDb(),id=await action();let activity='first',pages=0;
   const adapter=new TraktAdapter(async(path)=>{
@@ -86,7 +155,7 @@ run('changed provider activity restarts incomplete census before applying observ
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
-  expect(stage).toMatchObject({phase:'fetching',nextPage:1,restarts:1,activity:'second'});
+  expect(stage).toMatchObject({phase:'fetching',nextPage:1,restarts:1,activity:expect.stringMatching(/:second$/)});
   expect(await db.select().from(s.traktImportRecords).where(eq(s.traktImportRecords.stageId,stage.id))).toHaveLength(0);
   expect(pages).toBe(2);
   await db.update(s.outboxActions).set({state:'cancelled'}).where(eq(s.outboxActions.id,id));
@@ -122,7 +191,7 @@ run('repeated activity changes back off with a fresh fence and a stable retry ca
   for(let restart=0;restart<3;restart++)await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,4)).rejects.toThrow('changed repeatedly');
   const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
-  expect(stage).toMatchObject({phase:'fetching',nextPage:1,restarts:0,activity:String(version)});
+  expect(stage).toMatchObject({phase:'fetching',nextPage:1,restarts:0,activity:expect.stringMatching(new RegExp(`:${version}$`))});
   expect((await db.select().from(s.trackingState).where(eq(s.trackingState.mediaId,mediaId)))[0].watched).toBe(true);
   changing=false;
   for(let chunk=0;chunk<10;chunk++){

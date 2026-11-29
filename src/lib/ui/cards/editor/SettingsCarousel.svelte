@@ -3,10 +3,11 @@
   import { liquidGlass } from '#lib/ui/materials/glass.js';
   import { slidingPill } from '#lib/ui/materials/sliding-pill.js';
 
-  let { options, value, onchange }: {
+  let { options, value, onchange, label = 'Settings section' }: {
     options: { value: string; label: string }[];
     value: string;
     onchange: (value: string, direction: -1 | 1) => void;
+    label?: string;
   } = $props();
 
   const middle = 2;
@@ -132,7 +133,7 @@
 </script>
 
 <div class="picker-container glass" class:arrow-highlight={arrowHighlightWidth !== undefined} use:liquidGlass={{ variant: 'clear' }}>
-  <div class="segment-content">
+  <div class="segment-content fade-inline-edges">
     {#if arrowHighlightWidth !== undefined}
       <span class="sliding-pill-indicator centered-highlight" style:width={`${arrowHighlightWidth}px`} aria-hidden="true"></span>
     {/if}
@@ -145,7 +146,7 @@
       }}
       onwheel={event => { if (event.deltaX || event.shiftKey) { userScrolling = true; scrollTarget = undefined; } }}
       onkeydown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { userScrolling = true; scrollTarget = undefined; } }}>
-      <div class="segmented-control" class:rebasing bind:this={track} role="group" aria-label="Settings section"
+      <div class="segmented-control" class:rebasing bind:this={track} role="group" aria-label={label}
         use:slidingPill={allowPointerPreview}>
         {#each copies as copy}
           {#each options as option, index (option.value)}
@@ -171,7 +172,6 @@
     --edge-fade:min(48px,25%);
     position:relative;
     border-radius:inherit;
-    mask-image:linear-gradient(to right,transparent,black var(--edge-fade),black calc(100% - var(--edge-fade)),transparent);
   }
   .control-viewport {
     container-type:inline-size;

@@ -34,6 +34,13 @@ const accountNavigate = async (name: string) => {
   await page.getByRole('menu', { name: 'Account menu', exact: true })
     .getByRole('menuitem', { name, exact: true }).click();
 };
+const checkSettingsBackdrop = async () => {
+  const backdrop = page.locator('.sidebar-effect');
+  await expect(backdrop.locator(':scope > :first-child > .blur-band')).toHaveCount(2);
+  const tint = backdrop.locator(':scope > :last-child > .tint');
+  await expect(tint).toHaveCount(1);
+  await expect(tint).toHaveCSS('opacity', '0.9');
+};
 
 try {
   await page.goto(`${origin}/setup`);
@@ -141,40 +148,35 @@ try {
   console.log('PASS administrator title lock overrides personal presentation');
 
   step = 'preferences';
-  await page.goto(`${origin}/settings`);
-  await expect(page.getByRole('navigation', { name: 'Settings', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: /^Region/ })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Privacy & social', exact: true }).click();
-  await expect(page.getByRole('combobox', { name: /^Profile audience/ })).toBeVisible();
+  const settingsSidebar = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await page.goto(`${origin}/settings/appearance`);
+  await expect(settingsSidebar).toBeVisible();
+  await settingsSidebar.getByRole('button', { name: 'Regional metadata', exact: true }).click();
+  await expect(settingsSidebar.getByRole('button', { name: 'Region', exact: true })).toBeVisible();
+  await page.goto(`${origin}/settings/privacy`);
+  await expect(settingsSidebar).toBeVisible();
+  await expect(settingsSidebar.getByRole('button', { name: 'Profile visibility', exact: true })).toBeVisible();
   await page.goto(`${origin}/settings/features-policy`);
-  await expect(page.getByRole('navigation', { name: 'Settings', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: `Feature permissions for ${username}`, exact: true }).click();
-  const allowSidebar = page.getByRole('checkbox', { name: 'Allow Settings redesign', exact: true });
-  const enableSidebar = page.getByRole('checkbox', { name: 'Enable Settings redesign', exact: true });
-  if (!await enableSidebar.isChecked()) {
-    await allowSidebar.check();
-    await enableSidebar.check();
-    const applied = page.waitForResponse(response => response.url().endsWith('/features') && response.request().method() === 'PATCH');
-    await page.getByRole('button', { name: 'Save feature permissions', exact: true }).click();
-    expect((await applied).ok()).toBe(true);
-  }
+  await expect(settingsSidebar.getByRole('button', { name: `Feature permissions for ${username}`, exact: true })).toBeVisible();
   await page.goto(`${origin}/library`);
   const settingsBackground = new URL(page.url()).pathname;
   await accountNavigate('Settings');
-  const settingsSidebar = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(settingsSidebar).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Settings', exact: true })).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe(settingsBackground);
-  await expect(page.locator('.sidebar-effect .blur-band')).toHaveCount(4);
+  await checkSettingsBackdrop();
   await settingsSidebar.getByRole('link', { name: 'Appearance', exact: true }).click();
+  await settingsSidebar.getByRole('button', { name: 'Display', exact: true }).click();
   await page.getByLabel('Full-width content', { exact: true }).uncheck();
+  await settingsSidebar.getByRole('button', { name: 'Regional metadata', exact: true }).click();
   const regionPicker = page.getByRole('button', { name: 'Region', exact: true });
   await regionPicker.click();
   await page.getByRole('button', { name: 'United States', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Preferences saved.', { exact: true })).toBeVisible();
   await page.reload();
+  await settingsSidebar.getByRole('button', { name: 'Display', exact: true }).click();
+  await settingsSidebar.getByRole('button', { name: 'Regional metadata', exact: true }).click();
   await expect(page.getByLabel('Full-width content', { exact: true })).not.toBeChecked();
   await expect(regionPicker).toHaveAccessibleDescription('United States');
   await screenshot('settings-desktop');
@@ -195,6 +197,7 @@ try {
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
   await expect(settingsSidebar).toBeVisible();
   expect(new URL(page.url()).searchParams.get('detail')).toBe('/settings');
+  await checkSettingsBackdrop();
   await expect(settingsSidebar.getByRole('heading', { name: 'Settings', exact: true })).toBeAttached();
   await screenshot('settings-mobile');
   expect(
@@ -202,17 +205,12 @@ try {
   ).toBeLessThanOrEqual(1);
   console.log('PASS mobile layout and pointer menu');
 
-  step = 'restore classic settings';
+  step = 'default Settings on a direct route';
+  await page.goto(`${origin}/settings/features`);
+  await expect(settingsSidebar).toBeVisible();
+  await expect(settingsSidebar.getByRole('switch', { name: 'Settings redesign', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(settingsSidebar).not.toBeVisible();
-  await accountNavigate('Settings');
-  await settingsSidebar.getByRole('link', { name: 'Features', exact: true }).click();
-  await settingsSidebar.getByRole('switch', { name: 'Settings redesign', exact: true }).uncheck();
-  await settingsSidebar.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(settingsSidebar).toHaveCount(0);
-  await page.goto(`${origin}/settings/features`);
-  await expect(page.getByRole('navigation', { name: 'Settings', exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Settings redesign', exact: true })).not.toBeChecked();
 
   step = 'logout and login';
   await page.getByRole('button', { name: 'Account menu', exact: true }).click();

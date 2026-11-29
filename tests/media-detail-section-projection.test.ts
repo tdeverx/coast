@@ -103,14 +103,19 @@ test('guest projected detail skips child membership and preserves safe root/pare
  expect(await detail(id,false)).toEqual({...full,episodes:[],members:[],seasons:[]});expect(calls.flat()).toEqual([id,parent]);
 });
 
-test('full route applies the same section demand for signed-in and guest screen reads',async()=>{
- let source=await read('src/routes/media/[id]/+page.server.ts');
- source=source.replace("(await import('#lib/social/public.server.js')).publicDetails",'publicDetails');
+test('screen routes preserve the guest read and forward signed-in section links before querying data',async()=>{
+ const source=await read('src/routes/media/[id]/+page.server.ts');
  const calls:any[]=[],id=crypto.randomUUID(),query:any={from:()=>query,where:()=>Promise.resolve([])};
+ const redirect = Symbol('overlay');
  const load=compile(source,{v,error:(status:number)=>{throw Object.assign(Error('route'),{status});},eq,getDb:()=>({select:()=>query}),readingWorks:s.readingWorks,screenDetailChildren:target.screenDetailChildren,
-  readingDetailLoad:()=>{throw Error('Unexpected reading branch');},loadMediaDetails:async(...args:any[])=>{calls.push(['private',...args]);return{item:{id}};},publicDetails:async(...args:any[])=>{calls.push(['guest',...args]);return{item:{id}};}},'load');
- for(const section of [undefined,'reviews','credits','activity',crypto.randomUUID(),'insights'])for(const signedIn of [true,false]){
-  const request=new Request('http://test/media/'+id+(section?'?section='+section:'')),event={params:{id},locals:{user:signedIn?{id:'viewer'}:null},request,url:new URL(request.url),depends(){}};
-  await load(event);expect(calls.at(-1)).toEqual(signedIn?['private','viewer',id,request.signal,target.screenDetailChildren(section)]:['guest',id,target.screenDetailChildren(section)]);
+  openDetailLink:(url:URL)=>{calls.push(['overlay',url.pathname+url.search]);throw redirect;},
+  publicDetails:async(...args:any[])=>{calls.push(['guest',...args]);return{item:{id}};}},'load');
+ for(const section of [undefined,'reviews','credits','activity',crypto.randomUUID(),'insights']){
+  const request=new Request('http://test/media/'+id+(section?'?section='+section:'')),url=new URL(request.url);
+  const event={params:{id},locals:{user:null},request,url,depends(){}};
+  await load(event);
+  expect(calls.at(-1)).toEqual(['guest',id,target.screenDetailChildren(section)]);
+  await expect(load({...event,locals:{user:{id:'viewer'}}})).rejects.toBe(redirect);
+  expect(calls.at(-1)).toEqual(['overlay',url.pathname+url.search]);
  }
 });

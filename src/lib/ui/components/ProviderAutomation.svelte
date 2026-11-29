@@ -1,10 +1,11 @@
 <script lang="ts">
+  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { tick } from 'svelte';
   import type { ProviderSchedule } from '#lib/providers/schedule.js';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
-  import Heading from './Heading.svelte';
 
   const { change, feedback } = useClient();
 
@@ -55,46 +56,18 @@
 </script>
 
 {#if ['jellyfin', 'trakt', 'seerr', 'tmdb', 'steam'].includes(instance.provider)}
-  <div class="automation stack">
-    <Heading title="Automatic work"
-      >{#snippet actions()}<a class="small text-accent" href="/settings/jobs"
-          >View tasks & schedules</a
-        >{/snippet}</Heading
-    >
-    <label class="check"
-      ><input
-        type="checkbox"
-        checked={schedule.enabled}
-        disabled={busy || !instance.enabled}
-        onchange={(event) => void toggle('enabled', event.currentTarget.checked)}
-      />Run background jobs automatically</label
-    >
-    {#each choices as choice (choice.key)}<label class="check"
-        ><input
-          type="checkbox"
-          checked={!!schedule[choice.key]}
-          disabled={busy || !instance.enabled}
-          onchange={(event) => void toggle(choice.key, event.currentTarget.checked)}
-        />{choice.label}</label
-      >{/each}
-    <p class="small">
-      {!instance.enabled
+  <SettingsGroup label="Automatic work" icon="clock">
+    <SettingsSwitch label="Run background jobs automatically" descriptionBelow checked={schedule.enabled}
+      disabled={busy || !instance.enabled} onchange={checked => void toggle('enabled', checked)}
+      description={!instance.enabled
         ? 'Enable this integration to run background work.'
-        : !instance.schedule.enabled
-          ? 'Automatic work is paused. Your task settings are saved.'
-          : 'Selected tasks run on their schedules.'} Already queued jobs remain available in Jobs.
-    </p>
-
-  </div>
+        : !schedule.enabled
+          ? 'Task settings are saved while automatic work is paused. Find queued jobs in Jobs.'
+        : 'Selected tasks run on their schedules. Already queued jobs remain available in Jobs.'} />
+    {#each choices as choice (choice.key)}
+      <SettingsSwitch label={choice.label} descriptionBelow checked={!!schedule[choice.key]}
+        disabled={busy || !instance.enabled} onchange={checked => void toggle(choice.key, checked)} />
+    {/each}
+    <a class="settings-field-help text-accent" href="/settings/jobs">View tasks &amp; schedules</a>
+  </SettingsGroup>
 {/if}
-
-<style>
-  .automation {
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
-    gap: 12px;
-  }
-  .automation :global(.row-header) {
-    margin-bottom: 0;
-  }
-</style>

@@ -23,7 +23,6 @@
   let WorkActions = $state<typeof import('#lib/ui/components/WorkActions.svelte').default>(null!);
 
   let Toast = $state<typeof import('#lib/ui/components/Toast.svelte').default>(null!);
-  let SettingsRow = $state<typeof import('#lib/ui/components/SettingsRow.svelte').default>(null!);
   let OperationProgress = $state<typeof import('#lib/ui/components/OperationProgress.svelte').default>(null!);
   let Brand = $state<typeof import('#lib/ui/components/Brand.svelte').default>(null!);
   let Button = $state<typeof import('#lib/ui/components/Button.svelte').default>(null!);
@@ -114,7 +113,7 @@
   function openStyleMenu() { styleMenu?.openAt({ x: 24, y: 84 }); }
   const options=[{value:'all',label:'All'},{value:'watching',label:'Watching'},{value:'completed',label:'Completed'}];
   const loaders = import.meta.glob<{default: any}>('/src/lib/ui/components/*.svelte');
-  const recipes: Record<string,string[]> = {"PersistentPlayer":[],"SyncedControls":[],"OperationProgress":["OperationProgress","Button"],"SettingsRow":["SettingsRow","Button"],"Toast":["Toast","Button"],"AvatarPicker": ["Avatar", "Button", "Field", "RowFilter"], "AccountFields": ["Field"], "PartyCard": ["PartyCard", "Button", "PlaybackTimeline"], "ActivityHeader": ["ActivityHeader"], "ProgressBar": ["ProgressBar"], "ProgressiveBlur": ["ProgressiveBlur"], "IdentityCard": ["Avatar", "Button", "IdentityCard"], "FriendsPanel": ["Button", "FriendsPanel"], "StreamsPanel": ["Button", "StreamsPanel"], "FriendRoster": ["Button", "FriendRoster"], "NotificationInbox": ["Button", "NotificationInbox"], "RecommendAction": ["Button", "RecommendAction"], "ReactionActions": ["Button", "ReactionActions"], "SocialControls": ["Button", "SocialControls"], "Brand": ["Brand", "Button"], "Button": ["Button"], "CollectionProjectionSettings": ["Button", "CollectionProjectionSettings"], "ConflictList": ["Button", "ConflictList"], "ConnectionCard": ["Button", "ConnectionCard"], "DetailCard": ["Button", "DetailCard", "Shelf"], "Dialog": ["Button", "Dialog"], "EmptyState": ["Button", "EmptyState"], "FactList": ["Button", "FactList"], "Heading": ["Button", "Heading", "RowFilter"], "Header": ["Button", "Header"], "Icon": ["Button", "Icon"], "IntegrationSettings": ["Button", "IntegrationSettings"], "JobSchedule": ["Button", "JobSchedule"], "JobsSettings": ["Button", "JobsSettings"], "WorkMenu": ["Button", "WorkMenu"], "MediaActivity": ["Button", "MediaActivity"], "MediaCard": ["Button", "MediaCard"], "MediaDetailRows": ["Button", "MediaDetailRows"], "MediaDetails":["MediaDetails"],"DetailOverlay":["DetailOverlay","MediaDetails","Button"], "MediaPage": ["Button", "MediaPage", "RowFilter"], "MediaHero": ["Button", "MediaHero"], "MetadataEditor": ["Button", "MetadataEditor"], "MetricGrid": ["Button", "MetricGrid"], "NotificationToasts": ["Button", "NotificationToasts"], "Pagination": ["Button", "Pagination"], "PlaybackTimeline": ["Button", "PlaybackTimeline"], "ProfileEditor": ["Button", "ProfileEditor"], "ProfileRecap": ["Button", "ProfileRecap"], "ProviderAutomation": ["Button", "ProviderAutomation"], "QueueList": ["Button", "QueueList"], "TextLink": ["TextLink"], "Rating": ["Button", "Rating"], "RequestDialog": ["Button", "RequestDialog"], "RowFilter": ["Button", "RowFilter"], "RowStyleMenu": ["Button", "RowStyleMenu"], "SegmentedControl": ["Button", "SegmentedControl"], "Toggle": ["Toggle"], "Shelf": ["Button", "RowFilter", "Shelf"], "Avatar": ["Button", "Avatar"], "ChoiceGroup": ["Button", "ChoiceGroup"], "Field": ["Button", "Field"], "InlineField": ["InlineField"], "FormActions": ["Button", "FormActions"], "WorkActions": ["Button", "WorkActions"], "PartyMenu": ["Button", "PartyMenu"], "WorkListActions": ["Button", "WorkListActions"]};
+  const recipes: Record<string,string[]> = {"PersistentPlayer":[],"SyncedControls":[],"OperationProgress":["OperationProgress","Button"],"Toast":["Toast","Button"],"AvatarPicker": ["Avatar", "Button", "Field", "RowFilter"], "AccountFields": ["Field"], "PartyCard": ["PartyCard", "Button", "PlaybackTimeline"], "ActivityHeader": ["ActivityHeader"], "ProgressBar": ["ProgressBar"], "ProgressiveBlur": ["ProgressiveBlur"], "IdentityCard": ["Avatar", "Button", "IdentityCard"], "FriendsPanel": ["Button", "FriendsPanel"], "StreamsPanel": ["Button", "StreamsPanel"], "FriendRoster": ["Button", "FriendRoster"], "NotificationInbox": ["Button", "NotificationInbox"], "RecommendAction": ["Button", "RecommendAction"], "ReactionActions": ["Button", "ReactionActions"], "SocialControls": ["Button", "SocialControls"], "Brand": ["Brand", "Button"], "Button": ["Button"], "CollectionProjectionSettings": ["Button", "CollectionProjectionSettings"], "ConflictList": ["Button", "ConflictList"], "ConnectionCard": ["Button", "ConnectionCard"], "DetailCard": ["Button", "DetailCard", "Shelf"], "Dialog": ["Button", "Dialog"], "EmptyState": ["Button", "EmptyState"], "FactList": ["Button", "FactList"], "Heading": ["Button", "Heading", "RowFilter"], "Header": ["Button", "Header"], "Icon": ["Button", "Icon"], "IntegrationSettings": ["Button", "IntegrationSettings"], "JobSchedule": ["Button", "JobSchedule"], "JobsSettings": ["Button", "JobsSettings"], "WorkMenu": ["Button", "WorkMenu"], "MediaActivity": ["Button", "MediaActivity"], "MediaCard": ["Button", "MediaCard"], "MediaDetailRows": ["Button", "MediaDetailRows"], "MediaDetails":["MediaDetails"],"DetailOverlay":["DetailOverlay","MediaDetails","Button"], "MediaPage": ["Button", "MediaPage", "RowFilter"], "MediaHero": ["Button", "MediaHero"], "MetadataEditor": ["Button", "MetadataEditor"], "MetricGrid": ["Button", "MetricGrid"], "NotificationToasts": ["Button", "NotificationToasts"], "Pagination": ["Button", "Pagination"], "PlaybackTimeline": ["Button", "PlaybackTimeline"], "ProfileEditor": ["Button", "ProfileEditor"], "ProfileRecap": ["Button", "ProfileRecap"], "ProviderAutomation": ["Button", "ProviderAutomation"], "QueueList": ["Button", "QueueList"], "TextLink": ["TextLink"], "Rating": ["Button", "Rating"], "RequestDialog": ["Button", "RequestDialog"], "RowFilter": ["Button", "RowFilter"], "RowStyleMenu": ["Button", "RowStyleMenu"], "SegmentedControl": ["Button", "SegmentedControl"], "Toggle": ["Toggle"], "Shelf": ["Button", "RowFilter", "Shelf"], "Avatar": ["Button", "Avatar"], "ChoiceGroup": ["Button", "ChoiceGroup"], "Field": ["Button", "Field"], "InlineField": ["InlineField"], "FormActions": ["Button", "FormActions"], "WorkActions": ["Button", "WorkActions"], "PartyMenu": ["Button", "PartyMenu"], "WorkListActions": ["Button", "WorkListActions"]};
   $effect(() => {
     const selected = name;
     ready = false;
@@ -133,7 +132,6 @@
         case 'WorkListActions': WorkListActions = module.default; break;
 
         case 'Toast': Toast = module.default; break;
-        case 'SettingsRow': SettingsRow = module.default; break;
         case 'OperationProgress': OperationProgress = module.default; break;
         case 'Brand': Brand = module.default; break;
         case 'Button': Button = module.default; break;
@@ -310,9 +308,9 @@
     {:else if name==='ProgressiveBlur'}
       <BlurBackdrop>
         {#if scenario === 'gradient-only'}
-          <ProgressiveBlur size="78%" radius={0} tint="linear-gradient(to right, #2563eb, #9d38d2, #fc7151)" />
+          <ProgressiveBlur size="78%" radius={0} tint="linear-gradient(to right in oklab, #2563eb, #9d38d2, #fc7151)" />
         {:else if scenario === 'tinted'}
-          <ProgressiveBlur size="78%" tint="linear-gradient(to right, #2437a6, #943cd0, #f84d80)" />
+          <ProgressiveBlur size="78%" tint="linear-gradient(to right in oklab, #2437a6, #943cd0, #f84d80)" />
         {:else}
           <ProgressiveBlur size="78%" />
         {/if}
@@ -384,8 +382,6 @@
       </div>
     {:else if name==='Toast'}
       <Toast text={scenario==='error'?'A source is unavailable.':'Changes saved.'} kind={scenario==='error'?'error':'info'} actionLabel={scenario==='error'?'Retry':'Undo'} onaction={()=>{}} ondismiss={()=>{}} />
-    {:else if name==='SettingsRow'}
-      <SettingsRow title="Social" description="Friends, recommendations and shared activities." reason={scenario==='unavailable'?'Unavailable in installation settings. Your choice is remembered.':undefined}><input type="checkbox" aria-label="Social" bind:checked={available} disabled={scenario==='unavailable'} /></SettingsRow>
     {:else if name==='OperationProgress'}
       <OperationProgress label="Importing history" processed={scenario==='zero'?0:scenario==='complete'?100:42} total={scenario==='unknown'?null:scenario==='zero'?0:100} />
     {:else if name==='Shelf'}

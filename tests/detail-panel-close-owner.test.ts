@@ -23,7 +23,7 @@ const errorTypes=new Bun.Transpiler({loader:'ts'}).transformSync(client.slice(er
 let script=eraseTypeScript(await componentScript('src/lib/media/DetailPanel.svelte'));
 let presenterImports=0;
 script=script.replace(/import\((['"])#lib\/[^'"]+\.svelte\1\)/g,()=>{presenterImports++;return 'Promise.resolve({default:()=>{}})';});
-if(presenterImports!==10)throw Error('Review the actual presenter import seams before updating this fixture.');
+if(presenterImports!==11)throw Error('Review the actual presenter import seams before updating this fixture.');
 const code=compileRunes(`${errorTypes}
 export function create(boundary){
  const page=$state({state:{mediaDetailHref:undefined,mediaDetailDepth:1},url:new URL('http://fixture/library'),data:{user:{id:'viewer'},revision:0,capabilities:{screen:true,music:true,games:true,reading:true}}});

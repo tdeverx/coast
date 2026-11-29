@@ -16,6 +16,7 @@ const uuid='00000000-0000-4000-8000-000000000001';
 function fixture(kind:'movie'|'show',details:unknown,permissions=SeerrPermission.REQUEST|SeerrPermission.REQUEST_4K){
  const instance={id:uuid,name:'Request service',linkedMediaInstanceId:'linked'};
  const connection={id:uuid,settings:{requestOptionsCache:{}}};
+ const featureConfig={features:{screen:true,requests:true}};
  const counters={inserts:0,providerReads:0};
  const adapter=new SeerrAdapter(async path=>{
   counters.providerReads++;
@@ -28,9 +29,9 @@ function fixture(kind:'movie'|'show',details:unknown,permissions=SeerrPermission
   insert:()=>{counters.inserts++;throw Error('An already covered request must not enqueue work');},transaction:async(fn:(tx:unknown)=>unknown)=>fn(db)};
  const deps={...tables,v,getDb:()=>db,eq:()=>{},and:()=>{},sql:()=>{},groupDestination,seerrSeasonCoverage,requestClaimsQuality,requestDestinationLock,
   requestIdentity:async()=>({id:1,kind,season:null}),
-  getFeatureConfig:async()=>({features:{screen:true,requests:true}}),getSeerr:async()=>({adapter,account:{id:7,permissions},connection,linkedJellyfinUserId:'linked-user'}),
+  getFeatureConfig:async()=>featureConfig,getSeerr:async()=>({adapter,account:{id:7,permissions},connection,linkedJellyfinUserId:'linked-user'}),
   ProviderActionError,instanceFetchConfig:async()=>{throw Error('Unexpected cache fallback');},getInstance:async()=>instance,
-  uuid:v.pipe(v.string(),v.uuid()),requireFeature:async()=>{},requireFeatureInTransaction:async()=>{},connectionFor:async()=>({connection}),trackInTransaction:async()=>{},context:{getStore:()=>undefined},correlationId:()=>uuid};
+  uuid:v.pipe(v.string(),v.uuid()),requireFeature:async()=>featureConfig,requireFeatureInTransaction:async()=>{},connectionFor:async()=>({connection}),trackInTransaction:async()=>{},context:{getStore:()=>undefined},correlationId:()=>uuid};
  const requestOptions=load(optionsSource,'requestOptions',deps);
  const requestMedia=load(commandSource,'requestMedia',{...deps,requestOptions});
  return{requestOptions:()=>requestOptions(uuid,uuid),requestMedia:(is4k=false,seasons:number[]=[])=>requestMedia(uuid,{mediaId:uuid,instanceId:uuid,is4k,seasons}),counters};

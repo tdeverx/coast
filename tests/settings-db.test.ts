@@ -18,8 +18,9 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { effectiveReleaseDate, snapshotRank } from '../src/lib/catalogue/metadata/release-date.server';
 import { mediaViewsForIds, screenWorkSummaries } from '../src/lib/server/queries/media';
 import { metadataSnapshots, providerInstances, traktCatalogueIssues, works } from '../src/lib/server/db/schema';
-import { load as loadSettings } from '../src/routes/settings/[[section]]/+page.server';
+import { GET as openSettings } from '../src/routes/settings/[[section]]/+server';
 import { GET as loadSidebar } from '../src/routes/api/v1/settings/sidebar/+server';
+import { listHomeProfiles, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
 
 const target = process.env.TEST_DATABASE_URL;
 const enabled = !!target && new URL(target).pathname.startsWith('/coast_settings_test');
@@ -44,27 +45,57 @@ describe.skipIf(!enabled)('settings persistence', () => {
   });
   afterAll(closeDb);
 
-  test('sidebar data honours its feature grant, administrator roles and Library-only navigation', async () => {
-    const sidebarMember = await createUser(admin,{username:'sidebar-member',password:'Sidebar-test-passphrase!'});
+  test('Settings opens by default while administrator and Library-only boundaries still apply', async () => {
     const request = (user: SessionUser | null, target: string) => loadSidebar({locals:{user},url:new URL(
       `https://coast.fixture/api/v1/settings/sidebar?${new URLSearchParams({target})}`),
     } as Parameters<typeof loadSidebar>[0]);
+    expect((await request(null,'/settings/appearance')).status).toBe(401);
+    expect((await request(member,'/settings/appearance')).status).toBe(200);
+    expect((await request(member,'/settings/integrations')).status).toBe(403);
+    expect((await request(member,'https://example.invalid/settings/appearance')).status).toBe(404);
+    expect((await request(admin,'/home-profiles?manage=1')).status).toBe(404);
+    const managed = {...member,access:{...member.access,libraryOnly:true}};
+    expect((await request(managed,'/settings/connections')).status).toBe(403);
+    const response = await request(managed,'/settings/appearance');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toMatchObject({section:'appearance',config:null});
+    const direct = async (user: SessionUser, target: string) => openSettings({
+      locals:{user},url:new URL(target,'https://coast.fixture'),
+    } as Parameters<typeof openSettings>[0]);
+    await expect(direct(admin,'/settings/users?view=invites')).rejects.toMatchObject({
+      status:303,location:'/for-you?detail=%2Fsettings%2Fusers%3Fview%3Dinvites',
+    });
+    await expect(direct(managed,'/settings/appearance')).rejects.toMatchObject({
+      status:303,location:'/library?detail=%2Fsettings%2Fappearance',
+    });
+    await expect(direct(member,'/settings/integrations')).rejects.toMatchObject({status:403});
+    await expect(direct(admin,'/settings/unknown')).rejects.toMatchObject({status:404});
+  });
+
+  test('home profiles require an enabled experiment and stay scoped to their owner', async () => {
+    const owner = await createUser(admin, { username: 'home-owner', password: 'Home-test-passphrase!' });
+    const other = await createUser(admin, { username: 'other-home', password: 'Home-test-passphrase!' });
     try {
-      expect((await request(null,'/settings/appearance')).status).toBe(401);
-      expect((await request(sidebarMember,'/settings/appearance')).status).toBe(403);
-      await updateMemberFeatures(admin,sidebarMember.id,{ permissions:{settingsSidebar:true}, preferences:{settingsSidebar:true} });
-      expect((await request(sidebarMember,'/settings/integrations')).status).toBe(403);
-      expect((await request(sidebarMember,'https://example.invalid/settings/appearance')).status).toBe(404);
-      const managed = {...sidebarMember,access:{...sidebarMember.access,libraryOnly:true}};
-      expect((await request(managed,'/settings/connections')).status).toBe(403);
-      const response = await request(managed,'/settings/appearance');
-      expect(response.status).toBe(200);
-      expect(response.headers.get('cache-control')).toBe('private, no-store');
-      expect(await response.json()).toMatchObject({section:'appearance',config:null});
-      await updateMemberFeatures(admin,sidebarMember.id,{ permissions:{settingsSidebar:false} });
-      expect((await request(sidebarMember,'/settings/appearance')).status).toBe(403);
+      await expect(listHomeProfiles(null)).rejects.toMatchObject({ status: 401 });
+      await expect(listHomeProfiles(owner)).rejects.toMatchObject({ code: 'feature_disabled' });
+      await updateMemberFeatures(admin, owner.id, { permissions: { homeProfiles: true } });
+      await expect(saveHomeProfile(owner, { name: 'Riley' })).rejects.toMatchObject({ code: 'feature_disabled' });
+      await updateUserSettings(owner, { features: { homeProfiles: true } });
+      await updateMemberFeatures(admin, other.id, { permissions: { homeProfiles: true }, preferences: { homeProfiles: true } });
+
+      await expect(saveHomeProfile(owner, { name: '   ' })).rejects.toMatchObject({ status: 400 });
+      const profile = await saveHomeProfile(owner, { name: ' Riley ' });
+      expect(await listHomeProfiles(owner)).toEqual([{ id: profile.id, name: 'Riley' }]);
+      expect(await listHomeProfiles(other)).toEqual([]);
+      await expect(saveHomeProfile(other, { id: profile.id, name: 'Wrong home' })).rejects.toMatchObject({ status: 404 });
+      await saveHomeProfile(owner, { id: profile.id, name: 'Riley Coast' });
+
+      await updateMemberFeatures(admin, owner.id, { permissions: { homeProfiles: false } });
+      await expect(saveHomeProfile(owner, { id: profile.id, name: 'Should stay hidden' })).rejects.toMatchObject({ code: 'feature_disabled' });
+      await updateMemberFeatures(admin, owner.id, { permissions: { homeProfiles: true }, preferences: { homeProfiles: true } });
+      expect(await listHomeProfiles(owner)).toEqual([{ id: profile.id, name: 'Riley Coast' }]);
     } finally {
-      await getSql()`delete from users where id=${sidebarMember.id}`;
+      await getSql()`DELETE FROM users WHERE id IN (${owner.id}, ${other.id})`;
     }
   });
 
@@ -74,8 +105,14 @@ describe.skipIf(!enabled)('settings persistence', () => {
       baseUrl: 'https://trakt-review.fixture.invalid' }).returning();
     await db.insert(traktCatalogueIssues).values({ instanceId: source.id, externalId: '42', title: 'Unmapped season',
       kind: 'season', seasonNumber: 1, reason: 'missing-tmdb-item' });
-    const loadReview = (user: SessionUser) => loadSettings({ locals: { user }, params: { section: 'integrations' },
-      depends() {}, url: new URL('https://coast.fixture/settings/integrations?view=unmatched-trakt') } as Parameters<typeof loadSettings>[0]);
+    const loadReview = async (user: SessionUser) => {
+      const target='/settings/integrations?view=unmatched-trakt';
+      const response=await loadSidebar({
+        locals:{user},url:new URL(`https://coast.fixture/api/v1/settings/sidebar?${new URLSearchParams({target})}`),
+      } as Parameters<typeof loadSidebar>[0]);
+      if (!response.ok) throw {status:response.status};
+      return response.json();
+    };
     await expect(loadReview(member)).rejects.toMatchObject({ status: 403 });
     expect(await loadReview(admin)).toMatchObject({ unmatchedCatalogue: { provider: 'trakt', items: [
       { server: source.name, item: { title: 'Unmapped season', reason: 'missing-tmdb-item' } },

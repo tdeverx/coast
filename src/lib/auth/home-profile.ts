@@ -1,0 +1,118 @@
+import type { MemberPreferences } from './invites';
+import type { HomeJellyfinPolicy, JellyfinConfiguration } from './jellyfin-preset';
+import type { FeatureChoices, FeaturePermissions, FeatureValues } from '../features';
+
+export type ProfileArtwork = { name: string; image: string };
+
+const avatarImages = 'https://raw.githubusercontent.com/cedev-1/jellyfin-avatars/1fe149a9ee11b58e99d5004ae060fc9bf6b6e268';
+
+function avatarPack(folder: string, label: string, count: number, extension: string | ((number: number) => string)) {
+  return {
+    value: folder,
+    label,
+    batchSize: folder === 'Steam' ? 6 : 18,
+    artwork: Array.from({ length: count }, (_, index) => {
+      const number = index + 1;
+      const fileExtension = typeof extension === 'string' ? extension : extension(number);
+      return {
+        name: `${label} avatar ${number}`,
+        image: `${avatarImages}/${folder}/${folder}-${number}.${fileExtension}`,
+      };
+    }),
+  };
+}
+
+// Xbox One uses three file extensions for the same numbered filenames.
+const xboxJpeg = new Set([
+  1, 4, 17, 30, 43, 56, 69, 82, 95, 108, 121, 133, 136, 148, 160, 172, 184, 196, 208, 220,
+  224, 226, 228, 231, 233, 235, 237, 239, 241, 243, 245, 247, 249, 251, 254, 256, 258, 260,
+  262, 264, 266, 268, 270, 273, 286, 299, 312, 325,
+]);
+const xboxJpg = new Set([2, 5, 18, 31, 44, 57, 70, 83, 96, 109, 134, 229, 252, 274, 287, 300, 313, 326]);
+function xboxExtension(number: number) {
+  if (xboxJpeg.has(number)) return 'jpeg';
+  return xboxJpg.has(number) ? 'jpg' : 'png';
+}
+
+const disney = avatarPack('dp', 'Disney+', 210, 'png');
+const netflix = avatarPack('nf', 'Netflix', 320, 'png');
+const playstation = avatarPack('playstation', 'PlayStation', 386, 'png');
+export const avatarPacks = [
+  disney,
+  netflix,
+  avatarPack('one', 'Xbox One', 337, xboxExtension),
+  playstation,
+  avatarPack('pp', 'Paramount+', 138, 'png'),
+  avatarPack('pv', 'Prime Video', 257, 'png'),
+  avatarPack('Steam', 'Steam', 835, 'gif'),
+  avatarPack('sonny', 'Sonny Angels', 26, 'jpg'),
+];
+
+export const ratings = [
+  { id: 'none', label: 'No limit' },
+  { id: 'all', label: 'All ages' },
+  { id: '7', label: 'Up to 7+' },
+  { id: '13', label: 'Up to 13+' },
+  { id: '16', label: 'Up to 16+' },
+] as const;
+
+export type ProfileLibrary = { id: string; name: string; ownerHasAccess: boolean };
+export type Profile = {
+  id: string;
+  name: string;
+  artwork?: ProfileArtwork;
+  locked: boolean;
+  libraries: string[];
+  maximumRating: (typeof ratings)[number]['id'];
+  hideUnrated: boolean;
+  unavailable?: boolean;
+  jellyfinStatus?: string;
+  access?: ManagedProfileAccess;
+  promotion?: 'pending' | 'independent';
+  linkedAccount?: { username: string };
+};
+
+export function profileArtwork(image: string | null | undefined) {
+  if (!image) return undefined;
+  for (const pack of avatarPacks) {
+    const artwork = pack.artwork.find(candidate => candidate.image === image);
+    if (artwork) return artwork;
+  }
+}
+
+export const primaryProfile = 'owner';
+
+export type ManagedProfileAccess = {
+  permissions: FeaturePermissions;
+  preferences: FeatureChoices;
+  defaults: MemberPreferences;
+  jellyfin: HomeJellyfinPolicy;
+  jellyfinConfiguration?: Omit<JellyfinConfiguration,'EnableLocalPassword'>;
+  jellyfinTimeZone?: string;
+  expiresAt: string | null;
+  suspended: boolean;
+  adminSuspended?: boolean;
+};
+export type HomeAccessScope = {
+  features: FeatureValues;
+  expiresAt: string | null;
+  maxBitrateMbps: number;
+  allowTranscoding: boolean;
+  sharedBitrateMbps?: number;
+};
+export function initialManagedAccess(): ManagedProfileAccess {
+  return {permissions:{},preferences:{},defaults:{},jellyfin:{},expiresAt:null,suspended:false};
+}
+
+export type ProfileDraft = Profile & { pin?: string };
+export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork };
+export type ProfileManagerActions = {
+  save: (profile: ProfileDraft) => void | string | Promise<void | string>;
+  verifyMember: (username: string, password: string) => HomeMemberProof | Promise<HomeMemberProof>;
+  linkMember: (member: HomeMemberProof, pin: string) => void | Promise<void>;
+  unlink: (id: string) => void | Promise<void>;
+  syncJellyfin?: (id: string) => Promise<void>;
+  revokeSessions?: (id: string) => Promise<void>;
+  cancelPromotion?: (id: string) => Promise<void>;
+  promote: (profile: Profile) => string | void | Promise<string | void>;
+};

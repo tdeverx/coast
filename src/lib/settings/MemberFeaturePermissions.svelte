@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { featureDefinitions, featureGranted, experimentalFeatures, type Feature, type FeatureChoices, type FeatureConfiguration, type FeaturePermissions } from '#lib/features.js';
+  import { featureGranted, type Feature, type FeatureChoices, type FeatureConfiguration, type FeaturePermissions } from '#lib/features.js';
   import type { UserSettings } from '#lib/server/db/schema.js';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import MemberFeatureRows from './MemberFeatureRows.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
@@ -10,8 +11,8 @@
   const { api, change, feedback } = useClient('current-viewer');
 
   type Snapshot = { permissions: FeaturePermissions; preferences: FeatureChoices };
-  let { account, config, classic = false }: {
-    account: {id: string; username: string; role: string; settings: UserSettings}; config: FeatureConfiguration; classic?: boolean;
+  let { account, config }: {
+    account: {id: string; username: string; role: string; settings: UserSettings}; config: FeatureConfiguration;
   } = $props();
   let expanded = $state(false);
   let pending = $state(false);
@@ -76,32 +77,23 @@
 </script>
 
 <div class="permission-editor">
-  {#if classic}
-    <button type="button" class="button control-subtle" aria-expanded={expanded} aria-controls={expanded ? id : undefined} disabled={pending} onclick={toggle}>
-      Feature permissions for {account.username}
-    </button>
-  {:else}<AuthSurface>
+  <AuthSurface>
     <button type="button" class="menu-row" aria-expanded={expanded} aria-controls={expanded ? id : undefined} disabled={pending} onclick={toggle}>
       <Icon name="shield" size={16} />
       <span class="permission-name">Feature permissions for {account.username}</span>
       <span class="menu-chevron" class:expanded><Icon name="right" size={16} /></span>
     </button>
-  </AuthSurface>{/if}
+  </AuthSurface>
   {#if error}<p class="small" role="alert">{error}</p>{/if}
   {#if expanded}
-    <form id={id} class="permission-editor" class:panel={classic} onsubmit={save}>
+    <form id={id} class="permission-editor" onsubmit={save}>
       <p class="small">Allow makes the feature available in the member’s Settings. Enabled sets the member’s current preference. Members can change it themselves.</p>
       <fieldset disabled={pending} class="permission-editor">
         {#each [false, true] as experimental}
           {@const label = experimental ? 'Experimental features' : 'Features'}
-          {#if classic}
-            <h3>{label}</h3>
+          <SettingsGroup {label} icon={experimental ? 'sliders' : 'sparkle'}>
             {@render permissionRows(experimental)}
-          {:else}
-            <SettingsGroup {label} icon={experimental ? 'sliders' : 'sparkle'}>
-              {@render permissionRows(experimental)}
-            </SettingsGroup>
-          {/if}
+          </SettingsGroup>
         {/each}
       </fieldset>
       <Button size="segment" type="submit" disabled={pending || !dirty}>Save feature permissions</Button>
@@ -110,16 +102,8 @@
 </div>
 
 {#snippet permissionRows(experimental: boolean)}
-  {#each featureDefinitions.filter(([key]) => experimentalFeatures.includes(key) === experimental) as [key, label] (key)}
-    {@const allowed = permissions[key] ?? granted(key)}
-    <div class="permission-row">
-      <span>{label}</span>
-      <label><input type="checkbox" aria-label={`Allow ${label}`} checked={allowed}
-        onchange={event => setPermission(key, event.currentTarget.checked)} /> Allow</label>
-      <label><input type="checkbox" aria-label={`Enable ${label}`} checked={preferences[key] ?? selected(key)}
-        disabled={!allowed} onchange={event => setPreference(key, event.currentTarget.checked)} /> Enabled</label>
-    </div>
-  {/each}
+  <MemberFeatureRows {experimental} allowed={key=>permissions[key]??granted(key)} enabled={key=>preferences[key]??selected(key)}
+    onallow={setPermission} ontoggle={setPreference} />
 {/snippet}
 
 <style>
@@ -127,8 +111,4 @@
   .permission-name { flex: 1; text-align: start; }
   .menu-chevron.expanded { transform: rotate(90deg); }
   fieldset { border: 0; padding: 0; }
-  h3 { font-size: var(--text-md); }
-  .permission-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--auth-gap); align-items: center; }
-  label { display: flex; align-items: center; gap: var(--auth-action-gap); font-size: var(--text-sm); }
-  input { accent-color: var(--accent); }
 </style>

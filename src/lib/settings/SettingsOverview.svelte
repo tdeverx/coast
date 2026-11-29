@@ -11,7 +11,7 @@
   import './settings-surface.css';
 
   let { section, requestedArea, requestedGroup, identity, appearanceNote, privacyNote,
-    admin, libraryOnly, saveForm, busy, dirty, onclose, children: content, dialogs, subnavigation, panelKey }: {
+    admin, libraryOnly, homeProfiles = false, saveForm, busy, dirty, onclose, children: content, dialogs, subnavigation, panelKey }: {
     section?: SettingsSection;
     requestedArea: string | null;
     requestedGroup: string | null;
@@ -20,6 +20,7 @@
     privacyNote: string;
     admin: boolean;
     libraryOnly: boolean;
+    homeProfiles?: boolean;
     saveForm?: string;
     busy: boolean;
     dirty: boolean;
@@ -130,6 +131,10 @@
     {@render inlineBody()}
     <GlassSeparator />
   {/if}
+  {#if homeProfiles && !libraryOnly}
+    <AuthSurface>{@render row('Manage profiles','friends','/home-profiles?manage=1')}</AuthSurface>
+    <GlassSeparator />
+  {/if}
   {#if !libraryOnly}
     <AuthSurface>{@render personalRow('connections', 'Connections', undefined, showContent)}</AuthSurface>
     {#if showContent && expanded === 'connections'}{@render inlineBody()}{/if}
@@ -228,7 +233,7 @@
     </nav>
   </header>
 
-  <SettingsPanels section={area} {direction} liveBackdrop>
+  <SettingsPanels section={area} {direction}>
     {#snippet children(panel)}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard accessible.) -->
       <div class="settings-scroll" role="region" aria-label={`${title} content`} tabindex="0" data-select-viewport

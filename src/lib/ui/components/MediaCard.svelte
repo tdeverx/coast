@@ -49,6 +49,7 @@
     overlay: baseOverlay = 'none',
     artworkPriority: baseArtworkPriority,
     artworkOnly = false,
+    artworkSelection,
     onselect,
     social,
     showFriends = true,
@@ -88,6 +89,7 @@
     overlay?: MediaCardOverlay;
     artworkPriority?: ArtworkPriority;
     artworkOnly?: boolean;
+    artworkSelection?: { selected: boolean; select: () => void };
     onselect?: (item: MediaView) => void;
     showActivityContext?: boolean;
     showActivityHeader?: boolean;
@@ -120,7 +122,8 @@
     social?:{friends:{username:string;avatar?:string|null;status?:import('#lib/social/status.js').ActivityStatus}[];total:number};
     showFriends?: boolean;
   } = $props();
-  const layout = $derived(!preview && personalise && !artworkOnly && page.data.capabilities?.cardLayouts === true
+  const hasOnlyArtwork = $derived(artworkOnly || !!artworkSelection);
+  const layout = $derived(!preview && personalise && !hasOnlyArtwork && page.data.capabilities?.cardLayouts === true
     ? layoutForCard(page.data.user?.settings.cardLayouts, item.kind) : undefined);
   const preferences = $derived(layout?.settings);
   const shape = $derived(preferences?.shape && preferences.shape !== 'auto' ? preferences.shape : baseShape);
@@ -158,7 +161,7 @@
   const wantsTaste = $derived((metric === 'auto' && Object.values(badgeSlots).some(requestsTaste)) ||
     (showCaption && metadataLayers?.some(({ fields }) => fields.some(requestsTaste))));
   const tasteId=$derived(!preview && tasteOverride === undefined && page.data.experimentalCardTasteScores && wantsTaste &&
-    !artworkOnly && !item.captionActor && item.kind !== 'collection' && item.kind !== 'episode' && item.kind !== 'season' &&
+    !hasOnlyArtwork && !item.captionActor && item.kind !== 'collection' && item.kind !== 'episode' && item.kind !== 'season' &&
     !('href' in item && item.href === null) && canShowTaste(item, page.data.capabilities) ? detailTaste(item)?.workId : undefined);
   const tasteBatch=$derived(tasteId ? getTasteBatch() : undefined);
   let match=$state.raw<{batch:NonNullable<ReturnType<typeof getTasteBatch>>;id:string;score:number}>();
@@ -382,6 +385,14 @@
   />{/if}
 {/snippet}
 
+{#snippet artworkContents()}
+  {#if artwork}{@render artworkImage()}
+  {:else if artworkStyle !== 'none'}<div class="fallback">
+    <Icon name={item.kind === 'artist' || item.kind === 'person' ? 'user'
+      : ['album', 'track', 'game', 'show', 'book', 'comic'].includes(item.kind) ? 'library' : 'film'} size={32} />
+  </div>{/if}
+{/snippet}
+
 {#snippet friendHeads()}
   {#if cardSocial}
     <SocialControls friends={cardSocial.friends} total={cardSocial.total} href={activityHref}
@@ -472,7 +483,16 @@
   </div>
 {/snippet}
 
-{#if artworkOnly}
+{#if artworkSelection}
+  <div class="media-card" class:loading>
+    <div class="art media-surface-edge {shape}" class:skeleton={loading} class:contained>
+      <button type="button" class="art-link art-choice" aria-label={item.title} title={item.title}
+        aria-pressed={artworkSelection.selected} disabled={loading} onclick={artworkSelection.select}>
+        {@render artworkContents()}
+      </button>
+    </div>
+  </div>
+{:else if artworkOnly}
   {#if artwork}
     <div class="media-card" class:loading aria-hidden="true">
       <div class="art media-surface-edge {shape}" class:skeleton={loading}>
@@ -528,19 +548,7 @@
       role={primaryMenu && !showPrimaryAction ? 'button' : undefined} aria-haspopup={primaryMenu && !showPrimaryAction ? 'menu' : undefined}
       onkeydown={event => { if (primaryMenu && !showPrimaryAction && event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
       onclick={event => { if (primaryMenu && !showPrimaryAction) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); void openMenu({ x: rect.left, y: rect.bottom }); } else select(event); }} draggable="false">
-      {#if artwork}{@render artworkImage()}
-      {:else if artworkStyle !== 'none'}<div class="fallback">
-          <Icon
-            name={item.kind === 'artist' || item.kind === 'person'
-              ? 'user'
-              : item.kind === 'album' || item.kind === 'track' || item.kind === 'game'
-                ? 'library'
-                : item.kind === 'show' || item.kind === 'book' || item.kind === 'comic'
-                  ? 'library'
-                  : 'film'}
-            size={32}
-          />
-        </div>{/if}
+      {@render artworkContents()}
     </a>
     {#if overlayImage}
       <img
@@ -803,7 +811,7 @@
   .art:is(:hover, :has(:focus-visible)) {
     --card-controls-opacity:1;
     --card-controls-pointer-events:auto;
-    transform: scale(1.03);
+    transform: scale(var(--media-card-hover-scale, 1.03));
   }
   @media (width < 640px) {
     .art {
@@ -826,6 +834,8 @@
     -webkit-touch-callout: none;
     user-select: none;
   }
+  .art-choice { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+  .art-choice:disabled { opacity: 1; cursor: default; }
   .art-link img {
     width: 100%;
     height: 100%;
@@ -861,7 +871,7 @@
     z-index: 1;
   }
   .art:is(:hover, :has(:focus-visible))::before {
-    opacity: 0.4;
+    opacity: var(--media-card-hover-dim, 0.4);
   }
   .art::after {
     --card-edge-width:var(--media-surface-edge-width);

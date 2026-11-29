@@ -3,6 +3,8 @@
   import {activityStatus,preferenceLabels,statusPreferences,statusLabels,type StatusPreference} from '#lib/social/status.js';
   import {menuCondition,useMenuPreview} from '#lib/ui/controls/menu-preview.js';
   import {useClient, reportFailure } from '#lib/ui/client-context.js';
+  import { blackFadeGradient } from '#lib/ui/materials/black-fade.js';
+  const headerScrim = blackFadeGradient('top', 'var(--canvas)', 119 / 255);
   const {preview,api,feedback}=useClient();
   const fixture=preview?useMenuPreview():undefined;
   const allowed=(key:Parameters<typeof menuCondition>[0],actual:boolean)=>menuCondition(key,actual,preview,fixture);
@@ -28,7 +30,6 @@
   import { profilePath } from '#lib/profile/url.js';
   import { copyProfileLink } from '#lib/profile/copy-link.js';
   import { navigateMedia } from '#lib/ui/media-navigation.js';
-  import { settingsSidebarHref } from '#lib/settings/navigation.js';
   import { page, navigating } from '$app/state';
   import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
@@ -133,11 +134,8 @@
   reportFailure(()=>status.error);
 </script>
 
-{#if page.data.capabilities?.settingsSidebar}
-  <div class="header-gradient" class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible} aria-hidden="true"></div>
-{/if}
+<div class="header-gradient" style:--header-scrim={headerScrim} class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible} aria-hidden="true"></div>
 <header
-  class:settings-redesign={page.data.capabilities?.settingsSidebar}
   class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible}
   inert={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible}
 >
@@ -184,7 +182,8 @@
         label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         ><Icon name="bell" size={21} />{#if unread}<i></i>{/if}</Button
       ><Button menu label="Account menu"
-        >{#snippet trigger()}<span class="avatar"><Avatar name={user.username} src={user.settings?.profile?.avatar} label="Your profile" size={28} status={page.data.capabilities?.presence===false?'offline':status.status} class="header-icon" /></span
+        >{#snippet trigger()}<span class="avatar"><Avatar name={page.data.homeProfileName ?? user.username}
+          src={page.data.homeProfileArtwork ?? user.settings?.profile?.avatar} label="Your profile" size={28} status={page.data.capabilities?.presence===false?'offline':status.status} class="header-icon" /></span
           >{/snippet}{#snippet children()}
           {#if !restricted}
             {@const ownProfile = profilePath(user.username)}
@@ -234,10 +233,11 @@
           {#if page.data.capabilities?.cardLayouts === true}
             <Button item icon="settings05" href="/personalise">Personalise</Button>
           {/if}
-          <Button item icon="settings" href="/settings">Settings</Button>
-          {#if page.data.capabilities?.settingsSidebar === true}
-            <Button item icon="settings05" onclick={() => void navigateMedia(settingsSidebarHref)}>Settings sidebar</Button>
+          {#if page.data.capabilities?.homeProfiles === true || page.data.activeHomeProfile}
+            <Button item icon="friends" href="/home-profiles">Switch profile</Button>
           {/if}
+          {#if page.data.linkedHomes}<Button item icon="link" href="/home-profiles/linked">Linked homes</Button>{/if}
+          <Button item icon="settings" href="/settings">Settings</Button>
           {#if user.role === 'admin'}<Button item icon="shield" href="/settings/admin"
               >Admin</Button>{/if}
           <div class="menu-divider" role="separator"></div>
@@ -260,15 +260,12 @@
     z-index: 80;
     pointer-events: none;
   }
-  header:not(.settings-redesign) {
-    background: linear-gradient(color-mix(in srgb, var(--canvas) calc(119 / 255 * 100%), transparent), transparent);
-  }
   .header-gradient {
     position: fixed;
     inset: 0 0 auto;
     z-index: 78;
     height: var(--app-header-height, 64px);
-    background: linear-gradient(color-mix(in srgb, var(--canvas) calc(119 / 255 * 100%), transparent), transparent);
+    background: var(--header-scrim);
     pointer-events: none;
   }
   .header-inner {

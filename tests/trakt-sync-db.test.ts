@@ -68,7 +68,8 @@ run('import-only sync pairs exact Jellyfin and Trakt watches and keeps Trakt rem
     const remote = [record(401, first), record(402, first, numericId + 9)];
     const adapter = new TraktAdapter(async (path, init) => {
       expect(init?.method ?? 'GET').toBe('GET');
-      if (path.split('?')[0] === '/sync/history') return remote;
+      const url = new URL(path, 'https://fixture.invalid');
+      if (url.pathname === '/sync/history') return url.searchParams.get('page') === '1' ? remote : [];
       throw new Error(`Unexpected fixture read ${path}`);
     }, 'fixture-client', 'fixture-secret');
     const importHistory = () => importTraktFromAdapter(person.id, account.id, { adapter, sync: {
@@ -532,7 +533,8 @@ run('staged history follows a verified TMDB episode across numbering differences
   const [job] = await db.insert(outboxActions).values({userId,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind:'trakt.import',payload:{},state:'running',attempts:1}).returning();
   const adapter = new TraktAdapter(async path => {
     if(path === '/sync/last_activities')return {all:'2026-11-21T00:00:00Z'};
-    if(path.startsWith('/sync/history?'))return [{id:101,watched_at:'1991-08-25T18:22:00Z',show:series,episode}];
+    if(path.startsWith('/sync/history?'))return new URL(path,'https://fixture.invalid').searchParams.get('page') === '1'
+      ? [{id:101,watched_at:'1991-08-25T18:22:00Z',show:series,episode}] : [];
     throw new Error(`Unexpected Trakt read: ${path}`);
   },'fixture-client','fixture-secret');
   let outcome: Awaited<ReturnType<typeof importTraktFromAdapter>> | undefined;

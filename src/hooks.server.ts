@@ -56,9 +56,18 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   if (session) {
     event.locals.user = session.user;
     event.locals.expiresAt = session.expiresAt;
+    event.locals.linkedHomes = session.linkedHomes;
+    event.locals.home = session.home ?? (session.sessionId ? {
+      sessionId:session.sessionId,ownerId:session.user.id,profileId:null,choosing:false,ownerVerified:true,
+    } : undefined);
     if (session.token) setSessionCookie(event.cookies, session.token, session.expiresAt, event.url);
   }
-  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !managedRoute(event.url.pathname,event.request.method)) {
+  const homeRoute = event.url.pathname === '/home-profiles' || event.url.pathname === '/api/v1/home-profiles';
+  if (event.locals.home?.choosing && !homeRoute && !['/logout','/setup'].includes(event.url.pathname)) {
+    if (event.url.pathname.startsWith('/api/')) return Response.json({error:'Choose a profile first.'},{status:403});
+    redirect(303,'/home-profiles');
+  }
+  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
     redirect(303,'/library');
   }
@@ -75,7 +84,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   event.locals.setup = setup.needsAccount;
   event.locals.needsTmdb = setup.needsTmdb;
   const config = await getFeatureConfig(event.locals.user?.id ?? null);
-  const isPublic = loginPreview || ['/login', '/setup', '/register', '/invite'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
+  const isPublic = loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
   if (!event.locals.user && !isPublic) {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });

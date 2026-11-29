@@ -83,11 +83,19 @@
     pointer-events: none;
     background-image:
       linear-gradient(110deg, transparent,
+        color-mix(in srgb, var(--invite-gold) 2%, transparent) 12%,
         color-mix(in srgb, var(--invite-gold) 8%, transparent) 25%,
+        color-mix(in srgb, var(--invite-gleam) 19%, transparent) 37%,
         color-mix(in srgb, var(--invite-gleam) 23%, transparent) 44% 56%,
-        color-mix(in srgb, var(--invite-gold) 8%, transparent) 75%, transparent),
+        color-mix(in srgb, var(--invite-gleam) 19%, transparent) 63%,
+        color-mix(in srgb, var(--invite-gold) 8%, transparent) 75%,
+        color-mix(in srgb, var(--invite-gold) 2%, transparent) 88%, transparent),
       linear-gradient(115deg, color-mix(in srgb, var(--invite-amber) 60%, transparent),
+        color-mix(in srgb, var(--invite-amber) 56%, transparent) 15%,
+        color-mix(in srgb, var(--invite-gold) 46%, transparent) 43%,
         color-mix(in srgb, var(--invite-gold) 43%, transparent) 58%,
+        color-mix(in srgb, var(--invite-gold) 40%, transparent) 72%,
+        color-mix(in srgb, var(--invite-amber) 35%, transparent) 90%,
         color-mix(in srgb, var(--invite-amber) 34%, transparent));
     background-size: 200% 100%, 100% 100%;
     background-repeat: no-repeat;

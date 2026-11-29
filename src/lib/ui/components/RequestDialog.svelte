@@ -24,6 +24,7 @@
     initialSeasons,
     options,
     onsent,
+    allowWatchlist = true,
     open = $bindable(false),
   }: {
     item: MediaView;
@@ -33,6 +34,7 @@
     initialSeasons?: readonly number[];
     options?: RequestDestination[];
     onsent?: () => void;
+    allowWatchlist?: boolean;
   } = $props();
   let destination = $state(''),
     is4k = $state(false),
@@ -48,7 +50,7 @@
   const variant = $derived(is4k ? active?.variants.fourK : active?.variants.standard);
   const seasons = $derived((variant?.seasons ?? []).filter(season => season.number > 0));
   const selectable = $derived(new Set(seasons.filter(season => canRequestSeason(variant, season)).map(season => season.number)));
-  const canSubmit = $derived(!!variant?.requestable && (item.kind !== 'show' || (selected.length > 0 && selected.every(number => selectable.has(number)))));
+  const canSubmit = $derived(!!variant?.requestable && (item.kind !== 'show' || (selected.length > 0 && selected.every(number => selectable.has(number)) && selected.length <= (variant.quotaRemaining ?? Infinity))));
   function chooseSeasons() {
     const initial = initialSeasons && is4k === initial4k ? initialSeasons : seasonNumber === undefined ? [] : [seasonNumber];
     selected = initial.filter(number => selectable.has(number));
@@ -110,7 +112,7 @@
         instanceId: destination,
         is4k,
         seasons: selected,
-        watchlist,
+        watchlist:allowWatchlist && watchlist,
       });
       open = false;
       onsent?.();
@@ -145,6 +147,9 @@
         >{/if}
       {#if item.kind === 'show'}<div class="stack">
           <h3>Seasons</h3>
+          {#if variant?.quotaRemaining && selected.length > variant.quotaRemaining}
+            <p class="small" role="status">Choose up to {variant.quotaRemaining} seasons within your remaining quota.</p>
+          {/if}
           {#each seasons as season (season.number)}
             {@const status = requestSeasonStatus(season)}
             <label class="check"
@@ -158,13 +163,14 @@
             </label>
           {/each}
         </div>{/if}
-      {#if !variant?.requestable}<p class="small">
+      {#if variant?.quotaRemaining===0}<p class="small" role="status">Your household request quota is exhausted.</p>
+      {:else if !variant?.requestable}<p class="small">
           {requestQualityStatus(active ? [active] : [], is4k ? 'fourK' : 'standard')}.
           Nothing remains to request in this quality. Choose another quality or destination.
         </p>{/if}
-      <label class="check"
-        ><input type="checkbox" bind:checked={watchlist} />Add to my watchlist</label
-      >
+      {#if allowWatchlist}
+        <label class="check"><input type="checkbox" bind:checked={watchlist} />Add to my watchlist</label>
+      {/if}
       <Button
         type="submit"
         disabled={busy || !canSubmit}

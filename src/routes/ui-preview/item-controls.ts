@@ -44,8 +44,8 @@ export function variantProps(name:string, state:string):Record<string,unknown>|u
   }
   if (name==='ProgressiveBlur') {
     if (state==='neutral') return {};
-    if (state==='tinted') return {tint:'linear-gradient(to right, #2437a6, #943cd0, #f84d80)'};
-    if (state==='gradient-only') return {radius:0,tint:'linear-gradient(to right, #2563eb, #9d38d2, #fc7151)'};
+    if (state==='tinted') return {tint:'linear-gradient(to right in oklab, #2437a6, #943cd0, #f84d80)'};
+    if (state==='gradient-only') return {radius:0,tint:'linear-gradient(to right in oklab, #2563eb, #9d38d2, #fc7151)'};
   }
   if (name==='OperationProgress' && ['known','unknown','complete','zero'].includes(state))
     return {total:state==='unknown'?null:state==='zero'?0:100,processed:state==='zero'?0:state==='complete'?100:42};
@@ -62,7 +62,7 @@ const quickFields: Record<string,string> = {
   DetailOverlay:'open sectionPage preserveHero', ActivityHeader:'username status showAvatar', PlaybackTimeline:'audio disabled current',
   RowFilter:'icon selection submenus', RowStyleMenu:'mediaKind artworkOptions overrideShape', MediaPage:'context heroAlignment hero details',
   Icon:'name size filled', Avatar:'name size status border', Brand:'size compact', Rating:'value', ProgressBar:'progress',
-  OperationProgress:'label processed total', Heading:'title description variant level', SettingsRow:'title description reason',
+  OperationProgress:'label processed total', Heading:'title description variant level',
   IdentityCard:'progress wrapActions', DetailCard:'title description footerText', EmptyState:'title description icon',
   ProfileRecap:'period movies episodes', SocialControls:'size compact showOverflow', FactList:'items', MetricGrid:'items',
   ConflictList:'conflicts', QueueList:'actions', JobsSettings:'actions redesigned', NotificationToasts:'notifications rich',

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
-  import Heading from '#lib/ui/components/Heading.svelte';
+
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
@@ -11,7 +11,7 @@
   import { createResource } from '#lib/ui/resource.svelte.js';
   import type { listBenchmarks } from './service.server';
   const {api,preview}=useClient();
-  let {history, redesigned = false}:{history:Awaited<ReturnType<typeof listBenchmarks>>; redesigned?: boolean}=$props();
+  let {history}:{history:Awaited<ReturnType<typeof listBenchmarks>>}=$props();
   const resource=createResource(untrack(()=>history),true);
   let current=$derived(resource.data), busy=$state(false), queueError=$state('');
   let error=$derived(queueError||resource.error);
@@ -55,26 +55,14 @@
   reportFailure(()=>error);
 </script>
 <div class="stack">
-  {#if redesigned}
-    <SettingsGroup label="Run a local benchmark" icon="play">
-      {@render runButton()}
-      <div class="settings-field-help stack">{@render explanation()}</div>
-    </SettingsGroup>
-    <SettingsGroup label="Benchmark history" icon="history" reveal={current.page > 1}>
-      {@render results()}
-    </SettingsGroup>
-  {:else}
-    <section>
-      <Heading title="Local benchmark" description="Checks local Collection queries and a fixed journal workload. Results are recorded for future comparisons.">
-        {#snippet actions()}{@render runButton()}{/snippet}
-      </Heading>
-      {@render explanation()}
-    </section>
-    <section>
-      <Heading title="Benchmark history" description={`${current.total} recorded ${current.total===1?'run':'runs'}`} />
-      {@render results()}
-    </section>
-  {/if}
+  <SettingsGroup label="Run a local benchmark" icon="play">
+    {@render runButton()}
+    <div class="settings-field-help stack">{@render explanation()}</div>
+  </SettingsGroup>
+  <SettingsGroup label="Benchmark history" icon="history" reveal={current.page > 1}
+    description={`${current.total} recorded ${current.total===1?'run':'runs'}`}>
+    {@render results()}
+  </SettingsGroup>
 </div>
 
 {#snippet runButton()}

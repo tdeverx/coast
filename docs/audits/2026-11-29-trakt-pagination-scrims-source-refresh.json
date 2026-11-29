@@ -1,0 +1,122 @@
+{
+  "epoch": "2026-11-29-trakt-pagination-scrims",
+  "blanketAcceptance": false,
+  "scope": [
+    "Read Trakt history through the first empty page and revalidate legacy snapshots before reconciling removals.",
+    "Use a single eased sidebar tint and smooth the shared gradient masks, application scrims and visual fades."
+  ],
+  "files": {
+    "docs/providers.md": {
+      "previous": "924c10ea59e99cdab80c5fab736b96e0feaf8d8e28ef87399900f45f62c6aad5",
+      "current": "dba860d1d2b6bae3f9534126aa19dc6bb51b8b34affd150dfee0c82cafa74328"
+    },
+    "scripts/browser-check.ts": {
+      "previous": "70ebcb03663a331897d288bae8a77ba1aaf36d8091f17df5ab4000df303e1cca",
+      "current": "5042b13feadde02536d0217c44860de2387cb6913740496c2ab75d8787aac0e4"
+    },
+    "src/app.css": {
+      "previous": "fa22a9e47183bb37ec8c005ee00025b17c2c2be1f004357bbe6ef18f4fe25270",
+      "current": "4b27370ecd4931471991d69fa19e424af8e2b5b7021bde5ea34d11965bba6a6b"
+    },
+    "src/lib/auth/ui/AuthSurface.svelte": {
+      "previous": "5a624e99e11e831562e691afa3af5931206406b0fb2b95e6585555a7bd6dea25",
+      "current": "ccba49c720430d991d82ffa286ecdbb7689950ed8890a73e54ee779231eaa6a6"
+    },
+    "src/lib/auth/ui/ServiceHeader.svelte": {
+      "previous": "58b5e087dbc4dfd59dc79106f4ef7fe793a8e51c7758ba1517f0c78fe2b37aeb",
+      "current": "bc9707588e7e7d71c7556974e552c409b701fbd29789860a55fedcdea5730fe4"
+    },
+    "src/lib/settings/SettingsSidebar.svelte": {
+      "previous": "115d763a5e700752d8dc84bbc2973ef8efa75d26a6e095f9a7962caf9ef355ed",
+      "current": "b9cd6504550931b915ac2e335519d5b46bf9fb108da418492fc1b9dee568dab4"
+    },
+    "src/lib/sync/trakt-import.server.ts": {
+      "previous": "9ed840297ce5099ab7a003c44eaef9b196c1406c873b0288f4a831f5d40a10d0",
+      "current": "a2eb04782c77575966e92daee7870b9990187f04a40d3d5474b1d60ff1987396"
+    },
+    "src/lib/sync/trakt-staging.server.ts": {
+      "previous": "bb53906e2c696339d1a9858c079694b770a1eb47245f76c5a59319b3764a0580",
+      "current": "7d706c4aa39ee18c88cc6769b7c9264faaef3a04a571b4e492dbb64afa42b273"
+    },
+    "src/lib/ui/cards/editor/SettingsCarousel.svelte": {
+      "previous": "89f4268ab99c9b438b9663286e52ebc9f9259b2d4f3ea5685bb6aa5df1195477",
+      "current": "cfd8d51b3acded1ddbe876f01d11edec238d133a0a6877aaa0a498c892e52fa0"
+    },
+    "src/lib/ui/cards/editor/SettingsPanels.svelte": {
+      "previous": "c885b409f907bd914d31c2e2a3e744dbc2e0c0b4dddc1526a35ac57e7529b02c",
+      "current": "223cd949f682754d51b885398b49730fdc512db19df10c09e054fe6ff4b3ce1e"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "01d43ceae9011031cd4516efa258bb2020011380d42926e30bff799b4b28288f",
+      "current": "3e3c2fd33ffa615a1942125b3e80fc5c84a631c030373457886cfef9ae21480f"
+    },
+    "src/lib/ui/components/MediaHero.svelte": {
+      "previous": "240a02783e7262ef3f218a6d4e4b5b0fdf9e313a1dfa28440395a7e36fc007ef",
+      "current": "f25c806d2fd802390533054f5e027db963316d7b7586ebbeffa0ed6fb034536b"
+    },
+    "src/lib/ui/components/OperationProgress.svelte": {
+      "previous": "bb3997e3ee56570b7d6b4f318fe605bd1cc1fdcaffc3a9e9be3e9928886cc63b",
+      "current": "cab316e4672dd8ee2734e05d8fcf9a582f64b59c5e5880b36eb2c60277f0fd11"
+    },
+    "src/lib/ui/components/ProgressiveBlur.svelte": {
+      "previous": "9a9caf6eabab7513f0bf38ece6e3ffc47038feff17a677f34b91617a2e639b0d",
+      "current": "09e4e13a02d01d4b5817279caa4b5fc8007db5bbf0a55fc6ef025ecce3c74098"
+    },
+    "src/lib/ui/materials/black-fade.ts": {
+      "previous": "b4b4d7a52a9f8cbbb46ad09c719eb7394c8171176985d4685bae28dfd2bb18cf",
+      "current": "bb65c994ce34fa0ec9e71e26da8e84b793b9af0566121b9e1f314381a3f3615d"
+    },
+    "src/lib/ui/materials/glass.ts": {
+      "previous": "70f01ccd0ba00505e122822d7d2e58b78639bd4b5f07e9cf342f2cfc0e64b71b",
+      "current": "1e25bfad1df62f2ec9fa9ff031cacb8d40f7c096740ef691e44813dfa1995dca"
+    },
+    "src/lib/ui/materials/progressive-blur.ts": {
+      "previous": "42f4b6202474fa70c6d261a263313bd164205fc9b138ac6bca75c8171037638e",
+      "current": "5e5fdc659081decb00bef98d8e16ef5a113053c230f27c3126692f20afab9c0a"
+    },
+    "src/routes/ui-preview/Demo.svelte": {
+      "previous": "33f8345430ee238cb58ab108e9f4754b02e7b96fb02fb81160f6d35b93e4092c",
+      "current": "9d07c1e3933c891c6d3d53c55ea151c2873219f7d7033c9feba39190dd2ce581"
+    },
+    "src/routes/ui-preview/Workspace.svelte": {
+      "previous": "c48a52d04fa2dba55917cdf69ceb679826afde76f1a8e18a50dd856a94b7ced3",
+      "current": "fa924cc0981e0ff2f3ab41c310632b24bbf028a1d8c491a025d407d969132628"
+    },
+    "src/routes/ui-preview/item-controls.ts": {
+      "previous": "f83ff83611b0bb478c399643cbcdc1413b2119367d76fb8bbb631c68973e8a73",
+      "current": "1508f6579ccb1ff6481207b2ec2f3a9ca1212c26b033135275372e2af52acc0c"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "4345709251eb71629d3b842d0e77cf2fb26d30e604d6516784dabccb1e526dde",
+      "current": "3109ebce25df91b206aeff48ec48fe1f875882e4e68501f20f185c8c0e19c338"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "29329a277ce3e972c691cdfc5bfd3fae7c68fcdde3936e01cd3981560608cc7d",
+      "current": "dcf2338a25981fd3542e5e340208e8b05f43b34e9d51790c1379e764c81ad0d9"
+    },
+    "tests/linked-watch-history-db.test.ts": {
+      "previous": "97fa2dd827c18da543886a8b95d12149a547c0de6d1464a78c81d4c8e2f38109",
+      "current": "50d1385eccb960e220e0158f04827dbfb98b48c21411056c78d5a5b3e623e4ba"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "bad97f38a1d347f862814c0add5fb63576479d99d2a25e00431907da931fa5b8",
+      "current": "e3c51e3fcbe6a7e8c39fa53753c36853aa59d9559079d192350f4ab28e3b09e9"
+    },
+    "tests/progressive-blur.test.ts": {
+      "previous": "f05f2592e697140edf31dbc672bbcad2adc78e22f27c8986efbb0780eb2fb72f",
+      "current": "e9ad7af710bb0868e9ca8cc951350d9268724c04b3636924af1cd8c6729a42d4"
+    },
+    "tests/provider-http.test.ts": {
+      "previous": "a1c9ca10f0f2bb66bdbe49a41bea78616b306eeb2a77c85380b177c05ddf153c",
+      "current": "ab3f1e6f4d9b00fd34471d057d1b4bc87889fbc0865b57254018c08ec0ced72c"
+    },
+    "tests/trakt-staging-db.test.ts": {
+      "previous": "7e96b8701b8963e57b631e985cb3850ac35c8df91f818d0a8bbdec2c16b7ea05",
+      "current": "72a89a113e6274a1e927fa32697da8a7b69904d63d55caecafaf8397f6ab0a15"
+    },
+    "tests/trakt-sync-db.test.ts": {
+      "previous": "b00becd581ab00e660344ec9d9a969564803b50a5228861dbb5c3c8b20d1ba72",
+      "current": "7e1816803e4993975032b6be83e8ede9db5c07acecca164c19d31fe7a0c42038"
+    }
+  }
+}

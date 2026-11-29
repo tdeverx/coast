@@ -146,7 +146,7 @@
         {@render backdropFade()}
       {:else}
         <ProgressiveBlur edge="bottom" size={hero.chromeDimmed ? 'var(--hero-dim-fade-size)' : '70%'}
-          radius={5} steps={4} tint="var(--detail-background, var(--canvas))" tintOpacity={1} tintSteps={4} />
+          radius={5} steps={4} tint="var(--detail-background, var(--canvas))" tintOpacity={1} />
       {/if}
     </div>
   {:else}

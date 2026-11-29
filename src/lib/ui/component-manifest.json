@@ -7,6 +7,8 @@
     ],
     "usedBy": [
       "src/lib/auth/ui/AccountAccess.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
+      "src/routes/home-profiles/claim/+page.svelte",
       "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": true
@@ -69,19 +71,19 @@
     ],
     "usedBy": [
       "src/lib/auth/ui/AccountAccess.svelte",
-      "src/lib/auth/ui/AccountAccessControls.svelte",
-      "src/lib/auth/ui/AdminInviteSettings.svelte",
       "src/lib/auth/ui/InviteCodeField.svelte",
-      "src/lib/auth/ui/InviteDefaultsFields.svelte",
       "src/lib/auth/ui/InviteSecret.svelte",
       "src/lib/auth/ui/InviterField.svelte",
       "src/lib/auth/ui/MemberInvites.svelte",
+      "src/lib/auth/ui/ProfileArtworkPicker.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
+      "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/backups/BackupSettings.svelte",
       "src/lib/benchmarks/BenchmarkSettings.svelte",
       "src/lib/games/Details.svelte",
       "src/lib/games/RemoteDetails.svelte",
       "src/lib/media/Details.svelte",
-      "src/lib/media/PersonDetails.svelte",
+      "src/lib/media/ManageHistory.svelte",
       "src/lib/planning/PlanAction.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/profile/TasteInspection.svelte",
@@ -93,15 +95,13 @@
       "src/lib/reading/Reader.svelte",
       "src/lib/reading/ReadingLaunch.svelte",
       "src/lib/settings/AdminDemand.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
+      "src/lib/settings/HomeProfileSettings.svelte",
+      "src/lib/settings/MemberAccessWindows.svelte",
       "src/lib/settings/MemberFeaturePermissions.svelte",
       "src/lib/settings/SettingsOverview.svelte",
       "src/lib/settings/UnmatchedCatalogueItems.svelte",
       "src/lib/settings/redesign/AccountAccessControls.svelte",
       "src/lib/settings/redesign/AdminInviteSettings.svelte",
-      "src/lib/settings/redesign/CollectionProjectionSettings.svelte",
-      "src/lib/settings/redesign/ConnectionCard.svelte",
-      "src/lib/settings/redesign/IntegrationSettings.svelte",
       "src/lib/settings/redesign/InviteDefaultsFields.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/sharing/ShareAction.svelte",
@@ -163,10 +163,11 @@
       "src/routes/discover/+page.svelte",
       "src/routes/for-you/+page.svelte",
       "src/routes/games/+page.svelte",
+      "src/routes/home-profiles/claim/+page.svelte",
+      "src/routes/home-profiles/linked/+page.svelte",
       "src/routes/library/+page.svelte",
       "src/routes/lists/+page.svelte",
       "src/routes/media/[id]/+page.svelte",
-      "src/routes/media/[id]/history/+page.svelte",
       "src/routes/music/+page.svelte",
       "src/routes/onboarding/+page.svelte",
       "src/routes/onboarding/Services.svelte",
@@ -208,7 +209,6 @@
       "Dialog"
     ],
     "usedBy": [
-      "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte"
     ],
     "dynamicComposition": false
@@ -222,10 +222,8 @@
       "Icon",
       "OperationProgress"
     ],
-    "usedBy": [
-      "src/lib/settings/ClassicSettings.svelte"
-    ],
-    "dynamicComposition": false
+    "usedBy": [],
+    "dynamicComposition": true
   },
   "DetailCard": {
     "path": "src/lib/ui/components/DetailCard.svelte",
@@ -263,19 +261,12 @@
       "Button"
     ],
     "usedBy": [
-      "src/lib/auth/ui/AccountAccessControls.svelte",
-      "src/lib/auth/ui/AdminInviteSettings.svelte",
       "src/lib/media/Details.svelte",
+      "src/lib/media/ManageHistory.svelte",
       "src/lib/planning/PlanAction.svelte",
       "src/lib/profile/TasteInspection.svelte",
       "src/lib/profile/TasteMatch.svelte",
       "src/lib/reading/Reader.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
-      "src/lib/settings/redesign/AccountAccessControls.svelte",
-      "src/lib/settings/redesign/AdminInviteSettings.svelte",
-      "src/lib/settings/redesign/CollectionProjectionSettings.svelte",
-      "src/lib/settings/redesign/ConnectionCard.svelte",
-      "src/lib/settings/redesign/IntegrationSettings.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/sharing/ShareAction.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
@@ -303,8 +294,7 @@
       "src/lib/ui/work-menu/ReadingCommands.svelte",
       "src/lib/ui/work-menu/ScreenActions.svelte",
       "src/lib/ui/work-menu/WorkHistory.svelte",
-      "src/routes/lists/+page.svelte",
-      "src/routes/media/[id]/history/+page.svelte"
+      "src/routes/lists/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -320,7 +310,6 @@
       "src/lib/media/Details.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/reading/Details.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/components/FriendsPanel.svelte",
       "src/lib/ui/components/JobsSettings.svelte",
@@ -356,7 +345,6 @@
       "src/lib/ui/components/AccountFields.svelte",
       "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/InlineField.svelte",
-      "src/lib/ui/components/IntegrationSettings.svelte",
       "src/lib/ui/components/JobSchedule.svelte",
       "src/lib/ui/components/MetadataEditor.svelte",
       "src/lib/ui/components/RequestDialog.svelte",
@@ -433,28 +421,22 @@
       "SegmentedControl"
     ],
     "usedBy": [
-      "src/lib/auth/ui/AccountAccessControls.svelte",
-      "src/lib/auth/ui/AdminInviteSettings.svelte",
       "src/lib/auth/ui/MemberInvites.svelte",
-      "src/lib/benchmarks/BenchmarkSettings.svelte",
+      "src/lib/media/ManageHistory.svelte",
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/profile/PersonalTaste.svelte",
       "src/lib/profile/TasteComparison.svelte",
       "src/lib/settings/AdminDemand.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
       "src/lib/ui/components/FriendsPanel.svelte",
-      "src/lib/ui/components/IntegrationSettings.svelte",
       "src/lib/ui/components/JobsSettings.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
-      "src/lib/ui/components/ProviderAutomation.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
       "src/lib/ui/materials/MaterialTweaker.svelte",
       "src/routes/discover/+page.svelte",
       "src/routes/for-you/+page.svelte",
       "src/routes/games/+page.svelte",
-      "src/routes/media/[id]/history/+page.svelte",
       "src/routes/music/+page.svelte",
       "src/routes/planning/+page.svelte",
       "src/routes/search/+page.svelte",
@@ -468,17 +450,17 @@
     "elements": [],
     "usedBy": [
       "src/lib/auth/ui/ImportRow.svelte",
+      "src/lib/auth/ui/ProfileArtworkPicker.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
+      "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/auth/ui/ServiceHeader.svelte",
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/providers/trakt/PairingCode.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/MemberFeaturePermissions.svelte",
       "src/lib/settings/SettingsGroup.svelte",
       "src/lib/settings/SettingsOverview.svelte",
       "src/lib/settings/SettingsSwitch.svelte",
       "src/lib/settings/redesign/AdminInviteSettings.svelte",
-      "src/lib/settings/redesign/ConnectionCard.svelte",
-      "src/lib/settings/redesign/IntegrationSettings.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/MediaCardMetric.svelte",
       "src/lib/ui/cards/editor/PreviewDisclosure.svelte",
@@ -491,6 +473,7 @@
       "src/lib/ui/components/Header.svelte",
       "src/lib/ui/components/Heading.svelte",
       "src/lib/ui/components/InlineField.svelte",
+      "src/lib/ui/components/IntegrationSettings.svelte",
       "src/lib/ui/components/MediaCard.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PersistentPlayer.svelte",
@@ -526,7 +509,10 @@
     "usedBy": [
       "src/lib/auth/ui/InviteCodeField.svelte",
       "src/lib/auth/ui/JellyfinFields.svelte",
+      "src/lib/auth/ui/ProfileArtworkPicker.svelte",
       "src/lib/auth/ui/ProfileFields.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
+      "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/settings/SettingsField.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
@@ -540,14 +526,11 @@
     "elements": [
       "Button",
       "Dialog",
-      "Field",
-      "Heading",
+      "Icon",
       "ProviderAutomation"
     ],
-    "usedBy": [
-      "src/lib/settings/ClassicSettings.svelte"
-    ],
-    "dynamicComposition": false
+    "usedBy": [],
+    "dynamicComposition": true
   },
   "JobSchedule": {
     "path": "src/lib/ui/components/JobSchedule.svelte",
@@ -571,9 +554,7 @@
       "JobSchedule",
       "RowFilter"
     ],
-    "usedBy": [
-      "src/lib/settings/ClassicSettings.svelte"
-    ],
+    "usedBy": [],
     "dynamicComposition": true
   },
   "MediaActivity": {
@@ -599,6 +580,8 @@
       "WorkMenu"
     ],
     "usedBy": [
+      "src/lib/auth/ui/ProfileArtworkPicker.svelte",
+      "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
       "src/lib/ui/components/MediaDetailRows.svelte",
@@ -669,9 +652,9 @@
       "Shelf"
     ],
     "usedBy": [
+      "src/lib/media/ManageHistory.svelte",
       "src/lib/ui/components/MediaDetails.svelte",
       "src/routes/lists/+page.svelte",
-      "src/routes/media/[id]/history/+page.svelte",
       "src/routes/progress/+page.svelte"
     ],
     "dynamicComposition": true
@@ -735,7 +718,6 @@
     "elements": [],
     "usedBy": [
       "src/lib/reading/Reader.svelte",
-      "src/lib/settings/redesign/ConnectionCard.svelte",
       "src/lib/ui/components/ConnectionCard.svelte"
     ],
     "dynamicComposition": false
@@ -845,9 +827,7 @@
   },
   "ProviderAutomation": {
     "path": "src/lib/ui/components/ProviderAutomation.svelte",
-    "elements": [
-      "Heading"
-    ],
+    "elements": [],
     "usedBy": [
       "src/lib/ui/components/IntegrationSettings.svelte"
     ],
@@ -860,7 +840,6 @@
       "EmptyState"
     ],
     "usedBy": [
-      "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte"
     ],
     "dynamicComposition": false
@@ -908,7 +887,8 @@
       "Field"
     ],
     "usedBy": [
-      "src/lib/ui/work-menu/ScreenActions.svelte"
+      "src/lib/ui/work-menu/ScreenActions.svelte",
+      "src/routes/media/[id]/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -952,7 +932,6 @@
       "src/lib/games/Details.svelte",
       "src/lib/media/Details.svelte",
       "src/lib/profile/Details.svelte",
-      "src/lib/settings/ClassicSettings.svelte",
       "src/lib/settings/SettingsOverview.svelte",
       "src/lib/ui/components/DetailOverlay.svelte",
       "src/lib/ui/components/FriendsPanel.svelte",
@@ -966,15 +945,6 @@
       "src/routes/onboarding/+page.svelte"
     ],
     "dynamicComposition": false
-  },
-  "SettingsRow": {
-    "path": "src/lib/ui/components/SettingsRow.svelte",
-    "elements": [],
-    "usedBy": [
-      "src/lib/backups/BackupSettings.svelte",
-      "src/lib/settings/ClassicSettings.svelte"
-    ],
-    "dynamicComposition": true
   },
   "Shelf": {
     "path": "src/lib/ui/components/Shelf.svelte",
@@ -992,6 +962,7 @@
     ],
     "usedBy": [
       "src/lib/media/Details.svelte",
+      "src/lib/media/ManageHistory.svelte",
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/profile/TasteComparison.svelte",
@@ -1008,7 +979,6 @@
       "src/routes/games/+page.svelte",
       "src/routes/library/+page.svelte",
       "src/routes/lists/+page.svelte",
-      "src/routes/media/[id]/history/+page.svelte",
       "src/routes/music/+page.svelte",
       "src/routes/planning/+page.svelte",
       "src/routes/progress-experiment/+page.svelte",

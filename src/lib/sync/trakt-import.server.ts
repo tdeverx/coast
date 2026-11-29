@@ -242,7 +242,7 @@ export async function importTraktFromAdapter(
       if (category === 'history')
         for (const record of records) history.push(compactTraktHistory(record, historyTitles));
       else for (const record of records) await apply(category, record);
-      if (isTraktShowTrackingFeature(category) ? !records.length : records.length < 100) break;
+      if (category === 'history' || isTraktShowTrackingFeature(category) ? !records.length : records.length < 100) break;
       if (page >= 10000) throw new Error('Trakt import exceeded the supported page bound.');
     }
     if (category === 'history') {

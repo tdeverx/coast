@@ -8,6 +8,7 @@ export type RequestDestination = {
 export type RequestVariant = {
   serverId: number | null;
   requestable: boolean;
+  quotaRemaining?: number;
   available: boolean;
   requested: boolean;
   seasons: RequestSeason[];

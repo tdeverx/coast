@@ -2147,6 +2147,14 @@
         "nullable": false,
         "defaultSource": "false",
         "defaultValue": false
+      },
+      {
+        "name": "editId",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "kind": "text",
+        "nullable": false
       }
     ]
   },
@@ -2204,16 +2212,6 @@
         "nullable": false,
         "defaultSource": "false",
         "defaultValue": false
-      },
-      {
-        "name": "redesigned",
-        "type": "boolean",
-        "optional": true,
-        "bindable": false,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "false",
-        "defaultValue": false
       }
     ]
   },
@@ -2263,16 +2261,6 @@
         "kind": "data",
         "nullable": false,
         "defaultSource": "{items:[],more:false}"
-      },
-      {
-        "name": "redesigned",
-        "type": "boolean",
-        "optional": true,
-        "bindable": false,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "false",
-        "defaultValue": false
       }
     ]
   },
@@ -2397,6 +2385,14 @@
         "nullable": false,
         "defaultSource": "false",
         "defaultValue": false
+      },
+      {
+        "name": "artworkSelection",
+        "type": "{ selected: boolean; select: () => void }",
+        "optional": true,
+        "bindable": false,
+        "kind": "data",
+        "nullable": false
       },
       {
         "name": "onselect",
@@ -3857,16 +3853,6 @@
         "defaultSource": "progressiveTintSteps.default"
       },
       {
-        "name": "layeredTint",
-        "type": "boolean",
-        "optional": true,
-        "bindable": false,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "false",
-        "defaultValue": false
-      },
-      {
         "name": "trimBands",
         "type": "boolean",
         "optional": true,
@@ -4077,6 +4063,16 @@
         "bindable": false,
         "kind": "callback",
         "nullable": false
+      },
+      {
+        "name": "allowWatchlist",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "true",
+        "defaultValue": true
       },
       {
         "name": "open",
@@ -4403,51 +4399,6 @@
         ],
         "defaultSource": "'standard'",
         "defaultValue": "standard"
-      }
-    ]
-  },
-  "SettingsRow": {
-    "path": "src/lib/ui/components/SettingsRow.svelte",
-    "props": [
-      {
-        "name": "title",
-        "type": "string",
-        "optional": false,
-        "bindable": false,
-        "kind": "text",
-        "nullable": false
-      },
-      {
-        "name": "description",
-        "type": "string",
-        "optional": true,
-        "bindable": false,
-        "kind": "text",
-        "nullable": false
-      },
-      {
-        "name": "reason",
-        "type": "string",
-        "optional": true,
-        "bindable": false,
-        "kind": "text",
-        "nullable": false
-      },
-      {
-        "name": "details",
-        "type": "Snippet",
-        "optional": true,
-        "bindable": false,
-        "kind": "snippet",
-        "nullable": false
-      },
-      {
-        "name": "children",
-        "type": "Snippet",
-        "optional": false,
-        "bindable": false,
-        "kind": "snippet",
-        "nullable": false
       }
     ]
   },

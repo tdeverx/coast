@@ -1,7 +1,7 @@
 import { page } from '$app/state';
 import { goto } from '$app/navigation';
 import { detailPanelHref, detailPanelUrl, mediaDetailTarget, panelAddress } from '#lib/media/detail-target.js';
-import { settingsTarget } from '#lib/settings/navigation.js';
+import { settingsTarget, settingsTargetAllowed } from '#lib/settings/navigation.js';
 import { sectionTarget } from '#lib/ui/section-target.js';
 import { player } from '#lib/playback/client.svelte.js';
 import { captureShelfPosition } from './shelf-position';
@@ -20,16 +20,13 @@ export function inviteProfileTarget(href: string | undefined) {
 
 function overlayTarget(href: string, section = false) {
   const active = detailPanelHref(panelAddress(page), page.state);
-  const requestedSettings = page.data.capabilities?.settingsSidebar === true ? settingsTarget(href, page.url) : null;
-  const settings = requestedSettings && (requestedSettings.sidebar || (active && settingsTarget(active, page.url)))
-    ? requestedSettings : null;
+  const settings = settingsTarget(href,page.url);
   const target = page.data.user && !page.url.pathname.startsWith('/ui-preview')
     ? settings ?? mediaDetailTarget(href,page.url) ?? (section || active ? sectionTarget(href,page.url) : null)
     : inviteProfileTarget(href);
   if (target && 'kind' in target) {
-    if (target.kind === 'settings' && (target.admin && page.data.user?.role !== 'admin'
-      || page.data.user?.access?.libraryOnly && target.section && !['account', 'appearance', 'features'].includes(target.section))) return null;
-    if (target.kind === 'profile' && page.data.user?.access?.libraryOnly) return null;
+    if (target.kind === 'settings' && (!page.data.user || !settingsTargetAllowed(target,page.data.user))) return null;
+    if (page.data.user?.access?.libraryOnly && target.kind !== 'settings' && target.kind !== 'personalise') return null;
     if (target.kind === 'personalise' && page.data.capabilities?.cardLayouts !== true) return null;
   }
   return target;

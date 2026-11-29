@@ -7,7 +7,6 @@
   import { emptyInviteDefaults, inviteBatchLimit, type InviteDefaults } from '#lib/auth/invites.js';
   import type { inviteClaims, inviteOverview, listInvitePresets, listInvites } from '#lib/server/auth/invites.server.js';
   import Button from '#lib/ui/components/Button.svelte';
-  import Dialog from '#lib/ui/components/Dialog.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
@@ -17,7 +16,7 @@
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
   import InviteSecret from '#lib/auth/ui/InviteSecret.svelte';
 
-  let {view,connections,inline=false}:{view:'invites'|'defaults';connections:{id:string;name:string}[];inline?:boolean}=$props();
+  let {view,connections}:{view:'invites'|'defaults';connections:{id:string;name:string}[]}=$props();
   const presets=createResource<Awaited<ReturnType<typeof listInvitePresets>>>([]);
   const invites=createResource<Awaited<ReturnType<typeof listInvites>>>({items:[],next:null});
   const claims=createResource<Awaited<ReturnType<typeof inviteClaims>>>({items:[],next:null});
@@ -124,7 +123,7 @@
         <tr><td>{item.label||item.presetName||'Invitation'}</td><td>{item.issuer??'—'}</td><td>{item.hasSetupFailure?'Setup failed':item.status}</td>
           <td>{item.claimCount} / {item.maxUses}</td><td>{new Date(item.expiresAt).toLocaleDateString()}</td>
           <td>
-            {#if item.claimCount}<Button emphasis="subtle" onclick={()=>{if(inline&&claimOpen&&activeClaim===item.id)closeClaims();else showClaims(item.id);}}>Claims</Button>{/if}
+            {#if item.claimCount}<Button emphasis="subtle" onclick={()=>{if(claimOpen&&activeClaim===item.id)closeClaims();else showClaims(item.id);}}>Claims</Button>{/if}
             {#if item.status==='active'}
               <Button emphasis="subtle" disabled={busy} onclick={()=>mutate(async()=>{await api('admin/invites/'+item.id,undefined,'DELETE');refresh();},'Invite revoked.')}>Revoke</Button>
               <Button emphasis="subtle" disabled={busy} onclick={()=>mutate(async()=>{
@@ -132,7 +131,7 @@
               },'Replacement invite created.')}>Regenerate</Button>
             {/if}
           </td></tr>
-        {#if inline && claimOpen && activeClaim === item.id}
+        {#if claimOpen && activeClaim === item.id}
           <tr><td colspan="6"><div class="stack">{@render claimRows()}</div></td></tr>
         {/if}
       {:else}<tr><td colspan="6">{invites.busy?'Loading invites…':'No invites found.'}</td></tr>{/each}</tbody>
@@ -162,16 +161,13 @@
       {:else}<p class="small">No pending requests.</p>{/each}
     </SettingsGroup>
   {/if}
-  {#if !inline}<Dialog bind:open={claimOpen} title="Invite claims" onclose={closeClaims}>
-    {@render claimRows()}
-  </Dialog>{/if}
 {/if}
 
 {#snippet claimRows()}
   {#if claims.busy}<p class="small" role="status">Loading claims…</p>{/if}
     <ul>{#each claims.data.items as claim (claim.id)}<li>{claim.username} · {claim.readyAt?'Ready':claim.provisioning==='uncertain'?'Needs review':claim.failed?'Setup failed':claim.userId?'Setting up':'Account removed'}</li>{/each}</ul>
     {#if claims.data.next}<Button emphasis="subtle" onclick={()=>showClaims(activeClaim,claims.data.next??'')}>Next</Button>{/if}
-  {#if inline}<Button size="segment" emphasis="subtle" onclick={closeClaims}>Close claims</Button>{/if}
+  <Button size="segment" emphasis="subtle" onclick={closeClaims}>Close claims</Button>
 {/snippet}
 
 <style>

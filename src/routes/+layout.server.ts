@@ -7,20 +7,26 @@ import { contentRevision } from '#lib/server/content-revision.server.js';
 import { activeShareExpiry } from '#lib/sharing/links.server.js';
 export const load = (async ({ locals, depends,params,url }) => {
   depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:sharing');
-  const config=await getFeatureConfig(locals.user?.id??null);
+  const profilePicker=locals.home?.choosing===true;
+  const user=profilePicker ? null : locals.user;
+  const config=await getFeatureConfig(user?.id??null);
   const viewedUsername=params.username??url.searchParams.get('username');
-  const regularUser=locals.user?.role==='user'?locals.user:null;
-  const membershipToasts=locals.user?.access?.libraryOnly ? await notificationToasts(locals.user) : [];
-  const userId=locals.user?.id;
+  const regularUser=user?.role==='user'?user:null;
+  const membershipToasts=user?.access?.libraryOnly ? await notificationToasts(user) : [];
+  const userId=user?.id;
   const publication=userId&&config.experimentalCardTasteScores&&config.features.personalisation&&!config.libraryOnly
     ? import('#lib/social/taste-cache.server.js').then(({cardTastePublication})=>cardTastePublication(userId)) : null;
-  const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication]=locals.user&&!locals.user.access?.libraryOnly?await Promise.all([notificationToasts(locals.user,config.experimentalRichToasts),notificationUnread(locals.user),config.features.social?incomingFriendRequests(locals.user.id):0,contentRevision(locals.user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication]):[membershipToasts,locals.user?await notificationUnread(locals.user):0,0,null,null,null];
+  const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication]=user&&!user.access?.libraryOnly?await Promise.all([notificationToasts(user,config.experimentalRichToasts),notificationUnread(user),config.features.social?incomingFriendRequests(user.id):0,contentRevision(user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication]):[membershipToasts,user?await notificationUnread(user):0,0,null,null,null];
   return {
-    action:resolveAction(url.searchParams,locals.user?.settings.action,config),
+    action:resolveAction(url.searchParams,user?.settings.action,config),
     capabilities:config.features,
+    activeHomeProfile:!!locals.home?.profileId,
+    homeProfileName:locals.home?.name,
+    homeProfileArtwork:locals.home?.artwork,
+    linkedHomes:!!user && locals.linkedHomes === true,
     publicRead:config.siteAccess==='public-read-only',
-    developerMode:locals.user?.role==='admin'&&config.developerMode,
-    featuredHeroIds:locals.user?.role==='admin'?config.featuredHeroIds:undefined,
+    developerMode:user?.role==='admin'&&config.developerMode,
+    featuredHeroIds:user?.role==='admin'?config.featuredHeroIds:undefined,
     publicProfiles:config.siteAccess==='public-profiles',
     experimentalMusic: config.experimentalMusic,
     experimentalGaming: config.experimentalGaming,
@@ -31,12 +37,12 @@ export const load = (async ({ locals, depends,params,url }) => {
     experimentalCardTasteScores: config.experimentalCardTasteScores,
     tastePublication,
     experiments:{planning:config.experimentalPlanning},
-    playbackSharing:!!locals.user && config.features.sharing,
+    playbackSharing:!!user && config.features.sharing,
     activeShareUntil,
     allowVrchatHevc:config.allowVrchatHevc,
-    user: locals.user && !config.features.cardLayouts && locals.user.settings.cardLayouts
-      ? { ...locals.user, settings: { ...locals.user.settings, cardLayouts: undefined } }
-      : locals.user,
+    user: user && !config.features.cardLayouts && user.settings.cardLayouts
+      ? { ...user, settings: { ...user.settings, cardLayouts: undefined } }
+      : user,
     contentRevision: revision,
     expiresAt: locals.expiresAt?.toISOString() ?? null,
     unreadNotifications,

@@ -17,10 +17,12 @@ export const featureDefinitions = [
   ['requests', 'Media requests', 'Request new media from connected services.'],
   ['richToasts', 'Rich toasts', 'Show notifications with glass, artwork and stacked edges.'],
   ['cardTasteScores', 'Taste matches on cards', 'Show personal match scores on media cards. Requires Personalisation.'],
-  ['settingsSidebar', 'Settings redesign', 'Use the redesigned Settings, including inline editors and a sidebar over the current page.'],
+  ['homeProfiles', 'Home profiles', 'Manage profiles that belong to your Coast home.'],
   ['api', 'Application API', 'Allow scoped application tokens and webhook delivery.'],
 ] as const;
 export type Feature = typeof featureDefinitions[number][0];
+/** Features with routes that keep the managed home's library boundary in force. */
+export const homeProfileFeatures = ['screen','playback','cardLayouts','requests'] as const satisfies readonly Feature[];
 export type PersonalFeature = Feature;
 export type FeaturePermissions = Partial<Record<Feature, boolean>>;
 export type FeatureChoices = Partial<Record<PersonalFeature, boolean>>;
@@ -44,11 +46,11 @@ const experimentFields = {
   parties: 'experimentalParties', planning: 'experimentalPlanning',
   richToasts: 'experimentalRichToasts', cardTasteScores: 'experimentalCardTasteScores',
 } as const;
-export const experimentalFeatures = [...Object.keys(experimentFields), 'settingsSidebar'] as readonly Feature[];
+export const experimentalFeatures = [...Object.keys(experimentFields), 'homeProfiles'] as readonly Feature[];
 
 export function featureGranted(config: FeatureConfiguration, key: Feature, permissions?: FeaturePermissions, legacySharing = true) {
   if (permissions?.[key] !== undefined) return permissions[key];
-  if (key === 'settingsSidebar') return false;
+  if (key === 'homeProfiles') return false;
   const experiment = experimentFields[key as keyof typeof experimentFields];
   if (experiment) return config[experiment] === true;
   if (key === 'sharing') return config.allowPlaybackSharing && legacySharing;
@@ -61,7 +63,7 @@ export function resolveFeatures(config: FeatureConfiguration, choices: FeatureCh
   const decisions = Object.fromEntries(featureDefinitions.map(([key]) => {
     const granted = featureGranted(config, key, permissions, legacySharing);
     const reason = !granted ? (experimentalFeatures.includes(key) ? 'experiment' : 'administrator')
-      : choices[key] === false ? 'personal' : null;
+      : choices[key] === false || key === 'homeProfiles' && choices.homeProfiles !== true ? 'personal' : null;
     return [key, {enabled: reason === null, reason}];
   })) as Record<Feature, FeatureDecision>;
   for (const key of ['presence','parties'] as const) if (decisions[key].enabled && !decisions.social.enabled) decisions[key] = {enabled:false, reason:'social'};
@@ -74,6 +76,6 @@ export function featureValues(config: FeatureConfiguration, choices?: FeatureCho
 }
 
 export function hasWithdrawnFeatures(previous:FeatureValues,next:FeatureValues) {
-  // Card layouts have no background work or live sessions to reconcile.
-  return featureDefinitions.some(([key])=>!['cardLayouts','settingsSidebar','richToasts','cardTasteScores'].includes(key)&&previous[key]&&!next[key]);
+  // Home profiles retires its own sessions when access changes.
+  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores'].includes(key)&&previous[key]&&!next[key]);
 }

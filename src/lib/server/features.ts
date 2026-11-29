@@ -1,15 +1,15 @@
 import * as v from 'valibot';
 import { sql } from 'drizzle-orm';
-import { getConfig, parseConfig, featureSubject, type CoastConfig, type FeatureSubject } from './config';
+import { getConfig, parseConfig, featureSubject, homeFeatureSubject, homeFeatureJoin, type CoastConfig, type FeatureSubject } from './config';
 import { getSql, type Database } from './db';
 import { AppError } from './security/errors';
-import { featureDefinitions, featureGranted, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues } from '#lib/features.js';
+import { featureDefinitions, featureGranted, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
-const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts']);
+const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles']);
 
-type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive';
-export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number };
+type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive' | 'household';
+export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean };
 export function featureDenialMessage(reason?:Denial) {
   switch(reason) {
     case 'administrator': return 'A Coast admin has disabled this feature.';
@@ -21,6 +21,7 @@ export function featureDenialMessage(reason?:Denial) {
     case 'membership': return 'Your Coast membership does not include this feature.';
     case 'library-only': return 'Library-only accounts cannot use this feature.';
     case 'inactive': return 'This feature requires an active Coast account.';
+    case 'household': return 'This feature is outside the current household access.';
     default: return 'This feature is unavailable for your Coast account.';
   }
 }
@@ -33,9 +34,10 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
       u.settings->'featurePermissions' as feature_permissions,
       (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
       u.access_defaults,
-      nullif((select active_defaults#>>'{jellyfin,RemoteClientBitrateLimit}' from onboarding_provisioning p where p.user_id=u.id), '0')::integer as managed_bitrate,
+      ${database.unsafe(homeFeatureSubject)},
       u.disabled or not coalesce(u.membership_expires_at > now(), true) as disabled
-    from (select ${userId}::uuid as id) subject left join users u on u.id = subject.id` : [];
+    from (select ${userId}::uuid as id) subject left join users u on u.id = subject.id
+      ${database.unsafe(homeFeatureJoin)}` : [];
   const config = database ? parseConfig(snapshot.config) : await getConfig();
   const user = database ? (snapshot.id ? snapshot : undefined) : userId ? await featureSubject(userId) : undefined;
   const decisions = resolveFeatures(config, user?.feature_choices ?? undefined, userId ? user?.feature_permissions ?? {} : undefined,
@@ -52,13 +54,21 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
     features[key]=false;
   }
   if (userId && (!user || user.disabled)) for (const [key] of featureDefinitions) deny(key,'inactive');
-  for (const [key] of featureDefinitions) if (user?.access_defaults?.[key as keyof typeof user.access_defaults] === false) deny(key,'membership');
+  for (const [key] of featureDefinitions) if (user?.access_defaults?.[key as keyof typeof user.access_defaults] === false && !(key==='requests' && user.home_owner_id)) deny(key,'membership');
   if (user?.access_defaults?.libraryOnly)
-    for (const key of libraryOnlyFeatures) deny(key,'library-only');
+    for (const key of libraryOnlyFeatures) if (key!=='requests' || !user.home_owner_id) deny(key,'library-only');
+  let homeRequestsGranted=false;
+  if (user?.home_owner_id) {
+    const owner = await getFeatureConfig(user.home_owner_id,database);
+    homeRequestsGranted=!!user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.requests &&
+      user.feature_permissions?.requests===true;
+    for (const [key] of featureDefinitions) if (!user.home_open || !owner.features.homeProfiles || !owner.features[key]
+      || key==='requests' && !homeRequestsGranted || !homeProfileFeatures.some(feature => feature === key)) deny(key,'household');
+  }
   if (!features.social) {deny('presence','social');deny('parties','social');}
   if (!features.playback) deny('sharing','playback');
   if (!features.personalisation) deny('cardTasteScores','personalisation');
-  return {...config, features, featureDenials, libraryOnly:user?.access_defaults?.libraryOnly===true, managedBitrate:user?.managed_bitrate??undefined, experimentalMusic:features.music, experimentalGaming:features.game,
+  return {...config, allowTranscoding:config.allowTranscoding && user?.home_transcoding !== false, features, featureDenials, libraryOnly:user?.access_defaults?.libraryOnly===true, managedBitrate:user?.managed_bitrate??undefined, homeOwnerId:user?.home_owner_id??undefined, homeRequestsGranted, experimentalMusic:features.music, experimentalGaming:features.game,
     experimentalCardTasteScores:!!userId && features.cardTasteScores, experimentalRichToasts:!!userId && features.richToasts,
     experimentalBooks:features.book, experimentalComics:features.comic, experimentalParties:features.parties,
     experimentalPlanning:features.planning,

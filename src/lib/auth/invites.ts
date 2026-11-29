@@ -16,19 +16,11 @@ const accessSchema = v.strictObject({
   requests: v.optional(v.literal(false)),
   parties: v.optional(v.literal(false)),
 });
-export const inviteDefaultsSchema = v.pipe(v.strictObject({
-  account: v.optional(v.picklist(['coast', 'managed', 'choice']), 'coast'),
-  connectionId: v.optional(uuid),
-  folders: v.optional(v.pipe(v.array(jellyfinUserId), v.maxLength(100)), []),
-  jellyfin: v.optional(jellyfinSettingsSchema, {}),
-  jellyfinConfiguration: v.optional(jellyfinConfigurationSchema),
-  jellyfinTimeZone: v.optional(v.pipe(v.string(),v.trim(),v.maxLength(80),v.check(name=>{
+export const memberTimeZoneSchema = v.optional(v.pipe(v.string(),v.trim(),v.maxLength(80),v.check(name=>{
     try {new Intl.DateTimeFormat('en',{timeZone:name});return !/^[+-]/.test(name);}
     catch {return false;}
-  },'Use a time zone such as Europe/London.'))),
-  access: v.optional(accessSchema, {}),
-  sharingGrant: v.optional(v.literal(true)),
-  preferences: v.optional(v.strictObject({
+  },'Use a time zone such as Europe/London.')));
+export const memberPreferencesSchema = v.strictObject({
     theme: v.optional(v.picklist(['dark', 'light', 'system'])),
     originalTitles: v.optional(v.boolean()),
     notificationLevel: v.optional(v.picklist(['silent', 'normal', 'persistent'])),
@@ -36,7 +28,19 @@ export const inviteDefaultsSchema = v.pipe(v.strictObject({
     subtitlePrompt: v.optional(v.boolean()),
     subtitleLanguages: v.optional(v.pipe(v.array(v.pipe(v.string(),v.trim(),v.minLength(1),v.maxLength(16))),v.maxLength(10))),
     social: v.optional(v.strictObject({ audience: v.optional(v.picklist(audiences)) })),
-  }), {}),
+  });
+export type MemberPreferences = v.InferOutput<typeof memberPreferencesSchema>;
+
+export const inviteDefaultsSchema = v.pipe(v.strictObject({
+  account: v.optional(v.picklist(['coast', 'managed', 'choice']), 'coast'),
+  connectionId: v.optional(uuid),
+  folders: v.optional(v.pipe(v.array(jellyfinUserId), v.maxLength(100)), []),
+  jellyfin: v.optional(jellyfinSettingsSchema, {}),
+  jellyfinConfiguration: v.optional(jellyfinConfigurationSchema),
+  jellyfinTimeZone: memberTimeZoneSchema,
+  access: v.optional(accessSchema, {}),
+  sharingGrant: v.optional(v.literal(true)),
+  preferences: v.optional(memberPreferencesSchema, {}),
   membershipDays: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(3650))), null),
 }), v.check(input => {
   const restricted = input.access.libraryOnly || jellyfinHasFamilyLimits(input.jellyfin);

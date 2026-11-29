@@ -1,15 +1,19 @@
 <script lang="ts">
+  import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
+  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
-  import Field from './Field.svelte';
   import { displayLabel } from '#lib/ui/labels.js';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
   import type {SourceImpact} from '#lib/collection/source-changes.server.js';
-  import Button from './Button.svelte';
-  import Dialog from './Dialog.svelte';
-  import Heading from './Heading.svelte';
+  import Button from '#lib/ui/components/Button.svelte';
+  import Dialog from '#lib/ui/components/Dialog.svelte';
+  import Icon from '#lib/ui/components/Icon.svelte';
   import { createResource } from '#lib/ui/resource.svelte.js';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
 
   import ProviderAutomation from './ProviderAutomation.svelte';
   import type { ProviderSchedule } from '#lib/providers/schedule.js';
@@ -24,6 +28,7 @@
     baseUrl: string;
     lanUrl?: string | null;
     managementKeyConfigured?:boolean;
+    configured?: boolean;
     subtitleAuthority?:'viewer'|'server';
     enabled: boolean;
     allowPrivateNetwork: boolean;
@@ -34,7 +39,8 @@
     providers,
     experimentalGaming = false,
     experimentalComics = false,
-  }: { providers: Instance[]; experimentalGaming?: boolean; experimentalComics?: boolean } = $props();
+    editId,
+  }: { providers: Instance[]; experimentalGaming?: boolean; experimentalComics?: boolean; editId?: string } = $props();
   let open = $state(false),
     editing = $state<Instance | null>(null),
     provider = $state('tmdb'),
@@ -47,6 +53,29 @@
     privateNetwork = $state(false),
     busy = $state(false),
     error = $state('');
+  const providerChoices = $derived([
+    { id: 'tmdb', label: 'TMDB', icon: 'film' },
+    { id: 'jellyfin', label: 'Jellyfin', icon: 'jellyfin' },
+    { id: 'trakt', label: 'Trakt', icon: 'trakt' },
+    { id: 'seerr', label: 'Seerr', icon: 'seerr' },
+    ...(experimentalGaming ? [{ id: 'igdb', label: 'IGDB', icon: 'gamepad' }, { id: 'steam', label: 'Steam', icon: 'steam' }] as const : []),
+    ...(experimentalComics ? [{ id: 'comic-vine', label: 'Comic Vine', icon: 'library' }] as const : []),
+  ] as const);
+  const subtitleChoices = [
+    { id: 'viewer', label: 'Use the viewer’s Jellyfin permissions' },
+    { id: 'server', label: 'Use the Jellyfin server API key' },
+  ] as const;
+  let replaceCredentials = $state(false);
+  let openedEditId: string | undefined;
+  const hasCredentials = $derived(editing?.provider === 'jellyfin' ? !!editing.managementKeyConfigured : !!editing?.configured);
+  $effect(() => {
+    if (!editId) { openedEditId = undefined; return; }
+    if (editId === openedEditId) return;
+    const instance = providers.find(item => item.id === editId);
+    if (!instance) return;
+    openedEditId = editId;
+    untrack(() => edit(instance));
+  });
   let changing=$state<Instance|null>(null),impact=$state<SourceImpact|null>(null);
   let deleting = $state<Instance | null>(null);
   type SubtitleReview={itemId:string;sourceId:string;fingerprint:string;label:string;title:string};
@@ -73,6 +102,7 @@
   }
   function edit(instance: Instance | null) {
     editing = instance;
+    replaceCredentials = false;
     provider = instance?.provider ?? 'tmdb';
     name = instance?.name ?? '';
     baseUrl = instance?.baseUrl ?? '';
@@ -86,6 +116,10 @@
   }
   async function save(form: HTMLFormElement) {
     if (busy) return;
+    if (provider === 'seerr' && !linked) {
+      error = 'Choose the Jellyfin server associated with Seerr.';
+      return;
+    }
     busy = true;
     error = '';
     try {
@@ -160,55 +194,63 @@
 </script>
 
 <div class="stack form-width">
-  <Heading title="Integrations"
-    >{#snippet actions()}<Button
-        emphasis="subtle"
-        disabled={busy}
-        icon="plus"
-        onclick={() => edit(null)}>Add integration</Button
-      >{/snippet}</Heading
-  >
-  <p class="small">
-    <a class="text-accent" href="/settings/connections">Link your account in Connections</a>
-    · <a class="text-accent" href="/settings/jobs">Manage schedules</a>
-  </p>
-
-  {#each providers as instance (instance.id)}<div class="panel stack">
-      <Heading title={instance.name}>
-        {#snippet segments()}<span class="badge">{instance.enabled ? 'Enabled' : 'Disabled'}</span
-          >{/snippet}
-        {#snippet actions()}<Button menu
-            label={`${instance.name} integration actions`}
-            disabled={busy}
-          >
-            <Button item icon="settings" keepOpen={false} onclick={() => edit(instance)}
-              >Edit integration</Button>
-            {#if instance.enabled&&instance.managementKeyConfigured}
-              <Button item keepOpen={false} onclick={()=>void reviewSubtitles(instance)}>Review subtitle downloads</Button>
-            {/if}
-            <Button item
-              icon={instance.enabled ? 'pause' : 'play'}
-              keepOpen={false}
-              onclick={() => void toggle(instance)}
-              >{instance.enabled ? 'Disable integration' : 'Enable integration'}</Button>
-            <div class="menu-divider" role="separator"></div>
-            <Button item danger keepOpen={false} onclick={() => void remove(instance)}
-              >Delete integration</Button>
-          </Button>{/snippet}
-      </Heading>
-      <p class="small">{displayLabel(instance.provider)} · {instance.baseUrl}</p>
-      <p class="small">
-        {instance.provider === 'comic-vine'
-          ? instance.enabled ? 'Used on demand for comic search and metadata.' : 'Comic discovery is disabled. Saved metadata and reading progress are retained.'
-          : instance.enabled
-          ? 'Available to users.'
-          : 'Hidden from personal connections. Existing tracking data is retained.'}
-        {#if instance.provider !== 'comic-vine'}Disabling stops new provider actions; queued work may fail until enabled again.{/if}
-      </p>
-      <ProviderAutomation {instance} />
-    </div>{/each}
+  <div class="row">
+    <Button emphasis="subtle" disabled={busy} icon="plus" onclick={() => edit(null)}>Add integration</Button>
+  </div>
+  {#if open && !editing}
+    <section class="stack" aria-label="Add an integration">{@render editor()}</section>
+  {/if}
+  <SettingsGroup label="Configured services" icon="server" reveal={!!(open && editing || reviewInstance)}>
+    {#each providers as instance (instance.id)}
+      <section class="stack" aria-label={instance.name}>
+        <AuthSurface>
+          <div class="menu-row integration-summary">
+            <Icon name={providerChoices.find(choice => choice.id === instance.provider)?.icon ?? 'server'} size={16} />
+            <span class="menu-row-copy">{instance.name}</span>
+            <span class="menu-row-note">{instance.enabled ? 'Enabled' : 'Disabled'}</span>
+            <Button menu
+              label={`${instance.name} integration actions`}
+              disabled={busy}
+            >
+              <Button item icon="settings" keepOpen={false} onclick={() => edit(instance)}
+                >Edit integration</Button>
+              {#if instance.enabled&&instance.managementKeyConfigured}
+                <Button item keepOpen={false} onclick={()=>void reviewSubtitles(instance)}>Review subtitle downloads</Button>
+              {/if}
+              <Button item
+                icon={instance.enabled ? 'pause' : 'play'}
+                keepOpen={false}
+                onclick={() => void toggle(instance)}
+                >{instance.enabled ? 'Disable integration' : 'Enable integration'}</Button>
+              <div class="menu-divider" role="separator"></div>
+              <Button item danger keepOpen={false} onclick={() => void remove(instance)}
+                >Delete integration</Button>
+            </Button>
+          </div>
+        </AuthSurface>
+        <p class="settings-field-help">
+          {displayLabel(instance.provider)} · {instance.baseUrl}<br />
+          {instance.provider === 'comic-vine'
+            ? instance.enabled ? 'Used on demand for comic search and metadata.' : 'Comic discovery is disabled. Saved metadata and reading progress are retained.'
+            : instance.enabled
+            ? 'Available to users.'
+            : 'Hidden from personal connections. Existing tracking data is retained.'}
+          {#if instance.provider !== 'comic-vine'}Disabling stops new provider actions; queued work may fail until enabled again.{/if}
+        </p>
+        {#if open && editing?.id === instance.id}
+          <section class="stack" aria-label="Edit integration">{@render editor()}</section>
+        {/if}
+        {#if reviewInstance?.id === instance.id}
+          <section class="stack" aria-label="Subtitle downloads">{@render subtitleDownloads()}</section>
+        {/if}
+        <ProviderAutomation {instance} />
+      </section>
+    {:else}<p class="settings-field-help">No integrations configured.</p>
+    {/each}
+  </SettingsGroup>
 </div>
-<Dialog open={!!reviewInstance} onclose={()=>{if(!busy){reviewInstance=null;removingSubtitle=null;subtitleReview.cancel();}}} title="Subtitle downloads">
+
+{#snippet subtitleDownloads()}
   <div class="stack">
     {#if removingSubtitle}
       <p>Remove {removingSubtitle.label} for {removingSubtitle.title} from Jellyfin? This removes the subtitle for every viewer. Confirm it is broken before removing it.</p>
@@ -229,7 +271,9 @@
       <p>No subtitle downloads need review.</p>
     {/if}
   </div>
-</Dialog>
+  <Button size="segment" emphasis="subtle" disabled={busy}
+    onclick={() => { reviewInstance=null; removingSubtitle=null; subtitleReview.cancel(); }}>Close subtitle downloads</Button>
+{/snippet}
 <Dialog open={!!changing} onclose={()=>changing=null} title="Disable this Collection source?">
   <div class="stack"><p>Existing tracking stays in Coast. Remote Trakt entries stay until their owner approves cleanup.</p>
 
@@ -256,7 +300,7 @@
     </div>
   </div>
 </Dialog>
-<Dialog bind:open title={editing ? 'Edit integration' : 'Add an integration'}>
+{#snippet editor()}
   {#key `${open}:${editing?.id ?? 'new'}:${provider}`}
     <form
       class="stack"
@@ -266,93 +310,105 @@
       }}
     >
 
-      <Field label="Provider"><select bind:value={provider} disabled={!!editing}
-          ><option value="tmdb">TMDB</option><option value="jellyfin">Jellyfin</option><option
-            value="trakt">Trakt</option
-          ><option value="seerr">Seerr</option>{#if experimentalGaming}<option value="igdb"
-              >IGDB</option
-            ><option value="steam">Steam</option>{/if}{#if experimentalComics}<option value="comic-vine">Comic Vine</option>{/if}</select
-        ></Field>
-      <Field label="Display name"><input
-          bind:value={name}
-          required
-          maxlength="100"
-          placeholder={provider === 'jellyfin' ? 'Home library' : provider.toUpperCase()}
-        /></Field>
-      {#if provider === 'jellyfin' || provider === 'seerr'}<Field label="Server URL"><input
-            bind:value={baseUrl}
-            type="url"
-            readonly={!!editing}
-            placeholder={provider === 'jellyfin' ? 'http://jellyfin:8096' : 'http://seerr:5055'}
-            required
-          />{#if editing}<small>Add a new integration to connect a different server.</small
-            >{/if}</Field><label class="check"
-          ><input bind:checked={privateNetwork} type="checkbox" />Allow this server’s private
-          network address</label
-        >{/if}
-      {#if provider === 'jellyfin'}<Field label="LAN URL (optional)"><input
-          bind:value={lanUrl}
-          type="url"
-          placeholder="http://192.168.0.18:8096"
-        /><small>Used by the Coast server for this Jellyfin instance. Keep the public URL above. Playback quality limits still apply to every viewer.</small></Field>
-        <Field label="Jellyfin server API key"><input name="apiKey" type="password" autocomplete="off" disabled={removeJellyfinKey} />
-          <small>{editing?.managementKeyConfigured?'Leave blank to keep the current key. ':'Optional. '}Create a key in Jellyfin Dashboard → API Keys. The key has server-wide admin access. Coast verifies it when you save.</small>
-        </Field>
+      <SettingsChoice label="Provider" options={providerChoices} bind:value={provider} disabled={!!editing || busy} />
+      <SettingsField label="Display name">
+        <input bind:value={name} required maxlength="100" placeholder={provider === 'jellyfin' ? 'Home library' : provider.toUpperCase()} />
+      </SettingsField>
+      {#if provider === 'jellyfin' || provider === 'seerr'}
+        <SettingsField label="Server URL" stacked hint={editing ? 'Add a new integration to connect a different server.' : undefined}>
+          {#snippet children(help)}
+            <input aria-describedby={help} bind:value={baseUrl} type="url" readonly={!!editing}
+              placeholder={provider === 'jellyfin' ? 'http://jellyfin:8096' : 'http://seerr:5055'} required />
+          {/snippet}
+        </SettingsField>
+        <SettingsSwitch label="Allow private network address" descriptionBelow bind:checked={privateNetwork} />
+      {/if}
+      {#if provider === 'jellyfin'}
+        <SettingsField label="LAN URL (optional)" stacked hint="Used by the Coast server for this Jellyfin instance. Keep the public URL above. Playback quality limits still apply to every viewer.">
+          {#snippet children(help)}<input aria-describedby={help} bind:value={lanUrl} type="url" placeholder="http://192.168.0.18:8096" />{/snippet}
+        </SettingsField>
+      {/if}
+      {#if hasCredentials && !replaceCredentials}
+        <div class="credential-state">
+          <Icon name="key" size={16} />
+          <span>Configured</span>
+          <Button size="segment" emphasis="subtle" disabled={busy || removeJellyfinKey} onclick={() => replaceCredentials = true}>
+            {provider === 'trakt' || provider === 'igdb' ? 'Replace credentials' : 'Replace key'}
+          </Button>
+        </div>
+      {/if}
+      {#if provider === 'jellyfin'}
+        {#if !hasCredentials || replaceCredentials}
+        <SettingsField label="Jellyfin server API key"
+          hint={`${editing?.managementKeyConfigured ? 'Leave blank to keep the current key.' : 'Optional.'} Create a key in Jellyfin Dashboard → API Keys. The key has server-wide admin access. Coast verifies it when you save.`}>
+          {#snippet children(help)}<input aria-describedby={help} name="apiKey" type="password" autocomplete="off" disabled={removeJellyfinKey} />{/snippet}
+        </SettingsField>
+        {/if}
         {#if editing?.managementKeyConfigured}
           <p class="small">Replacing this key requires new codes for unclaimed managed invites. Existing accounts keep their personal connections.</p>
         {/if}
-        {#if editing?.managementKeyConfigured}<label class="check"><input type="checkbox" bind:checked={removeJellyfinKey} />Remove the current key</label>{/if}
-        <Field label="Subtitle search and downloads">
-          <select bind:value={subtitleAuthority} disabled={removeJellyfinKey}>
-            <option value="viewer">Use the viewer’s Jellyfin permissions</option>
-            <option value="server">Use the Jellyfin server API key</option>
-          </select>
-          <small>Viewers can only search or download subtitles for media they can play. Jellyfin needs a configured subtitle provider.</small>
-        </Field>
+        {#if editing?.managementKeyConfigured}<SettingsSwitch label="Remove the current key" descriptionBelow bind:checked={removeJellyfinKey} />{/if}
+        <SettingsChoice label="Subtitle search and downloads" icon="subtitles" options={subtitleChoices}
+          bind:value={subtitleAuthority} disabled={removeJellyfinKey || busy}
+          hint="Viewers can search or download subtitles for media they can play. Jellyfin needs a configured subtitle provider." />
       {/if}
-      {#if editing && provider !== 'jellyfin'}<p class="small">
+      {#if editing && replaceCredentials && provider !== 'jellyfin'}<p class="small">
           Leave credential fields empty to keep the current credentials.
         </p>{/if}
-      {#if provider === 'tmdb'}<Field label="TMDB API key or read access token"><input
-            name="tmdbCredential"
-            type="password"
-            autocomplete="off"
-            maxlength="4096"
-            required={!editing}
-          /><small>From your TMDB account’s API settings.</small></Field>
-      {:else if provider === 'steam'}<Field label="Steam Web API key"><input name="apiKey" type="password" autocomplete="off" required={!editing} /><small>From Steam’s Web API key settings. Account linking uses Steam’s sign-in page; private game data remains unavailable.</small></Field>
-      {:else if provider === 'comic-vine'}<Field label="Comic Vine API key"><input name="apiKey" type="password" autocomplete="off" required={!editing} /><small>Metadata only; no personal account connection is needed. Comic Vine permits non-commercial use only. <a href="https://comicvine.gamespot.com/api/" target="_blank" rel="noreferrer">API terms and key</a></small></Field>
-      {:else if provider === 'trakt' || provider === 'igdb'}<label class="field"
-          >{provider === 'igdb' ? 'Twitch client ID' : 'Application client ID'}<input
-            name="clientId"
-            autocomplete="off"
-            required={!editing}
-          /></label
-        ><label class="field"
-          >{provider === 'igdb' ? 'Twitch client secret' : 'Application client secret'}<input
-            name="clientSecret"
-            type="password"
-            autocomplete="off"
-            required={!editing}
-          /></label
-        >
-        {#if provider === 'igdb'}<small
-            >From your Twitch developer application. Coast verifies these credentials with IGDB.</small
-          >{/if}
-      {:else if provider === 'seerr'}<Field label="Seerr API key"><input
-            name="apiKey"
-            type="password"
-            autocomplete="off"
-            required={!editing}
-          /></Field><Field label="Associated Jellyfin server"><select bind:value={linked} required
-            ><option value="">Choose a server</option
-            >{#each providers.filter((p) => p.provider === 'jellyfin') as instance}<option
-                value={instance.id}>{instance.name}</option
-              >{/each}</select
-          ></Field>{/if}
-      <Button type="submit" disabled={busy}
+      {#if !hasCredentials || replaceCredentials}
+      {#if provider === 'tmdb'}
+        <SettingsField label="TMDB API key or read access token" hint="From your TMDB account’s API settings.">
+          {#snippet children(help)}<input aria-describedby={help} name="tmdbCredential" type="password" autocomplete="off" maxlength="4096" required={!editing} />{/snippet}
+        </SettingsField>
+      {:else if provider === 'steam'}
+        <SettingsField label="Steam Web API key" hint="From Steam’s Web API key settings. Account linking uses Steam’s sign-in page. Private game data remains unavailable.">
+          {#snippet children(help)}<input aria-describedby={help} name="apiKey" type="password" autocomplete="off" required={!editing} />{/snippet}
+        </SettingsField>
+      {:else if provider === 'comic-vine'}
+        <SettingsField label="Comic Vine API key" hint="Metadata only. Comic Vine permits non-commercial use only.">
+          {#snippet children(help)}<input aria-describedby={help} name="apiKey" type="password" autocomplete="off" required={!editing} />{/snippet}
+        </SettingsField>
+        <p class="settings-field-help"><a href="https://comicvine.gamespot.com/api/" target="_blank" rel="noreferrer">API terms and key</a></p>
+      {:else if provider === 'trakt' || provider === 'igdb'}
+        <SettingsField label={provider === 'igdb' ? 'Twitch client ID' : 'Application client ID'} stacked>
+          <input name="clientId" autocomplete="off" required={!editing} />
+        </SettingsField>
+        <SettingsField label={provider === 'igdb' ? 'Twitch client secret' : 'Application client secret'}
+          hint={provider === 'igdb' ? 'Use credentials from your Twitch developer application. Coast verifies them with IGDB.' : undefined}>
+          {#snippet children(help)}<input aria-describedby={help} name="clientSecret" type="password" autocomplete="off" required={!editing} />{/snippet}
+        </SettingsField>
+      {:else if provider === 'seerr'}
+        <SettingsField label="Seerr API key">
+          <input name="apiKey" type="password" autocomplete="off" required={!editing} />
+        </SettingsField>
+      {/if}
+      {/if}
+      {#if provider === 'seerr'}
+        <SettingsChoice label="Associated Jellyfin server" icon="jellyfin" bind:value={linked}
+          options={[{ id: '', label: 'Choose a server' }, ...providers.filter(instance => instance.provider === 'jellyfin')
+            .map(instance => ({ id: instance.id, label: instance.name }))]} disabled={busy} />
+      {/if}
+      <Button type="submit" disabled={busy || provider === 'seerr' && !linked}
         >{busy ? 'Saving…' : editing ? 'Save integration' : 'Add integration'}</Button
       >
     </form>
   {/key}
-</Dialog>
+<Button size="segment" emphasis="subtle" disabled={busy} onclick={() => { open = false; }}>Cancel</Button>
+{/snippet}
+
+<style>
+  .integration-summary .menu-row-copy { flex: 1; overflow-wrap: anywhere; }
+  .integration-summary .menu-row-note { flex: none; }
+  .credential-state {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--auth-action-gap);
+    min-block-size: var(--segment-height);
+    padding-inline: var(--auth-action-gap);
+    border-radius: var(--glass-surface-radius);
+    background: var(--inset-control-fill);
+    color: var(--menu-row-ink);
+    font-size: var(--text-sm);
+  }
+</style>

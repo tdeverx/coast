@@ -21,7 +21,7 @@ import { OpenLibraryAdapter } from '../src/lib/providers/openlibrary/adapter.ser
 import { addReading } from '../src/lib/application/reading.server';
 import { load as loadMediaPage } from '../src/routes/media/[id]/+page.server';
 import { readingSearch, readingSearchInitial, type ReadingSearchContent } from '../src/lib/server/queries/search';
-import { readingDetailLoad } from '../src/lib/reading/routes.server';
+import { mediaDetailData } from '../src/lib/application/work-details.server';
 import { discoveryContent } from '../src/lib/server/queries/discovery';
 import * as readingProviders from '../src/lib/providers/reading.server';
 import { load as loadSearchPage } from '../src/routes/search/+page.server';
@@ -169,22 +169,25 @@ suite('experimental reading identity, private state and bounded local reads', ()
     expect((await readingCatalogue(owner, { search: '%_literal', personal: false })).items.map(item => item.id)).toEqual([literal.id]);
   });
 
-  test('canonical title pages dispatch private reading details and preserve public screen details', async () => {
-    const dependencies = new Set<string>();
-    const own = await loadMediaPage(mediaEvent(bookId, owner, dependencies));
-    expect(own).toMatchObject({ reading: { kind: 'book', remote: false, item: { id: bookId }, progress: { page: 0 } } });
-    expect(dependencies).toContain('coast:tracking');expect(dependencies).toContain('coast:reading');
-    const theirs = await loadMediaPage(mediaEvent(bookId, other));
-    expect(theirs).toMatchObject({ reading: { progress: { page: 2 }, rating: null, relationships: { favourite: false } } });
+  test('private titles open in the popup, and screen details still render for guests', async () => {
+    await expect(loadMediaPage(mediaEvent(bookId))).rejects.toMatchObject({
+      status:303,location:`/for-you?detail=%2Fmedia%2F${bookId}`,
+    });
+    const own = await mediaDetailData(owner,`/media/${bookId}`);
+    expect(own).toMatchObject({ kind:'reading', data:{ kind: 'book', remote: false, item: { id: bookId }, progress: { page: 0 } } });
+    const theirs = await mediaDetailData(other,`/media/${bookId}`);
+    expect(theirs).toMatchObject({ kind:'reading', data:{ progress: { page: 2 }, rating: null, relationships: { favourite: false } } });
     await expect(loadMediaPage(mediaEvent(bookId, null))).rejects.toMatchObject({ status: 401 });
     await expect(loadMediaPage(mediaEvent('invalid-work-id'))).rejects.toMatchObject({ status: 400 });
     const [screen] = await getDb().insert(media).values({ kind: 'movie', title: 'Canonical public screen fixture' }).returning();fixtureIds.add(screen.id);
     const publicScreen = await loadMediaPage(mediaEvent(screen.id, null));
     expect(publicScreen).toMatchObject({ item: { id: screen.id, kind: 'movie', title: screen.title }, requestable: false });
-    expect('reading' in publicScreen).toBe(false);
-    const signedInScreen = await loadMediaPage(mediaEvent(screen.id));
-    expect(signedInScreen).toMatchObject({ item: { id: screen.id, kind: 'movie' } });
-    if ('enhancement' in signedInScreen && signedInScreen.enhancement) await signedInScreen.enhancement;
+    const signedInScreen = await mediaDetailData(owner,`/media/${screen.id}`);
+    expect(signedInScreen).toMatchObject({ kind:'screen', data:{ item: { id: screen.id, kind: 'movie' } } });
+    await track(owner,{mediaId:screen.id,action:'watch'});
+    const history = await mediaDetailData(owner,`/media/${screen.id}/history`);
+    expect(history).toMatchObject({kind:'history',data:{item:{id:screen.id},activity:{total:1,items:[{id:screen.id,action:'watch'}]}}});
+    expect(await mediaDetailData(other,`/media/${screen.id}/history`)).toMatchObject({kind:'history',data:{activity:{total:0,items:[]}}});
   });
 
   test('comic discovery readiness matches deterministic source selection without linked accounts', async () => {
@@ -263,7 +266,7 @@ suite('experimental reading identity, private state and bounded local reads', ()
       await expect(readingDetails(owner, comicId)).rejects.toThrow('disabled');
       await expect(updateReading(owner, comicId, { page: 1 })).rejects.toThrow('disabled');
       await expect(readingCatalogue(owner, { kind: 'comic' })).rejects.toThrow('disabled');
-      await expect(loadMediaPage(mediaEvent(comicId))).rejects.toMatchObject({ status: 404, body: { message: 'This medium is disabled.' } });
+      await expect(mediaDetailData(owner,`/media/${comicId}`)).rejects.toMatchObject({ status: 404, message: 'This medium is disabled.' });
       await expect(loadMediaPage(mediaEvent(comicId, null))).rejects.toMatchObject({ status: 404, body: { message: 'This medium is disabled.' } });
       const all = await readingCatalogue(owner, { personal: false });
       expect(all.total).toBe(69); expect(all.items.every(item => item.kind === 'book')).toBe(true);
@@ -397,17 +400,16 @@ suite('experimental reading identity, private state and bounded local reads', ()
     }
   });
 
-  test('saved provider previews redirect to canonical details without requiring a working source', async () => {
+  test('saved provider popups use canonical details without requiring a working source', async () => {
     const metadata = spyOn(readingProviders, 'readingProviderDetails').mockImplementation(async () => { throw new Error('Source unavailable'); });
-    const event = (externalId: string) => ({ locals: { user: { id: owner } }, params: { externalId }, ...requestContext(`http://coast/media/${externalId.startsWith('OL') ? 'openlibrary' : 'comic-vine'}/${externalId}`), depends: () => {}, setHeaders: () => {} }) as unknown as Parameters<ReturnType<typeof readingDetailLoad>>[0];
+    const bookHref = `/media/openlibrary/${book.externalId}`, comicHref = `/media/comic-vine/${comic.externalId}`;
     try {
-      const bookLoad = readingDetailLoad('book', true), comicLoad = readingDetailLoad('comic', true);
-      await expect(bookLoad(event(book.externalId) as Parameters<typeof bookLoad>[0])).rejects.toMatchObject({ status: 303, location: `/media/${bookId}` });
-      await expect(comicLoad(event(comic.externalId) as Parameters<typeof comicLoad>[0])).rejects.toMatchObject({ status: 303, location: `/media/${comicId}` });
-      await expect(bookLoad(event('OL123M') as Parameters<typeof bookLoad>[0])).rejects.toMatchObject({ status: 400 });
+      expect(await mediaDetailData(owner,bookHref)).toMatchObject({kind:'reading',data:{item:{id:bookId},remote:false}});
+      expect(await mediaDetailData(owner,comicHref)).toMatchObject({kind:'reading',data:{item:{id:comicId},remote:false}});
+      await expect(mediaDetailData(owner,'/media/openlibrary/OL123M')).rejects.toMatchObject({status:400});
       expect(metadata).not.toHaveBeenCalled();
       await saveConfig({ ...config, experimentalBooks: false, experimentalComics: true });
-      await expect(bookLoad(event(book.externalId) as Parameters<typeof bookLoad>[0])).rejects.toMatchObject({ status: 404 });
+      await expect(mediaDetailData(owner,bookHref)).rejects.toMatchObject({status:404});
       expect(metadata).not.toHaveBeenCalled();
     } finally { metadata.mockRestore(); await saveConfig({ ...config, experimentalBooks: true, experimentalComics: true }); }
   });

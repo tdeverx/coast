@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { invalidate } from '$app/navigation';
+  import SettingsSidebar from './SettingsSidebar.svelte';
+  import type { Profile } from '#lib/auth/home-profile.js';
   import { page } from '$app/state';
   import { tick, untrack, type ComponentProps } from 'svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
@@ -8,7 +11,20 @@
   import { onSettingsRefresh } from './overlay-refresh.js';
   import { settingsTargetAllowed, type settingsTarget } from './navigation.js';
 
-  let { target }: { target: ReturnType<typeof settingsTarget> } = $props();
+  let { target, standalone = false, onclose, onprofiles }: {
+    target: ReturnType<typeof settingsTarget>; standalone?:boolean; onclose?:()=>void; onprofiles?:(value:Profile[])=>void;
+  } = $props();
+  let Profiles = $state<typeof import('./HomeProfileSettings.svelte').default>();
+  let profileView = $state<{owner?:string; href:string; viewer:string}>();
+  function closeProfiles() {
+    if (onclose) onclose();
+    else if ((page.state.mediaDetailDepth ?? 1) > 1) void backMediaDetails();
+    else void closeMediaDetails();
+  }
+  function refreshProfiles(value:Profile[]) {
+    onprofiles?.(value);
+    if (!onprofiles && page.route.id === '/home-profiles') void invalidate('coast:home-profiles');
+  }
   let SettingsPage = $state<typeof import('./redesign/SettingsEditor.svelte').default>();
   let view = $state.raw<{ href: string; viewer: string; data: ComponentProps<NonNullable<typeof SettingsPage>>['data'] }>();
   let error = $state('');
@@ -16,8 +32,10 @@
   const href = $derived(target?.href);
   const viewer = $derived(page.data.user);
   const viewerId = $derived(viewer?.id);
-  const allowed = $derived(page.data.capabilities?.settingsSidebar === true && target && viewer && settingsTargetAllowed(target,viewer));
-  const open = $derived(!!target && !!allowed && view?.viewer === viewerId);
+  const allowed = $derived(target && viewer && settingsTargetAllowed(target,viewer) &&
+    (!target.profiles || target.admin || page.data.capabilities?.homeProfiles === true));
+  const profileOpen = $derived(!!target?.profiles && !!allowed && profileView?.href === href && profileView?.viewer === viewerId);
+  const open = $derived(!!target && !target.profiles && !!allowed && view?.viewer === viewerId);
 
   async function load(href: string, viewer: string, navigateOnError: boolean) {
     pending?.abort();
@@ -54,13 +72,27 @@
       void closeMediaDetails();
       return;
     }
+    if (target?.profiles) {
+      const owner = target.profiles.owner;
+      let cancelled=false;
+      void import('./HomeProfileSettings.svelte').then(module => {
+        if (cancelled) return;
+        Profiles=module.default;
+        profileView={owner,href:currentHref,viewer:id};
+      }).catch(cause => {
+        if (cancelled) return;
+        error=message(cause);
+        closeProfiles();
+      });
+      return () => { cancelled=true; };
+    }
     untrack(() => { void load(currentHref, id, true); });
     return () => { pending?.abort(); };
   });
 
   $effect(() => onSettingsRefresh(async () => {
     const currentHref = href, id = viewerId;
-    if (currentHref && id && allowed) await load(currentHref, id, false);
+    if (currentHref && id && allowed && !target?.profiles) await load(currentHref, id, false);
   }));
 
   function releaseClosedView() {
@@ -74,4 +106,12 @@
   {#each view ? [view] : [] as loaded (loaded.viewer)}
     <SettingsPage data={loaded.data} target={loaded.href} {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
   {/each}
+{/if}
+
+{#if Profiles && profileView}
+  <SettingsSidebar open={profileOpen} standalone={standalone || page.route.id === '/home-profiles'}
+    label="Manage profiles" onclose={closeProfiles}
+    onclosed={() => { if (!target?.profiles) profileView=undefined; }}>
+    {#key profileView.href}<Profiles adminOwner={profileView.owner} onclose={closeProfiles} onprofiles={refreshProfiles} />{/key}
+  </SettingsSidebar>
 {/if}

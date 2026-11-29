@@ -65,7 +65,7 @@
 
 {#snippet actionSlot()}{#if name==='FormActions'}<Button onclick={()=>onevent('slot.action',['Save'])}>Save</Button>{:else}<Button menu label="Preview actions"><Button item icon="heart" onclick={()=>onevent('slot.action',['Favourite'])}>Favourite</Button><Button item icon="bookmark" onclick={()=>onevent('slot.action',['Watchlist'])}>Watchlist</Button></Button>{/if}{/snippet}
 {#snippet avatarSlot()}<Avatar name="Alice" size={48} status="online" />{/snippet}
-{#snippet fieldSlot()}{#if name==='SettingsRow'}<input type="checkbox" aria-label="Preview enabled" />{:else if name==='InlineField'}<input placeholder={String(resolvedProps.label)} oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else if name==='Field'}<input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else}<Field label="Preview input"><input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} /></Field>{/if}{/snippet}
+{#snippet fieldSlot()}{#if name==='InlineField'}<input placeholder={String(resolvedProps.label)} oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else if name==='Field'}<input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} />{:else}<Field label="Preview input"><input placeholder="Your display name" oninput={event=>onevent('slot.input',[event.currentTarget.value])} /></Field>{/if}{/snippet}
 {#snippet timelineSlot()}<PlaybackTimeline mediaId={movie.id} title={movie.title} detail="2026 · Movie" artwork={movie.poster} current={1800} duration={6600} />{/snippet}
 
 {#snippet profileFields(fields?: ProfileEditFields)}

@@ -60,7 +60,7 @@ Current guides should name the current tree. Dated audits retain their original 
 
 ## Boundaries to handle in separate passes
 
-The classic Settings renderer, gated Settings editor, `ui/work-menu/ScreenActions`, persistent player, Jellyfin synchronisation and database schema remain large. Split them around a concrete responsibility when working on that feature, preserving the approved UI and transactional boundaries; line count alone is not a reason to extract code.
+The Settings sidebar editor, `ui/work-menu/ScreenActions`, persistent player, Jellyfin synchronisation and database schema remain large. Split them around a concrete responsibility when working on that feature, preserving the approved UI and transactional boundaries; line count alone is not a reason to extract code.
 
 Catalogue cards, heroes and embedded items enter through `ui/components/WorkMenu`; do not add another medium switch at each consumer. Its explicit kind/work/source/occurrence identity selects screen or catalogue composition. `controls/work.svelte.ts` owns local personal action state; `controls/menu-resource.svelte.ts` owns optional menu-read lifetimes. Game, reading and music command components reuse domain endpoints and retain their dialogs outside submenu children. Source/admin metadata fields remain in their domains; shared private title/artwork reads live in `catalogue/overrides/presentation.server.ts` and reference canonical works.
 

@@ -1,3 +1,5 @@
+import { settingsSections } from '../src/lib/settings/sections';
+import { settingsPreviewData, settingsPreviewHref } from '../src/routes/ui-preview/demo/settings';
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
@@ -82,7 +84,7 @@ test('the browser lists each owner once and all specimen states resolve from own
   }
   expect(listed).not.toContain('catalogue.cards');
   expect(resolveReference('catalogue.cards', 'episode')?.entry.id).toBe('MediaCard');
-  expect(resolveReference('settings.rows', 'normal')?.entry.id).toBe('SettingsRow');
+  expect(resolveReference('settings.rows', 'normal')?.entry.id).toBe('settings.rows');
   expect(resolveReference('app.shell', 'error')?.entry.id).toBe('EmptyState');
   expect(resolveReference('ui.native', 'skeletons')?.state).toBe(resolveReference('catalogue.rows', 'loading')?.state);
   for (const entry of referenceEntries) {
@@ -108,6 +110,17 @@ test('the browser lists each owner once and all specimen states resolve from own
   expect(referenceSection('invalid')).toBe('typography');
 });
 
+test('every live Settings section is reachable in the production sidebar specimen', () => {
+  for (const [section] of settingsSections) {
+    expect(resolveReference('settings.sidebar',section)?.state.scenario).toBe(section);
+    expect(settingsPreviewData(settingsPreviewHref(section)).section).toBe(section);
+  }
+  expect(settingsPreviewData(settingsPreviewHref('invitations')).usersTab).toBe('invites');
+  expect(settingsPreviewData(settingsPreviewHref('invitation-defaults')).usersTab).toBe('defaults');
+  expect(settingsPreviewData(settingsPreviewHref('unmatched-jellyfin')).unmatchedCatalogue?.provider).toBe('jellyfin');
+  expect(settingsPreviewData(settingsPreviewHref('unmatched-trakt')).unmatchedCatalogue?.provider).toBe('trakt');
+});
+
 test('the permanent reference and its examples require an administrator', () => {
   const event = (user: { role: string } | null) => ({ locals: { user } }) as Parameters<NonNullable<typeof load>>[0];
   for (const user of [null, { role: 'user' }]) {
@@ -122,7 +135,7 @@ test('explicit reference recipes account for every production route and feature-
   const coverage=validateReferenceCoverage(reference());
   expect(coverage.recipes).toBe(referenceRecipes.length);
   expect(coverage.internal).toBe(Object.keys(internalReferenceOwners).length);
-  expect(coverage.delegated).toBe(10);
+  expect(coverage.delegated).toBe(4);
   expect(coverage.owners).toBeGreaterThan(Object.keys(manifest).length);
 });
 

@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { reportFailure } from '#lib/ui/client-context.js';
+  import { reportFailure, useClient } from '#lib/ui/client-context.js';
   import AccountAccessControls from './AccountAccessControls.svelte';
   import { metadataFamilies, metadataProviders, sourcePreference, type MetadataFamily, type MetadataProviderName } from '#lib/catalogue/metadata/resolve.js';
-  import type { Snippet } from 'svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
@@ -16,7 +15,7 @@
   import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
   import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
   import { detailPanelHref } from '#lib/media/detail-target.js';
-  import type { PageData } from '../../../routes/settings/[[section]]/$types';
+  import type { LayoutData } from '../../../routes/$types';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import { experimentalFeatures, featureDefinitions, type Feature, type FeatureChoices } from '#lib/features.js';
   import {apiScopes,apiScopeLabels,type ApiScope} from '#lib/public-api.js';
@@ -37,8 +36,7 @@
   import { beforeNavigate, goto } from '$app/navigation';
   import { navigateMedia } from '#lib/ui/media-navigation.js';
 
-  import { notifyAction } from '#lib/ui/action-feedback.svelte.js';
-  import { change, message, refreshRouteDependencies } from '#lib/ui/client.js';
+  import { message, refreshRouteDependencies } from '#lib/ui/client.js';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
   import Dialog from '#lib/ui/components/Dialog.svelte';
@@ -48,13 +46,14 @@
   const loadBackups = () => import('#lib/backups/BackupSettings.svelte');
   const loadBenchmarks = () => import('#lib/benchmarks/BenchmarkSettings.svelte');
   const loadDemand = () => import('#lib/settings/AdminDemand.svelte');
-  const loadIntegrations = () => import('./IntegrationSettings.svelte');
-  const loadConnections = () => import('./ConnectionCard.svelte');
+  const loadIntegrations = () => import('#lib/ui/components/IntegrationSettings.svelte');
+  const loadConnections = () => import('#lib/ui/components/ConnectionCard.svelte');
   const loadInvites = () => import('./AdminInviteSettings.svelte');
-  let { data, target, open = true, onclose, onclosed }: {
-    data: Pick<PageData, 'user' | 'capabilities' | 'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics'>
+  const { change, preview, feedback } = useClient();
+  let { data, target, open = true, onclose, onclosed, onsection = navigateMedia }: {
+    data: Pick<LayoutData, 'user' | 'capabilities' | 'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics'>
       & Awaited<ReturnType<typeof import('../data.server.js').loadSettingsData>>;
-    target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void;
+    target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void; onsection?: (href: string) => void;
   } = $props();
   let mounted = true;
   onDestroy(() => { mounted = false; });
@@ -96,7 +95,7 @@
     screen: 'film', music: 'volume', game: 'gamepad', book: 'library', comic: 'layers',
     personalisation: 'sparkle', cardLayouts: 'image', social: 'friends', presence: 'broadcast',
     playback: 'play', reader: 'library', parties: 'party', planning: 'calendar', sharing: 'share',
-    requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', settingsSidebar: 'settings', api: 'key',
+    requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', homeProfiles: 'friends', api: 'key',
   };
 
   const requestedPolicy = $derived(activeSection === 'policies' ? settingsUrl.hash.slice(1) : '');
@@ -291,7 +290,7 @@
   }
 
   beforeNavigate(({ cancel, to, shallow, willUnload }) => {
-    if (!open || !busy && !dirty) return;
+    if (preview || !open || !busy && !dirty) return;
     if (willUnload) { cancel(); return; }
     if (target && shallow) {
       const next = to && detailPanelHref(to.url, {});
@@ -346,7 +345,7 @@
     apiToken = '';
     try {
       await change(path, body, method);
-      notifyAction(label);
+      feedback.notify(label);
       return true;
     } catch (e) {
       error = message(e);
@@ -363,7 +362,7 @@
       undoReset = Object.keys(result.preferences).length ? result.preferences : undefined;
       restoreDraft();
       resetOpen = false;
-      notifyAction('Personal preferences restored to installation defaults.');
+      feedback.notify('Personal preferences restored to installation defaults.');
     } catch (cause) { error = message(cause); }
     finally { busy = false; }
   }
@@ -371,10 +370,6 @@
   const values = (form: HTMLFormElement) => Object.fromEntries(new FormData(form));
   reportFailure(()=>error);
 </script>
-
-{#snippet settingsGroup(rows: Snippet)}
-  <AuthSurface>{@render rows()}</AuthSurface>
-{/snippet}
 
 {#snippet saveControls()}
   {#if dirty}
@@ -407,7 +402,7 @@
       <SettingsField label="Personal stream limit (Mbps)">
         <input type="number" min="1" max="1000" bind:value={account.personalBitrateMbps} disabled={busy} />
       </SettingsField>
-      <SettingsField label="Shared links budget (Mbps)" hint="Shared across this account’s active link viewers. Each targets the personal stream limit. Coast reserves headroom for transport and bitrate bursts.">
+      <SettingsField label="Shared playback budget (Mbps)" hint="Managed profiles get equal shares of this budget. Link viewers share one slot when playback sharing is enabled.">
         {#snippet children(help)}
           <input aria-describedby={help} type="number" min="1" max="1000" bind:value={account.sharedBitrateMbps} disabled={busy} />
         {/snippet}
@@ -432,12 +427,13 @@
   {/if}
 {/snippet}
 
-<svelte:head>{#if !target}<title>{activeSection ? titles[activeSection] : 'Settings'} · Coast</title>{/if}</svelte:head>
+<svelte:head>{#if open && !preview}<title>{activeSection ? titles[activeSection] : 'Settings'} · Coast</title>{/if}</svelte:head>
 <SettingsSidebar {open} onclose={closeSettings} {onclosed}>
     <SettingsOverview section={activeSection} requestedArea={settingsUrl.searchParams.get('area')} requestedGroup={settingsUrl.searchParams.get('group')} {panelKey} onclose={closeSettings}
       appearanceNote={viewer?.settings.liquidGlass === false ? 'Standard' : 'Liquid glass'}
       privacyNote={audiencesOptions.find(option => option.id === (viewer?.settings.social?.audience ?? 'friends'))?.label ?? 'Friends'}
       {identity} admin={viewer?.role === 'admin'} libraryOnly={viewer?.access?.libraryOnly === true}
+      homeProfiles={data.capabilities?.homeProfiles === true}
       saveForm={activeSection && (fields.length || canEditName) ? draftForm : undefined} {busy} {dirty}
       {subnavigation} {dialogs}>
       {@render settingsContent()}
@@ -446,7 +442,7 @@
 {#snippet subnavigation()}
     {#if activeSection === 'users'}
       <SettingsChoice label="Accounts" options={accountSegments} value={data.usersTab}
-        onchange={value => { const destination = accountSegments.find(option => option.id === value); if (destination) void navigateMedia(destination.href); }} />
+        onchange={value => { const destination = accountSegments.find(option => option.id === value); if (destination) onsection(destination.href); }} />
     {/if}
   {/snippet}
 {#snippet loadingSection()}
@@ -487,6 +483,7 @@
             <MemberFeaturePermissions account={member} config={data.installationFeatureDefaults} />
           {/each}
           {#if data.accounts.next}<Button href={`/settings/features-policy?before=${data.accounts.next}`}>Next page</Button>{/if}
+          {#if settingsUrl.searchParams.has('before')}<Button href="/settings/features-policy">First page</Button>{/if}
         </div>
       {:else if data.section === 'collection'}
         <form id={draftForm}
@@ -889,7 +886,7 @@
             {#await loadConnections()}{@render loadingSection()}
             {:then { default: ConnectionCard }}
               {#each connectionProviders as provider (provider.id)}
-                <ConnectionCard {provider} {settingsGroup} {dynamicCollectionExports} sources={linkedJellyfinSources} />
+                <ConnectionCard {provider} {dynamicCollectionExports} sources={linkedJellyfinSources} />
               {/each}
             {:catch}{@render failedSection()}{/await}
           {:else}
@@ -928,16 +925,16 @@
       {:else if data.section === 'jobs'}
         {#await loadJobs()}{@render loadingSection()}
         {:then { default: JobsSettings }}
-          <JobsSettings redesigned commands={data.taskCommands} tasteJob={data.tasteJob} timing={data.jobTiming}
+          <JobsSettings commands={data.taskCommands} tasteJob={data.tasteJob} timing={data.jobTiming}
             providers={data.providers} actions={data.actions} />
         {:catch}{@render failedSection()}{/await}
       {:else if data.section === 'backups' && data.backups}
         {#await loadBackups()}{@render loadingSection()}
-        {:then { default: BackupSettings }}{#if data.backups}<BackupSettings redesigned initial={data.backups} />{/if}
+        {:then { default: BackupSettings }}{#if data.backups}<BackupSettings initial={data.backups} />{/if}
         {:catch}{@render failedSection()}{/await}
       {:else if data.section === 'benchmarks' && data.benchmarks}
         {#await loadBenchmarks()}{@render loadingSection()}
-        {:then { default: BenchmarkSettings }}{#if data.benchmarks}<BenchmarkSettings redesigned history={data.benchmarks} />{/if}
+        {:then { default: BenchmarkSettings }}{#if data.benchmarks}<BenchmarkSettings history={data.benchmarks} />{/if}
         {:catch}{@render failedSection()}{/await}
       {:else if data.section === 'pending'}
         <div class="stack">
@@ -1095,8 +1092,8 @@
             </div>
             {#await loadIntegrations()}{@render loadingSection()}
             {:then { default: IntegrationSettings }}
-              <IntegrationSettings inline editId={settingsUrl.searchParams.get('integration') ?? undefined}
-                providers={data.providers} experimentalGaming experimentalComics />
+              <IntegrationSettings editId={settingsUrl.searchParams.get('integration') ?? undefined}
+                providers={data.providers} experimentalGaming={data.integrationMedia.gaming} experimentalComics={data.integrationMedia.comics} />
             {:catch}{@render failedSection()}{/await}
           </div>
         {/if}
@@ -1104,7 +1101,7 @@
           {#if data.usersTab!=='users'}
             {#await loadInvites()}{@render loadingSection()}
             {:then { default: AdminInviteSettings }}
-              {#key data.usersTab}<AdminInviteSettings inline view={data.usersTab} connections={data.inviteAuthorities} />{/key}
+              {#key data.usersTab}<AdminInviteSettings view={data.usersTab} connections={data.inviteAuthorities} />{/key}
             {:catch}{@render failedSection()}{/await}
           {:else}
           <div class="row">
@@ -1119,7 +1116,7 @@
             {/if}
           </div>
           {#if bulkAccess}
-            <AccountAccessControls inline selection={selectedAccounts} onclose={() => { bulkAccess = false; }}
+            <AccountAccessControls selection={selectedAccounts} onclose={() => { bulkAccess = false; }}
               onchange={() => void refreshRouteDependencies(['settings'])} />
           {/if}
           {#each data.accounts.items as user (user.id)}
@@ -1169,7 +1166,7 @@
                   {#if data.installationFeatureDefaults}
                     <MemberFeaturePermissions account={user} config={data.installationFeatureDefaults} />
                   {/if}
-                  <AccountAccessControls inline userId={user.id} onclose={() => { accountDetail = ''; }}
+                  <AccountAccessControls userId={user.id} onclose={() => { accountDetail = ''; }}
                     onchange={() => void refreshRouteDependencies(['settings'])} />
                 {/if}
               {/if}

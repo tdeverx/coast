@@ -1,8 +1,8 @@
 # Experimental features
 
-Administrators manage feature permissions per account in **Settings → Feature availability**. In the redesign, use **Feature permissions** or open the member’s details in **Accounts**. **Allow** exposes the feature in the member’s **Settings → Features**. **Enabled** is the member’s current preference. Either the member or an administrator can change it. Revoking access hides the toggle and preserves the saved choice.
+Administrators manage feature permissions in **Settings → Admin → Feature permissions** or in the member’s details under **Accounts**. **Allow** exposes the feature in the member’s **Settings → Features**. **Enabled** is the member’s current preference. Either the member or an administrator can change it. Revoking access hides the toggle and preserves the saved choice.
 
-Experiments default off on new installations. The migration retains existing grants and choices. The **Settings redesign** experiment is off by default. Enabling it replaces the classic Settings menu and forms with the redesigned sidebar and inline editors. Both layouts use the same saved preferences.
+Experiments default off on new installations. The migration retains existing grants and choices. Settings opens in the sidebar for every signed-in account.
 
 - **Music:** album/track browsing, listen tracking, audio playback and Jellyfin music imports.
 - **Gaming:** game discovery, playthroughs/sessions, IGDB and Steam integrations and Steam jobs.
@@ -11,6 +11,7 @@ Experiments default off on new installations. The migration retains existing gra
 - **Parties:** synced video/audio sessions and invitations. Video parties work independently of Music and Gaming; music playback also requires Music.
 - **Planning & calendar:** scheduled plans, reminders and upcoming releases.
 - **Rich toasts:** show the current notice on a glass card with avatars and artwork when available. Turning it off restores standard toast cards.
+- **Home profiles** adds the signed-in profile picker and household manager. Managed profiles share the owner’s verified Jellyfin film and TV libraries, with independent progress and parental controls. Set up a separate Jellyfin user from the profile’s editor. A Jellyfin management credential authorizes setup and policy changes, and each profile plays through its own connection. Owner access limits the profile’s libraries and capabilities. Coast can import a provisioned Jellyfin user into Seerr when that profile first uses media requests. Queue delivery checks the profile’s library access and current request limits. Managed profiles divide the owner’s shared playback budget into equal slots, with one additional slot for link viewers when playback sharing is enabled. Administrators can open the same Settings sidebar editor from the owner’s details in **Users**. Linked Coast members keep their own accounts and can unlink from **Linked homes**.
 - **Taste matches on cards** adds a personal match percentage to media card subtitles, including For You and Library. The viewer needs Personalisation enabled and enough history for a score.
 
 Dynamic For You, personalised recommendations and media detail panels are standard features, without experimental switches. Detail panels also have no personal opt-out; their underlying media and commands retain ordinary permissions. Personalised horizontal rows load as you scroll, combining cached provider suggestions and separate genre, tag, creator and medium-specific taste signals. Music and Gaming still require their respective switches.

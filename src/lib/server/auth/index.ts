@@ -5,6 +5,7 @@ import { invalidateFeatureSubject } from '#lib/server/config.js';
 import { queueFeatureTransition } from '#lib/application/feature-transition.server.js';
 import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '#lib/server/features.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
+import type { SQL } from 'bun';
 import { usernameSchema, passwordSchema } from '#lib/auth/registration.js';
 import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
 import { socialSettingsSchema } from '#lib/social/model.js';
@@ -29,9 +30,12 @@ export interface SessionResult {
   expiresAt: Date;
 }
 export interface AuthenticatedSession {
+  sessionId?: string;
+  linkedHomes?: boolean;
   user: SessionUser;
   token?: string;
   expiresAt: Date;
+  home?: { sessionId: string; ownerId: string; profileId: string | null; choosing: boolean; ownerVerified: boolean; name?:string; artwork?:string };
 }
 
 export const accountSchema = v.object({
@@ -75,7 +79,7 @@ export async function hashToken(token: string): Promise<string> {
 export function randomToken() {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 }
-function publicUser(
+export function publicUser(
   row: Pick<typeof users.$inferSelect, 'id' | 'username' | 'email' | 'role' | 'settings'> & {access_defaults?: CoastAccess}
 ): SessionUser {
   return {
@@ -132,6 +136,10 @@ export async function createFirstAdmin(input: unknown): Promise<SessionResult> {
 }
 
 export async function login(input: unknown, clientKey = 'local'): Promise<SessionResult> {
+  return newSession(await verifyPassword(input, clientKey));
+}
+
+export async function verifyPassword(input: unknown, clientKey: string): Promise<SessionUser> {
   checkLoginRate(`ip:${clientKey}`);
   const account = v.parse(loginSchema, input);
   checkLoginRate(`account:${account.username}`);
@@ -147,7 +155,68 @@ export async function login(input: unknown, clientKey = 'local'): Promise<Sessio
   const valid = await Bun.password.verify(account.password, hash);
   if (!row || !row.password_hash || !valid)
     throw new AppError(401, 'The username or password is incorrect.');
-  return newSession(publicUser(row));
+  return publicUser(row);
+}
+
+type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settings'> & {
+  id: string;
+  user_id: string;
+  access_defaults: CoastAccess;
+  token_hash: string;
+  expires_at: Date;
+  last_seen_at: Date;
+  home_picker: boolean;
+  home_profile_id: string | null;
+  home_owner_verified: boolean;
+  home_enabled: boolean | null;
+  linked_homes: boolean;
+  owner_profile: boolean | null;
+  home_name: string | null;
+  home_artwork: string | null;
+  active_member_id: string | null;
+  member_username: string;
+  member_email: string | null;
+  member_settings: UserSettings;
+  member_access: CoastAccess;
+};
+
+async function readSessionSnapshot(sql: SQL, tokenHash: string) {
+  const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
+    s.last_seen_at, s.home_picker, s.home_profile_id, s.home_owner_verified,
+    u.username, u.email, u.role, u.settings, u.access_defaults,
+    case when s.home_picker or s.home_profile_id is not null then
+      coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
+        and u.access_defaults->>'libraryOnly' is distinct from 'true' end as home_enabled,
+    CASE WHEN u.password_hash IS NOT NULL THEN EXISTS(SELECT 1 FROM home_profiles l WHERE l.member_id=u.id) ELSE false END AS linked_homes,
+    p.owner_profile, p.name as home_name, p.artwork as home_artwork, member.id as active_member_id, member.username as member_username, member.email as member_email,
+    member.settings as member_settings, member.access_defaults as member_access
+    FROM sessions s JOIN users u ON u.id = s.user_id AND NOT u.disabled AND coalesce(u.membership_expires_at>now(),true)
+    LEFT JOIN home_profiles p ON p.id=s.home_profile_id AND p.owner_id=u.id
+    LEFT JOIN users member ON member.id=p.member_id AND member.role='user' AND NOT member.disabled
+      AND coalesce(member.membership_expires_at>now(),true)
+      AND (member.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
+    WHERE s.expires_at > NOW() AND (s.token_hash = ${tokenHash}
+      OR (s.previous_token_hash = ${tokenHash} AND s.previous_valid_until > NOW()))`;
+  return session;
+}
+
+function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSession | null {
+  if (!session || new Date(session.expires_at).getTime() <= Date.now()) return null;
+  const expiresAt = new Date(session.expires_at);
+  const owner = publicUser({ ...session, id: session.user_id });
+  if (!session.home_picker && !session.home_profile_id)
+    return { user: owner, sessionId: session.id, expiresAt, linkedHomes: session.linked_homes };
+  if (!session.home_enabled || session.home_profile_id && !session.owner_profile && !session.active_member_id)
+    return null;
+  const user = session.active_member_id ? publicUser({
+    id: session.active_member_id, username: session.member_username, email: session.member_email,
+    role: 'user', settings: session.member_settings, access_defaults: session.member_access,
+  }) : owner;
+  return { user, sessionId: session.id, expiresAt, home: {
+    sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
+    choosing: session.home_picker, ownerVerified: session.home_owner_verified,
+    name: session.home_name ?? undefined, artwork: session.home_artwork ?? undefined,
+  } };
 }
 
 export async function authenticateSession(
@@ -155,26 +224,21 @@ export async function authenticateSession(
 ): Promise<AuthenticatedSession | null> {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const tokenHash = await hashToken(token);
-  // Ordinary requests need a fresh authentication snapshot, not an exclusive
-  // session mutex. A committed logout/disable is visible in this same statement.
-  const [current] = await getSql()`SELECT s.*, u.username, u.email, u.role, u.settings, u.access_defaults
-    FROM sessions s JOIN users u ON u.id = s.user_id AND NOT u.disabled AND coalesce(u.membership_expires_at>now(),true)
-    WHERE s.expires_at > NOW() AND (s.token_hash = ${tokenHash}
-      OR (s.previous_token_hash = ${tokenHash} AND s.previous_valid_until > NOW()))`;
-  if (!current || new Date(current.expires_at).getTime() <= Date.now()) return null;
-  if (current.token_hash !== tokenHash || Date.now() - new Date(current.last_seen_at).getTime() <= 60 * 60_000)
-    return { user: publicUser({...current,id:current.user_id}), expiresAt: new Date(current.expires_at) };
+  // Ordinary requests read a fresh authentication snapshot without locking the session.
+  const current = await readSessionSnapshot(getSql(), tokenHash);
+  const identity = sessionIdentity(current);
+  if (!identity || current.home_picker || current.token_hash !== tokenHash ||
+    Date.now() - new Date(current.last_seen_at).getTime() <= 60 * 60_000) return identity;
   const { sessionLifetimeDays } = await getConfig();
   const nextToken = randomToken(), nextHash = await hashToken(nextToken);
   return getSql().begin(async (sql) => {
-    // Rotation still serializes and rechecks after waiting: another request may
-    // have rotated, logged out or disabled the account since the initial read.
-    const [session] = await sql`SELECT * FROM sessions WHERE token_hash = ${tokenHash}
-      OR (previous_token_hash = ${tokenHash} AND previous_valid_until > NOW()) FOR UPDATE`;
-    if (!session || new Date(session.expires_at).getTime() <= Date.now()) return null;
-    const [row] = await sql`SELECT * FROM users WHERE id = ${session.user_id} AND disabled = FALSE AND coalesce(membership_expires_at>now(),true)`;
-    if (!row) return null;
-    const user = publicUser(row);
+    // Recheck the token and account after obtaining the same lock used by profile switches.
+    const [locked] = await sql`SELECT id FROM sessions WHERE id = ${current.id} FOR UPDATE`;
+    if (!locked) return null;
+    const session = await readSessionSnapshot(sql, tokenHash);
+    const renewed = sessionIdentity(session);
+    if (!renewed || session.id !== current.id || session.home_picker !== current.home_picker ||
+      session.home_profile_id !== current.home_profile_id || renewed.user.id !== identity.user.id) return null;
     if (
       session.token_hash === tokenHash &&
       Date.now() - new Date(session.last_seen_at).getTime() > 60 * 60_000
@@ -182,9 +246,9 @@ export async function authenticateSession(
       const expiresAt = new Date(Date.now() + sessionLifetimeDays * 86_400_000);
       await sql`UPDATE sessions SET previous_token_hash = token_hash, previous_valid_until = NOW() + INTERVAL '30 seconds',
         token_hash = ${nextHash}, expires_at = ${expiresAt}, last_seen_at = NOW() WHERE id = ${session.id}`;
-      return { user, token: nextToken, expiresAt };
+      return { ...renewed, token: nextToken, expiresAt };
     }
-    return { user, expiresAt: new Date(session.expires_at) };
+    return renewed;
   });
 }
 
@@ -231,7 +295,8 @@ export async function updatePassword(
   });
   await getSql().begin(async (sql) => {
     await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${user.id}`;
-    await sql`DELETE FROM sessions WHERE user_id = ${user.id}`;
+    await sql`DELETE FROM sessions WHERE user_id=${user.id}
+      OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${user.id})`;
     await sql`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${user.id} AND revoked_at IS NULL`;
   });
 }
@@ -252,7 +317,8 @@ export async function listUsers(actor: SessionUser | null, before:string|null = 
     )) as settings,
     u.disabled,coalesce(u.membership_expires_at<=now(),false) as expired,
     (u.password_hash is not null) as "hasLocalPassword",u.created_at as "createdAt"
-    from users u where (${cursor}::uuid is null or (u.created_at,u.id)<(select created_at,id from users where id=${cursor}))
+    from users u where not exists(select 1 from home_profiles p where p.member_id=u.id and u.password_hash is null)
+      and (${cursor}::uuid is null or (u.created_at,u.id)<(select created_at,id from users where id=${cursor}))
     order by u.created_at desc,u.id desc limit 31`;
   return {items:rows.slice(0,30),next:rows.length>30 ? rows[29].id : null};
 }
@@ -334,7 +400,8 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     }
     await transaction`insert into account_audit(event,actor_id,subject_id) values(${disabled!==target.disabled ? disabled ? 'account.suspended' : 'account.restored' : 'account.updated'},${admin.id},${userId})`;
     if (role !== target.role || disabled !== target.disabled || hash) {
-      await transaction`DELETE FROM sessions WHERE user_id = ${userId}`;
+      await transaction`DELETE FROM sessions WHERE user_id=${userId}
+        OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${userId})`;
       await transaction`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;
     }
     return { ...publicUser(row), disabled: row.disabled, hasLocalPassword: !!row.password_hash };
@@ -398,17 +465,30 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
     if (!current) throw new AppError(404, 'Account not found.');
     const before = settings.features ? await getFeatureConfig(user.id, tx) : undefined;
     const config = before ? await getConfig(tx) : undefined;
-    if (config && Object.keys(settings.features ?? {}).some(key => !userFeatureGrant(config, current, key as Feature)))
+    if (config && Object.keys(settings.features ?? {}).some(key =>
+      !(key==='requests' && before?.homeRequestsGranted) && !userFeatureGrant(config, current, key as Feature)))
       throw new AppError(403, 'One of these features is unavailable to your account.', 'feature_disabled');
     const patch = {...settings, ...(settings.features ? {features:{...current.settings.features,...settings.features}} : {})};
     await tx`update users set settings=settings||${patch}::jsonb where id=${user.id}`;
     if (before) {
       const next = await getFeatureConfig(user.id, tx);
+      if (before.features.homeProfiles && !next.features.homeProfiles) await closeWithdrawnHome(tx,user.id);
       if (hasWithdrawnFeatures(before.features, next.features)) await queueFeatureTransition(tx,user.id,next,user.id,patch.features,next.features);
     }
   });
   invalidateFeatureSubject(user.id);
   return settings;
+}
+
+async function closeWithdrawnHome(tx: ReturnType<typeof getSql>,ownerId:string) {
+  await tx`DELETE FROM sessions WHERE user_id=${ownerId} AND (home_picker OR home_profile_id IS NOT NULL)`;
+  const stopped = await tx`UPDATE playback_sessions s SET state='stopped',updated_at=now()
+    FROM home_profiles p JOIN users u ON u.id=p.member_id AND u.password_hash IS NULL
+    WHERE s.user_id=u.id AND p.owner_id=${ownerId} AND s.state<>'stopped' AND s.expires_at>now()
+    RETURNING s.*`;
+  for (const session of stopped) await tx`INSERT INTO outbox_actions(user_id,connection_id,account_generation,kind,payload)
+    VALUES (${session.user_id},${session.connection_id},${session.account_generation},'jellyfin.scrobble',
+      ${{sessionId:session.id,event:'stop',positionSeconds:session.position_seconds,paused:true,_jobPurpose:'playback'}}::jsonb)`;
 }
 
 const memberFeaturesSchema = v.strictObject({
@@ -432,6 +512,7 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
     }
     await tx`update users set settings=settings||${{ featurePermissions, features }}::jsonb where id=${userId}`;
     const next = await getFeatureConfig(userId, tx);
+    if (before.features.homeProfiles && !next.features.homeProfiles) await closeWithdrawnHome(tx,userId);
     if (hasWithdrawnFeatures(before.features, next.features)) await queueFeatureTransition(tx,admin.id,next,userId,features,next.features);
     return { permissions: featurePermissions, preferences: features };
   });
