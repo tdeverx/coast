@@ -51,9 +51,24 @@ test.skipIf(!enabled)('managed identities have independent activity, an owner re
   expect(active?.user.access?.libraryOnly).toBe(true);
   expect(active?.home?.ownerVerified).toBe(false);
   if (!active?.home) throw new Error('Profile did not open');
-  await expect(chooseHomeProfile(active.home,selected.token,'owner',null)).rejects.toMatchObject({status:403});
-  const ownerAgain = await chooseHomeProfile(active.home,selected.token,'owner',null,password);
+  const [aged] = await getSql()<{expires_at: Date}[]>`
+    UPDATE sessions SET last_seen_at=now()-interval '2 hours', expires_at=now()+interval '5 minutes'
+    WHERE id=${active.home.sessionId} RETURNING expires_at`;
+  const renewed = await authenticateSession(selected.token);
+  if (!renewed?.token || !renewed.home) throw new Error('Profile did not renew its session');
+  expect(renewed.token).not.toBe(selected.token);
+  expect(renewed.expiresAt.getTime()).toBeGreaterThan(new Date(aged.expires_at).getTime());
+  expect(renewed.user).toEqual(active.user);
+  expect(renewed.home).toEqual(active.home);
+  const grace = await authenticateSession(selected.token);
+  expect(grace?.user.id).toBe(active.user.id);
+  expect(grace?.home).toEqual(active.home);
+  expect(grace?.token).toBeUndefined();
+  await expect(chooseHomeProfile(renewed.home,renewed.token,'owner',null)).rejects.toMatchObject({status:403});
+  const ownerAgain = await chooseHomeProfile(renewed.home,renewed.token,'owner',null,password);
   expect((await authenticateSession(ownerAgain.token))?.user.id).toBe(owner.id);
+  expect(await authenticateSession(renewed.token)).toBeNull();
+  expect(await authenticateSession(selected.token)).toBeNull();
 
   const title = await ingestMetadata({kind:'movie',title:'Jamie’s movie',provider:'tmdb',externalId:'500001',runtimeMinutes:90});
   await getSql()`INSERT INTO tracking_state (user_id,media_id,position_seconds) VALUES (${active.user.id},${title.id},90)`;

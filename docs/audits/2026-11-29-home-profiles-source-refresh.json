@@ -8,7 +8,8 @@
     "Fence managed video libraries, tracking and features with current owner and profile policies.",
     "Resolve distinct managed Seerr identities from the assigned Jellyfin account and cap Coast requests against the current household policy.",
     "Apply equal owner-budget playback slots to managed profiles and integrate the profile editor with the shared Settings sidebar.",
-    "Keep Linked homes available for direct member sessions, including before the first token refresh."
+    "Keep Linked homes available for direct member sessions, including before the first token refresh.",
+    "Renew active profile sessions with the same hourly rotation and keep token grace within the current profile."
   ],
   "verification": {
     "hosted": false,
@@ -96,7 +97,7 @@
     },
     "src/lib/server/auth/index.ts": {
       "previous": "6dc649f8cbec5da65ccfaa6c070d6fa25f8edc9add905a7e4282e6da74c5dfa2",
-      "current": "8424b0ce83edf07e13e6b87a0cf52481a247b45c76ef46262ee3b99cae5b2eee"
+      "current": "66966c8903c0ec6bd220ca7eb5b7a8a3642c80f0c79246c5d810fb0d9d076260"
     },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "66ed9fa48620754c877539cd37761b532844d60744cbd19e1c777e93c4aab4bc",

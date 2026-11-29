@@ -5,6 +5,7 @@ import { invalidateFeatureSubject } from '#lib/server/config.js';
 import { queueFeatureTransition } from '#lib/application/feature-transition.server.js';
 import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '#lib/server/features.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
+import type { SQL } from 'bun';
 import { usernameSchema, passwordSchema } from '#lib/auth/registration.js';
 import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
 import { socialSettingsSchema } from '#lib/social/model.js';
@@ -157,19 +158,37 @@ export async function verifyPassword(input: unknown, clientKey: string): Promise
   return publicUser(row);
 }
 
-export async function authenticateSession(
-  token: string | undefined
-): Promise<AuthenticatedSession | null> {
-  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  const tokenHash = await hashToken(token);
-  // Ordinary requests need a fresh authentication snapshot, not an exclusive
-  // session mutex. A committed logout/disable is visible in this same statement.
-  const [current] = await getSql()`SELECT s.*, u.username, u.email, u.role, u.settings, u.access_defaults,
+type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settings'> & {
+  id: string;
+  user_id: string;
+  access_defaults: CoastAccess;
+  token_hash: string;
+  expires_at: Date;
+  last_seen_at: Date;
+  home_picker: boolean;
+  home_profile_id: string | null;
+  home_owner_verified: boolean;
+  home_enabled: boolean | null;
+  linked_homes: boolean;
+  owner_profile: boolean | null;
+  home_name: string | null;
+  home_artwork: string | null;
+  active_member_id: string | null;
+  member_username: string;
+  member_email: string | null;
+  member_settings: UserSettings;
+  member_access: CoastAccess;
+};
+
+async function readSessionSnapshot(sql: SQL, tokenHash: string) {
+  const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
+    s.last_seen_at, s.home_picker, s.home_profile_id, s.home_owner_verified,
+    u.username, u.email, u.role, u.settings, u.access_defaults,
     case when s.home_picker or s.home_profile_id is not null then
       coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
         and u.access_defaults->>'libraryOnly' is distinct from 'true' end as home_enabled,
     CASE WHEN u.password_hash IS NOT NULL THEN EXISTS(SELECT 1 FROM home_profiles l WHERE l.member_id=u.id) ELSE false END AS linked_homes,
-    p.member_id, p.owner_profile, p.name as home_name, p.artwork as home_artwork, member.id as active_member_id, member.username as member_username, member.email as member_email,
+    p.owner_profile, p.name as home_name, p.artwork as home_artwork, member.id as active_member_id, member.username as member_username, member.email as member_email,
     member.settings as member_settings, member.access_defaults as member_access
     FROM sessions s JOIN users u ON u.id = s.user_id AND NOT u.disabled AND coalesce(u.membership_expires_at>now(),true)
     LEFT JOIN home_profiles p ON p.id=s.home_profile_id AND p.owner_id=u.id
@@ -178,33 +197,48 @@ export async function authenticateSession(
       AND (member.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
     WHERE s.expires_at > NOW() AND (s.token_hash = ${tokenHash}
       OR (s.previous_token_hash = ${tokenHash} AND s.previous_valid_until > NOW()))`;
-  if (!current || new Date(current.expires_at).getTime() <= Date.now()) return null;
-  if (current.home_picker || current.home_profile_id) {
-    if (!current.home_enabled || current.home_profile_id && !current.owner_profile && !current.active_member_id) return null;
-    const user = current.active_member_id ? publicUser({
-      id:current.active_member_id, username:current.member_username, email:current.member_email,
-      role:'user', settings:current.member_settings, access_defaults:current.member_access,
-    }) : publicUser({...current,id:current.user_id});
-    return { user, sessionId:current.id, expiresAt:new Date(current.expires_at), home:{
-      sessionId:current.id, ownerId:current.user_id, profileId:current.home_profile_id, choosing:current.home_picker,
-      ownerVerified:current.home_owner_verified,name:current.home_name ?? undefined,artwork:current.home_artwork ?? undefined,
-    } };
-  }
-  if (current.token_hash !== tokenHash || Date.now() - new Date(current.last_seen_at).getTime() <= 60 * 60_000)
-    return { user: publicUser({...current,id:current.user_id}), sessionId:current.id, expiresAt: new Date(current.expires_at), linkedHomes:current.linked_homes };
+  return session;
+}
+
+function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSession | null {
+  if (!session || new Date(session.expires_at).getTime() <= Date.now()) return null;
+  const expiresAt = new Date(session.expires_at);
+  const owner = publicUser({ ...session, id: session.user_id });
+  if (!session.home_picker && !session.home_profile_id)
+    return { user: owner, sessionId: session.id, expiresAt, linkedHomes: session.linked_homes };
+  if (!session.home_enabled || session.home_profile_id && !session.owner_profile && !session.active_member_id)
+    return null;
+  const user = session.active_member_id ? publicUser({
+    id: session.active_member_id, username: session.member_username, email: session.member_email,
+    role: 'user', settings: session.member_settings, access_defaults: session.member_access,
+  }) : owner;
+  return { user, sessionId: session.id, expiresAt, home: {
+    sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
+    choosing: session.home_picker, ownerVerified: session.home_owner_verified,
+    name: session.home_name ?? undefined, artwork: session.home_artwork ?? undefined,
+  } };
+}
+
+export async function authenticateSession(
+  token: string | undefined
+): Promise<AuthenticatedSession | null> {
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const tokenHash = await hashToken(token);
+  // Ordinary requests read a fresh authentication snapshot without locking the session.
+  const current = await readSessionSnapshot(getSql(), tokenHash);
+  const identity = sessionIdentity(current);
+  if (!identity || current.home_picker || current.token_hash !== tokenHash ||
+    Date.now() - new Date(current.last_seen_at).getTime() <= 60 * 60_000) return identity;
   const { sessionLifetimeDays } = await getConfig();
   const nextToken = randomToken(), nextHash = await hashToken(nextToken);
   return getSql().begin(async (sql) => {
-    // Rotation still serializes and rechecks after waiting: another request may
-    // have rotated, logged out or disabled the account since the initial read.
-    const [session] = await sql`SELECT * FROM sessions WHERE token_hash = ${tokenHash}
-      OR (previous_token_hash = ${tokenHash} AND previous_valid_until > NOW()) FOR UPDATE`;
-    if (!session || new Date(session.expires_at).getTime() <= Date.now()) return null;
-    // A concurrent profile switch rotates the request identity. Retry with the new cookie.
-    if (session.home_picker || session.home_profile_id) return null;
-    const [row] = await sql`SELECT * FROM users WHERE id = ${session.user_id} AND disabled = FALSE AND coalesce(membership_expires_at>now(),true)`;
-    if (!row) return null;
-    const user = publicUser(row);
+    // Recheck the token and account after obtaining the same lock used by profile switches.
+    const [locked] = await sql`SELECT id FROM sessions WHERE id = ${current.id} FOR UPDATE`;
+    if (!locked) return null;
+    const session = await readSessionSnapshot(sql, tokenHash);
+    const renewed = sessionIdentity(session);
+    if (!renewed || session.id !== current.id || session.home_picker !== current.home_picker ||
+      session.home_profile_id !== current.home_profile_id || renewed.user.id !== identity.user.id) return null;
     if (
       session.token_hash === tokenHash &&
       Date.now() - new Date(session.last_seen_at).getTime() > 60 * 60_000
@@ -212,9 +246,9 @@ export async function authenticateSession(
       const expiresAt = new Date(Date.now() + sessionLifetimeDays * 86_400_000);
       await sql`UPDATE sessions SET previous_token_hash = token_hash, previous_valid_until = NOW() + INTERVAL '30 seconds',
         token_hash = ${nextHash}, expires_at = ${expiresAt}, last_seen_at = NOW() WHERE id = ${session.id}`;
-      return { user, token: nextToken, expiresAt, sessionId:session.id, linkedHomes:current.linked_homes };
+      return { ...renewed, token: nextToken, expiresAt };
     }
-    return { user, expiresAt: new Date(session.expires_at), sessionId:session.id, linkedHomes:current.linked_homes };
+    return renewed;
   });
 }
 
