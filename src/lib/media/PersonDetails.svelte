@@ -1,10 +1,9 @@
 <script lang="ts">
   import Shelf from '#lib/ui/components/Shelf.svelte';
   import { page } from '$app/state';
-  import Button from '#lib/ui/components/Button.svelte';
   import Heading from '#lib/ui/components/Heading.svelte';
-  let {data,detailHref}:{data:Awaited<ReturnType<typeof import('#lib/catalogue/details.server.js').personDetailData>>;detailHref?:string}=$props();
-  const detailUrl=$derived(detailHref?new URL(detailHref,page.url.href):page.url);
+  let {data,detailHref}:{data:Awaited<ReturnType<typeof import('#lib/catalogue/details.server.js').personDetailData>>;detailHref:string}=$props();
+  const detailUrl=$derived(new URL(detailHref,page.url.href));
   const section = $derived(
     ['all', 'library', 'known'].includes(detailUrl.searchParams.get('section') ?? '')
       ? detailUrl.searchParams.get('section')!
@@ -19,7 +18,7 @@
 </script>
 
 <svelte:head><title>{data.person.name} · Coast</title></svelte:head>
-<div class="content page route-content people-page" class:overlay={!!detailHref}>
+<div class="content page route-content people-page">
   {#if !section}<section class="person-intro">
       {#if data.person.portrait && !failed}<img
           class="portrait"
@@ -55,9 +54,7 @@
         >
       </div>
     </section>
-  {:else if !detailHref}<Button emphasis="subtle" href={`/people/${data.person.id}`} icon="left"
-      >{data.person.name}</Button
-    >{/if}
+  {/if}
   {#key `${data.person.id}:${section}`}
     {#if section}<Shelf source={{ type: 'credits', url:detailUrl, personId: data.person.id, scope: section as 'all' | 'library' | 'known', layout: "grid", title: section === 'all'
           ? 'All credits'
@@ -68,8 +65,8 @@
 </div>
 
 <style>
-  .overlay {padding-top:72px;}
   .people-page {
+    padding-top: 72px;
     padding-bottom: 90px;
   }
   .person-intro {

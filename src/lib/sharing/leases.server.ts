@@ -1,3 +1,4 @@
+import { homePlaybackBudget } from './home-budget.server.js';
 import { getSql } from '#lib/server/db/index.js';
 import { getConfig } from '#lib/server/config.js';
 import { AppError } from '#lib/server/security/errors.js';
@@ -29,7 +30,7 @@ export async function reserveViewer(ownerId:string,viewerId:string,force=false,r
     const [viewer]=await tx`select v.id,s.target,v.last_seen_at,v.ended_at,v.desired_bitrate,p.state as playback_state from share_viewers v join playback_shares s on s.id=v.share_id left join playback_sessions p on p.id=v.playback_id left join reading_sessions r on r.id=v.reading_session_id where v.id=${viewerId} and s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now() and (${readingId??null}::uuid is null or r.id=${readingId??null}::uuid and r.share_id=s.id and r.share_viewer_id=v.id and r.closed_at is null and r.expires_at>now()) for update of s,v`;
     if(!viewer||!force&&viewer.playback_state==='stopped')throw new AppError(410,'The viewer playback session has expired.');
     if(!force&&viewer.last_seen_at&&!viewer.ended_at&&Date.now()-new Date(viewer.last_seen_at).getTime()<10_000)return {bitrate:viewer.desired_bitrate as number,cleanup:[]};
-    const budget=playbackLimits(config.maxBitrateMbps,owner.settings).shared;
+    const budget=(await homePlaybackBudget(ownerId,config.maxBitrateMbps,tx)).links;
     const active=await tx<{id:string;target:'website'|'vrchat';desired_bitrate:number|null}[]>`select v.id,s.target,v.desired_bitrate from share_viewers v join playback_shares s on s.id=v.share_id where s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now() and v.ended_at is null
       and v.last_seen_at>${viewerIdleCutoff(tx,config.vrchatViewerIdleMinutes)}
       order by v.created_at,v.id limit 21`;

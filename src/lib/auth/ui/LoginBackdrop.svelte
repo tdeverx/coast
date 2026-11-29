@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
 
   import { setArtworkSample } from './artwork-context';
   setArtworkSample(sample);
@@ -7,7 +7,9 @@
   const panDirections = [[4, 2], [-4, 2], [0, -3], [4, 0], [-4, -2], [0, 3], [4, -2], [-4, 0]];
   type Frame = { id: number; url: string; x: number; y: number; startedAt: number };
 
-  let { artwork, children }: { artwork: string[]; children: Snippet<[Snippet]> } = $props();
+  let { artwork, children, still = false, stillArtwork }: {
+    artwork: string[]; children: Snippet<[Snippet]>; still?: boolean; stillArtwork?: string;
+  } = $props();
   // Route loads can deliver a fresh array containing the same artwork. Keep its animation clock.
   const playlist = $derived(artwork.join('\n'));
   let frames = $state<Frame[]>([]);
@@ -25,6 +27,25 @@
   }
 
   $effect(() => {
+    if (!still) return;
+    const url = stillArtwork ?? artwork[0];
+    if (!url) { frames = []; return; }
+    if (untrack(() => frames.at(-1)?.url) === url) return;
+    const image = new Image();
+    image.referrerPolicy = 'no-referrer';
+    image.src = url;
+    let cancelled = false;
+    void image.decode().then(() => {
+      if (cancelled) return;
+      const previous = frames.at(-1);
+      const frame = { id: ++frameId, url, x: 0, y: 0, startedAt: Number(document.timeline.currentTime ?? performance.now()) };
+      frames = previous && !matchMedia('(prefers-reduced-motion: reduce)').matches ? [previous, frame] : [frame];
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  });
+
+  $effect(() => {
+    if (still) return;
     const queue = (playlist ? playlist.split('\n') : []).map((url, index) => {
       const [x, y] = panDirections[index % panDirections.length];
       return { url, x, y };
@@ -101,10 +122,10 @@
 {/snippet}
 
 {#snippet sample()}
-  <div class="auth-artwork-sample" aria-hidden="true">{@render artworkFrames()}</div>
+  <div class="auth-artwork-sample" class:still aria-hidden="true">{@render artworkFrames()}</div>
 {/snippet}
 
-<div class="backdrop auth-artwork-backdrop" aria-hidden="true" onanimationend={finishFade}>
+<div class="backdrop auth-artwork-backdrop" class:still aria-hidden="true" onanimationend={finishFade}>
   {@render artworkFrames()}
 </div>
 {@render children(sample)}
@@ -121,6 +142,9 @@
     inset: -32px;
     filter: blur(6px);
   }
+  .still .frames { filter: blur(20px); }
+  .still img { animation: none; }
+  .still img:nth-child(2) { animation: backdrop-fade 280ms ease-out both; }
   .frames:empty {
     display: none;
   }
@@ -145,6 +169,7 @@
     to { opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) {
-    img { animation: none; }
+    img, .still img:nth-child(2) { animation: none; }
+    .still img:not(:last-child) { display: none; }
   }
 </style>

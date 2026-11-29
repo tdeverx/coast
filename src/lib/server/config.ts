@@ -93,6 +93,9 @@ export type FeatureSubject = {
   access_defaults: CoastAccess;
   disabled: boolean;
   managed_bitrate: number | null;
+  home_owner_id: string | null;
+  home_open: boolean | null;
+  home_transcoding: boolean | null;
 };
 
 const requestConfig = new AsyncLocalStorage<{
@@ -158,16 +161,28 @@ export async function refreshDiagnosticConfig() {
   }
 }
 
+// Same managed-member inputs feed request reads and transactional feature commands.
+export const homeFeatureSubject = `
+  home.owner_id as home_owner_id, (not home.admin_suspended and coast_managed_schedule_open(home.policy)) as home_open,
+  (home.policy#>>'{jellyfin,EnableVideoPlaybackTranscoding}')::boolean as home_transcoding,
+  least(nullif((select active_defaults#>>'{jellyfin,RemoteClientBitrateLimit}' from onboarding_provisioning p where p.user_id=u.id),'0')::integer,
+    nullif(home.policy#>>'{jellyfin,RemoteClientBitrateLimit}','0')::integer,
+    (select ((settings->>'personalBitrateMbps')::numeric*1000000)::integer from users where id=home.owner_id)
+  ) as managed_bitrate
+`;
+export const homeFeatureJoin = `left join home_profiles home on home.member_id=u.id and u.password_hash is null`;
+
 /** Read-model snapshots are shared only inside this request; transactions bypass them. */
 export function featureSubject(userId: string) {
   async function read() {
-    const [user] = await getSql()<FeatureSubject[]>`
+    const db = getSql();
+    const [user] = await db<FeatureSubject[]>`
       select u.role, u.settings->'features' as feature_choices,
         u.settings->'featurePermissions' as feature_permissions,
         (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
         u.access_defaults, u.disabled or not coalesce(u.membership_expires_at > now(), true) as disabled,
-        nullif((select active_defaults#>>'{jellyfin,RemoteClientBitrateLimit}' from onboarding_provisioning p where p.user_id=u.id), '0')::integer as managed_bitrate
-      from users u where u.id = ${userId}`;
+        ${db.unsafe(homeFeatureSubject)}
+      from users u ${db.unsafe(homeFeatureJoin)} where u.id = ${userId}`;
     return user as FeatureSubject | undefined;
   }
   const current = requestConfig.getStore();

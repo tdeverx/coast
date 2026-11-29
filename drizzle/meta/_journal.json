@@ -673,6 +673,48 @@
       "when": 1795895905951,
       "tag": "0096_linked_watch_history",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1795942151958,
+      "tag": "0097_home_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1795943218882,
+      "tag": "0098_home_profile_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795943543366,
+      "tag": "0099_home_profile_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1795945736962,
+      "tag": "0100_managed_home_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1795947421274,
+      "tag": "0101_home_request_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1795948662388,
+      "tag": "0102_settings_sidebar_default",
+      "breakpoints": true
     }
   ]
 }

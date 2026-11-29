@@ -32,6 +32,7 @@
  let ReadingDetails=$state<typeof import('#lib/reading/Details.svelte').default>();
  let GameDetails=$state<typeof import('#lib/games/Details.svelte').default>();
  let MusicDetails=$state<typeof import('#lib/music/Details.svelte').default>();
+ let ManageHistory=$state<typeof import('#lib/media/ManageHistory.svelte').default>();
  let GroupDetails=$state<typeof import('#lib/reading/GroupDetails.svelte').default>();
  let RemoteGameDetails=$state<typeof import('#lib/games/RemoteDetails.svelte').default>();
  let RowDetails=$state<typeof import('#lib/ui/pages/SectionDetails.svelte').default>();
@@ -58,7 +59,7 @@
   const target=href?mediaDetailTarget(href,page.url)??sectionTarget(href,page.url):null;
   loadedViewer=viewer;error='';
   if(!href||!viewer&&!inviteProfileTarget(href))return;
-  if(!target||'kind' in target&&target.kind==='profile'&&page.data.user?.access?.libraryOnly){
+  if(!target||page.data.user?.access?.libraryOnly&&(!('kind' in target)||target.kind!=='personalise')){
     void closeMediaDetails();
     return;
   }
@@ -84,7 +85,8 @@
       .then(enhanced=>{if(enhanced.kind!=='screen')throw new Error('This title changed. Open its details again.');return enhanced.data;})
       .catch(()=>({...result.data,requestable:false}));
      Details=(await import('#lib/media/Details.svelte')).default;
-    }else if(result.kind==='reading')ReadingDetails=(await import('#lib/reading/Details.svelte')).default;
+    }else if(result.kind==='history')ManageHistory=(await import('#lib/media/ManageHistory.svelte')).default;
+    else if(result.kind==='reading')ReadingDetails=(await import('#lib/reading/Details.svelte')).default;
     else if(result.kind==='game')GameDetails=(await import('#lib/games/Details.svelte')).default;
     else if(result.kind==='music')MusicDetails=(await import('#lib/music/Details.svelte')).default;
     else if(result.kind==='reading-group')GroupDetails=(await import('#lib/reading/GroupDetails.svelte')).default;
@@ -117,7 +119,7 @@
 
   reportFailure(()=>error);
 </script>
-<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} customControls={!loading&&data?.kind==='personalise'} title={!loading&&data?.kind==='personalise'?'Personalise':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
+<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} customControls={!loading&&data?.kind==='personalise'} title={loading?undefined:data?.kind==='personalise'?'Personalise':data?.kind==='history'?'Manage history':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
 
  {#if loading}
    <p class="sr-only" role="status">Loading media details…</p>
@@ -143,6 +145,7 @@
  {#each !loading&&resolved?[resolved]:[] as view (`${view.href}:${view.detail.kind}`)}
   {#if view.detail.kind==='personalise'&&PersonaliseEditor}<PersonaliseEditor onclose={closed}/>
   {:else if view.detail.kind==='row'&&RowDetails}<RowDetails href={view.detail.data.href} artwork={view.detail.data.artwork}/>
+  {:else if view.detail.kind==='history'&&ManageHistory}<ManageHistory data={view.detail.data}/>
   {:else if view.detail.kind==='reading'&&ReadingDetails}<ReadingDetails modal detailHref={view.href} data={view.detail.data}/>
   {:else if view.detail.kind==='game'&&GameDetails}<GameDetails modal detailHref={view.href} data={view.detail.data}/>
   {:else if view.detail.kind==='music'&&MusicDetails}<MusicDetails modal detailHref={view.href} data={view.detail.data}/>

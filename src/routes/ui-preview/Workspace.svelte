@@ -31,7 +31,7 @@
     </div>
   </section>
   <section class="editor-options" aria-label="Reference editor">
-    <div class="editor-options-viewport"><SettingsPanels section={panel} {direction} liveBackdrop>
+    <div class="editor-options-viewport"><SettingsPanels section={panel} {direction}>
       {#snippet children(active)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (Panels scroll independently of the specimen.) -->
         <div class="editor-options-scroll" data-select-viewport class:browsing={active === 'browse'} role="region" aria-label={panels.find(item => item.value === active)?.label} tabindex="0">
@@ -62,7 +62,7 @@
           <label>
             <input type="radio" name={paletteId} value={palette.id} checked={appearance.palette === palette.id}
               onchange={() => updateCanvas({palette: palette.id})} />
-            <span class="swatch" style:background={`linear-gradient(135deg, ${palette.glow}, ${palette.base})`}>
+            <span class="swatch" style:background={`linear-gradient(135deg in oklab, ${palette.glow}, ${palette.base})`}>
               {#if appearance.palette === palette.id}<Icon name="check" size={16} />{/if}
             </span>
             <span>{palette.label}</span>

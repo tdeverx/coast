@@ -102,6 +102,33 @@ export const userPresence = pgTable('user_presence', {
   activeAt: timestamp('active_at', { withTimezone: true }),
 });
 
+export const homeProfiles = pgTable('home_profiles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  memberId: uuid('member_id').references(() => users.id, { onDelete: 'cascade' }),
+  ownerProfile: boolean('owner_profile').notNull().default(false),
+  pinHash: text('pin_hash'),
+  artwork: text('artwork'),
+  libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
+  maximumRating: integer('maximum_rating'),
+  hideUnrated: boolean('hide_unrated').notNull().default(false),
+  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'>>().notNull().default({jellyfin:{}}),
+  adminSuspended: boolean('admin_suspended').notNull().default(false),
+  pinFailures: integer('pin_failures').notNull().default(0),
+  pinRetryAt: timestamp('pin_retry_at', { withTimezone: true }),
+  claimHash: text('claim_hash'),
+  claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [
+  index('home_profiles_owner_order_idx').on(t.ownerId, t.createdAt, t.id),
+  uniqueIndex('home_profiles_member_owner_idx').on(t.ownerId,t.memberId),
+  index('home_profiles_member_idx').on(t.memberId),
+  uniqueIndex('home_profiles_primary_idx').on(t.ownerId).where(sql`${t.ownerProfile}`),
+  uniqueIndex('home_profiles_claim_idx').on(t.claimHash).where(sql`${t.claimHash} is not null`),
+  check('home_profiles_name_check', sql`char_length(${t.name}) between 1 and 32 and btrim(${t.name}) <> ''`),
+]);
+
 export const sessions = pgTable(
   'sessions',
   {
@@ -115,11 +142,16 @@ export const sessions = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
+    homeProfileId: uuid('home_profile_id').references(() => homeProfiles.id, { onDelete: 'cascade' }),
+    homePicker: boolean('home_picker').notNull().default(false),
+    homeOwnerVerified: boolean('home_owner_verified').notNull().default(true),
+    homeLinkHash: text('home_link_hash'),
   },
   (t) => [
     index('sessions_user_idx').on(t.userId),
     index('sessions_expiry_idx').on(t.expiresAt),
     index('sessions_previous_token_idx').on(t.previousTokenHash).where(sql`${t.previousTokenHash} is not null`),
+    index('sessions_home_profile_idx').on(t.homeProfileId).where(sql`${t.homeProfileId} is not null`),
   ]
 );
 export const apiTokens = pgTable('api_tokens', {

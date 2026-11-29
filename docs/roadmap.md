@@ -49,7 +49,7 @@ Playback Stop semantics are selected and implemented: close immediately, wait fo
 
 ## Feature permission acceptance
 
-- Verify per-account grants and preferences on the intended deployment, including direct routes, in-flight provider jobs, active sessions and public/share access. Exercise Personalise and the separately gated Settings redesign with the granted, disabled and revoked states. See [Experimental features](experimental-features.md) for the implemented controls.
+- Verify per-account grants and preferences on the intended deployment, including direct routes, in-flight provider jobs, active sessions and public/share access. Exercise Personalise with the granted, disabled and revoked states. See [Experimental features](experimental-features.md) for the implemented controls.
 
 ## Account and invitation follow-ups
 
@@ -141,14 +141,14 @@ Reusable expiring grants, browser/media resolution, cookie-free HLS resources, p
 
 Investigate optional two-way synchronization separately from sharing the media URL. VRChat must retain working play/pause/seek controls; browser-only control or inferring player state from buffered segment requests is insufficient. Establish a feasible world/client integration, separate viewing/control permissions, timeline authority and handoff, command ordering, drift correction, feedback-loop prevention and reconnect behavior. Account for external request limits and validate real clients before choosing an approach. This is not part of v1 and does not authorize implementation.
 
-## Profiles and playback without personal tracking — planned
+## Profiles and playback without personal tracking
 
-- Multiple Coast profiles under one account, sharing the owner's permitted Jellyfin sources. Keep each profile's progress, history and recommendations separate. Only the owner's profile exchanges personal tracking with the owner's external accounts; sub-profile activity stays in Coast and must not merge into the owner's provider history. Provider history imports belong only to the owner's profile.
-- A watch-without-tracking mode that does not save personal progress, watched history or recommendation activity in Coast, or export personal tracking. Temporary operational playback sessions remain necessary to serve and control playback.
-- An administrator-configured Jellyfin guest account per server, required to enable these playback modes while retaining normal Jellyfin admin visibility. Sub-profile playback and playback without personal tracking use the guest account for both stream access and start/progress/stop reports. The owner's ordinary playback continues to use the owner's account.
-- Jellyfin still records playback state on the guest account, and administrators see it attributed to Guest. This mode avoids personal tracking; it does not promise an absence of server records. Never import guest history into Coast profiles.
-- Preserve the Coast user's source permissions as well as the guest account's permissions: a title must be accessible to both. Use distinct device/session identities for simultaneous playback. Define unavailable, disconnected and insufficient-access guest-account behaviour before implementation; never silently fall back to reporting against the owner's account.
-- Verify direct play, transcoding, concurrent sessions and account revocation against a real Jellyfin server, including unchanged owner history and isolated Coast profile tracking. Reuse the approved interface; profile selection and any necessary new controls require design review.
+- **Home profiles** is an opt-in account experiment. It includes the profile picker, managed profiles with verified Jellyfin video library grants, parental controls, profile artwork and optional PINs. A managed profile keeps its own progress in Coast and can claim an independent Coast account with its existing identity and activity.
+- Existing Coast members can sign in to join a home and set a PIN for opening their linked profile there. They keep their own library access, history, progress, recommendations and provider connections. Either account can revoke the link.
+- Managed profiles use the invite provisioning pipeline to create their own Jellyfin user and play through that user’s connection. Owners and administrators share the scoped household editor. Coast checks library membership, access hours, tags and owner capabilities before serving content.
+- Link the provisioned Jellyfin identity to Seerr with owner-scoped request permissions and quotas.
+- Extend managed library grants to music and reading when Coast has provider evidence for per-library membership in those media.
+- Add a watch-without-tracking mode that omits personal progress, watched history and recommendation activity and exports. Temporary playback sessions remain necessary to serve and control playback.
 
 General monitoring of other Jellyfin clients remains a separate discussion. Other clients can use the guest account with normal reporting, but a configured guest account does not restore accurate playback visibility when a client disables reports. Server-side HTTP/FFmpeg monitoring can observe delivery activity, not reliably infer actual viewing, pause state or completion. No monitoring plugin implementation is selected by this roadmap entry.
 

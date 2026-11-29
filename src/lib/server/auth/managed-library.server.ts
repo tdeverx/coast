@@ -20,6 +20,7 @@ const observation = (db:ReturnType<typeof getSql>, userId:string) => db`
   join availability a on a.user_id=${userId} and a.connection_id=c.connection_id and a.state='available'
   join provider_items p on p.id=a.provider_item_id and p.instance_id=c.instance_id
   where coast_managed_observation(a.source,a.verified_at,c.access_after)
+    and coast_home_item_allowed(${userId}::uuid,a.connection_id,a.provider_item_id)
 `;
 const managedCertificate = (db: ReturnType<typeof getSql>, userId: string) => db`(
   select ms.certificate from metadata_snapshots ms where ms.media_id=m.id
@@ -84,7 +85,8 @@ export async function managedLibrary(userId:string, search:URLSearchParams) {
     left join lateral (
       select c.instance_id,a.provider_item_id from scope c
       join availability a on a.user_id=${userId} and a.media_id=page.id and a.connection_id=c.connection_id and a.state='available'
-      where coast_managed_observation(a.source,a.verified_at,c.access_after) order by a.provider_item_id limit 1
+      where coast_managed_observation(a.source,a.verified_at,c.access_after)
+        and coast_home_item_allowed(${userId}::uuid,a.connection_id,a.provider_item_id) order by a.provider_item_id limit 1
     ) candidate on true
     left join provider_items image on image.id=candidate.provider_item_id and image.instance_id=candidate.instance_id
     order by lower(page.title),page.id`;
@@ -137,6 +139,8 @@ export function managedRoute(path:string, method:string) {
   if (['/','/library','/onboarding','/logout','/settings','/settings/account','/settings/appearance','/settings/features'].includes(path)) return true;
   if (path==='/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
+  if (path==='/api/v1/requests/options') return method==='GET';
+  if (path==='/api/v1/requests') return method==='POST';
   if (path==='/api/v1/settings/sidebar') return method==='GET' || method==='HEAD';
   if (/^\/media\/[0-9a-f-]{36}$/.test(path)) return method==='GET' || method==='HEAD';
   if (!path.startsWith('/api/v1/')) return false;

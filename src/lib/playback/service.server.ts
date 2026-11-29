@@ -1,3 +1,4 @@
+import { homePlaybackBudget } from '#lib/sharing/home-budget.server.js';
 import {providerVideoCrop} from './provider-crop.server';
 import {namedEdition} from '#lib/media/editions.js';
 import { requireEnabledCategory } from '#lib/server/experimental.js';
@@ -216,7 +217,8 @@ function managedPlaybackFence(userId:string,workId:string,connectionId?:string,i
     join availability a on a.connection_id=c.connection_id and a.user_id=${userId}
     where a.media_id=${workId} and a.state='available' and coast_managed_observation(a.source,a.verified_at,c.access_after)
       and (${connectionId??null}::uuid is null or a.connection_id=${connectionId??null}::uuid)
-      and (${itemId??null}::uuid is null or a.provider_item_id=${itemId??null}::uuid))`;
+      and (${itemId??null}::uuid is null or a.provider_item_id=${itemId??null}::uuid)
+      and coast_home_item_allowed(${userId}::uuid,a.connection_id,a.provider_item_id))`;
 }
 async function managedPlaybackAccess(userId:string,workId:string,connectionId?:string,itemId?:string|null) {
   const [allowed]=await getDb().execute<{available:boolean}>(sql`select ${managedPlaybackFence(userId,workId,connectionId,itemId)} as available`);
@@ -323,7 +325,8 @@ async function preparePlayback(
         eq(availability.state, 'available'),
         restricted ? sql`exists(select 1 from coast_managed_catalogue(${userId}::uuid) c
           where c.connection_id=${availability.connectionId} and c.instance_id=${providerItems.instanceId}
-          and coast_managed_observation(${availability.source},${availability.verifiedAt},c.access_after))` : undefined
+          and coast_managed_observation(${availability.source},${availability.verifiedAt},c.access_after)
+          and coast_home_item_allowed(${userId}::uuid,c.connection_id,${providerItems.id}))` : undefined
       )
     );
   const rows = available.filter(
@@ -369,7 +372,10 @@ async function preparePlayback(
   const preferences = account?.settings ?? {};
   const preferOriginalAudio = useAutomaticAudio && preferences.preferOriginalAudio !== false;
   const personalBitrate = playbackLimits(config.maxBitrateMbps, preferences).personal;
-  const bitrateLimit = Math.min(config.managedBitrate ?? Infinity, personalBitrate,
+  const household = config.homeOwnerId ? await homePlaybackBudget(config.homeOwnerId,config.maxBitrateMbps) : undefined;
+  if (household && household.profile < minimumSharedBitrate)
+    throw new AppError(429,'The home’s shared bitrate is too low for another profile. Ask the owner to raise it.');
+  const bitrateLimit = Math.min(household?.profile ?? Infinity, config.managedBitrate ?? Infinity, personalBitrate,
     data.browser.maxBitrate ?? Infinity, previous?.bitrateCeiling ?? Infinity);
   if (quality?.maxBitrate && quality.maxBitrate > bitrateLimit) throw new AppError(403, 'This bitrate exceeds your playback limit.');
   const maximum = Math.min(bitrateLimit, quality?.maxBitrate ?? Infinity, share?.maxBitrate ?? Infinity,
@@ -675,7 +681,7 @@ async function preparePlayback(
       providerSessionId: best.playSessionId ?? (share ? new URL(streamPath,'http://resource.invalid').searchParams.get('PlaySessionId') : undefined),
       providerDeviceId,
       maxBitrate:maximum,
-      bitrateCeiling:previous ? bitrateLimit : Math.min(personalBitrate,data.browser.maxBitrate??Infinity,share?.vrchatCodec?vrchatMaximumBitrate:Infinity),
+      bitrateCeiling:previous ? bitrateLimit : Math.min(household?.profile??Infinity,config.managedBitrate??Infinity,personalBitrate,data.browser.maxBitrate??Infinity,share?.vrchatCodec?vrchatMaximumBitrate:Infinity),
       delivery: best.plan.useHls ? 'hls' : 'direct',
       streamPath,
       positionSeconds: position,

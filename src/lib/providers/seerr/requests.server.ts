@@ -21,6 +21,7 @@ import {
 import { enqueueAction, PermanentActionError, type OutboxAction } from '#lib/server/queue/index.js';
 import {
   SeerrAdapter,
+  canRequest,
   groupDestination,
   requestClaimsQuality,
   seerrSeasonCoverage,
@@ -29,7 +30,7 @@ import {
   requestSchema,
   type SeerrRequest,
 } from '#lib/providers/seerr/adapter.server.js';
-import { ProviderActionError, requestDestinationLock, type DiscoverKind } from '#lib/providers/contracts.js';
+import { ProviderActionError, requestDeliveryMessages, requestDestinationLock, type DiscoverKind } from '#lib/providers/contracts.js';
 import { notifyMany } from '#lib/server/notifications/index.js';
 import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import { getInstance, instanceFetchConfig } from '#lib/providers/instances.server.js';
@@ -94,11 +95,17 @@ async function requestIdentity(mediaId: string) {
   };
 }
 
+async function managedRequestVisible(userId: string, mediaId: string, db: Pick<Database,'select'> = getDb()) {
+  const [row] = await db.select({ visible:sql<boolean>`coast_managed_work_visible(${userId}::uuid,${mediaId}::uuid)` }).from(media).where(eq(media.id,mediaId));
+  return row?.visible === true;
+}
+
 export async function requestOptions(userId: string, mediaId: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const config=await getFeatureConfig(userId);
   signal?.throwIfAborted();
   if (!config.features.requests||!config.features.screen) return [];
+  if (config.homeOwnerId && !await managedRequestVisible(userId,mediaId)) return [];
   const mapping = await requestIdentity(mediaId);
   signal?.throwIfAborted();
   if (!mapping) return [];
@@ -110,12 +117,12 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
   for (const instance of instances)
     try {
       signal?.throwIfAborted();
-      const { adapter, account, connection, linkedJellyfinUserId } = await getSeerr(
+      const { adapter, account, connection, linkedJellyfinUserId, homeQuotaRemaining } = await getSeerr(
           userId,
           instance.id, undefined, signal
         ),
         kind = mapping.kind;
-      const [servers, details, local] = await Promise.all([
+      const [servers, details, local, remainingQuota] = await Promise.all([
         adapter.servers(kind),
         adapter.details(kind, mapping.id),
         getDb()
@@ -128,6 +135,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
               sql`${mediaRequests.state} in ('pending','approved','processing','available')`
             )
           ),
+        homeQuotaRemaining?.(kind),
       ]);
       details.seasons = details.seasons.filter(season => season.seasonNumber > 0);
       if (mapping.season !== null) {
@@ -181,7 +189,8 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
               : !requested.length &&
                 !pending.length &&
                 (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) !== 5;
-          return { serverId, requestable, seasons,
+          return { serverId, requestable:requestable && remainingQuota !== 0, seasons,
+            quotaRemaining:Number.isFinite(remainingQuota) ? remainingQuota : undefined,
             available: kind === 'show' ? !!seasons.length && seasons.every(season => season.available)
               : (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) === 5,
             requested: requested.length > 0 || pending.length > 0,
@@ -238,7 +247,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
           failure: classifyFailure(error), errorCode: invalid ? 'provider.invalid-data' : diagnosticErrorCode(error),
         });
       if (
-        error instanceof ProviderActionError ||
+        config.homeOwnerId || error instanceof ProviderActionError ||
         invalid ||
         (status !== undefined && status !== 429 && status < 500)
       )
@@ -288,7 +297,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
 }
 
 export async function requestMedia(userId: string, input: unknown) {
-  await requireFeature(userId,'requests');
+  const config = await requireFeature(userId,'requests');
   await requireFeature(userId,'screen');
   const data = v.parse(
     v.object({
@@ -300,6 +309,8 @@ export async function requestMedia(userId: string, input: unknown) {
     }),
     input
   );
+  if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId))
+    throw new AppError(404,'This title is unavailable in your library.');
   const requested = [...new Set(data.seasons)].sort((a, b) => a - b);
   const matchesSelection = (row: {seasons:number[]}) => row.seasons.length === requested.length &&
     requested.every(season => row.seasons.includes(season));
@@ -343,6 +354,8 @@ export async function requestMedia(userId: string, input: unknown) {
   return getDb().transaction(async (tx) => {
     await requireFeatureInTransaction(tx,userId,'requests');
     await requireFeatureInTransaction(tx,userId,'screen');
+    if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId,tx))
+      throw new AppError(404,'This title is unavailable in your library.');
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${requestDestinationLock(data.mediaId,data.instanceId,serverId,data.is4k)},0))`
@@ -370,6 +383,9 @@ export async function requestMedia(userId: string, input: unknown) {
         .map((s) => s.seasonNumber),
     ]);
     const remaining = requested.filter((n) => !taken.has(n));
+    const quota = (data.is4k ? destination.variants.fourK : destination.variants.standard)?.quotaRemaining;
+    if (quota !== undefined && (item.kind === 'show' ? remaining.length : 1) > quota)
+      throw new AppError(403,requestDeliveryMessages['request-quota']);
     if (
       !existing.length &&
       ((item.kind === 'movie' &&
@@ -406,7 +422,7 @@ export async function requestMedia(userId: string, input: unknown) {
       payload: { requestId: request.id },
       createdAt: sql`clock_timestamp()`,
     });
-    if (data.addToWatchlist)
+    if (data.addToWatchlist && !config.homeOwnerId)
       await trackInTransaction(tx, userId, {
         mediaId: data.mediaId,
         action: 'watchlist',
@@ -688,7 +704,7 @@ function queuedSeerrAccount(action: OutboxAction) {
 
 /** Authenticated account resolution is injectable for disposable provider fixtures. */
 export async function executeSeerrRequest(action: OutboxAction, resolveAccount: typeof getSeerr = getSeerr) {
-  await requireFeature(action.userId,'requests');
+  const config = await requireFeature(action.userId,'requests');
   await requireFeature(action.userId,'screen');
   const requestId = v.parse(uuid, action.payload.requestId);
   const [request] = await getDb().select().from(mediaRequests)
@@ -696,9 +712,17 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
   if (!request || request.externalId || request.state === 'cancelled') return;
   const mapping = await requestIdentity(request.mediaId);
   if (!mapping) throw new PermanentActionError('Choose an individual season to request this anthology.');
-  const { adapter, scope } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
+  if (config.homeOwnerId && !await managedRequestVisible(action.userId,request.mediaId))
+    throw new PermanentActionError('This title is unavailable in your library.');
+  const { adapter, account, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
+  if (config.homeOwnerId && (!homeQuotaRemaining || !canRequest(account.permissions,mapping.kind,request.is4k)))
+    throw new PermanentActionError('This version is outside your household request permissions.');
   const delivery = await adapter.create({kind:mapping.kind,tmdbId:mapping.id,
-    is4k:request.is4k,seasons:mapping.season===null?request.seasons:[1],serverId:request.serverId ?? undefined});
+    is4k:request.is4k,seasons:mapping.season===null?request.seasons:[1],serverId:request.serverId ?? undefined},
+    homeQuotaRemaining ? async units => {
+      if (units > await homeQuotaRemaining(mapping.kind,request.is4k))
+        throw new ProviderActionError(requestDeliveryMessages['request-quota'],'request-quota');
+    } : undefined);
   await getDb().transaction(async tx => {
     await assertSeerrAccount(tx,scope);
     const state=seerrRequestState(delivery.request);

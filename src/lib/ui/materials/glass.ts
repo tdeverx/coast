@@ -1,4 +1,5 @@
 import { glassPresets, type GlassVariant, type GlassSurface } from './presets';
+import { scrimMaskStops } from './black-fade.js';
 import grainUrl from './grain.png';
 
 const settingWatchers = new Set<() => void>();
@@ -155,7 +156,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
       grain.style.mixBlendMode = surface.noiseBlend;
       grain.style.backgroundBlendMode = surface.noiseTintBlend;
       const mask = surface.noiseCoverage === 'edges'
-        ? `radial-gradient(closest-side, transparent ${surface.noiseEdgeStart}%, black 100%)`
+        ? `radial-gradient(closest-side, ${scrimMaskStops(undefined, surface.noiseEdgeStart)})`
         : 'none';
       grain.style.setProperty('-webkit-mask-image', mask);
       grain.style.maskImage = mask;

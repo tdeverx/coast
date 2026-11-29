@@ -1,0 +1,100 @@
+{
+  "epoch": "2026-11-29-detail-routes",
+  "blanketAcceptance": false,
+  "scope": [
+    "Forward signed-in detail addresses into the shared popup and keep the public and scoped profile renderers.",
+    "Move history selection into the detail popup with the same removal command and visibility rules.",
+    "Remove unused standalone renderers and preserve their URL entry points."
+  ],
+  "files": {
+    "scripts/ui-inventory.ts": {
+      "previous": "44a8375dfff4a5c0759ace1ab2692945eac0d306290e62d00295788366d37ddd",
+      "current": "e8303821d79307a84648aacec0b888017ad9ce9ed75695b4a08e4a29634a97ea"
+    },
+    "src/lib/media/DetailPanel.svelte": {
+      "previous": "afa6cd901217e5290aaa11931505c28f2cc29506559ccdafb075f86d8cdb4066",
+      "current": "4ed7d25a2f9b3db5c1dddf343de10cd856ca1281e11b789c717d0072d5cb96bc"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "84fb2a432bbcf826352084233c715763ee0875fbbd3a9beced639ed79773f5a9",
+      "current": "6b06057d4470d45cdd7ddc2e1015fc4159e57ef3ede3b73c6f4c3f495748b008"
+    },
+    "src/lib/ui/media-navigation.ts": {
+      "previous": "d0852945648e8ffa4e93e45e6ffeb8b08a81062bf4f3d2aa2b422060c95faca9",
+      "current": "0fc6d6c1e0ec28e1ec0a251a2fcb25b66f768fdf08b05522addef28272f55782"
+    },
+    "src/routes/media/[id]/+page.server.ts": {
+      "previous": "d70a333270dd871ead72c3f289b7fd6d5b1bb921c9bc7cde00953cf999ff6645",
+      "current": "a5192acb2128bc09c605c66ed0d96d6234ca3801d0515cdb623a6e83fdc3e96a"
+    },
+    "src/routes/profile/[username]/+page.server.ts": {
+      "previous": "ecc276a1d00e026934fe8dc906037b1d83e7fd25a2611dce2c438a23da8b3471",
+      "current": "2fcfdb316d4b72d2ca5d2402356c80f25f0a2071bd4dae16f8402c4a8cc0927f"
+    },
+    "src/routes/ui-preview/CatalogueExamples.svelte": {
+      "previous": "24485227d3e54fc303f27e9d7a9655e2f5f0b2965657b6039d498c25278d34b7",
+      "current": "382a44f538ab93533ea4c9f2d0f4e66fec1c01f2a542218da814e9a6d3f64da1"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "5d1a4980030ca046affbe40230ac08fc162542544585acfbaf63ea7c16b11eda",
+      "current": "27aea0a70b8b9d9b13f11bbbfff7aa7c039dc11c6dc7aa0be13abe18086f1576"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "4544a5c745a9441ef8016e07a86d0b9a678fa52394abc6c5b148227eaf6be231",
+      "current": "29329a277ce3e972c691cdfc5bfd3fae7c68fcdde3936e01cd3981560608cc7d"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "14b7820224544877d308e66139e9661ebe8ada0bca24ba28a84638eed573adb5",
+      "current": "ce0a1a11add9d0bf9be12e2017d80a9f93ef94abf75983b4b996954a933d8cee"
+    },
+    "tests/detail-panel-close-owner.test.ts": {
+      "previous": "f0993626a9e0b3e200ef680018c9d4b72fd4fe7487c7ec9b7983138c7234074f",
+      "current": "29fdbbebff036072ec96933067ed70342f4a7a5013606f793c48d19376d5899f"
+    },
+    "tests/detail-route-errors.test.ts": {
+      "previous": "c88e28d45bae071d85d20686f100dcc0e1acaeafee7f27590164caeb6e8d888b",
+      "current": "cfa13063ffcfa65a7cbafc37f0aa9a3836cf33d40313c5a9f0597436a632f212"
+    },
+    "tests/feature-boundaries-db.test.ts": {
+      "previous": "76d52dfe41b59eecffb7be69942d9f2937c1543b22ff26cb201d8e0f8949ba2b",
+      "current": "1a9d24843ef915bea5e4d60265102c012977070132a430bc20e6228572aa08cb"
+    },
+    "tests/media-detail-section-projection.test.ts": {
+      "previous": "ee4623de1e7060b355f6be8d0b5a2a167af30981e22219d3a40366a73773f1ac",
+      "current": "65ac7ea0ef026c386521cb5dcfbb41a18967d3f432dc232010372103ba3583a2"
+    },
+    "tests/media-navigation.test.ts": {
+      "previous": "5139b2e152f79bd9a432b9b6aa025c5a5bff28926d69208056e347a18afb5dbb",
+      "current": "cd40510a179e210e07f5f2b7e996299aa20e349f72aadccac9ae706a5ce5988b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "855c0fe8d9b193d14a0692adcf38112c2b41142a5a85bb6b8f2f0371136fe4dd",
+      "current": "bad97f38a1d347f862814c0add5fb63576479d99d2a25e00431907da931fa5b8"
+    },
+    "tests/reading-db.test.ts": {
+      "previous": "536402af87633899b6d814649f936ef27c79d7453b4adf080ee2f33541b7f0b3",
+      "current": "228e0f74d84945d4c65d835ed84d3236eca0152c4fcd7efc54fe9ed3a9da508b"
+    },
+    "tests/ui-reference.test.ts": {
+      "previous": "614407364c0042263b7396ed9db8cdb5e9abd6ade732e93f458bd3c7e398de0c",
+      "current": "46a5eed7001b345bf1468d2fbc463d5bdadd65b1887c54d9fab9785c53ecef56"
+    }
+  },
+  "retiredFiles": {
+    "src/lib/reading/routes.server.ts": "150084e5d9cde774dc79c37b79ac388d1c728f1ecf6ce0b36da2b795abbe1ca9",
+    "src/routes/games/igdb/[instance]/[id]/+page.server.ts": "627f8208375dd385a87e25d16fbc7f3b97b1ce16096a355942daa6522434a0af",
+    "src/routes/games/igdb/[instance]/[id]/+page.svelte": "d8753aba5c20f73582b6f920593444a0476ce1b60a3326e6c05695839e1169b0",
+    "src/routes/media/[id]/history/+page.server.ts": "99989e61ca341b02388c89825e8ab3f5e7e854668b90efdc4966e1a5b21c1590",
+    "src/routes/media/[id]/history/+page.svelte": "99053f3f0ae3c33fab103ccda20a13555a76e53f2aab1a31e7db4d159a1d7062",
+    "src/routes/media/comic-vine/[externalId]/+page.server.ts": "a397352d6815f0c40e4b612a2e0e9c29428e0fd94f696aad597838e84c30ed76",
+    "src/routes/media/comic-vine/[externalId]/+page.svelte": "ef29d3ca2b63bcfa7d78bced822e17c4e41111fecc5dd74e6aaf5012c02d7479",
+    "src/routes/media/openlibrary/[externalId]/+page.server.ts": "5e667ab0a0a9c567a13ef2ed2127cb8f9d63d0cc206404974807b376475211b0",
+    "src/routes/media/openlibrary/[externalId]/+page.svelte": "ef29d3ca2b63bcfa7d78bced822e17c4e41111fecc5dd74e6aaf5012c02d7479",
+    "src/routes/media/reading-collection/[id]/+page.server.ts": "a2e8478346727fda19a5412e58592042ea83f40b3b740a7754c87752414e189f",
+    "src/routes/media/reading-collection/[id]/+page.svelte": "b82e7178b5ea71315481ee48d99b05462669dab1489fba6ac574e62fc8ea9251",
+    "src/routes/music/[connection]/[id]/+page.server.ts": "94c37815a736d74f4ad130eacae0fc2bee58369eee615998793435292382ffce",
+    "src/routes/music/[connection]/[id]/+page.svelte": "7e582afd401fc85437838b0cc8eb67b1d35c63b04226df3a857e23a33bb8ad99",
+    "src/routes/people/[id]/+page.server.ts": "c9f99c6bb64fb705737871d89b54c3b0c2cad859e8cbdbedd07faf9f054f348b",
+    "src/routes/people/[id]/+page.svelte": "3e9be14be793f6b9b06c2e9a2fb17e74d1055e83ab616ed7d2d821776ea08843"
+  }
+}

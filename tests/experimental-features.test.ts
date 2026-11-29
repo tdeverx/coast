@@ -8,12 +8,12 @@ import {experimentalFeatures, featureGranted, resolveFeatures} from '../src/lib/
 test('appearance experiments default off and explicit user grants override installation defaults',()=>{
   expect(parseConfig({}).experimentalCardTasteScores).toBe(false);
   expect(experimentalFeatures).toContain('cardTasteScores');
-  expect(experimentalFeatures).toContain('settingsSidebar');
+  expect(experimentalFeatures).not.toContain('settingsSidebar');
   const config = parseConfig({experimentalCardTasteScores:true});
   expect(featureGranted(config, 'cardTasteScores', {})).toBe(true);
   expect(featureGranted(config, 'cardTasteScores', {cardTasteScores:false})).toBe(false);
-  expect(resolveFeatures(config, {}, {settingsSidebar:true}).settingsSidebar.enabled).toBe(true);
-  expect(resolveFeatures(config, {settingsSidebar:false}, {settingsSidebar:true}).settingsSidebar.enabled).toBe(false);
+  expect(resolveFeatures(config, {homeProfiles:true}, {homeProfiles:true}).homeProfiles.enabled).toBe(true);
+  expect(resolveFeatures(config, {homeProfiles:false}, {homeProfiles:true}).homeProfiles.enabled).toBe(false);
   expect(parseConfig({experimentalCardTasteScores:true}).experimentalCardTasteScores).toBe(true);
 });
 

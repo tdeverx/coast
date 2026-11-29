@@ -1,72 +1,64 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import { untrack } from 'svelte';
   import Button from '#lib/ui/components/Button.svelte';
-  import Sidebar from '#lib/settings/SettingsSidebar.svelte';
-  import Overview from '#lib/settings/SettingsOverview.svelte';
+  import SettingsEditor from '#lib/settings/redesign/SettingsEditor.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
-  import Invites from '#lib/auth/ui/AdminInviteSettings.svelte';
+  import { settingsTarget } from '#lib/settings/navigation.js';
+  import { settingsPreviewData, settingsPreviewHref } from './demo/settings';
   import InlineInvites from '#lib/settings/redesign/AdminInviteSettings.svelte';
-  import Member from '#lib/auth/ui/AccountAccessControls.svelte';
   import InlineMember from '#lib/settings/redesign/AccountAccessControls.svelte';
   import MemberInvites from '#lib/auth/ui/MemberInvites.svelte';
   import Permissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import Demand from '#lib/settings/AdminDemand.svelte';
-  import Connection from '#lib/settings/redesign/ConnectionCard.svelte';
-  import Integration from '#lib/settings/redesign/IntegrationSettings.svelte';
-  import Automation from '#lib/settings/redesign/ProviderAutomation.svelte';
-  import Projection from '#lib/settings/redesign/CollectionProjectionSettings.svelte';
-  import {id, provider} from './demo/fixtures';
+  import { id } from './demo/fixtures';
   let {name,scenario}: {name:string;scenario:string} = $props();
   let open = $state(false);
   let useGlass = $state(true);
-  let fullWidth = $state(true);
+  let target = $state(untrack(() => settingsPreviewHref(scenario)));
+  const data = $derived(settingsPreviewData(target));
   let region = $state('GB');
   const regions = [{ id: 'GB', label: 'United Kingdom' }, { id: 'US', label: 'United States' }];
   const sources = [{id,name:'Home'}];
   const config = {experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,experimentalParties:true,experimentalPlanning:true,allowPlaybackSharing:false,enableRequests:true};
+  function relaySettingsLink(event: MouseEvent) {
+    const link = (event.target as Element).closest('a');
+    if (!link) return;
+    const requested = settingsTarget(link.href,new URL(window.location.href));
+    if (!requested || requested.profiles) return;
+    event.preventDefault();
+    target = requested.href;
+  }
 </script>
-<div class="settings-example">
+<!-- svelte-ignore a11y_click_events_have_key_events,a11y_no_static_element_interactions (Delegates keyboard-generated clicks on links as well.) -->
+<div class="settings-example" onclickcapture={relaySettingsLink}>
   {#if name === 'settings.sidebar'}
-    <Button onclick={()=>open=true}>Open settings</Button>
-    <Sidebar {open} onclose={()=>open=false}>
-      <Overview section={scenario === 'appearance' ? 'appearance' : undefined}
-        requestedArea={scenario} requestedGroup={null} identity={{name:'Alex'}}
-        appearanceNote="Liquid glass" privacyNote="Friends" admin libraryOnly={false} busy={false} dirty={false} onclose={()=>open=false}>
-        {#if scenario === 'appearance'}
-          <SettingsGroup label="Display" icon="sliders">
-            <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
-              description="Use glass effects where supported. Turn off to use the blur fallback." />
-            <SettingsSwitch label="Full-width content" icon="fullscreen" descriptionBelow bind:checked={fullWidth}
-              description="Let your library make the most of the screen. Heroes always stay edge-to-edge." />
-          </SettingsGroup>
-          <SettingsGroup label="Regional metadata" icon="discover">
-            <SettingsChoice label="Region" icon="discover" options={regions} bind:value={region}
-              hint="Used for age certificates and regional metadata." />
-          </SettingsGroup>
-        {/if}
-      </Overview>
-    </Sidebar>
-  {:else if name === 'admin.invites'}
-    {#if scenario.startsWith('sidebar')}<InlineInvites inline view={scenario.endsWith('defaults')?'defaults':'invites'} connections={sources}/>
-    {:else}<Invites view={scenario==='defaults'?'defaults':'invites'} connections={sources}/>{/if}
-  {:else if name === 'admin.member'}
-    {#if scenario.startsWith('sidebar')}<InlineMember inline userId={scenario.endsWith('account')?id:undefined} selection={[id]} onclose={()=>{}} onchange={()=>{}}/>
-    {:else}<Button onclick={()=>open=true}>Open member access</Button>
-      {#if open}<Member userId={scenario==='account'?id:undefined} selection={[id]} onclose={()=>open=false} onchange={()=>{}}/>{/if}
+    <Button onclick={()=>{target=settingsPreviewHref(scenario);open=true;}}>Open settings</Button>
+    <SettingsEditor {data} {target} {open} onclose={()=>open=false} onsection={href=>target=href} />
+  {:else if name === 'settings.controls'}
+    {#if scenario==='field'}
+      <SettingsField label="Profile name" hint="Shown on your Coast profile."><input value="Alex" /></SettingsField>
+    {:else if scenario==='choice'}
+      <SettingsChoice label="Region" icon="discover" options={regions} bind:value={region} hint="Used for age certificates and regional metadata." />
+    {:else if scenario==='switch'}
+      <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
+        description="Use glass effects where supported." />
+    {:else}
+      <SettingsGroup label="Display" icon="layers">
+        <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
+          description="Use glass effects where supported." />
+      </SettingsGroup>
     {/if}
+  {:else if name === 'admin.invites'}
+    <InlineInvites view={scenario==='defaults'?'defaults':'invites'} connections={sources}/>
+  {:else if name === 'admin.member'}
+    <InlineMember userId={scenario==='account'?id:undefined} selection={[id]} onclose={()=>{}} onchange={()=>{}}/>
   {:else if name === 'admin.permissions'}
-    <Permissions account={{id,username:'Alex',role:'user',settings:{}}} {config} classic={scenario==='classic'}/>
+    <Permissions account={{id,username:'Alex',role:'user',settings:{}}} {config}/>
   {:else if name === 'admin.demand'}<Demand query=""/>
   {:else if name === 'account.invites'}<MemberInvites/>
-  {:else if name === 'settings.connection'}
-    {#snippet settingsGroup(rows: Snippet)}<AuthSurface>{@render rows()}</AuthSurface>{/snippet}
-    <Connection {settingsGroup} provider={{...provider,configured:true,connection:{id,username:'Alex',status:'connected',settings:{}}}}/>
-  {:else if name === 'settings.projection'}<Projection connectionId={id} settings={{}} {sources}/>
-  {:else if name === 'settings.integration'}<Integration providers={[provider]} inline/>
-  {:else if name === 'settings.automation'}<Automation instance={provider}/>
   {/if}
 </div>
 <style>.settings-example {width:min(100%,48rem);}</style>

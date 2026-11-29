@@ -80,7 +80,6 @@ const publicCategories = {
   RowFilter: 'components',
   RowStyleMenu: 'components',
   SegmentedControl: 'elements',
-  SettingsRow: 'components',
   Shelf: 'compositions',
   SocialControls: 'components',
   StreamsPanel: 'compositions',
@@ -96,10 +95,6 @@ const publicCategories = {
 type ComponentName = keyof typeof manifest;
 type VariantPlacement = { owner?: ComponentName; prefix?: string; states?: Record<string, ComponentName> };
 const variants: Readonly<Record<string, VariantPlacement>> = {
-  'settings.connection': {owner:'ConnectionCard'},
-  'settings.projection': {owner:'CollectionProjectionSettings'},
-  'settings.integration': {owner:'IntegrationSettings'},
-  'settings.automation': {owner:'ProviderAutomation'},
   'account.invites': {owner:'FriendsPanel'},
   'editor.toggle': {owner:'Toggle'},
   'editor.value': {owner:'InlineField'},
@@ -112,7 +107,6 @@ const variants: Readonly<Record<string, VariantPlacement>> = {
   'catalogue.details': {owner:'MediaDetails'},
   'media.details': {owner:'DetailOverlay'},
   'settings.progress': {owner:'OperationProgress', prefix:'Sync'},
-  'settings.rows': {owner:'SettingsRow', prefix:'Preferences form'},
   'foundation.controls': {owner:'Button'},
   'app.shell': {owner:'Header', states:{error:'EmptyState'}},
   'ui.native': {states:{inputs:'Field', notices:'Toast'}},
@@ -129,10 +123,7 @@ function countUses(specimen: typeof specimens[number]) {
   if (specimen.id === 'ui.native') return usage.nativeExamples;
   if (['pages.browse','sharing.landing','admin.invites','admin.member'].includes(specimen.id))
     return specimen.sources.reduce((sum, source) => sum + (mounts[source] ?? 0), 0);
-  const path = specimen.sources[0];
-  // These owners have a second implementation behind the settings-sidebar permission.
-  const sidebar = path.replace('src/lib/ui/components/', 'src/lib/settings/redesign/');
-  return (mounts[path] ?? 0) + (sidebar !== path ? mounts[sidebar] ?? 0 : 0);
+  return mounts[specimen.sources[0]] ?? 0;
 }
 // Review priorities are hints in Browse. Only the approval register moves items.
 const reviewAreas = [

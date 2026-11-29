@@ -50,7 +50,7 @@
     {/if}
   {:else}
     <EmptyState title="No titles to show" description="Titles appear here as your assigned library is verified." icon="library" />
-    <details><summary>Reconnect Jellyfin</summary>
+    {#if !page.data.activeHomeProfile}<details><summary>Reconnect Jellyfin</summary>
       <form class="row" method="POST" action="?/reconnect" use:enhance={()=>{
         reconnecting=true;
         return async({result,update})=>{try{await update();if(result.type==='success')notifyAction('Jellyfin reconnected.');}finally{reconnecting=false;}};
@@ -58,7 +58,7 @@
         <label class="field">Jellyfin password<input type="password" name="password" autocomplete="current-password" required /></label>
         <Button type="submit" disabled={reconnecting}>Reconnect</Button>
       </form>
-    </details>
+    </details>{/if}
   {/if}
 {:else}
   {#key `${data.view}:${data.collection}:${data.username}:${JSON.stringify(data.filters)}`}

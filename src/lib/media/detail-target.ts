@@ -1,5 +1,6 @@
 const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const local=new RegExp(`^/(media|games|music/work)/(${uuid})/?$`,'i');
+const history=new RegExp(`^/media/(${uuid})/history/?$`,'i');
 const group=new RegExp(`^/media/reading-collection/(${uuid})/?$`,'i');
 const game=new RegExp(`^/games/igdb/(${uuid})/([1-9][0-9]{0,14})/?$`,'i');
 const music=new RegExp(`^/music/(${uuid})/([a-f0-9]{32}|${uuid})/?$`,'i');
@@ -26,6 +27,7 @@ export function detailPanelUrl(url: Pick<URL, 'href'>, href?: string) {
 }
 export type MediaDetailTarget={href:string;section:string|null;page:number;playthrough:string|null;edition:string|null}&(
  |{kind:'work';id:string}
+ |{kind:'history';id:string}
  |{kind:'reading-group';id:string}
  |{kind:'reading-provider';provider:'openlibrary'|'comic-vine';id:string}
  |{kind:'game-provider';instanceId:string;id:string}
@@ -34,7 +36,7 @@ export type MediaDetailTarget={href:string;section:string|null;page:number;playt
  |{kind:'profile';username:string}
  |{kind:'personalise'}
 );
-/** Only real detail destinations participate; commands, history and other routes keep navigation. */
+/** Only detail destinations participate. Other routes keep full navigation. */
 export function mediaDetailTarget(href:string,base:Pick<URL,'href'|'origin'>):MediaDetailTarget|null{
  let url:URL;try{url=new URL(href,base.href);}catch{return null;}
  if(url.origin!==base.origin||!['http:','https:'].includes(url.protocol)||url.href.includes('#')||url.username||url.password||url.href.length>2048)return null;
@@ -45,7 +47,9 @@ export function mediaDetailTarget(href:string,base:Pick<URL,'href'|'origin'>):Me
  const common={href:url.pathname+url.search,section:url.searchParams.get('section'),page,playthrough,edition:url.searchParams.get('edition')};
  if(url.pathname==='/personalise'&&!url.search)return {...common,kind:'personalise'};
  if(profile&&(!common.section||['insights','lists','activity','progress','list','taste'].includes(common.section)))return {...common,kind:'profile',username:profile[1]};
- let match=url.pathname.match(local);
+ let match=url.pathname.match(history);
+ if(match&&!url.search)return {...common,kind:'history',id:match[1]};
+ match=url.pathname.match(local);
  if(match)return {...common,kind:'work',id:match[2]};
  match=url.pathname.match(group);if(match)return {...common,kind:'reading-group',id:match[1]};
  match=url.pathname.match(/^\/media\/(openlibrary|comic-vine)\/(OL[1-9][0-9]{0,19}W|4000-[1-9][0-9]{0,14})\/?$/);

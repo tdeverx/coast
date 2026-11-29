@@ -9,12 +9,11 @@
   import {createResource} from '#lib/ui/resource.svelte.js';
   import type {accountDetails,changeMemberAccess} from '#lib/server/auth/account-management.server.js';
   import type {listInvitePresets} from '#lib/server/auth/invites.server.js';
-  import Dialog from '#lib/ui/components/Dialog.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import {emptyInviteDefaults,type InviteDefaults} from '#lib/auth/invites.js';
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
 
-  let {userId,selection=[],inline=false,onclose,onchange}:{userId?:string;selection?:string[];inline?:boolean;onclose:()=>void;onchange:()=>void}=$props();
+  let {userId,selection=[],onclose,onchange}:{userId?:string;selection?:string[];onclose:()=>void;onchange:()=>void}=$props();
   const detail=createResource<Awaited<ReturnType<typeof accountDetails>>|null>(null);
   const presets=createResource<Awaited<ReturnType<typeof listInvitePresets>>>([]);
   type Preview=Extract<Awaited<ReturnType<typeof changeMemberAccess>>,{versions:unknown}>;
@@ -89,21 +88,19 @@
   }
 </script>
 
-{#if inline}
-  <section class="stack" aria-label={userId ? 'Account details' : 'Apply access preset'}>
-    {@render accessEditor()}
-    {#if !userId}<Button size="segment" emphasis="subtle" onclick={onclose}>Close access review</Button>{/if}
-  </section>
-{:else}
-  <Dialog open={true} title={userId ? target?.username ?? 'Account details' : 'Apply access preset'} {onclose}>
-    {@render accessEditor()}
-  </Dialog>
-{/if}
+<section class="stack" aria-label={userId ? 'Account details' : 'Apply access preset'}>
+  {@render accessEditor()}
+  {#if !userId}<Button size="segment" emphasis="subtle" onclick={onclose}>Close access review</Button>{/if}
+</section>
+
 
 {#snippet accessEditor()}
   {#if target}
     <div class="stack">
       <p>{target.source}{target.inviter? ' · Invited by '+target.inviter : ''} · {target.role} · {target.disabled?'Suspended':target.expired?'Expired':'Active'}</p>
+      {#if target.homeProfileCount}
+        <Button size="segment" emphasis="subtle" icon="friends" href={'/home-profiles?owner='+target.id}>Manage home profiles</Button>
+      {/if}
       {#if target.presetName}<p>Issued with {target.presetName}</p>{/if}
       <p>Last active {target.lastActiveAt ? new Date(target.lastActiveAt).toLocaleString() : 'unknown'}</p>
       {#if target.setupStarted}<p>Onboarding {target.readyAt?'complete':'in progress'}</p>{/if}

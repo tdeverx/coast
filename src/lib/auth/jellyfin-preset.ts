@@ -80,6 +80,34 @@ export const jellyfinSettingsSchema = v.strictObject({
   SyncPlayAccess: v.optional(v.picklist(syncPlayOptions)),
 });
 
+export const homeJellyfinInheritedFlags = {
+  EnableAudioPlaybackTranscoding:jellyfinPlaybackFlags.EnableAudioPlaybackTranscoding,
+  EnableVideoPlaybackTranscoding:jellyfinPlaybackFlags.EnableVideoPlaybackTranscoding,
+  EnablePlaybackRemuxing:jellyfinPlaybackFlags.EnablePlaybackRemuxing,
+  EnableRemoteAccess:jellyfinPermissionFlags.EnableRemoteAccess,
+  EnableUserPreferenceAccess:jellyfinPermissionFlags.EnableUserPreferenceAccess,
+} as const;
+
+export const homeJellyfinOptionalFlags = {
+  EnableContentDownloading:jellyfinPlaybackFlags.EnableContentDownloading,
+  EnableSyncTranscoding:jellyfinPlaybackFlags.EnableSyncTranscoding,
+  EnableMediaConversion:jellyfinPlaybackFlags.EnableMediaConversion,
+  EnableCollectionManagement:jellyfinPermissionFlags.EnableCollectionManagement,
+  EnableSubtitleManagement:jellyfinPermissionFlags.EnableSubtitleManagement,
+  EnableLyricManagement:jellyfinPermissionFlags.EnableLyricManagement,
+  EnableLiveTvAccess:jellyfinPermissionFlags.EnableLiveTvAccess,
+  EnableLiveTvManagement:jellyfinPermissionFlags.EnableLiveTvManagement,
+} as const;
+
+export const homeJellyfinPolicySchema = v.pick(jellyfinSettingsSchema, [
+  'ForceRemoteSourceTranscoding','RemoteClientBitrateLimit','AllowedTags','BlockedTags','AccessSchedules','BlockUnratedItems',
+  'MaxParentalRating','MaxParentalSubRating','EnableAllDevices','EnabledDevices','EnableAllChannels','EnabledChannels',
+  'BlockedChannels','LoginAttemptsBeforeLockout','MaxActiveSessions','SyncPlayAccess','IsHidden',
+  ...Object.keys(homeJellyfinInheritedFlags) as (keyof typeof homeJellyfinInheritedFlags)[],
+  ...Object.keys(homeJellyfinOptionalFlags) as (keyof typeof homeJellyfinOptionalFlags)[],
+]);
+export type HomeJellyfinPolicy = v.InferOutput<typeof homeJellyfinPolicySchema>;
+
 export const jellyfinConfigurationSchema = v.strictObject({
   ...booleanFields(jellyfinPreferenceFlags),
   AudioLanguagePreference: v.optional(nullableLabel),
@@ -91,6 +119,8 @@ export const jellyfinConfigurationSchema = v.strictObject({
   MyMediaExcludes: v.optional(ids),
   CastReceiverId: v.optional(nullableLabel),
 });
+
+export const homeJellyfinConfigurationSchema = v.omit(jellyfinConfigurationSchema,['EnableLocalPassword']);
 
 export type JellyfinSettings = v.InferOutput<typeof jellyfinSettingsSchema>;
 export type JellyfinConfiguration = v.InferOutput<typeof jellyfinConfigurationSchema>;

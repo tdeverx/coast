@@ -17,7 +17,7 @@ import { OpenLibraryAdapter } from '../src/lib/providers/openlibrary/adapter.ser
 import { importReading } from '../src/lib/catalogue/reading.server';
 import { importJellyfinReading } from '../src/lib/sync/jellyfin-reading.server';
 import { JellyfinAdapter } from '../src/lib/providers/jellyfin/adapter.server';
-import { readingDetailLoad } from '../src/lib/reading/routes.server';
+import { mediaDetailData } from '../src/lib/application/work-details.server';
 import { experimentalPathFeature } from '../src/lib/server/experimental';
 import { searchPresentations } from '../src/lib/server/queries/search';
 import { recommendationRows } from '../src/lib/recommendations/query.server';
@@ -255,15 +255,10 @@ run('Open Library preview gates by the resolved kind when only Comics is enabled
     provider: 'openlibrary', externalId, kind: externalId === 'OL988800091W' ? 'comic' : 'book',
     title: 'Resolved metadata fixture', authors: [], subjects: [], sourceUrl: `https://openlibrary.org/works/${externalId}`,
   }));
-  const load = readingDetailLoad('book', true);
-  const event = (externalId: string) => ({
-    locals: { user: { id: owner.id } }, params: { externalId },
-    depends() {}, setHeaders() {},
-  } as unknown as Parameters<typeof load>[0]);
   try {
     expect(experimentalPathFeature('/media/openlibrary/OL988800091W')).toBeNull();
-    expect(await load(event('OL988800091W'))).toMatchObject({ kind: 'comic', remote: true });
-    await expect(load(event('OL988800092W'))).rejects.toMatchObject({ status: 404 });
+    expect(await mediaDetailData(owner.id,'/media/openlibrary/OL988800091W')).toMatchObject({kind:'reading',data:{kind:'comic',remote:true}});
+    await expect(mediaDetailData(owner.id,'/media/openlibrary/OL988800092W')).rejects.toMatchObject({status:404});
     expect(details).toHaveBeenCalledTimes(2);
   } finally {
     details.mockRestore();

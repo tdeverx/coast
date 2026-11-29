@@ -284,8 +284,9 @@
   const watching = $derived((!!data.user || page.url.pathname === '/share') && playbackVisible(player));
   onNavigate(async (navigation) => {
     if (navigation.shallow) return;
-    // The reference editor handles transitions between its own selections.
-    if (navigation.from?.route.id === '/ui-preview' && navigation.to?.route.id === '/ui-preview') return;
+    // These routes animate their own view changes.
+    const previewRoute = navigation.from?.route.id;
+    if ((previewRoute === '/ui-preview' || previewRoute === '/ui-preview/login' || previewRoute === '/home-profiles') && navigation.to?.route.id === previewRoute) return;
     if (player.session && player.session.mediaType !== 'audio' && !syncedPlayer.room && !player.paused) pausePlayback();
 
     const hero = document.querySelector<HTMLElement>('[data-hero-id]');
@@ -295,7 +296,7 @@
       navigation.to?.url.pathname === `/media/${hero?.dataset.heroId}`
     )
       return;
-    const authSteps = ['/login', '/register', '/invite', '/onboarding'];
+    const authSteps = ['/login', '/register', '/invite', '/onboarding', '/home-profiles'];
     const from = authSteps.indexOf(navigation.from?.url.pathname ?? '');
     const to = authSteps.indexOf(navigation.to?.url.pathname ?? '');
     if (from >= 0 && to >= 0) {
@@ -414,14 +415,14 @@
   {#if canShowDetails&&MediaDetailPanel}<MediaDetailPanel />{/if}<PersistentPlayer />
   {#if data.user && SettingsPanel}<SettingsPanel target={settings} />{/if}
   {#if !watching}<a class="skip-link" href="#main-content">Skip to content</a>{/if}
-  {#if (data.user || data.publicRead || data.publicProfiles) && !page.data.authArtwork && !['/share', '/ui-preview/media-cards'].includes(page.url.pathname) && page.route.id !== '/ui-preview'}<Header
+  {#if (data.user || data.publicRead || data.publicProfiles) && !page.data.authArtwork && !['/share', '/ui-preview/media-cards', '/home-profiles', '/home-profiles/claim'].includes(page.url.pathname) && page.route.id !== '/ui-preview'}<Header
       user={data.user}
       publicBrowse={data.publicRead}
       unread={data.unreadNotifications}
       friendRequests={data.friendRequestCount}
       hasActiveLinks={!!activeShareUntil}
     />{/if}
-  <div class="page-shell" class:settings-route={!!settings && page.route.id === '/settings/[[section]]'} class:watching inert={watching||reader.visible} aria-hidden={watching||reader.visible}>
+  <div class="page-shell" class:watching inert={watching||reader.visible} aria-hidden={watching||reader.visible}>
     <main bind:this={content} id="main-content" tabindex="-1">
       {#if page.data.authArtwork}
         <LoginBackdrop artwork={page.data.authArtwork}>
@@ -452,7 +453,6 @@
     min-height: 100svh;
     display: flow-root;
   }
-  .page-shell.settings-route { z-index: auto; }
   .page-shell.watching {
     /* Descendant image visibility cannot override a composited hidden page. */
     opacity: 0;

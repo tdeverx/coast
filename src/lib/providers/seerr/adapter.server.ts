@@ -40,6 +40,42 @@ export function canRequest(permissions: number, kind: DiscoverKind, is4k = false
       ))
   );
 }
+/** A home can inherit request capabilities without inheriting management or quota bypass. */
+export function homeRequestPermissions(owner: number, member: number) {
+  let permissions = 0;
+  for (const [kind, standard, fourK] of [
+    ['movie', SeerrPermission.REQUEST_MOVIE, SeerrPermission.REQUEST_4K_MOVIE],
+    ['show', SeerrPermission.REQUEST_TV, SeerrPermission.REQUEST_4K_TV],
+  ] as const) {
+    if (canRequest(owner, kind) && canRequest(member, kind)) {
+      permissions |= standard;
+      if (canRequest(owner, kind, true) && canRequest(member, kind, true)) permissions |= fourK;
+    }
+  }
+  return permissions;
+}
+
+const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const quotaSchema = v.object({
+  days: v.nullish(count), limit: v.nullish(count), remaining: v.nullish(count), restricted: v.boolean(),
+});
+const quotasSchema = v.object({movie:quotaSchema, tv:quotaSchema});
+export type SeerrQuotas = v.InferOutput<typeof quotasSchema>;
+
+export function quotaRemaining(quota: SeerrQuotas['movie']) {
+  return quota.restricted ? 0 : quota.limit ? quota.remaining ?? 0 : Infinity;
+}
+
+/** Keep the stricter count and window, including an all-time window. */
+export function capRequestQuota(owner: SeerrQuotas['movie'], member: SeerrQuotas['movie']) {
+  if (!owner.limit) return { limit: member.limit ?? 0, days: member.days ?? 0 };
+  if (!member.limit) return { limit: owner.limit, days: owner.days ?? 0 };
+  return {
+    limit: Math.min(owner.limit, member.limit),
+    days: !owner.days || !member.days ? 0 : Math.max(owner.days, member.days),
+  };
+}
+
 const userSchema = v.object({
   id: v.number(),
   username: v.nullish(v.string()),
@@ -205,6 +241,56 @@ export class SeerrAdapter {
   async jellyfinUser(jellyfinId: string) {
     return v.parse(userSchema, await this.call(`/user/jellyfin/${encodeURIComponent(jellyfinId)}`));
   }
+  async mapJellyfinUser(jellyfinId: string, allowImport: boolean, managed = false) {
+    try {
+      return await this.jellyfinUser(jellyfinId);
+    } catch (error) {
+      if (!allowImport || !(error instanceof ProviderHttpError) || error.status !== 404) throw error;
+    }
+    if (managed) {
+      const settings = v.parse(v.object({defaultPermissions: count}), await this.call('/settings/main'));
+      // Imported users receive installation defaults until their policy is set.
+      const allowedDefaults = SeerrPermission.REQUEST | SeerrPermission.REQUEST_MOVIE | SeerrPermission.REQUEST_TV |
+        SeerrPermission.REQUEST_4K | SeerrPermission.REQUEST_4K_MOVIE | SeerrPermission.REQUEST_4K_TV;
+      if (settings.defaultPermissions & ~allowedDefaults)
+        throw new ProviderActionError('Seerr gives new users permissions that cannot be granted to managed profiles.', 'permission');
+    }
+    try {
+      await this.call('/user/import-from-jellyfin', {
+        method: 'POST', body: JSON.stringify({jellyfinUserIds:[jellyfinId]}),
+      });
+    } catch (error) {
+      // Another request may have imported this exact account concurrently.
+      if (!(error instanceof ProviderHttpError) || error.status !== 409) throw error;
+    }
+    return this.jellyfinUser(jellyfinId);
+  }
+  async quota(id: number) {
+    return v.parse(quotasSchema, await this.call(`/user/${id}/quota`));
+  }
+  async capHomeUser(owner: SeerrUser, member: SeerrUser) {
+    if (member.id === 1 || member.id === owner.id || seerrAllows(member.permissions, SeerrPermission.ADMIN))
+      throw new ProviderActionError('Seerr did not return a separate managed user.', 'identity');
+    const permissions = homeRequestPermissions(owner.permissions, member.permissions);
+    if (permissions !== member.permissions)
+      await this.call(`/user/${member.id}/settings/permissions`, {
+        method: 'POST', body: JSON.stringify({permissions}),
+      });
+    const [ownerQuota, memberQuota] = await Promise.all([this.quota(owner.id), this.quota(member.id)]);
+    const movie = capRequestQuota(ownerQuota.movie, memberQuota.movie), tv = capRequestQuota(ownerQuota.tv, memberQuota.tv);
+    const same = (quota: SeerrQuotas['movie'], cap: typeof movie) =>
+      (quota.limit ?? 0) === cap.limit && (quota.days ?? 0) === cap.days;
+    if (!same(memberQuota.movie, movie) || !same(memberQuota.tv, tv)) {
+      const path = `/user/${member.id}/settings/main`;
+      const existing = v.parse(v.looseObject({}), await this.call(path));
+      await this.call(path, {
+        method: 'POST',
+        body: JSON.stringify({...existing, movieQuotaLimit:movie.limit, movieQuotaDays:movie.days,
+          tvQuotaLimit:tv.limit, tvQuotaDays:tv.days}),
+      });
+    }
+    return permissions;
+  }
   async servers(kind: DiscoverKind) {
     return v.parse(
       v.array(serverSchema),
@@ -265,7 +351,7 @@ export class SeerrAdapter {
       await this.call(`/${kind === 'show' ? 'tv' : 'movie'}/${tmdbId}`)
     );
   }
-  async create(scope: RequestScope) {
+  async create(scope: RequestScope, beforeSubmit?: (units: number) => Promise<void>) {
     const me = await this.user();
     if (this.userId !== undefined && me.id !== this.userId)
       throw new ProviderActionError('The linked request account changed.', 'identity');
@@ -322,6 +408,7 @@ export class SeerrAdapter {
       (scope.is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) === 5
     )
       throw covered();
+    await beforeSubmit?.(scope.kind === 'show' ? seasons.length : 1);
     const response = await this.call('/request', {
       method: 'POST',
       body: JSON.stringify({

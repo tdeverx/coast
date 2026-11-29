@@ -24,7 +24,6 @@
     timing = [],
     tasteJob=null,
     commands={items:[],more:false},
-    redesigned = false,
   }: {
     providers: {
       id: string;
@@ -40,7 +39,6 @@
     actions: QueueAction[];
     commands?:TaskControlListing;
     timing?: import('#lib/providers/job-timing.server.js').JobTiming[];
-    redesigned?: boolean;
   } = $props();
   let filter = $state('all'),
     service = $state('all'),
@@ -132,19 +130,12 @@
   {#each groups as group (group.id)}
     {#snippet tasks()}
       <div class="task-list">{#each group.entries as entry (`${entry.provider.id}:${entry.task.id}`)}
-        <JobSchedule provider={entry.provider} task={entry.task} jobs={entry.jobs} timing={entry.timing} local={entry.local} showSource {redesigned} />
+        <JobSchedule provider={entry.provider} task={entry.task} jobs={entry.jobs} timing={entry.timing} local={entry.local} showSource />
       {/each}</div>
     {/snippet}
-    {#if redesigned}
-      <SettingsGroup label={group.title} icon="clock">
-        {@render tasks()}
-      </SettingsGroup>
-    {:else}
-      <section class="service stack" aria-label={`${group.title} tasks`}>
-        <Heading title={group.title} description={group.description} />
-        {@render tasks()}
-      </section>
-    {/if}
+    <SettingsGroup label={group.title} icon="clock" description={group.description}>
+      {@render tasks()}
+    </SettingsGroup>
   {:else}<EmptyState title="No matching tasks" description="Choose another filter to see active work, upcoming schedules or manual tasks." icon="clock" />{/each}
 </div>
 
@@ -156,10 +147,5 @@
   .jobs > :global(.row-header) {
     margin-bottom: 0;
   }
-  .service {
-    gap: 0;
-    min-width: 0;
-  }
   .task-list {min-width:0;}
-  .service > :global(.row-header) {margin-bottom:0;}
 </style>

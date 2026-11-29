@@ -1,0 +1,234 @@
+{
+  "epoch": "2026-11-29-home-profiles",
+  "baseline": "7907de965cf6947b5c3b9da4c5b6281bd927f420",
+  "blanketAcceptance": false,
+  "scope": [
+    "Use the approved Coast picker and shared household editor for accounts with the Home profiles experiment enabled.",
+    "Apply invite provisioning to one dedicated Jellyfin user per managed profile and reuse account membership and session controls.",
+    "Fence managed video libraries, tracking and features with current owner and profile policies.",
+    "Resolve distinct managed Seerr identities from the assigned Jellyfin account and cap Coast requests against the current household policy.",
+    "Apply equal owner-budget playback slots to managed profiles and integrate the profile editor with the shared Settings sidebar.",
+    "Keep Linked homes available for direct member sessions, including before the first token refresh."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "The dev browser reached the same profile management editor from the profile picker and from Users, and kept a playback grant edit after reopening the profile.",
+      "Disposable PostgreSQL tests exercised lockout, promotion, account scope, independent identities, library and tag restrictions, parental limits, and feature revocation.",
+      "An isolated Jellyfin 10.11.0 fixture provisioned separate users and ran concurrent direct and HLS streams. Each report attached to its own Jellyfin user. The owner\u2019s Coast and Jellyfin progress stayed unchanged.",
+      "The updated dev sidebar used the overlay on both the picker and Accounts. A Jellyfin audio preference persisted across saving and reopening.",
+      "Disposable PostgreSQL exercised Seerr import ordering, owner permission and quota ceilings, queued quota changes, and playback budget allocation with provider fixtures."
+    ],
+    "remaining": [
+      "Managed Jellyfin grants cover video libraries. Music and reading require equivalent membership evidence.",
+      "Seerr delivery was verified against a fixture with the documented API contract. No hosted provider accounts were changed.",
+      "Hosted rollout and large-library performance were outside the local verification."
+    ]
+  },
+  "files": {
+    "docs/experimental-features.md": {
+      "previous": "6d3c4009c79d39a6a15a97f0e4437e0a84901a9b304a68920d1d8f46deccc947",
+      "current": "d18073d1b43a162d54be66372d8143e47512717d9e3c293197f2b1da09cf8eae"
+    },
+    "docs/roadmap.md": {
+      "previous": "8d6943a150b30e6d7d0fea271d161c3724b10a38e2c0d5f66b67d77cdd9b7e88",
+      "current": "d47afdad30c8c45b7528e7d1446b45ee5b5f5d60a81871d697c5e2f79d46caac"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "7f6853e864336aa5434c9ddd2d3d1619e80e1b0641e4d1873b7f2611d64f0236",
+      "current": "2c4a6384562e665db2fca56d5eb61fc1247cd6ee3033b540104f9e8d4748d290"
+    },
+    "src/app.d.ts": {
+      "previous": "dbdc2dde67f986e18ce44e4d9404e2d1f4cb0d882ec024913e928bebbaa97404",
+      "current": "d224de01fa16b4f0092c88f9e8b16efc01684958df5d9f472d0826ca067681c2"
+    },
+    "src/hooks.server.ts": {
+      "previous": "c991fcfbc69b029e99a94d4070ac34330162e58766c010816234d092e97b3c8b",
+      "current": "a469f8869a0cffd5bfd0ce4f82776e6c006ff9d9ed7297a6b034ce777becb46e"
+    },
+    "src/lib/auth/invites.ts": {
+      "previous": "416471648294b60c463791ff5aaefa3af5ba5e1283693b6312ae60b00f657a79",
+      "current": "035349cce899130fa5ec334f1d326248e13b8c3ed7c5d820553968337ad5829c"
+    },
+    "src/lib/auth/ui/AccountAccessControls.svelte": {
+      "previous": "1faf0cd996c162eda8d21fbeb297ef80e722fe33cdae0796556547a6751a79e0",
+      "current": "ce61220994321130b74652a55e72010be743f931898c0a55585d78735fc880c9"
+    },
+    "src/lib/features.ts": {
+      "previous": "d88a97e70b224e0af1967a1784943b841ba2af9d8e1a469d4b1d5604d225542f",
+      "current": "a280d3a3b81196b096458b311ed7c1f852553aedc5b3e8b1d88539b7dd6ea589"
+    },
+    "src/lib/media/requests.ts": {
+      "previous": "1ed530924ecc9aaf62057fbd1e1fa74b2ca8554f2089e5036f0da865d8641bb2",
+      "current": "04dc1709095b3e1f7d2671f4c620bd194e4e60c90a8ae68214ed4caf15caf9ff"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "f684225b84b08ddcde6528ceda66257b112c50cbf5e8f13ef0cdac34a17bd8d1",
+      "current": "0ce35c38c3efa68ddec6da61f769e4c234167120d98e67d55f74b4af95993ff4"
+    },
+    "src/lib/providers/artwork.server.ts": {
+      "previous": "dcbd9a5ed20845843538a10ed80b7c0b33e0057e272d6f0e65e067abec9d4bc1",
+      "current": "1c8dee29de495bf95c635c3dc51b24c01b6bbb92cc3f037cc3d1f7706d4615f6"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "2c328793073c08c914da2d1514b8d2e164f9c7ab2aa6a13086385809ec771124",
+      "current": "49c66cc7a9cf2c73064def95b2b75cb15c27502f92f144d09542a3ea6cbe8dd8"
+    },
+    "src/lib/providers/jellyfin/provisioning.server.ts": {
+      "previous": "b5867309022dad09c4776be8c5c836ed38702644425534cceee8c28d2dea946b",
+      "current": "15602203d03e23e9170da672101c050d79c5a5b7ffe7fcf79ccda69b1dfa8b45"
+    },
+    "src/lib/providers/seerr/adapter.server.ts": {
+      "previous": "4a0e748b2725ef83ed08d76c92a664cce3c669f6c2cd27f13544d41d0bf64e74",
+      "current": "9db011585b5c6dcd6c0479e1f704aa916300d63c4e803c88112282ee1f4e6636"
+    },
+    "src/lib/providers/seerr/connection.server.ts": {
+      "previous": "01c554fcd67501bdd77e147811bb1470849f557cddb71ba8f03e030ee832f332",
+      "current": "c500ddb3a5d9aadf5d6f3817f81b5706e3f197027f09e1d243051a21c4e72906"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "f30907f7c0c7dc3e91b7d51c236d3bd4dd6d22dfb5c91020881e330afa55c8b7",
+      "current": "90bcc5ebde5311b7b574b219311d145c5cc575d0a275764a4b37c71fe461b181"
+    },
+    "src/lib/server/auth/account-management.server.ts": {
+      "previous": "d8db7ed22b73aebe0a57827411dc93ae77f5fb38d0581db9d98b7941640731ae",
+      "current": "f4952f77e0123b1349c3e84235c09552e6a9543d760cc54c899189fd6408e934"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "6dc649f8cbec5da65ccfaa6c070d6fa25f8edc9add905a7e4282e6da74c5dfa2",
+      "current": "8424b0ce83edf07e13e6b87a0cf52481a247b45c76ef46262ee3b99cae5b2eee"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "66ed9fa48620754c877539cd37761b532844d60744cbd19e1c777e93c4aab4bc",
+      "current": "ddb74b84c62c8ba36d533ccd88a75436c24268402c160a1271c66f8ba9e9f0f5"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "411fa4202a6cfadd073b61aebe6e0861d2d041dbe98c8b4b449151e6f2edd361",
+      "current": "9fbdb6ff9636fb71e562c5f00842e77cdfef7ed683e31150d570a4beda4d5e97"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "7e5974c13e08361873d5450674bdb1395e364276c6249e37a22c24687b708c59",
+      "current": "aef151bc28f94384964a782fdbae809ae16176f5e6efbef60479653d48a55fd4"
+    },
+    "src/lib/server/features.ts": {
+      "previous": "10410552fad223c33c181efff2b52379779a625ce5c1902d74d5e75f9d3f9c29",
+      "current": "5be0c571499e6b16249538fd37638670e422b1267955b09459da5f2169064b12"
+    },
+    "src/lib/server/queries/profile-user.ts": {
+      "previous": "918eeee956f4a08a2aa0df6478aa10240ce5cdbe429e314fff8bac03a9664d96",
+      "current": "a280e803571385aafbe7a888c948dd0a36933253fef57e87f184a423d4400483"
+    },
+    "src/lib/settings/ClassicSettings.svelte": {
+      "previous": "eb09920ad7b3164f04211da0ecb5adf8839fd80acade241d43983748c37dea8d",
+      "current": "20776f5d563920489de9b8586bcf464826952cd75a722785289b231bd766b834"
+    },
+    "src/lib/settings/MemberFeaturePermissions.svelte": {
+      "previous": "375feba14a69402dcdfd4f9175bdebb254146411a67008f4a7ba990ea05250d1",
+      "current": "328bc188fb7700ecb144700fb6ea7f8e23680939dc0bbcb55451bbcaf9d8b8dd"
+    },
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "67bc25a109581e1f8bc0d384a1ad223667bac8f6ae88ece68bcb8c362d6f10c3",
+      "current": "9a97fb7ada0c2ae7a4be20b84c4a20088e3f4462c969dfcb847558850e47f410"
+    },
+    "src/lib/settings/SettingsPanel.svelte": {
+      "previous": "0c115e8457e01999d56a609a7ef7c400c38575a2fb259f1120ab69256392afe0",
+      "current": "54974f57e18c3c082f72553cd82d858614f05fc8be5d5e862d341fb23bc6144c"
+    },
+    "src/lib/settings/SettingsSidebar.svelte": {
+      "previous": "901d716e4a11a6a6c92883ea3d7a33aef14a42e998c4849405f95b7127fd8052",
+      "current": "e6ce71187a9d49e099ddd2f7cba81bbe095fb8b024c3c4337997ee082ade0369"
+    },
+    "src/lib/settings/data.server.ts": {
+      "previous": "4f757d9093c68034eb3d530b3a6c95c3f26a626168e02df6fa677c75647c9af1",
+      "current": "fa318d2b02b6c7f9122db69c6313bb214c0d91bdb55f4af06606cf652a3a24b5"
+    },
+    "src/lib/settings/navigation.ts": {
+      "previous": "3283c36a1da13a2f78cbafb4604393a268b83c9d7f522113169ecb0e03ea7388",
+      "current": "b2936a80e5068eaaaadfd5011ec064dc3c70a7f5690744bf175a6d1b1f7de5fe"
+    },
+    "src/lib/settings/redesign/AccountAccessControls.svelte": {
+      "previous": "679c34d9c70466156e39a033408720bf4ca014df357a5868612b4bfbc3994eeb",
+      "current": "14e77d1f199f8c0c0684cb7f43e1739a851255739419f46c87cb04e752e07078"
+    },
+    "src/lib/settings/redesign/InviteDefaultsFields.svelte": {
+      "previous": "e09ea0296ce9974750ce737aea037b4692c6e6bf04d9a0da9046ed1ce21a5aa2",
+      "current": "cc4a5b8c87988578c64e508e81cf196d1dd1f97e1896be8c2f2bc19959db4a43"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "1d566562771fe6abe8a20ded4570a64625aa6f9bf198cdc94b741a7136b4afb3",
+      "current": "962703b901dec43199fb1478e06d5bd26a5c56eaa972fc285ea9d703f6b26c90"
+    },
+    "src/lib/sharing/leases.server.ts": {
+      "previous": "61464034ea690bf1fcb270cc4b8cc9e1f35fc6ff65ed7a1332b79223f6539054",
+      "current": "43b11e5c014cb54c40b0f86265c5e46166f8b34b62680790b146cbe8ef4200a8"
+    },
+    "src/lib/sharing/policy.ts": {
+      "previous": "1d5afa1edc3eb902244f161f829fb2a236f4ab5436691f68d08063a7260b3384",
+      "current": "d0f6fab64b2dc611e69c0a8295097c4da66f9d24d61c3319fb2bbecd986e2da5"
+    },
+    "src/lib/ui/cards/editor/SettingsCarousel.svelte": {
+      "previous": "66d094f19e32686cdbbf905fb3c7f89904d7e328873c30331b5e41797439d6a8",
+      "current": "89f4268ab99c9b438b9663286e52ebc9f9259b2d4f3ea5685bb6aa5df1195477"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "f80d0d75172979339591f37ebc043f9186025873bd3fb73d8f0d2836aedeae33",
+      "current": "10e20c481adeea30fc09efe47686f207523ac73bbaa5e5f428e890df53503572"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "628ead3cc273b18f8b84253a639654683900f75b59d6c383fb7d61f350d2c02f",
+      "current": "a6b8b6485fcd0f48d7b555615ddbb4bd6f41ba243fa64b53e1140f52a688c7b6"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "d7613cc21f096dc16c1b80e6935fa4a1baa1b0d3d1c6c1c5c39744dc4e4d0912",
+      "current": "764085559915466cb12b0e6c703fc313927b48a634c9bb5f82bcf1f6cd51b589"
+    },
+    "src/lib/ui/components/RequestDialog.svelte": {
+      "previous": "f0eb8e4c39826b320fadd11c28f8cdcdf95979e325bd17b8524ad7cdf5629a9f",
+      "current": "e90619adcbaa4b140ac1a6a44a9b07c1f59759da450992e97df9a0fbdb0111c9"
+    },
+    "src/lib/ui/media-navigation.ts": {
+      "previous": "0dcde222143eae4dd6ab20099ba70f833e8a8308341223c03056ec52493a779d",
+      "current": "6473c5578a934702b06f1622a42f2aeef4a6a100f9fb41c2eda77d9476e7cfe0"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "7e758812569290e4e41b084668dd8440ee19fc63841f2906403caf35c7e16785",
+      "current": "e336a7bff001f7b2e38484c9d4c2bec313d0e0a49e40542f8c15685946cee6ad"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "423b38719f2e6f274fcda96e869b88f612f5d2fce69276650a82850d52ebfcb6",
+      "current": "d0971e76ac498915528f32da7021d399748e945d09bc0e1afa92704a978e8fe9"
+    },
+    "src/routes/media/[id]/+page.server.ts": {
+      "previous": "1fa2fde17b93103732a4016a67f4d54e34f8c4576772907fa65dde0bb54bf6bd",
+      "current": "d70a333270dd871ead72c3f289b7fd6d5b1bb921c9bc7cde00953cf999ff6645"
+    },
+    "src/routes/ui-preview/AdminExamples.svelte": {
+      "previous": "62db5aae0692205b82df129ed2271a31cc4becd4d1178a9d8ea6141bcf6679c1",
+      "current": "b1550e8bbff8c7c0f1c1fa6c80e8df24ae1fd49ddcac417c8a542120bd822f47"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "ea81fca6198e0fdbc7e646518d6f30b70f8413da800881d6b5ac68e0822e4273",
+      "current": "3a6ca8bf671a123f101883840633d282f08d9e044f98f4b0677609d5c19dc940"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "471f3f2b36c8c3fc493f0fa39e249c8b1f21ab0a0564da5ceab5428bab06908e",
+      "current": "309d7a9ab0fcfe07c048d4da85e3f743b9ff03fd3c315bbd57e10f5682a359a7"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "17efb566a0905893b9fe812b9df30378053b6425cf57af14de235c8009ada307",
+      "current": "beb35bbd3dea81daf81561f180eb029eb02d3ef62a351336e6edbeb4c969871f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "0452b1fde4fdec814dbef468bad30673393c45da484604a5d5af795aaddb8096",
+      "current": "ff0f050b316c7badfb6072d498080357d8956e19274420bfcd532f6dd321f6b7"
+    },
+    "tests/request-availability.test.ts": {
+      "previous": "9edf86aad068a0030415e535805422f5777836e89be5d69f897972295bd65236",
+      "current": "ccde798e3a9dd285445d6272e1dc82565457e248fd607f670588e0116ba5a51b"
+    },
+    "tests/settings-db.test.ts": {
+      "previous": "db3755a11232786ae1d14a892d78cd5f1ea58ea5b3ac17a8b1c08d7affadac2c",
+      "current": "31ba665a37c4c5fb7640c4d6976acd7ab62fbc3d323c0d3998bbae6f5188b9e4"
+    }
+  }
+}

@@ -1,28 +1,51 @@
 <script lang="ts">
-  import SettingsRow from '#lib/ui/components/SettingsRow.svelte';
+  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import OperationProgress from '#lib/ui/components/OperationProgress.svelte';
   import AccountFields from '#lib/ui/components/AccountFields.svelte';
   import AccountAccess from '#lib/auth/ui/AccountAccess.svelte';
+  import ProfileManager from '#lib/auth/ui/ProfileManager.svelte';
+  import { initialProfiles, libraries, ownerId, previewMembers, previewMemberPassword } from './login/profile-fixtures';
+  import type { Profile, ProfileManagerActions } from '#lib/auth/home-profile.js';
   import LoginBackdrop from '#lib/auth/ui/LoginBackdrop.svelte';
   import InviteSecret from '#lib/auth/ui/InviteSecret.svelte';
   import Brand from '#lib/ui/components/Brand.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   import Field from '#lib/ui/components/Field.svelte';
-  import Heading from '#lib/ui/components/Heading.svelte';
-  import Icon from '#lib/ui/components/Icon.svelte';
   import Toast from '#lib/ui/components/Toast.svelte';
   import { defaultBackupPolicy } from '#lib/backups/model.js';
   import type { BenchmarkRun } from '#lib/benchmarks/model.js';
 
   let { name, scenario }: { name: string; scenario: string } = $props();
   let enabled = $state(true), partyEnabled = $state(true), dirty = $state(false), saved = $state(''), revealed = $state(true);
+  let homeProfiles = $state<Profile[]>([]);
   const busy = $derived(scenario === 'busy' || scenario === 'saving');
   const failure = $derived(scenario === 'error');
   $effect(() => {
     name; scenario;
     enabled = true; partyEnabled = true; dirty = false; saved = ''; revealed = scenario !== 'hidden';
+    if (name === 'home-profiles') homeProfiles = scenario === 'empty' ? initialProfiles().slice(0,1) : initialProfiles();
   });
+  function saveHomeProfile(profile: Profile) {
+    homeProfiles = homeProfiles.some(item => item.id === profile.id)
+      ? homeProfiles.map(item => item.id === profile.id ? profile : item)
+      : [...homeProfiles, profile];
+  }
+  const homeActions: ProfileManagerActions = {
+    save:saveHomeProfile,
+    verifyMember(username,password) {
+      const account = previewMembers.find(member => member.username === username);
+      if (!account || password !== previewMemberPassword) throw new Error('Use a preview account.');
+      return {...account,proof:account.username};
+    },
+    linkMember(member) {
+      saveHomeProfile({id:member.username,name:member.name,artwork:member.artwork,locked:true,libraries:[],
+        maximumRating:'none',hideUnrated:false,linkedAccount:{username:member.username}});
+    },
+    unlink(id) { homeProfiles = homeProfiles.filter(profile => profile.id !== id); },
+    promote(profile) { saveHomeProfile({...profile,promotion:profile.promotion === 'pending' ? 'independent' : 'pending'}); },
+  };
   function submit(event: SubmitEvent) {
     event.preventDefault();
     if (busy || failure) return;
@@ -77,12 +100,19 @@
     <div class="auth-footer">Self-hosted. No telemetry. Yours to keep.</div>
   </div></div>
   {/if}
+{:else if name === 'home-profiles'}
+  {#key scenario}
+    <ProfileManager profiles={homeProfiles} {ownerId} {libraries} actions={homeActions} previewPassword={previewMemberPassword} onclose={() => {}} />
+  {/key}
 {:else if name === 'settings'}
   <form class="stack form-width" onsubmit={submit}>
-    <fieldset class="panel stack" disabled={busy}>
-      <SettingsRow title="Liquid glass" description="Use refracted glass where supported and its paired blur fallback elsewhere."><input type="checkbox" aria-label="Liquid glass" bind:checked={enabled} onchange={()=>dirty=true} /></SettingsRow>
-      <SettingsRow title="Parties" description="Invite friends and keep playback in sync." reason={scenario==='unavailable'?'Requires Social. Your choice is remembered.':undefined}><input type="checkbox" aria-label="Parties" disabled={scenario==='unavailable'} bind:checked={partyEnabled} onchange={()=>dirty=true} /></SettingsRow>
-    </fieldset>
+    <SettingsGroup label="Display" icon="layers" disabled={busy} reveal>
+      <SettingsSwitch label="Liquid glass" descriptionBelow description="Use glass effects where supported."
+        bind:checked={enabled} onchange={()=>dirty=true} />
+      <SettingsSwitch label="Parties" descriptionBelow disabled={scenario==='unavailable'}
+        description={scenario==='unavailable'?'Requires Social.':'Invite friends and keep playback in sync.'}
+        bind:checked={partyEnabled} onchange={()=>dirty=true} />
+    </SettingsGroup>
     <div class="save-controls">
       {#if failure}<Toast kind="error" text={'Your changes have not been saved.'} />{/if}
       <div class="row"><Button type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save preferences'}</Button><Button emphasis="subtle" disabled={busy || !dirty} onclick={() => { enabled = true; partyEnabled = true; dirty = false; saved = ''; }}>Discard changes</Button></div>
@@ -94,18 +124,6 @@
     <div class="spread small"><strong>{scenario === 'complete' ? 'Activity sync complete' : scenario === 'waiting' ? 'Sync waiting to retry' : failure ? 'Activity sync failed' : scenario === 'empty' ? 'No items to import' : 'Syncing activity'}</strong><span>{scenario === 'unknown' ? '12 items processed' : scenario === 'empty' ? '0 / 0' : scenario === 'complete' ? '40 / 40' : '12 / 40 · 30%'}</span></div>
     {#if scenario !== 'complete' && scenario !== 'empty' && !failure}<OperationProgress label="Activity sync progress" processed={12} total={scenario==='unknown'?null:40} />{/if}
     {#if failure}<Toast kind="error" text={'Reconnect this account to resume activity sync.'} />{/if}
-  </div>
-{:else if name === 'admin-table'}
-  <div class="stack">
-    <Heading title="Accounts" />
-    {#if scenario === 'empty'}<p class="small">No matching accounts.</p>{:else}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (The horizontal scroll region needs keyboard access.) -->
-      <div class="overflow" tabindex="0" role="region" aria-label="Accounts table"><table class="table"><caption class="sr-only">Coast accounts and linked services</caption><thead><tr><th scope="col">Username</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Email</th><th scope="col">Linked accounts</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>
-        {#each ['Alice', 'Sam'] as username}<tr><td>{username}</td><td>{username === 'Alice' ? 'admin' : 'user'}</td><td>Active<p class="small">Coast password</p></td><td>—</td><td><strong>Home</strong> · {username}<p class="small">Connected · 16/10/2026</p></td><td><Button emphasis="subtle" onclick={() => saved = `${username} selected. No account was changed.`}>Edit</Button></td></tr>{/each}
-      </tbody></table></div>
-    {/if}
-    {#if saved}<p class="small quiet" role="status">{saved}</p>{/if}
-    <div class="health-grid"><div class="panel"><Icon name="server" /><h3>Database</h3><strong class="text-accent">Healthy</strong><p class="small">2 ms response</p></div><div class="panel"><Icon name="clock" /><h3>External actions</h3><strong>2 pending</strong><p class="small">0 need attention</p></div><div class="panel"><Icon name="shield" /><h3>Private by default</h3><strong>No telemetry</strong><p class="small">Your installation, your data</p></div></div>
   </div>
 {:else if name === 'diagnostics'}
   {#if scenario === 'empty'}<EmptyState title="No diagnostics to review." description="Application and playback errors will appear here when they need your attention." icon="shield" />{:else}
@@ -138,18 +156,10 @@
 <style>
   .account-preview {position:relative; contain:layout paint; width:100%;}
   .save-controls { display:grid; gap:12px; }
-  fieldset { min-width:0; border:1px solid var(--line); }
-  fieldset:disabled { opacity:0.75; }
   .scan-status { display:grid; gap:10px; }
   .scan-status .spread { gap:12px; flex-wrap:wrap; }
   @keyframes scan-pending { to { background-position:-200% 0; } }
-  .health-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
-  .health-grid .panel { display:grid; gap:10px; }
-  .health-grid .panel :global(svg) { color:var(--muted); }
-  .health-grid strong { font-size:var(--text-xl); font-weight:var(--weight-semibold); text-transform:capitalize; }
-  .health-grid h3 { font-size:var(--text-sm); color:var(--muted); }
   .diagnostic-date { display:block; margin-block-start:var(--row-text-gap); }
   pre { font-size:var(--text-sm); white-space:pre-wrap; overflow-wrap:anywhere; background:color-mix(in srgb,var(--canvas) calc(68 / 255 * 100%),transparent); padding:16px; border-radius:8px; margin-top:20px; }
   summary { font-size:var(--text-sm); color:var(--muted); }
-  @media (max-width:800px) { .health-grid { grid-template-columns:1fr; } .health-grid .panel { padding:20px; } }
 </style>

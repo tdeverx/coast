@@ -1,3 +1,5 @@
+import { settingsSections } from '#lib/settings/sections.js';
+
 
 /** Explicit reference ownership, not a second production component registry. */
 export type ReferenceFamily = 'catalogue' | 'social' | 'admin' | 'feature' | 'production' | 'settings';
@@ -16,16 +18,17 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id:'account.surface', category:'elements', title:'Glass field surface', family:'production', example:'account.surface', sources:['src/lib/auth/ui/AuthSurface.svelte'], scenarios:['group','invite','expandable','anchor'] },
   { id:'account.identity', category:'components', title:'Account identity row', family:'production', example:'account.identity', sources:['src/lib/auth/ui/AccountIdentity.svelte'], scenarios:['initials','artwork','status'] },
   { id:'onboarding.panels', category:'components', title:'Segment panels', family:'production', example:'onboarding.panels', sources:['src/lib/auth/ui/SegmentPanels.svelte'], scenarios:['horizontal','vertical'] },
-  { id: 'settings.sidebar', category: 'compositions', title: 'Settings sidebar', family: 'settings', example: 'settings.sidebar', sources: ['src/lib/settings/SettingsSidebar.svelte', 'src/lib/settings/SettingsOverview.svelte', 'src/lib/settings/SettingsGroup.svelte'], scenarios: ['personal', 'admin', 'appearance'] },
-  { id: 'admin.invites', category: 'compositions', title: 'Invitations', family: 'settings', example: 'admin.invites', sources: ['src/lib/auth/ui/AdminInviteSettings.svelte', 'src/lib/settings/redesign/AdminInviteSettings.svelte'], scenarios: ['invitations', 'defaults', 'sidebar-invitations', 'sidebar-defaults'] },
-  { id: 'admin.member', category: 'compositions', title: 'Member access', family: 'settings', example: 'admin.member', sources: ['src/lib/auth/ui/AccountAccessControls.svelte', 'src/lib/settings/redesign/AccountAccessControls.svelte'], scenarios: ['account', 'bulk', 'sidebar-account', 'sidebar-bulk'] },
-  { id: 'admin.permissions', category: 'components', title: 'Feature permissions', family: 'settings', example: 'admin.permissions', sources: ['src/lib/settings/MemberFeaturePermissions.svelte'], scenarios: ['classic', 'sidebar'] },
+  { id: 'settings.sidebar', category: 'compositions', title: 'Settings sidebar', family: 'settings', example: 'settings.sidebar',
+    sources: ['src/lib/settings/redesign/SettingsEditor.svelte'],
+    scenarios: ['personal', 'administrator', ...settingsSections.map(([section])=>section), 'invitations', 'invitation-defaults', 'unmatched-jellyfin', 'unmatched-trakt'] },
+  { id: 'settings.controls', category: 'components', title: 'Settings controls', family: 'settings', example: 'settings.controls',
+    sources: ['src/lib/settings/SettingsField.svelte', 'src/lib/settings/SettingsChoice.svelte', 'src/lib/settings/SettingsSwitch.svelte', 'src/lib/settings/SettingsGroup.svelte'],
+    scenarios: ['field', 'choice', 'switch', 'disclosure'] },
+  { id: 'admin.invites', category: 'compositions', title: 'Invitations', family: 'settings', example: 'admin.invites', sources: ['src/lib/settings/redesign/AdminInviteSettings.svelte'], scenarios: ['invitations', 'defaults'] },
+  { id: 'admin.member', category: 'compositions', title: 'Member access', family: 'settings', example: 'admin.member', sources: ['src/lib/settings/redesign/AccountAccessControls.svelte'], scenarios: ['account', 'bulk'] },
+  { id: 'admin.permissions', category: 'components', title: 'Feature permissions', family: 'settings', example: 'admin.permissions', sources: ['src/lib/settings/MemberFeaturePermissions.svelte'], scenarios: ['default'] },
   { id: 'admin.demand', category: 'compositions', title: 'Missing demand', family: 'settings', example: 'admin.demand', sources: ['src/lib/settings/AdminDemand.svelte'], scenarios: ['normal', 'empty'] },
   { id: 'account.invites', category: 'compositions', title: 'Member invitations', family: 'settings', example: 'account.invites', sources: ['src/lib/auth/ui/MemberInvites.svelte'], scenarios: ['member-invites'] },
-  { id: 'settings.connection', category: 'compositions', title: 'ConnectionCard', family: 'settings', example: 'settings.connection', sources: ['src/lib/settings/redesign/ConnectionCard.svelte'], scenarios: ['sidebar'] },
-  { id: 'settings.projection', category: 'compositions', title: 'CollectionProjectionSettings', family: 'settings', example: 'settings.projection', sources: ['src/lib/settings/redesign/CollectionProjectionSettings.svelte'], scenarios: ['sidebar'] },
-  { id: 'settings.integration', category: 'compositions', title: 'IntegrationSettings', family: 'settings', example: 'settings.integration', sources: ['src/lib/settings/redesign/IntegrationSettings.svelte'], scenarios: ['sidebar'] },
-  { id: 'settings.automation', category: 'compositions', title: 'ProviderAutomation', family: 'settings', example: 'settings.automation', sources: ['src/lib/settings/redesign/ProviderAutomation.svelte'], scenarios: ['sidebar'] },
   { id: 'editor.picker', category: 'components', title: 'Option picker', family: 'production', example: 'editor.picker', sources: ['src/lib/ui/cards/editor/PreviewSelect.svelte'], scenarios: ['pinned', 'centered', 'inline-value', 'disabled'] },
   { id: 'editor.disclosure', category: 'components', title: 'Disclosure row', family: 'production', example: 'editor.disclosure', sources: ['src/lib/ui/cards/editor/PreviewDisclosure.svelte'], scenarios: ['group'] },
   { id: 'editor.separator', category: 'elements', title: 'Glass separator', family: 'production', example: 'editor.separator', sources: ['src/lib/auth/ui/GlassSeparator.svelte'], scenarios: ['default'] },
@@ -41,16 +44,16 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id: 'catalogue.details', category: 'compositions', title: 'Media detail compositions', family: 'catalogue', example: 'media-details', sources: ['src/lib/reading/GroupDetails.svelte', 'src/lib/media/Details.svelte', 'src/lib/media/DetailRows.svelte', 'src/lib/reading/Details.svelte', 'src/lib/games/Details.svelte', 'src/lib/games/RemoteDetails.svelte', 'src/lib/music/Details.svelte', 'src/lib/ui/pages/music.svelte.ts'], scenarios: ['movie', 'show', 'season', 'episode', 'collection', 'music', 'game', 'game-remote', 'book', 'comic', 'remote-reading', 'reading-collection'] },
   { id: 'reading.launch', category: 'components', title: 'Direct reading action', family: 'catalogue', example: 'reading-launch', sources: ['src/lib/reading/ReadingLaunch.svelte'], scenarios: ['available'] },
   { id: 'reading.reader', category: 'compositions', title: 'Reader', family: 'catalogue', example: 'reader', sources: ['src/lib/reading/Reader.svelte'], scenarios: ['ready', 'opening', 'error', 'unsaved', 'follower'] },
-  { id: 'people.intro', category: 'compositions', title: 'Person biography', family: 'catalogue', example: 'person-intro', sources: ['src/lib/media/PersonDetails.svelte','src/routes/people/[id]/+page.svelte'], scenarios: ['complete', 'missing-art', 'long-bio'] },
+  { id: 'people.intro', category: 'compositions', title: 'Person biography', family: 'catalogue', example: 'person-intro', sources: ['src/lib/media/PersonDetails.svelte'], scenarios: ['complete', 'missing-art', 'long-bio'] },
   { id: 'search.form', category: 'compositions', title: 'Search forms', family: 'catalogue', example: 'search-pattern', sources: ['src/routes/search/+page.svelte', 'src/routes/music/+page.svelte', 'src/routes/games/+page.svelte'], scenarios: ['idle', 'results', 'error'] },
   { id: 'catalogue.status', category: 'compositions', title: 'Edition, request and availability', family: 'catalogue', example: 'status-patterns', sources: ['src/lib/media/Details.svelte', 'src/routes/library/+page.svelte'], scenarios: ['request', 'edition', 'missing-demand'] },
-  { id: 'catalogue.history', category: 'compositions', title: 'History and selection', family: 'catalogue', example: 'history-patterns', sources: ['src/lib/games/Details.svelte', 'src/lib/reading/Details.svelte', 'src/routes/media/[id]/history/+page.svelte'], scenarios: ['game-table', 'reading', 'selection'] },
+  { id: 'catalogue.history', category: 'compositions', title: 'History and selection', family: 'catalogue', example: 'history-patterns', sources: ['src/lib/games/Details.svelte', 'src/lib/reading/Details.svelte', 'src/lib/media/ManageHistory.svelte'], scenarios: ['game-table', 'reading', 'selection'] },
   { id: 'account.auth', category: 'compositions', title: 'Account forms', family: 'admin', example: 'auth', sources: ['src/lib/auth/ui/AccountAccess.svelte','src/lib/auth/ui/AccountIdentity.svelte','src/lib/auth/ui/InviterField.svelte','src/lib/auth/ui/InviteCodeField.svelte','src/lib/auth/ui/LoginBackdrop.svelte','src/lib/auth/ui/AuthSurface.svelte','src/lib/auth/ui/ProfileFields.svelte','src/lib/auth/ui/SegmentPanels.svelte','src/lib/auth/ui/ServiceHeader.svelte','src/lib/auth/ui/ServiceDisclosure.svelte','src/lib/auth/ui/JellyfinFields.svelte','src/routes/onboarding/Services.svelte','src/routes/login/+page.svelte', 'src/routes/register/+page.svelte', 'src/routes/invite/+page.svelte', 'src/routes/setup/+page.svelte', 'src/routes/onboarding/+page.svelte'], scenarios: ['login', 'register', 'invite', 'verified-invite', 'setup', 'password', 'error'] },
-  { id: 'settings.rows', category: 'compositions', title: 'Settings rows and save states', family: 'admin', example: 'settings', sources: ['src/routes/settings/[[section]]/+page.svelte', 'src/lib/settings/ClassicSettings.svelte', 'src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['normal', 'unavailable', 'saving', 'error'] },
+  { id: 'account.home-profiles', category: 'compositions', title: 'Home profile management', family: 'admin', example: 'home-profiles', sources: ['src/lib/auth/ui/ProfileManager.svelte','src/lib/auth/ui/ManagedHomeAccessFields.svelte','src/lib/settings/HomeProfileSettings.svelte','src/lib/settings/JellyfinPreferenceFields.svelte','src/lib/settings/MemberAccessWindows.svelte','src/lib/settings/MemberDefaultsFields.svelte','src/lib/settings/MemberFeatureRows.svelte','src/lib/auth/ui/ProfilePicker.svelte','src/lib/auth/ui/ProfileArtworkPicker.svelte','src/lib/auth/ui/ProfilePin.svelte','src/routes/home-profiles/+page.svelte','src/routes/home-profiles/claim/+page.svelte','src/routes/home-profiles/linked/+page.svelte'], scenarios: ['populated', 'empty'] },
+  { id: 'settings.rows', category: 'compositions', title: 'Settings rows and save states', family: 'admin', example: 'settings', sources: ['src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['normal', 'unavailable', 'saving', 'error'] },
   { id: 'settings.progress', category: 'components', title: 'Operational progress', family: 'admin', example: 'operational-progress', sources: ['src/lib/ui/components/ConnectionCard.svelte','src/lib/auth/ui/ImportRow.svelte','src/routes/onboarding/+page.svelte'], scenarios: ['known', 'unknown', 'waiting', 'complete', 'error', 'empty'] },
-  { id: 'admin.table', category: 'compositions', title: 'Administrative tables', family: 'admin', example: 'admin-table', sources: ['src/lib/settings/AdminDemand.svelte', 'src/lib/settings/UnmatchedCatalogueItems.svelte', 'src/routes/settings/[[section]]/+page.svelte', 'src/lib/settings/ClassicSettings.svelte', 'src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['normal', 'empty'] },
-  { id: 'admin.diagnostics', category: 'compositions', title: 'Diagnostics and disclosure', family: 'admin', example: 'diagnostics', sources: ['src/routes/settings/[[section]]/+page.svelte', 'src/lib/settings/ClassicSettings.svelte', 'src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['normal', 'empty'] },
-  { id: 'account.secret', category: 'components', title: 'One-time output', family: 'admin', example: 'secret-output', sources: ['src/routes/settings/[[section]]/+page.svelte', 'src/lib/settings/ClassicSettings.svelte', 'src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['token', 'invite', 'hidden'] },
+  { id: 'admin.diagnostics', category: 'compositions', title: 'Diagnostics and disclosure', family: 'admin', example: 'diagnostics', sources: ['src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['normal', 'empty'] },
+  { id: 'account.secret', category: 'components', title: 'One-time output', family: 'admin', example: 'secret-output', sources: ['src/lib/settings/redesign/SettingsEditor.svelte'], scenarios: ['token', 'invite', 'hidden'] },
   { id: 'admin.backups', category: 'compositions', title: 'Backups and schedules', family: 'admin', example: 'backups', sources: ['src/lib/backups/BackupSettings.svelte'], scenarios: ['completed', 'running', 'failed', 'unavailable'] },
   { id: 'admin.benchmark', category: 'compositions', title: 'Benchmark results', family: 'admin', example: 'benchmark', sources: ['src/lib/benchmarks/BenchmarkSettings.svelte'], scenarios: ['complete', 'empty', 'running', 'error'] },
   { id: 'profile.identity', category: 'compositions', title: 'Profile identity', family: 'feature', example: 'profile.identity', sources: ['src/lib/profile/Details.svelte'], scenarios: ['self', 'other', 'private', 'no-art', 'long', 'taste', 'lists'] },
@@ -87,7 +90,6 @@ export const componentScenarios: Record<string, string[]> = {
   Toast: ['success','error'],
   OperationProgress: ['known','unknown','complete','zero'],
   ProgressiveBlur: ['neutral', 'tinted', 'gradient-only'],
-  SettingsRow: ['normal','unavailable'],
 };
 
 export function recipe(id: string) { return referenceRecipes.find(item => item.id === id); }
@@ -106,7 +108,8 @@ export function approvalStatus(id:string): ApprovalStatus { return approvals.has
 
 /** Dynamic owners are declarations only: reference browsing must not eagerly import them. */
 export const dynamicOwners = {
-  'src/lib/settings/SettingsPanel.svelte': ['src/lib/settings/redesign/SettingsEditor.svelte'],
+  'src/lib/media/DetailPanel.svelte': ['src/lib/media/ManageHistory.svelte'],
+  'src/lib/settings/SettingsPanel.svelte': ['src/lib/settings/redesign/SettingsEditor.svelte', 'src/lib/settings/HomeProfileSettings.svelte'],
   'src/routes/+layout.svelte': ['src/lib/reading/Reader.svelte', 'src/lib/media/DetailPanel.svelte', 'src/lib/ui/components/NotificationInbox.svelte', 'src/lib/ui/components/FriendsPanel.svelte', 'src/lib/ui/components/StreamsPanel.svelte'],
   'src/routes/for-you/+page.svelte': ['src/lib/recommendations/DynamicFeed.svelte'],
 };

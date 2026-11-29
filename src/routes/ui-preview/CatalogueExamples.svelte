@@ -10,8 +10,6 @@
   import Pagination from '#lib/ui/components/Pagination.svelte';
   import Heading from '#lib/ui/components/Heading.svelte';
   import Button from '#lib/ui/components/Button.svelte';
-  import Field from '#lib/ui/components/Field.svelte';
-  import Dialog from '#lib/ui/components/Dialog.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   import Toast from '#lib/ui/components/Toast.svelte';
@@ -22,13 +20,14 @@
   import GameDetails from '#lib/games/Details.svelte';
   import RemoteGameDetails from '#lib/games/RemoteDetails.svelte';
   import Reader from '#lib/reading/Reader.svelte';
+  import ManageHistory from '#lib/media/ManageHistory.svelte';
   import PersonDetails from '#lib/media/PersonDetails.svelte';
   import { gameCard } from '#lib/games/presentation.js';
   import { readingCard, type ReadingDisplay } from '#lib/reading/presentation.js';
   import { musicCard } from '#lib/music/presentation.js';
   import { overviewPanels } from '#lib/ui/insights/overview.js';
   import type { MediaView, MediaCardPresentation, MediaCardShape } from '#lib/ui/types.js';
-  import { movie, show, episode, music, track, id } from './demo/fixtures';
+  import { movie, show, episode, music, track, id, journal, today } from './demo/fixtures';
 
   let { name, scenario, options = {} }: { name: string; scenario: string; options?:Record<string,unknown> } = $props();
   providePreviewPlayback();
@@ -50,7 +49,7 @@
   const chosen = $derived(allCards[scenario] ?? movie);
   const shape = (kind: string): MediaCardShape => ['album', 'track', 'game'].includes(kind) ? 'square' : ['artist', 'person'].includes(kind) ? 'circle' : kind === 'episode' ? 'fanart' : 'poster';
   const rowItems = Object.values(allCards).slice(0, 8);
-  let query = $state(''), searched = $state(false), selected = $state(false), episodeWatched = $state(false), confirming = $state(false);
+  let query = $state(''), searched = $state(false), selected = $state(false), episodeWatched = $state(false);
   const detailKind = $derived(scenario);
   const detailItem = $derived(allCards[scenario]??movie);
   const detailPanels = overviewPanels(movie.overview,[{label:'Released',value:'2026'},{label:'Duration',value:'1h 50m'}]);
@@ -76,10 +75,10 @@
   {:else if name === 'catalogue.details'}
     <p class="small quiet">Composition reference using the production MediaDetails, presentation adapters and Shelf. Commands are preview-only.</p>
     {#if scenario === 'music'}<MusicDetails data={{item:{...music,workId:id},connectionId:id,children:{items:[],total:0,nextOffset:null},failure:'',page:1,pages:1}} />
-    {:else if scenario==='reading-collection'}<GroupDetails data={{group:{id,title:'Preview comic volume'},cover:artwork,statistics:{issues:12,reading:2,completed:5,available:8}}} />
+    {:else if scenario==='reading-collection'}<GroupDetails detailHref={`/media/reading-collection/${id}`} data={{group:{id,title:'Preview comic volume'},cover:artwork,statistics:{issues:12,reading:2,completed:5,available:8}}} />
     {:else if ['book','comic','remote-reading'].includes(scenario)}<ReadingDetails data={{item:scenario==='comic'?comic:book,kind:scenario==='comic'?'comic':'book',remote:scenario==='remote-reading',progress:null,relationships:{favourite:false,watchlist:false,collected:false},rating:null}} />
     {:else if scenario==='game'}<GameDetails modal data={{item:{...game,catalogueFacts:{},category:'game',identities:[],steam:[],playthroughs:[],createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01')},playthrough:null,sources:[]}} />
-    {:else if scenario==='game-remote'}<RemoteGameDetails data={{item:{...game,externalId:'123'},instanceId:id}} />
+    {:else if scenario==='game-remote'}<RemoteGameDetails detailHref={`/games/igdb/${id}/123`} data={{item:{...game,externalId:'123'},instanceId:id}} />
     {:else}<MediaDetails view={{item:detailItem}} model={{insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:detailPanels}]}}}>
       {#snippet heroActions()}<Button size="hero" icon="play" onclick={()=>delivery.notify('Preview action acknowledged.')}>Play</Button>{/snippet}
 
@@ -100,7 +99,7 @@
   {:else if name === 'reading.reader'}
     <Reader example={{ title: book.title, state: (scenario === 'loading' ? 'opening' : ['opening','error','unsaved','follower'].includes(scenario) ? scenario : 'ready') as 'ready'|'opening'|'error'|'unsaved'|'follower' }} />
   {:else if name === 'people.intro'}
-    <PersonDetails data={{person:{id:1,name:'Alex Example',department:'Acting',birthday:'1980-04-12',birthplace:'Preview city',portrait:scenario==='missing-art'?undefined:artwork,biography:scenario==='long-bio'?'A fictional biography.\n\n'+'Additional biography text follows the existing native disclosure. '.repeat(12):'A fictional biography demonstrating the existing person-page composition.'}}}/>
+    <PersonDetails detailHref="/people/1" data={{person:{id:1,name:'Alex Example',department:'Acting',birthday:'1980-04-12',birthplace:'Preview city',portrait:scenario==='missing-art'?undefined:artwork,biography:scenario==='long-bio'?'A fictional biography.\n\n'+'Additional biography text follows the existing native disclosure. '.repeat(12):'A fictional biography demonstrating the existing person-page composition.'}}}/>
   {:else if name === 'search.form'}
     <Heading variant="page" title="Search" />
     <form class="filter-row search-controls" onsubmit={() => searched = true}>
@@ -119,19 +118,13 @@
 
   {:else if name === 'catalogue.history'}
     {#if scenario === 'game-table'}<GameDetails modal detailHref={`/games/${game.id}?section=insights&insight=progress`} data={gameData} />
-    {:else if scenario === 'selection'}<Heading title="Preview title · History" /><div class="stack"><p>Select the entries you want to remove.</p><div class="row"><Button emphasis="subtle" onclick={() => selected = true}>Select shown</Button><Button emphasis="subtle" onclick={() => selected = false}>Clear selection</Button><Button danger disabled={!selected} onclick={() => confirming = true}>Remove entry…</Button></div><Field label="Select preview watch"><input type="checkbox" bind:checked={selected} /></Field></div><Shelf title="1 October 2026" items={[episode]} shape="fanart" />
+    {:else if scenario === 'selection'}
+      <ManageHistory data={{item:movie,activity:{items:journal,page:1,pages:1,total:journal.length},today,historySnapshot:today+'T20:00:00Z'}} />
     {:else}<Shelf title="Activity" shape="poster" artworkOptions={false} availability={false} enrichSocial={false} items={[
       {...readingCard(book),entryId:'reading-progress',captionActor:{username:'alex',avatar:artwork,status:'offline'},captionActivity:{id,occurredAt:'2026-10-01T18:00:00Z',dateKnown:true,kind:'reading-reading',action:'Reading',detail:'80 of 320 pages',myReaction:null},captionSubtitle:'Reading · 80 of 320 pages'},
       {...readingCard(book),entryId:'reading-planned',captionActor:{username:'alex',avatar:artwork,status:'offline'},captionActivity:{id:'00000000-0000-4000-8000-000000000081',occurredAt:'2026-09-30T12:00:00Z',dateKnown:true,kind:'reading-planned',action:'Saved',detail:'',myReaction:null},captionSubtitle:'Saved'},
     ]}/>{/if}
 
-    <Dialog bind:open={confirming} title="Remove from history?">
-      <div class="stack">
-        <p>Remove <strong>1 entry</strong> from <strong>{movie.title}</strong>?</p>
-        <p>Your progress and stats will be recalculated from the history you keep. This cannot be undone. Matching Trakt history will be removed. Jellyfin’s watched status, play count and saved position will be updated to match the history you keep. Provider updates run as jobs; failures appear in Notifications.</p>
-        <div class="row"><Button danger disabled={!selected} onclick={() => { confirming = false; selected = false; delivery.notify('Preview removal acknowledged. No history or connected service is changed.'); }}>Remove from history</Button><Button emphasis="subtle" onclick={() => confirming = false}>Keep entries</Button></div>
-      </div>
-    </Dialog>
   {/if}
 </div>
 

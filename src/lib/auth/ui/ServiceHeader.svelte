@@ -34,7 +34,20 @@
   .service-header[data-provider='seerr'] { --tint:var(--seerr-purple); --end:var(--seerr-blue); }
   .service-header[data-provider='steam'] { --tint:var(--steam-navy); --end:var(--steam-blue); }
   .service-header:has(button.menu-row:is(:hover,:focus-visible)) { --strength:53%; }
-  .service-content::before { content:'';position:absolute;inset:0;border-radius:var(--menu-radius);z-index:-1;pointer-events:none;background-image:linear-gradient(115deg,color-mix(in srgb,var(--tint) var(--strength),transparent),color-mix(in srgb,var(--end) var(--strength),transparent)); }
+  .service-content::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--menu-radius);
+    z-index: -1;
+    pointer-events: none;
+    --tint-start: color-mix(in srgb, var(--tint) var(--strength), transparent);
+    --tint-end: color-mix(in srgb, var(--end) var(--strength), transparent);
+    background-image: linear-gradient(115deg, var(--tint-start),
+      color-mix(in srgb, var(--tint-start) 84%, var(--tint-end)) 25%,
+      color-mix(in srgb, var(--tint-start), var(--tint-end)) 50%,
+      color-mix(in srgb, var(--tint-start) 16%, var(--tint-end)) 75%, var(--tint-end));
+  }
   @media (prefers-reduced-transparency:reduce), (forced-colors:active) { .service-content::before {display:none;} }
   .pairing { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--menu-inset); }
   .row-label { flex:1;min-width:0; }

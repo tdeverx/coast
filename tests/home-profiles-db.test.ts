@@ -1,0 +1,323 @@
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import { closeDb, getDb, getSql } from '../src/lib/server/db';
+import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures } from '../src/lib/server/auth';
+import {
+  beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, linkHomeMember,
+  offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
+} from '../src/lib/server/auth/home-profiles.server';
+import { managedLibrary, managedDetails } from '../src/lib/server/auth/managed-library.server';
+import { ingestMetadata } from '../src/lib/catalogue/service.server';
+import { getFeatureConfig } from '../src/lib/server/features';
+import { initialManagedAccess } from '../src/lib/auth/home-profile';
+import { encryptCredential } from '../src/lib/server/security/credentials';
+import { startPlayback, progressPlayback, streamPlayback } from '../src/lib/playback/service.server';
+import { homePlaybackBudget } from '../src/lib/sharing/home-budget.server';
+import { homeBandwidth } from '../src/lib/sharing/policy';
+import { SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
+import { executeSeerrRequest, requestMedia, requestOptions } from '../src/lib/providers/seerr/requests.server';
+import { outboxActions } from '../src/lib/server/db/schema';
+import { and, eq } from 'drizzle-orm';
+import { executeJellyfinScrobble } from '../src/lib/sync/jellyfin.server';
+import * as provider from '../src/lib/providers/instances.server';
+import * as transport from '../src/lib/server/security/provider-fetch';
+
+const enabled = process.env.COAST_DB_TEST === '1';
+let owner: Awaited<ReturnType<typeof createFirstAdmin>>['user'];
+const password = 'Home-profile-fixture!';
+beforeAll(async () => {
+  if (!enabled) return;
+  owner = (await createFirstAdmin({username:'profile-owner',password})).user;
+  await updateMemberFeatures(owner,owner.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+});
+afterAll(closeDb);
+
+async function ownerSession() {
+  const session = await newSession(owner);
+  const identity = await authenticateSession(session.token);
+  if (!identity?.sessionId) throw new Error('No owner session');
+  return { token:session.token, home:{sessionId:identity.sessionId,ownerId:owner.id,profileId:null,choosing:false,ownerVerified:true} };
+}
+
+test.skipIf(!enabled)('managed identities have independent activity, an owner re-entry check and a one-time claim', async () => {
+  const profile = await saveHomeProfile(owner,{name:'Jamie',locked:true,pin:'1234'});
+  const original = await ownerSession();
+  await beginHomePicker(owner.id,original.token);
+  expect((await authenticateSession(original.token))?.home?.choosing).toBe(true);
+  await expect(chooseHomeProfile(original.home,original.token,profile.id,'4321')).rejects.toMatchObject({status:403});
+  const selected = await chooseHomeProfile(original.home,original.token,profile.id,'1234');
+  expect(await authenticateSession(original.token)).toBeNull();
+  const active = await authenticateSession(selected.token);
+  expect(active?.user.id).not.toBe(owner.id);
+  expect(active?.user.access?.libraryOnly).toBe(true);
+  expect(active?.home?.ownerVerified).toBe(false);
+  if (!active?.home) throw new Error('Profile did not open');
+  await expect(chooseHomeProfile(active.home,selected.token,'owner',null)).rejects.toMatchObject({status:403});
+  const ownerAgain = await chooseHomeProfile(active.home,selected.token,'owner',null,password);
+  expect((await authenticateSession(ownerAgain.token))?.user.id).toBe(owner.id);
+
+  const title = await ingestMetadata({kind:'movie',title:'Jamie’s movie',provider:'tmdb',externalId:'500001',runtimeMinutes:90});
+  await getSql()`INSERT INTO tracking_state (user_id,media_id,position_seconds) VALUES (${active.user.id},${title.id},90)`;
+  const code = await offerHomePromotion(owner,profile.id);
+  const claimed = await claimHomeProfile({code,username:'promoted-jamie',password});
+  expect(claimed.user.id).toBe(active.user.id);
+  expect(claimed.user.access?.libraryOnly).toBeUndefined();
+  expect(await getSql()`SELECT position_seconds FROM tracking_state WHERE user_id=${claimed.user.id} AND media_id=${title.id}`)
+    .toEqual([{position_seconds:90}]);
+  await expect(claimHomeProfile({code,username:'duplicate-jamie',password})).rejects.toMatchObject({status:404});
+});
+
+test.skipIf(!enabled)('linked homes require member credentials, restrict PIN attempts and revoke linked sessions', async () => {
+  const member = await createUser(owner,{username:'linked-member',password});
+  const origin = await ownerSession();
+  const direct = await newSession(member);
+  expect((await authenticateSession(direct.token))?.linkedHomes).toBe(false);
+  await expect(verifyHomeMember(owner,origin.home.sessionId,{username:member.username,password:'Wrong'},'profile-fixture'))
+    .rejects.toMatchObject({status:401});
+  const verified = await verifyHomeMember(owner,origin.home.sessionId,{username:member.username,password},'profile-fixture');
+  await linkHomeMember(owner,origin.home.sessionId,{proof:verified.proof,pin:'5942'});
+  expect((await authenticateSession(direct.token))?.linkedHomes).toBe(true);
+  await expect(linkHomeMember(owner,origin.home.sessionId,{proof:verified.proof,pin:'5942'}))
+    .rejects.toMatchObject({status:403});
+  const profile = (await homeProfilePicker(owner.id)).find(item => item.linkedAccount?.username === member.username);
+  if (!profile) throw new Error('Linked member not shown');
+  const active = await chooseHomeProfile(origin.home,origin.token,profile.id,'5942');
+  expect((await authenticateSession(active.token))?.user.id).toBe(member.id);
+  const alternate = await ownerSession();
+  for (let attempt=0;attempt<5;attempt++)
+    await expect(chooseHomeProfile(alternate.home,alternate.token,profile.id,'0000')).rejects.toMatchObject({status:attempt===4 ? 429 : 403});
+  await expect(chooseHomeProfile(alternate.home,alternate.token,profile.id,'5942')).rejects.toMatchObject({status:429});
+  await unlinkHomeMember(member,profile.id,true);
+  expect(await authenticateSession(active.token)).toBeNull();
+  expect((await authenticateSession(direct.token))?.linkedHomes).toBe(false);
+});
+
+test.skipIf(!enabled)('household access windows and administrator suspension cannot be bypassed by a household owner', async () => {
+  const memberOwner=await createUser(owner,{username:'weekday-owner',password});
+  await updateMemberFeatures(owner,memberOwner.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  const access=initialManagedAccess();
+  const start=(new Date().getUTCHours()+2)%24;
+  access.jellyfin.AccessSchedules=[{DayOfWeek:'Everyday',StartHour:start,EndHour:start+.5}];
+  access.jellyfinTimeZone='UTC';
+  const profile=await saveHomeProfile(memberOwner,{name:'Quiet hours',access});
+  const [member]=await getSql()`SELECT member_id FROM home_profiles WHERE id=${profile.id}`;
+  const root=await newSession(memberOwner);
+  const session=await authenticateSession(root.token);
+  if (!session?.sessionId) throw new Error('Missing household session');
+  const context={sessionId:session.sessionId,ownerId:memberOwner.id,profileId:null,choosing:false,ownerVerified:true};
+  await expect(chooseHomeProfile(context,root.token,profile.id,null)).rejects.toMatchObject({status:404});
+  expect((await getFeatureConfig(member.member_id)).features.playback).toBe(false);
+  await saveHomeProfile(owner,{id:profile.id,name:'Quiet hours',access:{...initialManagedAccess(),suspended:true}},memberOwner.id);
+  await saveHomeProfile(memberOwner,{id:profile.id,name:'Quiet hours',access:initialManagedAccess()});
+  const [suspended]=await getSql()`SELECT disabled FROM users WHERE id=${member.member_id}`;
+  expect(suspended.disabled).toBe(true);
+  await saveHomeProfile(owner,{id:profile.id,name:'Quiet hours',access:initialManagedAccess()},memberOwner.id);
+  expect((await getFeatureConfig(member.member_id)).features.playback).toBe(true);
+});
+
+test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seerr and playback limits', async () => {
+  const db = getSql();
+  const folder = 'a'.repeat(32), scanId = crypto.randomUUID(), ownerExternalId='b'.repeat(32),childExternalId='d'.repeat(32);
+  let childName='',childPolicy:Record<string,unknown>={},childConfiguration:Record<string,unknown>={};
+  const seerrCalls:{path:string; actor:string|null; data:Record<string,unknown>}[]=[];
+  let seerrChildExists=false,memberPermissions=SeerrPermission.REQUEST | SeerrPermission.REQUEST_4K,
+    childMovieLimit=8,childMovieDays=7,ownerMovieRemaining=2,ownerSeerrPermissions:number=SeerrPermission.REQUEST_MOVIE;
+  const key=await encryptCredential(JSON.stringify({apiKey:'home-fixture-key'}));
+  const credentials=await encryptCredential(JSON.stringify({accessToken:'home-owner-token'}));
+  const recorded: {path:string;auth:string;data?:Record<string,unknown>}[] = [];
+  const mock = spyOn(provider,'instanceTransport').mockImplementation(() => async (path,init) => {
+    recorded.push({path,auth:new Headers(init?.headers).get('authorization') ?? '',
+      data:typeof init?.body==='string' ? JSON.parse(init.body) : undefined});
+    if (path==='/System/Info/Public') return {Id:'fixture-server',ServerName:'Fixture',Version:'10.11.0',ProductName:'Jellyfin Server'};
+    const data=typeof init?.body==='string' ? JSON.parse(init.body) : {};
+    if (path.startsWith('/api/v1/')) {
+      const actor=new Headers(init?.headers).get('x-api-user');
+      seerrCalls.push({path,actor,data});
+      const parentAccount={id:21,permissions:ownerSeerrPermissions,username:'owner'};
+      const memberAccount={id:22,permissions:memberPermissions,username:'managed'};
+      if (path==='/api/v1/user/jellyfin/'+ownerExternalId) return parentAccount;
+      if (path==='/api/v1/user/jellyfin/'+childExternalId) {
+        if (!seerrChildExists) throw new transport.ProviderHttpError(404);
+        return memberAccount;
+      }
+      if (path==='/api/v1/settings/main') return {defaultPermissions:memberPermissions};
+      if (path==='/api/v1/user/import-from-jellyfin') {
+        expect(data).toEqual({jellyfinUserIds:[childExternalId]});
+        seerrChildExists=true;
+        return [memberAccount];
+      }
+      if (path==='/api/v1/user/22/settings/permissions') { memberPermissions=Number(data.permissions); return {permissions:memberPermissions}; }
+      if (path==='/api/v1/user/22/settings/main') {
+        if (init?.method==='POST') {
+          childMovieLimit=Number(data.movieQuotaLimit);childMovieDays=Number(data.movieQuotaDays);
+          expect(data.username).toBe('managed');
+        }
+        return {username:'managed'};
+      }
+      if (path==='/api/v1/user/21/quota') return {movie:{days:30,limit:2,remaining:ownerMovieRemaining,restricted:ownerMovieRemaining===0},
+        tv:{limit:0,restricted:false}};
+      if (path==='/api/v1/user/22/quota') return {movie:{days:childMovieDays,limit:childMovieLimit,remaining:childMovieLimit,restricted:false},
+        tv:{limit:0,restricted:false}};
+      if (path==='/api/v1/auth/me') return actor==='21' ? parentAccount : memberAccount;
+      if (path==='/api/v1/service/radarr') return [{id:0,name:'Main',isDefault:true},{id:1,name:'4K',is4k:true}];
+      if (path==='/api/v1/movie/510000') return {id:510000};
+      if (path==='/api/v1/request' && init?.method==='POST') return {id:435,status:1,serverId:0,requestedBy:{id:22},
+        media:{id:12,tmdbId:510000,mediaType:'movie',status:2}};
+      throw new Error('Unexpected Seerr fixture call: '+path);
+    }
+    if (path==='/Users/Me') return {Id:ownerExternalId,ServerId:'fixture-server',Policy:{EnableMediaPlayback:true,EnableContentDownloading:true,EnableLiveTvAccess:false,EnableAllDevices:false,
+      EnabledDevices:['approved-device'],IsDisabled:false}};
+    if (path==='/Library/VirtualFolders') return [{ItemId:folder,Name:'Movies'}];
+    if (path==='/Users/New') { childName=data.Name; return {Id:childExternalId}; }
+    if (path==='/Users/'+childExternalId) return {Id:childExternalId,Name:childName,Policy:childPolicy,Configuration:childConfiguration};
+    if (path==='/Users/'+childExternalId+'/Configuration') { childConfiguration=data; return {}; }
+    if (path==='/Users/'+childExternalId+'/Policy') { childPolicy=data; return {}; }
+    if (path==='/Users/AuthenticateByName') return {AccessToken:'fixture-child-playback-token',ServerId:'fixture-server',
+      User:{Id:childExternalId,Name:childName}};
+    if (path.startsWith('/UserViews/GroupingOptions?')) return [{Id:folder,Name:'Movies'}];
+    if (path.startsWith('/Users/') && path.includes('/Items/')) return {Id:'0'.repeat(32),Name:'In library',Type:'Movie'};
+    if (path.endsWith('/PlaybackInfo')) return {PlaySessionId:crypto.randomUUID(),MediaSources:[{
+      Id:'fixture-source',Container:'mp4',SupportsDirectPlay:true,SupportsDirectStream:true,SupportsTranscoding:true,
+      TranscodingUrl:'/Videos/'+('0'.repeat(32))+'/master.m3u8?UserId='+childExternalId,RunTimeTicks:9_000_000_000,
+      MediaStreams:[{Index:0,Type:'Video',Codec:'h264',Width:1280,Height:720},{Index:1,Type:'Audio',Codec:'aac'}],
+    }]};
+    if (path==='/Coast/TrailerCrop') return {Crop:null};
+    return {};
+  });
+  const relay = spyOn(transport,'secureProviderFetch').mockImplementation(async (_config,path,init) => {
+    recorded.push({path,auth:new Headers(init?.headers).get('authorization') ?? ''});
+    return new Response(path.includes('master.m3u8') ? '#EXTM3U\n' : 'fixture video');
+  });
+  try {
+  const [instance] = await db`INSERT INTO provider_instances (provider,name,base_url,server_identity,credentials,settings)
+    VALUES ('jellyfin','Fixture','https://provider-fixture.invalid','fixture-server',${key},
+      ${{managementKeyGeneration:crypto.randomUUID(),screenLibraryCensus:{[folder]:{serverIdentity:'fixture-server',
+        scanId,total:1,expiresAt:new Date(Date.now()+600_000).toISOString()}}}}::jsonb) RETURNING id`;
+  const [connection] = await db`INSERT INTO provider_connections (user_id,instance_id,external_user_id,credentials,status)
+    VALUES (${owner.id},${instance.id},${ownerExternalId},${credentials},'connected') RETURNING id`;
+  const draft=initialManagedAccess();
+  draft.defaults.theme='dark';
+  draft.jellyfin.BlockedTags=['Violence'];
+  draft.jellyfin.RemoteClientBitrateLimit=7_000_000;
+  draft.jellyfin.EnableContentDownloading=true;
+  draft.jellyfin.EnableLiveTvAccess=true;
+  draft.jellyfin.EnableAllDevices=false;
+  draft.jellyfin.EnabledDevices=['approved-device','out-of-scope-device'];
+  draft.jellyfinConfiguration={AudioLanguagePreference:'eng',RememberAudioSelections:true};
+  const profile = await saveHomeProfile(owner,{name:'Restricted library',maximumRating:'7',hideUnrated:true,
+    libraries:[connection.id+':'+folder],access:draft});
+  await syncManagedHomeProfile(owner,profile.id);
+  expect(childPolicy).toMatchObject({IsAdministrator:false,EnableAllFolders:false,EnabledFolders:[folder],
+    RemoteClientBitrateLimit:7_000_000,BlockedTags:['Violence'],EnableContentDownloading:true,EnableLiveTvAccess:false});
+  expect(childConfiguration).toMatchObject({AudioLanguagePreference:'eng',RememberAudioSelections:true});
+  const [subject] = await db`SELECT member_id FROM home_profiles WHERE id=${profile.id}`;
+  const [child]=await db`SELECT id,account_generation FROM provider_connections WHERE user_id=${subject.member_id} AND instance_id=${instance.id}`;
+  expect(child.id).not.toBe(connection.id);
+  expect(childPolicy.EnabledDevices).toEqual(['approved-device',subject.member_id]);
+  await db`UPDATE users SET settings=settings || '{"sharedBitrateMbps":6}'::jsonb WHERE id=${owner.id}`;
+  expect(await homePlaybackBudget(owner.id,100)).toEqual({profile:5_100_000,links:0});
+  await db`INSERT INTO sync_checkpoints (connection_id,kind,cursor,completed_at)
+    VALUES (${child.id},'jellyfin-seed',${child.account_generation},now())`;
+  expect((await getFeatureConfig(subject.member_id)).managedBitrate).toBe(7_000_000);
+  const [prefs]=await db`SELECT settings FROM users WHERE id=${subject.member_id}`;
+  expect(prefs.settings.theme).toBe('dark');
+  const titles = [
+    {name:'In library', rating:'PG', folder, available:true},
+    {name:'Mature', rating:'TV-MA', folder, available:true},
+    {name:'Unknown rating', rating:null, folder, available:true},
+    {name:'Blocked tag', rating:'PG', folder, available:true,tags:['violence']},
+    {name:'Outside folder', rating:'U', folder:'c'.repeat(32), available:true},
+    {name:'Owner has no access', rating:'U', folder, available:false},
+  ];
+  for (const [index,title] of titles.entries()) {
+    const work = await ingestMetadata({kind:'movie',title:title.name,provider:'tmdb',externalId:String(510000+index)});
+    const [item] = await db`INSERT INTO provider_items (instance_id,external_id,kind,media_id,snapshot)
+      VALUES (${instance.id},${String(index).repeat(32)},'movie',${work.id},
+        ${{screenAccess:{libraries:{[title.folder]:{scanId,sourceType:'Library',officialRating:title.rating,tags:title.tags ?? []}}}}}::jsonb) RETURNING id`;
+    if (title.available) await db`INSERT INTO availability (user_id,connection_id,provider_item_id,media_id,source_id,state,verified_at)
+      VALUES (${owner.id},${connection.id},${item.id},${work.id},'default','available',now())`;
+    await db`INSERT INTO availability (user_id,connection_id,provider_item_id,media_id,source_id,state,verified_at)
+      VALUES (${subject.member_id},${child.id},${item.id},${work.id},'default','available',now())`;
+    if (index>0) await expect(managedDetails(subject.member_id,work.id,null)).rejects.toMatchObject({status:404});
+  }
+  const library = await managedLibrary(subject.member_id,new URLSearchParams());
+  expect(library.items.map(item => item.title)).toEqual(['In library']);
+  const mediaId = library.items[0].id;
+  const browser = {containers:['mp4'],videoCodecs:['h264'],audioCodecs:['aac'],nativeHls:false,hlsJs:true};
+  const playback = await startPlayback(subject.member_id,{mediaId,browser});
+  expect(playback.kind).toBe('direct');
+  expect(await (await streamPlayback(subject.member_id,playback.id,new Request('http://coast.local/stream'))).text()).toBe('fixture video');
+  await progressPlayback(subject.member_id,playback.id,{event:'start',positionSeconds:0});
+  await executeJellyfinScrobble(subject.member_id,child.id,{sessionId:playback.id,event:'start',positionSeconds:0});
+  const transcode = await startPlayback(subject.member_id,{mediaId,browser:{...browser,containers:[]}});
+  expect(transcode.kind).toBe('hls');
+  await streamPlayback(subject.member_id,transcode.id,new Request('http://coast.local/stream'));
+  const playbackCalls = recorded.filter(call => call.path.endsWith('/PlaybackInfo'));
+  expect(playbackCalls).toHaveLength(2);
+  expect(playbackCalls.every(call=>call.data?.MaxStreamingBitrate===5_100_000)).toBe(true);
+  expect(playbackCalls.every(call => call.auth.includes('fixture-child-playback-token') && call.data?.UserId===childExternalId)).toBe(true);
+  expect(recorded.filter(call => call.path.startsWith('/Videos/')).every(call =>
+    call.auth.includes('fixture-child-playback-token') && !call.path.includes(ownerExternalId))).toBe(true);
+  expect(recorded.find(call => call.path==='/Sessions/Playing')).toMatchObject({
+    auth:expect.stringContaining('fixture-child-playback-token'),data:{PositionTicks:0},
+  });
+  expect(recorded.find(call => call.path==='/Sessions/Playing')?.data).not.toHaveProperty('UserId');
+  await updateMemberFeatures(owner,owner.id,{preferences:{playback:false}});
+  expect((await getFeatureConfig(subject.member_id)).features.playback).toBe(false);
+  await expect(startPlayback(subject.member_id,{mediaId,browser})).rejects.toMatchObject({status:403});
+  await updateMemberFeatures(owner,owner.id,{preferences:{playback:true}});
+  await updateMemberFeatures(owner,owner.id,{preferences:{requests:false}});
+  await expect(saveHomeProfile(owner,{id:profile.id,name:'Restricted library',
+    access:{...draft,permissions:{requests:true}}})).rejects.toMatchObject({status:403});
+  await updateMemberFeatures(owner,owner.id,{preferences:{requests:true}});
+  const [seerr]=await db`INSERT INTO provider_instances (provider,name,base_url,credentials,linked_media_instance_id)
+    VALUES ('seerr','Fixture requests','https://requests-fixture.invalid',${key},${instance.id}) RETURNING id`;
+  expect(await requestOptions(subject.member_id,mediaId)).toEqual([]);
+  await saveHomeProfile(owner,{id:profile.id,name:'Restricted library',access:{...draft,permissions:{requests:true}}});
+  expect((await getFeatureConfig(subject.member_id)).features.requests).toBe(true);
+  const [hidden]=await db`SELECT id FROM media WHERE title='Mature'`;
+  expect(await requestOptions(subject.member_id,hidden.id)).toEqual([]);
+  expect(seerrCalls).toHaveLength(0);
+  const [options]=await requestOptions(subject.member_id,mediaId);
+  expect(options.variants.standard).toMatchObject({requestable:true,quotaRemaining:2});
+  expect(options.variants.fourK).toBeNull();
+  expect(childMovieLimit).toBe(2);
+  expect(childMovieDays).toBe(30);
+  const importIndex=seerrCalls.findIndex(call=>call.path.endsWith('/import-from-jellyfin'));
+  const authIndex=seerrCalls.findIndex(call=>call.path.endsWith('/auth/me') && call.actor==='22');
+  expect(importIndex).toBeGreaterThanOrEqual(0);
+  expect(authIndex).toBeGreaterThan(importIndex);
+  const requested=await requestMedia(subject.member_id,{mediaId,instanceId:seerr.id});
+  const [action]=await getDb().select().from(outboxActions).where(and(
+    eq(outboxActions.userId,subject.member_id),eq(outboxActions.kind,'seerr.request')));
+  ownerMovieRemaining=0;
+  await expect(executeSeerrRequest(action)).rejects.toThrow('quota');
+  expect(seerrCalls.find(call=>call.path==='/api/v1/request')).toBeUndefined();
+  ownerMovieRemaining=2;
+  await executeSeerrRequest(action);
+  expect(seerrCalls.find(call=>call.path==='/api/v1/request')).toMatchObject({
+    actor:'22',data:{mediaType:'movie',mediaId:510000,serverId:0},
+  });
+  ownerSeerrPermissions=0;
+  expect(await requestOptions(subject.member_id,mediaId)).toEqual([]);
+  expect(seerrCalls.filter(call=>call.path==='/api/v1/request')).toHaveLength(1);
+  const [createdRequest]=await db`SELECT external_id,state FROM media_requests WHERE id=${requested.id}`;
+  expect(createdRequest).toEqual({external_id:'435',state:'pending'});
+  const switcher=await ownerSession();
+  const selected=await chooseHomeProfile(switcher.home,switcher.token,profile.id,null);
+  await updateMemberFeatures(owner,owner.id,{permissions:{homeProfiles:false}});
+  expect((await managedLibrary(subject.member_id,new URLSearchParams())).items).toEqual([]);
+  expect(await authenticateSession(selected.token)).toBeNull();
+  expect((await streamPlayback(subject.member_id,transcode.id,new Request('http://coast.local/stream'))).status).toBe(410);
+  await updateMemberFeatures(owner,owner.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  expect(await authenticateSession(selected.token)).toBeNull();
+  } finally {
+    mock.mockRestore();
+    relay.mockRestore();
+  }
+});
+
+test('the shared bitrate divides even slots and reserves only one slot for link viewers', () => {
+  expect(homeBandwidth(24_000_000,2,true)).toEqual({profile:6_800_000,links:8_000_000});
+  expect(homeBandwidth(24_000_000,2,false)).toEqual({profile:10_200_000,links:0});
+  expect(homeBandwidth(24_000_000,0,true)).toEqual({profile:0,links:24_000_000});
+});

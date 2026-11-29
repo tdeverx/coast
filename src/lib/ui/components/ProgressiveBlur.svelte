@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { progressiveBlurBands, progressiveBlurSteps, progressiveTintBands, progressiveTintSteps, progressiveTintStops } from '../materials/progressive-blur.js';
+  import { progressiveBlurBands, progressiveBlurSteps, progressiveTintSteps, progressiveTintStops } from '../materials/progressive-blur.js';
 
   /**
    * Decorative overlay for a positioned parent. Render after the backdrop and
@@ -7,7 +7,7 @@
    */
   let {
     edge = 'bottom', size = '45%', radius = 28, steps = progressiveBlurSteps.default,
-    tint, tintOpacity = 0.75, tintSteps = progressiveTintSteps.default, layeredTint = false, trimBands = false,
+    tint, tintOpacity = 0.75, tintSteps = progressiveTintSteps.default, trimBands = false,
   }: {
     /** Edge at which the blur and tint are strongest. */
     edge?: 'top' | 'right' | 'bottom' | 'left';
@@ -19,19 +19,16 @@
     steps?: number;
     /** CSS colour or gradient. */
     tint?: string;
-    /** Opacity of the strongest tint layer, from 0 to 1. */
+    /** Opacity at the strongest end of the tint, from 0 to 1. */
     tintOpacity?: number;
-    /** Number of tint stops or overlapping layers, from 2 to 24. */
+    /** Number of tint stops, from 2 to 24. */
     tintSteps?: number;
-    /** Give each tint layer its own fade range, matching the blur bands. */
-    layeredTint?: boolean;
     /** Limit filtered surfaces to the visible part of each band. */
     trimBands?: boolean;
   } = $props();
 
   const bands = $derived(progressiveBlurBands(steps));
   const tintStops = $derived(progressiveTintStops(tintSteps));
-  const tintBands = $derived(layeredTint ? progressiveTintBands(tintSteps, tintOpacity) : []);
 </script>
 
 <div class="progressive-blur" data-edge={edge} style:--size={size} aria-hidden="true">
@@ -49,13 +46,7 @@
     {/each}
   {/if}
   {#if tint && tintOpacity > 0}
-    {#if layeredTint}
-      {#each tintBands as { start, end, opacity }}
-        <div class="tint tint-band" style:--tint={tint} style:--start={`${start}%`} style:--end={`${end}%`} style:opacity={opacity}></div>
-      {/each}
-    {:else}
-      <div class="tint" style:--tint={tint} style:--tint-stops={tintStops} style:opacity={tintOpacity}></div>
-    {/if}
+    <div class="tint" style:--tint={tint} style:--tint-stops={tintStops} style:opacity={tintOpacity}></div>
   {/if}
 </div>
 
@@ -92,8 +83,11 @@
     mask-image: linear-gradient(
       var(--direction),
       transparent var(--start),
-      rgb(0 0 0 / 0.16) calc(var(--start) + var(--ramp) * 0.25),
-      rgb(0 0 0 / 0.84) calc(var(--start) + var(--ramp) * 0.75),
+      rgb(0 0 0 / 0.043) calc(var(--start) + var(--ramp) * 0.125),
+      rgb(0 0 0 / 0.156) calc(var(--start) + var(--ramp) * 0.25),
+      rgb(0 0 0 / 0.5) calc(var(--start) + var(--ramp) * 0.5),
+      rgb(0 0 0 / 0.844) calc(var(--start) + var(--ramp) * 0.75),
+      rgb(0 0 0 / 0.957) calc(var(--start) + var(--ramp) * 0.875),
       black var(--end)
     );
   }
@@ -105,7 +99,6 @@
     background: var(--tint);
     mask-image: linear-gradient(var(--direction), var(--tint-stops));
   }
-  .tint-band { mask-image: linear-gradient(var(--direction), transparent var(--start), black var(--end)); }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .blur-band { display: none; }
   }

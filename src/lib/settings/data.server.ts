@@ -40,7 +40,7 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
   }
   const showDemand = section === 'admin' && ['demand', 'page', 'userId', 'itemsPage'].some(key => parameters.has(key));
   const config = await getConfig();
-  const requestAccess=section==='admin'?await getFeatureConfig(user.id):null;
+  const homeRequests=section==='features' && user.access?.libraryOnly ? (await getFeatureConfig(user.id)).homeRequestsGranted : false;
   const integrationAccess = section === 'integrations' ? await sharedProviderFeatures(config) : undefined;
   const providerView = parameters.get('view');
   const reviewProvider = section !== 'integrations' ? null : providerView === 'unmatched-trakt' ? 'trakt' :
@@ -66,11 +66,49 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
       exists(select 1 from user_onboarding where user_id=users.id and completed_at is not null
         and (connection_id is not null or trakt_connection_id is not null)) as "initialImports"
       from users where id=${user.id}`)[0] : null;
+  const adminRequests = section === 'admin' ? Promise.all([
+    getFeatureConfig(user.id),
+    getDb()
+      .select({
+        request: mediaRequests,
+        title: media.title,
+        destination: providerInstances.name,
+        username: users.username,
+        connection: providerConnections.id,
+        permissions: providerConnections.settings,
+      })
+      .from(mediaRequests)
+      .innerJoin(media, eq(media.id, mediaRequests.mediaId))
+      .innerJoin(providerInstances, eq(providerInstances.id, mediaRequests.instanceId))
+      .innerJoin(users, eq(users.id, mediaRequests.userId))
+      .leftJoin(providerConnections,and(eq(providerConnections.userId,user.id),eq(providerConnections.instanceId,mediaRequests.instanceId),eq(providerConnections.status,'connected')))
+      .orderBy(desc(mediaRequests.createdAt))
+      .limit(30),
+  ]).then(([access, rows]) => rows.map(({connection, permissions, ...row}) => ({...row, blocked:
+    !access.features.requests || !access.features.screen ? 'Media requests are unavailable for this Coast account.' :
+    !connection ? 'Connect your Seerr account to manage requests.' :
+    !seerrAllows(Number(permissions?.seerrPermissions) || 0, SeerrPermission.MANAGE_REQUESTS) ? 'Requires Seerr Manage Requests permission.' :
+    !row.request.externalId ? 'Waiting for Seerr to receive this request.' :
+    row.request.state !== 'pending' ? 'This request has already been decided.' : null,
+  }))) : [];
+  // Only start the bounded reads for this section. Their results are independent.
+  const [providers, health, tasteJob, jobTiming, taskCommands, actions, loggingAudit, metadataAudit, diagnostics, requests] = await Promise.all([
+    ['connections', 'jobs', 'admin', 'integrations'].includes(section) ? listProviders(user.id, admin) : [],
+    section === 'admin' ? systemHealth(user) : null,
+    section === 'jobs' ? import('#lib/social/taste-cache.server.js').then(module => module.tasteJob()) : null,
+    section === 'jobs' ? jobTimings() : [],
+    section === 'jobs' ? listTaskCommands(user) : {items:[], more:false},
+    section === 'jobs' ? listTaskActions(user) : section === 'admin' ? listActions(user) : [],
+    section === 'activity' ? getSql()`SELECT previous_level AS previous, next_level AS next, created_at AS "createdAt" FROM diagnostic_setting_audit ORDER BY created_at DESC LIMIT 30` : [],
+    section === 'activity' ? getSql()`SELECT id, message, created_at AS "createdAt" FROM diagnostics WHERE kind = 'metadata_override' ORDER BY created_at DESC LIMIT 30` : [],
+    ['activity', 'admin'].includes(section) ? listDiagnostics(user, 30) : [],
+    adminRequests,
+  ]);
   return {
     section,usersTab,accounts,inviteAuthorities,
     unmatchedCatalogue: reviewProvider ? { provider: reviewProvider, items: unmatchedRows.slice(0, 50), page: unmatchedPage, more: unmatchedRows.length > 50 } : null,
     featurePermissions: section === 'features'
-      ? Object.fromEntries(featureDefinitions.map(([key]) => [key, userFeatureGrant(config, user, key)])) : {},
+      ? Object.fromEntries(featureDefinitions.map(([key]) => [key, key==='requests' && !!homeRequests || userFeatureGrant(config, user, key)])) : {},
     installationFeatureDefaults: section === 'users' || section === 'features-policy' ? config : null,
     benchmarks:section==='benchmarks'?await listBenchmarks(user,Number(parameters.get('page'))||1):null,
     backups: section === 'backups' ? await (await import('#lib/backups/service.server.js')).backupStatus(user) : null,
@@ -87,10 +125,9 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
     hasLocalPassword:accountState?.hasLocalPassword??false,
     initialImports:accountState?.initialImports??false,
     conflicts: section === 'pending' ? await getPendingConflicts(user.id) : [],
-    providers: ['connections', 'jobs', 'admin', 'integrations'].some(id => id === section)
-      ? await listProviders(user.id, admin) : [],
+    providers,
     config: admin ? config : null,
-    classicIntegrationMedia: {
+    integrationMedia: {
       gaming: integrationAccess?.experimentalGaming ?? false,
       comics: integrationAccess?.experimentalComics ?? false,
     },
@@ -115,48 +152,8 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
       preferOriginalAudio: true,
       notificationLevel: null,
     },
-    health: section === 'admin' ? await systemHealth(user) : null,
+    health,
     demandQuery: showDemand ? url.search : null,
-    tasteJob:section==='jobs'?await (await import('#lib/social/taste-cache.server.js')).tasteJob():null,
-    jobTiming: section === 'jobs' ? await jobTimings() : [],
-    taskCommands:section==='jobs'?await listTaskCommands(user):{items:[],more:false},
-    actions: section === 'jobs' ? await listTaskActions(user) : section === 'admin' ? await listActions(user) : [],
-    loggingAudit:
-      section === 'activity'
-        ? await getSql()`SELECT previous_level AS previous, next_level AS next, created_at AS "createdAt" FROM diagnostic_setting_audit ORDER BY created_at DESC LIMIT 30`
-        : [],
-    metadataAudit:
-      section === 'activity'
-        ? await getSql()`SELECT id, message, created_at AS "createdAt" FROM diagnostics WHERE kind = 'metadata_override' ORDER BY created_at DESC LIMIT 30`
-        : [],
-    diagnostics: ['activity', 'admin'].includes(section)
-      ? await listDiagnostics(user, 30)
-      : [],
-    requests:
-      section === 'admin'
-        ? await getDb()
-            .select({
-              request: mediaRequests,
-              title: media.title,
-              destination: providerInstances.name,
-              username: users.username,
-              connection: providerConnections.id,
-              permissions: providerConnections.settings,
-            })
-            .from(mediaRequests)
-            .innerJoin(media, eq(media.id, mediaRequests.mediaId))
-            .innerJoin(providerInstances, eq(providerInstances.id, mediaRequests.instanceId))
-            .innerJoin(users, eq(users.id, mediaRequests.userId))
-            .leftJoin(providerConnections,and(eq(providerConnections.userId,user.id),eq(providerConnections.instanceId,mediaRequests.instanceId),eq(providerConnections.status,'connected')))
-            .orderBy(desc(mediaRequests.createdAt))
-            .limit(30)
-            .then(rows=>rows.map(({connection,permissions,...row})=>({...row,blocked:
-              !requestAccess?.features.requests||!requestAccess.features.screen?'Media requests are unavailable for this Coast account.':
-              !connection?'Connect your Seerr account to manage requests.':
-              !seerrAllows(Number(permissions?.seerrPermissions)||0,SeerrPermission.MANAGE_REQUESTS)?'Requires Seerr Manage Requests permission.':
-              !row.request.externalId?'Waiting for Seerr to receive this request.':
-              row.request.state!=='pending'?'This request has already been decided.':null
-            })))
-        : [],
+    tasteJob, jobTiming, taskCommands, actions, loggingAudit, metadataAudit, diagnostics, requests,
   };
 }

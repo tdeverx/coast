@@ -110,11 +110,11 @@ run('direct statistics, insights and credits endpoints return feature refusal ra
  const {GET:statistics}=await import('../src/routes/api/v1/media/[id]/statistics/+server');
  const {GET:insights}=await import('../src/routes/api/v1/media/[id]/insights/+server');
  const {GET:credits}=await import('../src/routes/api/v1/people/[id]/credits/+server');
- const {load:person}=await import('../src/routes/people/[id]/+page.server');
+ const {mediaDetailData}=await import('../src/lib/application/work-details.server');
  const event={locals:{user:{id:a}},params:{id:movie},url:new URL('https://coast.test/fixture')};
  for(const response of await Promise.all([statistics(event as Parameters<typeof statistics>[0]),insights(event as Parameters<typeof insights>[0])])){expect(response.status).toBe(403);expect((await response.json()).code).toBe('feature_disabled');}
  const response=await credits({...event,params:{id:'1'}} as Parameters<typeof credits>[0]);expect(response.status).toBe(403);expect((await response.json()).code).toBe('feature_disabled');
- await expect(person({...event,params:{id:'1'}} as Parameters<typeof person>[0])).rejects.toMatchObject({status:403});
+ await expect(mediaDetailData(a,'/people/1')).rejects.toMatchObject({status:403,code:'feature_disabled'});
 });
 run('watchlist availability notices remain independent of the Media requests opt-out',async()=>{
  await choices(a,{requests:false});const {notify,inbox}=await import('../src/lib/server/notifications');

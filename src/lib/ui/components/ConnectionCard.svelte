@@ -1,5 +1,10 @@
 <script lang="ts">
-  import OperationProgress from './OperationProgress.svelte';
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import JellyfinFields from '#lib/auth/ui/JellyfinFields.svelte';
+  import ServiceDisclosure from '#lib/auth/ui/ServiceDisclosure.svelte';
+  import ServiceHeader from '#lib/auth/ui/ServiceHeader.svelte';
+  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import OperationProgress from '#lib/ui/components/OperationProgress.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import CollectionProjectionSettings from './CollectionProjectionSettings.svelte';
   import AccessFields from '#lib/providers/trakt/AccessFields.svelte';
@@ -11,9 +16,9 @@
   import { createResource } from '#lib/ui/resource.svelte.js';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
-  import Button from './Button.svelte';
-  import Icon from './Icon.svelte';
-  import Dialog from './Dialog.svelte';
+  import Button from '#lib/ui/components/Button.svelte';
+  import Icon from '#lib/ui/components/Icon.svelte';
+  import Dialog from '#lib/ui/components/Dialog.svelte';
 
   const { api, change, preview, feedback } = useClient();
   const notifyAction=feedback.notify;
@@ -39,6 +44,19 @@
       } | null;
     };
   } = $props();
+  const serviceId = $props.id();
+  let expanded = $state(false);
+  let visited = $state(false);
+  const service = $derived(provider.provider === 'jellyfin' || provider.provider === 'trakt' ||
+    provider.provider === 'seerr' || provider.provider === 'steam' ? provider.provider : undefined);
+  const serviceIcon = $derived(provider.provider === 'comic-vine' ? 'library' : 'link');
+  const connectionNote = $derived(provider.connection?.status === 'connected' ? 'Connected' : 'Not connected');
+
+  function toggleService() {
+    expanded = !expanded;
+    if (expanded) visited = true;
+  }
+
   let error = $state(''),
     busy = $state(false),
     username = $state(''),
@@ -72,10 +90,15 @@
   );
 
   $effect(() => {
-    const connectionId = sourceId;
+    sourceId;
     sourceGeneration;
     untrack(() => scanStatus.replace(null));
-    if (!connectionId) return;
+  });
+
+  $effect(() => {
+    const connectionId = sourceId;
+    sourceGeneration;
+    if (!connectionId || !expanded) return;
 
     let lastRefresh = -Infinity;
     async function poll() {
@@ -182,45 +205,14 @@
   reportFailure(()=>scanStatus.error ? `Could not refresh scan progress: ${scanStatus.error}` : scan?.state === 'failed' ? scan.error : '');
 </script>
 
-<section class="panel stack">
-  <div class="spread">
-    <div class="row">
-      <span class="provider-icon"
-        ><Icon
-          name={provider.provider === 'jellyfin'
-            ? 'play'
-            : provider.provider === 'trakt'
-              ? 'check'
-              : 'request'}
-        /></span
-      >
-      <div class="row-text-stack">
-        <h3>{provider.name}</h3>
-        <p class="small">
-          {provider.provider === 'jellyfin'
-            ? 'Your media server'
-            : provider.provider === 'trakt'
-              ? 'Optional tracking sync'
-              : provider.provider === 'steam' ? 'Owned games, playtime and achievements' : 'Media requests'}
-        </p>
-      </div>
-    </div>
-    <span class="badge" class:available={provider.connection?.status === 'connected'}
-      >{provider.connection?.status === 'connected' ? 'Connected' : 'Not connected'}</span
-    >
-  </div>
+{#snippet settingsGroup(rows: import('svelte').Snippet)}<AuthSurface>{@render rows()}</AuthSurface>{/snippet}
+{#snippet controls()}
   {#if provider.connection?.status === 'connected'}<p class="small">
       Connected as {provider.connection.username}
     </p>
     {#if provider.provider === 'jellyfin'}<div class="stack">
-        <label class="check"
-          ><input type="checkbox" bind:checked={importPlayback} disabled={busy} />Import watched
-          status, resume progress and favourites from Jellyfin</label
-        >
-        <p class="small">
-          Enabled by default. User activity syncs import playback state from this Jellyfin account when
-          enabled. Turning it off keeps previously imported activity.
-        </p>
+        <SettingsSwitch descriptionBelow label="Import playback activity" bind:checked={importPlayback} disabled={busy}
+          description="Import watched status, resume progress and favourites from Jellyfin. Turning this off keeps previously imported activity." />
         <div>
           <Button
 
@@ -239,24 +231,27 @@
           Your administrator’s next scheduled user sync will import existing playback state. Conflicts
           follow your conflict resolution preference; unresolved changes appear in Sync conflicts.
         </p>
-        <label class="check"><input type="checkbox" bind:checked={reconcileTracking} disabled={busy} />Apply Coast tracking when items become available</label>
-        <p class="small">Fill empty supported fields. Divergent server state follows your conflict preference. This setting is independent of imports.</p>
+        <SettingsSwitch descriptionBelow label="Apply Coast tracking" bind:checked={reconcileTracking} disabled={busy}
+          description="Fill empty tracking fields when items become available. Differences follow your conflict preference. This setting works independently of imports." />
         <div><Button  disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/reconciliation`,{enabled:reconcileTracking},'Reconciliation preference saved.')}>Save reconciliation preference</Button></div>
-        <label class="check"><input type="checkbox" bind:checked={syncWatchRemovals} disabled={busy} />Sync confirmed watch removals to Jellyfin</label>
+        <SettingsSwitch descriptionBelow label="Sync confirmed watch removals to Jellyfin" bind:checked={syncWatchRemovals} disabled={busy} />
         <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/watch-removals`,
           {enabled:syncWatchRemovals,accountGeneration:provider.connection!.accountGeneration},
           'Watch removal preference saved.')}>Save watch removal preference</Button></div>
       </div>{/if}
-    {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><label class="check"><input type="checkbox" bind:checked={liveRead} disabled={busy} />Read live activity</label><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
+    {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><SettingsSwitch descriptionBelow label="Read live activity" bind:checked={liveRead} disabled={busy} /><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
     {#if provider.provider === 'steam'}<div class="stack">
-      <label class="check"><input type="checkbox" bind:checked={steamImports.importOwned} disabled={busy} />Add newly imported owned games to Collection</label>
-      <label class="check"><input type="checkbox" bind:checked={steamImports.importPlaytime} disabled={busy} />Import Steam playtime totals</label>
-      <label class="check"><input type="checkbox" bind:checked={steamImports.importAchievements} disabled={busy} />Import achievement progress</label>
-      <p class="small">Ownership availability is read from Steam. It does not establish installation. Turning imports off retains previous data; Coast never writes achievements or creates sessions from playtime totals.</p>
+      <SettingsSwitch descriptionBelow label="Add owned games to Collection" bind:checked={steamImports.importOwned}
+        description="Add newly imported games you own on Steam. Coast reads ownership independently of installation." disabled={busy} />
+      <SettingsSwitch descriptionBelow label="Import Steam playtime totals" bind:checked={steamImports.importPlaytime}
+        description="Import totals without creating play sessions. Turning this off keeps previously imported totals." disabled={busy} />
+      <SettingsSwitch descriptionBelow label="Import achievement progress" bind:checked={steamImports.importAchievements}
+        description="Read Steam achievements. Turning this off keeps previously imported progress." disabled={busy} />
+
       <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/steam-imports`,steamImports,'Steam import preferences saved.')}>Save import preferences</Button></div>
     </div>{/if}
     {#if provider.provider === 'trakt'}
-      <AccessFields bind:sync={traktSync} disabled={busy} />
+      <AccessFields bind:sync={traktSync} disabled={busy} group={settingsGroup} standalone />
       <div class="row">
         <Button disabled={busy} onclick={saveTraktSync}>Save sync preferences</Button>
       </div>
@@ -312,16 +307,8 @@
       }}
     >
       {#if dynamicCollectionExports.length}<p class="small">Collection export impact: {dynamicCollectionExports.join(', ')} will include this linked source after your access is assessed. Additions and unavailable identities are unresolved until user sync completes. Existing Trakt entries stay until cleanup is reviewed.</p>{/if}
-      <label class="field"
-        >Jellyfin username<input bind:value={username} autocomplete="username" required /></label
-      ><label class="field"
-        >Jellyfin password<input
-          type="password"
-          bind:value={password}
-          autocomplete="current-password"
-          maxlength="4096"
-        /></label
-      ><Button  type="submit" disabled={busy}
+      <AuthSurface><JellyfinFields mode="credentials" bind:jellyfinName={username} bind:jellyfinPassword={password} /></AuthSurface>
+      <Button type="submit" size="segment" disabled={busy}
         >{busy ? 'Connecting…' : 'Connect Jellyfin'}</Button
       >
     </form>{:else if provider.provider === 'steam'}<p class="small">Link your Steam account using Steam’s sign-in page. Game details must be readable for imports; signing in does not override Steam privacy.</p><Button disabled={busy||!provider.configured} onclick={startSteam}>Connect Steam</Button>{:else if provider.provider === 'trakt'}{#if device}<div>
@@ -337,12 +324,33 @@
         </p>{/if}<Button  disabled={busy} onclick={finish}
         >I’ve authorised Coast</Button
       ><Button emphasis="subtle" disabled={busy} onclick={() => { device = null; pending = false; }}>Start again</Button>
-      {:else}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} /><Button disabled={busy || !provider.configured} onclick={start}
+      {:else}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} group={settingsGroup} standalone /><Button disabled={busy || !provider.configured} onclick={start}
         >Connect Trakt</Button
       >{/if}{:else}<p class="small">
       Your account is linked through the associated Jellyfin server. Connect Jellyfin to request
       titles.
     </p>{/if}
+{/snippet}
+
+<section class="connection-service">
+  {#if service}
+    <ServiceHeader provider={service} activateLabel={provider.name} id={`${serviceId}-label`} note={connectionNote}
+      username={provider.connection?.username ?? ''} expanded={expanded} controls={serviceId}
+      onactivate={toggleService} />
+  {:else}
+    <AuthSurface>
+      <button type="button" class="menu-row service-trigger" aria-expanded={expanded} aria-controls={serviceId}
+        onclick={toggleService}>
+        <Icon name={serviceIcon} size={16} />
+        <span class="service-name">{provider.name}</span>
+        <span class="menu-row-note">{connectionNote}</span>
+        <span class="service-chevron" class:expanded><Icon name="right" size={16} /></span>
+      </button>
+    </AuthSurface>
+  {/if}
+  <ServiceDisclosure id={serviceId} {expanded}>
+    {#if visited}<div class="stack">{@render controls()}</div>{/if}
+  </ServiceDisclosure>
 </section>
 <Dialog bind:open={disconnect} title="Disconnect this account?"
   ><div class="stack">
@@ -371,6 +379,11 @@
 >
 
 <style>
+  .connection-service, .service-name { min-inline-size: 0; }
+  .service-name { flex: 1; }
+  .service-chevron { display: flex; flex: none; transition: transform var(--motion) var(--ease); }
+  .service-chevron.expanded { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .service-chevron { transition: none; } }
   .scan-status {
     display: grid;
     gap: 10px;
@@ -378,14 +391,5 @@
   .scan-status .spread {
     gap: 12px;
     flex-wrap: wrap;
-  }
-  .provider-icon {
-    width: 42px;
-    height: 42px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: var(--surface);
   }
 </style>

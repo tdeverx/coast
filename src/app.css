@@ -220,7 +220,11 @@ small {
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   @supports (background-clip: text) {
     .approval-status {
-      background-image: linear-gradient(100deg, var(--muted) 38%, var(--white) 50%, var(--muted) 62%);
+      --shimmer-soft: color-mix(in srgb, var(--muted) 84%, var(--white));
+      --shimmer-bright: color-mix(in srgb, var(--muted) 16%, var(--white));
+      background-image: linear-gradient(100deg, var(--muted) 38%, var(--shimmer-soft) 41%,
+        var(--shimmer-bright) 47%, var(--white) 50%, var(--shimmer-bright) 53%,
+        var(--shimmer-soft) 59%, var(--muted) 62%);
       background-size: 250% 100%;
       background-clip: text;
       color: transparent;
@@ -833,12 +837,29 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
   margin-bottom: 24px;
 }
 .empty p:last-child { margin-bottom: 0; }
+.fade-inline-edges {
+  mask-image: linear-gradient(to right,
+    transparent,
+    rgb(0 0 0 / 0.156) calc(var(--edge-fade) * 0.25),
+    rgb(0 0 0 / 0.5) calc(var(--edge-fade) * 0.5),
+    rgb(0 0 0 / 0.844) calc(var(--edge-fade) * 0.75),
+    black var(--edge-fade), black calc(100% - var(--edge-fade)),
+    rgb(0 0 0 / 0.844) calc(100% - var(--edge-fade) * 0.75),
+    rgb(0 0 0 / 0.5) calc(100% - var(--edge-fade) * 0.5),
+    rgb(0 0 0 / 0.156) calc(100% - var(--edge-fade) * 0.25),
+    transparent);
+}
 .auth-page {
   min-height: 100svh;
   display: grid;
   place-items: center;
   padding: 35px 24px;
-  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--surface-hover) calc(112 / 255 * 100%), transparent), transparent 60%);
+  background: radial-gradient(ellipse at 50% 0,
+    color-mix(in srgb, var(--surface-hover) 44%, transparent),
+    color-mix(in srgb, var(--surface-hover) 32%, transparent) 12%,
+    color-mix(in srgb, var(--surface-hover) 16%, transparent) 30%,
+    color-mix(in srgb, var(--surface-hover) 4%, transparent) 48%,
+    color-mix(in srgb, var(--surface-hover) 1%, transparent) 55%, transparent 60%);
 }
 .auth-card {
   width: 100%;
@@ -856,7 +877,11 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
 .auth-artwork-backdrop:has(img)::after {
   background: radial-gradient(ellipse 60% 75% at top center,
     color-mix(in srgb, var(--canvas) 40%, transparent),
+    color-mix(in srgb, var(--canvas) 43%, transparent) 18%,
+    color-mix(in srgb, var(--canvas) 51%, transparent) 34%,
     color-mix(in srgb, var(--canvas) 64%, transparent) 50%,
+    color-mix(in srgb, var(--canvas) 86%, transparent) 72%,
+    color-mix(in srgb, var(--canvas) 97%, transparent) 88%,
     var(--canvas));
 }
 .auth-artwork-sample {

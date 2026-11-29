@@ -1,11 +1,13 @@
 <script lang="ts">
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import JellyfinPreferenceFields from '#lib/settings/JellyfinPreferenceFields.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
-  import { emptyInviteDefaults, scheduleDays, type InviteDefaults, type JellyfinSettings } from '#lib/auth/invites.js';
-  import { jellyfinHasFamilyLimits, jellyfinPermissionFlags, jellyfinPlaybackFlags, jellyfinPreferenceFlags, subtitleModes, syncPlayOptions, unratedItems, type JellyfinConfiguration } from '#lib/auth/jellyfin-preset.js';
-  import { audiences } from '#lib/social/model.js';
+  import { emptyInviteDefaults, type InviteDefaults, type JellyfinSettings } from '#lib/auth/invites.js';
+  import { jellyfinHasFamilyLimits, jellyfinPermissionFlags, jellyfinPlaybackFlags, syncPlayOptions, unratedItems, type JellyfinConfiguration } from '#lib/auth/jellyfin-preset.js';
+  import MemberDefaultsFields from '#lib/settings/MemberDefaultsFields.svelte';
+  import MemberAccessWindows from '#lib/settings/MemberAccessWindows.svelte';
   import { useClient } from '#lib/ui/client-context.js';
   const { api, feedback:actionFeedback } = useClient('current-viewer');
   import { createResource } from '#lib/ui/resource.svelte.js';
@@ -18,34 +20,22 @@
   const sourcePreview=createResource<{jellyfin:JellyfinSettings;configuration?:JellyfinConfiguration;folders:string[]}|null>(null);
   const playbackFlags=Object.entries(jellyfinPlaybackFlags) as [keyof typeof jellyfinPlaybackFlags,string][];
   const permissionFlags=Object.entries(jellyfinPermissionFlags) as [keyof typeof jellyfinPermissionFlags,string][];
-  const preferenceFlags=Object.entries(jellyfinPreferenceFlags) as [keyof typeof jellyfinPreferenceFlags,string][];
   const capabilities=[['requests','Requests'],['social','Social features'],['parties','Parties']] as const;
   const policyLists=[['BlockedMediaFolders','Blocked library IDs'],['EnabledDevices','Allowed device IDs'],
     ['EnabledChannels','Allowed Live TV channel IDs'],['BlockedChannels','Blocked Live TV channel IDs'],
     ['EnableContentDeletionFromFolders','Libraries where deletion is allowed (IDs)']] as const;
-  const configurationLists=[['GroupedFolders','Grouped library IDs'],['OrderedViews','Library display order (IDs)'],
-    ['LatestItemsExcludes','Exclude library IDs from Latest'],['MyMediaExcludes','Exclude library IDs from My Media']] as const;
-  const configurationText=[['AudioLanguagePreference','Preferred audio language'],['SubtitleLanguagePreference','Preferred subtitle language'],
-    ['CastReceiverId','Cast receiver ID']] as const;
   const accountTypes = [
     { id: 'coast', label: 'Coast account', icon: 'user' },
     { id: 'managed', label: 'Create a managed Jellyfin account', icon: 'jellyfin' },
     { id: 'choice', label: 'Create or connect a Jellyfin account', icon: 'jellyfin' },
   ] as const;
   const inheritedSwitches = [{ id: '', label: 'Use default' }, { id: 'true', label: 'On' }, { id: 'false', label: 'Off' }];
-  const dayOptions = scheduleDays.map(id => ({ id, label: id }));
-  const subtitleOptions = [{ id: '', label: 'Use default' },
-    ...subtitleModes.map(id => ({ id, label: id === 'OnlyForced' ? 'Only forced' : id }))] as const;
-  const audienceOptions = [{ id: '', label: 'Use Coast default' },
-    ...audiences.map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) }))] as const;
-  const configuration=$derived(defaults.jellyfinConfiguration??{});
   const list=(value:string)=>value.split(',').map(item=>item.trim()).filter(Boolean);
   const checkboxValue=(value:string)=>value===''?undefined:value==='true';
   const restricted=$derived(defaults.access.libraryOnly||jellyfinHasFamilyLimits(defaults.jellyfin));
   $effect(()=>{
     if(restricted&&defaults.sharingGrant)delete defaults.sharingGrant;
   });
-  const schedule = $derived(defaults.jellyfin.AccessSchedules ?? []);
   $effect(()=>{
     const connection=defaults.account!=='coast' && defaults.connectionId;
     if(connection)void libraries.load(signal=>api('admin/invites/libraries?connectionId='+connection,undefined,'GET',{signal}));
@@ -56,14 +46,6 @@
     if(value===undefined)delete defaults.jellyfin[key];
     else defaults.jellyfin[key]=value;
     if(jellyfinHasFamilyLimits(defaults.jellyfin)&&defaults.jellyfin.EnableAllFolders)delete defaults.jellyfin.EnableAllFolders;
-  }
-  function setConfiguration<K extends keyof JellyfinConfiguration>(key:K,value:JellyfinConfiguration[K]) {
-    if(value===undefined) {
-      if(defaults.jellyfinConfiguration)delete defaults.jellyfinConfiguration[key];
-    } else {
-      defaults.jellyfinConfiguration??={};
-      defaults.jellyfinConfiguration[key]=value;
-    }
   }
   async function preview() {
     const connection=defaults.connectionId;
@@ -120,19 +102,7 @@
             onchange={event=>{const values=new Set(defaults.jellyfin.BlockUnratedItems);if(event.currentTarget.checked)values.add(kind);else values.delete(kind);set('BlockUnratedItems',[...values]);}} /> {kind}</label>
         {/each}
       </fieldset>
-      <fieldset class="stack"><legend>Access hours in the Jellyfin server’s time zone</legend>
-        {#if schedule.length}<SettingsField label="Jellyfin server time zone"><input placeholder="Europe/London" maxlength="80" value={defaults.jellyfinTimeZone??''}
-          oninput={event=>defaults.jellyfinTimeZone=event.currentTarget.value||undefined} /></SettingsField>{/if}
-        {#each schedule as window,index}
-          <div class="row">
-            <SettingsChoice label="Day" icon="calendar" bind:value={window.DayOfWeek} options={dayOptions} />
-            <SettingsField label="Start hour"><input type="number" min="0" max="24" step="0.25" bind:value={window.StartHour} /></SettingsField>
-            <SettingsField label="End hour"><input type="number" min="0" max="24" step="0.25" bind:value={window.EndHour} /></SettingsField>
-            <Button emphasis="subtle" onclick={()=>set('AccessSchedules',schedule.filter((_,i)=>i!==index))}>Remove</Button>
-          </div>
-        {/each}
-        <div class="row"><Button emphasis="subtle" disabled={schedule.length>=35} onclick={()=>set('AccessSchedules',[...schedule,{DayOfWeek:'Everyday',StartHour:8,EndHour:20}])}>Add access window</Button></div>
-      </fieldset>
+      <MemberAccessWindows bind:windows={defaults.jellyfin.AccessSchedules} bind:timeZone={defaults.jellyfinTimeZone} />
     </SettingsGroup>
     <SettingsGroup label="Jellyfin permissions, devices and channels" icon="shield">
       {#each permissionFlags as [key,label] (key)}
@@ -158,21 +128,8 @@
         onchange={event=>set('PasswordResetProviderId',event.currentTarget.value.trim()||undefined)} /></SettingsField>
       <p>Invited accounts use Jellyfin’s local password sign-in. Suspension is managed in Users.</p>
     </SettingsGroup>
-    <SettingsGroup label="Jellyfin starting preferences" icon="sliders">
-      {#each preferenceFlags as [key,label] (key)}
-        <SettingsChoice {label} value={String(configuration[key]??'')} options={inheritedSwitches}
-          onchange={value=>setConfiguration(key,checkboxValue(value))} />
-      {/each}
-      {#each configurationText as [key,label] (key)}
-        <SettingsField label={label} stacked><input maxlength="200" value={configuration[key]??''}
-          onchange={event=>setConfiguration(key,event.currentTarget.value.trim()||null)} /></SettingsField>
-      {/each}
-      <SettingsChoice label="Subtitle mode" icon="subtitles" value={configuration.SubtitleMode??''} options={subtitleOptions}
-        onchange={value=>setConfiguration('SubtitleMode',value||undefined)} />
-      {#each configurationLists as [key,label] (key)}
-        <SettingsField label={label} stacked><input value={configuration[key]?.join(', ')??''} onchange={event=>setConfiguration(key,list(event.currentTarget.value))} /></SettingsField>
-      {/each}
-    </SettingsGroup>
+    <JellyfinPreferenceFields configuration={defaults.jellyfinConfiguration??{}}
+      onchange={value=>defaults.jellyfinConfiguration=value} />
     {#if !accessOnly}<div class="row">
       <SettingsField label="Copy settings from a Jellyfin user ID" stacked><input bind:value={sourceId} maxlength="36" /></SettingsField>
       <Button emphasis="subtle" onclick={preview} disabled={!sourceId||sourcePreview.busy}>Load preview</Button>
@@ -194,25 +151,7 @@
       onchange={checked=>{if(checked)defaults.access[key]=false;else delete defaults.access[key];}} />
   {/each}
 </SettingsGroup>
-{#if !accessOnly}<SettingsGroup label="Starting preferences" icon="sliders">
-  <SettingsChoice label="Theme" icon="layers" value={defaults.preferences.theme??''}
-    options={[{ id: '', label: 'Use Coast default' }, { id: 'system', label: 'System' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]}
-    onchange={value=>defaults.preferences.theme=value||undefined} />
-  <SettingsSwitch descriptionBelow label="Prefer original titles" bind:checked={defaults.preferences.originalTitles} />
-  <SettingsChoice label="Notifications" icon="bell" value={defaults.preferences.notificationLevel??''}
-    options={[{ id: '', label: 'Use Coast default' }, { id: 'normal', label: 'Normal' }, { id: 'persistent', label: 'Persistent' }]}
-    onchange={value=>defaults.preferences.notificationLevel=value||undefined} />
-  <SettingsChoice label="Profile audience" icon="shield" value={defaults.preferences.social?.audience??''}
-    options={audienceOptions} onchange={audience=>defaults.preferences.social=audience?{audience}:undefined} />
-  <SettingsField label="Preferred subtitle languages" hint="Language codes in preference order, separated by commas.">
-    {#snippet children(help)}
-      <input aria-describedby={help} value={defaults.preferences.subtitleLanguages?.join(', ')??''}
-        onchange={event=>defaults.preferences.subtitleLanguages=list(event.currentTarget.value)} />
-    {/snippet}
-  </SettingsField>
-  <SettingsSwitch descriptionBelow label="Always show subtitles" bind:checked={defaults.preferences.subtitlesAlways} />
-  <SettingsSwitch descriptionBelow label="Prompt for subtitles when available" bind:checked={defaults.preferences.subtitlePrompt} />
-</SettingsGroup>
+{#if !accessOnly}<MemberDefaultsFields bind:preferences={defaults.preferences} />
 <SettingsField label="Membership length (days)"><input type="number" min="1" max="3650" placeholder="No expiry"
   value={defaults.membershipDays??''} oninput={event=>defaults.membershipDays=event.currentTarget.value?event.currentTarget.valueAsNumber:emptyInviteDefaults.membershipDays} /></SettingsField>{/if}
 

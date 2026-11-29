@@ -31,7 +31,7 @@ run('SQL and application policies agree for two users, guest, all gates and prer
  await db`update users set settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
 });
 run('per-user grants and member preferences share one value without granting other accounts', async () => {
- const feature = 'settingsSidebar';
+ const feature = 'cardLayouts';
  const db = getSql();
  expect((await getFeatureConfig(b)).features[feature]).toBe(false);
  await expect(updateMemberFeatures(member,b,{permissions:{[feature]:true}})).rejects.toMatchObject({status:403});

@@ -51,7 +51,7 @@ const connectionCode=compileRunes(`import {untrack} from ${JSON.stringify(import
   const reportFailure=()=>{},useClient=()=>({api:transport,change:transport,feedback:{notify:()=>{}}});
   const beginTraktActivation=()=>async()=>false;
   ${connectionScript}
-  return {setProvider(next){provider=next;},get scan(){return scan;},get error(){return scanStatus.error;},
+  return {toggleService,setProvider(next){provider=next;},get scan(){return scan;},get error(){return scanStatus.error;},
     start,finish,saveTraktSync,link(next){linkSync=next;},edit(direction,category,value){traktSync[direction][category]=value;},get sync(){return traktSync;},initialTraktSync};
  }`);
 const {create:createConnection}=await import(moduleUrl(connectionCode));
@@ -138,6 +138,9 @@ test('Jellyfin scan polling belongs to the current connected account generation'
   expect(requests).toHaveLength(0);
   expect(listeners.size).toBe(0);
   controller.setProvider(provider('source','first'));
+  await settle();
+  expect(requests).toHaveLength(0);
+  controller.toggleService();
   await settle();
   expect(requests[0].path).toBe('providers/source/scan');
   expect(listeners.size).toBe(1);

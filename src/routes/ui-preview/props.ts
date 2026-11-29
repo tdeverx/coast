@@ -21,7 +21,7 @@ export function defaultSlot(name:string,prop:PropContract):SlotChoice {
   DetailCard:{children:{kind:'text',text:'Existing detail-card content.'}},
   IdentityCard:{identity:{kind:'avatar',text:'Alice'},title:{kind:'text',text:'Alice'},details:{kind:'text',text:'Watching · Preview title'},actions:{kind:'actions',text:'Actions'}},
   PartyCard:{actions:{kind:'actions',text:'Party actions'},footer:{kind:'timeline',text:''},memberActions:{kind:'actions',text:'Member actions'}},
-  Field:{children:{kind:'field',text:'Your display name'}},InlineField:{children:{kind:'field',text:'Username'}},SettingsRow:{children:{kind:'field',text:'Enabled'}},FormActions:{children:{kind:'actions',text:'Save'}},
+  Field:{children:{kind:'field',text:'Your display name'}},InlineField:{children:{kind:'field',text:'Username'}},FormActions:{children:{kind:'actions',text:'Save'}},
  };
  return slots[name]?.[prop.name]??{kind:prop.optional?'hidden':'text',text:'Preview content'};
 }
@@ -54,7 +54,7 @@ const examples:Record<string,Record<string,unknown>>={
   QueueList:{actions:[job],emptyTitle:'No queued jobs',emptyDescription:'Work appears here when queued.'},TextLink:{href:`/media/${id}`,text:'Preview title'},Rating:{mediaId:id,value:4},ReactionActions:{targetId:id,targetKind:'work',disabled:false,initialReaction:null},RecommendAction:{workId:id,disabled:false},
   RequestDialog:{open:false,item:movie,initial4k:false,options:[{id,name:'Preview request server',variants:{standard:{serverId:1,requestable:true,available:false,requested:false,seasons:[]},fourK:{serverId:2,requestable:true,available:false,requested:false,seasons:[]}}}]},
   RowFilter:{label:'Filters',selection:false,submenus:false,icon:'filter',groups:[{label:'Selection',value:'all',options:choices}]},RowStyleMenu:{title:'Preview row',artworkOptions:true,mediaKind:'screen',overridePriority:null,overrideShape:null,overrideArtwork:null,overrideOverlay:null},
-  SegmentedControl:{label:'Preview segments',material:'clear',options:choices,value:'all'},SettingsRow:{title:'Social',description:'Friends, recommendations and shared activities.'},
+  SegmentedControl:{label:'Preview segments',material:'clear',options:choices,value:'all'},
   ProgressiveBlur:{size:'78%',steps:progressiveBlurSteps.default,tintSteps:progressiveTintSteps.default},
   Toggle:{label:'Preview switch',checked:true},
   Shelf:{title:'Your next favourites',items,shape:'poster',layout:'row',artworkOptions:true,hideEmpty:false,enrichSocial:false},SocialControls:{friends:[{username:'Alice',status:'online'},{username:'Sam',status:'away'},{username:'Taylor',status:'busy'}],total:7,showOverflow:true,size:32},

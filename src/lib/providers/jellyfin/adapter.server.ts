@@ -383,10 +383,13 @@ export class JellyfinAdapter {
   }
   /** Real visible CollectionFolder IDs, before optional custom view grouping. */
   async screenLibraries(userId: string) {
+    return (await this.visibleLibraries(userId)).map(folder => folder.id).sort();
+  }
+  async visibleLibraries(userId: string) {
     const folders=v.parse(v.array(v.object({Id:v.string(),Name:v.optional(v.string())})),await this.call(`/UserViews/GroupingOptions?userId=${encodeURIComponent(userId)}`));
     const ids=folders.map(folder=>jellyfinItemKey(folder.Id));
     if(ids.some(id=>!/^[a-f0-9]{32}$/.test(id))||new Set(ids).size!==ids.length)throw new Error('Jellyfin returned invalid library identities.');
-    return ids.sort();
+    return folders.map((folder,index) => ({id:ids[index],name:folder.Name || ids[index]}));
   }
   async userPolicy(userId: string) {
     const user = v.parse(

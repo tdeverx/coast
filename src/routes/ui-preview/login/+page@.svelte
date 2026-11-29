@@ -13,6 +13,7 @@
  import { slideFade } from '#lib/ui/slide-fade.js';
  import LoginBackdrop from '#lib/auth/ui/LoginBackdrop.svelte';
  import OnboardingPreview from './OnboardingPreview.svelte';
+ import ProfilesPreview from './ProfilesPreview.svelte';
  import SegmentPanels from '#lib/auth/ui/SegmentPanels.svelte';
  import type { PageProps } from './$types';
  let {data,form}:PageProps=$props();let busy=$state(false);
@@ -28,10 +29,13 @@
  let jellyfinAvailable = $state(true);
  let allowCustomJellyfinUrl = $derived(data.allowCustomJellyfinUrl);
  let inviteAccount = $state<'coast' | 'managed' | 'choice' | 'library'>('coast');
- let loginResult = $state('rejected');
+ let selectedLoginResult = $state<string>();
  let nextImport = $state<'success' | 'failure' | 'reconnect'>('success');
  const mode = $derived(selectedMode ?? form?.mode ?? 'login');
  const registering = $derived(mode === 'register');
+ const loginResult = $derived(selectedLoginResult ?? (data.profilesPreview ? 'profiles' : 'rejected'));
+ const showProfiles = $derived(data.profilesPreview === 'choose' || form?.profiles === true);
+ let profileArtwork = $state<string>();
  const invited = $derived(registering && registration === 'invite');
  const inviteKind = $derived(invited ? inviteAccount : 'coast');
  const managed = $derived(inviteKind === 'managed' || inviteKind === 'library');
@@ -96,28 +100,30 @@
    form = null;
  }
 </script>
-<svelte:head><title>{onboarding ? 'Set up your account · Coast' : registering ? 'Sign up · Coast' : 'Sign in · Coast'}</title></svelte:head>
+<svelte:head><title>{showProfiles ? 'Choose a profile · Coast' : onboarding ? 'Set up your account · Coast' : registering ? 'Sign up · Coast' : 'Sign in · Coast'}</title></svelte:head>
 <svelte:window onkeydown={event => { if (event.key === 'Tab') pointerField = undefined; }} />
-<div class="auth-page">
-<LoginBackdrop artwork={data.artwork}>
+<div class="auth-page" class:profiles-mode={showProfiles}>
+<LoginBackdrop artwork={data.artwork} still={showProfiles} stillArtwork={showProfiles ? profileArtwork : undefined}>
 {#snippet children(sample)}
 {#snippet fieldGroup(rows: Snippet)}
   <AuthSurface>{@render rows()}</AuthSurface>
 {/snippet}
 
+{#if !showProfiles}
 <details class="preview-settings">
   <summary><Icon name="sliders" size={16} />Preview settings</summary>
   <fieldset disabled={busy}>
     <div class="setting"><label for="preview-registration">Registration</label><select id="preview-registration" bind:value={registration}><option value="invite">Invite only</option><option value="open">Open</option></select></div>
     <div class="setting"><label for="preview-provider">Required connection</label><select id="preview-provider" bind:value={provider}><option value="none">None</option><option value="jellyfin">Jellyfin</option><option value="trakt">Trakt</option><option value="either">Jellyfin or Trakt</option></select></div>
     <div class="setting"><label for="preview-invite-account">Invite account</label><select id="preview-invite-account" bind:value={inviteAccount} disabled={registration !== 'invite'}><option value="coast">Coast account</option><option value="managed">Managed Jellyfin</option><option value="choice">New or existing Jellyfin</option><option value="library">Library only</option></select></div>
-    <div class="setting"><label for="preview-login-result">Sign-in result</label><select id="preview-login-result" bind:value={loginResult}><option value="rejected">Rejected</option><option value="pending">Needs onboarding</option><option value="returning">Returning account</option><option value="library">Library-only account</option></select></div>
+    <div class="setting"><label for="preview-login-result">Sign-in result</label><select id="preview-login-result" value={loginResult} onchange={event => selectedLoginResult = event.currentTarget.value}><option value="rejected">Rejected</option><option value="pending">Needs onboarding</option><option value="returning">Returning account</option><option value="library">Library-only account</option><option value="profiles">Choose a profile</option></select></div>
     <div class="setting"><label for="preview-import-result">Next import</label><select id="preview-import-result" bind:value={nextImport}><option value="success">Success</option><option value="failure">Needs retry</option><option value="reconnect">Needs reconnect</option></select></div>
     <label class="check"><input type="checkbox" bind:checked={jellyfinAvailable} />Jellyfin server available</label>
     <label class="check"><input type="checkbox" bind:checked={allowCustomJellyfinUrl} />Allow custom Jellyfin URLs</label>
     <label class="check"><input type="checkbox" bind:checked={allowTrakt} />Allow Trakt</label>
   </fieldset>
 </details>
+{/if}
 <div class="auth-card">
  {#if form?.destination}
  <div class="destination" transition:slideFade>
@@ -125,9 +131,11 @@
    <Button size="segment" onclick={returnToLogin}>Return to login</Button>
  </div>
  {:else}
- <SegmentPanels index={onboarding ? 1 : 0}>
+ <SegmentPanels index={showProfiles ? 2 : onboarding ? 1 : 0}>
  {#snippet children(screen)}
- {#if screen === 1}
+ {#if screen === 2}
+   <ProfilesPreview onreturn={returnToLogin} bind:background={profileArtwork} />
+ {:else if screen === 1}
    {#if onboarding}
      {#key [onboarding.libraryOnly, onboarding.jellyfinChoice, onboarding.requiredProvider, onboarding.managed, onboarding.showJellyfin, onboarding.customJellyfinUrl, onboarding.showTrakt].join('/')}
        <OnboardingPreview {invited} account={onboarding} {sample} group={fieldGroup} bind:nextImport onfinish={returnToLogin} />
@@ -156,7 +164,7 @@
        if (submittedMode === 'register' && inviteRequired && submittedInvite === inviteValue && result.type === 'failure' && typeof result.data?.inviteError === 'string') {
          inviteResult = { code: submittedInvite, state: 'invalid', message: result.data.inviteError };
        }
-       if (mode === submittedMode) await update({ reset: false, invalidateAll: false });
+       if (mode === submittedMode) await update({ reset: false, refreshAll: false });
      } finally {
        busy = false;
      }
@@ -206,6 +214,15 @@
     position: relative;
   }
   .auth-page { grid-template-rows: auto minmax(min-content, 1fr); gap: 12px; padding-top: 12px; overflow-x: clip; }
+  .auth-page.profiles-mode {
+    --profile-gutter: clamp(var(--auth-gap), 4vw, var(--gutter));
+    grid-template-rows: minmax(min-content, 1fr);
+    padding-inline: max(var(--profile-gutter), env(safe-area-inset-left)) max(var(--profile-gutter), env(safe-area-inset-right));
+    padding-block: calc(var(--segment-height) + var(--auth-gap) + max(var(--profile-gutter), env(safe-area-inset-top)));
+  }
+  @media (max-height: 520px) {
+    .auth-page.profiles-mode { padding-block-end: max(var(--profile-gutter), env(safe-area-inset-bottom)); }
+  }
   .preview-settings { position: relative; justify-self: start; max-width: 100%; font-size: var(--text-sm); }
   .preview-settings summary { display: flex; align-items: center; gap: 6px; width: fit-content; padding: 8px 12px; border-radius: 999px; background: var(--surface); cursor: pointer; }
   .preview-settings summary::-webkit-details-marker { display: none; }

@@ -4,7 +4,7 @@ import { getFeatureConfig, lockFeaturePolicyInTransaction } from '#lib/server/fe
 import { getDb, type Database } from '#lib/server/db/index.js';
 import { providerConnections, providerInstances, users } from '#lib/server/db/schema.js';
 import { decryptCredential } from '#lib/server/security/credentials.js';
-import { SeerrAdapter } from '#lib/providers/seerr/adapter.server.js';
+import { canRequest, quotaRemaining, SeerrAdapter } from '#lib/providers/seerr/adapter.server.js';
 import { getInstance, instanceTransport } from '#lib/providers/instances.server.js';
 import { saveConnection } from '#lib/providers/connections.server.js';
 import { PermanentActionError } from '#lib/server/queue/index.js';
@@ -33,9 +33,20 @@ export async function assertSeerrAccount(tx:Tx,scope:SeerrAccountScope) {
   return connection;
 }
 
-export async function getSeerr(userId: string, instanceId: string,expected?:{connectionId:string;accountGeneration:string},signal?:AbortSignal) {
+type ResolvedSeerr = {
+  adapter: SeerrAdapter;
+  instance: Awaited<ReturnType<typeof getInstance>>;
+  connection: typeof providerConnections.$inferSelect;
+  account: Awaited<ReturnType<SeerrAdapter['user']>>;
+  scope: SeerrAccountScope;
+  linkedJellyfinUserId: string;
+  homeQuotaRemaining?: (kind: 'movie' | 'show', is4k?:boolean) => Promise<number>;
+};
+
+export async function getSeerr(userId: string, instanceId: string,expected?:{connectionId:string;accountGeneration:string},signal?:AbortSignal): Promise<ResolvedSeerr> {
   signal?.throwIfAborted();
-  if (!(await getFeatureConfig(userId)).enableRequests)
+  const config = await getFeatureConfig(userId);
+  if (!config.enableRequests)
     throw new Error('Requests are disabled by the administrator.');
   signal?.throwIfAborted();
   const instance = await getInstance(instanceId, 'seerr');
@@ -62,11 +73,30 @@ export async function getSeerr(userId: string, instanceId: string,expected?:{con
   signal?.throwIfAborted();
   const transport=instanceTransport(instance,signal);
   const admin = new SeerrAdapter(transport, credentials.apiKey);
-  const mapped = await admin.jellyfinUser(jellyfin.externalUserId);
+  // Verify the saved identity before any provider-side policy write from a queued action.
+  const existingIdentity = async (subject:string, pinned?:{connectionId:string;accountGeneration:string}) => {
+    const [stored] = await getDb().select().from(providerConnections).where(and(
+      eq(providerConnections.userId,subject), eq(providerConnections.instanceId,instance.id),
+      eq(providerConnections.status,'connected'),
+      pinned ? and(eq(providerConnections.id,pinned.connectionId),eq(providerConnections.accountGeneration,pinned.accountGeneration)) : undefined));
+    if (!stored) throw new PermanentActionError('The connected request account changed.');
+    return stored;
+  };
+  const pinned = expected ? await existingIdentity(userId,expected) : undefined;
+  const pinnedMapping = pinned ? await admin.jellyfinUser(jellyfin.externalUserId) : undefined;
+  if (pinned && pinned.externalUserId !== String(pinnedMapping?.id))
+    throw new PermanentActionError('The connected request account changed.');
+  const ownerPin = expected && config.homeOwnerId ? await existingIdentity(config.homeOwnerId) : undefined;
+  const owner = config.homeOwnerId ? await getSeerr(config.homeOwnerId,instanceId,
+    ownerPin ? {connectionId:ownerPin.id,accountGeneration:ownerPin.accountGeneration} : undefined,signal) : undefined;
+  const mapped = pinnedMapping ?? await admin.mapJellyfinUser(jellyfin.externalUserId,true,!!owner);
+  const managedPermissions = owner ? await admin.capHomeUser(owner.account,mapped) : undefined;
   const adapter = new SeerrAdapter(transport, credentials.apiKey, mapped.id);
   const account = await adapter.user();
   if (account.id !== mapped.id)
     throw new Error('Seerr did not preserve the linked account identity.');
+  if (owner && account.permissions !== managedPermissions)
+    throw new PermanentActionError('The managed request permissions could not be verified.');
   const [existing] = await getDb()
     .select()
     .from(providerConnections)
@@ -115,5 +145,17 @@ export async function getSeerr(userId: string, instanceId: string,expected?:{con
     account,
     scope,
     linkedJellyfinUserId: jellyfin.externalUserId,
+    homeQuotaRemaining: owner ? async (kind,is4k) => {
+      if (is4k !== undefined) {
+        const currentOwner=await owner.adapter.user();
+        if (currentOwner.id!==owner.account.id || !canRequest(currentOwner.permissions,kind,is4k)) return 0;
+      }
+      const type = kind === 'show' ? 'tv' : 'movie';
+      const [ownerQuota, memberQuota] = await Promise.all([admin.quota(owner.account.id), adapter.quota(account.id)]);
+      const parent = ownerQuota[type], member = memberQuota[type];
+      if (parent.limit && (!member.limit || member.limit > parent.limit || parent.days && member.days && member.days < parent.days ||
+        !parent.days && member.days)) return 0;
+      return Math.min(quotaRemaining(parent),quotaRemaining(member));
+    } : undefined,
   };
 }
