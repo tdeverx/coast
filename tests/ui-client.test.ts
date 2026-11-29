@@ -175,6 +175,39 @@ test('grouped partial failure refreshes the acknowledged prefix and never retrie
   expect(refreshes).toEqual(failAt?['social/first']:[]);
  }
 });
+test('bulk card commands keep each title payload and report only acknowledged writes', async () => {
+  const writes: unknown[] = [], applied: number[] = [], refreshes: string[] = [];
+  const client = createApiClient(async (_input, init) => {
+    writes.push(JSON.parse(String(init?.body)));
+    return writes.length === 2
+      ? Response.json({ error:'Declined' }, { status:403 })
+      : Response.json({ accepted:true });
+  }, async path => { refreshes.push(path); });
+  const commands = ['first', 'second', 'third'].map(mediaId => ({
+    path:'tracking', body:{ mediaId, action:'favourite', value:true },
+  }));
+  await expect(client.changeMany(commands, undefined, 'POST', {
+    onApplied:index => applied.push(index),
+  })).rejects.toMatchObject({ status:403 });
+  expect(writes).toEqual(commands.slice(0, 2).map(({ body }) => body));
+  expect(applied).toEqual([0]);
+  expect(refreshes).toEqual(['tracking']);
+});
+
+test('leaving a selection scope prevents additional writes from the active batch', async () => {
+  const writes: string[] = [], refreshes: string[] = [];
+  const controller = new AbortController();
+  const client = createApiClient(async input => {
+    writes.push(String(input));
+    return Response.json({ accepted:true });
+  }, async path => { refreshes.push(path); });
+  await expect(client.changeMany(['tracking', 'tracking/bulk'], {}, 'POST', {
+    signal:controller.signal, onApplied:() => controller.abort(),
+  })).rejects.toMatchObject({ name:'AbortError' });
+  expect(writes).toEqual(['/api/v1/tracking']);
+  expect(refreshes).toEqual(['tracking']);
+});
+
 test('empty or mixed-domain groups admit no commands and failed refresh preserves every acknowledgement',async()=>{
  let writes=0;
  const client=createApiClient(async()=>{writes++;return Response.json({accepted:true});},async()=>{throw Error('Refresh unavailable');});

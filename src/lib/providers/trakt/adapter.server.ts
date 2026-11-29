@@ -106,11 +106,12 @@ function confirmItemWrite(response: unknown, remove: boolean) {
     throw new ProviderActionError('Trakt could not match every item. Review the title identities before retrying.', 'identity');
 }
 
-const scrobbleReceipt = v.object({
-  id: v.pipe(v.number(), v.integer(), v.minValue(1)),
+const scrobbleReceipt = v.pipe(v.object({
+  id: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
   action: v.picklist(['start','pause','stop','scrobble']),
   progress: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
-});
+}), v.forward(v.check(({action, id}) => action !== 'scrobble' || id > 0,
+  'Trakt did not return a completed watch ID.'), ['id']));
 
 export class TraktAdapter {
   constructor(

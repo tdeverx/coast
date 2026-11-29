@@ -1103,6 +1103,7 @@ export async function executeJellyfinUserState(
   if(category==='history'&&'playCount' in current)desired={...desired,playCount:data.playCount??(data.value?current.playCount:0)};
   if (!sameValue(current, desired)) return;
   if(!items.length)return; // Durable intent remains; a future successful user sync can deliver it.
+  const sendingWatch = work.category === 'screen' && data.field === 'watched' && data.value === true;
   const itemUserData = work.kind === 'book' || work.kind === 'comic' || work.kind === 'collection';
   let deliveredWatch = false;
   for (const item of items) {
@@ -1114,7 +1115,11 @@ export async function executeJellyfinUserState(
         ? adapter.itemUserData(connection.externalUserId!, item.id)
         : adapter.item(connection.externalUserId!, item.id).then(item => item.userData))
         .catch(cause => { throw tagDiagnosticStage(cause, 'provider-read'); });
-    if (remote) {
+    if (sendingWatch && !remote?.played) {
+      // A read before delivery can still show unplayed. Let the write establish the new baseline.
+      const latest = await getDb().transaction(tx => localSyncValue(tx, userId, data.mediaId, category));
+      if (!sameValue(latest, desired)) return;
+    } else if (remote) {
       const remoteEmpty=data.field==='watched'?!remote.played:data.field==='favourite'?!remote.favourite:!remote.positionSeconds;
       if(remoteEmpty){
         // Empty/default fields can be filled without interpreting an empty server as an import.

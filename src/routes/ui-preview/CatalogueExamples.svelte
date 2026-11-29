@@ -46,6 +46,7 @@
     book: readingCard(book), comic: readingCard(comic), person,
   };
   let scoreDialog = $state(false);
+  let cardSelected = $state(true);
   const chosen = $derived(allCards[scenario] ?? movie);
   const shape = (kind: string): MediaCardShape => ['album', 'track', 'game'].includes(kind) ? 'square' : ['artist', 'person'].includes(kind) ? 'circle' : kind === 'episode' ? 'fanart' : 'poster';
   const rowItems = Object.values(allCards).slice(0, 8);
@@ -57,7 +58,12 @@
 
 <div class="catalogue-examples" class:full-width={!['reading.reader', 'reading.launch'].includes(name)} onclickcapture={event => { if ((event.target as Element).closest('a')) event.preventDefault(); }} onsubmitcapture={event => event.preventDefault()}>
   {#if name === 'catalogue.cards'}
-    {#if ['rating','match','for-you','collection-match'].includes(scenario)}
+    {#if scenario === 'selected'}
+      <div style="width:min(100%,180px)">
+        <MediaCard item={movie} {...options}
+          selection={{ selected: cardSelected, disabled: false, select: () => { cardSelected = !cardSelected; } }} />
+      </div>
+    {:else if ['rating','match','for-you','collection-match'].includes(scenario)}
       <div style="width:min(100%,180px)"><MediaCard item={{...(scenario==='collection-match'?allCards.collection:movie),rating:scenario==='rating'?4:null}} previewTasteScore={scenario==='for-you'?86:72} {...options}
         onPreviewMetric={scenario==='rating'?undefined:()=>scoreDialog=true}/></div>
       {#if scoreDialog}<TasteInspection workId={scenario==='collection-match'?allCards.collection.id:id} kind="movie" group={scenario==='collection-match'?'collection':undefined} inspect={{title:scenario==='collection-match'?allCards.collection.title:movie.title,cardScore:scenario==='for-you'?86:72}} onclose={()=>scoreDialog=false}/>{/if}

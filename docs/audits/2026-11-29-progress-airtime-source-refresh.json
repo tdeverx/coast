@@ -1,0 +1,73 @@
+{
+  "epoch": "2026-11-29-progress-airtime",
+  "baseline": "253a0ec6b48ca1ed9f7e09364d7b70744658040b",
+  "blanketAcceptance": false,
+  "scope": [
+    "Reuse admitted episode rows and the current viewer\u2019s rewatch boundaries during continuation planning.",
+    "Skip older season rows only when aired episode evidence establishes the season and preserves the show order. Retain older resumes and rewatch rows."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "Disposable PostgreSQL tests cover earlier resume positions, future-airdate overrides, and inherited rewatch state. Existing availability, titles, and playback delivery regressions pass."
+    ],
+    "readOnlyLive": {
+      "workload": "Same account and release policy, PostgreSQL 17, deployed Continue and Next with alternating episode SQL. Compared first-page ordered identities, captions, watched and availability fields plus total counts.",
+      "queryBefore": {
+        "ms": 360,
+        "returnedRows": 18037,
+        "sharedHits": 174936,
+        "sharedReads": 68608
+      },
+      "queryAfter": {
+        "ms": 250,
+        "returnedRows": 7643,
+        "sharedHits": 66666,
+        "sharedReads": 45160
+      },
+      "continueMs": {
+        "before": [
+          1093,
+          777
+        ],
+        "after": [
+          777,
+          622
+        ],
+        "total": 63,
+        "sameOrderedPage": true
+      },
+      "nextMs": {
+        "before": [
+          1034,
+          1004
+        ],
+        "after": [
+          949,
+          893
+        ],
+        "total": 177,
+        "sameOrderedPage": true
+      }
+    },
+    "remaining": "This small read-only sample measures the query before deployment and does not establish hosted tail latency."
+  },
+  "files": {
+    "src/lib/catalogue/metadata/release-date.server.ts": {
+      "previous": "5496c65b3d9a75b65056e4522378ee7b596fd4184b8e85528114bef2fdbadfbd",
+      "current": "8f434d990147bee50354267a3f44830bbc493aacd3eef40cadbae6d4d21d0fa8"
+    },
+    "src/lib/server/queries/continuations.ts": {
+      "previous": "ebada43702ee3cc585491277af400254a32040fd46bbc7cb050a32c96d77ee0a",
+      "current": "fbfd60196f61cebde30cab60da952851696d0e2b6ea14e2ba6d0c16fedf58fb1"
+    },
+    "tests/for-you-db.test.ts": {
+      "previous": "6fbc809f611ccee29fb00fae65049d68aa167ace09c1bd7ce12f9a9ee4331684",
+      "current": "7eeefa6155072ca37e7b976e2f2744f6b12dcdb15fcb3846fde1211c14b9bd5b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f664c1c32a31bbbb0099a46f56cdb4bcdb8d711e08eb4bfb7e1437af662ed52b",
+      "current": "8918008837b454def41f2c1d3abde4571f5d05458d1e16a40041bf44fc388032"
+    }
+  }
+}

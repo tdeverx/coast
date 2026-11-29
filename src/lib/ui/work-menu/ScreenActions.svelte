@@ -66,7 +66,7 @@
     requestable = false,
     hero = false,
     menuOnly = false,
-    showTrigger = false,editionName,entryActions,tasteAction,
+    showTrigger = false,editionName,entryActions,tasteAction,onselectmultiple,
   }: {
     item: MediaView;editionName?:string;
     context?: 'discover' | 'details' | 'home';
@@ -77,6 +77,7 @@
     showTrigger?: boolean;
     entryActions?: Snippet;
     tasteAction?: Snippet<[workId?: string, rating?: number | null]>;
+    onselectmultiple?: () => void;
   } = $props();
   type View =
     | 'root'
@@ -686,6 +687,7 @@
       }} />
     {/if}
   {:else if view === 'manage'}
+    {#if onselectmultiple}<Button item icon="checklist" onclick={onselectmultiple}>Select multiple</Button>{/if}
     {@render branch('Tracking', 'tracking', 'checklist')}
     {@render branch('History', 'history', 'history')}
     <div class="menu-divider" role="separator"></div>

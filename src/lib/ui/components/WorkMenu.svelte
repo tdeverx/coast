@@ -16,12 +16,12 @@
   import type { GameStatus } from '#lib/games/model.js';
   let { item, context = 'details', next = null, requestable = false, hero = false,
     menuOnly = false, showTrigger = false, gameState, readingState,
-    editionName,selectedPlaythrough, ongamecreated, onchanged, refreshGame }: {
+    editionName,selectedPlaythrough, ongamecreated, onchanged, refreshGame, onselectmultiple }: {
     editionName?:string;item: MediaView | MediaCardPresentation; context?: 'discover' | 'details' | 'home';
     next?: MediaView | null; requestable?: boolean; hero?: boolean; menuOnly?: boolean;
     showTrigger?: boolean; gameState?: GameActionState; readingState?: ReadingActionState | null;
     selectedPlaythrough?: string; ongamecreated?: (id: string) => Promise<void>;
-    onchanged?: () => void; refreshGame?: () => Promise<void>;
+    onchanged?: () => void; refreshGame?: () => Promise<void>; onselectmultiple?: () => void;
   } = $props();
   let screen = $state<ScreenActions>(), catalogue = $state<CatalogueActions>();
   let volumeMenu = $state<Button>();
@@ -75,14 +75,17 @@
       label={`Actions for ${item.title}`} triggerClass={hero ? 'icon-button hero-icon-action' : 'icon-button'}>
       {#if entry}{@render entryMenu()}<div class="menu-divider" role="separator"></div>{/if}
       <Button item icon="list" href={`${volume.href}?section=issues`}>View issues</Button>
+      {#if onselectmultiple}<Button menu panel label="Manage" icon="sliders">
+        <Button item icon="checklist" onclick={onselectmultiple}>Select multiple</Button>
+      </Button>{/if}
       {#if page.data.capabilities.social}<Button item icon="history" href={`${volume.href}?section=activity&relationship=consumed`}>View history</Button>{/if}
       {#if canCalculateTaste}
         <div class="menu-divider" role="separator"></div>
         <Button menu panel label="Admin" icon="shield">{@render calculateTaste()}</Button>
       {/if}
     </Button>
-  {:else if isScreenWork(item)}<ScreenActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={screen} {editionName} {item} {context} {next} {requestable} {hero} {menuOnly} {showTrigger} />
-  {:else}<CatalogueActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={catalogue} {item} {hero} {gameState} {readingState} {selectedPlaythrough} {ongamecreated} {onchanged} {refreshGame} primary={hero && !menuOnly} {showTrigger} />{/if}
+  {:else if isScreenWork(item)}<ScreenActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={screen} {editionName} {item} {context} {next} {requestable} {hero} {menuOnly} {showTrigger} {onselectmultiple} />
+  {:else}<CatalogueActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={catalogue} {item} {hero} {gameState} {readingState} {selectedPlaythrough} {ongamecreated} {onchanged} {refreshGame} primary={hero && !menuOnly} {showTrigger} {onselectmultiple} />{/if}
   {#if canCalculateTaste && taste?.scope === identity}
     <TasteInspection workId={taste.workId} group={taste.group} kind={item.kind} rating={taste.rating} inspect={{title:item.title,admin:true}} onclose={() => { taste = undefined; }} />
   {/if}

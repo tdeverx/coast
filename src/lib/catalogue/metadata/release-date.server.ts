@@ -12,14 +12,14 @@ const datePreference = (policy: MetadataSource) => sql`${snapshotRank(policy,'re
   snapshot.updated_at desc, snapshot.id`;
 
 /** The same non-personal field precedence as resolveMetadata, usable before paging. */
-export function effectiveReleaseDate(id: SQL, policy: MetadataSource) {
+export function effectiveReleaseDate(id: SQL, policy: MetadataSource, fallback = storedDate(id)) {
   return sql<string | null>`coalesce(
     ${overrideDate(id)},
     (select snapshot.release_date from metadata_snapshots snapshot
       where snapshot.media_id=${id} and snapshot.release_date is not null
         and (${sourcePreference(policy,'release') !== 'tmdb-only'} or snapshot.provider='tmdb')
       order by ${datePreference(policy)} limit 1),
-    ${storedDate(id)})`.mapWith(
+    ${fallback})`.mapWith(
       value => value instanceof Date ? value.toISOString().slice(0, 10) : String(value)
     );
 }
@@ -31,27 +31,36 @@ export function episodeHasAired(id: SQL, policy: MetadataSource, { includeToday 
   return sql<boolean>`(${admittedEpisode(id)} and coalesce(${effectiveReleaseDate(id, policy)} ${comparison} (now() at time zone 'UTC')::date, false))`;
 }
 
-/** Prefer the episode timestamp, then the series' zoned schedule. */
-export function episodeHasAiredForProgress(id: SQL, policy: MetadataSource) {
-  if(sourcePreference(policy,'release')==='tmdb-only')return episodeHasAired(id,policy,{includeToday:false});
+/** Prefer the episode timestamp, then the series' zoned schedule.
+ * Joined inputs already identify an admitted regular episode.
+ */
+export function episodeHasAiredForProgress(
+  id: SQL, policy: MetadataSource,
+  joined?: { releaseDate: SQL; showId: SQL }
+) {
+  const admitted = joined ? sql`true` : admittedEpisode(id);
+  const fallback = joined?.releaseDate ?? storedDate(id);
   const today=sql`(now() at time zone 'UTC')::date`;
+  if(sourcePreference(policy,'release')==='tmdb-only')
+    return sql<boolean>`(${admitted} and coalesce(${effectiveReleaseDate(id,policy,fallback)} < ${today}, false))`;
+  const showId = joined?.showId ?? sql`(select subject.show_id from episodes subject where subject.media_id=${id} and not subject.is_special)`;
   const series=sql`(select (resolved.air_date+(timing.raw->'airSchedule'->>'time')::time)
     at time zone (timing.raw->'airSchedule'->>'timeZone')
     from metadata_snapshots timing
-    where timing.media_id=(select subject.show_id from episodes subject where subject.media_id=${id} and not subject.is_special)
+    where timing.media_id=${showId}
       and (timing.raw->'airSchedule'->>'timeZone') in (select name from pg_timezone_names)
       and coalesce((timing.raw->'airSchedule'->>'weekday')::int,extract(dow from resolved.air_date))=extract(dow from resolved.air_date)
     order by ${snapshotRank(policy,'release',sql`timing.provider`)},timing.updated_at desc,timing.id limit 1)`;
   // Read episode dates and timestamps in one indexed snapshot lookup. A series
   // schedule only needs checking around the air date, including across UTC midnight.
-  return sql<boolean>`(${admittedEpisode(id)} and (select case
+  return sql<boolean>`(${admitted} and (select case
     when resolved.first_aired is not null and resolved.override_date is null then resolved.first_aired::timestamptz<=now()
     when resolved.air_date is null then false
     when resolved.air_date < ${today}-1 then true
     when resolved.air_date > ${today}+1 then false
     else coalesce(${series}<=now(),resolved.air_date<${today},false)
     end from (select manual.override_date,
-      coalesce(manual.override_date,snapshot_timing.air_date,${storedDate(id)}) as air_date,snapshot_timing.first_aired
+      coalesce(manual.override_date,snapshot_timing.air_date,${fallback}) as air_date,snapshot_timing.first_aired
       from (select ${overrideDate(id)} as override_date offset 0) manual
       cross join (select
         (array_agg(snapshot.release_date order by ${datePreference(policy)}) filter(where snapshot.release_date is not null))[1] as air_date,

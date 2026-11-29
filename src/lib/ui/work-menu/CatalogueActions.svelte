@@ -34,10 +34,11 @@
   import { createOperation } from '../operation.svelte';
   import type { Relationship } from '../relationships';
 
-  let { item, showTrigger = false, hero = false, gameState, readingState, selectedPlaythrough, ongamecreated, onchanged, refreshGame, primary = false, entryActions, tasteAction }: {
+  let { item, showTrigger = false, hero = false, gameState, readingState, selectedPlaythrough, ongamecreated, onchanged, refreshGame, primary = false, entryActions, tasteAction, onselectmultiple }: {
     item: MediaCardPresentation; showTrigger?: boolean; hero?: boolean; primary?: boolean; gameState?: GameActionState;
     readingState?: ReadingActionState | null; selectedPlaythrough?: string; ongamecreated?: (id: string) => Promise<void>;
     onchanged?: () => void; refreshGame?: () => Promise<void>; entryActions?: Snippet; tasteAction?: Snippet<[workId?: string, rating?: number | null]>;
+    onselectmultiple?: () => void;
   } = $props();
   const { preview, api, change } = useClient();
   const fixture = preview ? useMenuPreview() : undefined;
@@ -237,6 +238,7 @@
     {/if}
     {#if socialAllowed}<WorkActions section="reaction" {workId} disabled={busy} />{/if}
     <Button menu label="Manage" icon="sliders" panel disabled={busy || work.busy}>
+      {#if onselectmultiple}<Button item icon="checklist" onclick={onselectmultiple}>Select multiple</Button>{/if}
       <Button menu label="Tracking" icon="checklist" panel>
         {#if item.kind === 'game' && game?.playthrough}
           {@const state = game.playthrough.status}

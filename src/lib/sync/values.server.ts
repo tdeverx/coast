@@ -231,6 +231,22 @@ export async function reconcileProviderValue(
       );
     const local = await localSyncValue(tx, userId, mediaId, category);
     const musicHistory=category==='history'&&'playCount' in local;
+    if (options.source === 'jellyfin' && category === 'history' && !musicHistory &&
+      local.value === true && remote.value === false) {
+      // An observation may run before a queued watched update has reached this server.
+      const [sending] = await tx.select({id:outboxActions.id}).from(outboxActions).where(and(
+        eq(outboxActions.userId, userId), eq(outboxActions.connectionId, connectionId),
+        eq(outboxActions.accountGeneration, connection.accountGeneration),
+        inArray(outboxActions.kind, ['jellyfin.user-state', 'jellyfin.reconcile']),
+        inArray(outboxActions.state, ['pending', 'running']),
+        sql`${outboxActions.payload}->>'mediaId' = ${mediaId}`,
+        sql`${outboxActions.payload}->>'field' = 'watched' and ${outboxActions.payload}->'value' = 'true'::jsonb`,
+      )).limit(1);
+      if (sending) {
+        await options.onReconciled?.(tx, 'local');
+        return 'local';
+      }
+    }
     let importedPlayCount=Number(previous?.remote.importedPlayCount??previous?.remote.playCount??local.playCount??0);
     let activeImportedPlayCount:number|undefined;
     function retainImportWatermark(result:unknown){

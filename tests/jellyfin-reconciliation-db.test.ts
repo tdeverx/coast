@@ -10,6 +10,8 @@ import {workAssessments} from '../src/lib/collection/query.server';
 import {trackWithExports} from '../src/lib/sync/changes.server';
 import {musicHistory,removeMusicListen} from '../src/lib/music/history.server';
 import {reconcileProviderValue,localSyncValue} from '../src/lib/sync/values.server';
+import {importJellyfinPlayback} from '../src/lib/sync/jellyfin-playback.server';
+import {progressExperimentData} from '../src/lib/server/queries/progress-experiment';
 const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip;
 const tag=crypto.randomUUID(),albumExternal='a'.repeat(32),trackExternal='b'.repeat(32);
 const remote={Played:false,PlayCount:0,PlaybackPositionTicks:0,IsFavorite:false};
@@ -132,6 +134,88 @@ run('an explicit mapped music favourite can fill an empty server field with impo
  await executeJellyfinUserState(userId,connection.id,{mediaId:trackId,field:'favourite',value:true,backfill:false},context());
  expect(remote.IsFavorite).toBe(true);expect(connection.settings.importPlayback).toBe(false);expect(connection.settings.reconcileTracking).toBe(false);
 });
+
+for (const scenario of [
+  { show:'American Housewife', season:4, number:10, title:'The Bromance Before Christmas',
+    alreadyWatched:9, next:11, nextTitle:'One Step Forward, Three Steps Back', source:'trakt', observeBeforeDelivery:false },
+  { show:'The Simpsons', season:38, number:5, title:'The Kosmic Kruiser',
+    alreadyWatched:8, next:9, nextTitle:'Jersey Score', source:'coast-review', observeBeforeDelivery:true },
+]) {
+  run(`${scenario.show} keeps its watched update through Jellyfin delivery and advances Continue`, async () => {
+    await settings({importPlayback:true,reconcileTracking:true});
+    const db = getDb(), externalId = crypto.randomUUID().replaceAll('-', '');
+    const [show] = await db.insert(s.media).values({kind:'show',title:scenario.show}).returning();
+    await db.insert(s.shows).values({mediaId:show.id});
+    const [target, watched, next] = await db.insert(s.media).values(
+      [scenario.title, 'Already watched episode', scenario.nextTitle].map(title => ({
+        kind:'episode' as const, title, releaseDate:'2025-01-01', runtimeMinutes:22,
+      })),
+    ).returning();
+    const episodes = [target, watched, next].map((row, index) => ({
+      mediaId:row.id, showId:show.id, seasonNumber:scenario.season,
+      episodeNumber:[scenario.number, scenario.alreadyWatched, scenario.next][index],
+    }));
+    const itemState = { Played:false, PlayCount:0, PlaybackPositionTicks:0 };
+    const writes: string[] = [];
+    const reader = new JellyfinAdapter(async (path, init) => {
+      const url = new URL(path, 'https://fixture.invalid');
+      if (url.pathname === '/System/Info/Public')
+        return {Id:tag,ServerName:'Fixture',ProductName:'Jellyfin Server',Version:'10.11.0'};
+      if (url.pathname === `/Users/${tag}/Items/${externalId}`)
+        return {Id:externalId,Type:'Episode',Name:scenario.title,UserData:itemState};
+      if (url.pathname === `/UserPlayedItems/${externalId}` && init?.method === 'POST') {
+        writes.push(url.pathname);
+        itemState.Played = true;
+        return {};
+      }
+      throw new Error(`Unexpected fixture request ${path}`);
+    }, tag, 'synthetic');
+    try {
+      await db.insert(s.episodes).values(episodes);
+      const [item] = await db.insert(s.providerItems).values({
+        instanceId:instance.id, mediaId:target.id, externalId, kind:'episode',
+      }).returning();
+      await db.insert(s.availability).values({
+        userId, connectionId:connection.id, providerItemId:item.id,
+        mediaId:target.id, sourceId:'default', state:'available',
+      });
+      await db.insert(s.trackingState).values({userId, mediaId:watched.id, watched:true, playCount:1});
+      await db.insert(s.syncValues).values({
+        connectionId:connection.id, mediaId:target.id, category:'history', remote:{value:true}, agreed:{value:true},
+      });
+      const result = await trackWithExports(userId, {
+        mediaId:target.id, action:'watch', source:scenario.source, acknowledged:true,
+      });
+      expect(result.state.watched).toBe(true);
+      const [job] = await db.select().from(s.outboxActions).where(and(eq(s.outboxActions.connectionId,connection.id),
+        eq(s.outboxActions.kind,'jellyfin.user-state'),sql`${s.outboxActions.payload}->>'mediaId'=${target.id}`));
+      async function observeUnwatched() {
+        await importJellyfinPlayback(userId, connection.id, target.id, {
+          kind:'episode', userData:{played:false,playCount:0,positionSeconds:0},
+          sources:[], metadata:{runtimeMinutes:22},
+        }, connection.accountGeneration);
+      }
+      const local = async () => (await db.select().from(s.trackingState)
+        .where(and(eq(s.trackingState.userId,userId), eq(s.trackingState.mediaId,target.id))))[0];
+      if (scenario.observeBeforeDelivery) {
+        await observeUnwatched();
+        expect((await local()).watched).toBe(true);
+      }
+      await executeJellyfinUserState(userId, connection.id, job.payload, {adapter:reader,connection,instance});
+      expect(writes).toEqual([`/UserPlayedItems/${externalId}`]);
+      expect(await local()).toMatchObject({watched:true,playCount:1});
+      const progress = await progressExperimentData(userId, {category:'screen',view:'continue'});
+      expect(progress.items.find(item => item.id === next.id)?.title).toBe(scenario.nextTitle);
+      expect(progress.items.some(item => item.id === target.id)).toBe(false);
+
+      await db.update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,job.id));
+      await observeUnwatched();
+      expect(await local()).toMatchObject({watched:false,playCount:1});
+    } finally {
+      await db.delete(s.works).where(inArray(s.works.id, [show.id, target.id, watched.id, next.id]));
+    }
+  });
+}
 
 run('duplicate accessible copies reconcile once after a complete, paginated user traversal',async()=>{
  const db=getDb(),movie=crypto.randomUUID(),external=['c'.repeat(32),'d'.repeat(32)];
