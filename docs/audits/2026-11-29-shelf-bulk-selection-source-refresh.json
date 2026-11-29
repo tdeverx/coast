@@ -1,0 +1,85 @@
+{
+  "epoch": "2026-11-29-shelf-bulk-selection",
+  "baseline": "253a0ec6b48ca1ed9f7e09364d7b70744658040b",
+  "blanketAcceptance": false,
+  "scope": [
+    "Add a separate normal-blend selection edge to MediaCard using the existing edge geometry and opacity.",
+    "Select up to 60 distinct titles from an editable shelf and use existing authorized commands for bulk actions.",
+    "Keep successful acknowledgements on partial failure, stop sending writes on scope change, and refresh once per action."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "Grouped client tests exercise distinct payloads, partial failure and scope cancellation.",
+      "Chromium checked the shared selection border and card interaction at 1440 px and 390 px, and verified two successful saved changes after reload.",
+      "A simulated rejection of the second browser request left only the failed title selected and showed the failure in the shelf."
+    ],
+    "remaining": "Provider integration and hosted performance are outside this source refresh."
+  },
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "4f1e8a0f30bfa228e0526af470d71eb0b61be8c75853bdc5f22feadc120e0d59",
+      "current": "0f3cd06d834245cf15abaf928f312f5d398adfb494540d76f7079eeeae6d6537"
+    },
+    "src/lib/ui/client.ts": {
+      "previous": "91bdaf1841bbb8663fad078c532fcf8a4247b06abc802ddae6fa8f7ce9ff3757",
+      "current": "dabe2ec9dc70a3cd88b68b22bc2cdd38b460ff2eac819d0074d134b3fe0f4f8a"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "764085559915466cb12b0e6c703fc313927b48a634c9bb5f82bcf1f6cd51b589",
+      "current": "3bf3620c8d11bd1be6fe65a8997f54957e32c71ebd5b41d0132712e658ba4f4f"
+    },
+    "src/lib/ui/components/Shelf.svelte": {
+      "previous": "496a65b9c3bb854b7833a4dcb0d1be950b79eaee184d92f0fb6221cd1b382788",
+      "current": "c6b6b7cbe417886361e50ec93ce6c5f9b40356ae494d352970881018622dd182"
+    },
+    "src/lib/ui/components/WorkMenu.svelte": {
+      "previous": "ff4bf23330f7a04b01d74928d2fba39bec84319e3ea78465411b99443878af3a",
+      "current": "05a7ffadd74d936dfeb8aafbaa924b3d161559851c4156e6475ee045016372dc"
+    },
+    "src/lib/ui/relationships.ts": {
+      "previous": "34cd27b731a9351445efcca8f6553e21e2a01c12881b6f87bb69eff39a962fda",
+      "current": "a41b6f7bf0beefb7bcbbc35fff757f0199dc139bdbb5f45229ed395e4adfae63"
+    },
+    "src/lib/ui/work-menu/CatalogueActions.svelte": {
+      "previous": "a53a6bd7c5d79ed078a216a36d7c373f97a25aa793d0790dc54a488b9b805697",
+      "current": "3d4697a648a7cb14e44a4f706a7256f065ecb77bc5b1f2970cd732a0f2cfd2ea"
+    },
+    "src/lib/ui/work-menu/ScreenActions.svelte": {
+      "previous": "6cf37b1cf4ca1269876b297867c26c18ce7126a105d9a536b97fd4e8605302d1",
+      "current": "2558ddb18c17a6df862c5138200c4ce821e50f75deb74670beca69d6ed734b6a"
+    },
+    "src/routes/ui-preview/CatalogueExamples.svelte": {
+      "previous": "382a44f538ab93533ea4c9f2d0f4e66fec1c01f2a542218da814e9a6d3f64da1",
+      "current": "84c7e1262f4ec2e50041390382d3abf777b8ec46e59c421ae76b777fcb1b1d87"
+    },
+    "src/routes/ui-preview/item-controls.ts": {
+      "previous": "1508f6579ccb1ff6481207b2ec2f3a9ca1212c26b033135275372e2af52acc0c",
+      "current": "92569eb8115aeddc2da11f4f69c1b104d5c43bcea2cb0620f939b3be08cb1155"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "3109ebce25df91b206aeff48ec48fe1f875882e4e68501f20f185c8c0e19c338",
+      "current": "73fe7de37e38e6e45e0b6d642b8f9f52b72553ab0bd4279becc8197835bf310e"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "27aea0a70b8b9d9b13f11bbbfff7aa7c039dc11c6dc7aa0be13abe18086f1576",
+      "current": "3f2f68b116fe3c8a387b69dc3c71c8b214f1b69913f1be6ad638d1ae570b83ad"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "dcf2338a25981fd3542e5e340208e8b05f43b34e9d51790c1379e764c81ad0d9",
+      "current": "edf6b192cd8270ba70e57b0bc86cbcfc0bdaafd5402ff3bc3e70bfa85e066718"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e3c51e3fcbe6a7e8c39fa53753c36853aa59d9559079d192350f4ab28e3b09e9",
+      "current": "7b43f9e2286206bae1194d33b22ad3b2559628d0d104da8922816389072b4aff"
+    },
+    "tests/ui-client.test.ts": {
+      "previous": "2222f1215863d08d9a0f2fffd524fd87c0e911e61a6ac6553c506ba1a319fc2d",
+      "current": "369546d40df542d7a591fb1591ec9d0d52e35cd2c467d3e571e71b90a6124e8c"
+    },
+    "tests/ui-shelf-continuation.test.ts": {
+      "previous": "215a423dc69a1299d5c880b439c56959cbecafff4432bcdf653a357bf1004d98",
+      "current": "afe9d34ce5f860bf20e1a00ee00692e66bda3e16a56240951df889f89bd4a075"
+    }
+  }
+}

@@ -2395,6 +2395,22 @@
         "nullable": false
       },
       {
+        "name": "selection",
+        "type": "{ selected: boolean; disabled: boolean; select: () => void }",
+        "optional": true,
+        "bindable": false,
+        "kind": "data",
+        "nullable": false
+      },
+      {
+        "name": "onselectmultiple",
+        "type": "() => void",
+        "optional": true,
+        "bindable": false,
+        "kind": "callback",
+        "nullable": false
+      },
+      {
         "name": "onselect",
         "type": "(item: MediaView) => void",
         "optional": true,
@@ -5575,6 +5591,14 @@
       {
         "name": "refreshGame",
         "type": "() => Promise<void>",
+        "optional": true,
+        "bindable": false,
+        "kind": "callback",
+        "nullable": false
+      },
+      {
+        "name": "onselectmultiple",
+        "type": "() => void",
         "optional": true,
         "bindable": false,
         "kind": "callback",

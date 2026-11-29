@@ -50,6 +50,8 @@
     artworkPriority: baseArtworkPriority,
     artworkOnly = false,
     artworkSelection,
+    selection,
+    onselectmultiple,
     onselect,
     social,
     showFriends = true,
@@ -90,6 +92,8 @@
     artworkPriority?: ArtworkPriority;
     artworkOnly?: boolean;
     artworkSelection?: { selected: boolean; select: () => void };
+    selection?: { selected: boolean; disabled: boolean; select: () => void };
+    onselectmultiple?: () => void;
     onselect?: (item: MediaView) => void;
     showActivityContext?: boolean;
     showActivityHeader?: boolean;
@@ -222,7 +226,7 @@
   const clock=useClock('minute',()=>(item.captionActor ? activityHeaderVisible : showActivityContext)&&!!(item.captionActivity?.dateKnown||item.captionDate));
   const contextReadOnly = getContext<() => boolean>('profile-read-only') ?? (() => false);
   const readOnly = () => !page.data.user || contextReadOnly() || ('href' in item&&(item.href===null&&!primaryMenu||item.kind==='collection'&&!item.workId&&!readingVolumeId(item)));
-  const hasCardMenu = $derived(showArtworkMenu && !readOnly() && !cornerMenu && item.kind !== 'person');
+  const hasCardMenu = $derived(!selection && showArtworkMenu && !readOnly() && !cornerMenu && item.kind !== 'person');
   const canActivateMetric = (kind: 'rating' | 'match') =>
     preview && !!onPreviewMetric || (kind === 'rating' ? hasCardMenu && !primaryMenu : !!tasteId);
   const trackedItem = $derived('href' in item ? undefined : item);
@@ -258,6 +262,7 @@
   let primaryMenuButton=$state<Button>();
   let cornerMenuButton=$state<Button>();
   let actions = $state<WorkMenu>();
+  let selectionButton: HTMLButtonElement | undefined = $state();
   const selectedType = $derived(
     artworkStyle === 'auto'
       ? shape === 'banner'
@@ -300,7 +305,7 @@
     imageIndex = 0;
   });
   async function openMenu(point: MenuPoint) {
-    if (loading || (!cornerMenuButton && (readOnly() || item.kind === 'person' && !primaryMenu))) return;
+    if (selection || loading || (!cornerMenuButton && (readOnly() || item.kind === 'person' && !primaryMenu))) return;
     const release=retainCard();
     try {
     active = true;
@@ -320,7 +325,7 @@
         })
       : (item.kind === 'book' || item.kind === 'comic') && item.workId && item.available ? 'read' : canPlayMusicCard(item) ? 'play' : 'open'
   );
-  const hasPrimaryControl = $derived(showPrimaryAction && (primaryMenu || !hideUnavailableGroupAction)
+  const hasPrimaryControl = $derived(!selection && showPrimaryAction && (primaryMenu || !hideUnavailableGroupAction)
     && (trackedItem?.seasonNumber !== 0 || primaryAction === 'play' || !!primaryMenu)
     && (!readOnly() || (preview && !!primaryMenu)));
   const cardProgress = $derived(artworkCardProgress(item, showWorkMetadata && preferences?.progressBar !== true, activityProgress));
@@ -351,7 +356,7 @@
   }
   function cardGesture(node: HTMLElement) {
     $effect(() => {
-      if (!loading && (showArtworkMenu || primaryMenu)) return contextGesture(node, openMenu).destroy;
+      if (!selection && !loading && (showArtworkMenu || primaryMenu)) return contextGesture(node, openMenu).destroy;
     });
   }
   function activateMetric(event: MouseEvent, kind: 'rating' | 'match', value: number) {
@@ -370,6 +375,11 @@
       event.preventDefault();
       onselect(trackedItem);
     }
+  }
+  async function startSelection() {
+    onselectmultiple?.();
+    await tick();
+    selectionButton?.focus({ preventScroll: true });
   }
 </script>
 
@@ -401,7 +411,7 @@
 {/snippet}
 
 {#snippet captionLink(link: { text: string; href?: string })}
-  {#if link.href && (page.data.user || !link.href.startsWith('/library?'))}
+  {#if !selection && link.href && (page.data.user || !link.href.startsWith('/library?'))}
     <TextLink text={link.text} href={link.href}/>
   {:else}{link.text}{/if}
 {/snippet}
@@ -425,7 +435,7 @@
   {@const title = metadataValues?.title?.trim() || (screenCaption?.title ?? item.captionTitle ?? item.title)}
   {@const titleHref = screenCaption ? href : item.captionTitleHref ?? href}
   <div class="title" class:activity-media={!!item.captionActor}>
-    {#if titleHref}<TextLink href={titleHref} text={title} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
+    {#if !selection && titleHref}<TextLink href={titleHref} text={title} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
   </div>
 {/snippet}
 
@@ -544,12 +554,18 @@
     class:contained
     title={artworkHint}
   >
-    <a class="art-link" {href} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : item.title}
+    {#if selection}
+      <button type="button" class="art-link art-choice" bind:this={selectionButton} aria-label={item.title}
+        aria-pressed={selection.selected} disabled={loading || selection.disabled} onclick={selection.select}>
+        {@render artworkContents()}
+      </button>
+      {#if selection.selected && !loading}<span class="selection-edge" aria-hidden="true"></span>{/if}
+    {:else}<a class="art-link" {href} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : item.title}
       role={primaryMenu && !showPrimaryAction ? 'button' : undefined} aria-haspopup={primaryMenu && !showPrimaryAction ? 'menu' : undefined}
       onkeydown={event => { if (primaryMenu && !showPrimaryAction && event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
       onclick={event => { if (primaryMenu && !showPrimaryAction) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); void openMenu({ x: rect.left, y: rect.bottom }); } else select(event); }} draggable="false">
       {@render artworkContents()}
-    </a>
+    </a>{/if}
     {#if overlayImage}
       <img
         class="art-overlay"
@@ -563,7 +579,7 @@
       />
     {/if}
     {#if !loading && (hasPrimaryControl || hasCardMenu || hasBadges)}
-      <div class="artwork-overlays">
+      <div class="artwork-overlays" inert={!!selection}>
         {#if hasPrimaryControl}
           <div class="sampled-primary">
             {#if !loading && artwork}{@render artworkSample(artwork)}{/if}
@@ -594,10 +610,10 @@
         {/if}
       </div>
     {/if}
-    {#if primaryMenu && (!readOnly() || preview)}
+    {#if !selection && primaryMenu && (!readOnly() || preview)}
       <Button menu hideTrigger bind:this={primaryMenuButton} label={primaryMenuLabel ?? `Actions for ${item.title}`}>{@render primaryMenu()}</Button>
     {/if}
-    {#if !loading && showArtworkMenu && cornerMenu}
+    {#if !selection && !loading && showArtworkMenu && cornerMenu}
       <div class="card-menu sampled-menu">
         {#if artwork}{@render artworkSample(artwork)}{/if}
         <Button menu bind:this={cornerMenuButton} material="clear" triggerClass="icon-button card-menu-pill" label={`Actions for ${item.captionTitle ?? item.title}`} iconSize={18}>
@@ -606,7 +622,7 @@
       </div>
     {/if}
     {#if active && (hasCardMenu || (hasPrimaryControl && !primaryMenu && !preview)) && !('href' in item && item.href === null)}
-      <WorkMenu bind:this={actions} {item} menuOnly />
+      <WorkMenu bind:this={actions} {item} menuOnly onselectmultiple={onselectmultiple ? startSelection : undefined} />
     {/if}
     {#if !loading && showProgressBar && cardProgress!==null}<div class="card-status">
       <div class="card-progress"><ProgressBar progress={cardProgress} label={`${item.title}${item.captionActor?' playback':''} progress`} /></div>
@@ -667,6 +683,16 @@
     syntax: '<number>';
     inherits: true;
     initial-value: 1;
+  }
+  @property --card-edge-width {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 1.5px;
+  }
+  @property --card-edge-opacity {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0.5;
   }
   .caption-status[data-tone='positive'] {color:var(--success);}
   .caption-status[data-tone='pending'] {color:var(--rating);}
@@ -783,6 +809,8 @@
   }
   .art {
     --card-primary-size: 58px;
+    --card-edge-width:var(--media-surface-edge-width);
+    --card-edge-opacity:var(--media-surface-edge-opacity);
     position: relative;
     flex:none;
     min-height:0;
@@ -790,7 +818,7 @@
     border-radius: var(--media-card-corner-radius);
     isolation: isolate;
     background: var(--surface);
-    transition: transform var(--fast) var(--ease);
+    transition: transform var(--fast) var(--ease), --card-edge-width var(--fast), --card-edge-opacity var(--fast);
   }
   .art.circle{aspect-ratio:1;border-radius:50%;}
   .loading .fallback,.loading .play,.loading .card-menu{visibility:hidden;}
@@ -873,16 +901,23 @@
   .art:is(:hover, :has(:focus-visible))::before {
     opacity: var(--media-card-hover-dim, 0.4);
   }
-  .art::after {
-    --card-edge-width:var(--media-surface-edge-width);
+  .art::after,
+  .selection-edge {
     z-index:2;
     border:0;
     box-shadow:inset 0 0 0 var(--card-edge-width) var(--white);
-    transition:box-shadow var(--fast), opacity var(--fast);
+    opacity:var(--card-edge-opacity);
   }
-  .media-card:not(.loading) .art:is(:hover, :has(:focus-visible))::after {
+  .media-card:not(.loading) .art:is(:hover, :has(:focus-visible)) {
     --card-edge-width:var(--media-card-hover-edge-width);
-    opacity: 1;
+    --card-edge-opacity:1;
+  }
+  .selection-edge {
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    mix-blend-mode:normal;
   }
   .play {
     position: absolute;
@@ -978,6 +1013,7 @@
     .badge-corner[data-corner='top-right'],
     .art::before,
     .art::after,
+    .selection-edge,
     .art.unavailable img,
     :is(.sampled-primary, .sampled-menu) > :is(button, .artwork-sample, :global(.context)) {
       transition: none;

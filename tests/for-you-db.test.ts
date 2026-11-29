@@ -1,5 +1,5 @@
 import {beforeAll,afterAll,expect,test} from 'bun:test';
-import {eq,sql} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {getDb,getSql,closeDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {getConfig} from '../src/lib/server/config';
@@ -190,6 +190,45 @@ run('continuations and the Library Next segment use only the episode’s own ser
  await db.update(s.metadataSnapshots).set({raw:{airSchedule:{time:'23:59',timeZone:'Pacific/Honolulu'}}})
   .where(eq(s.metadataSnapshots.id,scheduled.id));
  expect((await continuationIds(owner,[pilot],false)).nextIds).toEqual([]);
+});
+
+run('continuation pruning retains earlier resumes and falls back when a later watch cannot establish the season', async () => {
+ const db = getDb(), owner = crypto.randomUUID();
+ const [series, firstSeason, laterSeason, first, earlierGap, recent, next] =
+  Array.from({length:7}, () => crypto.randomUUID());
+ await db.insert(s.users).values({id:owner,username:`continuation-floor-${owner}`});
+ await db.insert(s.media).values([
+  {id:series,kind:'show',title:'Two seasons'},
+  ...[firstSeason,laterSeason].map(id => ({id,kind:'season' as const,title:'Season'})),
+  ...[first,earlierGap,recent,next].map(id => ({id,kind:'episode' as const,title:'Episode',releaseDate:'2020-01-01'})),
+ ]);
+ await db.insert(s.shows).values({mediaId:series});
+ await db.insert(s.seasons).values([
+  {mediaId:firstSeason,showId:series,seasonNumber:1},
+  {mediaId:laterSeason,showId:series,seasonNumber:2},
+ ]);
+ await db.insert(s.episodes).values([
+  {mediaId:first,showId:series,seasonId:firstSeason,seasonNumber:1,episodeNumber:1},
+  {mediaId:earlierGap,showId:series,seasonId:firstSeason,seasonNumber:1,episodeNumber:2},
+  {mediaId:recent,showId:series,seasonId:laterSeason,seasonNumber:2,episodeNumber:1},
+  {mediaId:next,showId:series,seasonId:laterSeason,seasonNumber:2,episodeNumber:2},
+ ]);
+ await db.insert(s.trackingState).values([first,recent].map(mediaId => ({
+  userId:owner,mediaId,watched:true,lastWatchedAt:new Date('2020-02-01T00:00:00Z'),
+ })));
+ const plan = () => continuationIds(owner,[first,recent],false);
+ expect((await plan()).nextIds).toEqual([next]);
+ const gapState = and(eq(s.trackingState.userId,owner),eq(s.trackingState.mediaId,earlierGap));
+ await db.insert(s.trackingState).values({userId:owner,mediaId:earlierGap,positionSeconds:100,durationSeconds:1200});
+ expect((await plan()).nextIds).toEqual([]);
+ await db.delete(s.trackingState).where(gapState);
+
+ await db.insert(s.metadataOverrides).values({mediaId:recent,releaseDate:'2999-01-01'});
+ expect((await plan()).nextIds).toEqual([earlierGap]);
+ await db.delete(s.metadataOverrides).where(eq(s.metadataOverrides.mediaId,recent));
+
+ await setRewatch(owner,{mediaId:laterSeason,startedAt:'2021-01-01T00:00:00Z'});
+ expect((await plan()).nextIds).toEqual([earlierGap]);
 });
 
 run('a show rewatch affects its own episode continuations without resetting another show',async()=>{

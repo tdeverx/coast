@@ -1,5 +1,5 @@
 import { nextSequenceEntries } from '../../core/lists/sequence.server';
-import { rewatchFields } from '../../core/tracking/rewatch.server';
+import { rewatchBoundaries, rewatchFields } from '../../core/tracking/rewatch.server';
 import { and, or, eq, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../db';
 import * as s from '../db/schema';
@@ -70,10 +70,11 @@ export async function continuationIds(userId: string, startedIds: string[], avai
   // before evaluating airtime or rewatch state on the resulting episode IDs.
   const allowedParent = (id: SQL) =>
     sql`not exists (select 1 from tracking_state parent_state where parent_state.media_id = ${id} and parent_state.user_id = ${userId} and (parent_state.dropped or parent_state.paused))`;
+  const startedShows = sql`select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])
+    union select r.media_id from rewatches r where r.user_id=${userId}`;
   const eligibleEpisodes = sql`select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
-    from episodes episode where episode.show_id in (
-      select seed.show_id from episodes seed where seed.media_id=any(${`{${startedIds.join(',')}}`}::uuid[])
-      union select r.media_id from rewatches r where r.user_id=${userId})
+    from started_shows started
+    cross join lateral (select e.* from episodes e where e.show_id=started.show_id offset 0) episode
     union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
       from rewatches r join episodes episode on episode.season_id=r.media_id where r.user_id=${userId}
     union select episode.media_id, episode.show_id, episode.season_id, episode.season_number, episode.episode_number, episode.is_special
@@ -83,20 +84,49 @@ export async function continuationIds(userId: string, startedIds: string[], avai
     where not candidate.is_special and candidate.season_number>0
       and ${allowedParent(sql`candidate.show_id`)} and ${allowedParent(sql`candidate.season_id`)} offset 0)`;
   const episodeId = sql`e.media_id`;
-  const { watched, progress } = rewatchFields(userId, episodeId, sql`tracking_state`, sql`rewatch.started_at`);
+  const { watched } = rewatchFields(userId, episodeId, sql`tracking_state`, sql`rewatch.started_at`);
+  const { progress } = rewatchFields(userId, episodeId, sql`e`, sql`e.started_at`);
   const available = availableOnly
     ? sql`${episodeId} in (select permitted.media_id from (${permittedMediaSources(userId)}) permitted)`
     : sql`true`;
+  // An aired, watched episode proves the current season cannot be earlier.
+  // Keep the original first aired episode for ordering, plus all older resume
+  // and rewatch rows. Uncertain air dates or blocked branches leave the show untrimmed.
+  const seasonBounds = sql`select recent.show_id, recent.season_number, first_episode.media_id as first_id
+    from (
+      select distinct on (show_id) show_id,media_id,season_number from episode_states
+      where watched and season_number>1
+      order by show_id,season_number desc,episode_number desc
+    ) recent
+    join (
+      select distinct on (show_id) show_id,media_id,season_number from episode_states
+      order by show_id,season_number,episode_number
+    ) first_episode on first_episode.show_id=recent.show_id and first_episode.season_number<recent.season_number
+    join media recent_item on recent_item.id=recent.media_id and not recent_item.catalogue_excluded
+    join media first_item on first_item.id=first_episode.media_id and not first_item.catalogue_excluded
+    where ${episodeHasAiredForProgress(sql`recent.media_id`,metadataSource,{releaseDate:sql`recent_item.release_date`,showId:sql`recent.show_id`})}
+      and ${episodeHasAiredForProgress(sql`first_episode.media_id`,metadataSource,{releaseDate:sql`first_item.release_date`,showId:sql`recent.show_id`})}`;
   const [episodes, collections] = await Promise.all([
-    db.execute<EpisodeEntry>(sql`select e.media_id as id,e.show_id as "groupId",e.season_id as "seasonId",e.season_number as "seasonNumber",
-      ${watched} as watched,${progress} as progress,rewatch.started_at is not null as rewatching,
-      coalesce(tracking_state.duration_seconds,0) as duration,coalesce(tracking_state.dropped,false) as dropped,${available} as available
-      from ${scopedEpisodes} e left join tracking_state on tracking_state.media_id=e.media_id and tracking_state.user_id=${userId}
-      cross join lateral (
-        select max(r.started_at) as started_at from rewatches r where r.user_id=${userId}
-          and r.media_id in (e.media_id, e.show_id, e.season_id)
-      ) rewatch
-      where ${episodeHasAiredForProgress(episodeId,metadataSource)}
+    db.execute<EpisodeEntry>(sql`with started_shows as materialized (${startedShows}),
+      episode_rewatches as materialized (${rewatchBoundaries(userId)}),
+      episode_states as materialized (
+        select e.*,${watched} as watched,tracking_state.position_seconds,rewatch.started_at,
+          coalesce(tracking_state.duration_seconds,0) as duration,coalesce(tracking_state.dropped,false) as dropped
+        from ${scopedEpisodes} e
+        left join tracking_state on tracking_state.media_id=e.media_id and tracking_state.user_id=${userId}
+        left join episode_rewatches rewatch on rewatch.media_id=e.media_id
+      ), season_bounds as materialized (${seasonBounds})
+      select e.media_id as id,e.show_id as "groupId",e.season_id as "seasonId",e.season_number as "seasonNumber",
+        e.watched,${progress} as progress,e.started_at is not null as rewatching,e.duration,e.dropped,${available} as available
+      from (
+        select e.* from episode_states e
+        left join season_bounds bound on bound.show_id=e.show_id
+        where bound.season_number is null or e.season_number>=bound.season_number or e.media_id=bound.first_id
+          or e.position_seconds>0 or e.started_at is not null
+        offset 0
+      ) e
+      join media item on item.id=e.media_id and not item.catalogue_excluded
+      where ${episodeHasAiredForProgress(episodeId,metadataSource,{releaseDate:sql`item.release_date`,showId:sql`e.show_id`})}
       order by e.season_number,e.episode_number`),
     db
       .select({ id: s.media.id, title: s.media.title })

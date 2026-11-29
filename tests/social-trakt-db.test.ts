@@ -81,6 +81,33 @@ run('uncertain delivery never retries a create and cancellation never touches un
  expect(calls).not.toContain('DELETE /checkin');
 });
 
+run('Adventure Time S01E02 accepts a Trakt start receipt without recording a watch', async () => {
+ const sql = getSql();
+ const [show] = await sql`insert into media (kind,title) values ('show','Adventure Time') returning id`;
+ const [episode] = await sql`insert into media (kind,title) values ('episode','Trouble in Lumpy Space') returning id`;
+ const sessionId = crypto.randomUUID();
+ try {
+  await sql`insert into shows (media_id) values (${show.id})`;
+  await sql`insert into episodes (media_id,show_id,season_number,episode_number) values (${episode.id},${show.id},1,2)`;
+  const traktId = numeric + 1;
+  await sql`insert into external_ids (provider,external_id,media_id,media_kind) values ('trakt',${String(traktId)},${episode.id},'episode')`;
+  const requests: unknown[] = [];
+  const adapter = new TraktAdapter(async (path, init) => {
+    expect(path).toBe('/scrobble/start');
+    expect(init?.method).toBe('POST');
+    requests.push(JSON.parse(String(init?.body)));
+    return {id:0,action:'start',progress:18.06};
+  }, 'fixture', 'fixture');
+  await executeLiveScrobbleToAdapter(userId, context.connection.id,
+    {mediaId:episode.id,sessionId,event:'start',progress:18.06}, {...context,adapter});
+  expect(requests).toEqual([{episode:{ids:{trakt:traktId}},progress:18.06,app_version:'0.1.0'}]);
+  expect(await sql`select id from tracking_events where media_id=${episode.id}`).toHaveLength(0);
+  expect(await sql`select session_id from social_scrobble_deliveries where session_id=${sessionId}`).toHaveLength(0);
+ } finally {
+  await sql`delete from works where id in (${episode.id},${show.id})`;
+ }
+});
+
 run('playback scrobble evidence prevents feedback and unknown delivery cannot create another remote play',async()=>{
  const sessionId=crypto.randomUUID();
  await track(userId,{mediaId:workId,action:'watch',source:'coast',sourceEventId:'playback:'+sessionId,rewatch:true});

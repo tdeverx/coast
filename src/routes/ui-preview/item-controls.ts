@@ -11,7 +11,7 @@ export type VariantGroup = Option & {options:Option[]};
 function family(entry:Entry, state:Entry['states'][number]) {
   if (state.reference === 'catalogue.cards') {
     if (['rating','match','for-you','collection-match'].includes(state.scenario)) return 'Score badge';
-    if (['available','unavailable','missing-art','broken-art','long-copy'].includes(state.scenario)) return 'Card state';
+    if (['available','unavailable','missing-art','broken-art','long-copy','selected'].includes(state.scenario)) return 'Card state';
     return 'Media type';
   }
   if (state.reference === entry.id) return 'Standard';

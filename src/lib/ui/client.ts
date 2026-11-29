@@ -117,7 +117,8 @@ export function createApiClient(transport: ApiTransport, afterChange: (path: str
     await acknowledgeRefresh(() => afterChange(path));
     return result;
   };
-  const changeMany = <T = unknown>(paths: readonly string[], body?: unknown, method = 'POST') => orderedChanges<T>(api, afterChange, paths, body, method);
+  const changeMany = <T = unknown>(commands: readonly ChangeCommand[], body?: unknown, method = 'POST', options?: ChangeManyOptions) =>
+    orderedChanges<T>(api, afterChange, commands, body, method, options);
   return { api, change, changeMany };
 }
 export async function change<T = unknown>(path: string, body?: unknown, method = 'POST', options:Pick<RequestInit,'signal'> = {}) {
@@ -125,29 +126,38 @@ export async function change<T = unknown>(path: string, body?: unknown, method =
   await acknowledgeRefresh(() => refreshAfterChange(path));
   return result;
 }
+type ChangeCommand = string | { path: string; body: unknown };
+type ChangeManyOptions = { signal?: AbortSignal; onApplied?: (index: number) => void };
+
 /** Keep each command acknowledgement, with one completion refresh for a same-domain action. */
-export function changeMany<T = unknown>(paths: readonly string[], body?: unknown, method = 'POST') {
-  return orderedChanges<T>(api, refreshAfterChange, paths, body, method);
+export function changeMany<T = unknown>(commands: readonly ChangeCommand[], body?: unknown, method = 'POST', options?: ChangeManyOptions) {
+  return orderedChanges<T>(api, refreshAfterChange, commands, body, method, options);
 }
 async function orderedChanges<T>(
   deliver: typeof api,
   afterChange: (path: string) => Promise<void>,
-  paths: readonly string[],
+  input: readonly ChangeCommand[],
   body: unknown,
-  method: string
+  method: string,
+  { signal, onApplied }: ChangeManyOptions = {}
 ): Promise<T[]> {
-  const commands = [...paths];
+  const commands = input.map(command => typeof command === 'string' ? { path: command, body } : command);
   if (!commands.length) return [];
-  const domain = commands[0].split('/')[0];
-  if (commands.some(path => path.split('/')[0] !== domain))
+  const domain = commands[0].path.split('/')[0];
+  if (commands.some(({ path }) => path.split('/')[0] !== domain))
     throw new Error('A grouped action must use one command domain.');
   const results: T[] = [];
   try {
-    for (const path of commands) results.push(await deliver<T>(path, body, method));
+    for (const command of commands) {
+      signal?.throwIfAborted();
+      // Finish reading an in-flight acknowledgement before deciding whether to send more.
+      results.push(await deliver<T>(command.path, command.body, method));
+      onApplied?.(results.length - 1);
+    }
     return results;
   } finally {
     // A failed later command still leaves acknowledged earlier commands visible.
-    if (results.length) await acknowledgeRefresh(() => afterChange(commands[0]));
+    if (results.length) await acknowledgeRefresh(() => afterChange(commands[0].path));
   }
 }
 /** A failed page refresh cannot turn an acknowledged command into a failed write. */

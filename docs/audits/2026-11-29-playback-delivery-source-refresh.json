@@ -1,0 +1,52 @@
+{
+  "epoch": "2026-11-29-playback-delivery",
+  "baseline": "253a0ec6b48ca1ed9f7e09364d7b70744658040b",
+  "blanketAcceptance": false,
+  "scope": [
+    "Preserve an outbound watched update across Jellyfin reads and acknowledge the provider baseline after delivery.",
+    "Accept nonnegative Trakt live playback receipt IDs and require a positive safe integer for a completed watch."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "Isolated PostgreSQL fixtures reproduced both live episode reversals and verified Continue advances after delivery.",
+      "A later Jellyfin unwatch still imports and preserves the recorded watch with clear-all disabled.",
+      "The Adventure Time start fixture accepted ID zero without recording or linking a watch. Completed scrobble validation and uncertain-delivery tests still passed."
+    ],
+    "remaining": "The production database and connected provider histories were used for read-only diagnosis only."
+  },
+  "files": {
+    "docs/providers.md": {
+      "previous": "dba860d1d2b6bae3f9534126aa19dc6bb51b8b34affd150dfee0c82cafa74328",
+      "current": "762ac4f1d482ebf9c803c718cf6b24c6aed96830abc8e8b7f88768dfbf9d2be2"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "cb783872601c0147c64f2c9cfbfc2e06c1b92e97f46fea451c94a5104a2f4a53",
+      "current": "2d11ea6e419670b9feaeb76bc545c5bedd74f19cca790a21a911dced22d1f608"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "d05fdc6d6c3315ebffa06774e9194ede38aa71bc7733d9374d18a17b86556810",
+      "current": "6124fee781314fc87d5d711983d88ea5b4e22c26e284165718b757b6d139ed04"
+    },
+    "src/lib/sync/values.server.ts": {
+      "previous": "3853a2054196be4409222062fd83d3109566c69afe0fa90e7bc2086bc42153a6",
+      "current": "89e8f92154492b86c0dc1afdcec803bd2747fafbc71347a21ff11e86e3ce7a9b"
+    },
+    "tests/jellyfin-reconciliation-db.test.ts": {
+      "previous": "6e75503a74768675763d4e01321de25ef7ce95b677c1a85231a2a4e145627237",
+      "current": "fdde2d9b2aea0e015b5d0681e3cf635e64ea03fe7f793493b978f36b40b930cd"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7b43f9e2286206bae1194d33b22ad3b2559628d0d104da8922816389072b4aff",
+      "current": "f664c1c32a31bbbb0099a46f56cdb4bcdb8d711e08eb4bfb7e1437af662ed52b"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "15ef0d07b9259f0657240e3a134d8527a3e9afdd20868d0811076bebebacf98e",
+      "current": "47230ad38762714bf7665163269254073373654c8c66c82e553f20b8462d31bb"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "110fc22a0d465632d0e10b47ada74847c06df6d065ccd5a3c594d37fa021f15c",
+      "current": "a12376c6439ae80cd767fa8566c1eac02a04f90eb90936e7bd7f765bb5f2e45b"
+    }
+  }
+}

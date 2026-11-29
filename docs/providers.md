@@ -64,6 +64,8 @@ Settings → Connections has a per-user conflict preference: Manual (default), C
 
 Provider baselines retain the last observed and agreed values so simultaneous edits and remote removals are distinguishable. Watch state, favourites and resume positions can return to Jellyfin; Trakt handles its enabled tracking categories and complete list membership/order; Seerr reconciles request statuses and permitted request actions. Jellyfin resume reconciliation uses its [user-data API](https://typescript-sdk.jellyfin.org/functions/generated-client.UserDataApiFp.html), separate from live playback reporting. If a server lacks this operation, durable delivery remains failed/pending with its error rather than pretending the value was delivered. Real Trakt account checks and Seerr request mutations remain deferred.
 
+When a watched update for a movie or episode is queued for Jellyfin, an unplayed observation from that connection cannot undo the update while it is pending or running. Coast records the new provider baseline after delivery. A later Jellyfin unwatch follows the normal import and history-removal rules. Trakt can acknowledge live playback with ID zero. A completed Trakt play still needs a positive history ID before Coast can link it.
+
 
 ## Background work
 

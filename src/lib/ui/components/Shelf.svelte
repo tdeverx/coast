@@ -8,12 +8,13 @@
   import type {ComponentProps} from 'svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { combineFilterResets, type FilterGroup, type FilterReset } from '#lib/ui/controls/filters.js';
-  import { onDestroy, untrack, type Snippet } from 'svelte';
+  import { getContext, onDestroy, untrack, type Snippet } from 'svelte';
   import { createShelfSource, type ShelfConfig } from '#lib/ui/shelves/index.js';
   import type { ShelfControl } from '#lib/ui/shelves/types.js';
   import { createShelfSelection } from '#lib/ui/shelves/local.svelte.js';
   import { createShelfLayout } from '#lib/ui/shelves/layout.svelte.js';
   import { createShelfContinuation } from '#lib/ui/shelves/continuation.svelte.js';
+  import { createShelfBulkSelection, shelfSelectionLimit, shelfSelectionTarget } from '#lib/ui/shelves/bulk-selection.svelte.js';
   import { lazyContent } from '#lib/ui/lazy-content.js';
   import Pagination from './Pagination.svelte';
   import { createSequencePlayback } from '#lib/ui/controls/sequence.svelte.js';
@@ -153,11 +154,21 @@
   const manualGrid=$derived(displayLayout==='grid'&&pagination?.kind==='pages'&&pagination.automatic===false);
   const sectionCandidate=$derived(!!sectionHost?.active&&displayLayout==='grid');
   const displayResetKey = $derived(adapter?.resetKey ?? resetKey ?? (filterMode !== 'none' ? selection.resetKey : undefined));
+  const readOnly = getContext<() => boolean>('profile-read-only') ?? (() => false);
+  const shelfScope = $derived(JSON.stringify([page.data.user?.id, displayResetKey, selection.resetKey,
+    adapter?.filters.map(control => control.value), adapter?.controls.map(control => control.value)]));
+  const bulk = createShelfBulkSelection(() => JSON.stringify([shelfScope, page.url.pathname, readOnly()]));
+  const canSelectTitles = $derived(!!page.data.user && !readOnly() && !journal);
+  const bulkRelationships = [
+    { kind: 'watchlist', label: 'Watchlist', icon: 'bookmark' },
+    { kind: 'favourite', label: 'Favourites', icon: 'heart' },
+    { kind: 'collected', label: 'Collection', icon: 'collection' },
+  ] as const;
   const sourceHasMore = $derived(pagination?.kind === 'cursor' ? pagination.hasMore : pagination?.kind === 'pages' ? (displayLayout==='row'||pagination.append||sectionCandidate) && pagination.page < pagination.pages : hasMore);
   const continuation=createShelfContinuation(()=>({
     items:selection.items,row:displayLayout==='row',
     progressive:!children&&!panels&&!journal&&!adapter?.loadPrevious&&!adapter?.appendOnly,
-    scope:JSON.stringify([page.data.user?.id,displayResetKey,selection.resetKey,adapter?.filters.map(control=>control.value),adapter?.controls.map(control=>control.value)]),
+    scope:shelfScope,
     busy:displayBusy,error:displayError,hasMore:sourceHasMore,
     page:pagination?.kind==='pages'?pagination.page:1,
     load:async(number,append)=>{if(adapter)return adapter.load(number,append);onend?.();},
@@ -248,6 +259,19 @@
 </script>
 
 {#if adapter?.sequence}<Dialog bind:open={sequence.open} title={sequence.title} message={sequence.message} actions={sequence.actions} />{/if}
+{#if bulk.active && bulk.confirmation}
+  {@const watching = bulk.confirmation === 'watch'}
+  <Dialog open title={watching ? 'Mark selected titles watched?' : 'Reset playback positions?'}
+    message={watching
+      ? 'This also applies to released episodes and titles inside selected shows, seasons, and collections. Your existing watch history is kept.'
+      : 'Clears saved playback positions for selected titles and their episodes. Watched status and history are kept.'}
+    onclose={() => { bulk.confirmation = undefined; }}>
+    {#snippet footer()}
+      <Button onclick={() => { bulk.confirmation = undefined; }}>Cancel</Button>
+      <Button onclick={() => bulk.track()}>{watching ? 'Mark watched' : 'Reset playback positions'}</Button>
+    {/snippet}
+  </Dialog>
+{/if}
 {#snippet menuActions()}
   {#if adapter?.sequence}<Button item text="Play playlist" icon="play" disabled={sequence.busy} onclick={() => sequence.start()} />{/if}
   {#each adapter?.actions ?? [] as action}<Button item text={action.label} onclick={action.run} />{/each}
@@ -283,6 +307,8 @@
       {@const personalLayout = layoutForCard(cardLayouts, item.kind)}
       {@const personalShape = personalLayout?.settings.shape}
       {@const extra = adapter?.details?.(item)}
+      {@const target = canSelectTitles ? shelfSelectionTarget(item) : undefined}
+      {@const picked = bulk.active && !!target && bulk.has(target.id)}
       <div class={entry.activity ? entry.run ? 'episode-run' : 'entry' : 'shelf-item'}
         style:--mixed-card-ratio={displayMixed ? cardAspectRatio(personalShape && personalShape !== 'auto' ? personalShape : cardStyle.shape) : undefined}
         data-shelf-id={item.entryId ?? item.id} data-shelf-key={entry.key} data-shelf-visible={visibleSocialKeys.has(entry.key) ? '' : undefined}
@@ -293,6 +319,9 @@
       {#snippet cardFooter()}{@render footer?.(item as T)}{/snippet}
       <MediaCard {item} {...cardStyle} retain={()=>adapter?.retain?.(entry.key)??(()=>{})} social={social['workId' in item?item.workId??item.id:item.id]}
         shape={displayMixed ? cardStyle.shape : !journal && rail.overrideShape === null && shape === undefined && adapter?.shape === undefined && ['album', 'track', 'game'].includes(item.kind) ? 'square' : style.shape}
+        onselectmultiple={target && !bulk.active ? () => bulk.start(target) : undefined}
+        selection={target && bulk.active ? { selected: picked, disabled: bulk.busy || !picked && bulk.count >= shelfSelectionLimit,
+          select: () => bulk.toggle(target) } : undefined}
         captionAction={captionAction ? cardAction : undefined} body={body ? cardBody : undefined} footer={footer ? cardFooter : undefined} />
       {#if entry.run}<details class="journal-run">
         <summary>Show {entry.run.length} episodes</summary>
@@ -358,6 +387,28 @@
     />{/if}
 
   {@render before?.()}
+  {#if bulk.active}
+    <div class="bulk-actions" role="group" aria-label="Selected title actions" aria-busy={bulk.busy}>
+      <span role="status">{bulk.busy ? 'Updating titles…' : `${bulk.count} selected${bulk.count === shelfSelectionLimit ? ' · Limit reached' : ''}`}</span>
+      <div class="bulk-buttons">
+        <Button menu panel text="Actions" label="Bulk actions" icon="more" disabled={!bulk.count || bulk.busy}>
+          {#each bulkRelationships as { kind, label, icon } (kind)}
+            <Button menu panel {label} {icon}>
+              <Button item icon="plus" onclick={() => bulk.relationship(kind, true)}>Add to {label}</Button>
+              <Button item icon="close" onclick={() => bulk.relationship(kind, false)}>Remove from {label}</Button>
+            </Button>
+          {/each}
+          {#if bulk.canTrack}
+            <div class="menu-divider" role="separator"></div>
+            <Button item icon="check" onclick={() => { bulk.confirmation = 'watch'; }}>Mark watched…</Button>
+            <Button item icon="rewind" onclick={() => { bulk.confirmation = 'progress'; }}>Reset playback positions…</Button>
+          {/if}
+        </Button>
+        <Button emphasis="subtle" disabled={bulk.busy} onclick={bulk.cancel}>Cancel</Button>
+      </div>
+      {#if bulk.error}<p class="bulk-error small" role="alert">{bulk.error}</p>{/if}
+    </div>
+  {/if}
   {#if displayLayout==='grid' && displayHasPrevious}<div class="load-more"><Button emphasis="subtle" disabled={displayBusy} onclick={()=>rail.loadPrevious()}>Load previous titles</Button></div>{/if}
   <div class="rail-shell" class:mixed-shell={displayMixed}>
   <div
@@ -426,6 +477,22 @@
 </div>
 {/if}
 <style>
+  .bulk-actions {
+    position:sticky;
+    top:var(--app-header-height, 64px);
+    z-index:5;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:var(--row-text-gap);
+    padding:var(--menu-inset);
+    margin-block-end:var(--gutter);
+    border-radius:var(--media-card-corner-radius);
+    background:var(--surface);
+  }
+  .bulk-buttons {display:flex;align-items:center;gap:var(--row-text-gap);}
+  .bulk-error {flex-basis:100%;margin:0;color:var(--danger);}
   .detail-section {margin-top:0;}
   .activity-placeholder{display:flex;align-items:center;gap:8px;margin-bottom:8px;height:24px;}
   .avatar-placeholder{width:20px;}

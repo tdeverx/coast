@@ -877,9 +877,18 @@ test('Trakt playback acknowledges the requested action only after a valid scrobb
   expect(await adapter.scrobble('pause','movie',{trakt:1},41.21)).toMatchObject({id:12,action:'pause'});
   await expect(adapter.scrobble('start','movie',{trakt:1},41.21)).rejects.toMatchObject({code:'invalid-request'});
   expect(await adapter.scrobble('stop','movie',{trakt:1},41.21)).toMatchObject({action:'pause'});
+  const start = {id:0,action:'start',progress:18.06} as const;
+  receipt = start;
+  expect(await adapter.scrobble('start','episode',{trakt:2},18.06)).toEqual(start);
+  const pause = {id:0,action:'pause',progress:41.21} as const;
+  receipt = pause;
+  expect(await adapter.scrobble('pause','movie',{trakt:1},41.21)).toEqual(pause);
+  expect(await adapter.scrobble('stop','movie',{trakt:1},41.21)).toEqual(pause);
   receipt = {id:13,action:'scrobble',progress:100};
   expect(await adapter.scrobble('stop','movie',{trakt:1},100)).toMatchObject({id:13,action:'scrobble'});
-  for(const bad of [{}, {id:0,action:'pause',progress:1}, {id:12,action:'pause',progress:101}]){
+  receipt = {id:0,action:'scrobble',progress:100};
+  await expect(adapter.scrobble('stop','movie',{trakt:1},100)).rejects.toThrow();
+  for(const bad of [{}, {id:-1,action:'pause',progress:1}, {id:0.5,action:'pause',progress:1}, {id:12,action:'pause',progress:101}]){
     receipt=bad;
     await expect(adapter.scrobble('pause','movie',{trakt:1},1)).rejects.toThrow();
   }
