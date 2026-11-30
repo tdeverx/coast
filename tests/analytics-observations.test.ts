@@ -1,7 +1,7 @@
 import {describe,it,expect,afterEach,spyOn} from 'bun:test';
 import { mediaIdentity, parseAnalyticsBatch } from '#lib/analytics/observations.js';
 import { beginAttempt, attachAttempt, playbackObservation, coverageDelta } from '#lib/analytics/playback-client.js';
-import { configureCollection,prepareSearch,commitSearch,flushObservations,observe,selectMedia,recordDetail,actionAttribution,shareDisclosureShown,noteShareDisclosure } from '#lib/analytics/client.js';
+import { configureCollection,prepareSearch,commitSearch,flushObservations,observe,selectMedia,recordDetail,actionAttribution } from '#lib/analytics/client.js';
 
 const profile=crypto.randomUUID(),workId=crypto.randomUUID();
 const common={id:crypto.randomUUID(),sessionId:crypto.randomUUID(),occurredAt:new Date().toISOString()};
@@ -75,11 +75,7 @@ describe('browser collection',()=>{
      expect(observe({type:'detail_open',workId})).toBeUndefined();
    } finally {transport.mockRestore();}
  });
- it('scopes disclosure to the current collection period and separates search refinements from their selections',async()=>{
-   expect(shareDisclosureShown(undefined)).toBe(false);
-   noteShareDisclosure('period-a');
-   expect(shareDisclosureShown('period-a')).toBe(true);expect(shareDisclosureShown('period-b')).toBe(false);
-   noteShareDisclosure(null);
+ it('separates search refinements from their selections',async()=>{
    const transport=spyOn(globalThis,'fetch').mockResolvedValue(new Response(null,{status:204}));
    try {
      configureCollection(profile);

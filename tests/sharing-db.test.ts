@@ -4,6 +4,7 @@ import {getSql,closeDb} from '../src/lib/server/db';
 import {encryptCredential} from '../src/lib/server/security/credentials';
 import {defaultConfig} from '../src/lib/server/config';
 import {updateConfig} from '../src/lib/application/configuration.server';
+import {changeAnalyticsPolicy} from '../src/lib/analytics/policy.server';
 import {createShare,claimShare,startShared,sharedStream,sharedProgress,revokeShare,shareViewer,prepareShared} from '../src/lib/sharing/service.server';
 import {openPublicShare,externalStream} from '../src/lib/sharing/external.server';
 import {publicSharePath} from '../src/lib/sharing/policy';
@@ -170,6 +171,29 @@ run('website invitations always open Coast and use its ordinary direct/relay pol
  await (await sharedStream(grant.token,replay.id,request(replay.url))).text();
  const [limited]=await getSql()`select max_bitrate,bitrate_ceiling from playback_sessions where id=${replay.id}`;
  expect(limited.max_bitrate).toBe(500_000);expect(limited.bitrate_ceiling).toBe(500_000);
+});
+run('guest website opens and starts follow server collection policy across client versions',async()=>{
+ const db=getSql(),link=await createShare(actor,{workId:work,connectionId:connection,hours:1});
+ const kinds=async()=>(await db<{kind:string}[]>`select kind from analytics_events where share_id=${link.id} order by kind`).map(row=>row.kind);
+ await claimShare({token:link.token,analyticsDisclosed:true},null);
+ try {
+  await changeAnalyticsPolicy({enabled:true});
+  await claimShare({token:link.token},actor);
+  await expect(claimShare({token:link.token,unexpected:true},null)).rejects.toThrow();
+  for(const fields of [{},{analyticsDisclosed:false}]){
+   const grant=await claimShare({token:link.token,...fields},null);
+   await claimShare({token:link.token,...fields},null,grant.token);
+   const session=await startShared(grant.token,{mediaId:work,browser});
+   const progress={positionSeconds:0,event:'start',...fields};
+   await expect(sharedProgress(grant.token,session.id,{...progress,unexpected:true})).rejects.toThrow();
+   await sharedProgress(grant.token,session.id,progress);
+   await sharedProgress(grant.token,session.id,progress);
+   await sharedProgress(grant.token,session.id,{event:'stop',positionSeconds:0});
+  }
+  const deadline=Date.now()+2000;
+  while((await kinds()).length<4 && Date.now()<deadline)await Bun.sleep(10);
+  expect(await kinds()).toEqual(['share_open','share_open','share_start','share_start']);
+ }finally{await changeAnalyticsPolicy({enabled:false});}
 });
 run('H.265 is an admin-enabled VRChat option and withdrawing it rejects existing media capabilities',async()=>{
  await expect(createShare(actor,{workId:work,connectionId:connection,target:'vrchat',videoCodec:'hevc'})).rejects.toThrow('disabled');

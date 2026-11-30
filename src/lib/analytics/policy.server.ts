@@ -3,14 +3,10 @@ import { AppError } from '#lib/server/security/errors.js';
 
 export type AnalyticsPolicy = { enabled: boolean; retentionDays: number; since: string | null; activeSince: string | null };
 
-/** The public disclosure identifies the current notice without loading collection history. */
-export async function analyticsDisclosure() {
-  const [row] = await getSql()<{ enabled: boolean; retentionDays: number; periodId: string | null }[]>`
-    select coalesce((s.value->>'enabled')::boolean,false) as enabled,
-      coalesce((s.value->>'retentionDays')::int,90) as "retentionDays", p.id as "periodId"
-    from (values('analytics')) k(key) left join system_settings s using(key)
-    left join analytics_periods p on p.ended_at is null`;
-  return row;
+export async function activeAnalyticsPeriod(): Promise<string | null> {
+  const [period] = await getSql()<{ id: string }[]>`
+    select id from analytics_periods where ended_at is null`;
+  return period?.id ?? null;
 }
 
 export async function analyticsPolicy(): Promise<AnalyticsPolicy> {

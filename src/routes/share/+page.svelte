@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { shareDisclosureShown } from '#lib/analytics/client.js';
-  import ShareDisclosure from '#lib/analytics/Disclosure.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
  import { onMount, untrack } from 'svelte';
  import { page } from '$app/state';
@@ -33,7 +31,12 @@
   busy=true;error='';try {
    await preparation;
    lifetime.signal.throwIfAborted();
-   if(!shared){await request('claim',{...(token?{token}:{id:page.url.searchParams.get('id')}), analyticsDisclosed:page.data?.analyticsEnabled && shareDisclosureShown(page.data.analyticsPeriod)});const next=await request<PageData['shared']>('state');lifetime.signal.throwIfAborted();shared=next;token='';}
+   if(!shared){
+    await request('claim',token?{token}:{id:page.url.searchParams.get('id')});
+    const next=await request<PageData['shared']>('state');
+    lifetime.signal.throwIfAborted();
+    shared=next;token='';
+   }
    lifetime.signal.throwIfAborted();
    if(shared?.mediaType==='reading'){
     if(readingSessionId&&reader.session?.id===readingSessionId){reader.visible=true;return;}
@@ -96,7 +99,4 @@
   <Button onclick={open} disabled={busy}>
     {busy ? 'Preparing…' : shared ? shared.mediaType === 'reading' ? 'Read' : 'Play' : 'Open invitation'}
   </Button>
-  {#if page.data.analyticsEnabled && page.data.analyticsPeriod}
-    <ShareDisclosure period={page.data.analyticsPeriod} />
-  {/if}
 </div>

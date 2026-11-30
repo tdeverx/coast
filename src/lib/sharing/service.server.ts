@@ -73,7 +73,8 @@ export async function revokeShare(actor:SessionUser|null,id:string){
  for(let i=0;i<viewers.length;i+=2)await Promise.allSettled(viewers.slice(i,i+2).map(viewer=>releaseViewer(user.id,viewer.id)));
 }
 export async function claimShare(input:unknown,actor:SessionUser|null,previous?:string){
- const data=v.parse(v.strictObject({token:v.optional(v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{43}$/))),id:v.optional(uuid),analyticsDisclosed:v.optional(v.boolean())}),input);
+ // Previously loaded clients can still include this optional field; collection follows server policy.
+ const data=v.parse(v.strictObject({analyticsDisclosed:v.optional(v.boolean()),token:v.optional(v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{43}$/))),id:v.optional(uuid)}),input);
  if(!data.token&&!data.id)throw new AppError(400,'Supply an invitation.');
  const db=getSql(),session=randomToken();
  const grant=await db.begin(async tx=>{
@@ -88,7 +89,7 @@ export async function claimShare(input:unknown,actor:SessionUser|null,previous?:
   const [viewer]=await tx`insert into share_viewers(share_id,token_hash,host) values(${share.id},${await hashToken(session)},${host}) returning id`;
   return {token:session,expiresAt:share.expires_at,shareId:share.id,viewerId:viewer.id,record:!host&&share.target==='website'};
  });
- if (grant.record && data.analyticsDisclosed) websiteShareEvidence(grant.shareId,grant.viewerId,'share_open',grant.viewerId);
+ if (grant.record) websiteShareEvidence(grant.shareId,grant.viewerId,'share_open',grant.viewerId);
  return {token:grant.token,expiresAt:grant.expiresAt};
 }
 export async function assertShare(share:Record<string,any>,db=getSql()){
@@ -160,7 +161,7 @@ export async function sharedProgress(token:string|undefined,id:string,input:unkn
  and s.revoked_at is null and s.expires_at>now() and p.state<>'stopped' and p.expires_at>now()
  returning p.duration_seconds>0 and p.played_seconds>=p.duration_seconds*${shareCompletionPercent / 100} as complete`;
  if(!changed&&!stop)throw new AppError(410,'This playback session has stopped. Open the link to play again.');
- if (changed && data.event==='start' && data.analyticsDisclosed && !viewer.host && viewer.target==='website')
+ if (changed && data.event==='start' && !viewer.host && viewer.target==='website')
    websiteShareEvidence(viewer.id,viewer.viewer_id,'share_start',id);
  if(measure&&(changed?.complete||stop&&!changed))await completeShare(viewer.owner_id,viewer.id,id);
  if(changed&&viewer.host&&viewer.together)await db`update playback_shares set position_seconds=least(${data.positionSeconds},duration_seconds),paused=${paused},updated_at=now() where id=${viewer.id}`;

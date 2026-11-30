@@ -11,9 +11,6 @@ let lastSelection: {key:string;id:string;at:number;journeyId?:string;surface:Obs
 let search: {query:string;id:string;resultState:'pending'|'partial'|'complete';resultCount?:number;committed?:boolean;resultFinal?:boolean} | undefined;
 let searchJourney: string | undefined;
 let lastCommittedSearch: string | undefined;
-let shareNoticePeriod: string | null = null;
-export function noteShareDisclosure(period:string|null) { shareNoticePeriod=period; }
-export function shareDisclosureShown(period:string|null|undefined) { return !!period && shareNoticePeriod===period; }
 let visit = '';
 let detail: {key:string;id:string;journeyId?:string} | undefined;
 const endpoint = '/api/v1/analytics/events';
