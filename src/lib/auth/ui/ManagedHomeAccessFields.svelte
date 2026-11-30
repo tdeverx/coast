@@ -8,9 +8,9 @@
   import MemberDefaultsFields from '#lib/settings/MemberDefaultsFields.svelte';
   import MemberAccessWindows from '#lib/settings/MemberAccessWindows.svelte';
   import MemberFeatureRows from '#lib/settings/MemberFeatureRows.svelte';
-  import JellyfinPreferenceFields from '#lib/settings/JellyfinPreferenceFields.svelte';
   import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
-  import { homeJellyfinInheritedFlags,homeJellyfinOptionalFlags,syncPlayOptions,unratedItems } from '#lib/auth/jellyfin-preset.js';
+  import JellyfinPreferenceFields from '#lib/settings/JellyfinPreferenceFields.svelte';
+  import { homeJellyfinInheritedFlags,homeJellyfinOptionalFlags,syncPlayOptions,unratedItemLabel,unratedItems } from '#lib/auth/jellyfin-preset.js';
 
   let {access=$bindable(),scope,admin=false}:{access:ManagedProfileAccess;scope?:HomeAccessScope;admin?:boolean}=$props();
   const playbackKeys = Object.keys(homeJellyfinInheritedFlags) as (keyof typeof homeJellyfinInheritedFlags)[];
@@ -31,16 +31,6 @@
   }
 </script>
 
-<SettingsGroup label="Membership" icon="user">
-  <SettingsField label="Membership expiry" hint={scope?.expiresAt ? 'Expiry is limited by the owner’s membership.' : 'Leave blank to follow the owner’s membership.'}>
-    <input type="datetime-local" value={localDate(access.expiresAt)} max={localDate(scope?.expiresAt) || undefined}
-      onchange={event=>access.expiresAt=event.currentTarget.value ? new Date(event.currentTarget.value).toISOString() : null} />
-  </SettingsField>
-  <SettingsSwitch label="Suspend profile" icon="shield" checked={access.suspended} disabled={access.adminSuspended && !admin}
-    descriptionBelow description={access.adminSuspended&&!admin ? 'A Coast administrator suspended this profile.' : 'Close active Coast sessions and prevent sign-in.'}
-    onchange={checked=>access.suspended=checked} />
-</SettingsGroup>
-
 <SettingsGroup label="Jellyfin playback" icon="play">
   {#each playbackKeys as key (key)}
     <SettingsChoice label={homeJellyfinInheritedFlags[key]}
@@ -57,7 +47,7 @@
   </SettingsField>
 </SettingsGroup>
 
-<SettingsGroup label="Jellyfin family restrictions" icon="shield">
+<SettingsGroup label="Family restrictions" icon="shield">
   <SettingsField label="Allowed tags" hint="Separate tags with commas." stacked>
     <input value={access.jellyfin.AllowedTags?.join(', ')??''} onchange={event=>access.jellyfin.AllowedTags=parseTags(event.currentTarget.value)} />
   </SettingsField>
@@ -73,7 +63,7 @@
       onchange={event=>access.jellyfin.MaxParentalSubRating=event.currentTarget.value?event.currentTarget.valueAsNumber:null} />
   </SettingsField>
   {#each unratedItems as kind (kind)}
-    <SettingsSwitch descriptionBelow label={'Block unrated '+(kind==='Movie'?'films':kind==='Series'?'shows':kind.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase())} checked={access.jellyfin.BlockUnratedItems?.includes(kind)??false}
+    <SettingsSwitch descriptionBelow label={unratedItemLabel(kind)} checked={access.jellyfin.BlockUnratedItems?.includes(kind)??false}
       onchange={checked=>access.jellyfin.BlockUnratedItems=checked
         ? [...new Set([...access.jellyfin.BlockUnratedItems??[],kind])]
         : access.jellyfin.BlockUnratedItems?.filter(item=>item!==kind)} />
@@ -123,13 +113,21 @@
   onchange={value=>access.jellyfinConfiguration=value} />
 <GlassSeparator />
 
-{#each [false,true] as experimental}
-  <SettingsGroup label={experimental?'Experimental features':'Coast permissions'}
-    description={experimental?undefined:'Media requests use this profile’s Jellyfin identity in Seerr and stay within the owner’s request permissions and quota.'} icon={experimental?'sparkle':'shield'}>
-    <MemberFeatureRows {experimental} include={homeProfileFeatures} allowed={allows} enabled={key=>access.preferences[key]??allows(key)} unavailable={eligibility}
-      onallow={(key,value)=>{access.permissions[key]=value;if(!value)access.preferences[key]=false;}}
-      ontoggle={(key,value)=>access.preferences[key]=value} />
-  </SettingsGroup>
-{/each}
+<SettingsGroup label="Coast permissions" icon="shield"
+  description="Media requests use this profile’s Jellyfin identity in Seerr and stay within the owner’s request permissions and quota.">
+  <MemberFeatureRows experimental={false} include={homeProfileFeatures} allowed={allows} enabled={key=>access.preferences[key]??allows(key)} unavailable={eligibility}
+    onallow={(key,value)=>{access.permissions[key]=value;if(!value)access.preferences[key]=false;}}
+    ontoggle={(key,value)=>access.preferences[key]=value} />
+</SettingsGroup>
 
 <MemberDefaultsFields bind:preferences={access.defaults} allowAudience={false} />
+
+<SettingsGroup label="Membership" icon="clock">
+  <SettingsField label="Membership expiry" hint={scope?.expiresAt ? 'Expiry is limited by the owner’s membership.' : 'Leave blank to follow the owner’s membership.'}>
+    <input type="datetime-local" value={localDate(access.expiresAt)} max={localDate(scope?.expiresAt) || undefined}
+      onchange={event=>access.expiresAt=event.currentTarget.value ? new Date(event.currentTarget.value).toISOString() : null} />
+  </SettingsField>
+  <SettingsSwitch label="Suspend profile" icon="shield" checked={access.suspended} disabled={access.adminSuspended && !admin}
+    descriptionBelow description={access.adminSuspended&&!admin ? 'A Coast administrator suspended this profile.' : 'Close active Coast sessions and prevent sign-in.'}
+    onchange={checked=>access.suspended=checked} />
+</SettingsGroup>

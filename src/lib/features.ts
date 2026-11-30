@@ -15,9 +15,10 @@ export const featureDefinitions = [
   ['planning', 'Planning & Upcoming', 'Plan media and receive reminders.'],
   ['sharing', 'Playback sharing', 'Create stream links when your administrator has granted permission.'],
   ['requests', 'Media requests', 'Request new media from connected services.'],
-  ['richToasts', 'Rich toasts', 'Show notifications with glass, artwork and stacked edges.'],
+  ['richToasts', 'Rich notifications', 'Show artwork and glass in on-screen notifications.'],
   ['cardTasteScores', 'Taste matches on cards', 'Show personal match scores on media cards. Requires Personalisation.'],
   ['homeProfiles', 'Home profiles', 'Manage profiles that belong to your Coast home.'],
+  ['browseSidebar', 'Browse sidebar', 'Open a left-hand drawer for mediums, pages and shortcuts.'],
   ['api', 'Application API', 'Allow scoped application tokens and webhook delivery.'],
 ] as const;
 export type Feature = typeof featureDefinitions[number][0];
@@ -46,11 +47,16 @@ const experimentFields = {
   parties: 'experimentalParties', planning: 'experimentalPlanning',
   richToasts: 'experimentalRichToasts', cardTasteScores: 'experimentalCardTasteScores',
 } as const;
-export const experimentalFeatures = [...Object.keys(experimentFields), 'homeProfiles'] as readonly Feature[];
+const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar']);
+export const experimentalFeatures = [...Object.keys(experimentFields), ...optInExperiments] as readonly Feature[];
+
+export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices) {
+  return choices?.[key] ?? !optInExperiments.has(key);
+}
 
 export function featureGranted(config: FeatureConfiguration, key: Feature, permissions?: FeaturePermissions, legacySharing = true) {
   if (permissions?.[key] !== undefined) return permissions[key];
-  if (key === 'homeProfiles') return false;
+  if (optInExperiments.has(key)) return false;
   const experiment = experimentFields[key as keyof typeof experimentFields];
   if (experiment) return config[experiment] === true;
   if (key === 'sharing') return config.allowPlaybackSharing && legacySharing;
@@ -63,7 +69,7 @@ export function resolveFeatures(config: FeatureConfiguration, choices: FeatureCh
   const decisions = Object.fromEntries(featureDefinitions.map(([key]) => {
     const granted = featureGranted(config, key, permissions, legacySharing);
     const reason = !granted ? (experimentalFeatures.includes(key) ? 'experiment' : 'administrator')
-      : choices[key] === false || key === 'homeProfiles' && choices.homeProfiles !== true ? 'personal' : null;
+      : !featurePreferenceEnabled(key, choices) ? 'personal' : null;
     return [key, {enabled: reason === null, reason}];
   })) as Record<Feature, FeatureDecision>;
   for (const key of ['presence','parties'] as const) if (decisions[key].enabled && !decisions.social.enabled) decisions[key] = {enabled:false, reason:'social'};
@@ -77,5 +83,5 @@ export function featureValues(config: FeatureConfiguration, choices?: FeatureCho
 
 export function hasWithdrawnFeatures(previous:FeatureValues,next:FeatureValues) {
   // Home profiles retires its own sessions when access changes.
-  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores'].includes(key)&&previous[key]&&!next[key]);
+  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores','browseSidebar'].includes(key)&&previous[key]&&!next[key]);
 }

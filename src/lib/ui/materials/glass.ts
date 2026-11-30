@@ -104,6 +104,28 @@ function displacementMap(
   context.putImageData(image, 0, 0);
   return canvas.toDataURL('image/png');
 }
+
+const displacementMaps = new WeakMap<Document, Map<string, string>>();
+function cachedDisplacementMap(key: string, ...geometry: Parameters<typeof displacementMap>) {
+  let maps = displacementMaps.get(document);
+  if (!maps) displacementMaps.set(document, maps = new Map());
+  const cached = maps.get(key);
+  if (cached) {
+    maps.delete(key);
+    maps.set(key, cached);
+    return cached;
+  }
+
+  const url = displacementMap(...geometry);
+  // Small controls recur across drawers and menus. Bound retained images by both size and count.
+  if (url && url.length <= 32 * 1024) {
+    const oldest = maps.keys().next().value;
+    if (maps.size >= 48 && oldest !== undefined) maps.delete(oldest);
+    maps.set(key, url);
+  }
+  return url;
+}
+
 function addChannel(filter: SVGFilterElement, input: string, result: string, matrix: string) {
   const channel = svgElement('feColorMatrix');
   channel.setAttribute('in', input);
@@ -292,7 +314,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
     );
     const mapKey = `${width}:${height}:${padding}:${radius}:${material.depth}`;
     if (mapCache?.key !== mapKey)
-      mapCache = { key: mapKey, url: displacementMap(width, height, padding, radius, material.depth) };
+      mapCache = { key: mapKey, url: cachedDisplacementMap(mapKey, width, height, padding, radius, material.depth) };
     const mapUrl = mapCache.url;
     if (!mapUrl) {
       clearNative('css', variant, material);

@@ -29,9 +29,18 @@ async page => {
     });
     await p.getByRole('button', { name: 'Load more', exact: true }).click();
     await Promise.race([held, new Promise((_, reject) => setTimeout(() => reject(Error('Required actual response missing.')), 20000))]);
-    await p.getByRole('button', { name: 'Choose action', exact: true }).click();
-    await p.getByRole('menuitemradio', { name: 'Listen', exact: true }).click();
+    const browse = p.getByRole('button', { name: 'Open browse menu', exact: true });
+    const drawer = p.getByRole('dialog', { name: 'Browse', exact: true });
+    const experiment = await browse.count() > 0;
+    if (experiment) {
+      await browse.click();
+      await drawer.getByRole('button', { name: 'Listen', exact: true }).click();
+    } else {
+      await p.getByRole('button', { name: 'Choose action', exact: true }).click();
+      await p.getByRole('menuitemradio', { name: 'Listen', exact: true }).click();
+    }
     await p.waitForURL(url => url.pathname === '/library' && url.searchParams.get('view') === 'listen');
+    if (experiment) await drawer.getByRole('button', { name: 'Close browse', exact: true }).click();
     release();
     await p.waitForFunction(() => document.querySelector('main h2')?.textContent?.includes('albums'));
     const before = await p.locator('main article .caption .title').allTextContents();

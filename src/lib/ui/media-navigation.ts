@@ -25,9 +25,8 @@ function overlayTarget(href: string, section = false) {
     ? settings ?? mediaDetailTarget(href,page.url) ?? (section || active ? sectionTarget(href,page.url) : null)
     : inviteProfileTarget(href);
   if (target && 'kind' in target) {
-    if (target.kind === 'settings' && (!page.data.user || !settingsTargetAllowed(target,page.data.user))) return null;
-    if (page.data.user?.access?.libraryOnly && target.kind !== 'settings' && target.kind !== 'personalise') return null;
-    if (target.kind === 'personalise' && page.data.capabilities?.cardLayouts !== true) return null;
+    if (target.kind === 'settings' && (!page.data.user || !settingsTargetAllowed(target, page.data.user, page.data.capabilities?.cardLayouts))) return null;
+    if (page.data.user?.access?.libraryOnly && target.kind !== 'settings') return null;
   }
   return target;
 }
@@ -68,8 +67,10 @@ export function openMediaDetails(href:string,section=false,replace=false){
     }
 
     if (!isCurrent()) return;
-    const settingsParentDepth = 'kind' in target && target.kind === 'settings' && parentHref
-      ? settingsTarget(parentHref, page.url) ? parent.settingsParentDepth : (parent.mediaDetailDepth ?? 1)
+    const openingSettings = 'kind' in target && target.kind === 'settings';
+    const parentSettings = openingSettings && parentHref ? settingsTarget(parentHref, page.url) : null;
+    const settingsParentDepth = openingSettings && parentHref
+      ? parentSettings ? parent.settingsParentDepth : (parent.mediaDetailDepth ?? 1)
       : undefined;
     await goto(detailPanelUrl(panelAddress(page), target.href), {
       shallow: true, reset: false, replace: replaceCurrent,
@@ -79,6 +80,7 @@ export function openMediaDetails(href:string,section=false,replace=false){
         mediaDetailHref: target.href,
         mediaDetailFromLink: fromLink,
         settingsParentDepth,
+        settingsPreviousHref: parentSettings ? replaceCurrent ? parent.settingsPreviousHref : parentSettings.href : undefined,
         mediaDetailDepth: replaceCurrent ? parent.mediaDetailDepth ?? 1 : parentHref ? (parent.mediaDetailDepth ?? 1) + 1 : 1
       }
     });
@@ -102,7 +104,7 @@ export async function closeMediaDetails() {
   else await goto(detailPanelUrl(panelAddress(page)), {
     shallow: true, reset: false, replace: true,
     state: { ...state, mediaDetailHref: undefined, mediaDetailDepth: undefined,
-      mediaDetailFromLink: undefined, settingsParentDepth: undefined, mediaDetailShelf: undefined },
+      mediaDetailFromLink: undefined, settingsParentDepth: undefined, settingsPreviousHref: undefined, mediaDetailShelf: undefined },
   });
 }
 /** One delegated listener covers anchors, Buttons, menus, heroes and future detail links. */
@@ -111,6 +113,7 @@ export function mediaDetailLinks(node:HTMLElement){
   if(event.defaultPrevented||event instanceof MouseEvent&&(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey))return;
   const link=event.composedPath().find((element):element is HTMLAnchorElement=>element instanceof HTMLAnchorElement);
   if(!link||link.hasAttribute('download')||link.target&&link.target!=='_self'||link.relList.contains('external'))return;
+  if(link.closest('[data-detail-back]'))return;
   if(link.closest('[data-sveltekit-reload]:not([data-sveltekit-reload="false"])'))return;
     return link;
   }

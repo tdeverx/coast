@@ -30,10 +30,12 @@
   import { profilePath } from '#lib/profile/url.js';
   import { copyProfileLink } from '#lib/profile/copy-link.js';
   import { navigateMedia } from '#lib/ui/media-navigation.js';
+  import { adminSettingsHome, settingsHome } from '#lib/settings/navigation.js';
   import { page, navigating } from '$app/state';
   import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
-  import {actionOptions,actionLabels,actionHref,resolveAction,actionRoutes} from '#lib/actions.js';
+  import BrowseSidebar from '#lib/ui/panels/BrowseSidebar.svelte';
+  import {actionOptions,actionLabels,actionIcons,actionHref,resolveAction,actionRoutes} from '#lib/actions.js';
   import type {LibrarySurface} from '#lib/library.js';
   import {goto,beforeNavigate} from '$app/navigation';
   import { reader, hideReading } from '#lib/reading/client.svelte.js';
@@ -59,7 +61,7 @@
   }
   import { slidingPill } from '#lib/ui/materials/sliding-pill.js';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
-  let { user, unread = 0, friendRequests = 0, publicBrowse = true, hasActiveLinks = false }: { user: { username: string; role: string; settings?:import('#lib/server/db/schema.js').UserSettings; access?:import('#lib/auth/invites.js').CoastAccess } | null; unread?: number; friendRequests?:number; publicBrowse?:boolean; hasActiveLinks?:boolean } =
+  let { user, unread = 0, friendRequests = 0, publicBrowse = true, hasActiveLinks = false, previewBrowse = false }: { user: { username: string; role: string; settings?:import('#lib/server/db/schema.js').UserSettings; access?:import('#lib/auth/invites.js').CoastAccess } | null; unread?: number; friendRequests?:number; publicBrowse?:boolean; hasActiveLinks?:boolean; previewBrowse?:boolean } =
     $props();
   const restricted=$derived(allowed('libraryOnly',user?.access?.libraryOnly===true));
   let streamCount=$state<number|null>(null);
@@ -95,7 +97,9 @@
     experimentalMusic:allowed('music',page.data.experimentalMusic),experimentalGaming:allowed('game',page.data.experimentalGaming),
     experimentalBooks:allowed('book',page.data.experimentalBooks),experimentalComics:allowed('comic',page.data.experimentalComics)});
   const actions=$derived(actionOptions(actionConfig).filter(option=>!!user||option.value==='watch'));
-  const action=$derived(user?resolveAction(page.url.searchParams,user?.settings?.action,actionConfig):'watch');
+  let previewMedium = $state<LibrarySurface>();
+  const action=$derived(previewMedium && actions.some(option => option.value === previewMedium) ? previewMedium
+    : user ? resolveAction(page.url.searchParams,user.settings?.action,actionConfig) : 'watch');
   let changingAction=$state(false);
   let actionError=$state('');
   let actionRequest:AbortController|undefined;
@@ -103,12 +107,13 @@
   $effect(()=>{const owner=actionOwner;return()=>{if(owner!==undefined)actionRequest?.abort();};});
   $effect(()=>{
     const selected=page.url.searchParams.get('view')??page.url.searchParams.get('surface');
-    if(!preview&&actions.length&&selected&&selected!==action&&actionRoutes.includes(page.url.pathname))void goto(actionHref(page.url.pathname,action,page.url.searchParams.get('q')??''),{replaceState:true});
+    if(!preview&&actions.length&&selected&&selected!==action&&actionRoutes.includes(page.url.pathname))void goto(actionHref(page.url.pathname,action,page.url.searchParams.get('q')??''),{replace:true});
   });
   let actionNavigation = 0;
   beforeNavigate(navigation => { if (!navigation.shallow) actionNavigation++; });
   async function chooseAction(value:LibrarySurface){
     if(changingAction||value===action)return;
+    if(preview){previewMedium=value;return;}
     changingAction=true;actionError='';
     const controller=new AbortController();actionRequest=controller;const owner=user?.username;
     // Saving settings can refresh old route data while a new Search is entering.
@@ -131,6 +136,12 @@
     { label: 'Discover', href: actionHref('/discover',action),icon:'discover' as const },
     { label: 'Search', href: actionHref('/search',action),icon:'search' as const },
   ] : publicBrowse ? [{label:'Discover',href:'/discover',icon:'discover' as const},{label:'Search',href:'/search',icon:'search' as const}] : []);
+  const browseId = `${previewId}-browse`;
+  const canChooseAction = $derived(!restricted && actions.length > 0 && nav.length > 0);
+  const canBrowse = $derived(canChooseAction && (preview ? previewBrowse : !!user && page.data.capabilities?.browseSidebar === true));
+  const canPlan = $derived(!!user && !restricted && allowed('planning', !!page.data.experiments.planning));
+  let browseOpen = $state(false);
+  $effect(() => { if (!canBrowse) browseOpen = false; });
   reportFailure(()=>status.error);
 </script>
 
@@ -142,10 +153,19 @@
   <div class="header-inner content">
     <div class="action-home">
     <a class="brand-home" href={restricted?'/library':user?actionHref('/for-you',action):publicBrowse?'/discover?view=watch':'/login'} aria-label="Coast home"><Brand compact size={32} /></a>
-    {#if !restricted&&actions.length&&nav.length}<Button menu align="start" triggerClass="action-trigger" label="Choose action" disabled={changingAction}>
-      {#snippet trigger()}<span>{actionLabels[action]}</span><span class="action-chevron"><Icon name="right"/></span>{/snippet}
-      {#each actions as option}<Button item selection="radio" checked={option.value===action} onclick={()=>chooseAction(option.value)}>{option.label}</Button>{/each}
-    </Button>{/if}
+    {#if canBrowse}
+      <button type="button" class="icon-button" aria-label="Open browse menu" aria-haspopup="dialog"
+        aria-expanded={browseOpen} aria-controls={browseId} onclick={() => browseOpen = true}>
+        <Icon name="menu" />
+      </button>
+    {:else if canChooseAction}
+      <Button menu align="start" triggerClass="action-trigger" label="Choose action" disabled={changingAction}>
+        {#snippet trigger()}<span>{actionLabels[action]}</span><span class="action-chevron"><Icon name="right"/></span>{/snippet}
+        {#each actions as option (option.value)}
+          <Button item icon={actionIcons[option.value]} selection="radio" checked={option.value === action} onclick={() => chooseAction(option.value)}>{option.label}</Button>
+        {/each}
+      </Button>
+    {/if}
     </div>
     {#if nav.length}
     <nav
@@ -228,17 +248,14 @@
               {/if}
             </Button>
           {/if}
-          {#if allowed('planning',!!page.data.experiments.planning)}<Button item icon="list" href="/planning">Planning · experimental</Button>{/if}
           {#if !restricted}<div class="menu-divider" role="separator"></div>{/if}
-          {#if page.data.capabilities?.cardLayouts === true}
-            <Button item icon="settings05" href="/personalise">Personalise</Button>
-          {/if}
+          {#if canPlan}<Button item icon="list" href="/planning">Planning · experimental</Button>{/if}
           {#if page.data.capabilities?.homeProfiles === true || page.data.activeHomeProfile}
             <Button item icon="friends" href="/home-profiles">Switch profile</Button>
           {/if}
           {#if page.data.linkedHomes}<Button item icon="link" href="/home-profiles/linked">Linked homes</Button>{/if}
-          <Button item icon="settings" href="/settings">Settings</Button>
-          {#if user.role === 'admin'}<Button item icon="shield" href="/settings/admin"
+          <Button item icon="settings" href={settingsHome}>Settings</Button>
+          {#if user.role === 'admin' && !restricted}<Button item icon="shield" href={adminSettingsHome}
               >Admin</Button>{/if}
           <div class="menu-divider" role="separator"></div>
           <form method="POST" action="/logout" onsubmit={event=>{if(preview)event.preventDefault();}}>
@@ -249,6 +266,13 @@
     </div>
   </div>
 </header>
+
+{#if canBrowse}
+  <BrowseSidebar id={browseId} open={browseOpen} onclose={() => browseOpen = false} medium={action}
+    options={actions} items={nav} signedIn={!!user} switching={changingAction} onmedium={chooseAction}
+    requests={allowed('requests', !!page.data.capabilities?.requests)}
+    planning={canPlan} />
+{/if}
 
 <style>
   .status-choice {display:inline-flex;align-items:center;gap:8px;}
@@ -280,7 +304,7 @@
     pointer-events: auto;
   }
   .action-home {display:flex;align-items:center;gap:8px;flex-shrink:0;}
-  .action-home :global(.action-trigger) {display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;padding:0;border:0;background:transparent;color:inherit;font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:var(--leading-tight);cursor:pointer;}
+  .action-home :global(.action-trigger) {display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;min-block-size:44px;padding:0;border:0;background:transparent;color:inherit;font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:var(--leading-tight);cursor:pointer;}
   .action-chevron {display:inline-flex;transform:rotate(90deg);flex-shrink:0;}
   .brand-home {
     display: grid;

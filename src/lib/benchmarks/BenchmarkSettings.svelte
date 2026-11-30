@@ -54,10 +54,10 @@
   });
   reportFailure(()=>error);
 </script>
-<div class="stack">
+<div class="settings-sections">
   <SettingsGroup label="Run a local benchmark" icon="play">
     {@render runButton()}
-    <div class="settings-field-help stack">{@render explanation()}</div>
+    <div class="stack">{@render explanation()}</div>
   </SettingsGroup>
   <SettingsGroup label="Benchmark history" icon="history" reveal={current.page > 1}
     description={`${current.total} recorded ${current.total===1?'run':'runs'}`}>
@@ -69,8 +69,8 @@
   <Button icon="play" disabled={busy||!!current.activeId} onclick={()=>void run()}>{busy?'Queueing…':current.activeId?'Benchmark queued or running':'Run benchmark'}</Button>
 {/snippet}
 {#snippet explanation()}
-    <p class="small">One run at a time. Queries are read only and make no provider requests. There is one warm-up followed by five measured rounds (ten for a database round trip). Each statement is limited to five seconds; the workload stops starting new probes after 30 seconds, allowing the current statement to finish.</p>
-    <p class="small">Process CPU and memory observed during a run describe the whole Coast process, including other traffic. Observed peaks can miss short spikes. These checks do not measure browser rendering, playback or cold-cache performance. Comparisons require the same workload, runtime and hardware context, with no other background jobs observed; Collection comparisons also require matching account data and catalogue revision. The fixed journal and database round-trip checks can compare across catalogue changes. Changed hardware or limits start a new comparison group.</p>
+    <p class="settings-field-help">One run at a time. Queries are read only and make no provider requests. There is one warm-up followed by five measured rounds (ten for a database round trip). Each statement is limited to five seconds; the workload stops starting new probes after 30 seconds, allowing the current statement to finish.</p>
+    <p class="settings-field-help">Process CPU and memory observed during a run describe the whole Coast process, including other traffic. Observed peaks can miss short spikes. These checks do not measure browser rendering, playback or cold-cache performance. Comparisons require the same workload, runtime and hardware context, with no other background jobs observed; Collection comparisons also require matching account data and catalogue revision. The fixed journal and database round-trip checks can compare across catalogue changes. Changed hardware or limits start a new comparison group.</p>
 {/snippet}
 {#snippet results()}
     {#if !current.runs.length}<EmptyState title="No benchmark results" description="Run a benchmark to record a baseline for this installation." icon="clock" />
@@ -100,10 +100,9 @@
     <Pagination page={current.page} pages={current.pages} label="Benchmark history pages" onchange={changePage} />
 {/snippet}
 <style>
-  .result{padding:16px 0;border-bottom:1px solid var(--line);min-width:0;}
-  h3{font-size:var(--text-md);margin:0 0 6px;}
+  .result{display:grid;gap:var(--auth-action-gap);padding:var(--auth-gap) var(--settings-copy-inset, var(--auth-gap));border-bottom:1px solid var(--line);min-width:0;}
+  h3{font-size:var(--text-md);line-height:var(--leading-tight);margin:0;}
   p{overflow-wrap:anywhere;}
-  .metrics{margin:12px 0;}
-  .metric{justify-content:space-between;flex-wrap:wrap;gap:4px 16px;padding:6px 0;}
-  details{margin-top:12px;} summary{cursor:pointer;}
+  .metrics{display:grid;gap:var(--row-text-gap);}
+  .metric{justify-content:space-between;gap:var(--row-text-gap) var(--auth-gap);}
 </style>

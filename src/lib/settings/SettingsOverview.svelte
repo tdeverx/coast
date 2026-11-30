@@ -1,304 +1,191 @@
 <script lang="ts">
-  import { tick, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
-  import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import SettingsPanels from '#lib/ui/cards/editor/SettingsPanels.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
-  import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
-  import { administratorSettings, settingsTitles, type SettingsSection } from './sections';
+  import type { SettingsPage } from './navigation.js';
+  import { settingsPageSlide } from './page-motion.js';
+  import { settingsTitles, type SettingsSection } from './sections.js';
   import './settings-surface.css';
 
-  let { section, requestedArea, requestedGroup, identity, appearanceNote, privacyNote,
-    admin, libraryOnly, homeProfiles = false, saveForm, busy, dirty, onclose, children: content, dialogs, subnavigation, panelKey }: {
-    section?: SettingsSection;
-    requestedArea: string | null;
-    requestedGroup: string | null;
-    identity: { name: string; avatar?: string | null };
+  let { location, identity, appearanceNote, privacyNote, libraryOnly, returnFromPersonalise = false,
+    saveForm, busy, dirty, onclose, onback, children, footer, dialogs }: {
+    location: SettingsPage;
+    identity: { name: string; avatar?: string | null; detail: string };
     appearanceNote: string;
     privacyNote: string;
-    admin: boolean;
     libraryOnly: boolean;
-    homeProfiles?: boolean;
+    returnFromPersonalise?: boolean;
     saveForm?: string;
     busy: boolean;
     dirty: boolean;
     onclose: () => void;
+    onback: (event: MouseEvent) => void;
     children: Snippet;
+    footer?: Snippet;
     dialogs?: Snippet;
-    subnavigation?: Snippet;
-    panelKey?: string;
   } = $props();
 
   const icons: Record<SettingsSection, IconName> = {
     account: 'user', api: 'key', appearance: 'image', collection: 'collection', connections: 'link',
-    features: 'sparkle', pending: 'retry', playback: 'play', privacy: 'shield', users: 'friends',
-    activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler', 'features-policy': 'sparkle',
-    integrations: 'server', jobs: 'clock', policies: 'shield',
+    features: 'sliders', pending: 'refresh', personalise: 'settings05', playback: 'play', privacy: 'shield', users: 'friends',
+    activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler', 'features-policy': 'shield',
+    accounts: 'friends', integrations: 'server', jobs: 'clock', maintenance: 'settings', policies: 'shield',
+    language: 'discover', notifications: 'bell', sync: 'refresh', 'playback-invitations': 'share', developer: 'sliders',
   };
-  const options = [
-    { value: 'personal', label: 'Personal', href: '/settings' },
-    { value: 'admin', label: 'Admin', href: '/settings?area=admin' },
-  ];
-  const inlinePersonal = new Set<SettingsSection>(['account', 'appearance', 'playback', 'collection', 'privacy', 'features', 'api', 'connections']);
-  const expanded = $derived(section && inlinePersonal.has(section) ? section : undefined);
-  const overview = $derived(!section || !!expanded);
-  const showAdmin = $derived(admin && !libraryOnly);
-  const area = $derived(showAdmin && (section
-    ? administratorSettings.some(([id]) => id === section)
-    : ['admin', 'accounts', 'system'].includes(requestedArea ?? '')) ? 'admin' : 'personal');
-  const direction = $derived(area === 'admin' ? 1 : -1);
-  const title = $derived(section === 'users' && panelKey === 'invites' ? 'Invitations'
-    : section === 'users' && panelKey === 'defaults' ? 'Invitation defaults'
-    : section === 'users' ? 'Members' : section ? settingsTitles[section] : 'Settings');
-  const installation = ['admin', 'features-policy', 'policies'] as const;
-  const operations = ['jobs', 'backups', 'benchmarks', 'activity'] as const;
-  const systemGroup = $derived((installation as readonly SettingsSection[]).some(id => id === section) ? 'installation'
-    : (operations as readonly SettingsSection[]).some(id => id === section) ? 'operations' : undefined);
-  const activeGroup = $derived(systemGroup ?? (requestedGroup === 'installation' || requestedGroup === 'operations' ? requestedGroup : undefined));
-  const backHref = $derived(section === 'pending' ? '/settings/connections'
-    : systemGroup ? `/settings?area=admin&group=${systemGroup}`
-      : area === 'admin' ? '/settings?area=admin' : '/settings');
-  let frame: HTMLDivElement;
-  const pageKey = $derived(`${section ?? area}:${panelKey ?? ''}`);
-  const standaloneSection = $derived(section && !overview && !systemGroup ? section : undefined);
-  const preferences = $derived(([
-    ['appearance', 'Appearance', appearanceNote],
-    ...libraryOnly ? [] : [['playback', 'Playback'], ['collection', 'Collection'], ['privacy', 'Privacy & social', privacyNote]],
-    ['features', 'Features'],
-  ] as [SettingsSection, string, string?][]));
+  const titleId = $props.id();
+  let heading: HTMLHeadingElement;
+  let previous = untrack(() => location);
+  let direction = $state<-1 | 1>(1);
 
-  $effect(() => {
-    const current = standaloneSection;
-    if (!current) return;
-    const currentArea = area;
+  function focusReturnedHeading(node: HTMLHeadingElement) {
+    if (returnFromPersonalise) node.focus({ preventScroll: true });
+  }
+
+  $effect.pre(() => {
+    const next = location;
+    if (next.key === previous.key) return;
+    direction = next.depth < previous.depth ? -1 : 1;
+    previous = next;
     void tick().then(() => {
-      if (current !== standaloneSection) return;
-      frame?.querySelector<HTMLElement>(`[data-settings-scroll="${currentArea}"]`)?.scrollTo({ top: 0 });
+      if (location.key === next.key) heading?.focus({ preventScroll: true });
     });
   });
-
 </script>
 
 {#snippet row(label: string, icon: IconName, href: string, note?: string)}
-  {@const descriptionId = note ? `settings-note-${encodeURIComponent(href)}` : undefined}
-  <a class="menu-row overview-row" {href} aria-label={label} aria-describedby={descriptionId}>
+  <a class="menu-row overview-row" {href}>
     <Icon name={icon} size={16} />
     <span class="overview-label">{label}</span>
-    {#if note}<span id={descriptionId} class="menu-row-note overview-note">{note}</span>{/if}
+    {#if note}<span class="menu-row-note overview-note">{note}</span>{/if}
     <span class="menu-chevron"><Icon name="right" size={16} /></span>
   </a>
 {/snippet}
 
-{#snippet sectionRow(id: SettingsSection)}
-  {@render row(settingsTitles[id], icons[id], `/settings/${id}`)}
+{#snippet sectionRow(id: SettingsSection, note?: string, label = settingsTitles[id])}
+  {@render row(label, icons[id], `/settings/${id}`, note)}
 {/snippet}
 
-{#snippet group(label: string, rows: Snippet)}
-  <section class="overview-group">
-    <h2>{label}</h2>
-    <AuthSurface>{@render rows()}</AuthSurface>
-  </section>
+{#snippet personal()}
+  <AuthSurface>
+    <a class="menu-row settings-identity-row" href="/settings/account" aria-label={`Account settings for ${identity.name}`}>
+      <AccountIdentity {...identity} />
+      <span class="menu-chevron"><Icon name="right" size={16} /></span>
+    </a>
+  </AuthSurface>
+  <AuthSurface>
+    {@render sectionRow('appearance', appearanceNote)}
+    {#if libraryOnly}
+      {@render row('Reading', 'library', '/settings/playback')}
+    {:else}
+      {@render sectionRow('playback')}
+    {/if}
+    {@render sectionRow('language')}
+    {#if !libraryOnly}{@render sectionRow('collection')}{/if}
+    {@render sectionRow('notifications')}
+    {@render sectionRow('privacy', libraryOnly ? undefined : privacyNote)}
+    {#if !libraryOnly}
+      {@render sectionRow('connections')}
+    {/if}
+    {@render sectionRow('features')}
+  </AuthSurface>
 {/snippet}
 
-{#snippet sectionBody(heading = true)}
-  {#if heading}<h2 class="section-heading">{title}</h2>{/if}
-  {@render subnavigation?.()}
-  {@render content()}
+{#snippet administrator()}
+  <AuthSurface>
+    {@render sectionRow('admin')}
+    {@render sectionRow('accounts')}
+    {@render sectionRow('policies')}
+    {@render sectionRow('integrations')}
+    {@render sectionRow('maintenance')}
+  </AuthSurface>
 {/snippet}
 
-{#snippet personalRow(id: SettingsSection, label = settingsTitles[id], note?: string, showContent = true)}
-  {@const selected = showContent && expanded === id}
-  {@const descriptionId = note ? `settings-note-${id}` : undefined}
-  <a class="menu-row overview-row" href={selected ? '/settings' : `/settings/${id}`}
-    aria-label={label} aria-describedby={descriptionId} aria-expanded={selected} aria-controls={selected ? 'settings-section-content' : undefined}>
-    <Icon name={icons[id]} size={16} />
-    <span class="overview-label">{label}</span>
-    {#if note}<span id={descriptionId} class="menu-row-note overview-note">{note}</span>{/if}
-    <span class="menu-chevron identity-chevron" class:expanded={selected}><Icon name="right" size={16} /></span>
-  </a>
-{/snippet}
-
-{#snippet inlineBody()}
-  {#key pageKey}
-    <div id="settings-section-content" class="inline-section">{@render sectionBody(false)}</div>
-  {/key}
-{/snippet}
-
-{#snippet personal(showContent: boolean)}
-  {#if showContent && expanded === 'account'}
-    {@render inlineBody()}
-    <GlassSeparator />
-  {/if}
-  {#if homeProfiles && !libraryOnly}
-    <AuthSurface>{@render row('Manage profiles','friends','/home-profiles?manage=1')}</AuthSurface>
-    <GlassSeparator />
-  {/if}
-  {#if !libraryOnly}
-    <AuthSurface>{@render personalRow('connections', 'Connections', undefined, showContent)}</AuthSurface>
-    {#if showContent && expanded === 'connections'}{@render inlineBody()}{/if}
-    <GlassSeparator />
-  {/if}
-  <section class="overview-group" aria-label="Preferences">
-    <h2>Preferences</h2>
-    {#each preferences as [id, label, note] (id)}
-      <AuthSurface>{@render personalRow(id, label, note, showContent)}</AuthSurface>
-      {#if showContent && expanded === id}{@render inlineBody()}{/if}
-    {/each}
-  </section>
-  {#if !libraryOnly}
-    <GlassSeparator />
-    <section class="overview-group" aria-label="Account access">
-      <h2>Account access</h2>
-      <AuthSurface>{@render personalRow('api', 'API access', undefined, showContent)}</AuthSurface>
-      {#if showContent && expanded === 'api'}{@render inlineBody()}{/if}
-    </section>
-  {/if}
-{/snippet}
-
-{#snippet administrator(showContent: boolean)}
-  {#snippet accounts()}
-    {@render row('Members', 'friends', '/settings/users')}
+{#snippet accounts()}
+  <AuthSurface>
+    {@render sectionRow('users')}
     {@render row('Invitations', 'ticket', '/settings/users?view=invites')}
-    {@render row('Invitation defaults', 'sliders', '/settings/users?view=defaults')}
-  {/snippet}
-  {@render group('Accounts', accounts)}
-  <GlassSeparator />
-  <section class="overview-group" aria-label="System">
-    <h2>System</h2>
-    <AuthSurface>{@render sectionRow('integrations')}</AuthSurface>
-    {#each [{ id: 'installation', title: 'Installation', icon: 'settings', sections: installation },
-      { id: 'operations', title: 'Operations', icon: 'clock', sections: operations }] as item (item.id)}
-      {@const selected = showContent && activeGroup === item.id}
-      <AuthSurface>
-        <a class="menu-row overview-row" href={selected ? '/settings?area=admin' : `/settings?area=admin&group=${item.id}`}
-          aria-expanded={selected}>
-          <Icon name={item.icon as IconName} size={16} />
-          <span class="overview-label">{item.title}</span>
-          <span class="menu-chevron identity-chevron" class:expanded={selected}><Icon name="right" size={16} /></span>
-        </a>
-      </AuthSurface>
-      {#if selected}
-        <div class="inline-section">
-          {#each item.sections as id (id)}
-            <AuthSurface>
-              <a class="menu-row overview-row" aria-expanded={section === id}
-                aria-controls={section === id ? 'settings-section-content' : undefined}
-                href={section === id ? `/settings?area=admin&group=${item.id}` : `/settings/${id}`}>
-                <Icon name={icons[id]} size={16} />
-                <span class="overview-label">{settingsTitles[id]}</span>
-                <span class="menu-chevron identity-chevron" class:expanded={section === id}><Icon name="right" size={16} /></span>
-              </a>
-            </AuthSurface>
-            {#if section === id}
-              {@render inlineBody()}
-            {/if}
-          {/each}
-        </div>
-      {/if}
-    {/each}
-  </section>
-  <GlassSeparator />
-  <AuthSurface>{@render row('UI reference', 'sliders', '/ui-preview')}</AuthSurface>
+    {@render row('Access presets', 'sliders', '/settings/users?view=defaults')}
+    {@render sectionRow('features-policy')}
+  </AuthSurface>
 {/snippet}
 
-<div class="settings-frame" bind:this={frame}>
-  <header class="settings-chrome">
-    <h1 class="visually-hidden" tabindex="-1">{title}</h1>
-    <AuthSurface>
-      <a class="menu-row overview-identity" href={expanded === 'account' ? '/settings' : '/settings/account'} aria-label={`Account settings for ${identity.name}`}
-        aria-expanded={expanded === 'account'} aria-controls={expanded === 'account' ? 'settings-section-content' : undefined}>
-        <AccountIdentity {...identity} detail={libraryOnly ? 'Library-only account' : admin ? 'Administrator' : 'Coast account'} />
-        <span class="identity-chevron" class:expanded={section === 'account'}><Icon name="right" size={16} /></span>
-      </a>
-    </AuthSurface>
-    <nav aria-label="Settings navigation" class:save-only={!!saveForm && !showAdmin}>
-      <AuthSurface anchor>
-        <Button href={section ? backHref : undefined} onclick={section ? undefined : onclose}
-          size="segment" icon="arrowLeft" label={section ? `Back to ${area === 'admin' ? 'Admin' : section === 'pending' ? 'Connections' : 'Personal'}` : 'Close Settings'} />
-      </AuthSurface>
-      {#if saveForm}
+{#snippet maintenance()}
+  <AuthSurface>
+    {@render sectionRow('jobs')}
+    {@render sectionRow('backups')}
+    {@render sectionRow('activity')}
+    {@render sectionRow('benchmarks')}
+    {@render sectionRow('developer')}
+  </AuthSurface>
+{/snippet}
+
+<div class="settings-frame settings-aligned">
+  <header>
+    <nav class="settings-chrome settings-page-controls settings-row-column" aria-label={location.admin ? 'Admin navigation' : 'Settings navigation'}>
+      <div class="settings-leading-action" data-detail-back={location.parent ? '' : undefined}>
         <AuthSurface anchor>
-          <Button size="segment" type="submit" form={saveForm} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</Button>
+          <Button href={location.parent} onclick={location.parent ? onback : onclose} size="segment" icon="arrowLeft"
+            class="settings-chrome-button" label={location.parent ? 'Back' : location.admin ? 'Close Admin' : 'Close Settings'} />
         </AuthSurface>
-      {/if}
-      {#if showAdmin}
-        <div class="area-control">
+      </div>
+      <h1 class="settings-page-title" id={titleId} bind:this={heading} tabindex="-1" use:focusReturnedHeading>{location.title}</h1>
+      {#if saveForm}
+        <div class="settings-ending-action">
           <AuthSurface anchor>
-            <SegmentedControl label="Settings area" {options} value={area} material="clear" />
+            <Button size="segment" class="settings-chrome-button" icon="save" type="submit" form={saveForm}
+              label={busy ? 'Saving…' : 'Save'} title={busy ? 'Saving…' : 'Save'} disabled={busy || !dirty} />
           </AuthSurface>
         </div>
       {/if}
     </nav>
   </header>
 
-  <SettingsPanels section={area} {direction}>
-    {#snippet children(panel)}
+  <div class="settings-pages" in:settingsPageSlide|global={returnFromPersonalise ? -1 : undefined}>
+    <SettingsPanels section={location.key} {direction} liveBackdrop pageNavigation>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard accessible.) -->
-      <div class="settings-scroll" role="region" aria-label={`${title} content`} tabindex="0" data-select-viewport
-        data-settings-scroll={panel}>
-        <div class="settings-content">
-          {#if section && !overview && !systemGroup && panel === area}
-            {#key pageKey}
-              {@render sectionBody()}
-            {/key}
-          {:else if panel === 'personal'}
-            {@render personal(panel === area)}
-          {:else if showAdmin}
-            {@render administrator(panel === area)}
+      <div class="settings-scroll" role="region" aria-labelledby={titleId} tabindex="0" data-select-viewport>
+        <div class="settings-content settings-row-column">
+          {#if location.section === 'accounts'}
+            {@render accounts()}
+          {:else if location.section === 'maintenance'}
+            {@render maintenance()}
+          {:else if location.section}
+            {@render children()}
+          {:else if location.admin}
+            {@render administrator()}
+          {:else}
+            {@render personal()}
           {/if}
         </div>
       </div>
-    {/snippet}
-  </SettingsPanels>
-  {#if section}{@render dialogs?.()}{/if}
+    </SettingsPanels>
+  </div>
+  {#if footer}<footer class="settings-footer settings-row-column">{@render footer()}</footer>{/if}
+  {#if location.section}{@render dialogs?.()}{/if}
 </div>
 
 <style>
   .settings-frame {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: var(--segment-height) minmax(0, 1fr) auto;
     inline-size: min(100%, var(--auth-width));
     block-size: 100%;
     min-block-size: 0;
   }
-  .settings-chrome { display: grid; position: relative; z-index: 2; gap: var(--auth-gap); }
-  .settings-chrome nav { display: flex; align-items: center; gap: var(--auth-action-gap); }
-  .settings-chrome nav.save-only { justify-content: space-between; }
-  .area-control { margin-inline-start: auto; }
-  .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .settings-scroll {
-    min-block-size: 0;
-    overflow: hidden auto;
-    overscroll-behavior-y: contain;
-    scrollbar-width: none;
-    scroll-padding-block: var(--auth-gap);
-  }
-  .settings-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .settings-pages { display: grid; min-block-size: 0; min-inline-size: 0; }
+  .settings-scroll { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .settings-footer { display: grid; align-items: center; min-block-size: var(--segment-height); }
   .settings-content {
     display: grid;
     align-content: start;
-    gap: var(--auth-gap);
-    padding-block: var(--auth-gap);
+    gap: var(--settings-group-gap);
+    padding-block: var(--auth-gap) var(--settings-group-gap);
     min-inline-size: 0;
   }
-  .section-heading { color: var(--ink); font-size: var(--text-xl); font-weight: var(--weight-semibold); margin: 0; }
-  .overview-group { display: grid; gap: var(--auth-action-gap); }
-  .inline-section { display: grid; gap: var(--auth-gap); min-inline-size: 0; margin-block: var(--auth-gap); }
-  .overview-group h2 {
-    margin: 0;
-    padding-inline: calc(var(--menu-frame-inset) + var(--menu-item-inset));
-    color: var(--muted);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-menu);
-  }
-  .overview-row { min-block-size: var(--editor-row-height); }
   .overview-label { flex: 1; min-inline-size: 0; }
   .overview-note { flex: 0 1 auto; max-inline-size: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .overview-note + .menu-chevron { margin-inline-start: 0; }
-  .overview-identity { min-block-size: 60px; }
-  .identity-chevron { display: flex; margin-inline-start: auto; }
-  .identity-chevron.expanded { transform: rotate(90deg); }
 </style>

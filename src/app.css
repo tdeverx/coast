@@ -74,7 +74,9 @@
   --text-hero-mobile: 34px;
   --text-hero: 58px;
   --weight-regular: 400;
+  --weight-medium: 500;
   --weight-semibold: 650;
+  --weight-strong: 700;
   --weight-bold: 800;
   --leading-solid: 1;
   --leading-tight: 1.2;
@@ -83,6 +85,7 @@
   --leading-menu: 20px;
   --leading-relaxed: 1.6;
   --tracking-tight: -0.025em;
+  --tracking-normal: normal;
   --tracking-wide: 0.08em;
   --fast: 160ms;
   --motion: 240ms;

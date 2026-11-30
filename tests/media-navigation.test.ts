@@ -43,7 +43,7 @@ const boundaryUrl=moduleUrl(`
  export async function goto(href,options){if(options?.shallow){const url=new URL(href,page.url);if(options.replace)replaceState(url,options.state);else pushState(url,options.state);}else calls.push(['goto',href,options]);}
  export const history={back(){this.go(-1);},go(delta){position+=delta;page.state=entries[position].state;page.url=entries[position].url;}};
  export class MouseEvent{constructor(path,options={}){this.path=path;this.button=0;this.defaultPrevented=false;Object.assign(this,options);}composedPath(){return this.path;}preventDefault(){this.defaultPrevented=true;}}
- export class HTMLAnchorElement{constructor(href){this.href=new URL(href,page.url).href;this.target='';this.attributes=new Map();this.relList={contains:()=>false};}closest(){return this.reload?this:null;}hasAttribute(key){return this.attributes.has(key);}getAttribute(key){return this.attributes.get(key)??null;}setAttribute(key,value){this.attributes.set(key,value);}removeAttribute(key){this.attributes.delete(key);}}
+ export class HTMLAnchorElement{constructor(href){this.href=new URL(href,page.url).href;this.target='';this.attributes=new Map();this.relList={contains:()=>false};}closest(selector){return (selector==='[data-detail-back]' ? this.backOwner : this.reload) ? this : null;}hasAttribute(key){return this.attributes.has(key);}getAttribute(key){return this.attributes.get(key)??null;}setAttribute(key,value){this.attributes.set(key,value);}removeAttribute(key){this.attributes.delete(key);}}
  export class Node{listeners=new Map();addEventListener(type,handler){this.listeners.set(type,handler);}removeEventListener(type){this.listeners.delete(type);}send(type,event){this.listeners.get(type)?.(event);}}
 `);
 const source=await Bun.file(new URL('../src/lib/ui/media-navigation.ts',import.meta.url)).text();
@@ -98,7 +98,7 @@ test('Personalise preserves the underlying route only when its policy is enabled
   expect(navigation.openMediaDetails('/personalise')).toBe(false);
   boundary.page.data.capabilities.cardLayouts = true;
   await navigation.navigateMedia('/personalise');
-  expect(boundary.page.url.searchParams.get('detail')).toBe('/personalise');
+  expect(boundary.page.url.searchParams.get('detail')).toBe('/settings/personalise');
   expect(detailPanelUrl(boundary.page.url).href).toBe(base.href);
   await navigation.closeMediaDetails();
   expect(boundary.page.url.href).toBe(base.href);
@@ -135,6 +135,18 @@ test('delegated links honor modified clicks, custom selection, external targets,
   const controller=navigation.mediaDetailLinks(root);root.send('click',event);
   expect(event.defaultPrevented).toBe(mode==='plain'||mode==='prevented');if(mode==='plain')await navigation.navigateMedia(`/media/${id}`);expect(boundary.calls.length).toBe(mode==='plain'?1:0);controller.destroy();expect(root.listeners.size).toBe(0);
  }
+});
+test('a Settings Back link belongs to its component instead of opening another overlay entry', () => {
+ boundary.reset();
+ const root = new boundary.Node(), link = new boundary.HTMLAnchorElement('/settings');
+ link.backOwner = true;
+ const controller = navigation.mediaDetailLinks(root), event = new boundary.MouseEvent([link]);
+ root.send('mousedown', event);
+ root.send('click', event);
+ expect(link.hasAttribute('data-sveltekit-preload-data')).toBe(false);
+ expect(event.defaultPrevented).toBe(false);
+ expect(boundary.calls).toEqual([]);
+ controller.destroy();
 });
 test('eligible taps suppress duplicate full-route preload only for that event, without retaining link nodes',async()=>{
  boundary.reset();const root=new boundary.Node(),link=new boundary.HTMLAnchorElement(`/media/${id}`),event=new boundary.MouseEvent([link]);

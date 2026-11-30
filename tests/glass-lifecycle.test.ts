@@ -88,6 +88,29 @@ test('unchanged effective native updates retain SVG identity and the existing di
   }finally{env.restore();}
 });
 
+test('matching glass surfaces reuse encoded maps across mounts', () => {
+  const env = runtime();
+  try {
+    const first = env.mount();
+    const original = first.definition();
+    const mapUrl = (definition: Element) => definition.children[0].children
+      .find(child => child.tag === 'feImage')?.attributes.get('href');
+    expect(env.maps).toBe(1);
+    first.action.destroy();
+
+    const reopened = env.mount();
+    expect(reopened.definition()).not.toBe(original);
+    expect(mapUrl(reopened.definition())).toBe(mapUrl(original));
+    expect(env.maps).toBe(1);
+
+    reopened.node.offsetWidth++;
+    env.resize();
+    env.flush();
+    expect(mapUrl(reopened.definition())).not.toBe(mapUrl(original));
+    expect(env.maps).toBe(2);
+  } finally { env.restore(); }
+});
+
 test('native inputs remain live and zero-size surfaces release and rebuild native resources',()=>{
   const env=runtime();try{
     const base={depth:4,refraction:0.5,dispersion:1,blur:2},current=env.mount({surface:base});
@@ -98,11 +121,11 @@ test('native inputs remain live and zero-size surfaces release and rebuild nativ
     expect(last.isConnected).toBe(false);expect(current.definition()).toBeUndefined();expect(env.maps).toBe(maps);
     expect(current.node.dataset.coastGlassRenderer).toBe('hidden');
     env.resize();env.flush();expect(current.definition()).toBeUndefined();expect(env.maps).toBe(maps);
-    current.node.offsetWidth=33;env.resize();env.flush();expect(current.definition()).not.toBe(last);expect(env.maps).toBe(maps+1);
+    current.node.offsetWidth=33;env.resize();env.flush();expect(current.definition()).not.toBe(last);expect(env.maps).toBe(maps);
     expect(current.node.dataset.coastGlassRenderer).toBe('original-svg-backdrop');
     const reopened=current.definition();current.node.offsetHeight=0;env.resize();env.flush();expect(reopened.isConnected).toBe(false);
-    current.action.update({surface:{...base,depth:6}});env.flush();expect(env.maps).toBe(maps+1);
-    current.node.offsetHeight=21;env.resize();env.flush();expect(current.definition()).toBeDefined();expect(env.maps).toBe(maps+2);
+    current.action.update({surface:{...base,depth:6}});env.flush();expect(env.maps).toBe(maps);
+    current.node.offsetHeight=21;env.resize();env.flush();expect(current.definition()).toBeDefined();expect(env.maps).toBe(maps+1);
   }finally{env.restore();}
 });
 

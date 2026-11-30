@@ -8,7 +8,7 @@ import type { CoastAccess } from '#lib/auth/invites.js';
 import type { SQL } from 'bun';
 import { usernameSchema, passwordSchema } from '#lib/auth/registration.js';
 import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
-import { socialSettingsSchema } from '#lib/social/model.js';
+import { socialNotificationSettingsSchema, socialSettingsSchema } from '#lib/social/model.js';
 import * as v from 'valibot';
 import { and, eq } from 'drizzle-orm';
 import { getDb, getSql } from '../db';
@@ -301,7 +301,7 @@ export async function updatePassword(
   });
 }
 
-export async function listUsers(actor: SessionUser | null, before:string|null = null) {
+export async function listUsers(actor: SessionUser | null, before:string|null = null, memberId?: string) {
   requireAdmin(actor);
   const parsed=v.safeParse(v.pipe(v.string(),v.uuid()),before);
   const cursor=parsed.success ? parsed.output : null;
@@ -318,6 +318,7 @@ export async function listUsers(actor: SessionUser | null, before:string|null = 
     u.disabled,coalesce(u.membership_expires_at<=now(),false) as expired,
     (u.password_hash is not null) as "hasLocalPassword",u.created_at as "createdAt"
     from users u where not exists(select 1 from home_profiles p where p.member_id=u.id and u.password_hash is null)
+      and (${memberId ?? null}::uuid is null or u.id=${memberId ?? null}::uuid)
       and (${cursor}::uuid is null or (u.created_at,u.id)<(select created_at,id from users where id=${cursor}))
     order by u.created_at desc,u.id desc limit 31`;
   return {items:rows.slice(0,30),next:rows.length>30 ? rows[29].id : null};
@@ -417,6 +418,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   clearPlaysOnUnwatch: v.boolean(),
   features: featureChoicesSchema,
   social: socialSettingsSchema,
+  socialNotifications: socialNotificationSettingsSchema,
   collection: collectionPreferencesSchema,
   action: v.picklist(['watch','listen','play','read']),
   shareDemand: v.boolean(),
@@ -468,7 +470,16 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
     if (config && Object.keys(settings.features ?? {}).some(key =>
       !(key==='requests' && before?.homeRequestsGranted) && !userFeatureGrant(config, current, key as Feature)))
       throw new AppError(403, 'One of these features is unavailable to your account.', 'feature_disabled');
-    const patch = {...settings, ...(settings.features ? {features:{...current.settings.features,...settings.features}} : {})};
+    const { social, socialNotifications, ...preferences } = settings;
+    const patch = {
+      ...preferences,
+      ...(settings.features ? { features: { ...current.settings.features, ...settings.features } } : {}),
+      ...(social || socialNotifications ? { social: {
+        ...current.settings.social,
+        ...social,
+        notifications: { ...current.settings.social?.notifications, ...social?.notifications, ...socialNotifications },
+      } } : {}),
+    };
     await tx`update users set settings=settings||${patch}::jsonb where id=${user.id}`;
     if (before) {
       const next = await getFeatureConfig(user.id, tx);

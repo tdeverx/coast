@@ -1,14 +1,18 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { cubicInOut } from 'svelte/easing';
+  import { settingsPageSlide } from '#lib/settings/page-motion.js';
 
-  let { section, direction, children }: {
+  let { section, direction, liveBackdrop = false, pageNavigation = false, children }: {
     section: string;
     direction: -1 | 1;
+    liveBackdrop?: boolean;
+    pageNavigation?: boolean;
     children: Snippet<[string]>;
   } = $props();
 
-  function push(_node: HTMLElement, entering: boolean) {
+  function push(node: HTMLElement, entering: boolean) {
+    if (pageNavigation) return settingsPageSlide(node, entering ? direction : undefined);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return { duration: 0 };
     const side = entering ? direction : -direction;
     return {
@@ -19,7 +23,7 @@
   }
 </script>
 
-<div class="section-panels fade-inline-edges">
+<div class="section-panels fade-inline-edges" class:live-backdrop={liveBackdrop}>
   {#each [section] as panel (panel)}
     <div class="section-panel" in:push={true} out:push={false}
       onoutrostart={event => {
@@ -44,6 +48,8 @@
     margin-inline: calc(-1 * var(--edge-fade));
     overflow-x: clip;
   }
+  /* A mask is a backdrop root. Keep the app available to Glass while the active panel is settled. */
+  .section-panels.live-backdrop:not(:has(> .section-panel + .section-panel)) { mask-image: none; }
   .section-panel {
     position: absolute;
     inset: 0 auto 0 0;

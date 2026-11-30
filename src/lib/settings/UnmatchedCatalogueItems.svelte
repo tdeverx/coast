@@ -1,8 +1,9 @@
 <script lang="ts">
   import Button from '#lib/ui/components/Button.svelte';
   import type { loadSettingsData } from './data.server.js';
+  import { catalogueReviewHref } from './navigation.js';
 
-  let { data }: { data: NonNullable<Awaited<ReturnType<typeof loadSettingsData>>['unmatchedCatalogue']> } = $props();
+  let { data, source }: { data: NonNullable<Awaited<ReturnType<typeof loadSettingsData>>['unmatchedCatalogue']>; source?: string } = $props();
   const provider = $derived(data.provider === 'trakt' ? 'Trakt' : 'Jellyfin');
   const labels: Record<string, string> = {
     'missing-id': 'Jellyfin has no TMDB, IMDb or TVDB ID',
@@ -21,16 +22,12 @@
     'no-verified-match': 'Coast could not verify a catalogue match',
     'missing-tmdb-item': 'TMDB could not find the referenced item',
   };
-  const path = (page: number) => `/settings/integrations?view=${data.provider === 'trakt' ? 'unmatched-trakt' : 'unmatched'}&page=${page}`;
+  const path = (page: number) => catalogueReviewHref(data.provider, source, page);
   const number = (value: number) => String(value).padStart(2, '0');
 </script>
 
-<section aria-labelledby="unmatched-heading">
-  <div class="toolbar">
-    <h2 id="unmatched-heading">Unmatched {provider} items</h2>
-    <Button href="/settings/integrations" emphasis="subtle">Integrations</Button>
-  </div>
-  <p>Correct the item in {provider} or its metadata source, then run the {provider} import again to retry the match.</p>
+<section aria-label={`Unmatched ${provider} items`}>
+  <p class="settings-field-help">Correct the item in {provider} or its metadata source, then run the {provider} import again to retry the match.</p>
   {#if data.items.length}
     <ul>
       {#each data.items as { item, server } (`${item.instanceId}:${item.kind}:${item.externalId}`)}
@@ -50,7 +47,7 @@
       {/each}
     </ul>
   {:else}
-    <p>{data.page > 1 ? 'There are no items on this page.' : `No unmatched ${provider} items.`}</p>
+    <p class="settings-field-help">{data.page > 1 ? 'There are no items on this page.' : `No unmatched ${provider} items.`}</p>
   {/if}
   {#if data.page > 1 || data.more}
     <nav class="toolbar" aria-label="Unmatched items pages">
@@ -62,12 +59,12 @@
 </section>
 
 <style>
-  section, li { display: grid; gap: 0.375rem; }
-  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-  h2, p { margin: 0; }
-  ul { list-style: none; margin: 0.5rem 0; padding: 0; }
-  li { padding: 0.75rem 0; }
+  section { display: grid; gap: var(--auth-gap); }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--auth-gap); flex-wrap: wrap; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; gap: var(--row-text-gap); padding: var(--auth-gap) var(--settings-copy-inset, var(--auth-gap)); }
   li + li { border-top: 1px solid var(--line); }
-  span, p { color: var(--text-muted, inherit); }
+  li > strong { font-weight: var(--weight-semibold); }
+  li > span { color: var(--muted); }
   .ids { overflow-wrap: anywhere; }
 </style>

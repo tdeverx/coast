@@ -53,11 +53,11 @@
   <LoginBackdrop artwork={data.artwork} still stillArtwork={background}>
     <div class="auth-card">
       {#if data.adminOwner}
-        <SettingsPanel target={direct} standalone onclose={() => void goto('/settings/users')} />
+        <SettingsPanel target={direct} onclose={() => void goto('/settings/users')} />
       {:else}
         <ProfilePicker {profiles} ownerId={primaryProfile} {pickerUrl} ownerPasswordRequired={data.ownerPasswordRequired}
           onchoose={choose} onopenmanager={() => void navigateMedia('/home-profiles?manage=1')} bind:background />
-        {#if direct}<SettingsPanel target={direct} standalone onprofiles={value => refreshed=value}
+        {#if direct}<SettingsPanel target={direct} onprofiles={value => refreshed=value}
           onclose={() => { fallbackClosed=true; void goto(pickerUrl,{replace:true}); }} />{/if}
       {/if}
     </div>

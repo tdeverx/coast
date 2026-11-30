@@ -9,10 +9,11 @@
   import { api, message } from '#lib/ui/client.js';
   import type { loadSettingsData } from './data.server.js';
   import { onSettingsRefresh } from './overlay-refresh.js';
-  import { settingsTargetAllowed, type settingsTarget } from './navigation.js';
+  import { settingsPage, settingsTarget, settingsTargetAllowed } from './navigation.js';
+  import { layoutSettingsData, settingsUsesLayout } from './view-data.js';
 
-  let { target, standalone = false, onclose, onprofiles }: {
-    target: ReturnType<typeof settingsTarget>; standalone?:boolean; onclose?:()=>void; onprofiles?:(value:Profile[])=>void;
+  let { target, onclose, onprofiles }: {
+    target: ReturnType<typeof settingsTarget>; onclose?:()=>void; onprofiles?:(value:Profile[])=>void;
   } = $props();
   let Profiles = $state<typeof import('./HomeProfileSettings.svelte').default>();
   let profileView = $state<{owner?:string; href:string; viewer:string}>();
@@ -26,13 +27,17 @@
     if (!onprofiles && page.route.id === '/home-profiles') void invalidate('coast:home-profiles');
   }
   let SettingsPage = $state<typeof import('./redesign/SettingsEditor.svelte').default>();
-  let view = $state.raw<{ href: string; viewer: string; data: ComponentProps<NonNullable<typeof SettingsPage>>['data'] }>();
+  const loadCardEditor = () => import('#lib/ui/cards/editor/CardLayoutEditor.svelte').then(module => module.default);
+  let view = $state.raw<{
+    href: string; viewer: string; data: ComponentProps<NonNullable<typeof SettingsPage>>['data'];
+    cardEditor?: Awaited<ReturnType<typeof loadCardEditor>>;
+  }>();
   let error = $state('');
   let pending: AbortController | undefined;
   const href = $derived(target?.href);
   const viewer = $derived(page.data.user);
   const viewerId = $derived(viewer?.id);
-  const allowed = $derived(target && viewer && settingsTargetAllowed(target,viewer) &&
+  const allowed = $derived(target && viewer && settingsTargetAllowed(target, viewer, page.data.capabilities?.cardLayouts) &&
     (!target.profiles || target.admin || page.data.capabilities?.homeProfiles === true));
   const profileOpen = $derived(!!target?.profiles && !!allowed && profileView?.href === href && profileView?.viewer === viewerId);
   const open = $derived(!!target && !target.profiles && !!allowed && view?.viewer === viewerId);
@@ -42,14 +47,21 @@
     const controller = new AbortController();
     pending = controller;
     try {
-      const [component, data] = await Promise.all([
+      const location = settingsPage(new URL(href, page.url.href));
+      const { section } = location;
+      const { user: currentUser, settingsPolicy } = page.data;
+      const local = currentUser?.id === viewer && settingsPolicy && settingsUsesLayout(location, !!currentUser.access?.libraryOnly)
+        ? layoutSettingsData(location, currentUser.settings, settingsPolicy) : undefined;
+      if (section === 'appearance' && page.data.capabilities?.cardLayouts) void loadCardEditor().catch(() => {});
+      const [component, data, cardEditor] = await Promise.all([
         SettingsPage ?? import('./redesign/SettingsEditor.svelte').then(module => module.default),
-        api<Awaited<ReturnType<typeof loadSettingsData>>>(`settings/sidebar?${new URLSearchParams({target:href})}`,undefined,'GET',{signal:controller.signal}),
+        local ?? api<Awaited<ReturnType<typeof loadSettingsData>>>(`settings/sidebar?${new URLSearchParams({target:href})}`,undefined,'GET',{signal:controller.signal}),
+        section === 'personalise' ? loadCardEditor() : undefined,
       ]);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || page.data.user?.id !== viewer) return;
       SettingsPage = component;
       const { user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } = page.data;
-      view = { href, viewer, data: { ...data, user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } };
+      view = { href, viewer, cardEditor, data: { ...data, user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } };
       await tick();
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -104,12 +116,12 @@
 
 {#if SettingsPage}
   {#each view ? [view] : [] as loaded (loaded.viewer)}
-    <SettingsPage data={loaded.data} target={loaded.href} {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
+    <SettingsPage data={loaded.data} target={loaded.href} cardEditor={loaded.cardEditor} {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
   {/each}
 {/if}
 
 {#if Profiles && profileView}
-  <SettingsSidebar open={profileOpen} standalone={standalone || page.route.id === '/home-profiles'}
+  <SettingsSidebar open={profileOpen}
     label="Manage profiles" onclose={closeProfiles}
     onclosed={() => { if (!target?.profiles) profileView=undefined; }}>
     {#key profileView.href}<Profiles adminOwner={profileView.owner} onclose={closeProfiles} onprofiles={refreshProfiles} />{/key}

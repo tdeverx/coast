@@ -19,7 +19,6 @@
  let editionName=$state<string>();
  type Profile=Awaited<ReturnType<typeof import('#lib/profile/details.server.js').loadProfileDetails>>;
  type Detail=Awaited<ReturnType<typeof import('#lib/application/work-details.server.js').mediaDetailData>>
-   |{kind:'personalise'}
    |{kind:'row';data:{href:string;artwork?:string}}
    |{kind:'profile';data:Omit<Profile,'activity'>&{activity:Awaited<Profile['activity']>}};
  type EnhancedDetails=Awaited<Awaited<ReturnType<typeof import('#lib/application/media-details.server.js').loadMediaDetails>>['enhancement']>;
@@ -38,7 +37,6 @@
  let RowDetails=$state<typeof import('#lib/ui/pages/SectionDetails.svelte').default>();
  let PersonDetails=$state<typeof import('#lib/media/PersonDetails.svelte').default>();
  let ProfileDetails=$state<typeof import('#lib/profile/Details.svelte').default>();
- let PersonaliseEditor=$state<typeof import('#lib/ui/cards/editor/PersonaliseEditor.svelte').default>();
  const refreshKey=$derived(JSON.stringify([contentRevisionKey(page.data,['tracking']),page.data.capabilities]));
  const profileRevision=$derived(contentRevisionKey(page.data,['social']));
  const currentHref=$derived(detailPanelHref(panelAddress(page),page.state));
@@ -59,21 +57,15 @@
   const target=href?mediaDetailTarget(href,page.url)??sectionTarget(href,page.url):null;
   loadedViewer=viewer;error='';
   if(!href||!viewer&&!inviteProfileTarget(href))return;
-  if(!target||page.data.user?.access?.libraryOnly&&(!('kind' in target)||target.kind!=='personalise')){
-    void closeMediaDetails();
-    return;
-  }
-  if ('kind' in target && target.kind === 'personalise' && page.data.capabilities?.cardLayouts !== true) {
-    open=false;resolved=null;
+  if(!target||page.data.user?.access?.libraryOnly){
     void closeMediaDetails();
     return;
   }
   refreshKey;
-  if ('kind' in target && target.kind !== 'personalise' && target.kind !== 'profile' && !target.section) pendingHref=href;
+  if ('kind' in target && target.kind !== 'profile' && !target.section) pendingHref=href;
   const controller=new AbortController();
   if ('kind' in target && target.kind === 'profile') profileRevision;
   const response = !viewer ? publicProfile(target.href) : !('kind' in target) ? Promise.resolve<Detail>({kind:'row',data:{href:target.href}})
-    : target.kind==='personalise' ? Promise.resolve<Detail>({kind:'personalise'})
     : api<Detail>(`${target.kind === 'profile' ? 'profile/presentation' : 'media/details'}?href=${encodeURIComponent(target.href)}`,
       undefined,'GET',{signal:controller.signal});
   void response
@@ -93,7 +85,6 @@
     else if(result.kind==='remote-game')RemoteGameDetails=(await import('#lib/games/RemoteDetails.svelte')).default;
     else if(result.kind==='row')RowDetails=(await import('#lib/ui/pages/SectionDetails.svelte')).default;
     else if(result.kind==='profile')ProfileDetails=(await import('#lib/profile/Details.svelte')).default;
-    else if(result.kind==='personalise')PersonaliseEditor=(await import('#lib/ui/cards/editor/PersonaliseEditor.svelte')).default;
     else PersonDetails=(await import('#lib/media/PersonDetails.svelte')).default;
     if(!controller.signal.aborted){
      if(shownHref!==href)editionName=result.kind==='screen'&&'edition' in target&&target.edition!==null?namedEdition(target.edition,result.data.item.title).value:undefined;
@@ -119,7 +110,7 @@
 
   reportFailure(()=>error);
 </script>
-<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} customControls={!loading&&data?.kind==='personalise'} title={loading?undefined:data?.kind==='personalise'?'Personalise':data?.kind==='history'?'Manage history':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
+<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} title={!loading&&data?.kind==='history'?'Manage history':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
 
  {#if loading}
    <p class="sr-only" role="status">Loading media details…</p>
@@ -143,8 +134,7 @@
  <div class="detail-content" inert={shownHref!==currentHref} aria-busy={shownHref!==currentHref}>
  <!-- Each keyed item owns its payload until disposal, including outgoing section chrome reads. -->
  {#each !loading&&resolved?[resolved]:[] as view (`${view.href}:${view.detail.kind}`)}
-  {#if view.detail.kind==='personalise'&&PersonaliseEditor}<PersonaliseEditor onclose={closed}/>
-  {:else if view.detail.kind==='row'&&RowDetails}<RowDetails href={view.detail.data.href} artwork={view.detail.data.artwork}/>
+  {#if view.detail.kind==='row'&&RowDetails}<RowDetails href={view.detail.data.href} artwork={view.detail.data.artwork}/>
   {:else if view.detail.kind==='history'&&ManageHistory}<ManageHistory data={view.detail.data}/>
   {:else if view.detail.kind==='reading'&&ReadingDetails}<ReadingDetails modal detailHref={view.href} data={view.detail.data}/>
   {:else if view.detail.kind==='game'&&GameDetails}<GameDetails modal detailHref={view.href} data={view.detail.data}/>

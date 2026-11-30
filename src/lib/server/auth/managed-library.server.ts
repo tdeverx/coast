@@ -4,6 +4,7 @@ import { connectJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import { is, maxLength, parse, pipe, string, uuid } from 'valibot';
+import { libraryOnlySettings } from '#lib/settings/sections.js';
 
 const validId = pipe(string(),uuid());
 const pageSize = 60;
@@ -136,8 +137,9 @@ export async function managedDetails(userId:string, workId:string, after:string|
 
 /** Unknown surfaces stay closed for a restricted viewer, even when addressed directly. */
 export function managedRoute(path:string, method:string) {
-  if (['/','/library','/onboarding','/logout','/settings','/settings/account','/settings/appearance','/settings/features'].includes(path)) return true;
-  if (path==='/personalise') return method==='GET' || method==='HEAD';
+  if (['/','/library','/onboarding','/logout','/settings'].includes(path) ||
+      libraryOnlySettings.some(section => path === `/settings/${section}`)) return true;
+  if (path==='/personalise' || path==='/settings/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
   if (path==='/api/v1/requests/options') return method==='GET';
   if (path==='/api/v1/requests') return method==='POST';

@@ -264,7 +264,7 @@
       <Heading {...browseHeading('watch',{experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true})} selection={{...browseHeading('watch',{experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true}).selection!,value:browseSurface,change:value=>browseSurface=value}} />
 
     {:else if name==='Header'}
-      <Header user={{username:"preview",role:menuFixture?.conditions.admin===false?"user":"admin"}} unread={2} />
+      <Header user={{username:"preview",role:menuFixture?.conditions.admin===false?"user":"admin"}} unread={2} previewBrowse={scenario==='browse'} />
     {:else if name==='Icon'}
       <div class="row">{#each ["play","pause","heart","star","bookmark","filter","user","library","search","more","left","right","settings","volume"] as name}<div class="icon-sample"><Icon name={name as IconName} /><small>{name}</small></div>{/each}</div>
     {:else if name==='IntegrationSettings'}

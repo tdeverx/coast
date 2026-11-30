@@ -27,14 +27,13 @@
 
   reportFailure(()=>failure || (open && preview?.blocked ? blockedReason : ''));
 </script>
-<SettingsGroup label="Export Trakt Collection" icon="collection">
-  <SettingsSwitch label="Export selected items" descriptionBelow bind:checked={config.enabled} disabled={busy}
+<SettingsGroup label="Trakt Collection export" icon="collection">
+  <SettingsSwitch label="Export to Trakt Collection" icon="trakt" descriptionBelow bind:checked={config.enabled} disabled={busy}
     description="Collection export is separate from watch history, ratings, watchlist and lists." />
   <SettingsChoice label="Export source" icon="collection" bind:value={config.source} disabled={busy}
-    hint="Personal Collection and server availability are separate."
-    options={[{ id: 'collected', label: 'Collected items' }, { id: 'personal', label: 'All items in my Collection' },
-      { id: 'server', label: 'All server items' }]} />
-  {#if config.source!=='server'}<SettingsSwitch descriptionBelow label="Only export available items" bind:checked={config.availableOnly} disabled={busy} />{/if}
+    options={[{ id: 'collected', label: 'Items marked Collected' }, { id: 'personal', label: 'Everything in my Collection' },
+      { id: 'server', label: 'Items in my server libraries' }]} />
+  {#if config.source!=='server'}<SettingsSwitch descriptionBelow label="Only export available items" icon="checkCircle" bind:checked={config.availableOnly} disabled={busy} />{/if}
   {#if config.source==='server'||config.availableOnly}
     <SettingsChoice label="Servers" icon="server" bind:value={config.scope} disabled={busy}
       options={[{ id: 'dynamic', label: 'All eligible linked servers' }, { id: 'fixed', label: 'Selected servers' }]} />
@@ -48,7 +47,7 @@
     <p>{preview.additions.length} additions · {preview.removals.length} obsolete entries · {preview.uncertain.length} uncertain · {preview.conflicts.length} conflicts · {preview.unresolved.length} unresolved identities.</p>
     {#each [{title:'Additions',items:preview.additions},{title:'Obsolete entries',items:preview.removals},{title:'Uncertain attribution — review required',items:preview.uncertain},{title:'Remote changes — conflicts',items:preview.conflicts}] as group}{#if group.items.length}<div><h3>{group.title}</h3><ul>{#each group.items.slice(0,60) as item}<li>{item.title}</li>{/each}</ul></div>{/if}{/each}
     {#if preview.unresolved.length}<p class="small">Unresolved: {preview.unresolved.slice(0,60).join(', ')}</p>{/if}
-    {#each reviewEntries as entry (entry.workId)}<div class="panel stack"><strong>{entry.title}</strong><p class="small">Keep the remote membership as it is, or confirm Coast may manage this entry. Delivery is queued and rechecks the account and remote state.</p><div class="row"><Button  disabled={busy} onclick={()=>review(entry.workId,'remote')}>Keep remote changes</Button><Button emphasis="subtle" disabled={busy} onclick={()=>review(entry.workId,'coast')}>Use Coast selection</Button></div></div>{/each}
+    {#each reviewEntries as entry (entry.workId)}<div class="panel stack"><strong>{entry.title}</strong><p class="small">Keep the Trakt entry as it is, or let Coast manage it. Coast checks Trakt again before applying the change.</p><div class="row"><Button  disabled={busy} onclick={()=>review(entry.workId,'remote')}>Keep remote changes</Button><Button emphasis="subtle" disabled={busy} onclick={()=>review(entry.workId,'coast')}>Use Coast selection</Button></div></div>{/each}
     <p class="small">Managed cleanup removes confirmed Coast additions only. Pre-existing and uncertain entries stay. Replace/Clear all also removes entries created outside Coast.</p>
 
     <div class="row"><Button disabled={busy} onclick={()=>approve('leave')}>Leave existing entries</Button><Button disabled={busy||preview.blocked} disabledReason={preview.blocked ? blockedReason : undefined} onclick={()=>approve('remove-managed')}>{config.enabled?'Remove obsolete Coast-added entries':'Remove Coast-added entries'}</Button><Button danger disabled={busy||preview.blocked} disabledReason={preview.blocked ? blockedReason : undefined} onclick={()=>approve(config.enabled?'replace-all':'clear-all')}>{config.enabled?'Replace all':'Clear all'}</Button></div>

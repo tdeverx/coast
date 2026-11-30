@@ -1,7 +1,10 @@
 <script lang="ts">
   import { reportFailure, useClient } from '#lib/ui/client-context.js';
+  import { liquidGlass } from '#lib/ui/materials/glass.js';
   import AccountAccessControls from './AccountAccessControls.svelte';
   import { metadataFamilies, metadataProviders, sourcePreference, type MetadataFamily, type MetadataProviderName } from '#lib/catalogue/metadata/resolve.js';
+  import ServiceHeader from '#lib/auth/ui/ServiceHeader.svelte';
+  import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
@@ -17,7 +20,7 @@
   import { detailPanelHref } from '#lib/media/detail-target.js';
   import type { LayoutData } from '../../../routes/$types';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
-  import { experimentalFeatures, featureDefinitions, type Feature, type FeatureChoices } from '#lib/features.js';
+  import { experimentalFeatures, featureDefinitions, featurePreferenceEnabled, type Feature, type FeatureChoices } from '#lib/features.js';
   import {apiScopes,apiScopeLabels,type ApiScope} from '#lib/public-api.js';
   import { collectionCategories, collectionRules } from '#lib/collection/preferences.js';
   import { categoryEnabled } from '#lib/experimental.js';
@@ -25,16 +28,17 @@
   import {audiences,socialSections,socialCategories} from '#lib/social/model.js';
   import {
     settingsTitles as titles,
-    settingsDescriptions as descriptions,
     preferenceFields,
-    policyFields,
+    policyPages,
     selectSettings,
   } from '#lib/settings/sections.js';
   import ConflictList from '#lib/ui/components/ConflictList.svelte';
   import { page } from '$app/state';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
-  import { navigateMedia } from '#lib/ui/media-navigation.js';
+  import { backMediaDetails, navigateMedia } from '#lib/ui/media-navigation.js';
+  import { accountPages, adminOverviewPages, connectionPageHref, memberPageHref, memberPages, personaliseSettings, settingsPage } from '#lib/settings/navigation.js';
+  import type { CardLayout, CardLayoutTarget, CardLayouts } from '#lib/ui/cards/layout.js';
 
   import { message, refreshRouteDependencies } from '#lib/ui/client.js';
   import Button from '#lib/ui/components/Button.svelte';
@@ -48,32 +52,51 @@
   const loadDemand = () => import('#lib/settings/AdminDemand.svelte');
   const loadIntegrations = () => import('#lib/ui/components/IntegrationSettings.svelte');
   const loadConnections = () => import('#lib/ui/components/ConnectionCard.svelte');
+  const loadMemberInvites = () => import('#lib/auth/ui/MemberInvites.svelte');
   const loadInvites = () => import('./AdminInviteSettings.svelte');
   const { change, preview, feedback } = useClient();
-  let { data, target, open = true, onclose, onclosed, onsection = navigateMedia }: {
+  type CardEditor = typeof import('#lib/ui/cards/editor/CardLayoutEditor.svelte').default;
+  let { data, target, open = true, onclose, onclosed, onsection = navigateMedia, cardEditor: LoadedCardEditor }: {
     data: Pick<LayoutData, 'user' | 'capabilities' | 'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics'>
       & Awaited<ReturnType<typeof import('../data.server.js').loadSettingsData>>;
-    target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void; onsection?: (href: string) => void;
+    target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void; onsection?: (href: string, options?: { replace?: boolean }) => void;
+    cardEditor?: CardEditor;
   } = $props();
   let mounted = true;
   onDestroy(() => { mounted = false; });
-  const settingsUrl = $derived(target ? new URL(target, page.url.href) : page.url);
-  const activeSection = $derived(settingsUrl.pathname === '/settings' ? undefined : data.section);
+  const settingsUrl = $derived(new URL(target ?? page.url.href, page.url.href));
+  const location = $derived(settingsPage(settingsUrl));
+  const personalising = $derived(location.section === 'personalise');
+  let previousLocation = untrack(() => location);
+  let returnFromPersonalise = $state(false);
+  $effect.pre(() => {
+    if (location.key === previousLocation.key) return;
+    returnFromPersonalise = previousLocation.section === 'personalise' && !personalising;
+    previousLocation = location;
+  });
+  const loadCardEditor = () => import('#lib/ui/cards/editor/CardLayoutEditor.svelte');
+  const saveCardLayout = (target: CardLayoutTarget, layout: CardLayout | null) =>
+    change<CardLayouts>('settings/card-layout', { target, layout });
   const viewer = $derived(target ? data.user : page.data.user);
   const identity = $derived({
     name: viewer?.settings.profile?.displayName || viewer?.username || 'Account',
     avatar: viewer?.settings.profile?.avatar,
+    detail: viewer?.access?.libraryOnly ? 'Library-only account' : viewer?.role === 'admin' ? 'Administrator' : 'Coast account',
   });
   let undoReset = $state<Record<string, unknown>>();
   const draftForm = 'coast-settings-draft';
-  const accountSegments = [
-    { id: 'users', label: 'Members', icon: 'friends', href: '/settings/users' },
-    { id: 'invites', label: 'Invitations', icon: 'ticket', href: '/settings/users?view=invites' },
-    { id: 'defaults', label: 'Invitation defaults', icon: 'sliders', href: '/settings/users?view=defaults' },
-  ] as const;
-  const panelKey = $derived(activeSection === 'users' ? data.usersTab : undefined);
   const connectionProviders = $derived(data.providers.filter(provider =>
     provider.enabled && !['tmdb', 'igdb'].includes(provider.provider)));
+  const connection = $derived(connectionProviders.find(provider => provider.id === location.service));
+  const integration = $derived(data.providers.find(provider => provider.id === location.integration));
+  const member = $derived(data.accounts.items.find(account => account.id === location.member));
+  const headingLocation = $derived({
+    ...location,
+    title: connection?.name ?? integration?.name ?? (
+      !location.memberView && member ? member.settings.profile?.displayName || member.username
+      : location.section === 'playback' && viewer?.access?.libraryOnly ? 'Reading' : location.title
+    ),
+  });
   const linkedJellyfinSources = $derived(data.providers.flatMap(provider =>
     provider.provider === 'jellyfin' && provider.connection?.status === 'connected'
       ? [{ id: provider.connection.id, name: provider.name }] : []));
@@ -86,24 +109,19 @@
     return projection?.enabled && projection.scope !== 'fixed' && (projection.source === 'server' || projection.availableOnly)
       ? [provider.name] : [];
   }));
-  const availableFeatures = $derived(featureDefinitions.filter(([key]) => data.featurePermissions[key]));
+  const availableFeatures = $derived(featureDefinitions.filter(([key]) => key !== 'richToasts' && data.featurePermissions[key]));
   const featureGroups = $derived(([
-    { label: 'Optional features', icon: 'sparkle', rows: availableFeatures.filter(([key]) => !experimentalFeatures.includes(key)) },
-    { label: 'Experiments', icon: 'sliders', rows: availableFeatures.filter(([key]) => experimentalFeatures.includes(key)) },
+    { label: 'Optional features', rows: availableFeatures.filter(([key]) => !experimentalFeatures.includes(key)) },
+    { label: 'Experiments', rows: availableFeatures.filter(([key]) => experimentalFeatures.includes(key)) },
   ] as const).filter(group => group.rows.length));
   const featureIcons: Record<Feature, IconName> = {
     screen: 'film', music: 'volume', game: 'gamepad', book: 'library', comic: 'layers',
     personalisation: 'sparkle', cardLayouts: 'image', social: 'friends', presence: 'broadcast',
     playback: 'play', reader: 'library', parties: 'party', planning: 'calendar', sharing: 'share',
-    requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', homeProfiles: 'friends', api: 'key',
+    requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', homeProfiles: 'friends', browseSidebar: 'menu', api: 'key',
   };
 
-  const requestedPolicy = $derived(activeSection === 'policies' ? settingsUrl.hash.slice(1) : '');
-  $effect(() => {
-    const group = requestedPolicy;
-    if (group) void tick().then(() => document.getElementById(group)?.scrollIntoView({ block: 'start' }));
-  });
-  const canEditName = $derived(activeSection === 'account' && !!viewer && !viewer.access?.libraryOnly);
+  const canEditName = $derived(location.accountView === 'profile' && !!viewer && !viewer.access?.libraryOnly);
   let displayName = $state(untrack(() => viewer?.settings.profile?.displayName ?? ''));
   const choices = <const Value extends string>(pairs: readonly (readonly [Value, string])[], icon?: IconName) =>
     pairs.map(([id, label]) => ({ id, label, icon }));
@@ -134,7 +152,7 @@
     ['normal', 'Dismiss automatically'], ['persistent', 'Keep until dismissed'],
   ], 'bell');
   const personalNotifications = [{ id: 'default', label: 'Use installation default', icon: 'bell' }, ...notificationOptions] as const;
-  const roles = choices([['user', 'User'], ['admin', 'Administrator']], 'user');
+  const roles = choices([['user', 'Member'], ['admin', 'Administrator']], 'user');
   let newAccountRole = $state<'user' | 'admin'>('user');
   let noticePresentation = $state<'normal' | 'persistent'>('normal');
   const diagnosticsOptions = diagnosticLevels.map(id => ({ id, label: id[0].toUpperCase() + id.slice(1), icon: 'list' as const }));
@@ -155,15 +173,17 @@
   const subtitleOptions = choices([['off', 'Off'], ['preferred', 'Preferred languages'], ['always', 'Always enable']], 'subtitles');
 
 
-  let accountDetail=$state(''),bulkAccess=$state(false),selectingAccounts=$state(false),selectedAccounts=$state<string[]>([]);
+  let bulkAccess=$state(false),selectingAccounts=$state(false),selectedAccounts=$state<string[]>([]);
   const membersPage = $derived(settingsUrl.searchParams.get('before'));
   $effect(() => {
     // Route changes drop the previous list's selection, while a data refresh preserves it.
     data.usersTab;
     membersPage;
+    location.member;
+    location.memberView;
     selectedAccounts = [];
     bulkAccess = false;
-    accountDetail = '';
+    selectingAccounts = false;
     editing = null;
   });
 
@@ -197,33 +217,32 @@
     personalBitrateMbps: number;
     sharedBitrateMbps: number;
   } | null>(null);
-  let initializedSection = untrack(() => activeSection);
-  const fields = $derived(
-    data.section === 'policies'
-      ? policyFields
-      : data.section === 'activity'
-        ? ['diagnosticLevel', 'diagnosticMaxSizeMiB', 'diagnosticMaxAgeDays']
-        : data.section === 'appearance'
-          ? preferenceFields.appearance.filter(key => key !== 'shareDemand' || viewer?.access?.libraryOnly)
-          : data.section === 'privacy'
-            ? [...preferenceFields.privacy, 'shareDemand']
-            : preferenceFields[data.section as keyof typeof preferenceFields] ?? []);
-
-  let saved = $state(untrack(() => JSON.stringify(selectSettings(['policies', 'activity', 'users'].includes(data.section) ? policy ?? {} : prefs, fields))));
-
-  const draft = $derived({
-    ...selectSettings(['policies', 'activity', 'users'].includes(data.section) ? policy ?? {} : prefs, fields),
-    ...data.section === 'playback'
-      ? { subtitleLanguages: splitValues(subtitleLanguagesText, ',') }
-      : {},
-    ...data.section === 'policies'
-      ? {
-        subtitleLanguages: splitValues(policyLanguagesText, ','),
-        allowedProviderPorts: splitValues(portsText, ',').map(Number),
-          serverAllowlist: splitValues(allowlistText, '\n'),
-      }
-      : {}
+  let initializedPage = untrack(() => location.key);
+  const systemPreferences = $derived(data.section === 'policies' || data.section === 'activity' || data.section === 'developer');
+  const fields = $derived.by(() => {
+    if (!location.section) return [];
+    switch (data.section) {
+      case 'policies': return location.policy ? policyPages[location.policy].fields : [];
+      case 'developer': return ['developerMode'];
+      case 'activity': return ['diagnosticLevel', 'diagnosticMaxSizeMiB', 'diagnosticMaxAgeDays'];
+      case 'privacy': return viewer?.access?.libraryOnly ? ['shareDemand'] : preferenceFields.privacy;
+      case 'playback': return viewer?.access?.libraryOnly ? ['sanitizeOddReadingPages'] : preferenceFields.playback;
+      case 'notifications': return preferenceFields.notifications.filter(key => key === 'notificationLevel'
+        ? data.allowNotificationSilencing : key === 'features' ? data.featurePermissions.richToasts : !viewer?.access?.libraryOnly);
+      default: return preferenceFields[data.section as keyof typeof preferenceFields] ?? [];
+    }
   });
+  let saved = $state(untrack(() => JSON.stringify(selectSettings(systemPreferences ? policy ?? {} : prefs, fields))));
+
+  const draft = $derived(selectSettings({
+    ...(systemPreferences ? policy ?? {} : prefs),
+    ...(data.section === 'playback' ? { subtitleLanguages: splitValues(subtitleLanguagesText, ',') } : {}),
+    ...(data.section === 'policies' ? {
+      subtitleLanguages: splitValues(policyLanguagesText, ','),
+      allowedProviderPorts: splitValues(portsText, ',').map(Number),
+      serverAllowlist: splitValues(allowlistText, '\n'),
+    } : {}),
+  }, fields));
   const dirty = $derived(canEditName ? displayName.trim() !== (viewer?.settings.profile?.displayName ?? '')
     : fields.length > 0 && JSON.stringify(draft) !== saved);
   function readPreferences() {
@@ -234,12 +253,13 @@
       subtitleLanguages: settings?.subtitleLanguages ?? defaults.subtitleLanguages,
     });
     if (preferences.notificationLevel === 'silent') preferences.notificationLevel = null;
-    if (data.section === 'privacy') {
-      const notifications = { ...preferences.social.notifications };
-      for (const [kind] of socialNotificationOptions) notifications[kind] ??= true;
-      preferences.social.notifications = notifications;
-    }
-    return preferences;
+    const { notifications, ...visibility } = preferences.social;
+    return {
+      ...preferences, social: visibility,
+      socialNotifications: Object.fromEntries(
+        socialNotificationOptions.map(([kind]) => [kind, notifications?.[kind] !== false]),
+      ) as NonNullable<typeof notifications>,
+    };
   }
   function readPolicy() {
     const config = data.config ? structuredClone(data.config) : null;
@@ -272,7 +292,7 @@
     policyLanguagesText = policy?.subtitleLanguages.join(', ') ?? '';
     portsText = policy?.allowedProviderPorts.join(', ') ?? '';
     allowlistText = policy?.serverAllowlist.join('\n') ?? '';
-    saved = JSON.stringify(selectSettings(['policies', 'activity', 'users'].includes(data.section) ? policy ?? {} : prefs, fields));
+    saved = JSON.stringify(selectSettings(systemPreferences ? policy ?? {} : prefs, fields));
     error = '';
     apiToken = '';
   }
@@ -289,51 +309,69 @@
     }
   }
 
+  function backSettings(event: MouseEvent) {
+    const parent = location.parent;
+    if (!parent || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const previous = page.state.settingsPreviousHref;
+    if (!preview && previous && (page.state.mediaDetailDepth ?? 1) > 1 &&
+        settingsPage(new URL(previous, settingsUrl)).key === settingsPage(new URL(parent, settingsUrl)).key) {
+      if (canLeave()) void backMediaDetails();
+    } else {
+      void onsection(parent, { replace: true });
+    }
+  }
+
   beforeNavigate(({ cancel, to, shallow, willUnload }) => {
     if (preview || !open || !busy && !dirty) return;
     if (willUnload) { cancel(); return; }
     if (target && shallow) {
       const next = to && detailPanelHref(to.url, {});
-      if (!next || new URL(next, page.url.href).pathname === settingsUrl.pathname) return;
-    } else if (to?.url.pathname === settingsUrl.pathname) return;
+      if (!next || settingsPage(new URL(next, settingsUrl)).key === location.key) return;
+    } else if (to && settingsPage(to.url).key === location.key) return;
     if (!canLeave()) cancel();
   });
   const conflictOptions = $derived.by(() => {
-    const options = choices<string>([['manual', 'Manual · review every conflict'], ['coast', 'Coast wins automatically']], 'refresh');
+    const options = choices<string>([['manual', 'Review each conflict'], ['coast', 'Prefer Coast']], 'refresh');
     for (const provider of data.providers) {
       if (!provider.enabled || ['tmdb', 'igdb'].includes(provider.provider) || provider.connection?.status !== 'connected') continue;
       const account = provider.connection.username ? ` · ${provider.connection.username}` : '';
-      options.push({ id: provider.connection.id, label: `${provider.name}${account} wins automatically`, icon: 'link' });
+      options.push({ id: provider.connection.id, label: `Prefer ${provider.name}${account}`, icon: 'link' });
     }
     if (!options.some(option => option.id === prefs.syncConflictWinner)) {
-      options.push({ id: prefs.syncConflictWinner, label: 'Preferred account unavailable · manual review', icon: 'info' });
+      options.push({ id: prefs.syncConflictWinner, label: 'Preferred account unavailable · review conflicts manually', icon: 'info' });
     }
     return options;
   });
   $effect(() => {
     // Background refreshes must not erase unsaved edits on the current page.
-    if (activeSection === initializedSection) return;
-    initializedSection = activeSection;
+    if (location.key === initializedPage) return;
+    initializedPage = location.key;
     resetOpen = false;
     untrack(restoreDraft);
   });
   async function saveDraft() {
     const submitted: Record<string, unknown> = $state.snapshot(draft);
-    if (data.section === 'features') {
+    if ('features' in submitted) {
       const previous = JSON.parse(saved).features as FeatureChoices | undefined;
-      submitted.features = Object.fromEntries(Object.entries(prefs.features ?? {}).filter(([key, value]) =>
-        data.featurePermissions[key] && value !== previous?.[key as Feature]));
+      const preferences: FeatureChoices = prefs.features ?? {};
+      const changes = Object.fromEntries(featureDefinitions.filter(([key]) =>
+        data.featurePermissions[key] && (data.section === 'notifications' ? key === 'richToasts' : key !== 'richToasts')
+        && preferences[key] !== previous?.[key])
+        .map(([key]) => [key, preferences[key]]));
+      if (Object.keys(changes).length) submitted.features = changes;
+      else delete submitted.features;
     }
     if (
       await save(
-        ['policies', 'activity', 'users'].includes(data.section) ? 'settings/system' : 'settings',
+        systemPreferences ? 'settings/system' : 'settings',
         submitted,
         data.section === 'activity'
           ? 'Diagnostic logging updated. Changes are active now.'
           : data.section === 'policies'
             ? 'System policies saved. Changes are active now.'
-            : data.section === 'users'
-              ? 'Jellyfin sign-in policies saved.'
+            : data.section === 'developer'
+              ? 'Developer settings saved.'
               : 'Preferences saved.'
       ) && mounted
     ) restoreDraft();
@@ -372,17 +410,13 @@
 </script>
 
 {#snippet saveControls()}
-  {#if dirty}
-    <div class="save-controls">
-      <div class="row">
-        <Button size="segment" emphasis="subtle" disabled={busy} onclick={restoreDraft}>Discard changes</Button>
-      </div>
-      {#if !busy}<p class="small" role="status">Unsaved changes</p>{/if}
-    </div>
-  {/if}
+  <div class="save-controls">
+    <p class="settings-field-help" role="status">{busy ? 'Saving…' : 'Unsaved changes'}</p>
+    <Button size="segment" emphasis="subtle" disabled={busy} onclick={restoreDraft}>Discard changes</Button>
+  </div>
 {/snippet}
 
-{#snippet editMember()}
+{#snippet editMember(member: typeof data.accounts.items[number])}
   {#if editing}
     {@const account = editing}
     <form class="stack" aria-label={`Edit ${account.username}`} onsubmit={async (event) => {
@@ -393,16 +427,15 @@
         ...(password ? { password } : {}) };
       if (await save(`admin/users/${id}`, patch, 'Account updated.', 'PATCH')) editing = null;
     }}>
-      <h3>Edit {account.username}</h3>
       <SettingsField label="Email (optional)" stacked>
         <input type="email" bind:value={account.email} maxlength="254" disabled={busy} />
       </SettingsField>
-      <SettingsChoice label="Role" options={roles} bind:value={account.role} disabled={busy || account.id === viewer?.id} />
+      <SettingsChoice label="Role" icon="shield" options={roles} bind:value={account.role} disabled={busy || account.id === viewer?.id} />
       <SettingsSwitch label="Disable Coast account" descriptionBelow bind:checked={account.disabled} disabled={busy || account.id === viewer?.id} />
       <SettingsField label="Personal stream limit (Mbps)">
         <input type="number" min="1" max="1000" bind:value={account.personalBitrateMbps} disabled={busy} />
       </SettingsField>
-      <SettingsField label="Shared playback budget (Mbps)" hint="Managed profiles get equal shares of this budget. Link viewers share one slot when playback sharing is enabled.">
+      <SettingsField label="Shared playback budget (Mbps)" hint="Managed profiles share this bandwidth equally. Playback links share one slot.">
         {#snippet children(help)}
           <input aria-describedby={help} type="number" min="1" max="1000" bind:value={account.sharedBitrateMbps} disabled={busy} />
         {/snippet}
@@ -424,76 +457,121 @@
         <Button disabled={busy} onclick={() => editing = null}>Cancel</Button>
       </div>
     </form>
+  {:else}
+    <AuthSurface>
+      <div class="menu-row settings-display-row">
+        <AccountIdentity name={member.settings.profile?.displayName || member.username} avatar={member.settings.profile?.avatar}
+          detail={member.email || member.username} />
+      </div>
+    </AuthSurface>
+    <div class="row">
+      <Button size="segment" onclick={() => {
+        editing = { id: member.id, username: member.username, email: member.email ?? '', role: member.role,
+          disabled: member.disabled, password: '',
+          personalBitrateMbps: member.settings.personalBitrateMbps ?? data.config?.maxBitrateMbps ?? 120,
+          sharedBitrateMbps: member.settings.sharedBitrateMbps ?? 20 };
+      }}>Edit account</Button>
+      {#if member.id !== viewer?.id}
+        <Button size="segment" emphasis="subtle" danger onclick={() => { error = ''; deleteId = member.id; }}>Delete account</Button>
+      {/if}
+    </div>
   {/if}
 {/snippet}
 
-<svelte:head>{#if open && !preview}<title>{activeSection ? titles[activeSection] : 'Settings'} · Coast</title>{/if}</svelte:head>
-<SettingsSidebar {open} onclose={closeSettings} {onclosed}>
-    <SettingsOverview section={activeSection} requestedArea={settingsUrl.searchParams.get('area')} requestedGroup={settingsUrl.searchParams.get('group')} {panelKey} onclose={closeSettings}
-      appearanceNote={viewer?.settings.liquidGlass === false ? 'Standard' : 'Liquid glass'}
-      privacyNote={audiencesOptions.find(option => option.id === (viewer?.settings.social?.audience ?? 'friends'))?.label ?? 'Friends'}
-      {identity} admin={viewer?.role === 'admin'} libraryOnly={viewer?.access?.libraryOnly === true}
-      homeProfiles={data.capabilities?.homeProfiles === true}
-      saveForm={activeSection && (fields.length || canEditName) ? draftForm : undefined} {busy} {dirty}
-      {subnavigation} {dialogs}>
-      {@render settingsContent()}
-    </SettingsOverview>
-  </SettingsSidebar>
-{#snippet subnavigation()}
-    {#if activeSection === 'users'}
-      <SettingsChoice label="Accounts" options={accountSegments} value={data.usersTab}
-        onchange={value => { const destination = accountSegments.find(option => option.id === value); if (destination) onsection(destination.href); }} />
+<svelte:head>{#if open && !preview}<title>{location.title} · Coast</title>{/if}</svelte:head>
+<SettingsSidebar {open} label={location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed} fullBackdrop={personalising}>
+  {#snippet children(previewDock)}
+    {#if personalising}
+      {#if LoadedCardEditor}
+        {@render personalisePage(LoadedCardEditor, previewDock)}
+      {:else}
+        {#await loadCardEditor()}
+          {@render sidebarPage(loadingSection)}
+        {:then { default: PreviewCardEditor }}
+          {@render personalisePage(PreviewCardEditor, previewDock)}
+        {:catch}
+          {@render sidebarPage(failedSection)}
+        {/await}
+      {/if}
+    {:else}
+      {@render sidebarPage(settingsContent)}
     {/if}
   {/snippet}
+</SettingsSidebar>
+
+{#snippet personalisePage(Editor: CardEditor, previewDock: HTMLDivElement | undefined)}
+  <Editor inSidebar {previewDock} backHref={location.parent} onback={backSettings} initialLayouts={viewer?.settings.cardLayouts}
+    save={preview ? undefined : saveCardLayout} />
+{/snippet}
+
+{#snippet sidebarPage(content: typeof settingsContent)}
+  <SettingsOverview location={headingLocation} onclose={closeSettings} onback={backSettings}
+    appearanceNote={viewer?.settings.liquidGlass === false ? 'Standard' : 'Liquid glass'}
+    privacyNote={audiencesOptions.find(option => option.id === (viewer?.settings.social?.audience ?? 'friends'))?.label ?? 'Friends'}
+    {identity} libraryOnly={viewer?.access?.libraryOnly === true}
+    {returnFromPersonalise}
+    saveForm={location.section && (fields.length || canEditName) ? draftForm : undefined} {busy} {dirty}
+    footer={dirty ? saveControls : undefined}
+    {dialogs}>
+    {@render content()}
+  </SettingsOverview>
+{/snippet}
 {#snippet loadingSection()}
-  <p class="small muted" role="status">Loading settings…</p>
+  <p class="settings-field-help" role="status">Loading settings…</p>
 {/snippet}
 {#snippet failedSection()}
-  <p class="small" role="alert">Could not load this section. Reload Coast to try again.</p>
+  <p class="settings-field-help" role="alert">Could not load this section. Reload Coast to try again.</p>
 {/snippet}
 {#snippet demandSharing()}
-  <SettingsGroup label="Share with administrators" icon="shield" disabled={busy}>
-    <SettingsSwitch label="Share missing demand" icon="share" descriptionBelow bind:checked={prefs.shareDemand}
-      description="Administrators can see your needed titles and request status. This does not change profile visibility." />
+  <SettingsGroup inline label="Sharing with administrators" disabled={busy}>
+    <SettingsSwitch label="Share missing titles and requests" icon="share" descriptionBelow bind:checked={prefs.shareDemand}
+      description="Let administrators see which titles you need and the status of your requests." />
   </SettingsGroup>
+{/snippet}
+{#snippet pageLink(label: string, href: string, icon: IconName, note?: string)}
+  <a class="menu-row" {href}>
+    <Icon name={icon} size={16} /><span class="page-link-label">{label}</span>
+    {#if note}<span class="menu-row-note">{note}</span>{/if}
+    <span class="menu-chevron"><Icon name="right" size={16} /></span>
+  </a>
 {/snippet}
 {#snippet settingsContent()}
   <section class="settings-main" aria-label={titles[data.section]}>
-    <p class="section-description settings-field-help">{descriptions[data.section]}</p>
-
       {#if data.section === 'features'}
-        <form id={draftForm} class="stack form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+        <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
           {#if featureGroups.length}
             {#each featureGroups as group (group.label)}
-              <SettingsGroup label={group.label} icon={group.icon} disabled={busy}>
+              <SettingsGroup inline label={group.label} disabled={busy}>
                 {#each group.rows as [key, title, description] (key)}
-                  <SettingsSwitch label={title} icon={featureIcons[key]} {description} descriptionBelow checked={prefs.features?.[key] !== false}
+                  <SettingsSwitch label={title} icon={featureIcons[key]} {description} descriptionBelow checked={featurePreferenceEnabled(key, prefs.features)}
                     onchange={checked => { prefs.features = { ...prefs.features, [key]: checked }; }} />
                 {/each}
               </SettingsGroup>
             {/each}
-            {@render saveControls()}
           {:else}
-            <p class="small">There are no optional features available for your account.</p>
+            <p class="settings-field-help">There are no optional features available for your account.</p>
           {/if}
         </form>
       {:else if data.section === 'features-policy' && data.installationFeatureDefaults}
         <div class="stack">
-          {#each data.accounts.items as member (member.id)}
-            <MemberFeaturePermissions account={member} config={data.installationFeatureDefaults} />
-          {/each}
+          <AuthSurface>
+            {#each data.accounts.items as account (account.id)}
+              {@render pageLink(account.settings.profile?.displayName || account.username,
+                memberPageHref(account.id, 'features', membersPage, true), 'user', account.role === 'admin' ? 'Administrator' : 'Member')}
+            {/each}
+          </AuthSurface>
           {#if data.accounts.next}<Button href={`/settings/features-policy?before=${data.accounts.next}`}>Next page</Button>{/if}
           {#if settingsUrl.searchParams.has('before')}<Button href="/settings/features-policy">First page</Button>{/if}
         </div>
       {:else if data.section === 'collection'}
         <form id={draftForm}
-          class="stack form-width"
+          class="settings-sections form-width"
           onsubmit={(event) => {
             event.preventDefault();
             void saveDraft();
           }}
         >
-          <p class="small">Explicitly collected items always stay in Collection. These rules only control automatic membership.</p>
+          <p class="settings-field-help">Explicitly collected items always stay in Collection. These rules only control automatic membership.</p>
           {#each collectionCategories.filter((category) => categoryEnabled({ ...data, features: page.data.capabilities }, category.value)) as category}
             <SettingsGroup label={category.label} icon={sharingMedia[category.value].icon} disabled={busy}>
               {#each collectionRules.filter((rule) => !['book', 'comic'].includes(category.value) || rule.value !== 'queue') as rule}
@@ -502,132 +580,150 @@
               {/each}
             </SettingsGroup>
           {/each}
-          {@render saveControls()}
         </form>
       {:else if data.section === 'privacy'}
         <form id={draftForm}
-          class="stack form-width"
+          class="settings-sections form-width"
           onsubmit={(event) => {
             event.preventDefault();
             void saveDraft();
           }}
         >
-          <SettingsGroup label="Profile visibility" icon="user" disabled={busy}>
-            <SettingsChoice label="Profile audience" icon="user" options={audiencesOptions} bind:value={prefs.social.audience}
-              hint="A private profile is hidden from everyone else." />
-          </SettingsGroup>
-          <SettingsGroup label="Section visibility" icon="list" disabled={busy}
-            description="Choose who can see each part of your profile.">
-            {#each socialSections as section (section)}
-              <SettingsChoice label={section[0].toUpperCase() + section.slice(1)} icon={socialSectionIcons[section]} options={profileAudiences}
-                value={prefs.social.sections?.[section] ?? 'default'}
-                onchange={value => {
-                  prefs.social = {
-                    ...prefs.social,
-                    sections: { ...prefs.social.sections, [section]: value === 'default' ? undefined : value },
-                  };
-                }} />
-            {/each}
-          </SettingsGroup>
-          <SettingsGroup label="Sharing by medium" icon="share" disabled={busy}>
-            {#each socialCategories.filter(category => categoryEnabled({ ...data, features: page.data.capabilities }, category)) as category (category)}
-              <SettingsChoice label={sharingMedia[category].label} icon={sharingMedia[category].icon} options={categoryAudiences}
-                value={prefs.social.categories?.[category] ?? 'public'}
-                onchange={value => {
-                  prefs.social = { ...prefs.social, categories: { ...prefs.social.categories, [category]: value } };
-                }} />
-            {/each}
-
-          </SettingsGroup>
-          <SettingsGroup label="Social notifications" icon="bell" disabled={busy} description="Incoming friend requests appear in Friends.">
-            {#each socialNotificationOptions as [kind, label, icon] (kind)}
-              <SettingsSwitch {label} {icon} descriptionBelow
-                checked={prefs.social.notifications?.[kind] !== false}
-                onchange={checked => {
-                  prefs.social = {
-                    ...prefs.social,
-                    notifications: { ...prefs.social.notifications, [kind]: checked },
-                  };
-                }} />
-            {/each}
-
-          </SettingsGroup>
+          {#if !viewer?.access?.libraryOnly}
+            <SettingsGroup inline label="Profile visibility" disabled={busy}>
+              <SettingsChoice label="Profile audience" icon="user" options={audiencesOptions} bind:value={prefs.social.audience}
+                hint="A private profile is hidden from everyone else." />
+            </SettingsGroup>
+            <SettingsGroup label="Section visibility" icon="list" disabled={busy}
+              description="Choose who can see each part of your profile.">
+              {#each socialSections as section (section)}
+                <SettingsChoice label={section[0].toUpperCase() + section.slice(1)} icon={socialSectionIcons[section]} options={profileAudiences}
+                  value={prefs.social.sections?.[section] ?? 'default'}
+                  onchange={value => {
+                    prefs.social = {
+                      ...prefs.social,
+                      sections: { ...prefs.social.sections, [section]: value === 'default' ? undefined : value },
+                    };
+                  }} />
+              {/each}
+            </SettingsGroup>
+            <SettingsGroup label="Sharing by medium" icon="share" disabled={busy}>
+              {#each socialCategories.filter(category => categoryEnabled({ ...data, features: page.data.capabilities }, category)) as category (category)}
+                <SettingsChoice label={sharingMedia[category].label} icon={sharingMedia[category].icon} options={categoryAudiences}
+                  value={prefs.social.categories?.[category] ?? 'public'}
+                  onchange={value => {
+                    prefs.social = { ...prefs.social, categories: { ...prefs.social.categories, [category]: value } };
+                  }} />
+              {/each}
+            </SettingsGroup>
+            <GlassSeparator />
+          {/if}
           {@render demandSharing()}
-          {@render saveControls()}
         </form>
       {:else if data.section === 'appearance'}<form id={draftForm}
-          class="stack form-width"
+          class="settings-sections form-width"
           onsubmit={(e) => {
             e.preventDefault();
             void saveDraft();
           }}
         >
-          <SettingsGroup label="Display" icon="sliders" disabled={busy}>
+          <SettingsGroup inline label="Display" disabled={busy}>
             <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={prefs.liquidGlass}
-              description="Use glass effects where supported. Turn off to use the blur fallback." />
+              description="Use glass effects where supported. Turning this off uses a simpler blur." />
             <SettingsSwitch label="Full-width content" icon="fullscreen" descriptionBelow bind:checked={prefs.fullWidth}
-              description="Let your library make the most of the screen. Heroes always stay edge-to-edge." />
+              description="Let browsing and library content fill the available width." />
+          </SettingsGroup>
+          <SettingsGroup inline label="Media cards" disabled={busy}>
+            <SettingsSwitch label="Black and white for unavailable titles" icon="image" descriptionBelow bind:checked={prefs.monochromeMissing}
+              description="Show artwork in black and white when there’s nothing to play or open." />
+            {#if data.capabilities?.cardLayouts}
+              <AuthSurface>{@render pageLink('Personalise', personaliseSettings, 'settings05')}</AuthSurface>
+            {/if}
+          </SettingsGroup>
+        </form>
+      {:else if data.section === 'language'}
+        <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+          <SettingsGroup inline label="Titles" disabled={busy}>
             <SettingsSwitch label="Prefer original titles" icon="uppercase" descriptionBelow bind:checked={prefs.originalTitles}
-              description="Use a title’s original language where it is available." />
-            <SettingsSwitch label="Black and white missing artwork" icon="image" descriptionBelow bind:checked={prefs.monochromeMissing}
-              description="Show unavailable media in black and white." />
+              description="Show a film or show’s original title when available." />
           </SettingsGroup>
-          <SettingsGroup label="Comic reader" icon="library" disabled={busy}>
-            <SettingsSwitch label="Sanitize odd page counts" icon="library" descriptionBelow bind:checked={prefs.sanitizeOddReadingPages}
-              description="Remove an unmatched final comic face after splitting spreads. Turn off to keep every face and add unprinted binding pages. Applies the next time you open the reader." />
-          </SettingsGroup>
-          <SettingsGroup label="Regional metadata" icon="discover" disabled={busy}>
+          <SettingsGroup inline label="Regional metadata" disabled={busy}>
             <SettingsChoice icon="discover" label="Region" options={regions.some(option => option.id === prefs.region)
               ? regions : [...regions, { id: prefs.region, label: prefs.region, icon: 'discover' }]} bind:value={prefs.region}
-              hint="Used for age certificates and regional metadata." />
+              hint="Used for regional details such as age ratings." />
           </SettingsGroup>
-          <SettingsGroup label="Notifications" icon="bell" disabled={busy}>
-            <SettingsChoice icon="clock" disabled={busy || !data.allowNotificationSilencing} label="Toast duration"
+        </form>
+      {:else if data.section === 'notifications'}
+        <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+          <SettingsGroup inline label="Notification display" disabled={busy}>
+            <SettingsChoice icon="clock" disabled={busy || !data.allowNotificationSilencing} label="Notification duration"
               options={personalNotifications} value={prefs.notificationLevel ?? 'default'}
               hint="Important notices stay visible until dismissed."
               onchange={value => prefs.notificationLevel = value === 'default' ? null : value} />
+            {#if data.featurePermissions.richToasts}
+              <SettingsSwitch label="Rich notifications" icon="bell" descriptionBelow
+                description="Show artwork and glass in on-screen notifications."
+                checked={featurePreferenceEnabled('richToasts', prefs.features)}
+                onchange={checked => { prefs.features = { ...prefs.features, richToasts: checked }; }} />
+            {/if}
           </SettingsGroup>
-          {#if viewer?.access?.libraryOnly}{@render demandSharing()}{/if}
-          {@render saveControls()}
+          {#if !viewer?.access?.libraryOnly}
+            <SettingsGroup inline label="Social notifications" disabled={busy} description="Incoming friend requests appear in Friends.">
+              {#each socialNotificationOptions as [kind, label, icon] (kind)}
+                <SettingsSwitch {label} {icon} descriptionBelow
+                  checked={prefs.socialNotifications[kind] !== false}
+                  onchange={checked => prefs.socialNotifications[kind] = checked} />
+              {/each}
+            </SettingsGroup>
+          {/if}
         </form>
       {:else if data.section === 'playback'}<form id={draftForm}
-          class="stack form-width"
+          class="settings-sections form-width"
           onsubmit={(e) => {
             e.preventDefault();
             void saveDraft();
           }}
         >
-          <SettingsGroup label="Audio" icon="volume" disabled={busy}>
-            <SettingsSwitch label="Prefer original audio" icon="volume" descriptionBelow bind:checked={prefs.preferOriginalAudio}
-              description="Use the original-language track when available. Otherwise, use the source’s default audio." />
-          </SettingsGroup>
-          <SettingsGroup label="Subtitles" icon="subtitles" disabled={busy}>
-            <SettingsSwitch label="Always enable subtitles" descriptionBelow bind:checked={prefs.subtitlesAlways}
-              description="Use your preferred track or the first available track. Turn this off to use the installation default." />
-            <SettingsField label="Preferred subtitle languages" hint="Language codes in preference order, separated by commas.">
-              {#snippet children(help)}<input aria-describedby={help} bind:value={subtitleLanguagesText} placeholder="en, fr" />{/snippet}
-            </SettingsField>
-            <SettingsSwitch label="Ask before playback" descriptionBelow bind:checked={prefs.subtitlePrompt}
-              description="Choose subtitle preferences before starting a title." />
-          </SettingsGroup>
-          {#if data.experimentalMusic}
-            <SettingsGroup label="Music listening" icon="volume" disabled={busy}>
-              <SettingsField label="Listen threshold (%)" hint="Count a listen after this percentage plays. Coast uses the setting when playback starts.">
-                {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="100" step="1" bind:value={prefs.listenThreshold} />{/snippet}
-              </SettingsField>
+          {#if !viewer?.access?.libraryOnly}
+            <SettingsGroup inline label="Audio" disabled={busy}>
+              <SettingsSwitch label="Prefer original audio" icon="volume" descriptionBelow bind:checked={prefs.preferOriginalAudio}
+                description="Use the original-language track when available. Otherwise, use the source’s default audio." />
             </SettingsGroup>
+            <SettingsGroup inline label="Subtitles" disabled={busy}>
+              <SettingsSwitch label="Always enable subtitles" icon="subtitles" descriptionBelow bind:checked={prefs.subtitlesAlways}
+                description="Use your preferred track or the first available track. Turn this off to use the installation default." />
+              <SettingsField label="Preferred subtitle languages" hint="Language codes in preference order, separated by commas.">
+                {#snippet children(help)}<input aria-describedby={help} bind:value={subtitleLanguagesText} placeholder="en, fr" />{/snippet}
+              </SettingsField>
+              <SettingsSwitch label="Ask about subtitles before playback" icon="subtitles" descriptionBelow bind:checked={prefs.subtitlePrompt}
+                description="Choose a subtitle track when one is available." />
+            </SettingsGroup>
+            {#if data.experimentalMusic}
+              <SettingsGroup inline label="Music listening" disabled={busy}>
+                <SettingsField label="Minimum played to count a listen (%)" hint="Coast applies this percentage when a song starts playing.">
+                  {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="100" step="1" bind:value={prefs.listenThreshold} />{/snippet}
+                </SettingsField>
+              </SettingsGroup>
+            {/if}
+            <p class="settings-field-help">
+              Quality and delivery follow the administrator’s server policy. You can choose an
+              available edition on a title’s details page.
+            </p>
           {/if}
-          <p class="small">
-            Quality and delivery follow the administrator’s server policy. You can choose an
-            available edition on a title’s details page.
-          </p>
-          {@render saveControls()}
+          <SettingsGroup inline label="Comic reader" disabled={busy}>
+            <SettingsSwitch label="Drop the unmatched final comic page" icon="library" descriptionBelow bind:checked={prefs.sanitizeOddReadingPages}
+              description="When splitting spreads leaves an unmatched final page, drop it. Turn this off to keep every page and add blank pages as needed." />
+          </SettingsGroup>
         </form>
 
+        {#if !viewer?.access?.libraryOnly}
+          <AuthSurface>{@render pageLink('Playback invitations', '/settings/playback-invitations', 'share')}</AuthSurface>
+        {/if}
+      {:else if data.section === 'playback-invitations'}
         {#if data.playbackLinks.length}
-          <SettingsGroup label="Playback invitations" icon="share">
+          <SettingsGroup inline label="Your invitations">
             {#each data.playbackLinks as link}
-              <div class="panel spread">
+              <div class="panel spread glass" use:liquidGlass>
                 <div>
                   <a href={`/share?id=${link.id}`}>Open invitation</a>
 
@@ -638,7 +734,7 @@
                   </p>
                 </div>
 
-                <Button
+                <Button emphasis="subtle" class="inset-row-action"
                   disabled={busy || !!link.revokedAt}
                   onclick={async () => {
                     if (busy) return;
@@ -659,8 +755,9 @@
             {/each}
           </SettingsGroup>
         {/if}
+        {#if !data.playbackLinks.length}<p class="settings-field-help">You have no playback invitations.</p>{/if}
       {:else if data.section === 'api'}
-        <div class="stack form-width">
+        <div class="settings-sections form-width">
           <AuthSurface>
             <div class="menu-row"><Icon name="key" size={16} /><span>Active tokens</span>
               <span class="menu-row-note account-note">{data.apiActivity?.tokens ?? 0}</span></div>
@@ -694,7 +791,7 @@
               <SettingsField label="Token name">
                 <input required maxlength="60" bind:value={apiName} />
               </SettingsField>
-              <SettingsField label="Expires in days">
+              <SettingsField label="Expires after (days)">
                 <input type="number" min="1" max="365" required bind:value={apiDays} />
               </SettingsField>
               <fieldset class="stack api-permissions">
@@ -713,7 +810,7 @@
           </SettingsGroup>
 
           {#if apiToken}
-            <div class="panel stack">
+            <div class="stack">
               <p role="status">Copy this token now. It will not be shown again.</p>
 
               <SettingsField label="API token" stacked>
@@ -726,13 +823,13 @@
                 />
               </SettingsField>
 
-              <Button emphasis="subtle" onclick={() => apiToken = ''}>Hide</Button>
+              <div><Button size="segment" onclick={() => apiToken = ''}>Hide</Button></div>
             </div>
           {/if}
 
-          <SettingsGroup label="Manage tokens" icon="key">
+          <SettingsGroup inline label="Manage tokens">
             {#each data.apiTokens as token (token.id)}
-              <div class="panel stack">
+              <div class="panel stack glass" use:liquidGlass>
                 <div class="spread">
                   <strong>{token.name}</strong>
 
@@ -776,8 +873,8 @@
           </p>
         </div>
       {:else if data.section === 'account'}
-        <div class="stack form-width">
-          <SettingsGroup label="Profile & sign-in" icon="user">
+        <div class="settings-sections form-width">
+          {#if location.accountView === 'profile'}
             <AuthSurface>
               <div class="menu-row">
                 <AccountIdentity {...identity} detail={viewer?.role === 'admin' ? 'Administrator' : 'Coast account'} />
@@ -789,11 +886,6 @@
               {#if viewer && !viewer.access?.libraryOnly}
                 <a class="menu-row" href={profilePath(viewer.username)}>
                   <Icon name="userCheck" size={16} /><span>Profile</span><span class="menu-chevron"><Icon name="right" size={16} /></span>
-                </a>
-              {/if}
-              {#if data.initialImports}
-                <a class="menu-row" href="/onboarding?step=imports">
-                  <Icon name="history" size={16} /><span>Initial imports</span><span class="menu-chevron"><Icon name="right" size={16} /></span>
                 </a>
               {/if}
             </AuthSurface>
@@ -809,11 +901,10 @@
                       maxlength="60" autocomplete="nickname" disabled={busy} />
                   </InlineField>
                 </AuthSurface>
-                {#if dirty}{@render saveControls()}{/if}
               </form>
             {/if}
-          </SettingsGroup>
-          <SettingsGroup label="Coast password" icon="key">
+          {:else if location.accountView === 'security'}
+          <SettingsGroup inline label="Coast password">
             {#if data.hasLocalPassword}
               <form
                 class="stack"
@@ -850,78 +941,121 @@
               <p class="settings-field-help">Ask an administrator to set your Coast password before using local sign-in.</p>
             {/if}
           </SettingsGroup>
-          <SettingsGroup label="Restore preferences" icon="retry">
-            <div>
-              <Button
-
-                disabled={busy}
-                onclick={() => {
+          {:else if location.accountView === 'invites'}
+            {#await loadMemberInvites()}{@render loadingSection()}
+            {:then { default: MemberInvites }}<MemberInvites standalone />
+            {:catch}{@render failedSection()}{/await}
+          {:else if location.accountView === 'advanced'}
+            {#if !viewer?.access?.libraryOnly}
+              <AuthSurface>{@render pageLink('API access', '/settings/api', 'key')}</AuthSurface>
+            {/if}
+          <SettingsGroup inline label="Restore preferences">
+            <div class="settings-control">
+              <div class="row">
+                <Button disabled={busy} onclick={() => {
                   error = '';
                   resetOpen = true;
-                }}>Restore defaults…</Button
-              >
-              {#if undoReset}<Button disabled={busy} onclick={async () => {
-                if (await save('settings/undo-reset', undoReset, 'Preference restore undone.')) {
-                  undoReset = undefined;
-                  restoreDraft();
-                }
-              }}>Undo restore</Button>{/if}
+                }}>Restore defaults…</Button>
+                {#if undoReset}<Button disabled={busy} onclick={async () => {
+                  if (await save('settings/undo-reset', undoReset, 'Preference restore undone.')) {
+                    undoReset = undefined;
+                    restoreDraft();
+                  }
+                }}>Undo restore</Button>{/if}
+              </div>
+              <p class="settings-field-help">Reset appearance, notifications, playback and conflict resolution to the installation defaults. Your profile, tracking data and linked accounts stay in place.</p>
             </div>
-            <p class="settings-field-help">Reset appearance, notifications, playback and conflict resolution to the installation defaults. Your profile, tracking data and linked accounts stay in place.</p>
             {#if resetOpen}{@render resetConfirmation()}{/if}
           </SettingsGroup>
-          <SettingsGroup label="About Coast" icon="info">
-            <p class="small">
+          {:else if location.accountView === 'about'}
+          <SettingsGroup inline label="Installation">
+            <p class="settings-field-help">
               Coast 0.1.0 · AGPL-3.0-only<br />Your installation owns your tracking data. No
               telemetry is sent to Coast developers.
             </p>
-            <p class="small">
+            <p class="settings-field-help">
               Metadata supplied by TMDB when configured. This product is not endorsed or certified
               by TMDB.
             </p>
           </SettingsGroup>
+          {:else}
+            <AuthSurface>
+              {@render pageLink(accountPages.profile.label, '/settings/account?view=profile', accountPages.profile.icon, viewer?.username)}
+              {@render pageLink(accountPages.security.label, '/settings/account?view=security', accountPages.security.icon)}
+              {#if viewer?.access?.libraryOnly && data.initialImports}
+                {@render pageLink('Initial imports', '/onboarding?step=imports', 'history')}
+              {/if}
+              {#if !viewer?.access?.libraryOnly && data.capabilities?.homeProfiles}
+                {@render pageLink('Home profiles', '/home-profiles?manage=1', 'friends')}
+              {/if}
+              {#if viewer?.role === 'admin' && !viewer.access?.libraryOnly}
+                {@render pageLink('Invitations', '/settings/users?view=invites', 'ticket')}
+              {:else}
+                {@render pageLink(accountPages.invites.label, '/settings/account?view=invites', accountPages.invites.icon)}
+              {/if}
+              {@render pageLink(accountPages.advanced.label, '/settings/account?view=advanced', accountPages.advanced.icon)}
+              {@render pageLink(accountPages.about.label, '/settings/account?view=about', accountPages.about.icon)}
+            </AuthSurface>
+          {/if}
         </div>
-      {:else if data.section === 'connections'}<div class="stack form-width">
-          {#if connectionProviders.length}
+      {:else if data.section === 'connections'}
+        {#if location.service}
+          {#if connection}
             {#await loadConnections()}{@render loadingSection()}
             {:then { default: ConnectionCard }}
-              {#each connectionProviders as provider (provider.id)}
-                <ConnectionCard {provider} {dynamicCollectionExports} sources={linkedJellyfinSources} />
-              {/each}
+              <ConnectionCard provider={connection} standalone {dynamicCollectionExports} sources={linkedJellyfinSources} />
             {:catch}{@render failedSection()}{/await}
           {:else}
-            <EmptyState
-              title="Connect your world."
-              description="An administrator can add Jellyfin, Trakt, and Seerr integrations. Then you can link your own accounts here."
-              icon="server"
-              >{#if page.data.user?.role === 'admin'}<Button href="/settings/integrations"
-                  >Add an integration</Button
-                >{/if}</EmptyState
-            >{/if}
-          <AuthSurface>
-            <a class="menu-row" href="/settings/pending">
-              <Icon name="refresh" size={16} /><span>Sync conflicts</span><span class="menu-chevron"><Icon name="right" size={16} /></span>
-            </a>
-          </AuthSurface>
-          <p class="small">Your tracking stays in Coast when you disconnect.</p>
+            <p class="settings-field-help">This connection is no longer available.</p>
+          {/if}
+        {:else}
+          <div class="settings-sections form-width">
+            <SettingsGroup inline label="Linked services">
+              {#each connectionProviders as provider (provider.id)}
+                {@const href = connectionPageHref(provider.id)}
+                {@const note = provider.connection?.status === 'connected' ? provider.connection.username || 'Connected'
+                  : provider.provider === 'seerr' ? 'Via Jellyfin' : provider.provider === 'comic-vine' ? 'Metadata' : 'Not connected'}
+                {#if provider.provider === 'jellyfin' || provider.provider === 'trakt' || provider.provider === 'seerr' || provider.provider === 'steam'}
+                  <ServiceHeader provider={provider.provider} {note} {href} activateLabel={provider.name} />
+                {:else}
+                  <AuthSurface>{@render pageLink(provider.name, href, 'library', note)}</AuthSurface>
+                {/if}
+              {:else}
+                <p class="settings-field-help">No linked services are available yet.</p>
+                {#if viewer?.role === 'admin'}
+                  <AuthSurface>{@render pageLink('Add an integration', '/settings/integrations', 'server')}</AuthSurface>
+                {/if}
+              {/each}
+            </SettingsGroup>
+            <GlassSeparator />
+            <SettingsGroup inline label="Sync settings">
+              <AuthSurface>
+                {@render pageLink('Sync & history', '/settings/sync', 'refresh')}
+                {#if data.initialImports}{@render pageLink('Initial imports', '/onboarding?step=imports', 'history')}{/if}
+              </AuthSurface>
+            </SettingsGroup>
+          </div>
+        {/if}
+      {:else if data.section === 'sync'}
           <form id={draftForm}
-            class="stack"
+            class="settings-sections form-width"
             onsubmit={(event) => {
               event.preventDefault();
               void saveDraft();
             }}
           >
-            <SettingsGroup label="Conflict resolution" icon="retry" disabled={busy}>
-              <SettingsChoice icon="retry" label="Preferred winner" options={conflictOptions} bind:value={prefs.syncConflictWinner}
-                hint="The preferred account resolves conflicts it can verify. Review other changes in Sync conflicts." />
+            <SettingsGroup inline label="Conflict resolution" disabled={busy}>
+              <AuthSurface>
+                {@render pageLink('Sync conflicts', '/settings/pending', 'refresh')}
+              </AuthSurface>
+              <SettingsChoice icon="refresh" label="Preferred account" options={conflictOptions} bind:value={prefs.syncConflictWinner}
+                hint="Use this account’s value automatically when Coast can verify it. Other conflicts go to review." />
             </SettingsGroup>
-            <SettingsGroup label="Watch history" icon="history" disabled={busy}>
-              <SettingsSwitch label="Clear plays when marked unwatched" descriptionBelow bind:checked={prefs.clearPlaysOnUnwatch} disabled={busy}
-                description="Clear all plays for that title in Coast and send removals to linked accounts that allow them." />
+            <SettingsGroup inline label="Watch history" disabled={busy}>
+              <SettingsSwitch label="Clear watch history when marking unwatched" icon="history" descriptionBelow bind:checked={prefs.clearPlaysOnUnwatch} disabled={busy}
+                description="Remove every watch for that title from Coast and sync the removals to linked accounts that allow it." />
             </SettingsGroup>
-            {@render saveControls()}
           </form>
-        </div>
       {:else if data.section === 'jobs'}
         {#await loadJobs()}{@render loadingSection()}
         {:then { default: JobsSettings }}
@@ -941,59 +1075,20 @@
           <AuthSurface>
             <div class="menu-row"><Icon name="refresh" size={16} /><span>Pending conflicts</span>
               <span class="menu-row-note account-note">{data.conflicts.length}</span></div>
-            <a href="/settings/connections" class="menu-row">
-              <Icon name="sliders" size={16} /><span>Change preferred winner</span>
+            <a href="/settings/sync" class="menu-row">
+              <Icon name="sliders" size={16} /><span>Change preferred account</span>
               <span class="menu-chevron"><Icon name="right" size={16} /></span>
             </a>
           </AuthSurface>
           <ConflictList conflicts={data.conflicts} />
         </div>
-      {:else if data.section === 'admin'}<div class="stack">
-          <SettingsGroup label="Installation health" icon="server">
-            <div class="health-grid">
-              <div class="panel">
-                <Icon name="server" />
-                <h3>Database</h3>
-                <strong class="text-accent">{data.health?.database.status}</strong>
-                <p class="small">{data.health?.database.latencyMs} ms response</p>
-              </div>
-              <div class="panel">
-                <Icon name="clock" />
-                <h3>External actions</h3>
-                <strong>{data.actions.filter((a) => a.state === 'pending').length} pending</strong>
-                <p class="small">
-                  {data.actions.filter((a) => a.state === 'failed').length} need attention
-                </p>
-              </div>
-              <div class="panel">
-                <Icon name="shield" />
-                <h3>Private by default</h3>
-                <strong>No telemetry</strong>
-                <p class="small">Your installation, your data</p>
-              </div>
-            </div>
-          </SettingsGroup>
-          <SettingsGroup label="Integration health" icon="link">
-            <AuthSurface>
-              <a class="menu-row" href="/settings/integrations"><Icon name="server" size={16} />Manage integrations<span class="menu-chevron"><Icon name="right" size={16} /></span></a>
-            </AuthSurface>
-            {#if data.providers.length}<div class="panel">
-                {#each data.providers as p}<div class="spread integration-row">
-                    <span>{p.name}</span><span class="badge"
-                      >{p.configured ? 'Configured' : 'Needs setup'}</span
-                    >
-                  </div>{/each}
-              </div>{:else}<p class="small">
-                No services are connected yet. You can still track titles in Coast.
-              </p>{/if}
-          </SettingsGroup>
-          <SettingsGroup label="Missing media demand" icon="library">
-            {#await loadDemand()}{@render loadingSection()}
-            {:then { default: AdminDemand }}<AdminDemand query={data.demandQuery} />
-            {:catch}{@render failedSection()}{/await}
-
-          </SettingsGroup>
-          <SettingsGroup label="Requests needing attention" icon="request">
+      {:else if data.section === 'admin' && data.demandQuery !== null}
+        {#await loadDemand()}{@render loadingSection()}
+        {:then { default: AdminDemand }}<AdminDemand query={data.demandQuery} />
+        {:catch}{@render failedSection()}{/await}
+      {:else if data.section === 'admin'}<div class="settings-sections">
+          {#if location.adminView === 'requests'}
+          <SettingsGroup inline label="Pending requests">
             {#if data.requests.filter((r) => r.request.state === 'pending').length}<div
                 class="overflow"
               >
@@ -1019,7 +1114,7 @@
                             <span class="quiet">{r.blocked}</span>
                           {:else}
                           <div class="row">
-                            <Button
+                            <Button emphasis="subtle" class="inset-row-action"
                               disabled={busy}
                               onclick={() =>
                                 save(
@@ -1044,16 +1139,18 @@
                       >{/each}</tbody
                   >
                 </table>
-              </div>{:else}<p class="small">No requests need attention.</p>{/if}
+              </div>{:else}<p class="settings-field-help">No requests need attention.</p>{/if}
           </SettingsGroup>
-          <SettingsGroup label="Failed actions" icon="retry">
+          {:else if location.adminView === 'failed'}
+          <SettingsGroup inline label="Jobs needing attention">
             <QueueList
               actions={data.actions.filter((a) => a.state === 'failed')}
               emptyTitle="No failed jobs"
               emptyDescription="Jobs that need attention will appear here."
             />
           </SettingsGroup>
-          <SettingsGroup label="Send an important notice" icon="bell">
+          {:else if location.adminView === 'announcements'}
+          <SettingsGroup inline label="Send a notice">
             <form
               class="stack form-width"
               onsubmit={async (e) => {
@@ -1074,35 +1171,122 @@
             >
               <SettingsField label="Title"><input name="title" required maxlength="160" /></SettingsField>
               <SettingsField label="Message" stacked><textarea name="body" rows="3" maxlength="2000"></textarea></SettingsField>
-              <SettingsChoice label="Presentation" options={notificationOptions} bind:value={noticePresentation} />
-              <SettingsSwitch name="locked" label="Mark as important" descriptionBelow
+              <SettingsChoice label="Notification duration" icon="clock" options={notificationOptions} bind:value={noticePresentation} />
+              <SettingsSwitch name="locked" label="Mark as important" icon="bell" descriptionBelow
                 description="Keep this notice visible until each recipient dismisses it." />
               <Button type="submit" disabled={busy}>Send notice</Button>
             </form>
           </SettingsGroup>
+          {:else}
+          <SettingsGroup inline label="Installation health">
+            <AuthSurface>
+              <div class="menu-row settings-display-row">
+                <Icon name="server" />
+                <span class="menu-row-copy">
+                  <span>Database</span>
+                  {#if data.health}<small>{data.health.database.latencyMs} ms response</small>{/if}
+                </span>
+                <span class="menu-row-note"><span class="text-accent health-status">{data.health?.database.status ?? 'Unknown'}</span></span>
+              </div>
+              <div class="menu-row settings-display-row">
+                <Icon name="clock" />
+                <span class="menu-row-copy">
+                  <span>External actions</span>
+                  <small>{data.health?.actions.find(action => action.state === 'failed')?.count ?? 0} need attention</small>
+                </span>
+                <span class="menu-row-note">{data.health?.actions.find(action => action.state === 'pending')?.count ?? 0} pending</span>
+              </div>
+              <div class="menu-row settings-display-row">
+                <Icon name="shield" />
+                <span class="menu-row-copy"><span>Private by default</span><small>Your installation, your data</small></span>
+                <span class="menu-row-note">No telemetry</span>
+              </div>
+            </AuthSurface>
+          </SettingsGroup>
+          <SettingsGroup label="Integration health" icon="link">
+            <AuthSurface>
+              <a class="menu-row" href="/settings/integrations"><Icon name="server" size={16} />Manage integrations<span class="menu-chevron"><Icon name="right" size={16} /></span></a>
+            </AuthSurface>
+            {#if data.providerHealth.length}
+              <AuthSurface>
+                {#each data.providerHealth as provider (provider.id)}
+                  <div class="menu-row settings-display-row">
+                    <span class="menu-row-copy">{provider.name}</span>
+                    <span class="menu-row-note">{provider.configured ? 'Configured' : 'Needs setup'}</span>
+                  </div>
+                {/each}
+              </AuthSurface>
+            {:else}
+              <p class="settings-field-help">No services are connected yet. You can still track titles in Coast.</p>
+            {/if}
+          </SettingsGroup>
+            <GlassSeparator />
+            <SettingsGroup inline label="Review & manage">
+              <AuthSurface>
+                {@render pageLink('Missing titles', '/settings/admin?demand=1', 'library')}
+                {@render pageLink(adminOverviewPages.requests.label, '/settings/admin?view=requests', adminOverviewPages.requests.icon,
+                  String(data.pendingRequests))}
+                {@render pageLink(adminOverviewPages.failed.label, '/settings/admin?view=failed', adminOverviewPages.failed.icon,
+                  String(data.health?.actions.find(action => action.state === 'failed')?.count ?? 0))}
+                {@render pageLink(adminOverviewPages.announcements.label, '/settings/admin?view=announcements', adminOverviewPages.announcements.icon)}
+              </AuthSurface>
+            </SettingsGroup>
+          {/if}
         </div>
       {:else if data.section === 'integrations'}
         {#if data.unmatchedCatalogue}
-          <UnmatchedCatalogueItems data={data.unmatchedCatalogue} />
+          <UnmatchedCatalogueItems data={data.unmatchedCatalogue} source={location.reviewSource} />
+        {:else if location.review === 'catalogue-review'}
+          <AuthSurface>
+            {@render pageLink('Unmatched Jellyfin items', '/settings/integrations?view=unmatched', 'jellyfin')}
+            {@render pageLink('Unmatched Trakt items', '/settings/integrations?view=unmatched-trakt', 'trakt')}
+          </AuthSurface>
         {:else}
-          <div class="stack">
-            <div class="row">
-              <Button href="/settings/integrations?view=unmatched" emphasis="subtle">Unmatched Jellyfin items</Button>
-              <Button href="/settings/integrations?view=unmatched-trakt" emphasis="subtle">Unmatched Trakt items</Button>
-            </div>
+          <div class="settings-sections">
             {#await loadIntegrations()}{@render loadingSection()}
             {:then { default: IntegrationSettings }}
-              <IntegrationSettings editId={settingsUrl.searchParams.get('integration') ?? undefined}
+              <IntegrationSettings editId={location.integration} onreturn={() => onsection('/settings/integrations', { replace: true })}
                 providers={data.providers} experimentalGaming={data.integrationMedia.gaming} experimentalComics={data.integrationMedia.comics} />
             {:catch}{@render failedSection()}{/await}
+            {#if !location.integration}
+              <AuthSurface>{@render pageLink('Catalogue review', '/settings/integrations?view=catalogue-review', 'library')}</AuthSurface>
+            {/if}
           </div>
         {/if}
-      {:else if data.section === 'users'}<div class="stack">
+      {:else if data.section === 'users'}<div class="settings-sections">
           {#if data.usersTab!=='users'}
             {#await loadInvites()}{@render loadingSection()}
             {:then { default: AdminInviteSettings }}
               {#key data.usersTab}<AdminInviteSettings view={data.usersTab} connections={data.inviteAuthorities} />{/key}
             {:catch}{@render failedSection()}{/await}
+          {:else if location.member}
+            {#if member}
+              {#if location.memberView === 'identity'}
+                {@render editMember(member)}
+              {:else if location.memberView === 'features' && data.installationFeatureDefaults}
+                <MemberFeaturePermissions account={member} config={data.installationFeatureDefaults} standalone />
+              {:else if location.memberView}
+                <AccountAccessControls userId={member.id} section={location.memberView}
+                  onchange={() => void refreshRouteDependencies(['settings'])} />
+              {:else}
+                <AuthSurface>
+                  <div class="menu-row settings-display-row">
+                    <AccountIdentity name={member.settings.profile?.displayName || member.username} avatar={member.settings.profile?.avatar}
+                      detail={[member.username, member.email].filter(Boolean).join(' · ')} />
+                  </div>
+                </AuthSurface>
+                <AuthSurface>
+                  {#each Object.entries(memberPages) as [key, destination] (key)}
+                    {#if member.role === 'user' || key !== 'access' && key !== 'invites'}
+                      {@render pageLink(destination.label, memberPageHref(member.id, key as keyof typeof memberPages, membersPage), destination.icon)}
+                    {/if}
+                  {/each}
+                </AuthSurface>
+                <AccountAccessControls userId={member.id} section="summary" onchange={() => void refreshRouteDependencies(['settings'])} />
+              {/if}
+            {:else}
+              <p class="settings-field-help">This member is no longer available.</p>
+            {/if}
           {:else}
           <div class="row">
             <Button size="segment" emphasis="subtle" pressed={selectingAccounts} onclick={() => {
@@ -1110,7 +1294,7 @@
               if (!selectingAccounts) { selectedAccounts = []; bulkAccess = false; }
             }}>{selectingAccounts ? 'Done selecting' : 'Select members'}</Button>
             {#if selectedAccounts.length}
-              <Button size="segment" emphasis="subtle" onclick={() => { bulkAccess = !bulkAccess; accountDetail = ''; editing = null; }}>
+              <Button size="segment" emphasis="subtle" onclick={() => bulkAccess = !bulkAccess}>
                 Apply access to {selectedAccounts.length} selected
               </Button>
             {/if}
@@ -1119,59 +1303,26 @@
             <AccountAccessControls selection={selectedAccounts} onclose={() => { bulkAccess = false; }}
               onchange={() => void refreshRouteDependencies(['settings'])} />
           {/if}
-          {#each data.accounts.items as user (user.id)}
-            {@const role = user.role === 'admin' ? 'Administrator' : 'Member'}
-            {@const status = user.disabled ? 'Suspended' : user.expired ? 'Expired' : 'Active'}
-            {@const name = user.settings.profile?.displayName || user.username}
-            {@const opened = accountDetail === user.id || editing?.id === user.id}
-            <div class="stack member">
-              <AuthSurface>
-                {#if selectingAccounts && user.role === 'user'}
-                  <label class="menu-row member-identity">
-                    <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={`${role} · ${status}`} />
-                    <input type="checkbox" bind:group={selectedAccounts} value={user.id} aria-label={`Select ${user.username}`}
-                      disabled={selectedAccounts.length >= 20 && !selectedAccounts.includes(user.id)} />
-                  </label>
-                {:else}
-                  <button type="button" class="menu-row member-identity" aria-expanded={opened}
-                    onclick={() => {
-                      if (busy) return;
-                      editing = null;
-                      bulkAccess = false;
-                      accountDetail = opened ? '' : user.id;
-                    }}>
-                    <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={`${role} · ${status}`} />
-                    <span class="menu-chevron member-chevron" class:expanded={opened}><Icon name="right" size={16} /></span>
-                  </button>
-                {/if}
-              </AuthSurface>
-              {#if opened}
-                <p class="small member-summary">{user.username}{user.email ? ` · ${user.email}` : ''}</p>
-                <div class="row">
-                  <Button size="segment" emphasis="subtle" disabled={busy} onclick={() => {
-                    error = '';
-                    accountDetail = '';
-                    editing = { id: user.id, username: user.username, email: user.email ?? '', role: user.role,
-                      disabled: user.disabled, password: '',
-                      personalBitrateMbps: user.settings.personalBitrateMbps ?? data.config?.maxBitrateMbps ?? 120,
-                      sharedBitrateMbps: user.settings.sharedBitrateMbps ?? 20 };
-                  }}>Edit</Button>
-                  {#if user.id !== viewer?.id}
-                    <Button size="segment" emphasis="subtle" onclick={() => { error = ''; deleteId = user.id; }}>Delete</Button>
-                  {/if}
-                </div>
-                {#if editing?.id === user.id}
-                  {@render editMember()}
-                {:else if accountDetail === user.id}
-                  {#if data.installationFeatureDefaults}
-                    <MemberFeaturePermissions account={user} config={data.installationFeatureDefaults} />
-                  {/if}
-                  <AccountAccessControls userId={user.id} onclose={() => { accountDetail = ''; }}
-                    onchange={() => void refreshRouteDependencies(['settings'])} />
-                {/if}
+          <AuthSurface>
+            {#each data.accounts.items as user (user.id)}
+              {@const role = user.role === 'admin' ? 'Administrator' : 'Member'}
+              {@const status = user.disabled ? 'Suspended' : user.expired ? 'Expired' : 'Active'}
+              {@const name = user.settings.profile?.displayName || user.username}
+              {#if selectingAccounts && user.role === 'user'}
+                <label class="menu-row settings-identity-row member-identity">
+                  <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={role} />
+                  <input type="checkbox" bind:group={selectedAccounts} value={user.id} aria-label={`Select ${user.username}`}
+                    disabled={selectedAccounts.length >= 20 && !selectedAccounts.includes(user.id)} />
+                </label>
+              {:else}
+                <a class="menu-row settings-identity-row member-identity" href={memberPageHref(user.id, undefined, membersPage)}>
+                  <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={role} />
+                  <span class="menu-row-note">{status}</span>
+                  <span class="menu-chevron"><Icon name="right" size={16} /></span>
+                </a>
               {/if}
-            </div>
-          {/each}
+            {/each}
+          </AuthSurface>
           {#if data.accounts.next}<div class="row"><Button emphasis="subtle" href={'/settings/users?before='+data.accounts.next}>Next page</Button></div>{/if}
           {#if settingsUrl.searchParams.has('before')}<div class="row"><Button emphasis="subtle" href="/settings/users">First page</Button></div>{/if}
           <SettingsGroup label="Create a Coast account" icon="user">
@@ -1200,91 +1351,106 @@
                 <input name="password" type="password" required minlength="8" autocomplete="new-password" />
               </SettingsField>
               <SettingsField label="Email (optional)" stacked><input name="email" type="email" /></SettingsField>
-              <SettingsChoice label="Role" options={roles} bind:value={newAccountRole}
+              <SettingsChoice label="Role" icon="shield" options={roles} bind:value={newAccountRole}
                 hint="Administrators can change installation policies and manage accounts. Members manage their own tracking and connections." />
               <Button type="submit" disabled={busy}>Create account</Button>
             </form>
           </SettingsGroup>
         {/if}
         </div>
+      {:else if data.section === 'policies' && !location.policy}
+        <AuthSurface>
+          {#each Object.entries(policyPages) as [key, page] (key)}
+            {@render pageLink(page.label, `/settings/policies?view=${key}`, page.icon)}
+          {/each}
+        </AuthSurface>
       {:else if data.section === 'policies' && policy}
         {@const config = policy}
-        <form id={draftForm} class="stack form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
-          <SettingsGroup label="Access & registration" id="access" icon="shield" reveal={requestedPolicy === 'access'} disabled={busy}>
-            <SettingsChoice icon="shield" label="Website access" options={siteAccessOptions} bind:value={config.siteAccess}
-              hint="Public profiles respect each user’s privacy settings." />
-            <SettingsChoice icon="ticket" label="Registration" options={registrationOptions} bind:value={config.registrationMode} />
-            <SettingsChoice icon="link" label="Required connection" options={providerOptions} bind:value={config.registrationProvider}
-              hint="New accounts complete their selected imports before entering Coast. Manage providers in Integrations." />
-          </SettingsGroup>
-          <SettingsGroup label="Sessions" id="sessions" icon="clock" reveal={requestedPolicy === 'sessions'} disabled={busy}>
-            <SettingsField label="Session lifetime in days" hint="Activity refreshes an active session using this lifetime. Applies to new sign-ins and refreshed sessions.">
-              {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="365" step="1" required bind:value={config.sessionLifetimeDays} />{/snippet}
-            </SettingsField>
-          </SettingsGroup>
-          <SettingsGroup label="Playback" id="playback-policy" icon="play" reveal={requestedPolicy === 'playback-policy'} disabled={busy}>
-            <SettingsChoice icon="play" label="Delivery policy" options={deliveryOptions} bind:value={config.playbackDelivery} />
-            <SettingsField label="Maximum bitrate (Mbps)" hint="Per-stream ceiling for normal playback and shared viewers. Shared links have a separate aggregate budget.">
-              {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="1000" required bind:value={config.maxBitrateMbps} />{/snippet}
-            </SettingsField>
-            <SettingsSwitch label="Allow Jellyfin transcoding" icon="jellyfin" descriptionBelow bind:checked={config.allowTranscoding} />
-          </SettingsGroup>
-          <SettingsGroup label="VRChat sharing" icon="share" disabled={busy}>
-            <SettingsSwitch label="H.265 VRChat sharing" icon="share" descriptionBelow bind:checked={config.allowVrchatHevc}
-              description="Allow an experimental H.265 / AAC fMP4 HLS option. H.264 remains the default. Support depends on the world player and device." />
-            <SettingsField label="VRChat idle timeout (minutes)" hint="How long an idle VRChat viewer keeps its stream and bandwidth reservation. Link expiration and auto-revoke can end it sooner.">
-              {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="120" step="1" required bind:value={config.vrchatViewerIdleMinutes} />{/snippet}
-            </SettingsField>
-          </SettingsGroup>
-          <SettingsGroup label="Subtitles" icon="subtitles" disabled={busy}>
-            <SettingsChoice icon="subtitles" label="Default subtitle mode" options={subtitleOptions} bind:value={config.subtitleDefault} />
-            <SettingsField label="Default subtitle languages" hint="List language codes in order of preference, separated by commas.">
-              {#snippet children(help)}<input aria-describedby={help} bind:value={policyLanguagesText} placeholder="en, fr" />{/snippet}
-            </SettingsField>
-          </SettingsGroup>
-          <SettingsGroup label="Metadata sources" id="metadata" icon="library" reveal={requestedPolicy === 'metadata'} disabled={busy}
-            description="TMDB supplies film and TV catalogue titles and episode order. These settings control the sources for other fields. Personal choices and admin overrides still apply.">
-            {#each metadataFamilies as family (family)}
-              {@const preference = sourcePreference(config.metadataSource, family)}
-              <SettingsChoice label={familyLabels[family]} options={metadataOptions}
-                value={Array.isArray(preference) ? preference.join(',') : preference}
-                onchange={value => chooseSourceOrder(family, value)} />
-            {/each}
-          </SettingsGroup>
-          <SettingsGroup label="Artwork cache" icon="image" disabled={busy}>
-            <SettingsSwitch label="Cache TMDB artwork" icon="image" descriptionBelow bind:checked={config.cacheTmdbArtwork}
-              description="Save TMDB artwork on this server when viewed. Turning this off bypasses saved copies and stops new disk writes." />
-            <SettingsSwitch label="Cache media server artwork" icon="server" descriptionBelow bind:checked={config.cacheServerArtwork}
-              description="Save permission-checked media server artwork when viewed. Turning this off bypasses saved copies and stops new disk writes." />
-          </SettingsGroup>
-          <SettingsGroup label="Integrations & network" id="network" icon="server" reveal={requestedPolicy === 'network'} disabled={busy}>
-            <SettingsSwitch label="Allow Trakt synchronisation" icon="trakt" descriptionBelow bind:checked={config.enableTrakt} />
-            <SettingsField label="Allowed provider ports" stacked hint="Comma-separated ports (1–65535). Coast checks these when connecting to services. Active playback continues.">
-              {#snippet children(help)}<input aria-describedby={help} bind:value={portsText} />{/snippet}
-            </SettingsField>
-            <SettingsField label="Server allowlist" stacked hint="One hostname per line. Leave empty to use approved instances.">
-              {#snippet children(help)}<textarea aria-describedby={help} rows="3" bind:value={allowlistText}></textarea>{/snippet}
-            </SettingsField>
-          </SettingsGroup>
-          <SettingsGroup label="Notifications" id="notifications" icon="bell" reveal={requestedPolicy === 'notifications'} disabled={busy}>
-            <SettingsChoice icon="bell" label="Default presentation" options={notificationOptions}
-              value={config.notificationLevel === 'silent' ? 'normal' : config.notificationLevel}
-              onchange={value => config.notificationLevel = value} />
-            <SettingsSwitch label="Allow personal toast preferences" icon="clock" descriptionBelow bind:checked={config.allowNotificationSilencing}
-              description="Let users choose how long toasts stay visible through Appearance." />
-          </SettingsGroup>
-          <SettingsGroup label="Development" id="development" icon="sliders" reveal={requestedPolicy === 'development'} disabled={busy}>
-            <SettingsSwitch label="Developer mode" icon="sliders" descriptionBelow bind:checked={config.developerMode}
-              description="Pause automatic jobs, queued work and retention cleanup. Running jobs finish, and manual actions remain available." />
-          </SettingsGroup>
-          {@render saveControls()}
+        <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+          {#if location.policy === 'access'}
+            <SettingsGroup inline label="Registration and sign-in" id="access" disabled={busy}>
+              <SettingsChoice icon="shield" label="Website access" options={siteAccessOptions} bind:value={config.siteAccess}
+                hint="Public profiles respect each user’s privacy settings." />
+              <SettingsChoice icon="ticket" label="Registration" options={registrationOptions} bind:value={config.registrationMode} />
+              <SettingsChoice icon="link" label="Required connection" options={providerOptions} bind:value={config.registrationProvider}
+                hint="New accounts complete their selected imports before entering Coast. Manage providers in Integrations." />
+            </SettingsGroup>
+            <SettingsGroup inline label="Sessions" id="sessions" disabled={busy}>
+              <SettingsField label="Session lifetime (days)" hint="After this many days without activity, members must sign in again.">
+                {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="365" step="1" required bind:value={config.sessionLifetimeDays} />{/snippet}
+              </SettingsField>
+            </SettingsGroup>
+          {:else if location.policy === 'playback'}
+            <SettingsGroup inline label="Playback" id="playback-policy" disabled={busy}>
+              <SettingsChoice icon="play" label="Playback delivery" options={deliveryOptions} bind:value={config.playbackDelivery} />
+              <SettingsField label="Maximum bitrate (Mbps)" hint="Limit each stream’s bitrate. Playback links also have a shared bandwidth limit.">
+                {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="1000" required bind:value={config.maxBitrateMbps} />{/snippet}
+              </SettingsField>
+              <SettingsSwitch label="Allow Jellyfin transcoding" icon="jellyfin" descriptionBelow bind:checked={config.allowTranscoding} />
+            </SettingsGroup>
+            <SettingsGroup inline label="VRChat sharing" disabled={busy}>
+              <SettingsSwitch label="Allow H.265 for VRChat links" icon="share" descriptionBelow bind:checked={config.allowVrchatHevc}
+                description="Offer an experimental H.265 stream. Support depends on the VRChat world player and the viewer’s device." />
+              <SettingsField label="VRChat idle timeout (minutes)" hint="How long an idle VRChat viewer keeps its stream and bandwidth reservation. Link expiration and auto-revoke can end it sooner.">
+                {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="120" step="1" required bind:value={config.vrchatViewerIdleMinutes} />{/snippet}
+              </SettingsField>
+            </SettingsGroup>
+            <SettingsGroup inline label="Subtitles" disabled={busy}>
+              <SettingsChoice icon="subtitles" label="Default subtitle mode" options={subtitleOptions} bind:value={config.subtitleDefault} />
+              <SettingsField label="Default subtitle languages" hint="List language codes in order of preference, separated by commas.">
+                {#snippet children(help)}<input aria-describedby={help} bind:value={policyLanguagesText} placeholder="en, fr" />{/snippet}
+              </SettingsField>
+            </SettingsGroup>
+          {:else if location.policy === 'library'}
+            <SettingsGroup inline label="Metadata sources" id="metadata" disabled={busy}
+              description="TMDB supplies film and TV catalogue titles and episode order. These settings control the sources for other fields. Personal choices and admin overrides still apply.">
+              {#each metadataFamilies as family (family)}
+                {@const preference = sourcePreference(config.metadataSource, family)}
+                <SettingsChoice label={familyLabels[family]} options={metadataOptions}
+                  value={Array.isArray(preference) ? preference.join(',') : preference}
+                  onchange={value => chooseSourceOrder(family, value)} />
+              {/each}
+            </SettingsGroup>
+            <SettingsGroup inline label="Artwork cache" disabled={busy}>
+              <SettingsSwitch label="Cache TMDB artwork" icon="image" descriptionBelow bind:checked={config.cacheTmdbArtwork}
+                description="Save TMDB artwork on this server when viewed. Turning this off bypasses saved copies and stops new disk writes." />
+              <SettingsSwitch label="Cache media server artwork" icon="server" descriptionBelow bind:checked={config.cacheServerArtwork}
+                description="Save permission-checked media server artwork when viewed. Turning this off bypasses saved copies and stops new disk writes." />
+            </SettingsGroup>
+          {:else if location.policy === 'network'}
+            <SettingsGroup inline label="Provider access" id="network" disabled={busy}>
+              <SettingsSwitch label="Allow Trakt synchronisation" icon="trakt" descriptionBelow bind:checked={config.enableTrakt} />
+              <SettingsField label="Allowed provider ports" stacked hint="Comma-separated ports (1–65535). Coast checks these when connecting to services. Active playback continues.">
+                {#snippet children(help)}<input aria-describedby={help} bind:value={portsText} />{/snippet}
+              </SettingsField>
+              <SettingsField label="Allowed server hostnames" stacked hint="Enter one hostname per line. Leave blank to use configured servers.">
+                {#snippet children(help)}<textarea aria-describedby={help} rows="3" bind:value={allowlistText}></textarea>{/snippet}
+              </SettingsField>
+            </SettingsGroup>
+          {:else if location.policy === 'installation'}
+            <SettingsGroup inline label="Notifications" id="notifications" disabled={busy}>
+              <SettingsChoice icon="clock" label="Default notification duration" options={notificationOptions}
+                value={config.notificationLevel === 'silent' ? 'normal' : config.notificationLevel}
+                onchange={value => config.notificationLevel = value} />
+              <SettingsSwitch label="Let members set notification duration" icon="bell" descriptionBelow bind:checked={config.allowNotificationSilencing}
+                description="Members can change this in Settings → Notifications." />
+            </SettingsGroup>
+          {/if}
+        </form>
+      {:else if data.section === 'developer' && policy}
+        <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+            <SettingsGroup inline label="Development" id="development" disabled={busy}>
+              <SettingsSwitch label="Developer mode" icon="sliders" descriptionBelow bind:checked={policy.developerMode}
+                description="Pause automatic jobs, queued work and cleanup. Running jobs finish, and you can still run jobs manually." />
+            </SettingsGroup>
+          <AuthSurface>{@render pageLink('UI reference', '/ui-preview', 'sliders')}</AuthSurface>
         </form>
       {:else if data.section === 'activity'}
-        <div class="stack form-width">
+        <div class="settings-sections form-width">
           {#if policy}
             {@const config = policy}
             <form id={draftForm} class="stack" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
-              <SettingsGroup label="Diagnostic logging" icon="list" disabled={busy}>
+              <SettingsGroup inline label="Diagnostic logging" disabled={busy}>
                 <SettingsChoice icon="list" label="Log level" options={diagnosticsOptions} bind:value={config.diagnosticLevel}
                   hint="Error records failures. Warn adds recoverable problems, Info adds routine outcomes and slow requests, Debug adds lifecycle events and cancelled requests, and Trace adds playback and provider details." />
                 <SettingsField label="Maximum log size (MiB)" hint="The default is 256 MiB. Coast removes the oldest application diagnostics when either retention limit is reached.">
@@ -1294,7 +1460,6 @@
                   {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="365" step="1" required bind:value={config.diagnosticMaxAgeDays} />{/snippet}
                 </SettingsField>
               </SettingsGroup>
-              {@render saveControls()}
             </form>
           {/if}
           <SettingsGroup label="Recent diagnostics" icon="download">
@@ -1306,13 +1471,13 @@
             </AuthSurface>
             <p class="settings-field-help">Application and playback diagnostics exclude sensitive credentials and personal data.</p>
           {#if data.diagnostics.length}<div class="stack">
-              {#each data.diagnostics as event}<details class="panel">
-                  <summary
-                    ><strong>{event.level} · {event.kind}</strong> · {event.message}<small
-                      style="display:block;margin-block-start:var(--row-text-gap)"
-                      >{new Date(event.createdAt).toLocaleString()}</small
-                    ></summary
-                  >
+              {#each data.diagnostics as event}<details class="diagnostic-record glass" use:liquidGlass={{ renderer: 'css' }}>
+                  <summary>
+                    <span class="row-text-stack">
+                      <span>{event.level} · {event.kind} · {event.message}</span>
+                      <small>{new Date(event.createdAt).toLocaleString()}</small>
+                    </span>
+                  </summary>
                   <pre>{JSON.stringify(
                       {
                         level: event.level,
@@ -1350,7 +1515,7 @@
       This resets appearance, notification, playback and conflict resolution preferences. Subtitle
       defaults follow your administrator’s current policy.
     </p>
-    <p class="small">
+    <p class="settings-field-help">
       Your profile, tracking data, passwords and linked service accounts are preserved.
     </p>
     <div class="row">
@@ -1378,13 +1543,16 @@
       This removes the Coast account and its local tracking data. Linked service accounts will
       remain intact.
     </p>
-    <p class="small">External account deletion is not supported by the current adapters.</p>
+    <p class="settings-field-help">External account deletion is not supported by the current adapters.</p>
     <div class="row">
       <Button
         danger
         disabled={busy}
         onclick={async () => {
-          if (await save(`admin/users/${deleteId}`, {}, 'Account deleted.', 'DELETE')) deleteId = '';
+          if (await save(`admin/users/${deleteId}`, {}, 'Account deleted.', 'DELETE')) {
+            deleteId = '';
+            void onsection('/settings/users', { replace: true });
+          }
         }}
       >Delete Coast account</Button>
       <Button disabled={busy} onclick={() => deleteId = ''}>Cancel</Button>
@@ -1399,68 +1567,36 @@
 
 
 <style>
+  .page-link-label { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+  .page-link-label + :global(.menu-row-note) { max-inline-size: 42%; overflow-wrap: anywhere; text-align: end; }
 
-  .section-description { margin-block-end: var(--auth-gap); }
   .api-permissions { min-width: 0; border: 0; padding: 0; margin: 0; }
   .api-permissions > legend { margin-block-end: var(--auth-action-gap); }
-  .member-identity { min-block-size: 60px; text-align: start; }
   .member-identity input { margin-inline-start: auto; flex: none; }
-  .member-chevron.expanded { transform: rotate(90deg); }
-  .member-summary { overflow-wrap: anywhere; }
   .save-controls {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: var(--auth-action-gap);
   }
-  .settings-main {
-    min-width: 0;
-  }
   .account-note { margin-inline-start: auto; overflow-wrap: anywhere; text-align: end; }
-  .health-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+  .health-status { text-transform: capitalize; }
+  .diagnostic-record {
+    padding: var(--editor-menu-frame);
+    border-radius: var(--glass-surface-radius);
+    min-inline-size: 0;
   }
-  .health-grid .panel {
-    display: grid;
-    gap: 10px;
+  .diagnostic-record summary {
+    border-radius: calc(var(--glass-surface-radius) - var(--editor-menu-frame));
+    overflow-wrap: anywhere;
   }
-  .health-grid .panel :global(svg) {
-    color: var(--muted);
-  }
-  .health-grid strong {
-    font-size: var(--text-xl);
-    font-weight: var(--weight-semibold);
-    text-transform: capitalize;
-  }
-  .health-grid h3 {
-    font-size: var(--text-sm);
-    color: var(--muted);
-  }
-  .integration-row + .integration-row {
-    margin-top: 20px;
-  }
-  .integration-row span:first-child {
-    font-size: var(--text-sm);
-  }
-  pre {
+  .diagnostic-record pre {
     font-size: var(--text-sm);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    background: color-mix(in srgb, var(--canvas) calc(68 / 255 * 100%), transparent);
-    padding: 16px;
-    border-radius: 8px;
-    margin-top: 20px;
-  }
-  summary {
-    font-size: var(--text-sm);
-    color: var(--muted);
-  }
-  @media (max-width: 800px) {
-    .health-grid {
-      grid-template-columns: 1fr;
-    }
-    .health-grid .panel {
-      padding: 20px;
-    }
+    background: var(--inset-control-fill);
+    padding: var(--settings-row-inset);
+    border-radius: calc(var(--glass-surface-radius) - var(--editor-menu-frame));
+    margin: 0 var(--settings-row-inset) var(--settings-row-inset);
   }
 </style>

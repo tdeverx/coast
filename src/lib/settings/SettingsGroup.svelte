@@ -5,12 +5,13 @@
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
   import './settings-surface.css';
 
-  let { label, id, description, disabled, reveal = false, icon, children }: {
+  let { label, id, description, disabled, reveal = false, inline = false, icon, children }: {
     label: string;
     id?: string;
     description?: string;
     disabled?: boolean;
     reveal?: boolean;
+    inline?: boolean;
     icon?: IconName;
     children: Snippet;
   } = $props();
@@ -40,24 +41,30 @@
   }
 </script>
 
-<fieldset class="settings-group" {id} {disabled} oninvalidcapture={revealInvalid}>
-  <legend class="sr-only">{label}</legend>
-  <AuthSurface>
-    <button type="button" class="menu-row" aria-expanded={expanded} aria-controls={disclosureId}
-      onclick={() => expanded = !expanded}>
-      {#if icon}<Icon name={icon} size={16} />{/if}
-      <span>{label}</span>
-      <span class="menu-chevron" class:expanded aria-hidden="true"><Icon name="right" size={16} /></span>
-    </button>
-  </AuthSurface>
-  <ServiceDisclosure id={disclosureId} {expanded}>
-    {#if expanded || visited}
-      <div class="disclosure-fields">
-        {#if description}<p class="settings-field-help">{description}</p>{/if}
-        {@render children()}
-      </div>
-    {/if}
-  </ServiceDisclosure>
+{#snippet fields()}
+  <div class="disclosure-fields">
+    {#if description}<p class="settings-field-help">{description}</p>{/if}
+    {@render children()}
+  </div>
+{/snippet}
+
+<fieldset class="settings-group" {id} {disabled} oninvalidcapture={inline ? undefined : revealInvalid}>
+  <legend class:settings-group-title={inline} class:sr-only={!inline}>{label}</legend>
+  {#if inline}
+    {@render fields()}
+  {:else}
+    <AuthSurface>
+      <button type="button" class="menu-row" aria-expanded={expanded} aria-controls={disclosureId}
+        onclick={() => expanded = !expanded}>
+        {#if icon}<Icon name={icon} size={16} />{/if}
+        <span>{label}</span>
+        <span class="menu-chevron" class:expanded aria-hidden="true"><Icon name="right" size={16} /></span>
+      </button>
+    </AuthSurface>
+    <ServiceDisclosure id={disclosureId} {expanded} liveBackdrop>
+      {#if expanded || visited}{@render fields()}{/if}
+    </ServiceDisclosure>
+  {/if}
 </fieldset>
 
 <style>

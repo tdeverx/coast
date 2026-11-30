@@ -1,7 +1,7 @@
 import { collectionPreferences } from '#lib/collection/preferences.js';
 import { defaultBackupPolicy } from '#lib/backups/model.js';
 import { featureDefinitions, featureValues } from '#lib/features.js';
-import { settingsTarget } from '#lib/settings/navigation.js';
+import { adminSettingsHome, settingsHome, settingsPage, settingsTarget } from '#lib/settings/navigation.js';
 import type { CoastConfig } from '#lib/server/config.js';
 import type { loadSettingsData } from '#lib/settings/data.server.js';
 import { id, provider, today } from './fixtures.js';
@@ -36,8 +36,8 @@ const providers: Awaited<ReturnType<typeof loadSettingsData>>['providers'] = [
 ];
 
 export function settingsPreviewHref(scenario: string) {
-  if (scenario==='personal') return '/settings';
-  if (scenario==='administrator') return '/settings?area=admin';
+  if (scenario==='personal') return settingsHome;
+  if (scenario==='administrator') return adminSettingsHome;
   if (scenario==='invitations' || scenario==='invitation-defaults')
     return '/settings/users?view='+(scenario==='invitations'?'invites':'defaults');
   if (scenario==='unmatched-jellyfin' || scenario==='unmatched-trakt')
@@ -47,7 +47,8 @@ export function settingsPreviewHref(scenario: string) {
 
 export function settingsPreviewData(href: string) {
   const target = settingsTarget(href,base);
-  const params = new URL(href,base).searchParams;
+  const url = new URL(href,base);
+  const params = url.searchParams;
   const section = target?.section ?? 'appearance';
   const usersTab = params.get('view')==='invites' ? 'invites' : params.get('view')==='defaults' ? 'defaults' : 'users';
   const issueView = params.get('view');
@@ -69,8 +70,11 @@ export function settingsPreviewData(href: string) {
       fullWidth:true, liquidGlass:true, originalTitles:false, monochromeMissing:true, sanitizeOddReadingPages:true,
       region:'GB', subtitleLanguages:['en'], subtitlesAlways:false, subtitlePrompt:false, preferOriginalAudio:true, notificationLevel:null,
     },
-    health:{database:{status:'healthy',latencyMs:2},actions:[],connections:[],uptimeSeconds:3600,telemetry:false},demandQuery:null,tasteJob:null,jobTiming:[],taskCommands:{items:[],more:false},actions:[],
+    health:{database:{status:'healthy',latencyMs:2},actions:[],connections:[],uptimeSeconds:3600,telemetry:false},
+    demandQuery: settingsPage(url).demand ? url.search : null,
+    tasteJob:null,jobTiming:[],taskCommands:{items:[],more:false},actions:[],
     loggingAudit:[],metadataAudit:[],diagnostics:[],requests:[],
+    providerHealth:providers.map(({id,name,configured}) => ({id,name,configured})),pendingRequests:0,
   };
   return {
     ...data,user,capabilities,experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,

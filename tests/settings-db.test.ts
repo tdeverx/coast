@@ -17,10 +17,11 @@ import { eq, sql } from 'drizzle-orm';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { effectiveReleaseDate, snapshotRank } from '../src/lib/catalogue/metadata/release-date.server';
 import { mediaViewsForIds, screenWorkSummaries } from '../src/lib/server/queries/media';
-import { metadataSnapshots, providerInstances, traktCatalogueIssues, works } from '../src/lib/server/db/schema';
+import { media, mediaRequests, metadataSnapshots, providerInstances, traktCatalogueIssues, works } from '../src/lib/server/db/schema';
 import { GET as openSettings } from '../src/routes/settings/[[section]]/+server';
 import { GET as loadSidebar } from '../src/routes/api/v1/settings/sidebar/+server';
 import { listHomeProfiles, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
+import { loadSettingsData } from '../src/lib/settings/data.server';
 
 const target = process.env.TEST_DATABASE_URL;
 const enabled = !!target && new URL(target).pathname.startsWith('/coast_settings_test');
@@ -56,6 +57,8 @@ describe.skipIf(!enabled)('settings persistence', () => {
     expect((await request(admin,'/home-profiles?manage=1')).status).toBe(404);
     const managed = {...member,access:{...member.access,libraryOnly:true}};
     expect((await request(managed,'/settings/connections')).status).toBe(403);
+    expect((await request(managed,'/settings/playback')).status).toBe(200);
+    expect((await request(managed,'/settings/playback-invitations')).status).toBe(403);
     const response = await request(managed,'/settings/appearance');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toMatchObject({section:'appearance',config:null});
@@ -96,6 +99,54 @@ describe.skipIf(!enabled)('settings persistence', () => {
       expect(await listHomeProfiles(owner)).toEqual([{ id: profile.id, name: 'Riley Coast' }]);
     } finally {
       await getSql()`DELETE FROM users WHERE id IN (${owner.id}, ${other.id})`;
+    }
+  });
+
+  test('Admin Overview projects provider health and counts only the Requests page window', async () => {
+    const db = getDb();
+    const [destination, jellyfin] = await db.insert(providerInstances).values([
+      { provider: 'seerr', name: 'Requests fixture', baseUrl: 'https://requests.fixture.invalid' },
+      { provider: 'jellyfin', name: 'Library fixture', baseUrl: 'https://library.fixture.invalid', enabled: false },
+    ]).returning();
+    const [title] = await db.insert(media).values({ kind: 'movie', title: 'Requests fixture' }).returning();
+    try {
+      await db.insert(mediaRequests).values(Array.from({ length: 31 }, (_, index) => ({
+        userId: member.id,
+        instanceId: destination.id,
+        mediaId: title.id,
+        state: index === 0 || index === 30 ? 'pending' as const : 'approved' as const,
+        createdAt: new Date(Date.UTC(2025, 0, 1 + index)),
+      })));
+      const overview = await loadSettingsData(admin, 'admin', new URL('https://coast.fixture/settings/admin'));
+      const details = await loadSettingsData(admin, 'admin', new URL('https://coast.fixture/settings/admin?view=requests'));
+      expect(details.requests).toHaveLength(30);
+      expect(details.requests.filter(({ request }) => request.state === 'pending')).toHaveLength(1);
+      expect(overview.pendingRequests).toBe(1);
+      expect(overview.requests).toEqual([]);
+      expect(overview.providers).toEqual([]);
+      expect(overview.providerHealth).toEqual(expect.arrayContaining([
+        { id: destination.id, name: destination.name, configured: false },
+        { id: jellyfin.id, name: jellyfin.name, configured: true },
+      ]));
+    } finally {
+      await db.delete(media).where(eq(media.id, title.id));
+      await db.delete(providerInstances).where(eq(providerInstances.id, destination.id));
+      await db.delete(providerInstances).where(eq(providerInstances.id, jellyfin.id));
+    }
+  });
+
+  test('editing notifications and profile visibility saves each part of social settings independently', async () => {
+    const account = await createUser(admin, { username: 'settings-social', password: 'Settings-social-passphrase!' });
+    try {
+      await updateUserSettings(account, { social: { audience: 'private', sections: { ratings: 'friends' }, notifications: { reaction: false } } });
+      await updateUserSettings(account, { socialNotifications: { recommendation: false } });
+      await updateUserSettings(account, { social: { audience: 'friends', sections: { ratings: 'private' } } });
+      const [current] = await getSql()`select settings->'social' as social from users where id=${account.id}`;
+      expect(current.social).toMatchObject({
+        audience: 'friends', sections: { ratings: 'private' }, notifications: { reaction: false, recommendation: false },
+      });
+    } finally {
+      await getSql()`delete from users where id=${account.id}`;
     }
   });
 

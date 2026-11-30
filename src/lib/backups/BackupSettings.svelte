@@ -68,7 +68,7 @@
 {#if !current.available}
   <p>Backups are available on installations using Coast’s bundled PostgreSQL.</p>
 {:else}
-  <div class="stack form-width">
+  <div class="settings-sections form-width">
     <SettingsGroup label="Backup status" icon="history">
       {@render status()}
     </SettingsGroup>

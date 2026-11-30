@@ -3,9 +3,9 @@
   import AuthSurface from './AuthSurface.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
   const names = { jellyfin: 'Jellyfin', trakt: 'Trakt', seerr: 'Seerr', steam: 'Steam' } as const;
-  let {provider,note,expanded,controls,username='',onactivate,trailing,activateLabel,activationUrl,id}:{
+  let {provider,note,expanded,controls,username='',onactivate,trailing,activateLabel,activationUrl,id,href}:{
     provider:keyof typeof names; note:string; expanded?:boolean; controls?:string; username?:string;
-    onactivate?:()=>void; trailing?:Snippet; activateLabel?:string; activationUrl?:string; id?:string;
+    onactivate?:()=>void; trailing?:Snippet; activateLabel?:string; activationUrl?:string; id?:string; href?:string;
   }=$props();
   const name=$derived(names[provider]);
 </script>
@@ -14,13 +14,15 @@
   <span class="row-label" class:approval-status={!!trailing} role={trailing?'status':undefined}>{#if activationUrl}<a href={activationUrl} target="_blank" rel="noreferrer" title="Open Trakt’s activation page">{activateLabel}</a>{:else}{activateLabel ?? name}{/if}</span>
   {#if !trailing}
     <span class="menu-row-note" title={username ? `Connected as ${username}` : undefined}>{note}{#if username}<span class="sr-only"> as {username}</span>{/if}</span>
-    {#if onactivate}<span class="chevron" class:expanded class:muted={expanded===undefined}><Icon name="right" size={16}/></span>{/if}
+    {#if onactivate || href}<span class="chevron" class:expanded class:muted={expanded===undefined && !href}><Icon name="right" size={16}/></span>{/if}
   {/if}
 {/snippet}
 <div class="service-header" data-provider={provider}><AuthSurface>
   <div class="service-content" class:pairing={!!trailing}>
     <h2 {id}>
-      {#if onactivate}
+      {#if href}
+        <a class="menu-row" {href}>{@render content()}</a>
+      {:else if onactivate}
         <button class="menu-row" type="button" aria-controls={controls} aria-expanded={expanded} onclick={onactivate}>{@render content()}</button>
       {:else}<span class="menu-row summary">{@render content()}</span>{/if}
     </h2>
@@ -33,7 +35,7 @@
   .service-header[data-provider='jellyfin'] { --tint:var(--jellyfin-purple); --end:var(--jellyfin-blue); }
   .service-header[data-provider='seerr'] { --tint:var(--seerr-purple); --end:var(--seerr-blue); }
   .service-header[data-provider='steam'] { --tint:var(--steam-navy); --end:var(--steam-blue); }
-  .service-header:has(button.menu-row:is(:hover,:focus-visible)) { --strength:53%; }
+  .service-header:has(:is(a, button).menu-row:is(:hover,:focus-visible)) { --strength:53%; }
   .service-content::before {
     content: '';
     position: absolute;

@@ -5,7 +5,7 @@
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import { emptyInviteDefaults, type InviteDefaults, type JellyfinSettings } from '#lib/auth/invites.js';
-  import { jellyfinHasFamilyLimits, jellyfinPermissionFlags, jellyfinPlaybackFlags, syncPlayOptions, unratedItems, type JellyfinConfiguration } from '#lib/auth/jellyfin-preset.js';
+  import { jellyfinHasFamilyLimits, jellyfinPermissionFlags, jellyfinPlaybackFlags, syncPlayOptions, unratedItemLabel, unratedItems, type JellyfinConfiguration } from '#lib/auth/jellyfin-preset.js';
   import MemberDefaultsFields from '#lib/settings/MemberDefaultsFields.svelte';
   import MemberAccessWindows from '#lib/settings/MemberAccessWindows.svelte';
   import { useClient } from '#lib/ui/client-context.js';
@@ -68,7 +68,7 @@
       onchange={id=>{defaults.connectionId=id||undefined;defaults.folders=[];}} />
   {/if}
   {#if defaults.connectionId}
-    <SettingsGroup label="Jellyfin libraries" icon="jellyfin">
+    <SettingsGroup label="Library access" icon="library">
       <SettingsSwitch descriptionBelow label="All libraries" checked={defaults.jellyfin.EnableAllFolders===true&&!restricted} disabled={restricted}
         onchange={checked=>{set('EnableAllFolders',checked||undefined);if(checked)defaults.folders=[];}} />
       {#if libraries.busy}<p role="status">Loading libraries…</p>{/if}
@@ -81,13 +81,15 @@
       <SettingsSwitch descriptionBelow label="Library-only access in Coast" bind:checked={defaults.access.libraryOnly}
         onchange={checked=>{if(checked)set('EnableAllFolders',undefined);}} />
     {/if}
-    <SettingsGroup label="Jellyfin playback and family access" icon="play">
+    <SettingsGroup label="Jellyfin playback" icon="play">
       {#each playbackFlags as [key,label] (key)}
         {@render policyToggle(key,label)}
       {/each}
       <SettingsField label="Remote bitrate limit (Mbps)"><input type="number" min="0" max="1000" step="0.1" placeholder="Use default"
         value={defaults.jellyfin.RemoteClientBitrateLimit===undefined?'':defaults.jellyfin.RemoteClientBitrateLimit/1000000}
         oninput={event=>set('RemoteClientBitrateLimit',event.currentTarget.value?Math.round(event.currentTarget.valueAsNumber*1000000):undefined)} /></SettingsField>
+    </SettingsGroup>
+    <SettingsGroup label="Family restrictions" icon="shield">
       <SettingsField label="Maximum parental rating score"><input type="number" min="0" max="1000" value={defaults.jellyfin.MaxParentalRating??''}
         oninput={event=>set('MaxParentalRating',event.currentTarget.value?event.currentTarget.valueAsNumber:null)} /></SettingsField>
       <SettingsField label="Maximum parental subrating score"><input type="number" min="0" max="1000" value={defaults.jellyfin.MaxParentalSubRating??''}
@@ -96,30 +98,34 @@
         onchange={event=>set('AllowedTags',event.currentTarget.value.split(',').map(tag=>tag.trim()).filter(Boolean))} /></SettingsField>
       <SettingsField label="Blocked tags (comma-separated)" stacked><input value={defaults.jellyfin.BlockedTags?.join(', ')??''}
         onchange={event=>set('BlockedTags',event.currentTarget.value.split(',').map(tag=>tag.trim()).filter(Boolean))} /></SettingsField>
-      <fieldset class="stack"><legend>Block unrated items</legend>
-        {#each unratedItems as kind (kind)}
-          <label class="row"><input type="checkbox" checked={defaults.jellyfin.BlockUnratedItems?.includes(kind)}
-            onchange={event=>{const values=new Set(defaults.jellyfin.BlockUnratedItems);if(event.currentTarget.checked)values.add(kind);else values.delete(kind);set('BlockUnratedItems',[...values]);}} /> {kind}</label>
-        {/each}
-      </fieldset>
+      {#each unratedItems as kind (kind)}
+        <SettingsSwitch descriptionBelow label={unratedItemLabel(kind)} checked={defaults.jellyfin.BlockUnratedItems?.includes(kind)}
+          onchange={checked=>{
+            const values=new Set(defaults.jellyfin.BlockUnratedItems);
+            if(checked)values.add(kind);else values.delete(kind);
+            set('BlockUnratedItems',[...values]);
+          }} />
+      {/each}
       <MemberAccessWindows bind:windows={defaults.jellyfin.AccessSchedules} bind:timeZone={defaults.jellyfinTimeZone} />
     </SettingsGroup>
-    <SettingsGroup label="Jellyfin permissions, devices and channels" icon="shield">
+    <SettingsGroup label="Jellyfin permissions" icon="shield">
       {#each permissionFlags as [key,label] (key)}
         {@render policyToggle(key,label)}
       {/each}
-      {@render policyToggle('EnableAllDevices','Allow all devices')}
-      {#if defaults.jellyfin.EnableAllDevices===false}<p>Coast is included alongside the devices you allow.</p>{/if}
-      {@render policyToggle('EnableAllChannels','Allow all Live TV channels')}
       {@render policyToggle('EnableContentDeletion','Allow media deletion in all libraries')}
-      {#each policyLists as [key,label] (key)}
-        <SettingsField label={label} stacked><input value={defaults.jellyfin[key]?.join(', ')??''}
-          onchange={event=>set(key,list(event.currentTarget.value))} /></SettingsField>
-      {/each}
       <SettingsChoice label="SyncPlay access" icon="party" value={defaults.jellyfin.SyncPlayAccess??''}
         options={[{ id: '', label: 'Use default' }, { id: syncPlayOptions[0], label: 'Disabled' },
           { id: syncPlayOptions[1], label: 'Join groups' }, { id: syncPlayOptions[2], label: 'Create and join groups' }]}
         onchange={value=>set('SyncPlayAccess',value||undefined)} />
+    </SettingsGroup>
+    <SettingsGroup label="Jellyfin devices and channels" icon="server">
+      {@render policyToggle('EnableAllDevices','Allow all devices')}
+      {#if defaults.jellyfin.EnableAllDevices===false}<p>Coast is included alongside the devices you allow.</p>{/if}
+      {@render policyToggle('EnableAllChannels','Allow all Live TV channels')}
+      {#each policyLists as [key,label] (key)}
+        <SettingsField label={label} stacked><input value={defaults.jellyfin[key]?.join(', ')??''}
+          onchange={event=>set(key,list(event.currentTarget.value))} /></SettingsField>
+      {/each}
       <SettingsField label="Failed attempts before lockout"><input type="number" min="-1" placeholder="Use default" value={defaults.jellyfin.LoginAttemptsBeforeLockout??''}
         oninput={event=>set('LoginAttemptsBeforeLockout',event.currentTarget.value?event.currentTarget.valueAsNumber:undefined)} /></SettingsField>
       <SettingsField label="Maximum active sessions"><input type="number" min="0" placeholder="Use default" value={defaults.jellyfin.MaxActiveSessions??''}
@@ -151,9 +157,14 @@
       onchange={checked=>{if(checked)defaults.access[key]=false;else delete defaults.access[key];}} />
   {/each}
 </SettingsGroup>
-{#if !accessOnly}<MemberDefaultsFields bind:preferences={defaults.preferences} />
-<SettingsField label="Membership length (days)"><input type="number" min="1" max="3650" placeholder="No expiry"
-  value={defaults.membershipDays??''} oninput={event=>defaults.membershipDays=event.currentTarget.value?event.currentTarget.valueAsNumber:emptyInviteDefaults.membershipDays} /></SettingsField>{/if}
+{#if !accessOnly}
+  <MemberDefaultsFields bind:preferences={defaults.preferences} />
+  <SettingsGroup label="Membership" icon="clock">
+    <SettingsField label="Membership length (days)"><input type="number" min="1" max="3650" placeholder="No expiry"
+      value={defaults.membershipDays??''} oninput={event=>defaults.membershipDays=event.currentTarget.value?event.currentTarget.valueAsNumber:emptyInviteDefaults.membershipDays} />
+    </SettingsField>
+  </SettingsGroup>
+{/if}
 
 
 {#snippet policyToggle(key: keyof typeof jellyfinPlaybackFlags | keyof typeof jellyfinPermissionFlags | 'EnableAllDevices' | 'EnableAllChannels' | 'EnableContentDeletion',label:string)}

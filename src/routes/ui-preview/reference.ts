@@ -27,7 +27,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id: 'admin.invites', category: 'compositions', title: 'Invitations', family: 'settings', example: 'admin.invites', sources: ['src/lib/settings/redesign/AdminInviteSettings.svelte'], scenarios: ['invitations', 'defaults'] },
   { id: 'admin.member', category: 'compositions', title: 'Member access', family: 'settings', example: 'admin.member', sources: ['src/lib/settings/redesign/AccountAccessControls.svelte'], scenarios: ['account', 'bulk'] },
   { id: 'admin.permissions', category: 'components', title: 'Feature permissions', family: 'settings', example: 'admin.permissions', sources: ['src/lib/settings/MemberFeaturePermissions.svelte'], scenarios: ['default'] },
-  { id: 'admin.demand', category: 'compositions', title: 'Missing demand', family: 'settings', example: 'admin.demand', sources: ['src/lib/settings/AdminDemand.svelte'], scenarios: ['normal', 'empty'] },
+  { id: 'admin.demand', category: 'compositions', title: 'Missing titles', family: 'settings', example: 'admin.demand', sources: ['src/lib/settings/AdminDemand.svelte'], scenarios: ['normal', 'empty'] },
   { id: 'account.invites', category: 'compositions', title: 'Member invitations', family: 'settings', example: 'account.invites', sources: ['src/lib/auth/ui/MemberInvites.svelte'], scenarios: ['member-invites'] },
   { id: 'editor.picker', category: 'components', title: 'Option picker', family: 'production', example: 'editor.picker', sources: ['src/lib/ui/cards/editor/PreviewSelect.svelte'], scenarios: ['pinned', 'centered', 'inline-value', 'disabled'] },
   { id: 'editor.disclosure', category: 'components', title: 'Disclosure row', family: 'production', example: 'editor.disclosure', sources: ['src/lib/ui/cards/editor/PreviewDisclosure.svelte'], scenarios: ['group'] },
@@ -70,6 +70,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
 ];
 
 export const componentScenarios: Record<string, string[]> = {
+  Header: ['default', 'browse'],
   FriendsPanel: ['friends', 'requests', 'parties', 'active-party', 'loading', 'empty', 'error'],
   FriendRoster: ['accepted', 'pending', 'activity', 'long', 'empty', 'busy'],
   PartyCard: ['joined', 'invite', 'rejoin', 'idle', 'music', 'reading', 'embedded', 'many', 'pending', 'buffering', 'follower', 'unavailable', 'disconnected'],

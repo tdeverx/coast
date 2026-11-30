@@ -3,6 +3,7 @@ import type {LibrarySurface} from './library';
 
 export const actionValues = ['watch','listen','play','read'] as const;
 export const actionLabels = {watch:'Watch',listen:'Listen',play:'Play',read:'Read'} as const;
+export const actionIcons = {watch:'film',listen:'volume',play:'gamepad',read:'library'} as const;
 export const actionCategories = {watch:'screen',listen:'music',play:'game',read:'reading'} as const;
 export const actionRoutes = ['/for-you','/library','/discover','/search'];
 export function actionOptions(config:MediumFeatures) {
