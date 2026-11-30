@@ -655,13 +655,6 @@
             <GlassSeparator />
           {/if}
           {@render demandSharing()}
-          {#if collectionPolicy}
-            <SettingsGroup inline label="Local analytics">
-              <p class="settings-field-help">{collectionPolicy.enabled ? 'Detailed activity collection is on.' : 'Detailed activity collection is off.'}
-                This installation keeps detailed analytics for {collectionPolicy.retentionDays} days.
-                Administrators can see retained searches, media visits and playback activity by profile.</p>
-            </SettingsGroup>
-          {/if}
         </form>
       {:else if data.section === 'appearance'}<form id={draftForm}
           class="settings-sections form-width"

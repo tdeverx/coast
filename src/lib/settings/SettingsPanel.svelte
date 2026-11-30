@@ -27,9 +27,10 @@
     if (!onprofiles && page.route.id === '/home-profiles') void invalidate('coast:home-profiles');
   }
   let SettingsPage = $state<typeof import('./redesign/SettingsEditor.svelte').default>();
+  type EditorProps = ComponentProps<NonNullable<typeof SettingsPage>>;
   const loadCardEditor = () => import('#lib/ui/cards/editor/CardLayoutEditor.svelte').then(module => module.default);
   let view = $state.raw<{
-    href: string; viewer: string; data: ComponentProps<NonNullable<typeof SettingsPage>>['data'];
+    href: string; viewer: string; data: EditorProps['data']; collectionPolicy?: EditorProps['collectionPolicy'];
     cardEditor?: Awaited<ReturnType<typeof loadCardEditor>>;
   }>();
   let error = $state('');
@@ -53,15 +54,18 @@
       const local = currentUser?.id === viewer && settingsPolicy && settingsUsesLayout(location, !!currentUser.access?.libraryOnly)
         ? layoutSettingsData(location, currentUser.settings, settingsPolicy) : undefined;
       if (section === 'appearance' && page.data.capabilities?.cardLayouts) void loadCardEditor().catch(() => {});
-      const [component, data, cardEditor] = await Promise.all([
+      const [component, data, cardEditor, collectionPolicy] = await Promise.all([
         SettingsPage ?? import('./redesign/SettingsEditor.svelte').then(module => module.default),
         local ?? api<Awaited<ReturnType<typeof loadSettingsData>>>(`settings/sidebar?${new URLSearchParams({target:href})}`,undefined,'GET',{signal:controller.signal}),
         section === 'personalise' ? loadCardEditor() : undefined,
+        section === 'analytics-policy'
+          ? api<NonNullable<EditorProps['collectionPolicy']>>('analytics/policy', undefined, 'GET', { signal: controller.signal })
+          : undefined,
       ]);
       if (controller.signal.aborted || page.data.user?.id !== viewer) return;
       SettingsPage = component;
       const { user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } = page.data;
-      view = { href, viewer, cardEditor, data: { ...data, user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } };
+      view = { href, viewer, cardEditor, collectionPolicy, data: { ...data, user, capabilities, experimentalMusic, experimentalGaming, experimentalBooks, experimentalComics } };
       await tick();
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -107,6 +111,11 @@
     if (currentHref && id && allowed && !target?.profiles) await load(currentHref, id, false);
   }));
 
+  function refreshPolicy(event: StorageEvent) {
+    if (event.key === 'coast-analytics-policy-update' && allowed && href && viewerId && view?.data.section === 'analytics-policy' && view.href === href)
+      void load(href, viewerId, false);
+  }
+
   function releaseClosedView() {
     if (!href) view = undefined;
   }
@@ -114,9 +123,10 @@
   reportFailure(() => error);
 </script>
 
+<svelte:window onstorage={refreshPolicy}/>
 {#if SettingsPage}
   {#each view ? [view] : [] as loaded (loaded.viewer)}
-    <SettingsPage data={loaded.data} target={loaded.href} cardEditor={loaded.cardEditor} collectionPolicy={page.data.settingsPolicy?.analyticsCollection}
+    <SettingsPage data={loaded.data} target={loaded.href} cardEditor={loaded.cardEditor} collectionPolicy={loaded.collectionPolicy}
       {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
   {/each}
 {/if}

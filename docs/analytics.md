@@ -4,7 +4,7 @@ Only Coast administrators can read analytics reports. Administrators manage coll
 
 To try the bento dashboard, open the administrator account’s **Feature permissions**, then allow and enable **Analytics dashboard** under **Experimental features**. An administrator with the grant can also turn it on or off in **Settings → Features**. Both the grant and preference default off. **Settings → Your activity** shows that administrator’s activity. **Admin → Library analytics** covers the installation and can drill down by profile or title. Desktop uses the area beside Settings. Phones use a dedicated Settings page. Turning the dashboard off hides the views and preserves collected data.
 
-Collection starts off on new installations and upgrades. When an administrator enables it, eligible activity across the installation contributes to reports, including activity from members and shared-link guests. Members can see the collection disclosure in their privacy settings. A linked profile uses its own Coast role for report access. All reporting runs in Coast’s PostgreSQL database. Existing friend-facing activity visibility has its own controls.
+Collection starts off on new installations and upgrades. When an administrator enables it, eligible activity across the installation contributes to reports, including activity from members and shared-link guests. A linked profile uses its own Coast role for report access. All reporting runs in Coast’s PostgreSQL database. Existing friend-facing activity visibility has its own controls.
 
 ## Widget design references
 

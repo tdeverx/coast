@@ -114,7 +114,7 @@ test('preference pages reuse the layout snapshot while live data pages still nee
     expect(settingsUsesLayout(page(href), false)).toBe(false);
   }
   expect(settingsUsesLayout(page('/settings/account'), true)).toBe(false);
-  const policy = { analyticsCollection: { enabled: false, retentionDays: 90 }, subtitleLanguages: ['fr'], subtitlesAlways: true, allowNotificationSilencing: false, featurePermissions: { richToasts: true } };
+  const policy = { subtitleLanguages: ['fr'], subtitlesAlways: true, allowNotificationSilencing: false, featurePermissions: { richToasts: true } };
   expect(layoutSettingsData(page('/settings/notifications'), {}, policy)).toMatchObject({
     section: 'notifications', featurePermissions: { richToasts: true }, allowNotificationSilencing: false,
     defaults: { subtitleLanguages: ['fr'], subtitlesAlways: true }, providers: [], config: null,

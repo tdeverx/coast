@@ -5,7 +5,6 @@ import type { loadSettingsData } from './data.server.js';
 import type { SettingsPage } from './navigation.js';
 
 export type SettingsPreferencePolicy = {
-  analyticsCollection: { enabled: boolean; retentionDays: number };
   allowNotificationSilencing: boolean;
   subtitleLanguages: string[];
   subtitlesAlways: boolean;

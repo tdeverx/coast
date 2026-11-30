@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shareDisclosureShown } from '#lib/analytics/client.js';
   import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
   const reportCoverage=playbackCoverage();
   import {page} from '$app/state';
@@ -265,7 +264,6 @@
       durationSeconds: started && Number.isFinite(duration) ? duration : session.durationSeconds,
       event,
       paused: event === 'pause' || event === 'stop' || !!media?.paused,
-      ...(session.shareId && page.data?.analyticsEnabled && shareDisclosureShown(page.data.analyticsPeriod) ? {analyticsDisclosed:true} : {}),
       playedSeconds: session.measureSharePlayback ? coveredPlayback() : playedSeconds,
     };
     if (!session.shareId && page.data?.analyticsEnabled) {

@@ -1,5 +1,4 @@
 <script lang="ts">
- import { shareDisclosureShown } from '#lib/analytics/client.js';
  import {watchReading} from '#lib/analytics/reader-client.js';
  import { reader as applicationReader, closeReading, recordReading, publishReading, setReadingNavigator, setReadingExit, retryReadingSave, touchReadingSession, sharedReaderRendered } from './client.svelte';
  import { useClient, reportFailure } from '#lib/ui/client-context.js';
@@ -73,7 +72,7 @@
    }})).then(async result=>{
     if(controller.signal.aborted){result.destroy();return;}engine=current=result;
     if (untrack(()=>page.data?.analyticsEnabled)) {
-      if (session.shared) {if(shareDisclosureShown(page.data.analyticsPeriod))sharedReaderRendered(session);}
+      if (session.shared) sharedReaderRendered(session);
       else activity=watchReading(session,surface,()=>reader.location);
     }
     if(result.resize){

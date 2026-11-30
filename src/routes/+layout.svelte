@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AnalyticsDisclosure from '#lib/analytics/Disclosure.svelte';
+  import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
   import '../app.css';
   import LoginBackdrop from '#lib/auth/ui/LoginBackdrop.svelte';
@@ -30,7 +30,7 @@
   import { onMount, onDestroy, untrack } from 'svelte';
   import { version } from '$app/env';
   import { page, updated } from '$app/state';
-  import { onNavigate, goto } from '$app/navigation';
+  import { onNavigate, goto, invalidate } from '$app/navigation';
   import { inviteProfileTarget, mediaDetailLinks } from '#lib/ui/media-navigation.js';
   import { detailPanelHref, detailPanelUrl, panelAddress } from '#lib/media/detail-target.js';
   import NotificationToasts from '#lib/ui/components/NotificationToasts.svelte';
@@ -39,6 +39,21 @@
   import PersistentPlayer from '#lib/ui/components/PersistentPlayer.svelte';
   import { player, pausePlayback, stopPlayback } from '#lib/playback/client.svelte.js';
   const { api, preview } = useClient();
+  const collectionActor = $derived(data.user?.id ?? null);
+  const collectionPeriod = $derived(data.analyticsEnabled && (collectionActor || data.publicRead)
+    && !/^\/(?:share|login|register|invite|logout|setup|onboarding|ui-preview|home-profiles)(?:\/|$)/.test(page.url.pathname)
+    ? data.analyticsPeriod : null);
+  $effect(() => {
+    if (!collectionPeriod) return;
+    const actor = collectionActor;
+    untrack(() => configureCollection(actor));
+    return () => configureCollection(undefined);
+  });
+  $effect(() => {
+    if (!collectionPeriod) return;
+    const visit = page.url.pathname + ':' + page.route.id;
+    untrack(() => analyticsVisit(visit));
+  });
   const scoreScope=$derived(data.user && data.experimentalCardTasteScores && data.tastePublication
     ? data.user.id+':'+data.tastePublication.scope : undefined);
   const scoreBatch = $derived(scoreScope ? createCardTasteBatch(fetchCardScores) : undefined);
@@ -399,6 +414,9 @@
   } : '', undefined, 'current-viewer');
 </script>
 
+<svelte:window onstorage={event => { if (event.key === 'coast-analytics-policy-update') void invalidate('coast:session'); }}
+  onpagehide={() => void flushObservations()} />
+<svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 <svelte:head
   ><title>Coast</title><meta
     name="description"
@@ -413,7 +431,6 @@
   class:audio-active={player.session?.mediaType === 'audio'}
   class:watching
 >
-  <AnalyticsDisclosure enabled={data.analyticsEnabled} period={data.analyticsPeriod} actor={data.user?.id ?? null} publicRead={data.publicRead} />
   {#if readerAllowed&&Reader}<Reader />{/if}
   {#if canShowDetails&&MediaDetailPanel}<MediaDetailPanel />{/if}<PersistentPlayer />
   {#if data.user && SettingsPanel}<SettingsPanel target={settings} />{/if}

@@ -1,4 +1,4 @@
-import { analyticsDisclosure } from '#lib/analytics/policy.server.js';
+import { activeAnalyticsPeriod } from '#lib/analytics/policy.server.js';
 import {resolveAction} from '#lib/actions.js';
 import { getFeatureConfig, settingsFeaturePermissions } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
@@ -12,11 +12,10 @@ export const load = (async ({ locals, depends,params,url }) => {
   depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:sharing');
   const profilePicker=locals.home?.choosing===true;
   const user=profilePicker ? null : locals.user;
-  const [config,analytics]=await Promise.all([getFeatureConfig(user?.id??null),analyticsDisclosure()]);
+  const [config,analyticsPeriod]=await Promise.all([getFeatureConfig(user?.id??null),activeAnalyticsPeriod()]);
   // Share only preference defaults and grant visibility with the signed-in UI.
   // getFeatureConfig already read this request's raw installation policies.
   const settingsPolicy: SettingsPreferencePolicy | undefined = user ? {
-    analyticsCollection: { enabled: analytics.enabled, retentionDays: analytics.retentionDays },
     allowNotificationSilencing: config.allowNotificationSilencing,
     subtitleLanguages: config.subtitleLanguages,
     subtitlesAlways: config.subtitleDefault === 'always',
@@ -30,8 +29,8 @@ export const load = (async ({ locals, depends,params,url }) => {
     ? import('#lib/social/taste-cache.server.js').then(({cardTastePublication})=>cardTastePublication(userId)) : null;
   const [notifications,unreadNotifications,friendRequestCount,revision,activeShareUntil,tastePublication]=user&&!user.access?.libraryOnly?await Promise.all([notificationToasts(user,config.experimentalRichToasts),notificationUnread(user),config.features.social?incomingFriendRequests(user.id):0,contentRevision(user.id,viewedUsername),regularUser?activeShareExpiry(regularUser):null,publication]):[membershipToasts,user?await notificationUnread(user):0,0,null,null,null];
   return {
-    analyticsEnabled: analytics.enabled,
-    analyticsPeriod: analytics.periodId,
+    analyticsEnabled: analyticsPeriod !== null,
+    analyticsPeriod,
     action:resolveAction(url.searchParams,user?.settings.action,config),
     capabilities:config.features,
     settingsPolicy,
