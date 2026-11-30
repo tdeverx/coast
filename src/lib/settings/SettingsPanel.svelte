@@ -37,7 +37,7 @@
   const href = $derived(target?.href);
   const viewer = $derived(page.data.user);
   const viewerId = $derived(viewer?.id);
-  const allowed = $derived(target && viewer && settingsTargetAllowed(target, viewer, page.data.capabilities?.cardLayouts) &&
+  const allowed = $derived(target && viewer && settingsTargetAllowed(target, viewer, page.data.capabilities) &&
     (!target.profiles || target.admin || page.data.capabilities?.homeProfiles === true));
   const profileOpen = $derived(!!target?.profiles && !!allowed && profileView?.href === href && profileView?.viewer === viewerId);
   const open = $derived(!!target && !target.profiles && !!allowed && view?.viewer === viewerId);
@@ -116,7 +116,8 @@
 
 {#if SettingsPage}
   {#each view ? [view] : [] as loaded (loaded.viewer)}
-    <SettingsPage data={loaded.data} target={loaded.href} cardEditor={loaded.cardEditor} {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
+    <SettingsPage data={loaded.data} target={loaded.href} cardEditor={loaded.cardEditor} collectionPolicy={page.data.settingsPolicy?.analyticsCollection}
+      {open} onclose={closeMediaDetails} onclosed={releaseClosedView} />
   {/each}
 {/if}
 

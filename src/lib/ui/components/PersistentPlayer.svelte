@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { shareDisclosureShown } from '#lib/analytics/client.js';
+  import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
+  const reportCoverage=playbackCoverage();
   import {page} from '$app/state';
   import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced} from '#lib/playback/synced/client.svelte.js';
   import { browserDiagnostic } from '#lib/ui/diagnostics.js';
@@ -262,8 +265,13 @@
       durationSeconds: started && Number.isFinite(duration) ? duration : session.durationSeconds,
       event,
       paused: event === 'pause' || event === 'stop' || !!media?.paused,
+      ...(session.shareId && page.data?.analyticsEnabled && shareDisclosureShown(page.data.analyticsPeriod) ? {analyticsDisclosed:true} : {}),
       playedSeconds: session.measureSharePlayback ? coveredPlayback() : playedSeconds,
     };
+    if (!session.shareId && page.data?.analyticsEnabled) {
+      if (started && !audioMode && media) reportCoverage(session, media.played, payload.durationSeconds);
+      if (event === 'stop' || event === 'ended') playbackObservation(session, 'play_exit', event === 'ended' ? 'ended' : 'stopped', playedSeconds);
+    }
     const request = capturePlaybackApi();
     // Coalesce queued positions without crossing lifecycle or session boundaries.
     let disabled = false;
@@ -298,7 +306,12 @@
     if (!active || player.subtitlePrompt || !player.session || closed) return;
     // Ignore events from a source being replaced.
     if (media.getAttribute('src') !== player.session.url && !hls) return;
-    startedSessionId = player.session.id;
+    const source=player.session;
+    if (page.data?.analyticsEnabled && source.handoff) resumeObservedSession(source);
+    if (!source.shareId && page.data?.analyticsEnabled && !audioMode && typeof video?.requestVideoFrameCallback === 'function') {
+      if(startedSessionId!==source.id)video.requestVideoFrameCallback(()=>{if(player.session?.id===source.id)playbackObservation(source,'play_first_frame');});
+    } else if (!source.shareId && page.data?.analyticsEnabled) playbackObservation(source,'play_first_frame');
+    startedSessionId = source.id;
     if (media.currentTime !== current) lastMovement = performance.now();
     current = media.currentTime;
     checkStreamFailure();
@@ -411,6 +424,7 @@
     if (switchingVideo?.from === session.id) return;
     switchingVideo = undefined;
     failedSessionId = session.id;
+    playbackObservation(session,'play_failure',reason.status || reason.code === 2 ? 'network' : 'decode');
     clearStreamFailure();
     const code = reason.code ?? media?.error?.code;
     tracePlayback('playback.failed', { status: reason.status, code, failure: 'media', stage: 'player' });
@@ -698,6 +712,9 @@
     if (media) { media.muted = player.muted; media.volume = volume; }
   });
   function rememberPlayback() {
+    if (!audioMode && !preview && page.data?.analyticsEnabled && media && player.session && startedSessionId === player.session.id) {
+      reportCoverage(player.session, media.played, duration);
+    }
     const viewer = stopOwner;
     const session = player.session;
     if (!viewer || !session || sharedMode || partyRoom || player.role !== 'playback') {

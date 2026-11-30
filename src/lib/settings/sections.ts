@@ -1,5 +1,6 @@
 /** Shared labels, navigation order and access classification for settings. */
 export const personalSettings = [
+  ['insights', 'Your activity'],
   ['language', 'Language & region'],
   ['features', 'Features'],
   ['appearance', 'Appearance'],
@@ -16,6 +17,8 @@ export const personalSettings = [
   ['pending', 'Sync conflicts'],
 ] as const;
 export const administratorSettings = [
+  ['library-insights', 'Library analytics'],
+  ['analytics-policy', 'Analytics collection'],
   ['admin', 'Overview'],
   ['accounts', 'Accounts'],
   ['maintenance', 'Maintenance'],

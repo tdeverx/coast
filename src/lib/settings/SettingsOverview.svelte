@@ -10,13 +10,14 @@
   import { settingsTitles, type SettingsSection } from './sections.js';
   import './settings-surface.css';
 
-  let { location, identity, appearanceNote, privacyNote, libraryOnly, returnFromPersonalise = false,
+  let { location, identity, appearanceNote, privacyNote, libraryOnly, showAnalytics, returnFromPersonalise = false,
     saveForm, busy, dirty, onclose, onback, children, footer, dialogs }: {
     location: SettingsPage;
     identity: { name: string; avatar?: string | null; detail: string };
     appearanceNote: string;
     privacyNote: string;
     libraryOnly: boolean;
+    showAnalytics: boolean;
     returnFromPersonalise?: boolean;
     saveForm?: string;
     busy: boolean;
@@ -29,6 +30,7 @@
   } = $props();
 
   const icons: Record<SettingsSection, IconName> = {
+    insights: 'history', 'library-insights': 'discover', 'analytics-policy': 'shield',
     account: 'user', api: 'key', appearance: 'image', collection: 'collection', connections: 'link',
     features: 'sliders', pending: 'refresh', personalise: 'settings05', playback: 'play', privacy: 'shield', users: 'friends',
     activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler', 'features-policy': 'shield',
@@ -76,6 +78,7 @@
     </a>
   </AuthSurface>
   <AuthSurface>
+    {#if showAnalytics}{@render sectionRow('insights')}{/if}
     {@render sectionRow('appearance', appearanceNote)}
     {#if libraryOnly}
       {@render row('Reading', 'library', '/settings/playback')}
@@ -96,6 +99,7 @@
 {#snippet administrator()}
   <AuthSurface>
     {@render sectionRow('admin')}
+    {#if showAnalytics}{@render sectionRow('library-insights')}{/if}
     {@render sectionRow('accounts')}
     {@render sectionRow('policies')}
     {@render sectionRow('integrations')}

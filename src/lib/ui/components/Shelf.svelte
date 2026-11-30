@@ -298,10 +298,10 @@
   </div>
 {/snippet}
 {#if !feedLoad || !hidden}
-<div data-shelf inert={feedLoad==='queued'} use:observeRefreshDemand use:lazyContent={{load: () => {socialActive=true;onactivate?.();if(!feedLoad&&adapter&&!adapter.appendOnly&&!adapter.ready&&!adapter.activated)void adapter.load();}, enabled: () => !socialActive || !feedLoad && !!adapter && !adapter.appendOnly && !adapter.ready && !adapter.activated}}>
+<div data-shelf data-analytics-shelf={source?.type === 'search' ? 'search-' + source.bucket : source?.type === 'recommendation' ? 'recommendation-' + source.feature : source?.type === 'discovery' ? 'discovery-' + source.section : source?.type} inert={feedLoad==='queued'} use:observeRefreshDemand use:lazyContent={{load: () => {socialActive=true;onactivate?.();if(!feedLoad&&adapter&&!adapter.appendOnly&&!adapter.ready&&!adapter.activated)void adapter.load();}, enabled: () => !socialActive || !feedLoad && !!adapter && !adapter.appendOnly && !adapter.ready && !adapter.activated}}>
   {#snippet cards(style: MediaRowStyle)}
     {#if panels}{#each panels as panel}<DetailCard {...panel} />{/each}{:else}
-    {#each entries as entry (entry.key)}
+    {#each entries as entry, slot (entry.key)}
       {@const item = entry.item}
       {@const cardStyle = itemStyle(item, style)}
       {@const personalLayout = layoutForCard(cardLayouts, item.kind)}
@@ -311,7 +311,7 @@
       {@const picked = bulk.active && !!target && bulk.has(target.id)}
       <div class={entry.activity ? entry.run ? 'episode-run' : 'entry' : 'shelf-item'}
         style:--mixed-card-ratio={displayMixed ? cardAspectRatio(personalShape && personalShape !== 'auto' ? personalShape : cardStyle.shape) : undefined}
-        data-shelf-id={item.entryId ?? item.id} data-shelf-key={entry.key} data-shelf-visible={visibleSocialKeys.has(entry.key) ? '' : undefined}
+        data-analytics-rank={slot + 1} data-shelf-id={item.entryId ?? item.id} data-shelf-key={entry.key} data-shelf-visible={visibleSocialKeys.has(entry.key) ? '' : undefined}
         use:observeSocialCard={{key:entry.key,enabled:displayEnrichSocial && !!page.data.user && page.data.capabilities?.social!==false &&
           (!item.captionActor || !!personalLayout) && cardLayoutShowsFriends(personalLayout)}}>
       {#snippet cardAction()}{@render captionAction?.(item as T)}{/snippet}

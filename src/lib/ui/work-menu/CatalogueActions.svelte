@@ -145,7 +145,7 @@
   reportFailure(()=>playthroughs.error);
 </script>
 
-{#if primary && canPlay}<Button size="hero" icon="play" disabled={busy || preview} onclick={() => start()}>Play</Button>{:else if primary}<Button size="hero" icon="arrow" href={item.href}>View {item.kind}</Button>{/if}
+{#if primary && canPlay}<Button size="hero" class="analytics-primary-play" icon="play" disabled={busy || preview} onclick={() => start()}>Play</Button>{:else if primary}<Button size="hero" icon="arrow" href={item.href}>View {item.kind}</Button>{/if}
 <Button menu panel bind:this={menu} label={`Actions for ${item.title}`} hideTrigger={!showTrigger} upward={hero}
   triggerClass={hero ? 'icon-button hero-icon-action' : 'icon-button'}
   onopen={entryActions ? undefined : open} onclose={entryActions ? undefined : close}>

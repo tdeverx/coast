@@ -6,6 +6,7 @@ import type { JournalEntry } from '#lib/profile/journal.js';
 import type { MusicItem } from '#lib/music/model.js';
 import type { MediaActionData } from '#lib/media/actions.js';
 import { providerSchedule } from '#lib/providers/schedule.js';
+import { analyticsPreview } from './analytics.js';
 export const id='00000000-0000-4000-8000-000000000074';
 export const today='2026-10-01';
 const previewSubtitleUrl = 'data:text/vtt,WEBVTT%0A%0A00%3A00%3A00.000%20--%3E%2000%3A00%3A04.000%0APreview%20subtitle';
@@ -130,6 +131,7 @@ export const fixtureFetch: import('#lib/ui/client.js').ApiTransport = async (inp
 
 /** A finite transport per mounted specimen. Nothing falls through to network fetch. */
 export function createPreviewTransport(name: string, scenario: string, conditions: MenuConditions = {}): import('#lib/ui/client.js').ApiTransport {
+  let analyticsPolicy = { enabled: false, retentionDays: 90, since: null };
   let dismissed = new Set<string>();
   const revokedLinks = new Set<string>();
   const stoppedShares = new Set<string>();
@@ -177,11 +179,16 @@ export function createPreviewTransport(name: string, scenario: string, condition
     const signal = init?.signal ?? request?.signal;
     if (signal?.aborted) throw new DOMException('Preview request cancelled', 'AbortError');
     if (!url.pathname.startsWith('/api/v1/')) return Response.json({error: 'No live requests are permitted in this example.'}, {status: 409});
+    if (path === 'analytics/policy') {
+      if (method === 'PATCH') analyticsPolicy = { ...analyticsPolicy, ...JSON.parse(String(init?.body ?? '{}')) };
+      return Response.json(analyticsPolicy);
+    }
     if (scenario === 'error') return Response.json({error: 'The example service could not respond. You can retry safely.'}, {status: 503});
     if (scenario === 'loading' && method === 'GET' && signal) {
       // A held read, released by the existing component resource on close/replacement.
       await new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Preview request cancelled', 'AbortError')), {once: true}));
     }
+    if (path === 'analytics') return Response.json(analyticsPreview(url.searchParams.get('report'), scenario, url.searchParams.get('scope') === 'admin',url.searchParams.get('ranking')??'audience'));
     if (/^(?:media|playback)\/[^/]+\/subtitles$/.test(path)) {
       const tracks = previewSubtitleTracks;
       const source = { availabilityId: id, sourceId: id };

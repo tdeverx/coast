@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { canViewAnalytics } from '#lib/analytics/access.js';
 import { sql } from 'drizzle-orm';
 import { getConfig, parseConfig, featureSubject, homeFeatureSubject, homeFeatureJoin, type CoastConfig, type FeatureSubject } from './config';
 import { getSql, type Database } from './db';
@@ -54,6 +55,7 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
     features[key]=false;
   }
   if (userId && (!user || user.disabled)) for (const [key] of featureDefinitions) deny(key,'inactive');
+  if (!user || !canViewAnalytics({ role: user.role, access: user.access_defaults })) deny('analyticsDashboard','administrator');
   for (const [key] of featureDefinitions) if (user?.access_defaults?.[key as keyof typeof user.access_defaults] === false && !(key==='requests' && user.home_owner_id)) deny(key,'membership');
   if (user?.access_defaults?.libraryOnly)
     for (const key of libraryOnlyFeatures) if (key!=='requests' || !user.home_owner_id) deny(key,'library-only');
@@ -75,6 +77,7 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
     allowPlaybackSharing:features.sharing, enableRequests:features.requests};
 }
 export function userFeatureGrant(config: CoastConfig, user: {role: string; settings: import('./db/schema').UserSettings; access?: import('#lib/auth/invites.js').CoastAccess}, key: Feature) {
+  if (key === 'analyticsDashboard' && !canViewAnalytics(user)) return false;
   if (user.access?.[key as keyof typeof user.access] === false || user.access?.libraryOnly && libraryOnlyFeatures.has(key)) return false;
   return featureGranted(config, key, user.settings.featurePermissions ?? {}, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
 }

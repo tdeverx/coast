@@ -6,9 +6,9 @@
   import ModalToastHost from '#lib/ui/controls/ModalToastHost.svelte';
   import { useClient } from '#lib/ui/client-context.js';
 
-  let { id, open, onclose, onclosed, children, label = 'Settings', side = 'right', fullBackdrop = false }: {
+  let { id, open, onclose, onclosed, children, dashboard, label = 'Settings', side = 'right', fullBackdrop = false }: {
     id?: string; open: boolean; onclose: () => void; onclosed?: () => void; children: Snippet<[HTMLDivElement | undefined]>;
-    label?: string; side?: 'left' | 'right'; fullBackdrop?: boolean;
+    label?: string; side?: 'left' | 'right'; fullBackdrop?: boolean; dashboard?: Snippet;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
   let previewDock = $state<HTMLDivElement>();
@@ -76,7 +76,11 @@
   data-sveltekit-preload-data="false" data-sveltekit-preload-code="false"
   oncancel={event => { event.preventDefault(); onclose(); }}>
   {#if open}
-    <button type="button" class="dismiss-area" aria-label={'Dismiss ' + label} tabindex="-1" onclick={onclose}></button>
+    {#if dashboard}
+      <div class="dashboard-dock">{@render dashboard()}</div>
+    {:else}
+      <button type="button" class="dismiss-area" aria-label={'Dismiss ' + label} tabindex="-1" onclick={onclose}></button>
+    {/if}
     <div class="sidebar-preview" bind:this={previewDock}></div>
     <div class="sidebar-content" class:personalising={fullBackdrop} in:slideSidebar|global={{ opening: true }} out:slideSidebar
       onoutroend={() => {
@@ -146,6 +150,16 @@
     cursor: default;
   }
   .dismiss-area:focus { outline: none; }
+  .dashboard-dock {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+    position: relative;
+  }
+  @media (max-width: 899px) {
+    .dashboard-dock { grid-column: 1 / -1; }
+    .dashboard-dock ~ .sidebar-content { display: none; }
+  }
   .sidebar-content {
     position: relative;
     display: grid;
@@ -177,6 +191,6 @@
   }
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .sidebar-effect { display: none; }
-    .sidebar-content { background: var(--canvas); }
+    .sidebar-content, .sidebar-dialog:has(> .dashboard-dock) { background: var(--canvas); }
   }
 </style>

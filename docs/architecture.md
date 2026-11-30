@@ -43,7 +43,7 @@ User-supplied provider URLs are server-policy controlled: HTTP(S), allowed ports
 
 ## Deployment
 
-One OCI container starts PostgreSQL and Bun under minimal supervision. `/data` stores database, keys, artwork and runtime state. `DATABASE_URL` selects an external database and skips local PostgreSQL startup. Reverse proxies handle TLS. There is no telemetry. The development environment follows the same PostgreSQL schema.
+One OCI container starts PostgreSQL and Bun under minimal supervision. `/data` stores database, keys, artwork and runtime state. `DATABASE_URL` selects an external database and skips local PostgreSQL startup. Reverse proxies handle TLS. Optional [local analytics](analytics.md) uses PostgreSQL and the existing maintenance worker. Collection defaults off. No analytics are sent to an external service. The development environment follows the same PostgreSQL schema.
 
 ## Future connector contract
 

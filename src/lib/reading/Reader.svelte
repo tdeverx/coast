@@ -1,5 +1,7 @@
 <script lang="ts">
- import { reader as applicationReader, closeReading, recordReading, publishReading, setReadingNavigator, setReadingExit, retryReadingSave, touchReadingSession } from './client.svelte';
+ import { shareDisclosureShown } from '#lib/analytics/client.js';
+ import {watchReading} from '#lib/analytics/reader-client.js';
+ import { reader as applicationReader, closeReading, recordReading, publishReading, setReadingNavigator, setReadingExit, retryReadingSave, touchReadingSession, sharedReaderRendered } from './client.svelte';
  import { useClient, reportFailure } from '#lib/ui/client-context.js';
  import { page } from '$app/state';
  import { untrack } from 'svelte';
@@ -37,6 +39,7 @@
   const initialLocation=untrack(()=>reader.location??session.location);
   const sanitizeOddPages=untrack(()=>page.data.user?.settings?.sanitizeOddReadingPages!==false);
   const controller=new AbortController(),owner=++readerOwner;let current:ReaderEngine|undefined,resize:ResizeObserver|undefined,navigation=0;loadProgress={phase:'prepare'};loading=true;reader.rendering=true;
+  let activity:ReturnType<typeof watchReading>|undefined;
   let exiting=false;
   setReadingExit(()=>{exiting=true;navigation++;return current?.leave?.()??Promise.resolve();});
   let heartbeatPending=false;
@@ -63,11 +66,16 @@
      void current.go(room.reading).catch(cause=>{if(ownsNavigation(revision))reader.error=message(cause);}).finally(()=>{if(ownsNavigation(revision))external=false;});return;
     }
     const previous=reader.location;reader.location=location;
+    if(!sameReadingLocation(previous,location))activity?.changed();
     if(external||sameReadingLocation(previous,location))return;
     void recordReading(location);
     if(!session.shared&&syncedPlayer.room?.mediaType==='reading'&&syncedPlayer.room.mediaId===session.workId&&syncedPlayer.room.edition===session.edition&&canControlPlayback()&&!syncedPlayer.changing)publishReading(syncedPlayer.room.id,location);
    }})).then(async result=>{
     if(controller.signal.aborted){result.destroy();return;}engine=current=result;
+    if (untrack(()=>page.data?.analyticsEnabled)) {
+      if (session.shared) {if(shareDisclosureShown(page.data.analyticsPeriod))sharedReaderRendered(session);}
+      else activity=watchReading(session,surface,()=>reader.location);
+    }
     if(result.resize){
      let width=surface.clientWidth,height=surface.clientHeight;
      resize=new ResizeObserver(()=>{const nextWidth=surface.clientWidth,nextHeight=surface.clientHeight;if(width===nextWidth&&height===nextHeight)return;width=nextWidth;height=nextHeight;
@@ -85,7 +93,7 @@
     const latest=reader.location;
     if(latest&&!sameReadingLocation(initialLocation,latest))await navigate(latest);
    }).catch(cause=>{if(!controller.signal.aborted)reader.error=message(cause);}).finally(()=>{if(!controller.signal.aborted){loading=false;reader.rendering=false;}});
-  return ()=>{clearInterval(heartbeat);resize?.disconnect();controller.abort();navigation++;if(readerOwner===owner){readerOwner++;busy=false;setReadingExit(null);}external=false;current?.destroy();setReadingNavigator(null);engine=undefined;reader.rendering=false;};
+  return ()=>{activity?.destroy();clearInterval(heartbeat);resize?.disconnect();controller.abort();navigation++;if(readerOwner===owner){readerOwner++;busy=false;setReadingExit(null);}external=false;current?.destroy();setReadingNavigator(null);engine=undefined;reader.rendering=false;};
  });
  async function turn(direction:'previous'|'next'){
   if(preview){if(!controlled||example?.state==='opening'||example?.state==='error')return;const location=sample.location;if(location&&location.format!=='epub')sample.location={...location,page:Math.min(location.total,Math.max(1,location.page+(direction==='next'?1:-1)))};return;}

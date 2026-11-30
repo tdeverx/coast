@@ -3,10 +3,11 @@ import {listShares} from '#lib/sharing/service.server.js';
 import {listApiTokens} from '#lib/server/public-api/tokens.server.js';
 import { settingsDefaults } from './view-data.js';
 import { settingsSections, administratorSettings } from '#lib/settings/sections.js';
-import { settingsPage } from '#lib/settings/navigation.js';
+import { settingsCapability, settingsPage } from '#lib/settings/navigation.js';
 import { getPendingConflicts } from '#lib/sync/conflicts.server.js';
 import { error } from '@sveltejs/kit';
-import { requireAdmin, listUsers, type SessionUser } from '#lib/server/auth/index.js';
+import { listUsers, type SessionUser } from '#lib/server/auth/index.js';
+import { canViewAnalytics } from '#lib/analytics/access.js';
 import { listProviderHealth, listProviders } from '#lib/providers/instances.server.js';
 import { getConfig } from '#lib/server/config.js';
 import { systemHealth, listDiagnostics } from '#lib/server/notifications/index.js';
@@ -34,13 +35,10 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
   const section = settingsSections.find(([id]) => id === (requestedSection ?? 'appearance'))?.[0];
   if (!section) error(404, 'Settings page not found.');
   const admin = administratorSettings.some(([id]) => id === section);
-  if (admin) {
-    try {
-      requireAdmin(user);
-    } catch {
-      error(403, 'This page requires Coast admin access.');
-    }
-  }
+  if (admin && (user.role !== 'admin' || user.access?.libraryOnly))
+    error(403, 'This page requires Coast admin access.');
+  if (settingsCapability(section) === 'analyticsDashboard' && (!canViewAnalytics(user) || !(await getFeatureConfig(user.id)).features.analyticsDashboard))
+    error(403, 'This dashboard is unavailable to your account.');
   const location = settingsPage(url);
   const showDemand = location.demand;
   const overview = section === 'admin' && !showDemand && !location.adminView;

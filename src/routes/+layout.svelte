@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AnalyticsDisclosure from '#lib/analytics/Disclosure.svelte';
   import { reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
   import '../app.css';
   import LoginBackdrop from '#lib/auth/ui/LoginBackdrop.svelte';
@@ -412,6 +413,7 @@
   class:audio-active={player.session?.mediaType === 'audio'}
   class:watching
 >
+  <AnalyticsDisclosure enabled={data.analyticsEnabled} period={data.analyticsPeriod} actor={data.user?.id ?? null} publicRead={data.publicRead} />
   {#if readerAllowed&&Reader}<Reader />{/if}
   {#if canShowDetails&&MediaDetailPanel}<MediaDetailPanel />{/if}<PersistentPlayer />
   {#if data.user && SettingsPanel}<SettingsPanel target={settings} />{/if}

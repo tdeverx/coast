@@ -1,4 +1,7 @@
 <script lang="ts">
+ import { mediaIdentity } from '#lib/analytics/observations.js';
+ import { recordDetail, leaveDetail } from '#lib/analytics/client.js';
+ import { observePresentation } from '#lib/analytics/client-visibility.js';
   import { reportFailure } from '#lib/ui/client-context.js';
  import {player} from '#lib/playback/client.svelte.js';
  import {reader} from '#lib/reading/client.svelte.js';
@@ -108,6 +111,17 @@
  });
 
 
+  function captureDetail(node:HTMLElement) {
+    let previous:string|undefined;
+    $effect(()=>{
+      const key=shownHref && mediaIdentity(shownHref,page.url);
+      const subject=key && (key.workId??key.mediaKey);
+      const viewer=page.data.user?.id;
+      if (!page.data.analyticsEnabled || !currentHref || !viewer || !subject) {previous=undefined;leaveDetail();return;}
+      if (!key || shownHref!==currentHref || loading || !open || playbackVisible(player) || reader.visible || subject===previous) return;
+      return observePresentation(node,()=>{previous=subject;recordDetail(key);});
+    });
+  }
   reportFailure(()=>error);
 </script>
 <DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} title={!loading&&data?.kind==='history'?'Manage history':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
@@ -131,7 +145,7 @@
    </div>
  {/if}
 
- <div class="detail-content" inert={shownHref!==currentHref} aria-busy={shownHref!==currentHref}>
+ <div use:captureDetail class="detail-content" inert={shownHref!==currentHref} aria-busy={shownHref!==currentHref}>
  <!-- Each keyed item owns its payload until disposal, including outgoing section chrome reads. -->
  {#each !loading&&resolved?[resolved]:[] as view (`${view.href}:${view.detail.kind}`)}
   {#if view.detail.kind==='row'&&RowDetails}<RowDetails href={view.detail.data.href} artwork={view.detail.data.artwork}/>

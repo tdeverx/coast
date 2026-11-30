@@ -1,4 +1,5 @@
 import { pruneAvatars } from '#lib/core/profile/avatar-storage.server.js';
+import { canViewAnalytics } from '#lib/analytics/access.js';
 import { logDiagnostic, classifyFailure } from '#lib/server/diagnostics/index.js';
 import { hasWithdrawnFeatures, type Feature } from '#lib/features.js';
 import { invalidateFeatureSubject } from '#lib/server/config.js';
@@ -307,7 +308,7 @@ export async function listUsers(actor: SessionUser | null, before:string|null = 
   const cursor=parsed.success ? parsed.output : null;
   const rows=await getSql()<{
     id:string;username:string;email:string|null;role:SessionUser['role'];settings:UserSettings;
-    disabled:boolean;expired:boolean;hasLocalPassword:boolean;createdAt:Date;
+    disabled:boolean;expired:boolean;hasLocalPassword:boolean;libraryOnly:boolean;createdAt:Date;
   }[]>`select u.id,u.username,u.email,u.role,
     jsonb_strip_nulls(jsonb_build_object(
       'profile',jsonb_build_object('displayName',u.settings#>'{profile,displayName}','avatar',u.settings#>'{profile,avatar}'),
@@ -316,6 +317,7 @@ export async function listUsers(actor: SessionUser | null, before:string|null = 
       'personalBitrateMbps',u.settings->'personalBitrateMbps','sharedBitrateMbps',u.settings->'sharedBitrateMbps'
     )) as settings,
     u.disabled,coalesce(u.membership_expires_at<=now(),false) as expired,
+    coalesce((u.access_defaults->>'libraryOnly')::boolean,false) as "libraryOnly",
     (u.password_hash is not null) as "hasLocalPassword",u.created_at as "createdAt"
     from users u where not exists(select 1 from home_profiles p where p.member_id=u.id and u.password_hash is null)
       and (${memberId ?? null}::uuid is null or u.id=${memberId ?? null}::uuid)
@@ -515,6 +517,9 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
     const [current] = await tx<{role:SessionUser['role'];settings:UserSettings;access:CoastAccess}[]>`select role,settings,access_defaults as access from users where id=${userId} for update`;
     if (!current) throw new AppError(404, 'Account not found.');
     const before = await getFeatureConfig(userId, tx);
+    if ((permissions.analyticsDashboard || preferences.analyticsDashboard) && !canViewAnalytics(current)) {
+      throw new AppError(403, 'Only Coast administrators can use the analytics dashboard.', 'feature_disabled');
+    }
     const config = await getConfig(tx);
     const featurePermissions = { ...current.settings.featurePermissions, ...permissions };
     const features = { ...current.settings.features, ...preferences };

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { mediaIdentity } from '#lib/analytics/observations.js';
+  import { collectionActive, impression, selectMedia, surface } from '#lib/analytics/client.js';
+  import { observeExposure } from '#lib/analytics/client-visibility.js';
   import Button from './Button.svelte';
   import { page } from '$app/state';
   import ProgressBar from './ProgressBar.svelte';
@@ -9,6 +12,7 @@
   import { artworkCardProgress, cardLibraryLink, screenCardCaption, usesScreenCardCaption } from '../card-caption';
   import { cardBadgeCorners, cardSlotValue, type CardDataField, type CardSlotValue, type CardBadgeSlots, type CardMetadataLayer, type CardMetadataValues } from '../card-slots';
   import MediaCardMetric from '../cards/MediaCardMetric.svelte';
+  import { cardKindStyle } from '../cards/kind-style';
   import { cardLayoutNumber, defaultBadgeSlots, emptyBadgeSlots, layoutForCard } from '../cards/layout';
   import type { ArtworkPriority } from '#lib/ui/types.js';
   import { artworkTypes } from '#lib/artwork.js';
@@ -339,6 +343,7 @@
     }[primaryAction]
   );
   async function activate(event:MouseEvent) {
+    if(!primaryMenu) noteChoice(event,primaryAction === 'open' ? 'detail' : primaryAction);
     const release=retainCard();
     try {
     const rect=event.currentTarget instanceof HTMLElement?event.currentTarget.getBoundingClientRect():null;
@@ -353,6 +358,28 @@
     else if (primaryAction === 'request') actions?.request();
     else if(href) await navigateMedia(href);
     } finally {release();}
+  }
+  function placement(node:HTMLElement) {
+    const shelf = node.closest<HTMLElement>('[data-shelf]');
+    const kind = shelf?.dataset.analyticsShelf;
+    const rank = Number(node.closest<HTMLElement>('[data-analytics-rank]')?.dataset.analyticsRank);
+    return {shelf: kind && /^[a-z0-9_-]{1,80}$/.test(kind) ? kind : shelf ? 'shelf-' + (Array.from(document.querySelectorAll('[data-shelf]')).indexOf(shelf) + 1) : 'card',
+      position: rank > 0 ? rank : undefined, from:node.closest('dialog:modal') ? 'details' as const : surface()};
+  }
+  function captureCard(node:HTMLElement) {
+    $effect(()=>{
+      if (!page.data.analyticsEnabled || preview || loading || artworkSelection || onPreviewMetric || !href) return;
+      const identity=mediaIdentity(href,page.url);
+      if (!identity) return;
+      return observeExposure(node,()=>{
+        const key=placement(node); impression(identity,key.shelf,key.position,key.from);
+      });
+    });
+  }
+  function noteChoice(event:MouseEvent,reason: Parameters<typeof selectMedia>[1]) {
+    if (!collectionActive() || preview || selection || !href || !(event.currentTarget instanceof HTMLElement)) return;
+    const identity=mediaIdentity(href,page.url);
+    if (identity) {const key=placement(event.currentTarget);selectMedia(identity,reason,key.shelf,key.position,key.from);}
   }
   function cardGesture(node: HTMLElement) {
     $effect(() => {
@@ -371,6 +398,7 @@
     if (preview) { event.preventDefault(); return; }
     if (event.defaultPrevented) return;
     if(!href)return;
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) noteChoice(event,'detail');
     if (onselect && trackedItem) {
       event.preventDefault();
       onselect(trackedItem);
@@ -398,8 +426,7 @@
 {#snippet artworkContents()}
   {#if artwork}{@render artworkImage()}
   {:else if artworkStyle !== 'none'}<div class="fallback">
-    <Icon name={item.kind === 'artist' || item.kind === 'person' ? 'user'
-      : ['album', 'track', 'game', 'show', 'book', 'comic'].includes(item.kind) ? 'library' : 'film'} size={32} />
+    <Icon name={item.kind === 'episode' ? 'film' : cardKindStyle[item.kind].icon} size={32} />
   </div>{/if}
 {/snippet}
 
@@ -516,6 +543,7 @@
   class:loading
   inert={loading}
   use:cardGesture
+  use:captureCard
   use:watchTaste
   onfocusin={cardFocus}
   onfocusout={cardFocus}
@@ -951,17 +979,13 @@
   .fallback {
     height: 100%;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    padding: 18px;
     color: var(--quiet);
-    text-align: center;
   }
   .title {
     font-size: var(--text-md);
-    font-weight: var(--weight-regular);
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -978,10 +1002,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .screen-meta {white-space:nowrap;}
-  .screen-meta .screen-label {flex:none;max-inline-size:50%;}
-  .screen-meta .viewing-detail {flex:none;}
-  .screen-note {flex-shrink:2;}
+  .screen-meta {
+    flex-wrap: wrap;
+    align-items: baseline;
+    row-gap: var(--row-text-gap);
+  }
+  .screen-meta > * { max-inline-size:100%; }
+  .viewing-detail { overflow-wrap:anywhere; }
+  .title:focus-within, .subtitle:focus-within { overflow:visible; }
   @media (prefers-reduced-motion: no-preference) {
     .art {transition:transform var(--card-hover-duration) ease-out;}
     :is(.artwork-badge, .sampled-primary, .sampled-menu) {

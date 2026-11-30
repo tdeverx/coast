@@ -1,5 +1,8 @@
 <script lang="ts">
   import { blackFadeGradient } from '#lib/ui/materials/black-fade.js';
+  import { mediaIdentity } from '#lib/analytics/observations.js';
+  import { impression, selectMedia, collectionActive } from '#lib/analytics/client.js';
+  import { observeExposure } from '#lib/analytics/client-visibility.js';
   import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { fade } from 'svelte/transition';
@@ -61,6 +64,27 @@
   let drag = $state<{
     id: number; startX: number; startY: number; x: number; y: number; rangeX: number; rangeY: number;
   }>();
+  function captureHero(node:HTMLElement) {
+    $effect(()=>{
+      const item=hero.active;
+      if (!page.data.analyticsEnabled || preview || !item || identity || context === 'details') return;
+      const target=mediaIdentity('href' in item ? item.href : '/media/'+item.id,page.url);
+      if (!target) return;
+      const position=Math.max(1,items.findIndex(entry=>entry.id===item.id)+1);
+      const from=context==='home'?'for-you':'discover';
+      const release=observeExposure(node,()=>impression(target,'hero',position,from));
+      const click=(event:MouseEvent)=>{
+        if (!collectionActive() || !(event.target instanceof Element) || event.metaKey || event.ctrlKey) return;
+        const anchor=event.target.closest<HTMLAnchorElement>('a[href]');
+        if(anchor) {
+          const next=mediaIdentity(anchor.href,page.url);
+          if(next && (next.workId??next.mediaKey)===(target.workId??target.mediaKey))selectMedia(target,'detail','hero',position,from);
+        } else if(event.target.closest('button.analytics-primary-play')) selectMedia(target,'play','hero',position,from);
+      };
+      node.addEventListener('click',click,true);
+      return ()=>{release();node.removeEventListener('click',click,true);};
+    });
+  }
   const canDrag = $derived(!!(moveBackground && ((backdrop && !backdropFailed) || (poster && !posterFailed))));
   const clampPosition = (value: number) => Math.min(100, Math.max(0, value));
 
@@ -88,7 +112,7 @@
 </script>
 
 {#if identity || hero.active && hero.presentation}<section
-  class="hero"
+  class="hero" use:captureHero
   class:compact={size === 'compact'}
   class:background-positionable={canDrag}
   data-alignment={alignment}

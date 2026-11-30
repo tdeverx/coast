@@ -1,3 +1,4 @@
+import { actionAttribution } from '#lib/analytics/client.js';
 import { refreshSettingsOverlay } from '#lib/settings/overlay-refresh.js';
 import { browserDiagnostic, diagnosticHeaders, receiveDiagnosticLevel } from './diagnostics';
 import { invalidate, refreshAll } from '$app/navigation';
@@ -122,7 +123,9 @@ export function createApiClient(transport: ApiTransport, afterChange: (path: str
   return { api, change, changeMany };
 }
 export async function change<T = unknown>(path: string, body?: unknown, method = 'POST', options:Pick<RequestInit,'signal'> = {}) {
+  const accepted = actionAttribution(path, body, method);
   const result = await api<T>(path, body, method,options);
+  accepted?.(result);
   await acknowledgeRefresh(() => refreshAfterChange(path));
   return result;
 }

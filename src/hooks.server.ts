@@ -84,7 +84,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   event.locals.setup = setup.needsAccount;
   event.locals.needsTmdb = setup.needsTmdb;
   const config = await getFeatureConfig(event.locals.user?.id ?? null);
-  const isPublic = loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
+  const publicObservation = event.url.pathname === '/api/v1/analytics/events' && event.request.method === 'POST' && config.siteAccess === 'public-read-only';
+  const isPublic = publicObservation || loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
   if (!event.locals.user && !isPublic) {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });

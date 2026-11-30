@@ -187,7 +187,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
   if (typeof input.operation === 'string' && diagnosticOperations.has(input.operation)) result.operation = input.operation;
   if (
     [
-      'retention',
+      'retention', 'analytics-maintenance',
       'runtime', 'reserve', 'reservation', 'queue', 'heartbeat', 'maintenance',
       'connection', 'database-sample', 'after-change-refresh',
       'avatar-cleanup', 'share-cleanup', 'share-progress', 'reader-manifest',

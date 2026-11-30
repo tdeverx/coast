@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { visibleSurface } from '#lib/analytics/client-visibility.js';
+  import { prepareSearch,commitSearch,whenCollectionChanges } from '#lib/analytics/client.js';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { notifyAction } from '#lib/ui/action-feedback.svelte.js';
   import { rankSearch } from '#lib/search.js';
@@ -92,6 +94,34 @@
       }
     });
   });
+  $effect(()=>{
+    const text=data.query, draft=query.trim(), pending=busy, partial=!!failures||!!watchResults.providerUnavailable;
+    const count=searchItems.length;
+    let dwell:ReturnType<typeof setTimeout>|undefined;
+    const resultsVisible=()=>{
+      const main=document.getElementById('main-content');
+      return !document.hidden && !!main && visibleSurface(main);
+    };
+    function present() {
+      clearTimeout(dwell);
+      if (!text || draft!==text || !resultsVisible()) return;
+      prepareSearch(text,pending?'pending':partial?'partial':'complete',pending?undefined:count);
+      if (!pending) dwell=setTimeout(()=>{if(resultsVisible())commitSearch();},2000);
+    }
+    if (!page.data?.analyticsEnabled) return;
+    present();
+    const stop=whenCollectionChanges(present);
+    document.addEventListener('visibilitychange',present);
+    document.addEventListener('toggle',present,true);
+    return ()=>{clearTimeout(dwell);stop();document.removeEventListener('visibilitychange',present);document.removeEventListener('toggle',present,true);};
+  });
+  function explicitSubmit(){
+    if (page.data?.analyticsEnabled && query.trim()) {
+      if (query.trim()!==data.query) prepareSearch(query,'pending');
+      commitSearch();
+    }
+    submit();
+  }
   let timer: ReturnType<typeof setTimeout>;
   let intent: URL | undefined, intentRevision = 0;
   const pendingTargets = new Map<number, string>();
@@ -166,7 +196,7 @@
     method="GET"
     onsubmit={(event) => {
       event.preventDefault();
-      submit();
+      explicitSubmit();
     }}
   >
     <input type="hidden" name="view" value={data.view}/>

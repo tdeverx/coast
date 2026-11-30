@@ -1,8 +1,39 @@
 import { expect, test } from 'bun:test';
 import { adminSettingsHome, catalogueReviewHref, connectionPageHref, integrationPageHref, memberPageHref, settingsPage, settingsTarget, settingsTargetAllowed } from '../src/lib/settings/navigation';
 import { layoutSettingsData, settingsUsesLayout } from '../src/lib/settings/view-data';
+import { analyticsHref, analyticsQuery } from '../src/lib/analytics/navigation';
 
 const base = new URL('https://coast.fixture');
+
+test('analytics drilldowns preserve report filters and isolate the two settings areas', () => {
+  const admin = { role: 'admin' }, member = { role: 'user' };
+  const enabled = { analyticsDashboard: true };
+  for (const href of ['/settings/insights', '/settings/library-insights']) {
+    const target = settingsTarget(href, base)!;
+    expect(settingsTargetAllowed(target, admin)).toBe(false);
+    expect(settingsTargetAllowed(target, admin, enabled)).toBe(true);
+    expect(settingsTargetAllowed(target, member, enabled)).toBe(false);
+    expect(settingsTargetAllowed(target, { role: 'user', access: { libraryOnly: true } }, enabled)).toBe(false);
+    expect(settingsTargetAllowed(target, { role: 'admin', access: { libraryOnly: true } }, enabled)).toBe(false);
+  }
+  const policy = settingsTarget('/settings/analytics-policy', base)!;
+  expect(settingsTargetAllowed(policy, admin)).toBe(true);
+  expect(settingsTargetAllowed(policy, member, enabled)).toBe(false);
+  const personal = settingsTarget('/settings/insights', base)!;
+  expect(personal.admin).toBe(false);
+  const overview = new URL('/settings/library-insights?scope=admin&report=requests&profileId=member1&period=month&month=2026-11&medium=watch&evidence=observed&window=7&group=recent&page=3', base);
+  expect(analyticsQuery(overview, false).get('scope')).toBe('personal');
+  expect(analyticsQuery(overview, false).has('profileId')).toBe(false);
+  const title = new URL(analyticsHref(overview, true, { report: 'title', workId: 'film1' }, true), base);
+  expect(title.pathname).toBe('/settings/library-insights');
+  expect(Object.fromEntries(title.searchParams)).toEqual({
+    report: 'title', period: 'month', month: '2026-11', medium: 'watch', evidence: 'observed',
+    window: '7', profileId: 'member1', workId: 'film1',
+  });
+  const next = new URL(analyticsHref(title, true, { page: '2' }), base);
+  expect(next.searchParams.get('workId')).toBe('film1');
+  expect(next.searchParams.get('page')).toBe('2');
+});
 
 test('the two settings entry points have independent access', () => {
   const viewer = { role: 'user' };
@@ -68,7 +99,7 @@ test('both Personalise URLs open the gated Settings page', () => {
   const viewer = { role: 'user', access: { libraryOnly: true } };
   expect(settingsTarget('/settings/personalise', base)).toEqual(target);
   expect(settingsTargetAllowed(target, viewer)).toBe(false);
-  expect(settingsTargetAllowed(target, viewer, true)).toBe(true);
+  expect(settingsTargetAllowed(target, viewer, { cardLayouts: true })).toBe(true);
   expect(settingsPage(new URL(target.href, base))).toMatchObject({ title: 'Personalise', parent: '/settings/appearance', depth: 2 });
 });
 
@@ -83,7 +114,7 @@ test('preference pages reuse the layout snapshot while live data pages still nee
     expect(settingsUsesLayout(page(href), false)).toBe(false);
   }
   expect(settingsUsesLayout(page('/settings/account'), true)).toBe(false);
-  const policy = { subtitleLanguages: ['fr'], subtitlesAlways: true, allowNotificationSilencing: false, featurePermissions: { richToasts: true } };
+  const policy = { analyticsCollection: { enabled: false, retentionDays: 90 }, subtitleLanguages: ['fr'], subtitlesAlways: true, allowNotificationSilencing: false, featurePermissions: { richToasts: true } };
   expect(layoutSettingsData(page('/settings/notifications'), {}, policy)).toMatchObject({
     section: 'notifications', featurePermissions: { richToasts: true }, allowNotificationSilencing: false,
     defaults: { subtitleLanguages: ['fr'], subtitlesAlways: true }, providers: [], config: null,

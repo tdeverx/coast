@@ -15,6 +15,9 @@ export type ReferenceRecipe = {
 };
 
 export const referenceRecipes: ReferenceRecipe[] = [
+  { id:'settings.analytics', category:'compositions', title:'Activity dashboard', family:'settings', example:'settings.analytics',
+    sources:['src/lib/analytics/Dashboard.svelte','src/lib/analytics/ReportView.svelte'],
+    scenarios:['personal','administrator','requests','title','sparse','unavailable','loading','error'] },
   { id:'account.surface', category:'elements', title:'Glass field surface', family:'production', example:'account.surface', sources:['src/lib/auth/ui/AuthSurface.svelte'], scenarios:['group','invite','expandable','anchor'] },
   { id:'account.identity', category:'components', title:'Account identity row', family:'production', example:'account.identity', sources:['src/lib/auth/ui/AccountIdentity.svelte'], scenarios:['initials','artwork','status'] },
   { id:'onboarding.panels', category:'components', title:'Segment panels', family:'production', example:'onboarding.panels', sources:['src/lib/auth/ui/SegmentPanels.svelte'], scenarios:['horizontal','vertical'] },
@@ -22,8 +25,8 @@ export const referenceRecipes: ReferenceRecipe[] = [
     sources: ['src/lib/settings/redesign/SettingsEditor.svelte'],
     scenarios: ['personal', 'administrator', ...settingsSections.map(([section])=>section), 'invitations', 'invitation-defaults', 'unmatched-jellyfin', 'unmatched-trakt'] },
   { id: 'settings.controls', category: 'components', title: 'Settings controls', family: 'settings', example: 'settings.controls',
-    sources: ['src/lib/settings/SettingsField.svelte', 'src/lib/settings/SettingsChoice.svelte', 'src/lib/settings/SettingsSwitch.svelte', 'src/lib/settings/SettingsGroup.svelte'],
-    scenarios: ['field', 'choice', 'switch', 'disclosure'] },
+    sources: ['src/lib/settings/SettingsField.svelte', 'src/lib/settings/SettingsChoice.svelte', 'src/lib/settings/SettingsSwitch.svelte', 'src/lib/settings/SettingsGroup.svelte','src/lib/analytics/CollectionPolicy.svelte'],
+    scenarios: ['field', 'choice', 'switch', 'disclosure', 'collection-policy'] },
   { id: 'admin.invites', category: 'compositions', title: 'Invitations', family: 'settings', example: 'admin.invites', sources: ['src/lib/settings/redesign/AdminInviteSettings.svelte'], scenarios: ['invitations', 'defaults'] },
   { id: 'admin.member', category: 'compositions', title: 'Member access', family: 'settings', example: 'admin.member', sources: ['src/lib/settings/redesign/AccountAccessControls.svelte'], scenarios: ['account', 'bulk'] },
   { id: 'admin.permissions', category: 'components', title: 'Feature permissions', family: 'settings', example: 'admin.permissions', sources: ['src/lib/settings/MemberFeaturePermissions.svelte'], scenarios: ['default'] },
@@ -64,7 +67,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id: 'sharing.action', category: 'compositions', title: 'Sharing dialog', family: 'feature', example: 'sharing.action', sources: ['src/lib/sharing/ShareAction.svelte'], scenarios: ['normal', 'reading', 'empty', 'error'] },
   { id: 'sharing.landing', category: 'compositions', title: 'Shared links and party landing', family: 'feature', example: 'sharing.landing', sources: ['src/routes/share/+page.svelte', 'src/routes/synced/[id]/+page.svelte'], scenarios: ['invitation', 'party', 'error', 'expired'] },
   { id: 'media.details', category: 'compositions', title: 'Media detail overlay', family: 'feature', example: 'media.details', sources: ['src/lib/media/DetailPanel.svelte','src/lib/ui/pages/SectionDetails.svelte'], scenarios: ['screen', 'reading', 'editions', 'nested','section','row', 'error'] },
-  { id: 'app.shell', category: 'compositions', title: 'Application shell', family: 'feature', example: 'app.shell', sources: ['src/routes/+layout.svelte', 'src/routes/+error.svelte'], scenarios: ['member', 'guest', 'error'] },
+  { id: 'app.shell', category: 'compositions', title: 'Application shell', family: 'feature', example: 'app.shell', sources: ['src/routes/+layout.svelte', 'src/routes/+error.svelte','src/lib/analytics/Disclosure.svelte'], scenarios: ['member', 'guest', 'error'] },
   { id: 'ui.native', category: 'elements', title: 'Styled native elements', family: 'feature', example: 'ui.native', sources: ['src/app.css'], scenarios: ['inputs', 'notices', 'badges', 'disclosure', 'skeletons'] },
   { id: 'foundation.controls', category: 'elements', title: 'Control sizes and surface roles', family: 'feature', example: 'foundation.controls', sources: ['src/app.css', 'src/lib/ui/components/Button.svelte'], scenarios: ['sizes', 'focus', 'motion', 'surfaces'] },
 ];

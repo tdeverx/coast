@@ -5,6 +5,7 @@ import type { loadSettingsData } from './data.server.js';
 import type { SettingsPage } from './navigation.js';
 
 export type SettingsPreferencePolicy = {
+  analyticsCollection: { enabled: boolean; retentionDays: number };
   allowNotificationSilencing: boolean;
   subtitleLanguages: string[];
   subtitlesAlways: boolean;
@@ -37,6 +38,9 @@ export function settingsDefaults(settings: Pick<UserSettings, 'collection'>, pol
 export function settingsUsesLayout(location: SettingsPage, libraryOnly: boolean) {
   switch (location.section) {
     case undefined:
+    case 'insights':
+    case 'library-insights':
+    case 'analytics-policy':
     case 'appearance':
     case 'features':
     case 'notifications':

@@ -715,6 +715,34 @@
       "when": 1795948662388,
       "tag": "0102_settings_sidebar_default",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796055617751,
+      "tag": "0103_analytics_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796055690571,
+      "tag": "0104_analytics_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796055807092,
+      "tag": "0105_analytics_discovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796063749500,
+      "tag": "0106_analytics_dashboard_experiment",
+      "breakpoints": true
     }
   ]
 }

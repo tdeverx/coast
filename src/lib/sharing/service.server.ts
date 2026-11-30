@@ -11,6 +11,7 @@ import { startPlayback,streamPlayback } from '#lib/playback/service.server.js';
 import { withSharedRequest } from './request-leases.server';
 import {externalShareResourcePath,shareCompletionPercent} from './policy';
 import { reserveViewer, ensureSharedEncoding, releaseViewer, stopViewerPlayback } from './leases.server';
+import { externalDeliveryEvidence, websiteShareEvidence } from '#lib/analytics/share-capture.server.js';
 import { completeShare, recordShareSegment } from './progress.server';
 import { readingShareSource } from '#lib/reading/sessions.server.js';
 
@@ -72,21 +73,23 @@ export async function revokeShare(actor:SessionUser|null,id:string){
  for(let i=0;i<viewers.length;i+=2)await Promise.allSettled(viewers.slice(i,i+2).map(viewer=>releaseViewer(user.id,viewer.id)));
 }
 export async function claimShare(input:unknown,actor:SessionUser|null,previous?:string){
- const data=v.parse(v.strictObject({token:v.optional(v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{43}$/))),id:v.optional(uuid)}),input);
+ const data=v.parse(v.strictObject({token:v.optional(v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{43}$/))),id:v.optional(uuid),analyticsDisclosed:v.optional(v.boolean())}),input);
  if(!data.token&&!data.id)throw new AppError(400,'Supply an invitation.');
  const db=getSql(),session=randomToken();
- return db.begin(async tx=>{
+ const grant=await db.begin(async tx=>{
   const [share]=data.token?await tx`select * from playback_shares where token_hash=${await hashToken(data.token)} for update`:await tx`select * from playback_shares where id=${data.id} and owner_id=${actor?.id??null}::uuid for update`;
   if(!share)throw new AppError(404,'This playback invitation is unavailable.');
   await assertShare(share,tx);
   const host=actor?.id===share.owner_id;
-  if(previous){const [existing]=await tx`select id from share_viewers where token_hash=${await hashToken(previous)} and share_id=${share.id} and host=${host}`;if(existing)return {token:previous,expiresAt:share.expires_at};}
+  if(previous){const [existing]=await tx`select id from share_viewers where token_hash=${await hashToken(previous)} and share_id=${share.id} and host=${host}`;if(existing)return {token:previous,expiresAt:share.expires_at,shareId:share.id,viewerId:existing.id,record:!host&&share.target==='website'};}
   const [count]=await tx`select count(*)::int as total from share_viewers where share_id=${share.id}`;
   if(count.total>=64)throw new AppError(429,'This link has reached its viewer-session limit. Create a new link.');
   if(!host)await tx`update playback_shares set claimed_at=coalesce(claimed_at,now()) where id=${share.id}`;
-  await tx`insert into share_viewers(share_id,token_hash,host) values(${share.id},${await hashToken(session)},${host})`;
-  return {token:session,expiresAt:share.expires_at};
+  const [viewer]=await tx`insert into share_viewers(share_id,token_hash,host) values(${share.id},${await hashToken(session)},${host}) returning id`;
+  return {token:session,expiresAt:share.expires_at,shareId:share.id,viewerId:viewer.id,record:!host&&share.target==='website'};
  });
+ if (grant.record && data.analyticsDisclosed) websiteShareEvidence(grant.shareId,grant.viewerId,'share_open',grant.viewerId);
+ return {token:grant.token,expiresAt:grant.expiresAt};
 }
 export async function assertShare(share:Record<string,any>,db=getSql()){
  const [current]=await db`select s.owner_id,s.source_id,s.edition,s.revoked_at,s.expires_at,s.together,s.target,s.video_codec,w.category,w.kind,
@@ -145,7 +148,7 @@ export async function prepareShared(viewer:Awaited<ReturnType<typeof shareViewer
 export async function sharedProgress(token:string|undefined,id:string,input:unknown){
  const viewer=await shareViewer(token);
  if(viewer.playback_id!==v.parse(uuid,id))throw new AppError(403,'This playback session belongs to another viewer.');
- const data=v.parse(v.strictObject({positionSeconds:v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000)),durationSeconds:v.optional(v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000))),event:v.picklist(['start','progress','pause','stop','ended']),paused:v.optional(v.boolean()),playedSeconds:v.optional(v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000)))}),input);
+ const data=v.parse(v.strictObject({analyticsDisclosed:v.optional(v.boolean()),positionSeconds:v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000)),durationSeconds:v.optional(v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000))),event:v.picklist(['start','progress','pause','stop','ended']),paused:v.optional(v.boolean()),playedSeconds:v.optional(v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000)))}),input);
  const stop=['stop','ended'].includes(data.event),paused=stop||data.event==='pause'||data.paused===true;
  const db=getSql();
  const measure=viewer.target==='website'&&(viewer.auto_revoke||viewer.track_progress)&&!viewer.completed_at;
@@ -157,6 +160,8 @@ export async function sharedProgress(token:string|undefined,id:string,input:unkn
  and s.revoked_at is null and s.expires_at>now() and p.state<>'stopped' and p.expires_at>now()
  returning p.duration_seconds>0 and p.played_seconds>=p.duration_seconds*${shareCompletionPercent / 100} as complete`;
  if(!changed&&!stop)throw new AppError(410,'This playback session has stopped. Open the link to play again.');
+ if (changed && data.event==='start' && data.analyticsDisclosed && !viewer.host && viewer.target==='website')
+   websiteShareEvidence(viewer.id,viewer.viewer_id,'share_start',id);
  if(measure&&(changed?.complete||stop&&!changed))await completeShare(viewer.owner_id,viewer.id,id);
  if(changed&&viewer.host&&viewer.together)await db`update playback_shares set position_seconds=least(${data.positionSeconds},duration_seconds),paused=${paused},updated_at=now() where id=${viewer.id}`;
  if(stop)await releaseViewer(viewer.owner_id,viewer.viewer_id,{playbackId:id});
@@ -178,6 +183,7 @@ export async function streamForViewer(viewer:Awaited<ReturnType<typeof shareView
   await ensureSharedEncoding(viewer.owner_id,viewer.viewer_id,request.signal);
  }
  return withSharedRequest(viewer.owner_id,viewer.viewer_id,id,request,(leasedRequest,headersReceived)=>streamPlayback(viewer.owner_id,id,leasedRequest,viewer.id,{headersReceived,vrchatCodec:viewer.target==='vrchat'?viewer.video_codec:undefined,
+ estimatedDelivery:viewer.target==='vrchat'?externalDeliveryEvidence(request,viewer.id,id):undefined,
  segmentDelivered:viewer.target==='vrchat'&&(viewer.track_progress||viewer.auto_revoke&&!viewer.completed_at)
    ?(start,length)=>recordShareSegment(viewer.owner_id,viewer.id,id,start,length):undefined,
  url:async(_path,url)=>{

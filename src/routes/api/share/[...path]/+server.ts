@@ -23,8 +23,8 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
   if(path[0]==='reading'){
    if(request.method==='POST'&&path.length===1)return Response.json(await startSharedReading(token,await readJsonBody(request,65536,false),request.signal),{headers});
    if(request.method==='POST'&&path.length===3&&['heartbeat','close'].includes(path[2])){
-    v.parse(v.strictObject({}),await readJsonBody(request,65536,false));
-    return Response.json(path[2]==='close'?await closeSharedReading(token,path[1]):await touchSharedReading(token,path[1],request.signal),{headers});
+    const {rendered}=v.parse(v.strictObject({rendered:v.optional(v.boolean())}),await readJsonBody(request,65536,false));
+    return Response.json(path[2]==='close'?await closeSharedReading(token,path[1],rendered):await touchSharedReading(token,path[1],request.signal,rendered),{headers});
    }
    if(path.length===3&&(path[2]==='file'&&['GET','HEAD'].includes(request.method)||path[2]==='manifest'&&request.method==='GET'))
     return await sharedReadingResource(token,path[1],path[2],request);

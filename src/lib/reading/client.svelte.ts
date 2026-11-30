@@ -26,16 +26,25 @@ export function publishReading(roomId:string,location:ReadingLocation){
   }finally{publishing=null;reader.syncing=false;}
  })();
 }
+let renderedShareId:string|undefined;
+export function sharedReaderRendered(session:ReadingSessionView) {
+ if(session.shared)renderedShareId=session.id;
+}
 async function sharedReadingRequest(session:ReadingSessionView,action:'heartbeat'|'close',signal?:AbortSignal){
- const response=await fetch(`/api/share/reading/${encodeURIComponent(session.id)}/${action}`,{method:'POST',headers:{'content-type':'application/json'},body:'{}',signal});
+ const rendered=renderedShareId===session.id;
+ const response=await fetch(`/api/share/reading/${encodeURIComponent(session.id)}/${action}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(rendered?{rendered:true}:{}),signal});
  const value=await response.json().catch(()=>null);
  if(!response.ok)throw new ApiError(typeof value?.error==='string'?value.error:'This reading invitation is unavailable.',response.status);
+ if(rendered && renderedShareId===session.id)renderedShareId=undefined;
 }
 export async function touchReadingSession(session:ReadingSessionView,signal?:AbortSignal){
  if(session.shared)return sharedReadingRequest(session,'heartbeat',signal);
  await api(`reading/sessions/${session.id}/heartbeat`,{},'POST',{signal});
 }
-async function retireSession(session:ReadingSessionView){await (session.shared?sharedReadingRequest(session,'close'):api(`reading/sessions/${session.id}/close`,{})).catch(()=>{});}
+async function retireSession(session:ReadingSessionView){
+ await (session.shared?sharedReadingRequest(session,'close'):api(`reading/sessions/${session.id}/close`,{})).catch(()=>{});
+ if(renderedShareId===session.id)renderedShareId=undefined;
+}
 function install(session:ReadingSessionView,file:File|null){reader.session=session;reader.file=file;reader.location=session.location;reader.visible=true;reader.unsaved=false;reader.error='';}
 export async function openReading(workId:string,input?:{file:File}|{connectionId:string;externalId:string},signal?:AbortSignal,fromBeginning=false){
  cancelOpening();const epoch=generation,abort=new AbortController();opening=abort;reader.loading=true;if(!reader.unsaved)reader.error='';

@@ -2,7 +2,7 @@ import { isHttpError, json } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { loadSettingsData } from '#lib/settings/data.server.js';
-import { settingsTarget, settingsTargetAllowed } from '#lib/settings/navigation.js';
+import { settingsCapability, settingsTarget, settingsTargetAllowed } from '#lib/settings/navigation.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import type { RequestHandler } from './$types';
 
@@ -13,8 +13,8 @@ export const GET: RequestHandler = async ({ locals, url }) => {
     const viewer = requireUser(locals.user);
     const target = settingsTarget(url.searchParams.get('target') ?? '', url);
     if (!target || target.profiles) return json({ error: 'Settings page not found.' }, { status: 404, headers });
-    const cardLayouts = target.section === 'personalise' && (await getFeatureConfig(viewer.id)).features.cardLayouts;
-    if (!settingsTargetAllowed(target, viewer, cardLayouts))
+    const capabilities = settingsCapability(target.section) ? (await getFeatureConfig(viewer.id)).features : undefined;
+    if (!settingsTargetAllowed(target, viewer, capabilities))
       return json({ error: 'This settings page is unavailable to your account.' }, { status: 403, headers });
     return json(await loadSettingsData(viewer, target.section, new URL(target.href, url)), { headers });
   } catch (cause) {

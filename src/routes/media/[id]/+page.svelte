@@ -1,4 +1,7 @@
 <script lang="ts">
+ import { page } from '$app/state';
+ import { observePresentation } from '#lib/analytics/client-visibility.js';
+ import { recordDetail,leaveDetail } from '#lib/analytics/client.js';
  import RequestDialog from '#lib/ui/components/RequestDialog.svelte';
  import Button from '#lib/ui/components/Button.svelte';
  import TextLink from '#lib/ui/components/TextLink.svelte';
@@ -11,8 +14,18 @@
  reportFailure(()=>failure);
  import Details from '#lib/media/Details.svelte';
  let {data}=$props();
+ function capturePage(node:HTMLElement) {
+   $effect(()=>{
+     const workId=page.params.id;
+     if (page.data.analyticsEnabled && workId){
+       const stop=observePresentation(node,()=>recordDetail({workId}));
+       return ()=>{stop();leaveDetail();};
+     }
+   });
+ }
 </script>
 <svelte:head>{#if 'scoped' in data && data.scoped}<title>{data.scoped.work.title} · Coast</title>{/if}</svelte:head>
+<div class="media-presentation" use:capturePage>
 {#if 'scoped' in data && data.scoped}
   {@const model=data.scoped}
   <div class="content page route-content stack">
@@ -47,7 +60,9 @@
     {/if}
   </div>
 {:else}<Details {data}/>{/if}
+</div>
 
 <style>
+  .media-presentation {display:contents;}
   .managed-meta { display:flex; flex-wrap:wrap; gap:var(--media-metadata-gap); color:var(--muted); font-size:var(--text-sm); }
 </style>

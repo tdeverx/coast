@@ -20,9 +20,9 @@ const config: CoastConfig = {
   notificationLevel:'normal', allowNotificationSilencing:true,
   subtitleDefault:'preferred', subtitleLanguages:['en'], enableTrakt:true, enableRequests:true,
 };
-const settings = { profile:{displayName:'Alex'}, featurePermissions:{homeProfiles:true} };
+const settings = { profile:{displayName:'Alex'}, featurePermissions:{homeProfiles:true,analyticsDashboard:true} };
 const user = { id, username:'alex', email:null, role:'admin' as const, settings };
-const capabilities = featureValues(config,{homeProfiles:true},settings.featurePermissions);
+const capabilities = featureValues(config,{homeProfiles:true,analyticsDashboard:true},settings.featurePermissions);
 const connection = {
   id, username:'alex', accountGeneration:id, status:'connected' as const,
   settings:{
@@ -54,7 +54,7 @@ export function settingsPreviewData(href: string) {
   const issueView = params.get('view');
   const data: Awaited<ReturnType<typeof loadSettingsData>> = {
     section, usersTab, inviteAuthorities:[{id,name:provider.name}],
-    accounts:{items:[{...user,disabled:false,expired:false,hasLocalPassword:true,createdAt:new Date(today)}],next:null},
+    accounts:{items:[{...user,disabled:false,expired:false,hasLocalPassword:true,libraryOnly:false,createdAt:new Date(today)}],next:null},
     unmatchedCatalogue: issueView==='unmatched' || issueView==='unmatched-trakt'
       ? {provider:issueView==='unmatched'?'jellyfin':'trakt',items:[],page:1,more:false} : null,
     featurePermissions:Object.fromEntries(featureDefinitions.map(([key])=>[key,true])),

@@ -141,6 +141,7 @@ export function managedRoute(path:string, method:string) {
       libraryOnlySettings.some(section => path === `/settings/${section}`)) return true;
   if (path==='/personalise' || path==='/settings/personalise') return method==='GET' || method==='HEAD';
   if (path==='/api/v1/settings/card-layout') return method==='POST';
+  if (path==='/api/v1/analytics/events') return method==='POST';
   if (path==='/api/v1/requests/options') return method==='GET';
   if (path==='/api/v1/requests') return method==='POST';
   if (path==='/api/v1/settings/sidebar') return method==='GET' || method==='HEAD';

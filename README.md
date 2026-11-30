@@ -223,7 +223,7 @@ Once the administrator connects TMDB, users can track media, build lists and use
 
 Provider settings determine what is imported and exported. Trakt Collection export is opt-in and uses previews for projection changes and cleanup. Live Trakt and Seerr acceptance still needs deliberate real-account testing.
 
-Keep API keys and passwords in Coast's settings. Do not include them in source control or bug reports. Saved provider credentials are encrypted, and Coast has no telemetry.
+Keep API keys and passwords in Coast's settings. Do not include them in source control or bug reports. Saved provider credentials are encrypted. Coast sends no analytics to an external service. Administrators can enable [local activity analytics](docs/analytics.md), including submitted searches and profile activity. Collection defaults off, and only administrators can read analytics reports.
 
 More detail: [Collection and Library](docs/collection.md) · [Music](docs/music.md) · [Games](docs/games.md) · [Social](docs/social.md) · [Provider behavior](docs/providers.md).
 

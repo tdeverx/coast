@@ -2,6 +2,7 @@ import { sharedProviderFeatures } from '#lib/server/features.js';
 import { traktJobAllowed, traktJobDirection, type TraktDirection } from './trakt/access';
 import { pruneUnusedAvatars, stopAvatarSweep } from '#lib/core/profile/avatar-storage.server.js';
 import { expireMemberships } from '#lib/server/auth/account-management.server.js';
+import { maintainAnalytics } from '#lib/analytics/maintenance.server.js';
 import { pruneTransientRecords } from '#lib/server/storage/retention.server.js';
 import {expireSharedViewers} from '#lib/sharing/leases.server.js';
 import { serviceTasks, maintenanceKinds } from './tasks';
@@ -313,6 +314,9 @@ async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(()=>{sharedCleanup=null;});
+  await maintainAnalytics().catch(cause => {
+    void logDiagnostic('warn','job.failed',{stage:'analytics-maintenance',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  });
   if((await getConfig()).developerMode)return;
   runAvatarCleanup();
   await expireMemberships();

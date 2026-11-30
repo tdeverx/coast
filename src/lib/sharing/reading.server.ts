@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import {getSql} from '#lib/server/db/index.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {readingShareSource,streamReading} from '#lib/reading/sessions.server.js';
+import { websiteShareEvidence } from '#lib/analytics/share-capture.server.js';
 import {readingManifest,readingPage} from '#lib/reading/delivery.server.js';
 import {readingCache,readingLease} from '#lib/reading/cache.server.js';
 import {comicFormats,type ReadingFormat,type ReadingSessionView} from '#lib/reading/model.js';
@@ -101,16 +102,19 @@ export async function expireSharedReadingViewers(ownerId?:string){
   order by v.last_seen_at,v.id limit 20`;
  for(const row of rows)await closeSharedReadingViewer(row.owner_id,row.id,row.reading_session_id,true);
 }
-export async function closeSharedReading(token:string|undefined,id:string){
- const viewer=await context(token,id);await closeSharedReadingViewer(viewer.owner_id,viewer.viewer_id,id);return {closed:true};
+export async function closeSharedReading(token:string|undefined,id:string,rendered=false){
+ const viewer=await context(token,id);await closeSharedReadingViewer(viewer.owner_id,viewer.viewer_id,id);
+ if(rendered && !viewer.host) websiteShareEvidence(viewer.id,viewer.viewer_id,'share_start',id);
+ return {closed:true};
 }
-export async function touchSharedReading(token:string|undefined,id:string,signal?:AbortSignal){
+export async function touchSharedReading(token:string|undefined,id:string,signal?:AbortSignal,rendered=false){
  const viewer=await context(token,id);
  const source=await readingShareSource(viewer.owner_id,viewer.work_id,viewer.connection_id,viewer.source_id,signal);
  if(source.edition!==viewer.edition||source.connection.accountGeneration!==viewer.account_generation)throw new AppError(410,'The shared edition has changed.');
  await assertShare(viewer);await reserveViewer(viewer.owner_id,viewer.viewer_id,false,id);
  const changed=await getSql()`update reading_sessions set updated_at=now() where id=${id} and closed_at is null and expires_at>now() returning id`;
  if(!changed.length)throw new AppError(410,'This reading invitation session has ended.');
+ if(rendered && !viewer.host) websiteShareEvidence(viewer.id,viewer.viewer_id,'share_start',id);
  (await readingCache()).touch(readingLease(viewer.owner_id,id));return {active:true};
 }
 

@@ -910,7 +910,7 @@ export async function streamPlayback(
   sessionId: string,
   request: Request,
   shareId?: string,
-  resources?: {url:(path:string,url:string)=>Promise<string>;headersReceived?:()=>Promise<void>;vrchatCodec?:VrchatVideoCodec;segmentDelivered?:(start:number,length:number)=>Promise<void>}
+  resources?: {url:(path:string,url:string)=>Promise<string>;headersReceived?:()=>Promise<void>;vrchatCodec?:VrchatVideoCodec;estimatedDelivery?:()=>void;segmentDelivered?:(start:number,length:number)=>Promise<void>}
 ): Promise<Response> {
   const [session] = await getDb()
     .select()
@@ -1029,14 +1029,17 @@ export async function streamPlayback(
     const fullSegment = response.status === 200 || (contentRange && Number(contentRange[1])+1 === Number(contentRange[2]));
     if (Number.isSafeInteger(start) && start >= 0 && fullSegment) {
       const delivered = resources.segmentDelivered;
-      if (delivered && session.durationSeconds && Number.isSafeInteger(start+length) && length >= 10_000) {
+      const completeSegment = session.durationSeconds && Number.isSafeInteger(start+length) && length >= 10_000;
+      if ((delivered || resources.estimatedDelivery) && completeSegment) {
         body = body.pipeThrough(new TransformStream({
           async flush() {
-            try { await delivered(start, length); }
+            resources.estimatedDelivery?.();
+            if (delivered) try { await delivered(start, length); }
             catch (error) { void logDiagnostic('warn','playback.failed',{sessionId,stage:'share-progress',failure:classifyFailure(error)}); }
           },
         }));
-      } else {
+      }
+      if (!delivered || !completeSegment) {
         await getDb().update(playbackSessions).set({state:'active',positionSeconds:Math.min(start/10_000_000,session.durationSeconds??2592000),updatedAt:new Date()}).where(and(eq(playbackSessions.id,session.id),sql`${playbackSessions.state}<>'stopped'`,sql`${playbackSessions.updatedAt}<now()-interval '5 seconds'`));
       }
     }

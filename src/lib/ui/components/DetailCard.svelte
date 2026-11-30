@@ -4,8 +4,12 @@
   import FactList from './FactList.svelte';
   import MetricGrid from './MetricGrid.svelte';
   import type { Snippet } from 'svelte';
-  let { title, description, children, footer, content, footerText, footerLink }: {
+  import { fromAction } from 'svelte/attachments';
+  import { liquidGlass } from '#lib/ui/materials/glass.js';
+  const clearGlass = fromAction(liquidGlass, () => ({ variant:'clear' as const, renderer:'css' as const }));
+  let { title, description, children, footer, content, footerText, footerLink, material }: {
     content?: InsightContent;
+    material?: 'clear';
     footerText?: string;
     footerLink?: {href:string;label:string;external?:boolean};
     title: string;
@@ -15,7 +19,7 @@
   } = $props();
 </script>
 
-<section class="detail-card" aria-label={title}>
+<section class="detail-card" class:glass={material === 'clear'} {@attach material === 'clear' ? clearGlass : undefined} aria-label={title}>
   <header>
     <h3>{title}</h3>
     {#if description}<p class="description">{description}</p>{/if}
@@ -45,12 +49,12 @@
     margin: 0;
     padding: 24px;
     border-radius: 12px;
-    background: color-mix(in srgb, var(--white) 5%, transparent);
     color: var(--ink);
     scroll-snap-align: start;
     overflow-wrap: anywhere;
   }
-  .detail-card::before {
+  .detail-card:where(:not(.glass)) { background:color-mix(in srgb,var(--white) 5%,transparent); }
+  .detail-card:where(:not(.glass))::before {
     content: '';
     position: absolute;
     inset: 0;
