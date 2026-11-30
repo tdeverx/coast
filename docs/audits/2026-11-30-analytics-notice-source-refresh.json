@@ -1,0 +1,30 @@
+{
+  "epoch": "2026-11-30-analytics-notice",
+  "baseline": "ca8760e5732c61fe7b9f07854bc1f3feb48c0b65",
+  "blanketAcceptance": false,
+  "scope": [
+    "Remove the browsing banner while keeping the collection lifecycle in the application shell. Attribute the inline guest notice to the shared invitation."
+  ],
+  "files": {
+    "src/routes/+layout.svelte": {
+      "previous": "a6dd8c3010bafd8a9c823a4e4efabe74d708ac2d4814e674594d9d95865c1638",
+      "current": "0c832cc277dc345333639941b6cf3d29e77da4acf67deb282a5bcc4b583a0303"
+    },
+    "src/routes/share/+page.svelte": {
+      "previous": "90b157609f08218579c3fa6e3b32113bb2a0e6722c0ae6eacb424912a193f2ce",
+      "current": "a471fad488ae42957ddcea80a5fa0c7730d187aa4d7d3c810e2a726da7ee303f"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "f84096a903bdc4668dc0a803a6c9266c5ac74c02e1e0ed96956f54105a45edab",
+      "current": "652b5e147d10deae8046a9fc5c8ab9d51c4f1f6590a6534a8dc0a50800ae5faf"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "df197212896bc1bd4ce36ff84c241e96c891baa1885321747e2c71440514aec3",
+      "current": "3e48fba5ba34ff387cdd33381a645d8f55b618009064f8f5806a719c6a321f54"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "dff396d6e31ccaf934f8c15929ebc0198be4a27506ce6dec2c5a545c43919e4b",
+      "current": "48ed4cf606a8ffdb3b47727c0495bc82f585f3cb6b40bfbd434a9e32b01cf7f1"
+    }
+  }
+}

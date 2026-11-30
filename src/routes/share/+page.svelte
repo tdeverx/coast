@@ -1,5 +1,6 @@
 <script lang="ts">
   import { shareDisclosureShown } from '#lib/analytics/client.js';
+  import ShareDisclosure from '#lib/analytics/Disclosure.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
  import { onMount, untrack } from 'svelte';
  import { page } from '$app/state';
@@ -95,4 +96,7 @@
   <Button onclick={open} disabled={busy}>
     {busy ? 'Preparing…' : shared ? shared.mediaType === 'reading' ? 'Read' : 'Play' : 'Open invitation'}
   </Button>
+  {#if page.data.analyticsEnabled && page.data.analyticsPeriod}
+    <ShareDisclosure period={page.data.analyticsPeriod} />
+  {/if}
 </div>
