@@ -34,7 +34,6 @@ export type MediaDetailTarget={href:string;section:string|null;page:number;playt
  |{kind:'music-source';connectionId:string;id:string}
  |{kind:'person';id:string}
  |{kind:'profile';username:string}
- |{kind:'personalise'}
 );
 /** Only detail destinations participate. Other routes keep full navigation. */
 export function mediaDetailTarget(href:string,base:Pick<URL,'href'|'origin'>):MediaDetailTarget|null{
@@ -45,7 +44,6 @@ export function mediaDetailTarget(href:string,base:Pick<URL,'href'|'origin'>):Me
  const page=Number(url.searchParams.get('page')??1),playthrough=url.searchParams.get('playthrough');
  if(!Number.isInteger(page)||page<1||page>42949673||playthrough&&!new RegExp(`^${uuid}$`,'i').test(playthrough))return null;
  const common={href:url.pathname+url.search,section:url.searchParams.get('section'),page,playthrough,edition:url.searchParams.get('edition')};
- if(url.pathname==='/personalise'&&!url.search)return {...common,kind:'personalise'};
  if(profile&&(!common.section||['insights','lists','activity','progress','list','taste'].includes(common.section)))return {...common,kind:'profile',username:profile[1]};
  let match=url.pathname.match(history);
  if(match&&!url.search)return {...common,kind:'history',id:match[1]};

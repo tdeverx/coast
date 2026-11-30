@@ -1,6 +1,9 @@
 <script lang="ts">
   import './editor-options.css';
+  import '#lib/settings/settings-surface.css';
   import { onMount, untrack } from 'svelte';
+  import { backOut, cubicIn } from 'svelte/easing';
+  import { settingsPageSlide } from '#lib/settings/page-motion.js';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import { setArtworkSample } from '#lib/auth/ui/artwork-context.js';
   import { artworkTypes } from '#lib/artwork.js';
@@ -41,10 +44,12 @@
   import SettingsCarousel from './SettingsCarousel.svelte';
   import SettingsPanels from './SettingsPanels.svelte';
 
-  let { backHref, onback, inOverlay = false, backLabel = 'Back', initialLayouts, save, transport }: {
+  let { backHref, onback, inOverlay = false, inSidebar = false, previewDock, backLabel = 'Back', initialLayouts, save, transport }: {
     backHref?: string;
-    onback?: () => void;
+    onback?: (event: MouseEvent) => void;
     inOverlay?: boolean;
+    inSidebar?: boolean;
+    previewDock?: HTMLDivElement;
     backLabel?: string;
     initialLayouts?: CardLayouts;
     save?: (target: CardLayoutTarget, layout: Layout | null) => Promise<CardLayouts>;
@@ -178,7 +183,7 @@
   }));
   const backdrop = $derived(playbackBackground(example.item));
   const backgroundArtwork = $derived(backdrop === '/coast-mark.png' ? undefined : backdrop);
-  setArtworkSample(artworkSample);
+  setArtworkSample(untrack(() => inSidebar ? undefined : artworkSample));
   const artworkOnly = $derived(example.props?.artworkOnly === true);
   const defaultAvailability = $derived(previewState === 'request' ? example.item.available ?? false : true);
   const itemAvailable = $derived(available ?? defaultAvailability);
@@ -420,6 +425,50 @@
     keepPreviewItem(itemId);
   }
 
+  function revealPreview(_node: HTMLElement) {
+    return {
+      duration: inSidebar && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 320 : 0,
+      easing: backOut,
+      css: (progress: number) => `scale: ${0.92 + 0.08 * progress}; opacity: ${Math.min(1, progress * 1.7)}`,
+    };
+  }
+
+  function hidePreview(_node: HTMLElement) {
+    return {
+      duration: inSidebar && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 0,
+      easing: cubicIn,
+      css: (progress: number) => `scale: ${0.97 + 0.03 * progress}; opacity: ${progress}`,
+    };
+  }
+
+  function focusHeading(node: HTMLHeadingElement) {
+    node.focus({ preventScroll: true });
+  }
+
+  function dockPreview(node: HTMLElement, dock?: HTMLDivElement) {
+    let placeholder: Comment | undefined;
+    function place(target?: HTMLDivElement) {
+      if (!target) {
+        placeholder?.replaceWith(node);
+        placeholder = undefined;
+        return;
+      }
+      if (!placeholder) {
+        placeholder = document.createComment('Card preview');
+        node.before(placeholder);
+      }
+      if (node.parentNode !== target) target.append(node);
+    }
+    place(dock);
+    return {
+      update: place,
+      destroy() {
+        if (node.parentNode) place();
+        else placeholder?.remove();
+      },
+    };
+  }
+
 </script>
 
 {#snippet backdropArtwork()}
@@ -434,41 +483,52 @@
   </div>
 {/snippet}
 
-{#snippet arrowControl(options: { icon: 'arrowLeft' | 'arrow'; label: string; href?: string; onclick?: () => void })}
+{#snippet arrowControl(options: { icon: 'arrowLeft' | 'arrow'; label: string; href?: string; onclick?: (event: MouseEvent) => void })}
   <AuthSurface anchor>
-    <Button {...options} size="segment" title={options.label} />
+    <Button {...options} size="segment" class={inSidebar ? 'settings-chrome-button' : undefined} title={options.label} />
   </AuthSurface>
 {/snippet}
 
-<MediaDetails view={{ hero: false, page: false, class: 'media-card-editor-detail' }} artwork={[backdrop]}>
-<div class="page card-preview" class:in-overlay={inOverlay}>
-  <div class="preview-backdrop" aria-hidden="true">{@render backdropArtwork()}</div>
-  <header class="editor-header" aria-label="Card editor">
-    <div class="editor-back">
+{#snippet targetPicker()}
+  <div class="editor-target" class:settings-row-column={inSidebar}>
+    <PreviewSelect label="Card type" options={variantOptions} value={variant.id} onchange={selectCardType} bind:this={cardTypePicker} />
+    <div class="target-reset">
+      {#if !layoutIsDefault}
+        <Button size="icon" class="settings-trailing-action" emphasis="subtle" icon="retry" danger
+          label={targetResetLabel} title={targetResetLabel} onclick={resetSettings} />
+      {/if}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet saveControl()}
+  <div class="editor-save" class:settings-ending-action={inSidebar}>
+    <AuthSurface anchor>
+      <Button size="segment" class={inSidebar ? 'settings-chrome-button' : undefined} disabled={saving || !layoutIsDirty}
+        icon={saveLabel === 'Saved' ? 'check' : saveLabel === 'Retry' ? 'retry' : 'save'} label={saveLabel}
+        title={saveLabel === 'Save' ? `Save ${saveScope} layout` : saveLabel} onclick={saveSettings} />
+    </AuthSurface>
+    <span class="sr-only" role="status">{saveStatus === 'failed' ? 'The layout could not be saved. Try again.'
+      : saveStatus === 'saved' ? 'Layout saved.' : ''}</span>
+  </div>
+{/snippet}
+
+{#snippet editor()}
+<div class="page card-preview editor-row-layout" class:settings-frame={inSidebar} class:settings-aligned={inSidebar}
+  class:in-overlay={inOverlay} class:in-sidebar={inSidebar}>
+  {#if !inSidebar}<div class="preview-backdrop" aria-hidden="true">{@render backdropArtwork()}</div>{/if}
+  <header class:editor-header={!inSidebar} class:settings-chrome={inSidebar} class:settings-page-controls={inSidebar}
+    class:settings-row-column={inSidebar} aria-label="Card editor">
+    <div class="editor-back" class:settings-leading-action={inSidebar} data-detail-back={backHref && onback ? '' : undefined}>
       {@render arrowControl({ href: backHref, onclick: onback, icon: 'arrowLeft', label: backLabel })}
     </div>
-    <div class="editor-target">
-      <PreviewSelect label="Card type" options={variantOptions} value={variant.id} onchange={selectCardType} bind:this={cardTypePicker} />
-      <div class="target-reset">
-        {#if !layoutIsDefault}
-          <Button size="icon" emphasis="subtle" icon="retry" danger
-            label={targetResetLabel} title={targetResetLabel} onclick={resetSettings} />
-        {/if}
-      </div>
-    </div>
-    <div class="editor-save">
-      <AuthSurface anchor>
-        <Button size="segment" disabled={saving || !layoutIsDirty}
-          text={saveLabel} title={`Save ${saveScope} layout`} onclick={saveSettings} />
-      </AuthSurface>
-      <span class="sr-only" role="status">{saveStatus === 'failed' ? 'The layout could not be saved. Try again.'
-        : saveStatus === 'saved' ? 'Layout saved.' : ''}</span>
-    </div>
+    {#if inSidebar}<h1 class="settings-page-title" tabindex="-1" use:focusHeading>Personalise</h1>
+    {:else}{@render targetPicker()}{/if}
+    {@render saveControl()}
   </header>
-
   <div class="editor">
-    <section class="preview-stage" aria-label="Sample card">
-      <div class="preview-card" data-shape={shape}
+    <section class="preview-stage" class:sidebar-sample={inSidebar} aria-label="Sample card" use:dockPreview={previewDock}>
+      <div class="preview-card" data-shape={shape} in:revealPreview|global out:hidePreview|global
         onclickcapture={event => {
           const link = event.target instanceof Element ? event.target.closest('a') : null;
           if (link && !link.href.startsWith(bbfc)) event.preventDefault();
@@ -565,13 +625,15 @@
       {#if notice}<p class="preview-notice" role="status">{notice}</p>{/if}
     </section>
 
-    <section class="settings editor-options" aria-label="Preview settings">
+    <section class="settings editor-options" aria-label="Preview settings" in:settingsPageSlide|global={inSidebar ? 1 : undefined}>
+      {#if inSidebar}{@render targetPicker()}{/if}
       <div class="settings-viewport editor-options-viewport">
-        <SettingsPanels section={settingsSection} direction={sectionDirection}>
+        <SettingsPanels section={settingsSection} direction={sectionDirection} liveBackdrop={inSidebar}>
           {#snippet children(panel)}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex (The options pane needs keyboard scrolling.) -->
-            <div class="settings-scroll editor-options-scroll" role="region" aria-label={`${settingsSections.find(section => section.value === panel)?.label ?? 'Card'} options`} tabindex="0">
-              <div class="settings-body editor-options-body">
+            <div class="settings-scroll editor-options-scroll"
+              role="region" aria-label={`${settingsSections.find(section => section.value === panel)?.label ?? 'Card'} options`} tabindex="0">
+              <div class="settings-body editor-options-body" class:settings-row-column={inSidebar}>
                 {#if panel === 'sample'}
                   <div class="sample-controls">
                     <PreviewSelect label="Preview state" options={previewStates} value={previewState} onchange={selectPreviewState} />
@@ -581,7 +643,7 @@
                   </div>
                   <GlassSeparator />
                   <fieldset class="slot-settings">
-                    <legend>Preview conditions</legend>
+                    <legend class="settings-group-title">Preview conditions</legend>
                     <AuthSurface>
                       <PreviewToggle label="Available" icon="play" checked={itemAvailable} onchange={value => available = value} />
                       {#if previewState === 'activity'}
@@ -598,7 +660,7 @@
                   </fieldset>
                 {:else if panel === 'badges'}
                   <fieldset class="slot-settings">
-                    <legend>Corner badges</legend>
+                    <legend class="settings-group-title">Corner badges</legend>
                     <AuthSurface sideActions>
                       <PreviewToggle label="Show badges" icon="layers" checked={effectiveFeatures.badges} onchange={value => settings.badges = value}
                         onreset={settings.badges !== targetDefaults.settings.badges ? () => settings.badges = targetDefaults.settings.badges : undefined} />
@@ -621,7 +683,7 @@
                   </PreviewDisclosure>
                   <GlassSeparator />
                   <fieldset class="slot-settings">
-                    <legend>Caption layers</legend>
+                    <legend class="settings-group-title">Caption layers</legend>
                     <AuthSurface sideActions>
                       <PreviewToggle label="Show title and metadata" icon="list" checked={effectiveFeatures.caption} onchange={value => settings.caption = value}
                         onreset={settings.caption !== targetDefaults.settings.caption ? () => settings.caption = targetDefaults.settings.caption : undefined} />
@@ -632,7 +694,7 @@
                       <PreviewDisclosure label={`Layer ${index + 1}`} icon="layers" note={fields.join(', ') || 'No fields'}>
                         <PreviewSelect label="Text size" options={textSizeOptions} bind:value={layer.size} defaultValue={defaultLayer?.size ?? 'small'} />
                         {#each layer.fields as _, fieldIndex}
-                          <div class="layer-field" class:removable={layer.fields.length > 1}>
+                          <div class="layer-field">
                             <PreviewSelect label={`Field ${fieldIndex + 1}`} options={metadataOptions} bind:value={layer.fields[fieldIndex]}
                               defaultValue={defaultLayer?.fields[fieldIndex] ?? 'none'}
                               valueEditor={metadataEditor(layer.fields[fieldIndex])} />
@@ -698,24 +760,36 @@
           {/snippet}
         </SettingsPanels>
       </div>
-      <div class="settings-segments editor-options-footer">
-        {@render arrowControl({
-          icon: 'arrowLeft', label: 'Previous section', onclick: () => sectionCarousel.step(-1),
-        })}
+      <div class="settings-segments editor-options-footer" class:settings-page-controls={inSidebar} class:settings-row-column={inSidebar}>
+        <div class:settings-leading-action={inSidebar}>
+          {@render arrowControl({
+            icon: 'arrowLeft', label: 'Previous section', onclick: () => sectionCarousel.step(-1),
+          })}
+        </div>
         <div class="section-rail editor-options-rail">
           <AuthSurface anchor>
             <SettingsCarousel bind:this={sectionCarousel} value={settingsSection}
               options={settingsSections} onchange={selectSettingsSection} />
           </AuthSurface>
         </div>
-        {@render arrowControl({
-          icon: 'arrow', label: 'Next section', onclick: () => sectionCarousel.step(1),
-        })}
+        <div class:settings-ending-action={inSidebar}>
+          {@render arrowControl({
+            icon: 'arrow', label: 'Next section', onclick: () => sectionCarousel.step(1),
+          })}
+        </div>
       </div>
     </section>
   </div>
 </div>
-</MediaDetails>
+{/snippet}
+
+{#if inSidebar}
+  {@render editor()}
+{:else}
+  <MediaDetails view={{ hero: false, page: false, class: 'media-card-editor-detail' }} artwork={[backdrop]}>
+    {@render editor()}
+  </MediaDetails>
+{/if}
 
 <Dialog open={!!metricDetail} title={metricDetail?.title ?? ''} message={metricDetail?.message}
   onclose={() => { metricDetail = undefined; }} />
@@ -727,16 +801,8 @@
     --editor-auth-width:var(--auth-width);
     --editor-auth-gap:var(--auth-gap);
     --editor-action-gap:var(--auth-action-gap);
-    --editor-side-action-offset:max(0px, calc(var(--editor-auth-gap) - (var(--control-height) - var(--icon-inline)) / 2));
     --editor-artwork-blur:6px;
     --editor-artwork-bleed:32px;
-    --editor-menu-radius:var(--glass-surface-radius);
-    --editor-menu-row-gap:round(nearest, 2px, var(--menu-device-pixel, 1px));
-    --editor-menu-frame:calc(var(--editor-menu-row-gap) + round(nearest, 1px, var(--menu-device-pixel, 1px)));
-    --editor-row-height:max(var(--control-height), calc(var(--leading-menu) + 2 * round(nearest, 10px, var(--menu-device-pixel, 1px))));
-    --editor-row-highlight:var(--control-hover-fill);
-    --editor-row-ink:var(--menu-row-ink);
-    --editor-row-text-gap:var(--row-text-gap);
     position:relative;
     isolation:isolate;
     display:grid;
@@ -748,6 +814,45 @@
     padding-inline:var(--gutter);
   }
   .card-preview.in-overlay {block-size:var(--detail-viewport-height, 100svh);min-block-size:0;}
+  .card-preview.in-sidebar {
+    --settings-reset-gap: var(--settings-chrome-gap);
+    --settings-reset-bleed: max(0px, calc(var(--settings-trailing-action-size) + var(--settings-reset-gap) + var(--settings-chrome-gap) - var(--settings-row-leading)));
+    inline-size: min(100%, var(--auth-width));
+    block-size: 100%;
+    min-block-size: 0;
+    padding: 0;
+    isolation: auto;
+  }
+  .in-sidebar .editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .sidebar-sample .preview-card { pointer-events: auto; }
+  .in-sidebar .editor-options {
+    --editor-segments-width: var(--settings-row-width);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--editor-auth-gap);
+  }
+  .in-sidebar .editor-options-viewport, .in-sidebar .editor-options-footer { grid-area: 2 / 1; }
+  .in-sidebar .editor-options-footer {
+    grid-template-columns: var(--settings-chrome-action-size) minmax(0, 1fr) var(--settings-chrome-action-size);
+    gap: var(--settings-chrome-gap);
+    padding-inline: 0;
+  }
+  .in-sidebar .editor-options-viewport {
+    inline-size: calc(100% + var(--settings-reset-bleed));
+    justify-self: start;
+    margin-inline-start: calc(-1 * var(--settings-reset-bleed));
+  }
+  .in-sidebar .editor-options-scroll {
+    align-content: start;
+    padding-inline-start: var(--settings-reset-bleed);
+  }
+  .in-sidebar .editor-options-body {
+    inline-size: var(--settings-row-width);
+    gap: var(--settings-group-gap);
+    padding: var(--editor-auth-gap) 0;
+  }
   .in-overlay .preview-backdrop {position:absolute;clip-path:inset(0);}
   .in-overlay .backdrop-art {position:fixed;}
   .preview-backdrop {
@@ -783,31 +888,35 @@
   .editor-target { position:relative; min-inline-size:0; }
   .target-reset {
     position:absolute;
-    inline-size:var(--control-height);
+    inline-size:var(--settings-trailing-action-size, var(--control-height));
     inset-inline-start:calc(100% + var(--editor-side-action-offset));
     inset-block-start:50%;
     translate:0 -50%;
   }
+  .in-sidebar .target-reset {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% + var(--settings-reset-gap));
+  }
   @media (max-width:600px) {
     .editor-header { grid-template-columns:minmax(68px, 1fr) minmax(0, var(--editor-auth-width)) minmax(68px, 1fr); }
-    .editor-target { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:var(--editor-side-action-offset); }
-    .editor-target:not(:has(.target-reset > button)) { grid-template-columns:minmax(0, 1fr); }
-    .target-reset { position:static; translate:none; }
-    .target-reset:not(:has(> button)) { display:none; }
+    .card-preview:not(.in-sidebar) .editor-target { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:var(--editor-side-action-offset); }
+    .card-preview:not(.in-sidebar) .editor-target:not(:has(.target-reset > button)) { grid-template-columns:minmax(0, 1fr); }
+    .card-preview:not(.in-sidebar) .target-reset { position:static; translate:none; }
+    .card-preview:not(.in-sidebar) .target-reset:not(:has(> button)) { display:none; }
   }
   @media (max-width:400px) {
-    .editor-target :global(.option-icon) { display:none; }
-    .editor-target :global(.menu-row) { gap:var(--segment-inset); padding-inline:var(--segment-inset); }
-    .editor-target :global(.current) {
+    .card-preview:not(.in-sidebar) .editor-target :global(.option-icon) { display:none; }
+    .card-preview:not(.in-sidebar) .editor-target :global(.menu-row) { gap:var(--segment-inset); padding-inline:var(--segment-inset); }
+    .card-preview:not(.in-sidebar) .editor-target :global(.current) {
       display:grid;
       grid-template-columns:minmax(0, 1fr) auto;
       grid-template-rows:repeat(2, minmax(0, 1fr));
       row-gap:0;
       padding-block:var(--segment-inset);
     }
-    .editor-target :global(.current .field-label),
-    .editor-target :global(.current .field-value) { max-inline-size:none; line-height:var(--leading-tight); white-space:nowrap; }
-    .editor-target :global(.current .chevron) { grid-area:1 / 2 / 3; }
+    .card-preview:not(.in-sidebar) .editor-target :global(.current .field-label),
+    .card-preview:not(.in-sidebar) .editor-target :global(.current .field-value) { max-inline-size:none; line-height:var(--leading-tight); white-space:nowrap; }
+    .card-preview:not(.in-sidebar) .editor-target :global(.current .chevron) { grid-area:1 / 2 / 3; }
   }
   .editor {
     display:grid;
@@ -844,17 +953,23 @@
     .editor { grid-template-columns:minmax(0, 1fr); grid-template-rows:repeat(2, minmax(0, 1fr)); }
     .preview-stage { align-content:start; }
     .preview-card { --preview-art-height:clamp(80px, calc(100cqh - 58px), 300px); }
-
+    .in-sidebar .editor { grid-template-rows: var(--sidebar-preview-height) minmax(0, 1fr); }
+    .in-sidebar .editor > .editor-options { grid-row: 2; }
+    .sidebar-sample { padding: 4px var(--auth-gap); }
+    .sidebar-sample .preview-card { --preview-art-height: clamp(80px, calc(100cqh - 44px), 300px); }
   }
   @media (max-width:500px) { .preview-card { --preview-shelf-width:145px; } }
   .sample-controls { display:grid; gap:var(--editor-auth-gap); min-inline-size:0; }
   .slot-settings { display:grid; gap:var(--editor-auth-gap); width:100%; min-inline-size:0; margin:0; padding:0; border:0; }
-  .slot-settings legend { padding:0 0 var(--editor-action-gap); color:var(--editor-row-ink); font-size:var(--text-sm); font-weight:var(--weight-semibold); line-height:var(--leading-menu); }
   .add-layer { justify-self:start; }
   .layer-actions { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--editor-action-gap); }
-  .layer-field { display:flex; align-items:start; gap:var(--editor-action-gap); }
-  .layer-field.removable { --select-reset-extra:calc(var(--control-height) + var(--editor-action-gap)); }
-  .layer-field > :global(.select-field) { flex:1; }
+  .layer-field {
+    --select-reset-extra: calc(var(--control-height) + var(--editor-action-gap));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--control-height);
+    align-items: start;
+    gap: var(--editor-action-gap);
+  }
   .layer-field > :global(.icon-button) { block-size:var(--editor-row-height); margin-block-start:var(--editor-menu-frame); }
   .layer-field > :global(.icon-button > svg) { inline-size:var(--icon-inline); block-size:var(--icon-inline); }
 </style>

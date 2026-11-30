@@ -3,6 +3,7 @@
   import ProfileManager from '#lib/auth/ui/ProfileManager.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import './settings-surface.css';
   import { message } from '#lib/ui/client.js';
   import { primaryProfile, type HomeAccessScope, type HomeMemberProof, type Profile, type ProfileLibrary, type ProfileManagerActions } from '#lib/auth/home-profile.js';
 
@@ -69,9 +70,11 @@
 </script>
 
 {#if loading || failure}
-  <div class="settings-frame">
-    <AuthSurface anchor><Button label="Close profiles" size="segment" icon="arrowLeft" onclick={onclose} /></AuthSurface>
-    <h1 tabindex="-1">Manage profiles</h1>
+  <div class="settings-frame settings-sections">
+    <header class="settings-chrome">
+      <AuthSurface anchor><Button label="Close profiles" size="segment" icon="arrowLeft" onclick={onclose} /></AuthSurface>
+      <h1 class="settings-page-title" tabindex="-1">Manage profiles</h1>
+    </header>
     {#if failure}
       <p role="alert" class="settings-field-help">{failure}</p>
       <AuthSurface anchor><Button size="segment" onclick={() => { loading=true; void load(); }}>Retry</Button></AuthSurface>

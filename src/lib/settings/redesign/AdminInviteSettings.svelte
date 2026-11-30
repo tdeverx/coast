@@ -11,6 +11,7 @@
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
+  import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import ServiceDisclosure from '#lib/auth/ui/ServiceDisclosure.svelte';
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
@@ -67,10 +68,10 @@
   function refresh(){before='';cursorStack=[];void loadInvites();void loadSummary();}
 </script>
 
+<div class="settings-sections form-width">
 {#if view==='defaults'}
-  <div class="stack form-width">
     <SettingsChoice label="Preset" icon="ticket" value={presetId} onchange={select} options={[{ id: '', label: 'New preset' }, ...presetOptions]} disabled={busy} />
-    <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
+    <form class="settings-sections" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
       const saved=await api<{id:string}>('admin/invites/presets',{id:presetId||undefined,name,defaults:$state.snapshot(defaults)},'POST');
       await loadPresets();select(saved.id);
     },'Preset saved.');}}>
@@ -78,7 +79,6 @@
       <InviteDefaultsFields bind:defaults {connections} />
       <div class="row"><Button type="submit" disabled={busy}>Save preset</Button></div>
     </form>
-  </div>
 {:else}
   <section class="invite-create form-width">
     <AuthSurface invite>
@@ -89,7 +89,7 @@
         <span class="menu-chevron" class:expanded={creating}><Icon name="right" size={16} /></span>
       </button>
     </AuthSurface>
-    <ServiceDisclosure id={inviteFormId} expanded={creating}>
+    <ServiceDisclosure id={inviteFormId} expanded={creating} liveBackdrop>
       <div class="stack">
     <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
       const result=await api<{issued:{code:string}[]}>('admin/invites',{days,count,maxUses,label,presetId:presetId||undefined,defaults:$state.snapshot(defaults)},'POST');
@@ -109,7 +109,8 @@
       </div>
     </ServiceDisclosure>
   </section>
-  <SettingsGroup label="Issued invitations" icon="ticket">
+  <GlassSeparator />
+  <SettingsGroup inline label="Issued invitations">
     <form class="invite-filters" onsubmit={event=>{event.preventDefault();before='';cursorStack=[];void loadInvites();}}>
       <SettingsChoice label="Status" icon="checkCircle" bind:value={status} options={statuses} />
       <SettingsField label="Issuer"><input bind:value={issuer} maxlength="60" /></SettingsField>
@@ -162,6 +163,7 @@
     </SettingsGroup>
   {/if}
 {/if}
+</div>
 
 {#snippet claimRows()}
   {#if claims.busy}<p class="small" role="status">Loading claims…</p>{/if}
@@ -175,10 +177,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr));
     align-items: end;
-    gap: var(--auth-action-gap);
+    gap: var(--auth-gap);
   }
   .invite-filters > :global(button) { justify-self: start; }
-  .invite-trigger { min-block-size: calc(var(--leading-menu) + 20px); }
+  .invite-trigger { min-block-size: var(--editor-row-height, var(--control-height)); }
   .invite-trigger > .menu-chevron { transition: transform var(--motion) var(--ease); }
   .invite-trigger > .menu-chevron.expanded { transform: rotate(90deg); }
   @media (prefers-reduced-motion: reduce) { .invite-trigger > .menu-chevron { transition: none; } }

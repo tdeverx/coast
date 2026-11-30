@@ -216,7 +216,7 @@
   {#if failure}<p class="selection-summary" role="alert">{failure}</p>{/if}
 </div>
 
-{#if actions && libraries}<SettingsSidebar open={managing} standalone label="Manage profiles" onclose={() => managing = false}
+{#if actions && libraries}<SettingsSidebar open={managing} label="Manage profiles" onclose={() => managing = false}
   onclosed={focusManageProfiles}>
   <ProfileManager {profiles} {libraries} {ownerId} {actions} {previewPassword} {scope} onclose={() => managing = false} />
 </SettingsSidebar>{/if}

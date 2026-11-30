@@ -1,13 +1,11 @@
 <script lang="ts">
   import { createResource } from '#lib/ui/resource.svelte.js';
   import { reportFailure, useClient } from '#lib/ui/client-context.js';
-  import Button from '#lib/ui/components/Button.svelte';
-  import Heading from '#lib/ui/components/Heading.svelte';
   import Pagination from '#lib/ui/components/Pagination.svelte';
   import type { adminDemand } from '#lib/collection/demand.server.js';
 
   type Demand = Awaited<ReturnType<typeof adminDemand>>;
-  let { query }: { query: string | null } = $props();
+  let { query }: { query: string } = $props();
   const { api } = useClient();
   const report = createResource<Demand | null>(null);
   const demand = $derived(report.data);
@@ -19,30 +17,23 @@
   $effect(() => {
     const search = query;
     report.replace(null);
-    if (search !== null) void load(search);
+    void load(search);
     return report.cancel;
   });
-  reportFailure(() => report.error ? 'Demand could not be loaded. Try again.' : '', () => {
-    if (query !== null) return load(query);
-  });
+  reportFailure(() => report.error ? 'Could not load missing titles.' : '', () => load(query));
 </script>
 
-<Heading title="Missing demand" />
-<p class="small">Released next-needed items and saved titles that are missing or uncertain for each account. Users who opt out are excluded.</p>
-
-{#if query === null}
-  <div><Button compact href="/settings/admin?demand=1">Show missing demand</Button></div>
-{:else if demand}
+{#if demand}
   {#if demand.users.length}
     <div class="overflow">
       <table class="table">
         <thead>
           <tr>
             <th>User</th>
-            <th>Needed title</th>
+            <th>Missing title</th>
             <th>Reason</th>
             <th>Availability</th>
-            <th>Source coverage</th>
+            <th>Media sources</th>
             <th>Request</th>
           </tr>
         </thead>
@@ -77,7 +68,7 @@
                     page={person.page}
                     pages={person.pages}
                     pageUrl={(number) => `/settings/admin?userId=${person.userId}&itemsPage=${number}`}
-                    label={`${person.username} demand pages`}
+                    label={`${person.username}’s missing title pages`}
                   />
                 </td>
               </tr>
@@ -87,15 +78,15 @@
       </table>
     </div>
   {:else}
-    <p class="small">No missing demand on this page.</p>
+    <p class="small">No missing titles on this page.</p>
   {/if}
 
   <Pagination
     page={demand.page}
     pages={demand.pages}
     pageUrl={(number) => `/settings/admin?page=${number}`}
-    label="Demand pages"
+    label="Missing title pages"
   />
 {:else if !report.error}
-  <p class="small" role="status">Checking personal demand…</p>
+  <p class="small" role="status">Loading missing titles…</p>
 {/if}

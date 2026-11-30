@@ -22,7 +22,7 @@
     describedBy={description ? descriptionId : undefined}
     onchange={next => { checked = next; onchange?.(next); }}>
     {#if icon}<Icon name={icon} size={16} />{/if}
-    <span class="menu-row-copy" class:single-line={descriptionBelow}>
+    <span class="menu-row-copy">
       <span>{label}</span>
       {#if description && !descriptionBelow}<small id={descriptionId}>{description}</small>{/if}
     </span>
@@ -55,6 +55,5 @@
     --toggle-off-fill: var(--inset-control-hover-fill);
   }
   .menu-row-copy { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
-  .single-line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   small { line-height: var(--leading-normal); }
 </style>

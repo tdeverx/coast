@@ -170,11 +170,11 @@
 </script>
 
 <div class="settings-frame manager">
-  <header>
+  <header class="settings-chrome">
     <AuthSurface anchor>
       <Button size="segment" icon="arrowLeft" label={screen === 'list' ? 'Close profiles' : 'Back'} onclick={back} />
     </AuthSurface>
-    {#key screen}<h1 tabindex="-1" use:focusTitle>{titles[screen]}</h1>{/key}
+    {#key screen}<h1 class="settings-page-title" tabindex="-1" use:focusTitle>{titles[screen]}</h1>{/key}
     {#if screen === 'editor'}
       <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!name || working}>{original ? 'Save' : 'Add'}</Button></AuthSurface>
     {:else if screen === 'link'}
@@ -188,9 +188,9 @@
       <AuthSurface>
         {#each profiles as profile (profile.id)}
           {#if profile.promotion === 'independent'}
-            <div class="menu-row independent"><AccountIdentity name={profile.name} avatar={profile.artwork?.image} detail="Independent account" /></div>
+            <div class="menu-row settings-identity-row independent"><AccountIdentity name={profile.name} avatar={profile.artwork?.image} detail="Independent account" /></div>
           {:else}
-            <button class="menu-row" type="button" onclick={() => openProfile(profile)}>
+            <button class="menu-row settings-identity-row" type="button" onclick={() => openProfile(profile)}>
               <AccountIdentity name={profile.name} avatar={profile.artwork?.image}
                 detail={profile.id === ownerId ? 'Account owner' : profile.linkedAccount ? 'Linked Coast account' : profile.promotion === 'pending' ? 'Claim invite pending' : profile.unavailable ? 'Unavailable' : profile.locked ? 'PIN required' : undefined} />
               <span class="menu-chevron"><Icon name="right" /></span>
@@ -361,21 +361,12 @@
     inline-size: min(100%, var(--auth-width));
     block-size: 100%;
     min-block-size: 0;
-    padding-block-start: max(var(--profile-gutter, var(--auth-gap)), env(safe-area-inset-top));
   }
-  header { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--auth-gap); align-items: center; z-index: 1; }
-  h1 { margin: 0; font-size: var(--text-xl); line-height: var(--leading-tight); text-align: start; overflow-wrap: anywhere; }
-  h1:focus { outline: none; }
-  .settings-scroll, form { display: grid; align-content: start; gap: var(--auth-gap); min-inline-size: 0; }
+  .settings-scroll, form { display: grid; align-content: start; gap: var(--settings-group-gap); min-inline-size: 0; }
   .settings-scroll {
-    min-block-size: 0;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
     padding-block: var(--auth-gap) var(--gutter);
     scroll-padding-block: var(--auth-gap) var(--gutter);
   }
-  .settings-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .member-pin { margin-block-start: var(--auth-action-gap); }
   .independent { cursor: default; }
   .menu-row-copy { flex: 1; }

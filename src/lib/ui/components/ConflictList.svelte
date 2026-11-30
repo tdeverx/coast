@@ -1,5 +1,6 @@
 <script lang="ts">
   import { reportFailure } from '#lib/ui/client-context.js';
+  import { liquidGlass } from '#lib/ui/materials/glass.js';
   import { displayLabel } from '#lib/ui/labels.js';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
@@ -63,7 +64,7 @@
 
 <div class="stack">
 
-  {#each conflicts as conflict}<article class="panel stack">
+  {#each conflicts as conflict}<article class="panel stack glass" use:liquidGlass={{ renderer: 'css' }}>
       <div class="spread">
         <div class="row-text-stack">
           <a href={conflict.mediaId ? `/${conflict.kind==='album'||conflict.kind==='track'||conflict.kind==='artist'?'music/work':conflict.kind==='game'?'games':'media'}/${conflict.mediaId}` : '/lists'}
@@ -87,7 +88,7 @@
           Imported progress: {Math.floor(conflict.positionSeconds / 60)} minutes
         </p>{/if}
       <div class="row">
-        <Button  disabled={busy} onclick={() => resolve(conflict, 'ignored')}
+        <Button emphasis="subtle" class="inset-row-action" disabled={busy} onclick={() => resolve(conflict, 'ignored')}
           >Use Coast everywhere</Button
         ><Button emphasis="subtle" disabled={busy} onclick={() => (selected = conflict)}
           >Use {displayLabel(conflict.source)} everywhere</Button

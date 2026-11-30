@@ -50,6 +50,7 @@
     padding: var(--menu-item-inset);
     color: var(--menu-row-ink);
     font-weight: var(--weight-semibold);
+    line-height: var(--leading-menu);
   }
   .stacked :global(:is(input, textarea, select)) {
     background: var(--inset-control-fill);

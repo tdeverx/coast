@@ -6,9 +6,11 @@
   import type {memberInviteOverview} from '#lib/server/auth/invites.server.js';
   import Button from '#lib/ui/components/Button.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
   import Heading from '#lib/ui/components/Heading.svelte';
   import InviteSecret from './InviteSecret.svelte';
 
+  let {standalone = false}: {standalone?: boolean} = $props();
   const {api,feedback}=useClient();
   const invites=createResource<Awaited<ReturnType<typeof memberInviteOverview>>>({items:[],next:null,grant:null,request:null});
   let busy=$state(false),label=$state(''),note=$state(''),codes=$state<string[]>([]);
@@ -23,7 +25,7 @@
   }
 </script>
 
-<Heading title="Invite someone" />
+{#if !standalone}<Heading title="Invite someone" />{/if}
 {#if invites.error}<p role="status">{invites.error}</p>
 {:else if invites.busy&&!invites.ready}<p role="status">Loading invites…</p>
 {:else}
@@ -36,7 +38,7 @@
           const result=await api<{code:string}>('member-invites',{label},'POST');
           codes=[result.code];label='';
         },'Invite created.');}}>
-          <label class="field">Private label<input bind:value={label} maxlength="120" /></label>
+          <SettingsField label="Private label"><input bind:value={label} maxlength="120" /></SettingsField>
           <Button type="submit" disabled={busy}>Create invite</Button>
         </form>
     {/if}
@@ -44,7 +46,7 @@
     {:else if invites.data.request==='approved'}<p>One additional invite was approved.</p>
     {:else if !invites.data.grant||!invites.data.grant.remaining}
       <form class="row" onsubmit={event=>{event.preventDefault();void apply(()=>api('member-invites/request',{note},'POST'),'Invite request sent.');}}>
-        <label class="field">Note for the Coast admin<input bind:value={note} maxlength="120" /></label>
+        <SettingsField label="Note for the Coast admin"><input bind:value={note} maxlength="120" /></SettingsField>
         <Button type="submit" disabled={busy}>Request {invites.data.grant?'an extra invite':'an invite'}</Button>
       </form>
     {/if}

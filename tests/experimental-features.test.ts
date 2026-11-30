@@ -3,7 +3,7 @@ import { defaultConfig, parseConfig } from '../src/lib/server/config';
 import { categoryEnabled, mediumOptions, surfaceEnabled, type ExperimentalFeature } from '../src/lib/experimental';
 import { experimentalPathFeature, requireExperimentalFeature } from '../src/lib/server/experimental';
 import { mediaTypeOptions } from '../src/lib/ui/filter-options';
-import {experimentalFeatures, featureGranted, resolveFeatures} from '../src/lib/features';
+import {experimentalFeatures, featureGranted, featurePreferenceEnabled, featureValues, hasWithdrawnFeatures, resolveFeatures} from '../src/lib/features';
 
 test('appearance experiments default off and explicit user grants override installation defaults',()=>{
   expect(parseConfig({}).experimentalCardTasteScores).toBe(false);
@@ -15,6 +15,20 @@ test('appearance experiments default off and explicit user grants override insta
   expect(resolveFeatures(config, {homeProfiles:true}, {homeProfiles:true}).homeProfiles.enabled).toBe(true);
   expect(resolveFeatures(config, {homeProfiles:false}, {homeProfiles:true}).homeProfiles.enabled).toBe(false);
   expect(parseConfig({experimentalCardTasteScores:true}).experimentalCardTasteScores).toBe(true);
+});
+
+test('the Browse sidebar requires both an account grant and an opt-in', () => {
+  const key = 'browseSidebar';
+  const grant = { [key]: true };
+  expect(experimentalFeatures).toContain(key);
+  expect(featureGranted(defaultConfig, key)).toBe(false);
+  expect(featurePreferenceEnabled(key)).toBe(false);
+  expect(resolveFeatures(defaultConfig, grant)[key].reason).toBe('experiment');
+  expect(resolveFeatures(defaultConfig, {}, grant)[key].reason).toBe('personal');
+  expect(resolveFeatures(defaultConfig, grant, grant)[key].enabled).toBe(true);
+  const disabled = { [key]: false };
+  expect(resolveFeatures(defaultConfig, disabled, grant)[key].enabled).toBe(false);
+  expect(hasWithdrawnFeatures(featureValues(defaultConfig, grant, grant), featureValues(defaultConfig, disabled, grant))).toBe(false);
 });
 
 test('each experimental medium and Parties defaults off and enables independently', () => {

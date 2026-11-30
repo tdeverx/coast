@@ -1,4 +1,9 @@
 <script lang="ts">
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import Icon from '#lib/ui/components/Icon.svelte';
+  import { jellyfinPermissionFlags, jellyfinPlaybackFlags, jellyfinPreferenceFlags } from '#lib/auth/jellyfin-preset.js';
+  import { displayLabel } from '#lib/ui/labels.js';
+  import type { MemberPage } from '#lib/settings/navigation.js';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
@@ -13,7 +18,9 @@
   import {emptyInviteDefaults,type InviteDefaults} from '#lib/auth/invites.js';
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
 
-  let {userId,selection=[],onclose,onchange}:{userId?:string;selection?:string[];onclose:()=>void;onchange:()=>void}=$props();
+  let {userId,selection=[],onclose,section,onchange}:{
+    userId?:string;selection?:string[];onclose?:()=>void;section?:MemberPage|'summary';onchange:()=>void;
+  }=$props();
   const detail=createResource<Awaited<ReturnType<typeof accountDetails>>|null>(null);
   const presets=createResource<Awaited<ReturnType<typeof listInvitePresets>>>([]);
   type Preview=Extract<Awaited<ReturnType<typeof changeMemberAccess>>,{versions:unknown}>;
@@ -49,6 +56,17 @@
 
   const displayValue=(value:unknown)=>value==null?'Default':Array.isArray(value)?value.map(item=>
     typeof item==='object'?JSON.stringify(item):String(item)).join(', ')||'None':String(value);
+  const accessLabels: Record<string, string> = {
+    ...jellyfinPermissionFlags, ...jellyfinPlaybackFlags, ...jellyfinPreferenceFlags,
+    libraryOnly: 'Library-only access', sharing: 'Playback sharing', requests: 'Media requests', social: 'Social features',
+    EnableAllFolders: 'All libraries', BlockedMediaFolders: 'Blocked libraries',
+    EnableAllDevices: 'All devices', EnabledDevices: 'Allowed devices',
+    EnableAllChannels: 'All Live TV channels', EnabledChannels: 'Allowed Live TV channels', BlockedChannels: 'Blocked Live TV channels',
+    RemoteClientBitrateLimit: 'Remote bitrate limit', MaxActiveSessions: 'Maximum sessions', SyncPlayAccess: 'SyncPlay access',
+    MaxParentalRating: 'Maximum parental rating score', MaxParentalSubRating: 'Maximum parental subrating score',
+    BlockUnratedItems: 'Unrated titles to block', AccessSchedules: 'Access hours',
+  };
+  const accessLabel = (key: string) => accessLabels[key] ?? displayLabel(key.replace(/([a-z0-9])([A-Z])/g, '$1 $2'));
   const load=async (id:string) => {
     const result=await detail.load(signal=>api('admin/members/'+id,undefined,'GET',{signal}));
     if(!result)return;
@@ -58,7 +76,7 @@
   };
   $effect(()=>{
     if(userId)void load(userId);
-    void presets.load(signal=>api('admin/invites/presets',undefined,'GET',{signal}));
+    if (!section || section === 'access' || section === 'invites') void presets.load(signal=>api('admin/invites/presets',undefined,'GET',{signal}));
     return ()=>{detail.cancel();presets.cancel();};
   });
   onDestroy(()=>{opened=false;detail.dispose();presets.dispose();});
@@ -97,9 +115,16 @@
 {#snippet accessEditor()}
   {#if target}
     <div class="stack">
-      <p>{target.source}{target.inviter? ' · Invited by '+target.inviter : ''} · {target.role} · {target.disabled?'Suspended':target.expired?'Expired':'Active'}</p>
+      {#if !section || section === 'summary'}
+      <p class="settings-field-help">{target.source}{target.inviter? ' · Invited by '+target.inviter : ''} · {target.role} · {target.disabled?'Suspended':target.expired?'Expired':'Active'}</p>
       {#if target.homeProfileCount}
-        <Button size="segment" emphasis="subtle" icon="friends" href={'/home-profiles?owner='+target.id}>Manage home profiles</Button>
+        <AuthSurface>
+          <a class="menu-row" href={'/home-profiles?owner='+target.id}>
+            <Icon name="friends" size={16} />Home profiles
+            <span class="menu-row-note">{target.homeProfileCount}</span>
+            <span class="menu-chevron"><Icon name="right" size={16} /></span>
+          </a>
+        </AuthSurface>
       {/if}
       {#if target.presetName}<p>Issued with {target.presetName}</p>{/if}
       <p>Last active {target.lastActiveAt ? new Date(target.lastActiveAt).toLocaleString() : 'unknown'}</p>
@@ -110,14 +135,18 @@
       {#each target.connections as connection}
         <p>{connection.name} · {connection.username??'Unlinked'} · {connection.status}</p>
       {/each}
-      {#if target.defaults}
+      {/if}
+      {#if (!section || section === 'access') && target.defaults}
         <SettingsGroup label="Jellyfin settings applied in Coast" icon="jellyfin">
           <p>{target.defaults.jellyfin.EnableAllFolders?'All libraries':target.defaults.folders.length+' assigned libraries'}</p>
-          <ul>{#each Object.entries(target.defaults.jellyfin) as [key,value] (key)}<li>{key} · {displayValue(value)}</li>{/each}</ul>
+          <ul>{#each Object.entries(target.defaults.jellyfin) as [key,value] (key)}<li>{accessLabel(key)} · {displayValue(value)}</li>{/each}</ul>
         </SettingsGroup>
       {/if}
-      {#if Object.keys(target.access).length}<p>Coast access · {Object.entries(target.access).map(([key,value])=>key+' '+(value?'on':'off')).join(', ')}</p>{/if}
-      <SettingsGroup label="Membership & sessions" icon="clock">
+      {#if (!section || section === 'access') && Object.keys(target.access).length}
+        <p class="settings-field-help">Coast access · {Object.entries(target.access).map(([key,value])=>accessLabel(key)+' '+(value?'on':'off')).join(', ')}</p>
+      {/if}
+      {#if !section || section === 'sessions'}
+      <SettingsGroup label="Sessions & expiry" icon="clock" inline={!!section}>
         <div class="row"><Button emphasis="subtle" disabled={busy} onclick={()=>action('revoke-sessions')}>Revoke Coast sessions and tokens</Button></div>
         {#if target.role==='user'}
           <form class="row" onsubmit={event=>{event.preventDefault();void action('membership',expiry?new Date(expiry).toISOString():null);}}>
@@ -143,22 +172,23 @@
           {/if}
         {/if}
       </SettingsGroup>
-      {#if target.role==='user'}
-        <SettingsGroup label="Member invites" icon="ticket">
+      {/if}
+      {#if (!section || section === 'invites') && target.role==='user'}
+        <SettingsGroup label="Invitation allowance" icon="ticket" inline={!!section}>
           <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(()=>api('admin/invites/grant/'+userId,{presetId:memberPreset||null,limit:quota},'POST'),'Invite grant updated.');}}>
             <SettingsChoice label="Preset" icon="ticket" bind:value={memberPreset}
               options={[{ id: '', label: 'Member invites disabled' }, ...presets.data.map(item => ({ id: item.id, label: item.name }))]} disabled={busy} />
-            <SettingsField label="Quota per 30 days"><input type="number" min="1" max="50" bind:value={quota} required /></SettingsField>
+            <SettingsField label="Invites per 30 days"><input type="number" min="1" max="50" bind:value={quota} required /></SettingsField>
             <Button type="submit" disabled={busy}>Save grant</Button>
           </form>
         </SettingsGroup>
       {/if}
-      {#if target.audit.length}<SettingsGroup label="Recent account activity" icon="history"><ul>{#each target.audit as item (item.id)}
+      {#if target.audit.length && (!section || section === 'sessions')}<SettingsGroup label="Recent account activity" icon="history"><ul>{#each target.audit as item (item.id)}
         <li>{new Date(item.createdAt).toLocaleString()} · {item.event}</li>{/each}</ul></SettingsGroup>{/if}
     </div>
   {:else if userId}<p role="status">{detail.error||'Loading account…'}</p>{/if}
-  {#if !userId || target?.role==='user'}
-    <SettingsGroup label="Apply access" icon="shield" reveal={!userId}>
+  {#if (!section || section === 'access') && (!userId || target?.role==='user')}
+    <SettingsGroup label="Apply access" icon="shield" reveal={!userId} inline={!!section}>
       {#if !userId}<p>{selection.length} selected accounts</p>{/if}
       {#if userId}
         <div class="row">
@@ -203,7 +233,7 @@
   {@const changes=accessChanges(before,after)}
   {#if changes.length}
     <ul>{#each changes as change (change.key)}
-      <li>{change.key} · {displayValue(change.before)} → {displayValue(change.after)}</li>
+      <li>{accessLabel(change.key)} · {displayValue(change.before)} → {displayValue(change.after)}</li>
     {/each}</ul>
   {/if}
 {/snippet}

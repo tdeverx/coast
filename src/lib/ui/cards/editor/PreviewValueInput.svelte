@@ -29,7 +29,7 @@
   </InlineField>
   {#if resettable && value !== defaultValue}
     <div class="reset-action">
-      <Button size="icon" emphasis="subtle" icon="retry" danger
+      <Button size="icon" class="settings-trailing-action" emphasis="subtle" icon="retry" danger
         label={`Reset ${label} to default`} title={`Reset ${label} to default`}
         onclick={() => { update(defaultValue); input.focus({ preventScroll: true }); }} />
     </div>
@@ -43,6 +43,10 @@
     inset-inline-start:calc(100% + var(--editor-menu-frame) + var(--editor-side-action-offset));
     inset-block-start:50%;
     translate:0 -50%;
+  }
+  :global(.card-preview.in-sidebar) .reset-action {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% + var(--editor-menu-frame) + var(--settings-reset-gap));
   }
   .value-control > :global(label.menu-row) { min-block-size:var(--editor-row-height); }
 </style>

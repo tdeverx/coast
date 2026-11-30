@@ -375,6 +375,7 @@
           "star",
           "sparkle",
           "more",
+          "menu",
           "info",
           "close",
           "left",
@@ -402,6 +403,7 @@
           "arrow",
           "download",
           "copy",
+          "save",
           "shield",
           "sliders",
           "checklist",
@@ -721,6 +723,7 @@
           "star",
           "sparkle",
           "more",
+          "menu",
           "info",
           "close",
           "left",
@@ -748,6 +751,7 @@
           "arrow",
           "download",
           "copy",
+          "save",
           "shield",
           "sliders",
           "checklist",
@@ -982,6 +986,16 @@
         "kind": "data",
         "nullable": false,
         "defaultSource": "[]"
+      },
+      {
+        "name": "standalone",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
       }
     ]
   },
@@ -1370,6 +1384,7 @@
           "star",
           "sparkle",
           "more",
+          "menu",
           "info",
           "close",
           "left",
@@ -1397,6 +1412,7 @@
           "arrow",
           "download",
           "copy",
+          "save",
           "shield",
           "sliders",
           "checklist",
@@ -1690,6 +1706,16 @@
         "nullable": false,
         "defaultSource": "false",
         "defaultValue": false
+      },
+      {
+        "name": "previewBrowse",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
       }
     ]
   },
@@ -1848,6 +1874,7 @@
           "star",
           "sparkle",
           "more",
+          "menu",
           "info",
           "close",
           "left",
@@ -1875,6 +1902,7 @@
           "arrow",
           "download",
           "copy",
+          "save",
           "shield",
           "sliders",
           "checklist",
@@ -2034,6 +2062,7 @@
           "star",
           "sparkle",
           "more",
+          "menu",
           "info",
           "close",
           "left",
@@ -2061,6 +2090,7 @@
           "arrow",
           "download",
           "copy",
+          "save",
           "shield",
           "sliders",
           "checklist",
@@ -2154,6 +2184,14 @@
         "optional": true,
         "bindable": false,
         "kind": "text",
+        "nullable": false
+      },
+      {
+        "name": "onreturn",
+        "type": "() => void",
+        "optional": true,
+        "bindable": false,
+        "kind": "callback",
         "nullable": false
       }
     ]
@@ -2951,14 +2989,6 @@
       },
       {
         "name": "segments",
-        "type": "Snippet",
-        "optional": true,
-        "bindable": false,
-        "kind": "snippet",
-        "nullable": false
-      },
-      {
-        "name": "backdropFade",
         "type": "Snippet",
         "optional": true,
         "bindable": false,
@@ -4178,6 +4208,7 @@
           "star",
           "sparkle",
           "more",
+          "menu",
           "info",
           "close",
           "left",
@@ -4205,6 +4236,7 @@
           "arrow",
           "download",
           "copy",
+          "save",
           "shield",
           "sliders",
           "checklist",

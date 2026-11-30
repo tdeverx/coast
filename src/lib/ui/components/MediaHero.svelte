@@ -1,6 +1,5 @@
 <script lang="ts">
   import { blackFadeGradient } from '#lib/ui/materials/black-fade.js';
-  import ProgressiveBlur from './ProgressiveBlur.svelte';
   import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { fade } from 'svelte/transition';
@@ -16,6 +15,7 @@
   import TextLink from './TextLink.svelte';
 
   const { heroPlayer, preview } = usePlayback();
+  const heroFade = blackFadeGradient('bottom', 'var(--detail-background, black)');
 
   let {
     item,
@@ -26,7 +26,7 @@
     next = null,
     requestable = false,
     actions,editionName,alignment='left',
-    identity, logoCard, titleField, overviewField, moveBackground, segments, backdropFade, size = 'standard',
+    identity, logoCard, titleField, overviewField, moveBackground, segments, size = 'standard',
   }: {
     editionName?:string;alignment?:'left'|'center'|'adaptive';
     item?: HeroItem;
@@ -36,7 +36,6 @@
     overviewField?: Snippet;
     moveBackground?: (position: { x: number; y: number }) => void;
     segments?: Snippet;
-    backdropFade?: Snippet;
     size?: 'standard' | 'compact';
     collection?: { items: HeroItem[]; selection: string; busy?: boolean };
     actions?: Snippet;
@@ -56,7 +55,6 @@
   const monochrome = $derived(!identity && !!page.data.user && page.data.user.settings?.monochromeMissing !== false
     && hero.active && screenItem(hero.active) && !(hero.active.canOpen ?? hero.active.available));
   let backdropFailed = $state(false), posterFailed = $state(false);
-  const hasBackdrop = $derived(!!(backdrop && !backdropFailed || poster && !posterFailed || playback.visible));
   $effect(() => { backdrop; backdropFailed = false; });
   $effect(() => { poster; posterFailed = false; });
   let backgroundImage = $state<HTMLImageElement>();
@@ -140,19 +138,7 @@
           onerror={() => (posterFailed = true)}
         />{/if}</div>{/key}
   </div>
-  {#if backdropFade || hasBackdrop}
-    <div class="gradient" aria-hidden="true">
-      {#if backdropFade}
-        {@render backdropFade()}
-      {:else}
-        <ProgressiveBlur edge="bottom" size={hero.chromeDimmed ? 'var(--hero-dim-fade-size)' : '70%'}
-          radius={5} steps={4} tint="var(--detail-background, var(--canvas))" tintOpacity={1} />
-      {/if}
-    </div>
-  {:else}
-    <div class="gradient plain" class:dimmed={hero.chromeDimmed}
-      style:--hero-fade={blackFadeGradient('bottom', 'var(--detail-background, var(--canvas))')} aria-hidden="true"></div>
-  {/if}
+  <div class="gradient" class:dimmed={hero.chromeDimmed} style:background-image={heroFade} aria-hidden="true"></div>
   {#if canDrag}<div class="background-drag" class:grabbing={!!drag} aria-hidden="true"
     onpointerdown={startDrag} onpointermove={dragBackground} onlostpointercapture={() => drag = undefined}></div>{/if}
   <div class="content hero-inner" class:dimmed={hero.chromeDimmed}>
@@ -302,19 +288,13 @@
   }
   .gradient {
     position: absolute;
-    inset: 0;
+    inset: auto 0 0;
+    block-size: 70%;
     z-index: -1;
+    pointer-events: none;
     --hero-dim-fade-size: 144px;
   }
-  .gradient.plain::before, .gradient.plain::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--hero-fade);
-  }
-  .gradient.plain::before { transition: opacity var(--cinematic) var(--ease); }
-  .gradient.plain.dimmed::before { opacity: 0; }
-  .gradient.plain::after { inset-block-start: auto; block-size: var(--hero-dim-fade-size); }
+  .gradient.dimmed { block-size: min(70%, var(--hero-dim-fade-size)); }
   .hero-inner.dimmed {
     opacity: 0.5;
   }
@@ -419,7 +399,6 @@
     .hero-copy,
     .hero-item-actions,
     .hero-inner,
-    .gradient.plain::before,
     .art {
       transition: none;
     }

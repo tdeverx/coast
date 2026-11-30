@@ -9,6 +9,12 @@ const tags = v.pipe(v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLe
 const hour = v.pipe(v.number(), v.minValue(0), v.maxValue(24));
 export const scheduleDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Everyday', 'Weekday', 'Weekend'] as const;
 export const unratedItems = ['Movie', 'Trailer', 'Series', 'Music', 'Book', 'LiveTvChannel', 'LiveTvProgram', 'ChannelContent', 'Other'] as const;
+const unratedItemNames = {
+  Movie: 'films', Trailer: 'trailers', Series: 'shows', Music: 'music', Book: 'books',
+  LiveTvChannel: 'live TV channels', LiveTvProgram: 'live TV programmes', ChannelContent: 'channel content', Other: 'other items',
+} as const;
+export const unratedItemLabel = (kind: typeof unratedItems[number]) => `Block unrated ${unratedItemNames[kind]}`;
+
 const schedule = v.pipe(v.strictObject({
   DayOfWeek: v.picklist(scheduleDays), StartHour: hour, EndHour: hour,
 }), v.check(item => item.StartHour < item.EndHour, 'An access window must end after it starts.'));

@@ -27,9 +27,11 @@
     provider,
     sources = [],
     dynamicCollectionExports = [],
+    standalone = false,
   }: {
     sources?: {id:string;name:string}[];
     dynamicCollectionExports?: string[];
+    standalone?: boolean;
     provider: {
       id: string;
       name: string;
@@ -98,7 +100,7 @@
   $effect(() => {
     const connectionId = sourceId;
     sourceGeneration;
-    if (!connectionId || !expanded) return;
+    if (!connectionId || (!standalone && !expanded)) return;
 
     let lastRefresh = -Infinity;
     async function poll() {
@@ -207,11 +209,11 @@
 
 {#snippet settingsGroup(rows: import('svelte').Snippet)}<AuthSurface>{@render rows()}</AuthSurface>{/snippet}
 {#snippet controls()}
-  {#if provider.connection?.status === 'connected'}<p class="small">
+  {#if provider.connection?.status === 'connected'}<p class="settings-field-help">
       Connected as {provider.connection.username}
     </p>
     {#if provider.provider === 'jellyfin'}<div class="stack">
-        <SettingsSwitch descriptionBelow label="Import playback activity" bind:checked={importPlayback} disabled={busy}
+        <SettingsSwitch descriptionBelow label="Import playback activity" icon="download" bind:checked={importPlayback} disabled={busy}
           description="Import watched status, resume progress and favourites from Jellyfin. Turning this off keeps previously imported activity." />
         <div>
           <Button
@@ -227,26 +229,25 @@
               )}>Save import preference</Button
           >
         </div>
-        <p class="small">
-          Your administrator’s next scheduled user sync will import existing playback state. Conflicts
-          follow your conflict resolution preference; unresolved changes appear in Sync conflicts.
+        <p class="settings-field-help">
+          The next scheduled sync imports existing playback activity. Review unresolved differences in Sync conflicts.
         </p>
-        <SettingsSwitch descriptionBelow label="Apply Coast tracking" bind:checked={reconcileTracking} disabled={busy}
-          description="Fill empty tracking fields when items become available. Differences follow your conflict preference. This setting works independently of imports." />
-        <div><Button  disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/reconciliation`,{enabled:reconcileTracking},'Reconciliation preference saved.')}>Save reconciliation preference</Button></div>
-        <SettingsSwitch descriptionBelow label="Sync confirmed watch removals to Jellyfin" bind:checked={syncWatchRemovals} disabled={busy} />
+        <SettingsSwitch descriptionBelow label="Fill missing tracking in Jellyfin" icon="jellyfin" bind:checked={reconcileTracking} disabled={busy}
+          description="Send Coast tracking to Jellyfin when a title becomes available and its tracking fields are empty. Your conflict preference handles differences." />
+        <div><Button  disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/reconciliation`,{enabled:reconcileTracking},'Tracking preference saved.')}>Save tracking preference</Button></div>
+        <SettingsSwitch descriptionBelow label="Sync confirmed watch removals to Jellyfin" icon="history" bind:checked={syncWatchRemovals} disabled={busy} />
         <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/watch-removals`,
           {enabled:syncWatchRemovals,accountGeneration:provider.connection!.accountGeneration},
           'Watch removal preference saved.')}>Save watch removal preference</Button></div>
       </div>{/if}
-    {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><SettingsSwitch descriptionBelow label="Read live activity" bind:checked={liveRead} disabled={busy} /><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
+    {#if ['jellyfin','steam'].includes(provider.provider)}<div class="stack"><SettingsSwitch descriptionBelow label="Read live activity" icon="broadcast" bind:checked={liveRead} disabled={busy} /><div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/live-read`,{enabled:liveRead},'Live activity preference saved.')}>Save live activity preference</Button></div></div>{/if}
     {#if provider.provider === 'steam'}<div class="stack">
-      <SettingsSwitch descriptionBelow label="Add owned games to Collection" bind:checked={steamImports.importOwned}
-        description="Add newly imported games you own on Steam. Coast reads ownership independently of installation." disabled={busy} />
-      <SettingsSwitch descriptionBelow label="Import Steam playtime totals" bind:checked={steamImports.importPlaytime}
+      <SettingsSwitch descriptionBelow label="Add owned games to Collection" icon="collection" bind:checked={steamImports.importOwned}
+        description="Add owned Steam games to your Coast Collection, including games you haven’t installed." disabled={busy} />
+      <SettingsSwitch descriptionBelow label="Import Steam playtime totals" icon="clock" bind:checked={steamImports.importPlaytime}
         description="Import totals without creating play sessions. Turning this off keeps previously imported totals." disabled={busy} />
-      <SettingsSwitch descriptionBelow label="Import achievement progress" bind:checked={steamImports.importAchievements}
-        description="Read Steam achievements. Turning this off keeps previously imported progress." disabled={busy} />
+      <SettingsSwitch descriptionBelow label="Import Steam achievements" icon="checkCircle" bind:checked={steamImports.importAchievements}
+        description="Keep achievement progress up to date. You keep previously imported progress when you turn this off." disabled={busy} />
 
       <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/steam-imports`,steamImports,'Steam import preferences saved.')}>Save import preferences</Button></div>
     </div>{/if}
@@ -255,13 +256,13 @@
       <div class="row">
         <Button disabled={busy} onclick={saveTraktSync}>Save sync preferences</Button>
       </div>
-      <p class="small">
-        Imports retain their Trakt source. Coast remains your authoritative tracker.
+      <p class="settings-field-help">
+        Coast keeps track of which activity came from Trakt.
       </p>
       {#if savedSync.export.collection && traktSync.export.collection}
         {#key provider.connection.accountGeneration}<CollectionProjectionSettings connectionId={provider.connection.id} settings={provider.connection.settings} {sources} />{/key}
       {:else}
-        <p class="small">To manage Trakt Collection exports, enable Export for Collection and save your sync preferences.</p>
+        <p class="settings-field-help">Turn on Export for Collection and save to choose which items Coast sends to Trakt.</p>
       {/if}
     {/if}
     {#if provider.provider === 'jellyfin' && scan}
@@ -292,7 +293,7 @@
 
     <div class="row">
       <Button
-        emphasis="subtle"
+        size="segment"
         disabled={busy}
         onclick={() => {
           error = '';
@@ -306,12 +307,12 @@
         void connect();
       }}
     >
-      {#if dynamicCollectionExports.length}<p class="small">Collection export impact: {dynamicCollectionExports.join(', ')} will include this linked source after your access is assessed. Additions and unavailable identities are unresolved until user sync completes. Existing Trakt entries stay until cleanup is reviewed.</p>{/if}
+      {#if dynamicCollectionExports.length}<p class="settings-field-help">Collection export impact: {dynamicCollectionExports.join(', ')} will include this linked source after your access is assessed. Additions and unavailable identities are unresolved until user sync completes. Existing Trakt entries stay until cleanup is reviewed.</p>{/if}
       <AuthSurface><JellyfinFields mode="credentials" bind:jellyfinName={username} bind:jellyfinPassword={password} /></AuthSurface>
       <Button type="submit" size="segment" disabled={busy}
         >{busy ? 'Connecting…' : 'Connect Jellyfin'}</Button
       >
-    </form>{:else if provider.provider === 'steam'}<p class="small">Link your Steam account using Steam’s sign-in page. Game details must be readable for imports; signing in does not override Steam privacy.</p><Button disabled={busy||!provider.configured} onclick={startSteam}>Connect Steam</Button>{:else if provider.provider === 'trakt'}{#if device}<div>
+    </form>{:else if provider.provider === 'steam'}<p class="settings-field-help">Link your Steam account using Steam’s sign-in page. Game details must be readable for imports; signing in does not override Steam privacy.</p><Button disabled={busy||!provider.configured} onclick={startSteam}>Connect Steam</Button>{:else if provider.provider === 'trakt'}{#if device}<div>
         <p>
           Open <a class="text-accent" href={device.verificationUrl} target="_blank" rel="noreferrer"
             >Trakt’s activation page</a
@@ -319,19 +320,22 @@
         </p>
         <PairingCode code={device.userCode} />
       </div>
-      {#if pending}<p class="small">
+      {#if pending}<p class="settings-field-help">
           Waiting for authorisation. Finish on Trakt, then check again.
         </p>{/if}<Button  disabled={busy} onclick={finish}
         >I’ve authorised Coast</Button
       ><Button emphasis="subtle" disabled={busy} onclick={() => { device = null; pending = false; }}>Start again</Button>
       {:else}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} group={settingsGroup} standalone /><Button disabled={busy || !provider.configured} onclick={start}
         >Connect Trakt</Button
-      >{/if}{:else}<p class="small">
-      Your account is linked through the associated Jellyfin server. Connect Jellyfin to request
-      titles.
+      >{/if}{:else}<p class="settings-field-help">
+      {#if provider.provider === 'seerr'}Your account is linked through the associated Jellyfin server. Connect Jellyfin to request titles.
+      {:else}This service supplies catalogue metadata for the installation.{/if}
     </p>{/if}
 {/snippet}
 
+{#if standalone}
+  <div class="stack">{@render controls()}</div>
+{:else}
 <section class="connection-service">
   {#if service}
     <ServiceHeader provider={service} activateLabel={provider.name} id={`${serviceId}-label`} note={connectionNote}
@@ -348,10 +352,11 @@
       </button>
     </AuthSurface>
   {/if}
-  <ServiceDisclosure id={serviceId} {expanded}>
+  <ServiceDisclosure id={serviceId} {expanded} liveBackdrop>
     {#if visited}<div class="stack">{@render controls()}</div>{/if}
   </ServiceDisclosure>
 </section>
+{/if}
 <Dialog bind:open={disconnect} title="Disconnect this account?"
   ><div class="stack">
     <p>

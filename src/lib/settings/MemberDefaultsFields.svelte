@@ -15,9 +15,9 @@
   <SettingsChoice label="Theme" icon="layers" value={preferences.theme??''}
     options={[{ id: '', label: 'Use Coast default' }, { id: 'system', label: 'System' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]}
     onchange={value=>preferences.theme=value||undefined} />
-  <SettingsSwitch descriptionBelow label="Prefer original titles" bind:checked={preferences.originalTitles} />
-  <SettingsChoice label="Notifications" icon="bell" value={preferences.notificationLevel??''}
-    options={[{ id: '', label: 'Use Coast default' }, { id: 'normal', label: 'Normal' }, { id: 'persistent', label: 'Persistent' }]}
+  <SettingsSwitch descriptionBelow label="Prefer original titles" icon="uppercase" bind:checked={preferences.originalTitles} />
+  <SettingsChoice label="Notification duration" icon="clock" value={preferences.notificationLevel??''}
+    options={[{ id: '', label: 'Use installation default' }, { id: 'normal', label: 'Dismiss automatically' }, { id: 'persistent', label: 'Keep until dismissed' }]}
     onchange={value=>preferences.notificationLevel=value||undefined} />
   {#if allowAudience}<SettingsChoice label="Profile audience" icon="shield" value={preferences.social?.audience??''}
     options={audienceOptions} onchange={audience=>preferences.social=audience?{audience}:undefined} />{/if}
@@ -27,6 +27,6 @@
         onchange={event=>preferences.subtitleLanguages=list(event.currentTarget.value)} />
     {/snippet}
   </SettingsField>
-  <SettingsSwitch descriptionBelow label="Always show subtitles" bind:checked={preferences.subtitlesAlways} />
-  <SettingsSwitch descriptionBelow label="Prompt for subtitles when available" bind:checked={preferences.subtitlePrompt} />
+  <SettingsSwitch descriptionBelow label="Always enable subtitles" icon="subtitles" bind:checked={preferences.subtitlesAlways} />
+  <SettingsSwitch descriptionBelow label="Ask about subtitles before playback" icon="subtitles" bind:checked={preferences.subtitlePrompt} />
 </SettingsGroup>

@@ -30,6 +30,10 @@ export type SocialSettings = {
   categories?: Partial<Record<typeof socialCategories[number],Audience>>;
   notifications?: Partial<Record<'friend-request'|'friend-accepted'|'recommendation'|'reaction'|'synced-invite',boolean>>;
 };
+export const socialNotificationSettingsSchema = v.object({
+  'friend-request': v.optional(v.boolean()), 'friend-accepted': v.optional(v.boolean()),
+  recommendation: v.optional(v.boolean()), reaction: v.optional(v.boolean()), 'synced-invite': v.optional(v.boolean()),
+});
 export const socialSettingsSchema = v.object({
   audience:v.optional(v.picklist(audiences),'friends'),
   sections:v.optional(v.object({
@@ -40,7 +44,7 @@ export const socialSettingsSchema = v.object({
     insights:v.optional(v.picklist(audiences)),
   }),{}),
   categories:v.optional(v.object({screen:v.optional(v.picklist(audiences)),music:v.optional(v.picklist(audiences)),game:v.optional(v.picklist(audiences)),book:v.optional(v.picklist(audiences)),comic:v.optional(v.picklist(audiences))}),{}),
-  notifications:v.optional(v.object({'friend-request':v.optional(v.boolean()),'friend-accepted':v.optional(v.boolean()),recommendation:v.optional(v.boolean()),reaction:v.optional(v.boolean()),'synced-invite':v.optional(v.boolean())}),{}),
+  notifications:v.optional(socialNotificationSettingsSchema),
 });
 export const emojis = ['❤️','😂','😮','😢','🔥'] as const;
 export const reactionLabels:Record<typeof emojis[number],string>={'❤️':'Love','😂':'Laugh','😮':'Surprised','😢':'Sad','🔥':'Fire'};

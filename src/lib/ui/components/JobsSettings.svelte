@@ -101,7 +101,7 @@
     return () => clearInterval(timer);
   });
 </script>
-<div class="stack jobs">
+<div class="settings-sections jobs">
   <TaskControlRecovery {commands} />
   <Heading title="Queue" description={page.data.developerMode ? 'Developer mode pauses automatic jobs. Use Run or Retry to start work.' : undefined}>
     {#snippet actions()}<RowFilter groups={[
@@ -140,10 +140,6 @@
 </div>
 
 <style>
-  .jobs {
-    gap: 16px;
-    min-width: 0;
-  }
   .jobs > :global(.row-header) {
     margin-bottom: 0;
   }

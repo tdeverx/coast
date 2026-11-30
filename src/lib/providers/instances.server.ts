@@ -235,6 +235,17 @@ export async function configureInstance(adminId: string, input: unknown, signal?
   return { id: row.id, name: row.name, provider: row.provider, baseUrl: row.baseUrl };
 }
 
+const hasCredentials = sql<boolean>`coalesce(${providerInstances.credentials}, '') <> ''`;
+
+export async function listProviderHealth(userId: string) {
+  await requireProviderAdmin(userId);
+  return getDb().select({
+    id: providerInstances.id,
+    name: providerInstances.name,
+    configured: sql<boolean>`${hasCredentials} or ${providerInstances.provider} = 'jellyfin'`,
+  }).from(providerInstances);
+}
+
 export async function listProviders(userId: string, includeDisabled = false) {
   if (includeDisabled) await requireProviderAdmin(userId);
   const config = includeDisabled ? undefined : await getFeatureConfig(userId);
@@ -248,7 +259,7 @@ export async function listProviders(userId: string, includeDisabled = false) {
       settings: providerInstances.settings,
       enabled: providerInstances.enabled,
       linkedMediaInstanceId: providerInstances.linkedMediaInstanceId,
-      hasCredentials: sql<boolean>`coalesce(${providerInstances.credentials}, '') <> ''`,
+      hasCredentials,
     }).from(providerInstances).where(includeDisabled ? undefined : eq(providerInstances.enabled, true)),
     db.select({
       id: providerConnections.id,

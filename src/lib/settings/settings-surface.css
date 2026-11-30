@@ -1,51 +1,170 @@
 .settings-frame,
-.settings-choice {
+.settings-control,
+.settings-group,
+.editor-row-layout {
   --editor-menu-radius: var(--glass-surface-radius);
   --editor-menu-row-gap: round(nearest, 2px, var(--menu-device-pixel, 1px));
   --editor-menu-frame: calc(var(--editor-menu-row-gap) + round(nearest, 1px, var(--menu-device-pixel, 1px)));
-  --editor-row-height: max(var(--control-height), calc(var(--leading-menu) + 2 * round(nearest, 10px, var(--menu-device-pixel, 1px))));
+  --settings-row-inset: round(nearest, 10px, var(--menu-device-pixel, 1px));
+  --settings-copy-inset: calc(var(--editor-menu-frame) + var(--settings-row-inset));
+  --editor-row-height: max(var(--control-height), calc(var(--leading-menu) + 2 * var(--settings-row-inset)));
   --editor-row-highlight: var(--control-hover-fill);
   --editor-row-text-gap: var(--row-text-gap);
+  --editor-side-action-offset: var(--settings-trailing-gap, max(0px, calc(var(--auth-gap) - (var(--control-height) - var(--icon-inline)) / 2)));
+  --settings-trailing-space: calc(var(--settings-trailing-action-size, var(--control-height)) + var(--editor-side-action-offset));
   --toggle-off-fill: var(--inset-control-fill);
   --toggle-on-tint: color-mix(in srgb, var(--inset-control-fill), var(--white) 24%);
   --toggle-thumb-fill: var(--white);
 }
 
+.settings-row-column {
+  inline-size: var(--settings-row-width, calc(100% - var(--settings-trailing-space)));
+  min-inline-size: 0;
+  justify-self: start;
+  margin-inline-start: var(--settings-row-leading, 0px);
+}
+
 .settings-frame {
-  --settings-panel-inset: clamp(var(--auth-gap), 2.4vw, 18px);
+  --settings-trailing-gap: 0px;
+  --settings-trailing-action-size: var(--control-compact-height);
+  --settings-group-gap: calc(var(--auth-gap) + var(--auth-action-gap));
   --settings-panel-line: color-mix(in srgb, var(--white) 10%, transparent);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-normal);
+}
+
+.settings-frame .settings-trailing-action.icon-button {
+  inline-size: var(--settings-trailing-action-size);
+  block-size: var(--settings-trailing-action-size);
+}
+
+.settings-aligned {
+  --settings-chrome-action-size: max(
+    calc(var(--icon-inline) + 2 * (var(--segment-padding-inline) + var(--segment-inset))),
+    calc(var(--segment-height) + 2 * var(--segment-inset))
+  );
+  --settings-chrome-gap: var(--segment-inset);
+  --settings-reset-clearance: calc(var(--settings-trailing-action-size) + 2 * var(--settings-chrome-gap));
+  --settings-frame-gutter: max(var(--auth-gap), calc((min(100dvw, var(--settings-sidebar-width, 100dvw)) - var(--auth-width)) / 2));
+  --settings-space-before-drawer: max(0px, calc(100dvw - var(--settings-sidebar-width, 100dvw)));
+  /* Leave room for leading resets when the row is near the viewport edge. */
+  --settings-row-leading: max(0px, calc(var(--settings-reset-clearance) - var(--settings-frame-gutter) - var(--settings-space-before-drawer)));
+  --settings-row-width: calc(100% - var(--settings-row-leading));
+}
+
+.settings-chrome {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(4.25rem, 1fr) minmax(0, auto) minmax(4.25rem, 1fr);
+  align-items: center;
+  gap: var(--auth-action-gap);
+}
+
+.settings-chrome > :nth-child(3) { justify-self: end; }
+
+.settings-page-controls {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--settings-chrome-action-size) minmax(0, 1fr) var(--settings-chrome-action-size);
+  align-items: center;
+  gap: var(--settings-chrome-gap);
+  min-block-size: var(--segment-height);
+}
+
+.settings-page-controls > :is(.settings-page-title, .section-rail) { grid-area: 1 / 2; }
+.settings-page-controls > .settings-leading-action { grid-area: 1 / 1; }
+.settings-page-controls > .settings-ending-action { grid-area: 1 / 3; }
+
+.settings-aligned .settings-chrome-button.button.segment {
+  min-inline-size: var(--settings-chrome-action-size);
+}
+
+.settings-page-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.settings-page-title:focus { outline: none; }
+
+.settings-frame .settings-scroll {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  scroll-padding-block: var(--auth-gap);
+}
+
+.settings-frame .settings-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.settings-sections, .settings-main {
+  display: grid;
+  align-content: start;
+  gap: var(--settings-group-gap, var(--auth-gap));
+  min-inline-size: 0;
 }
 
 .settings-control {
   display: grid;
-  gap: var(--auth-action-gap);
+  gap: calc(var(--auth-action-gap) - 2px);
   min-inline-size: 0;
 }
 
-.settings-field-help {
+.settings-field-help, .settings-group-title {
   margin: 0;
-  padding-inline: var(--auth-gap);
-  color: var(--muted);
+  padding-inline: var(--settings-copy-inset, var(--auth-gap));
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
   overflow-wrap: anywhere;
 }
+
+.settings-field-help,
+.settings-frame :is(label.field, .setting-copy, .menu-row-copy) :where(small, p) {
+  color: color-mix(in srgb, var(--white) 80%, transparent);
+  font-weight: var(--weight-medium);
+}
+
+.settings-group-title {
+  color: var(--white);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-menu);
+  letter-spacing: var(--tracking-normal);
+}
+
+.settings-group-title:where(legend) { margin-block-end: var(--auth-action-gap); }
+.settings-field-help[role='alert'] { color: var(--danger); }
 
 .settings-frame :is(.settings-main, .settings-dialog) .stack {
   gap: var(--auth-gap);
   min-inline-size: 0;
 }
 
+.settings-frame .settings-main .settings-sections { gap: var(--settings-group-gap); }
+
+.settings-frame :is(.settings-main, .settings-sections) > [data-glass-separator] {
+  margin-block: calc(var(--auth-gap) - var(--settings-group-gap));
+}
+
 .settings-frame :is(.settings-main, .settings-dialog) .panel {
   min-inline-size: 0;
-  padding: var(--settings-panel-inset);
+  padding: var(--settings-copy-inset);
   border-radius: var(--glass-surface-radius);
-  background: color-mix(in srgb, var(--canvas) 52%, transparent);
-  border-color: var(--settings-panel-line);
-  box-shadow:
-    inset 0 6px 8px -7px color-mix(in srgb, var(--white) 21%, transparent),
-    inset 0 -6px 8px -7px color-mix(in srgb, var(--white) 15%, transparent);
 }
+
+.settings-frame .credential-fields :where(.menu-row) { min-block-size: var(--editor-row-height); }
+.settings-frame .credential-fields :where(.settings-identity-row) {
+  min-block-size: calc(var(--control-height) + 2 * var(--auth-gap));
+}
+.settings-frame .credential-fields :where(.settings-display-row):hover { background: transparent; color: var(--menu-row-ink); }
+.settings-display-row .menu-row-copy { flex: 1; }
 
 /* Let the sidebar carry scroll for its static glass cells, including long member and feature lists. */
 .settings-frame .credential-fields > .menu-content:not(.options) {
@@ -71,7 +190,7 @@
   font-weight: var(--weight-semibold);
 }
 
-.settings-frame :is(.settings-main, .settings-dialog) :is(label.field, [data-field]) {
+.settings-frame :is(.settings-main, .settings-dialog) :where(label.field, [data-field]):not(.menu-row) {
   min-inline-size: 0;
   gap: var(--auth-action-gap);
 }
@@ -81,14 +200,20 @@
 }
 
 .settings-frame :is(.settings-main, .settings-dialog) :where(label.field, .setting-copy, .menu-row-copy) :where(small, p) {
-  color: var(--muted);
   line-height: var(--leading-normal);
 }
 
-.settings-frame :is(.settings-main, .settings-dialog) .button:not(.segment, .hero) {
-  min-block-size: var(--control-height);
+.settings-frame :is(.settings-main, .settings-dialog) .row {
+  gap: var(--auth-action-gap) var(--auth-gap);
+}
+
+.settings-frame :is(.settings-main, .settings-dialog) .button:not(.segment, .hero, .inset-row-action, :where(.table *)) {
+  min-block-size: var(--segment-height);
+  padding-inline: calc(var(--segment-padding-inline) + var(--segment-inset));
   border-radius: 999px;
 }
+
+.settings-frame .settings-main :is(.stack, .settings-sections, .disclosure-fields) > .button { justify-self: start; }
 
 .settings-frame :is(.settings-main, .settings-dialog) :where(label.field, [data-field]) :is(input, select, textarea) {
   min-inline-size: 0;
@@ -109,7 +234,7 @@
   margin-block-end: var(--auth-gap);
 }
 
-.settings-frame :is(.settings-main, .settings-dialog) :is(.panel, fieldset, details) > legend {
+.settings-frame :is(.settings-main, .settings-dialog) :is(.panel, fieldset:not(.settings-group), details) > legend {
   padding-inline: var(--segment-inset);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
@@ -118,7 +243,8 @@
 .settings-frame :is(.settings-main, .settings-dialog) details > summary {
   position: relative;
   display: block;
-  padding: var(--auth-action-gap) calc(var(--icon-inline) + 2 * var(--auth-action-gap)) var(--auth-action-gap) var(--auth-action-gap);
+  min-block-size: var(--editor-row-height);
+  padding: var(--settings-row-inset) calc(var(--icon-inline) + 2 * var(--settings-row-inset)) var(--settings-row-inset) var(--settings-row-inset);
   border-radius: var(--glass-surface-radius);
   color: var(--menu-row-ink);
   font-size: var(--text-sm);
@@ -131,8 +257,8 @@
 .settings-frame :is(.settings-main, .settings-dialog) details > summary::after {
   content: '';
   position: absolute;
-  inset-block-start: calc(var(--auth-action-gap) + 7px);
-  inset-inline-end: var(--auth-gap);
+  inset-block-start: calc((var(--editor-row-height) - 6px) / 2);
+  inset-inline-end: var(--settings-copy-inset);
   inline-size: 6px;
   block-size: 6px;
   border-block-start: 1.5px solid currentColor;
@@ -153,13 +279,16 @@
 }
 
 .settings-frame :is(.settings-main, .settings-dialog) .overflow:has(> .table) {
-  border: 1px solid var(--settings-panel-line);
   border-radius: var(--glass-surface-radius);
+}
+.settings-frame :is(.settings-main, .settings-dialog) .overflow:not(.glass):has(> .table) {
+  border: 1px solid var(--settings-panel-line);
   background: var(--inset-control-fill);
 }
 
 .settings-frame :is(.settings-main, .settings-dialog) .table :is(th, td) {
-  padding-inline: var(--auth-gap);
+  padding: var(--auth-action-gap) var(--settings-copy-inset);
+  vertical-align: top;
 }
 
 .settings-frame :is(.settings-main, .settings-dialog) .table th {
@@ -178,18 +307,20 @@
 }
 
 .settings-frame :is(.settings-main, .settings-dialog) .row-header h2 {
+  color: var(--white);
   font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-strong);
 }
 
-.settings-frame .select-panel .current .field-label { overflow-wrap: anywhere; }
-
+.settings-frame .select-panel .current .field-label,
 .settings-frame .select-panel .current .field-value {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow: hidden;
   overflow-wrap: anywhere;
   white-space: normal;
-  text-align: end;
   line-height: var(--leading-tight);
 }
+
+.settings-frame .select-panel .current .field-value { text-align: end; }

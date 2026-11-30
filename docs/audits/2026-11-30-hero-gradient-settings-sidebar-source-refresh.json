@@ -1,0 +1,373 @@
+{
+  "epoch": "2026-11-30-hero-gradient-settings-sidebar",
+  "baseline": "1a477a6fb00b6c69dad530ca8243d95e7fc9b974",
+  "blanketAcceptance": false,
+  "scope": [
+    "Use a single eased gradient on the shared media hero.",
+    "Restore live backdrop sampling in settled sidebar sections and expanding disclosure groups.",
+    "Use the shared Glass material on sidebar cards and standalone actions that used plain or custom surfaces.",
+    "Open the grouped personal and administrator settings from separate account-menu entries.",
+    "Navigate settings pages within the shared sidebar and keep system policy saves scoped to each page.",
+    "Unify sidebar titles, group headings, control rows, helper text, and spacing using the onboarding and personalisation tokens.",
+    "Use the same layout in shared profile controls, account administration, and installation health.",
+    "Use the shared sidebar shell for left-aligned Browse with the existing medium preference and medium-specific links.",
+    "Make Browse a per-account experimental opt-in and retain the original medium picker when it is off.",
+    "Give the medium choices icons and place Planning below the first account-menu separator.",
+    "Reuse encoded Glass displacement maps for matching surface geometry across mounts with a bounded cache.",
+    "Move Settings subpages with a short translate within the sidebar gutter, with no row reflow from animating their horizontal position.",
+    "Open the gated Personalise editor as a Settings subpage, with shared card controls and a live preview outside the desktop drawer.",
+    "Keep the sidebar and its gradient mounted while the progressive and fullscreen blur modes crossfade.",
+    "Reuse the Settings page slide for Personalise and its return to the parent page.",
+    "Warm the Personalise module in Appearance and commit the Settings page only after its data and editor have loaded.",
+    "Dock the Personalise preview independently inside the modal, with a separate scale and fade transition.",
+    "Reserve trailing action space and share row sizing between Appearance and Personalise.",
+    "Fade media detail heroes to the artwork-tinted content background.",
+    "Use General, Accounts and Maintenance as first-level settings pages with explicit parents for their subpages.",
+    "Keep Settings and Personalise controls top-aligned, with inline pill arrows and an icon Save action.",
+    "Use the leading action space for Personalise resets and give helper text and headings consistent colour, weight and spacing.",
+    "Extend the black sidebar fade across the viewport independently of the two-band blur.",
+    "Restore the shared primary hero button while retaining the sampled media detail fade.",
+    "Remove generic settings page introductions and retain contextual setting hints.",
+    "Organise Settings and Admin pages around explicit page groups, and use shared row labels, icons and dividers.",
+    "Resolve ordinary preference pages from the signed-in layout, with server reads on pages that need live data.",
+    "Keep sidebar Back navigation single-owner and fade the tint separately from its gradient.",
+    "Load only the request count and provider status fields needed by Admin Overview."
+  ],
+  "verification": {
+    "hosted": false,
+    "local": [
+      "The full read-only PostgreSQL snapshot restored with the same counts for public tables, works, users and tracking events.",
+      "Chromium verified a single 13-stop black gradient on the shared media hero.",
+      "The dev browser verified backdrop filters on three installation health cards and the Add integration action.",
+      "The dev browser verified the Display switches and Region dropdown at desktop width, and verified Glass and row width at 390 px.",
+      "Chromium verified both account-menu entries, the Appearance picker, two-level Back navigation, and reloading a catalogue review page.",
+      "Chromium matched the 40 px, 12 px semibold settings controls to the onboarding service row and measured 20 px between settings groups.",
+      "Chromium checked grouped Settings and Admin pages on desktop, and representative personal and administrator pages at 390 px without horizontal overflow.",
+      "Chromium verified the Region picker, the invite disclosure, and the shared profile manager header.",
+      "Chromium verified Watch and Listen updates in the open Browse drawer, followed a Discover link, and restored focus after keyboard dismissal.",
+      "Chromium confirmed a 390 px left drawer with the bottom navigation in place, and confirmed Settings still opens on the right.",
+      "A disposable account on the isolated preview database confirmed that a grant is required, that grant alone leaves the medium picker active, and that opting in enables Browse.",
+      "GPU-enabled Chromium traces measured Browse and Settings open, scroll and close at 1440 × 650 and 390 × 680. The warm cache reduced maps encoded on every reopen from four to zero for Browse and seven to zero for Settings. The 95th-percentile frame interval stayed near 16.7 ms.",
+      "Direct layer fades, a flat tint, one blur band, zero blur bands and CSS-only Glass were compared without shipping those changes.",
+      "Chromium and WebKit verified forward and Back paging, stable header positioning, heading focus, and reduced motion at 1440 and 390 px. In Chromium, six matching transitions per viewport reduced median layout passes from 20.5 to 13.0 on desktop and 24.5 to 13.0 at 390 px. Frame intervals remained comparable.",
+      "Chromium and WebKit verified Appearance navigation, the stable drawer and gradient, both blur modes, and the separately anchored sample at desktop and mobile widths.",
+      "Chromium saved a card layout, reloaded, reset the layout, and saved the reset with a disposable preview account. Both browsers verified all editor sections, trailing action geometry and a stationary footer during scrolling.",
+      "Chromium and WebKit checked the Settings page hierarchy, inline controls, leading resets and top-aligned content at 1440, 390 and 320 px. Playback helpers measured white at 80%, weight 500, and a 6 px control gap, while adjacent controls remained 12 px apart. Subheadings measured white at weight 700.",
+      "The isolated PostgreSQL Settings suite verified that Admin Overview matches the most recent 30 requests on the Requests page and returns provider status without full provider or request records."
+    ]
+  },
+  "files": {
+    "scripts/performance-action-browser.js": {
+      "previous": "a31b9c38197cf6ab2ef9aafe7246761bc6faeb71e8f2905d720a39c3751f4c5a",
+      "current": "5a6de4a7cd783a393fd46fe2c32c432b51f7a785e0716458b568a20caf2579dd"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "e8303821d79307a84648aacec0b888017ad9ce9ed75695b4a08e4a29634a97ea",
+      "current": "d5806414e51e5fa53b47f3fb5d0f2d7cef60083fdac93c73ec00f1a17f1ab34d"
+    },
+    "src/app.css": {
+      "previous": "4b27370ecd4931471991d69fa19e424af8e2b5b7021bde5ea34d11965bba6a6b",
+      "current": "1db566455e90ff0788af969ef7260dab6359e90e0ba5ee8e88d4ca72760dff39"
+    },
+    "src/app.d.ts": {
+      "previous": "d224de01fa16b4f0092c88f9e8b16efc01684958df5d9f472d0826ca067681c2",
+      "current": "783604d87fc3a3271c5c93a20defd3229c6f186bc0dff49298784015d8c7170a"
+    },
+    "src/lib/actions.ts": {
+      "previous": "b297d515b4ebafae793a803b4e0233dacda8f3531b03e9a76a9f46ee5b5d9cfc",
+      "current": "e2f818458176d8777606590bb1cfedcbb33e10bfa1e9de5a6ed39613d2b9589e"
+    },
+    "src/lib/application/work-details.server.ts": {
+      "previous": "dfb45615049d34b81111701e1b748aa9c94006a2e4156c9e947fadda5178249b",
+      "current": "98bebde9c1350c4f1139ab0a8d6e56cb2bc2294289860fe80d98215285955e6e"
+    },
+    "src/lib/auth/jellyfin-preset.ts": {
+      "previous": "8a2c34710187832ec2892fe6fb73ae80ea10c2bb00c847ecc3fbe5e48083a5b4",
+      "current": "8b99cab839f90559e4b130c8ccbab2e8d616cd578ff7c46bef7d68fd52a258ea"
+    },
+    "src/lib/auth/ui/GlassSeparator.svelte": {
+      "previous": "e8ad15c66daf0ac882d4c218d18126c6f440e57cab4ecee36f4753efd389fadf",
+      "current": "bf388f2a8753a735b78c0ee404f49c1d5a7fd1666ae75a13e6cb5e2bdc110377"
+    },
+    "src/lib/auth/ui/ManagedHomeAccessFields.svelte": {
+      "previous": "fc7990b6500707d56e3aec2ffe20fabb2fad3e68cbf86f26bf93ae4a3c7a6dfb",
+      "current": "74caaca15fc0cd05505a837c24e6d131522071212f5b12c48cf172a97f9b937b"
+    },
+    "src/lib/auth/ui/MemberInvites.svelte": {
+      "previous": "7ca90fb8b5272e566428bd5cb00160609637e320e335c1587ab674d3f59f9890",
+      "current": "f0fb69be6789ba9f8c111a3d9e19d3ecb8d27f2fcfccab62ae397b5a29cbb071"
+    },
+    "src/lib/auth/ui/ProfileManager.svelte": {
+      "previous": "e3790848c65f385f2448b712f8d748c0d47d82e40b4302265f7e8bdf41d1fbe8",
+      "current": "69dca89bea4dde11026296474e6fbc2236856940a099486a2c365b615957bb45"
+    },
+    "src/lib/auth/ui/ProfilePicker.svelte": {
+      "previous": "c07a077015a7a3f19367e65c8fcbf54bc33286b459d69c330bcf0c987d1d1f87",
+      "current": "97a43ef62192ce1bf37b73eb473cfcf8ec5413ae8fc75fdd68a77cf896b4bc4a"
+    },
+    "src/lib/auth/ui/ServiceDisclosure.svelte": {
+      "previous": "56cb9a0211bca1fdc1a792d8b5b472011bb3af9dc2f032f8c897a8ff8e3ff9be",
+      "current": "ea40ce391f8e8aeb71432adc112888ca76abd86310c946b2f624193d3fe2c66e"
+    },
+    "src/lib/auth/ui/ServiceHeader.svelte": {
+      "previous": "bc9707588e7e7d71c7556974e552c409b701fbd29789860a55fedcdea5730fe4",
+      "current": "9da95948ef3902bfe41792e67e2cc9f5e8f76873da9115b74b070512d07d3c6f"
+    },
+    "src/lib/backups/BackupSettings.svelte": {
+      "previous": "f50708b9b59fecf17717900d1cd75af4573eaaab0e945f12f99ebd189b342369",
+      "current": "4601beee6e11d3dbf723be2697b127b5c656ada352164365092d22e62de85f19"
+    },
+    "src/lib/benchmarks/BenchmarkSettings.svelte": {
+      "previous": "bcc40cf5fe2afadc2b5380506640dd079f3eb7add0d07567f23d913462c8de21",
+      "current": "3a1e63acd3e78484b603b39eb902b6ae5dd4477ba6708fec7777bc9576a90200"
+    },
+    "src/lib/features.ts": {
+      "previous": "f2a4e7d29e17f48b0fbf55d14a9ea087fef27c15137c3f301a4d01c7001051da",
+      "current": "589c5d24a28dd55f40b00145dca298ed68115bfd7fedaf1dadb74cc4e807a1cf"
+    },
+    "src/lib/media/DetailPanel.svelte": {
+      "previous": "4ed7d25a2f9b3db5c1dddf343de10cd856ca1281e11b789c717d0072d5cb96bc",
+      "current": "5f007f34b4b5a4ddb725b90c53630759c1620025dd4c8fe2b9364076bbdc6c0e"
+    },
+    "src/lib/media/detail-target.ts": {
+      "previous": "443f9a18906c94179f320a048fc713f676c342c38072465e7212ec5181b57a99",
+      "current": "36e7ae8c5c220370f6a9b4ab332b5bd43f0c7720436d412e3d9d85fe85731c6e"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "75d79812cea7e3e2944c68629ed910a03e165f0105876219d796d092be0a055d",
+      "current": "e5287e74718ebc4748dd2b19d86c23eb76c15c8be287116061aab09915accc0c"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "66966c8903c0ec6bd220ca7eb5b7a8a3642c80f0c79246c5d810fb0d9d076260",
+      "current": "02dab3f56980d0e3410f3bf1ffcdef84bd2cef401d98970b091f2c2e7c79ad29"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "ddb74b84c62c8ba36d533ccd88a75436c24268402c160a1271c66f8ba9e9f0f5",
+      "current": "8080e0ede22e9d69e2587cf781cc4506586a4c8d512cf533ecbfa17fdcacf542"
+    },
+    "src/lib/server/features.ts": {
+      "previous": "5be0c571499e6b16249538fd37638670e422b1267955b09459da5f2169064b12",
+      "current": "a2af19635ebd75c64a0b026a399263f0ac800096f7b4ebaee65a0b37fb4fffe1"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "f39a4a746fa62c3f016e4f074723104f9f55083b8d2f4fb27dbc9051954e40a0",
+      "current": "fedeed4381429af6d48def8accb130fa8f42503072aecb54b478bc9eac3eedb4"
+    },
+    "src/lib/settings/AdminDemand.svelte": {
+      "previous": "4e46be8bd5ec4ccccd9b50a45d40a5c3f2ddd624b6069557171d399aa4bc9e44",
+      "current": "c691a32a419018014ee549f472440502b9d5de2000ffdb18e917c4a6c42b128d"
+    },
+    "src/lib/settings/HomeProfileSettings.svelte": {
+      "previous": "96701dcc7cc607e6186b02c2e21418381fdf69b042009e5e6f1b4021202d71d1",
+      "current": "0310487693013dc6021b19beb49c8b9a92aaf3e16f0884a477d34ecec3432a64"
+    },
+    "src/lib/settings/MemberDefaultsFields.svelte": {
+      "previous": "b46c192898fc1b0d1f6b8f79874e592a3f89a70d54e210574e8658deab7e29fd",
+      "current": "978a09effda349be4a673218794ec8dfbc1d8dc532518f0d6ed20a81dccde933"
+    },
+    "src/lib/settings/MemberFeaturePermissions.svelte": {
+      "previous": "28d94f865099e9487048d313b6c9ce672778a2158ceb79068c5bc597173668b8",
+      "current": "63689c59fb1d59abe40f7ee90ce28b27ed391d7a30c27efade8956f67e0d55c4"
+    },
+    "src/lib/settings/SettingsField.svelte": {
+      "previous": "c2a12b312fe5b23e2b0035b652e2c9bee006f3b4216a659fb9eaeb47741200f9",
+      "current": "190b0a50c9be98a84c0bf7d4b1b37c9ae7fdd7fd5d364e21291291619c270b7a"
+    },
+    "src/lib/settings/SettingsGroup.svelte": {
+      "previous": "b4097618f36f9b2eaef44e539fe26eb17b950fd7656927ea7e1064840b8cd137",
+      "current": "0e5c2ac022295933c6238a9c01d76940072a0abdfaa20617233812833ae05755"
+    },
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "e059c9108467aecb49107ff54922c9048cf10253a65f300eb8999a059b30117a",
+      "current": "4fad11efa4cca6d11b43ae924dec40ca5db39f5bb788b9d6b75064290efa035e"
+    },
+    "src/lib/settings/SettingsPanel.svelte": {
+      "previous": "35b6f7713b6d0dc1890e5518b49b10f1edf22b70520b6c47ac97b486eca804ec",
+      "current": "cbe10480f8826060d902a1bf62643d8f210c48cab4cf9072d7a207c98582f0c1"
+    },
+    "src/lib/settings/SettingsSidebar.svelte": {
+      "previous": "b9cd6504550931b915ac2e335519d5b46bf9fb108da418492fc1b9dee568dab4",
+      "current": "31baf47138906f15080c25d78e3a2d049e0359ea4861a69605fccbda22d9d1f7"
+    },
+    "src/lib/settings/SettingsSwitch.svelte": {
+      "previous": "954594ac1bc9bb6a5f400a5b48546e677f8cb7d5cd634291b5b879333ac212a7",
+      "current": "ecf9e7f868cbf1f5b9e088418689dc43a3d227565a1e7d7af5028c5f494a75ac"
+    },
+    "src/lib/settings/UnmatchedCatalogueItems.svelte": {
+      "previous": "b2a6613986f631c941ad8130518181a4cad00f0a865b8c8c520ff3155fc6423a",
+      "current": "e0c5b532fa1287bae766053de6d3171f527bbfa11a89e4ca757d9daba6a29a2a"
+    },
+    "src/lib/settings/data.server.ts": {
+      "previous": "640fe452f952ad32569c6dc45f46b12d43814f6f9a01247f10982a936c05f4cf",
+      "current": "65b48c3abfc09244400eaf4d12415abe0958fe8d5c5698b31ab83c498d838edf"
+    },
+    "src/lib/settings/navigation.ts": {
+      "previous": "7bbf8bee995d550ba02d95c166d95d0a6ebca561a9e9bca5270ed3735e2c3ce3",
+      "current": "e8a444a2deb72fe8767cfc8daead106740d7c967aa7df830461364bc0ecd8342"
+    },
+    "src/lib/settings/redesign/AccountAccessControls.svelte": {
+      "previous": "5d7585e0438bd17a06394cd5994a330e3d99aff92651386ca739485070cfc5f0",
+      "current": "ac9e07af3f2a1cc08e07b06baab05a89a46349a5c6103872f7d94b15de768f0f"
+    },
+    "src/lib/settings/redesign/AdminInviteSettings.svelte": {
+      "previous": "58c638833103cb2cea2eb7eb7a22887b4bcd9df0bb7d2f4bb305eb13053f7d7c",
+      "current": "7bc429e8219be5361770aa2ee8238e601e9dde2a54b53d3913f9eea819b279e6"
+    },
+    "src/lib/settings/redesign/InviteDefaultsFields.svelte": {
+      "previous": "cc4a5b8c87988578c64e508e81cf196d1dd1f97e1896be8c2f2bc19959db4a43",
+      "current": "6f4321e86cfbcd038f7e84f02a3571d6963f8ecad7dcf385be44a6a4aaf2827a"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "4796d5858bd961e8d6c13cb6d363062135b74cc2d479a7f28d2c1442251c2ff2",
+      "current": "af6356afbbf2cb73e1ea06691f7828c5a2c0c0fdf2b40d89a2197ba3e66439aa"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "13310defb29681ebf2a888a18fd869fd914e668543687e264147ffdfcc877432",
+      "current": "00b8ca55230e5784adfb827be741ca2f2076baaaf8804f00877bb04fb94d01b5"
+    },
+    "src/lib/settings/settings-surface.css": {
+      "previous": "2e3937547d488f20e96f37dbf5ddd2425e51ceddd0fe3c6ff502c09a110fceba",
+      "current": "525583da9ece7adda7743d124dedfda677d60366981c1cf070abcb705a626268"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "a8a6095f4f29d4579578d74a2b3466c51d2749343239b81e0b1defd46bac6e66",
+      "current": "aec85daec3668094bd7bb1d255ab4e2317e9a8016fd3872dddc19b3796975b3c"
+    },
+    "src/lib/ui/cards/editor/CardLayoutEditor.svelte": {
+      "previous": "0acc53c10f722ff4184c9935555a6eb3381e1bca97ac9763ef486b25d3e274fb",
+      "current": "893c2394a14ff7ee69398ee4cfc76c224dc71a5e7b7b7cce80ef8035ee52bd0f"
+    },
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": {
+      "previous": "f31c48ebb15c1d50c71c5c53591ac0de0dcabe858b72aeb495cd1a844afbdd07",
+      "current": "4fc80cfede51abededa82d83008a286843ad5a00572eaf8c3e96863dd6e16964"
+    },
+    "src/lib/ui/cards/editor/PreviewToggle.svelte": {
+      "previous": "c86ca99e36387d943b7916f1346f05f6a62daefd759785194ba99e61ca1aad2c",
+      "current": "ee25c010a5b2588dd4bcffc4dc0ea86265d5b18602f35133ec0da8d7f630b3fa"
+    },
+    "src/lib/ui/cards/editor/PreviewValueInput.svelte": {
+      "previous": "2fdb751ed915925935bed5daed335a1f12d79215eb38adcbc9a5914a617656f6",
+      "current": "76c14182d6024f4abf68e8db3fdfc5aca075d01e4506b462725901df8cc0706c"
+    },
+    "src/lib/ui/cards/editor/SettingsPanels.svelte": {
+      "previous": "223cd949f682754d51b885398b49730fdc512db19df10c09e054fe6ff4b3ce1e",
+      "current": "9a4f8ad2f373a6e91fd4682688c92d45dee8a42e4f376b269cfc40cbc1393946"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "6b06057d4470d45cdd7ddc2e1015fc4159e57ef3ede3b73c6f4c3f495748b008",
+      "current": "4b2dcc427bb024e353f14b1302ece00446a48360fcecc7421844da242e3f124a"
+    },
+    "src/lib/ui/components/CollectionProjectionSettings.svelte": {
+      "previous": "0502d1f1dc6aba4631786a590d83826595fbb54c5565b7ef4b02dfa82007891a",
+      "current": "1d72369b6ef23340e9a6f66472a95de6453d0fda0f6fa2d29a7ff36d61e727e7"
+    },
+    "src/lib/ui/components/ConflictList.svelte": {
+      "previous": "986e6a94cd861fdc470d578c27c0f9fce42185eca79a14bcde1ecf7e32934998",
+      "current": "9a5f5f31430a663298d242f3114cf1f399a3d999c467d011bdbc66fd321fd48f"
+    },
+    "src/lib/ui/components/ConnectionCard.svelte": {
+      "previous": "028923e9d605aa9bcaf9499b2b97bc9f369a0317221cce14ef8d093841e753a4",
+      "current": "771daea4d43b8fe0986afad46ae2da253b2e6b57c8498057c9e3d3a45eedbea2"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "3e3c2fd33ffa615a1942125b3e80fc5c84a631c030373457886cfef9ae21480f",
+      "current": "36333b631be1a55cac59fb8494438b587ad03392c3fa8ff82021c17da51ce43c"
+    },
+    "src/lib/ui/components/Icon.svelte": {
+      "previous": "14f45e7e9e16fb686858d19459fdd198e5daf90efbb0afcaed601e6e23f1152a",
+      "current": "cc5e6188b5b6268ebfe517e4dc533b53774fb5986c783d74b5163cd668938883"
+    },
+    "src/lib/ui/components/IntegrationSettings.svelte": {
+      "previous": "70db27dee594056d02b59e09369d63f04e1af6cab4e5d679cb80a4e53d7c8181",
+      "current": "0547d5f0e25c3758fbcc6ccf0b28746f20cf9618d83690a5531bdc3f4084b314"
+    },
+    "src/lib/ui/components/JobsSettings.svelte": {
+      "previous": "4c88dd29f139aa76b1d227c5d1220bd9fd20f228d3bf7b69cce9668e1110d0ee",
+      "current": "eb568b63442e1ec98ab0612473a6acd50dbb516ef4d3d33947696e25d73db9fe"
+    },
+    "src/lib/ui/components/MediaHero.svelte": {
+      "previous": "f25c806d2fd802390533054f5e027db963316d7b7586ebbeffa0ed6fb034536b",
+      "current": "8ec3724823e8fc1b56b2bec111657773c81776560d95ef5f45cd928e47cfd2e2"
+    },
+    "src/lib/ui/materials/glass.ts": {
+      "previous": "1e25bfad1df62f2ec9fa9ff031cacb8d40f7c096740ef691e44813dfa1995dca",
+      "current": "85c7204f229edb5a3c19d64ebc5e57d58bedd6305cc95df19b752ecf0a02f168"
+    },
+    "src/lib/ui/media-navigation.ts": {
+      "previous": "0fc6d6c1e0ec28e1ec0a251a2fcb25b66f768fdf08b05522addef28272f55782",
+      "current": "6d8be7314be0133454e1677da3ee9d9318d3ca090dacdda97187c32aa9aa9dc1"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "e336a7bff001f7b2e38484c9d4c2bec313d0e0a49e40542f8c15685946cee6ad",
+      "current": "8ee3e5e580ce994d70f998c6dc56c00e0d6cfbdc8028b0d0bd94c3529c0615c0"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "4db4944f5145ae262a4f09de79275a5eacf23330bcd1758877eabf65b5901b6b",
+      "current": "a485f67999afe52dd1e807a849f2ecad3522bb437b50093bb636c215bb026483"
+    },
+    "src/routes/api/v1/settings/sidebar/+server.ts": {
+      "previous": "f7905e3cf69a72d33dac6c7bf93a22246004d534f36f1d426293a884d5dd7ef9",
+      "current": "71e425603cac6ef9cfcdb96c0a34ef89ba5c46d67e8f8ceacf8966f5381e58dd"
+    },
+    "src/routes/home-profiles/+page.svelte": {
+      "previous": "aeecc856ec0345cf78a425425909da4e54c4c5299be2a02508c6a98c4a3fa138",
+      "current": "4d1b473372d99bfe2148351547640b7c2bc92ebe66c8ee8d9c3e8d8d0f846d32"
+    },
+    "src/routes/personalise/+page.server.ts": {
+      "previous": "5907bc2ca1d811f7b1841d4d7063c8ccd2bf66f4cbb167da8955461414d66812",
+      "current": "db89343ce25c18ecc6626ebf4cbe992b70025697c9953b6c8f3c813e1779b81f"
+    },
+    "src/routes/settings/[[section]]/+server.ts": {
+      "previous": "21011885e1a3fece1e7d7b14b6f901bc933a5d344a32aff7781ae48b37fea1af",
+      "current": "a5fc1923d1f40e3d994e9f5739b4c362b97bc1fec0c87bb8ce6b42bc9c7a750d"
+    },
+    "src/routes/ui-preview/Demo.svelte": {
+      "previous": "9d07c1e3933c891c6d3d53c55ea151c2873219f7d7033c9feba39190dd2ce581",
+      "current": "76495e347b7b3045a2ec2cf8ed565f1d047101ad3eed6a3456f6799cd743c16f"
+    },
+    "src/routes/ui-preview/demo/settings.ts": {
+      "previous": "5e752b114ed7a2758527b78b801ba77afe6f2fa09a0a0e563eba74ebd578c5f1",
+      "current": "0dfa7a4832e1ac581e4eda69f87380712caca28add15516edd39f9257ce2215a"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "73fe7de37e38e6e45e0b6d642b8f9f52b72553ab0bd4279becc8197835bf310e",
+      "current": "9c7eac542acf77ff94cf3c5000653abfeb74a622a1e47942f29e04622fbb18b7"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "3f2f68b116fe3c8a387b69dc3c71c8b214f1b69913f1be6ad638d1ae570b83ad",
+      "current": "abb80ed67c57d1c71c64510fd9ae25df9227d5c9b1f8a8814f2ce493ddf0ea58"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "669c6894beaf0385307134338357beb94f95f8e756d2c09637176130438d7d43",
+      "current": "f674694af09ab24eae7a49a874fa1a0358fcd06af046f2166b1332e0918a7420"
+    },
+    "tests/detail-panel-close-owner.test.ts": {
+      "previous": "29fdbbebff036072ec96933067ed70342f4a7a5013606f793c48d19376d5899f",
+      "current": "19757dfddc7a6b15035f53b431e8edba9ebea174b8201e9ebb0eb7e454ca3482"
+    },
+    "tests/experimental-features.test.ts": {
+      "previous": "6f3236ded35907d47e2eb36b5bde340fb9d3ccb8cfc83349dbcdab144c933953",
+      "current": "2cc24c4d6adfbf236e5a9fc76e7ea0f909efed20b17b6fc1b65b190a748a6b96"
+    },
+    "tests/glass-lifecycle.test.ts": {
+      "previous": "9c1311b002961310b7cde9805328039a32defcc07ef4cf9b95636544d6a71b09",
+      "current": "cf7e14db66dc7ac02d29b6202ba460f8cca442292d528ef1dcc5b7ab3041c4a5"
+    },
+    "tests/media-navigation.test.ts": {
+      "previous": "cd40510a179e210e07f5f2b7e996299aa20e349f72aadccac9ae706a5ce5988b",
+      "current": "13cc29efabc0d3b67d492eef1f9bf3951f67e0606f3837f5028d99484d59ddfa"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9e5c753d6affc61720661572e5a0c1de56cbd4c6a240181998d939608b4ab390",
+      "current": "6574762b2d42008410e9663232cba91d61b6c7df5389ccf1f234eb3cfbfe526d"
+    },
+    "tests/settings-db.test.ts": {
+      "previous": "7ae9e269390c3a5dd7eba63be463a942442599c41dbe0a1c953299cdfd774225",
+      "current": "2a432858109d98ed4b620efc2867480a921edb3cb96e318c5a6c45f526a54ccf"
+    },
+    "tests/ui-panel-lifecycle.test.ts": {
+      "previous": "1eb4205f3c06d13a3ec9cdfa497eb9463d8f8e18c538848e564234745fcdec5a",
+      "current": "57572d8291b9318d2b3c54758f7b269bedafd2736ede52f5a27f97efee408528"
+    }
+  }
+}

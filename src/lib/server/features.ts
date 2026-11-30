@@ -6,7 +6,7 @@ import { AppError } from './security/errors';
 import { featureDefinitions, featureGranted, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
-const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles']);
+const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar']);
 
 type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive' | 'household';
 export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean };
@@ -77,6 +77,10 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
 export function userFeatureGrant(config: CoastConfig, user: {role: string; settings: import('./db/schema').UserSettings; access?: import('#lib/auth/invites.js').CoastAccess}, key: Feature) {
   if (user.access?.[key as keyof typeof user.access] === false || user.access?.libraryOnly && libraryOnlyFeatures.has(key)) return false;
   return featureGranted(config, key, user.settings.featurePermissions ?? {}, user.role === 'admin' || user.settings.allowPlaybackSharing === true);
+}
+
+export function settingsFeaturePermissions(config: CoastConfig, user: Parameters<typeof userFeatureGrant>[1], homeRequests = false): FeatureChoices {
+  return Object.fromEntries(featureDefinitions.map(([key]) => [key, key === 'requests' && homeRequests || userFeatureGrant(config, user, key)]));
 }
 
 /** Shared provider work is useful whenever at least one active account uses the medium. */

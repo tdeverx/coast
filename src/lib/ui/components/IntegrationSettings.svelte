@@ -18,6 +18,7 @@
   import ProviderAutomation from './ProviderAutomation.svelte';
   import type { ProviderSchedule } from '#lib/providers/schedule.js';
   import { tmdbCredential } from '#lib/providers/tmdb/credentials.js';
+  import { catalogueReviewHref, integrationPageHref } from '#lib/settings/navigation.js';
 
   const { api, change, feedback } = useClient();
 
@@ -40,7 +41,9 @@
     experimentalGaming = false,
     experimentalComics = false,
     editId,
-  }: { providers: Instance[]; experimentalGaming?: boolean; experimentalComics?: boolean; editId?: string } = $props();
+    onreturn,
+  }: { providers: Instance[]; experimentalGaming?: boolean; experimentalComics?: boolean; editId?: string; onreturn?: () => void } = $props();
+  const selected = $derived(providers.find(instance => instance.id === editId));
   let open = $state(false),
     editing = $state<Instance | null>(null),
     provider = $state('tmdb'),
@@ -71,7 +74,12 @@
   $effect(() => {
     if (!editId) { openedEditId = undefined; return; }
     if (editId === openedEditId) return;
-    const instance = providers.find(item => item.id === editId);
+    const instance = editId === 'new' ? null : selected;
+    if (editId === 'new') {
+      openedEditId = editId;
+      untrack(() => edit(null));
+      return;
+    }
     if (!instance) return;
     openedEditId = editId;
     untrack(() => edit(instance));
@@ -147,6 +155,7 @@
       );
       open = false;
       form.reset();
+      if (editId === 'new') onreturn?.();
     } catch (e) {
       error = message(e);
     } finally {
@@ -183,6 +192,7 @@
       deleting = null;
       impact = null;
       feedback.notify(`${instance.name} deleted.`);
+      onreturn?.();
     } catch (e) {
       error = message(e);
     } finally {
@@ -193,9 +203,51 @@
   reportFailure(()=>error);
 </script>
 
-<div class="stack form-width">
+{#if onreturn}
+  <div class="settings-sections form-width">
+    {#if editId === 'new'}
+      {@render editor()}
+    {:else if selected}
+      {@render serviceDetails(selected)}
+      {#if selected.provider === 'jellyfin' || selected.provider === 'trakt'}
+        <AuthSurface>
+          <a class="menu-row integration-summary" href={catalogueReviewHref(selected.provider, selected.id)}>
+            <Icon name="library" size={16} />
+            <span class="menu-row-copy">Unmatched {displayLabel(selected.provider)} items</span>
+            <span class="menu-chevron"><Icon name="right" size={16} /></span>
+          </a>
+        </AuthSurface>
+      {/if}
+    {:else if editId}
+      <p class="settings-field-help">This integration is no longer available.</p>
+    {:else}
+      <AuthSurface>
+        <a class="menu-row" href={integrationPageHref('new')}><Icon name="plus" size={16} />Add integration
+          <span class="menu-chevron"><Icon name="right" size={16} /></span>
+        </a>
+      </AuthSurface>
+      <SettingsGroup inline label="Configured services">
+        {#if providers.length}
+          <AuthSurface>
+            {#each providers as instance (instance.id)}
+              <a class="menu-row integration-summary" href={integrationPageHref(instance.id)}>
+                <Icon name={providerChoices.find(choice => choice.id === instance.provider)?.icon ?? 'server'} size={16} />
+                <span class="menu-row-copy">{instance.name}</span>
+                <span class="menu-row-note">{instance.enabled ? 'Enabled' : 'Disabled'}</span>
+                <span class="menu-chevron"><Icon name="right" size={16} /></span>
+              </a>
+            {/each}
+          </AuthSurface>
+        {:else}
+          <p class="settings-field-help">No integrations configured.</p>
+        {/if}
+      </SettingsGroup>
+    {/if}
+  </div>
+{:else}
+<div class="settings-sections form-width">
   <div class="row">
-    <Button emphasis="subtle" disabled={busy} icon="plus" onclick={() => edit(null)}>Add integration</Button>
+    <Button size="segment" disabled={busy} icon="plus" onclick={() => edit(null)}>Add integration</Button>
   </div>
   {#if open && !editing}
     <section class="stack" aria-label="Add an integration">{@render editor()}</section>
@@ -203,52 +255,58 @@
   <SettingsGroup label="Configured services" icon="server" reveal={!!(open && editing || reviewInstance)}>
     {#each providers as instance (instance.id)}
       <section class="stack" aria-label={instance.name}>
-        <AuthSurface>
-          <div class="menu-row integration-summary">
-            <Icon name={providerChoices.find(choice => choice.id === instance.provider)?.icon ?? 'server'} size={16} />
-            <span class="menu-row-copy">{instance.name}</span>
-            <span class="menu-row-note">{instance.enabled ? 'Enabled' : 'Disabled'}</span>
-            <Button menu
-              label={`${instance.name} integration actions`}
-              disabled={busy}
-            >
-              <Button item icon="settings" keepOpen={false} onclick={() => edit(instance)}
-                >Edit integration</Button>
-              {#if instance.enabled&&instance.managementKeyConfigured}
-                <Button item keepOpen={false} onclick={()=>void reviewSubtitles(instance)}>Review subtitle downloads</Button>
-              {/if}
-              <Button item
-                icon={instance.enabled ? 'pause' : 'play'}
-                keepOpen={false}
-                onclick={() => void toggle(instance)}
-                >{instance.enabled ? 'Disable integration' : 'Enable integration'}</Button>
-              <div class="menu-divider" role="separator"></div>
-              <Button item danger keepOpen={false} onclick={() => void remove(instance)}
-                >Delete integration</Button>
-            </Button>
-          </div>
-        </AuthSurface>
-        <p class="settings-field-help">
-          {displayLabel(instance.provider)} · {instance.baseUrl}<br />
-          {instance.provider === 'comic-vine'
-            ? instance.enabled ? 'Used on demand for comic search and metadata.' : 'Comic discovery is disabled. Saved metadata and reading progress are retained.'
-            : instance.enabled
-            ? 'Available to users.'
-            : 'Hidden from personal connections. Existing tracking data is retained.'}
-          {#if instance.provider !== 'comic-vine'}Disabling stops new provider actions; queued work may fail until enabled again.{/if}
-        </p>
-        {#if open && editing?.id === instance.id}
-          <section class="stack" aria-label="Edit integration">{@render editor()}</section>
-        {/if}
-        {#if reviewInstance?.id === instance.id}
-          <section class="stack" aria-label="Subtitle downloads">{@render subtitleDownloads()}</section>
-        {/if}
-        <ProviderAutomation {instance} />
+        {@render serviceDetails(instance)}
       </section>
     {:else}<p class="settings-field-help">No integrations configured.</p>
     {/each}
   </SettingsGroup>
 </div>
+
+{/if}
+
+{#snippet serviceDetails(instance: Instance)}
+  <AuthSurface>
+    <div class="menu-row integration-summary">
+      <Icon name={providerChoices.find(choice => choice.id === instance.provider)?.icon ?? 'server'} size={16} />
+      <span class="menu-row-copy">{instance.name}</span>
+      <span class="menu-row-note">{instance.enabled ? 'Enabled' : 'Disabled'}</span>
+      <Button menu
+        label={`${instance.name} integration actions`}
+        disabled={busy}
+      >
+        <Button item icon="settings" keepOpen={false} onclick={() => edit(instance)}
+          >Edit integration</Button>
+        {#if instance.enabled&&instance.managementKeyConfigured}
+          <Button item keepOpen={false} onclick={()=>void reviewSubtitles(instance)}>Review subtitle downloads</Button>
+        {/if}
+        <Button item
+          icon={instance.enabled ? 'pause' : 'play'}
+          keepOpen={false}
+          onclick={() => void toggle(instance)}
+          >{instance.enabled ? 'Disable integration' : 'Enable integration'}</Button>
+        <div class="menu-divider" role="separator"></div>
+        <Button item danger keepOpen={false} onclick={() => void remove(instance)}
+          >Delete integration</Button>
+      </Button>
+    </div>
+  </AuthSurface>
+  <p class="settings-field-help">
+    {displayLabel(instance.provider)} · {instance.baseUrl}<br />
+    {instance.provider === 'comic-vine'
+      ? instance.enabled ? 'Used on demand for comic search and metadata.' : 'Comic discovery is disabled. Saved metadata and reading progress are retained.'
+      : instance.enabled
+      ? 'Available to users.'
+      : 'Hidden from personal connections. Existing tracking data is retained.'}
+    {#if instance.provider !== 'comic-vine'}Disabling stops new provider actions; queued work may fail until enabled again.{/if}
+  </p>
+  {#if open && editing?.id === instance.id}
+    <section class="stack" aria-label="Edit integration">{@render editor()}</section>
+  {/if}
+  {#if reviewInstance?.id === instance.id}
+    <section class="stack" aria-label="Subtitle downloads">{@render subtitleDownloads()}</section>
+  {/if}
+  <ProviderAutomation {instance} />
+{/snippet}
 
 {#snippet subtitleDownloads()}
   <div class="stack">
@@ -345,14 +403,14 @@
         </SettingsField>
         {/if}
         {#if editing?.managementKeyConfigured}
-          <p class="small">Replacing this key requires new codes for unclaimed managed invites. Existing accounts keep their personal connections.</p>
+          <p class="settings-field-help">Replacing this key requires new codes for unclaimed managed invites. Existing accounts keep their personal connections.</p>
         {/if}
         {#if editing?.managementKeyConfigured}<SettingsSwitch label="Remove the current key" descriptionBelow bind:checked={removeJellyfinKey} />{/if}
         <SettingsChoice label="Subtitle search and downloads" icon="subtitles" options={subtitleChoices}
           bind:value={subtitleAuthority} disabled={removeJellyfinKey || busy}
           hint="Viewers can search or download subtitles for media they can play. Jellyfin needs a configured subtitle provider." />
       {/if}
-      {#if editing && replaceCredentials && provider !== 'jellyfin'}<p class="small">
+      {#if editing && replaceCredentials && provider !== 'jellyfin'}<p class="settings-field-help">
           Leave credential fields empty to keep the current credentials.
         </p>{/if}
       {#if !hasCredentials || replaceCredentials}
@@ -393,7 +451,7 @@
       >
     </form>
   {/key}
-<Button size="segment" emphasis="subtle" disabled={busy} onclick={() => { open = false; }}>Cancel</Button>
+<Button size="segment" emphasis="subtle" disabled={busy} onclick={() => editId === 'new' ? onreturn?.() : open = false}>Cancel</Button>
 {/snippet}
 
 <style>
@@ -405,7 +463,7 @@
     align-items: center;
     gap: var(--auth-action-gap);
     min-block-size: var(--segment-height);
-    padding-inline: var(--auth-action-gap);
+    padding-inline: var(--settings-row-inset, var(--auth-action-gap));
     border-radius: var(--glass-surface-radius);
     background: var(--inset-control-fill);
     color: var(--menu-row-ink);

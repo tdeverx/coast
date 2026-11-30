@@ -286,13 +286,13 @@
   {#if hint}<span id={`${id}-hint`} class="sr-only">{hint}</span>{/if}
   {#if selectionChanged}
     <div class="reset-action">
-      <Button size="icon" emphasis="subtle" icon="retry" danger
+      <Button size="icon" class="settings-trailing-action" emphasis="subtle" icon="retry" danger
         label={`Reset ${label} to default`} title={`Reset ${label} to default`} onclick={reset} />
     </div>
   {/if}
   {#if valueChanged}
     <div class="reset-action value-reset">
-      <Button size="icon" emphasis="subtle" icon="retry" danger
+      <Button size="icon" class="settings-trailing-action" emphasis="subtle" icon="retry" danger
         label={`Reset ${label} value to default`} title={`Reset ${label} value to default`} onclick={resetValue} />
     </div>
   {/if}
@@ -304,7 +304,11 @@
   .reset-action {
     position:absolute;
     inset-inline-start:calc(100% + var(--editor-side-action-offset) + var(--select-reset-extra, 0px));
-    inset-block-start:calc(var(--editor-menu-frame) + (var(--editor-row-height) - var(--control-height)) / 2);
+    inset-block-start:calc(var(--editor-menu-frame) + (var(--editor-row-height) - var(--settings-trailing-action-size, var(--control-height))) / 2);
+  }
+  :global(.card-preview.in-sidebar) .reset-action {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% + var(--settings-reset-gap));
   }
   .value-reset { margin-block-start:calc(var(--editor-row-height) + var(--editor-menu-row-gap)); }
   .select-anchor {

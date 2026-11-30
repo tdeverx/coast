@@ -1,5 +1,7 @@
 import {resolveAction} from '#lib/actions.js';
-import { getFeatureConfig } from '#lib/server/features.js';
+import { getFeatureConfig, settingsFeaturePermissions } from '#lib/server/features.js';
+import { getConfig } from '#lib/server/config.js';
+import type { SettingsPreferencePolicy } from '#lib/settings/view-data.js';
 import type { LayoutServerLoad } from './$types';
 import { notificationToasts, notificationUnread } from '#lib/server/notifications/inbox.js';
 import {incomingFriendRequests} from '#lib/social/service.server.js';
@@ -10,6 +12,14 @@ export const load = (async ({ locals, depends,params,url }) => {
   const profilePicker=locals.home?.choosing===true;
   const user=profilePicker ? null : locals.user;
   const config=await getFeatureConfig(user?.id??null);
+  // Share only preference defaults and grant visibility with the signed-in UI.
+  // getFeatureConfig already read this request's raw installation policies.
+  const settingsPolicy: SettingsPreferencePolicy | undefined = user ? {
+    allowNotificationSilencing: config.allowNotificationSilencing,
+    subtitleLanguages: config.subtitleLanguages,
+    subtitlesAlways: config.subtitleDefault === 'always',
+    featurePermissions: settingsFeaturePermissions(await getConfig(), user, config.homeRequestsGranted),
+  } : undefined;
   const viewedUsername=params.username??url.searchParams.get('username');
   const regularUser=user?.role==='user'?user:null;
   const membershipToasts=user?.access?.libraryOnly ? await notificationToasts(user) : [];
@@ -20,6 +30,7 @@ export const load = (async ({ locals, depends,params,url }) => {
   return {
     action:resolveAction(url.searchParams,user?.settings.action,config),
     capabilities:config.features,
+    settingsPolicy,
     activeHomeProfile:!!locals.home?.profileId,
     homeProfileName:locals.home?.name,
     homeProfileArtwork:locals.home?.artwork,

@@ -215,7 +215,7 @@ export async function systemHealth(actor: SessionUser | null) {
   await getSql()`SELECT 1`;
   const latencyMs = Date.now() - started;
   const actions =
-    await getSql()`SELECT state, count(*)::int AS count FROM outbox_actions GROUP BY state`;
+    await getSql()<{state: string; count: number}[]>`SELECT state, count(*)::int AS count FROM outbox_actions GROUP BY state`;
   const connections =
     await getSql()`SELECT status, count(*)::int AS count FROM provider_connections GROUP BY status`;
   return {

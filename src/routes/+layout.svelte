@@ -189,6 +189,7 @@
         mediaDetailHref: undefined,
         mediaDetailDepth: undefined,
         settingsParentDepth: undefined,
+        settingsPreviousHref: undefined,
         mediaDetailFromLink: undefined,
         mediaDetailShelf: undefined
       }

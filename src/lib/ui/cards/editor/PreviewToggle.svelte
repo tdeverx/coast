@@ -16,12 +16,12 @@
 
 <div class="toggle-control" bind:this={control}>
   <Toggle class="menu-row toggle-row" {label} {checked} {onchange}>
-    <Icon name={icon} />
+    <Icon name={icon} size={16} />
     <span class="toggle-label">{label}</span>
   </Toggle>
   {#if onreset}
     <div class="reset-action">
-      <Button size="icon" emphasis="subtle" icon="retry" danger
+      <Button size="icon" class="settings-trailing-action" emphasis="subtle" icon="retry" danger
         label={`Reset ${label} to default`} title={`Reset ${label} to default`}
         onclick={() => { onreset?.(); control.querySelector('input')?.focus({ preventScroll: true }); }} />
     </div>
@@ -48,5 +48,9 @@
     inset-inline-start:calc(100% + var(--editor-menu-frame) + var(--editor-side-action-offset));
     inset-block-start:50%;
     translate:0 -50%;
+  }
+  :global(.card-preview.in-sidebar) .reset-action {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% + var(--editor-menu-frame) + var(--settings-reset-gap));
   }
 </style>
