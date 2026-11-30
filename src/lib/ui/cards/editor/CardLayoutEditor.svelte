@@ -36,7 +36,8 @@
     avatarOptions, bbfc, cardPreviewTransport, examplesFor, previewStates, sessionOptions,
     type AvatarMenu, type CardExample, type CardState, type SessionMode,
   } from './examples';
-  import { variantOptions, variantStyle, variants, type CardVariant } from './variants';
+  import { variantOptions, variants, type CardVariant } from './variants';
+  import { cardKindStyle } from '../kind-style';
   import PreviewDisclosure from './PreviewDisclosure.svelte';
   import PreviewSelect from './PreviewSelect.svelte';
   import PreviewToggle from './PreviewToggle.svelte';
@@ -176,7 +177,7 @@
       id: String(index), label,
       logo: item.logo ?? item.artwork?.logo,
       thumbnail: item.poster ?? item.artwork?.primary ?? item.backdrop,
-      icon: variantStyle[item.kind].icon,
+      icon: cardKindStyle[item.kind].icon,
       detail: label !== item.title ? item.title : item.captionStatus?.label
         ?? ('showTitle' in item ? item.showTitle : undefined) ?? (item.year ? String(item.year) : undefined),
     };
@@ -237,7 +238,7 @@
   }
 
   function exampleShape(example: CardExample) {
-    return example.shape ?? variantStyle[example.item.kind].shape;
+    return example.shape ?? cardKindStyle[example.item.kind].shape;
   }
 
   function sampleValue(field: ValueField) {

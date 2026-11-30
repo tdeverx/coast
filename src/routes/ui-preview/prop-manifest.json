@@ -1057,6 +1057,17 @@
         "bindable": false,
         "kind": "data",
         "nullable": false
+      },
+      {
+        "name": "material",
+        "type": "'clear'",
+        "optional": true,
+        "bindable": false,
+        "kind": "select",
+        "nullable": false,
+        "choices": [
+          "clear"
+        ]
       }
     ]
   },
@@ -3253,7 +3264,7 @@
     "props": [
       {
         "name": "items",
-        "type": "{ label: string; value: string | number | null; detail?: string; text?: boolean }[]",
+        "type": "{ label: string; value: string | number | null; detail?: string; text?: boolean; href?: string; fraction?: number; comparison?: string }[]",
         "optional": false,
         "bindable": false,
         "kind": "data",

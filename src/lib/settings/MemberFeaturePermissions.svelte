@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { featureGranted, featurePreferenceEnabled, type Feature, type FeatureChoices, type FeatureConfiguration, type FeaturePermissions } from '#lib/features.js';
+  import { featureDefinitions, featureGranted, featurePreferenceEnabled, type Feature, type FeatureChoices, type FeatureConfiguration, type FeaturePermissions } from '#lib/features.js';
+  import { canViewAnalytics } from '#lib/analytics/access.js';
   import type { UserSettings } from '#lib/server/db/schema.js';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import MemberFeatureRows from './MemberFeatureRows.svelte';
@@ -13,7 +14,7 @@
 
   type Snapshot = { permissions: FeaturePermissions; preferences: FeatureChoices };
   let { account, config, standalone = false }: {
-    account: {id: string; username: string; role: string; settings: UserSettings}; config: FeatureConfiguration; standalone?: boolean;
+    account: {id: string; username: string; role: string; libraryOnly?: boolean; settings: UserSettings}; config: FeatureConfiguration; standalone?: boolean;
   } = $props();
   let expanded = $state(false);
   let pending = $state(false);
@@ -24,6 +25,8 @@
   const dirty = $derived(Object.keys(permissions).length > 0 || Object.keys(preferences).length > 0);
   const endpoint = $derived(`admin/users/${account.id}/features`);
   const id = $props.id();
+  const available = $derived(featureDefinitions.map(([key]) => key).filter(key =>
+    key !== 'analyticsDashboard' || canViewAnalytics({role: account.role, access: {libraryOnly: account.libraryOnly}})));
 
   function granted(key: Feature) {
     return featureGranted(config, key, snapshot?.permissions ?? account.settings.featurePermissions ?? {},
@@ -110,7 +113,7 @@
 </div>
 
 {#snippet permissionRows(experimental: boolean)}
-  <MemberFeatureRows {experimental} allowed={key=>permissions[key]??granted(key)} enabled={key=>preferences[key]??selected(key)}
+  <MemberFeatureRows {experimental} include={available} allowed={key=>permissions[key]??granted(key)} enabled={key=>preferences[key]??selected(key)}
     onallow={setPermission} ontoggle={setPreference} />
 {/snippet}
 

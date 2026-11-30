@@ -27,7 +27,7 @@ test('terminal player errors request one alternate copy for the failed personal 
  const handler=source.slice(source.indexOf('  async function failure('),source.indexOf('  function update()'));
  const create=new Function('player','playMedia','change','PlaybackSavePending',`
   const preview=false, src='/stream', audioMode=false, partyRoom=null, sharedMode=false;
-  const tracePlayback=()=>{}, clearStreamFailure=()=>{}, media=null;
+  const playbackObservation=()=>{}, tracePlayback=()=>{}, clearStreamFailure=()=>{}, media=null;
   const feedbackForViewer=()=>({failure:()=>{throw Error('Successful fallback cannot publish a failure');}});
   let failedSessionId='',switchingVideo;
   ${new Bun.Transpiler({loader:'ts'}).transformSync(handler)}

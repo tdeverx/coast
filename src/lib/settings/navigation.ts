@@ -1,3 +1,4 @@
+import { canViewAnalytics } from '#lib/analytics/access.js';
 import { administratorSettings, libraryOnlySettings, policyPages, settingsSections, settingsTitles, type SettingsSection } from './sections.js';
 
 export const settingsHome = '/settings';
@@ -33,11 +34,18 @@ export function settingsTarget(href: string, base: Pick<URL, 'href' | 'origin'>)
   };
 }
 
+export function settingsCapability(section: SettingsSection | undefined) {
+  if (section === 'insights' || section === 'library-insights') return 'analyticsDashboard';
+  if (section === 'personalise') return 'cardLayouts';
+}
+
 export function settingsTargetAllowed(target: NonNullable<ReturnType<typeof settingsTarget>>, viewer: {
   role: string; access?: { libraryOnly?: boolean };
-}, cardLayouts = false) {
+}, capabilities?: { cardLayouts?: boolean; analyticsDashboard?: boolean }) {
   if (target.admin && (viewer.role !== 'admin' || viewer.access?.libraryOnly) || target.profiles && viewer.access?.libraryOnly) return false;
-  if (target.section === 'personalise') return cardLayouts;
+  const capability = settingsCapability(target.section);
+  if (capability === 'analyticsDashboard') return canViewAnalytics(viewer) && capabilities?.analyticsDashboard === true;
+  if (capability === 'cardLayouts') return capabilities?.cardLayouts === true;
   return !viewer.access?.libraryOnly || !target.section || libraryOnlySettings.some(section => section === target.section);
 }
 
@@ -47,6 +55,7 @@ const policyAnchors: Partial<Record<string, PolicyPage>> = {
   network: 'network', notifications: 'installation',
 };
 const sectionParents: Partial<Record<SettingsSection, string>> = {
+  'analytics-policy': '/settings/policies',
   api: '/settings/account?view=advanced',
   'playback-invitations': '/settings/playback',
   pending: '/settings/sync', sync: '/settings/connections', personalise: '/settings/appearance',

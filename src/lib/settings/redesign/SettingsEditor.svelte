@@ -16,6 +16,9 @@
   import SettingsOverview from '#lib/settings/SettingsOverview.svelte';
   import MemberFeaturePermissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { canViewAnalytics } from '#lib/analytics/access.js';
+  import { analyticsHref, analyticsViews } from '#lib/analytics/navigation.js';
   import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
   import { detailPanelHref } from '#lib/media/detail-target.js';
   import type { LayoutData } from '../../../routes/$types';
@@ -56,17 +59,29 @@
   const loadInvites = () => import('./AdminInviteSettings.svelte');
   const { change, preview, feedback } = useClient();
   type CardEditor = typeof import('#lib/ui/cards/editor/CardLayoutEditor.svelte').default;
-  let { data, target, open = true, onclose, onclosed, onsection = navigateMedia, cardEditor: LoadedCardEditor }: {
+  let { data, target, open = true, onclose, onclosed, onsection = navigateMedia, cardEditor: LoadedCardEditor, collectionPolicy }: {
     data: Pick<LayoutData, 'user' | 'capabilities' | 'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics'>
       & Awaited<ReturnType<typeof import('../data.server.js').loadSettingsData>>;
     target?: string; open?: boolean; onclose?: () => void; onclosed?: () => void; onsection?: (href: string, options?: { replace?: boolean }) => void;
     cardEditor?: CardEditor;
+    collectionPolicy?: { enabled: boolean; retentionDays: number };
   } = $props();
   let mounted = true;
   onDestroy(() => { mounted = false; });
   const settingsUrl = $derived(new URL(target ?? page.url.href, page.url.href));
   const location = $derived(settingsPage(settingsUrl));
+  const viewer = $derived(preview ? data.user : page.data.user);
+  const showAnalytics = $derived(canViewAnalytics(viewer) && (preview ? data.capabilities : page.data.capabilities)?.analyticsDashboard === true);
   const personalising = $derived(location.section === 'personalise');
+  const wideDashboard = new MediaQuery('(min-width: 900px)');
+  const analyticsSectionOpen = $derived(showAnalytics && (location.section === 'insights' || location.section === 'library-insights'));
+  const dashboardOpen = $derived(open && showAnalytics && (analyticsSectionOpen || !location.section && wideDashboard.current));
+  const loadAnalytics = () => import('#lib/analytics/Dashboard.svelte');
+  const loadAnalyticsPolicy = () => import('#lib/analytics/CollectionPolicy.svelte');
+  function backAnalytics(href: string) {
+    if (!preview && href === page.state.settingsPreviousHref && (page.state.mediaDetailDepth ?? 1) > 1) void backMediaDetails();
+    else void onsection(href, { replace: true });
+  }
   let previousLocation = untrack(() => location);
   let returnFromPersonalise = $state(false);
   $effect.pre(() => {
@@ -77,7 +92,6 @@
   const loadCardEditor = () => import('#lib/ui/cards/editor/CardLayoutEditor.svelte');
   const saveCardLayout = (target: CardLayoutTarget, layout: CardLayout | null) =>
     change<CardLayouts>('settings/card-layout', { target, layout });
-  const viewer = $derived(target ? data.user : page.data.user);
   const identity = $derived({
     name: viewer?.settings.profile?.displayName || viewer?.username || 'Account',
     avatar: viewer?.settings.profile?.avatar,
@@ -118,7 +132,7 @@
     screen: 'film', music: 'volume', game: 'gamepad', book: 'library', comic: 'layers',
     personalisation: 'sparkle', cardLayouts: 'image', social: 'friends', presence: 'broadcast',
     playback: 'play', reader: 'library', parties: 'party', planning: 'calendar', sharing: 'share',
-    requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', homeProfiles: 'friends', browseSidebar: 'menu', api: 'key',
+    requests: 'request', richToasts: 'bell', cardTasteScores: 'sparkle', homeProfiles: 'friends', browseSidebar: 'menu', api: 'key', analyticsDashboard: 'history',
   };
 
   const canEditName = $derived(location.accountView === 'profile' && !!viewer && !viewer.access?.libraryOnly);
@@ -479,7 +493,8 @@
 {/snippet}
 
 <svelte:head>{#if open && !preview}<title>{location.title} · Coast</title>{/if}</svelte:head>
-<SettingsSidebar {open} label={location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed} fullBackdrop={personalising}>
+<SettingsSidebar {open} label={location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed}
+  dashboard={dashboardOpen ? analyticsDashboard : undefined} fullBackdrop={personalising || dashboardOpen}>
   {#snippet children(previewDock)}
     {#if personalising}
       {#if LoadedCardEditor}
@@ -499,6 +514,18 @@
   {/snippet}
 </SettingsSidebar>
 
+{#snippet analyticsDashboard()}
+  {#await loadAnalytics()}
+    <div class="dashboard-status" role="status"><span class="sr-only">Loading activity</span></div>
+  {:then { default: Dashboard }}
+    <Dashboard url={settingsUrl} admin={location.admin} onnavigate={onsection} onback={backAnalytics} />
+  {:catch}
+    <div role="alert" class="settings-content">Analytics could not load.
+      <Button href={location.home} onclick={event => { event.preventDefault(); backAnalytics(location.home); }}>Back to settings</Button>
+    </div>
+  {/await}
+{/snippet}
+
 {#snippet personalisePage(Editor: CardEditor, previewDock: HTMLDivElement | undefined)}
   <Editor inSidebar {previewDock} backHref={location.parent} onback={backSettings} initialLayouts={viewer?.settings.cardLayouts}
     save={preview ? undefined : saveCardLayout} />
@@ -508,7 +535,7 @@
   <SettingsOverview location={headingLocation} onclose={closeSettings} onback={backSettings}
     appearanceNote={viewer?.settings.liquidGlass === false ? 'Standard' : 'Liquid glass'}
     privacyNote={audiencesOptions.find(option => option.id === (viewer?.settings.social?.audience ?? 'friends'))?.label ?? 'Friends'}
-    {identity} libraryOnly={viewer?.access?.libraryOnly === true}
+    {identity} {showAnalytics} libraryOnly={viewer?.access?.libraryOnly === true}
     {returnFromPersonalise}
     saveForm={location.section && (fields.length || canEditName) ? draftForm : undefined} {busy} {dirty}
     footer={dirty ? saveControls : undefined}
@@ -537,7 +564,16 @@
 {/snippet}
 {#snippet settingsContent()}
   <section class="settings-main" aria-label={titles[data.section]}>
-      {#if data.section === 'features'}
+      {#if analyticsSectionOpen}
+        <AuthSurface>
+          {#each Object.entries(analyticsViews) as [name, label]}
+            {#if name !== 'title'}{@render pageLink(label, analyticsHref(settingsUrl, location.admin, { report: name }, true), 'list')}{/if}
+          {/each}
+        </AuthSurface>
+        {#if location.admin}<AuthSurface>{@render pageLink('Analytics collection', '/settings/analytics-policy', 'shield')}</AuthSurface>{/if}
+      {:else if data.section === 'analytics-policy' && canViewAnalytics(viewer) && collectionPolicy}
+        {#await loadAnalyticsPolicy() then { default: Policy }}<Policy policy={collectionPolicy}/>{:catch}{@render failedSection()}{/await}
+      {:else if data.section === 'features'}
         <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
           {#if featureGroups.length}
             {#each featureGroups as group (group.label)}
@@ -619,6 +655,13 @@
             <GlassSeparator />
           {/if}
           {@render demandSharing()}
+          {#if collectionPolicy}
+            <SettingsGroup inline label="Local analytics">
+              <p class="settings-field-help">{collectionPolicy.enabled ? 'Detailed activity collection is on.' : 'Detailed activity collection is off.'}
+                This installation keeps detailed analytics for {collectionPolicy.retentionDays} days.
+                Administrators can see retained searches, media visits and playback activity by profile.</p>
+            </SettingsGroup>
+          {/if}
         </form>
       {:else if data.section === 'appearance'}<form id={draftForm}
           class="settings-sections form-width"
@@ -1363,6 +1406,7 @@
           {#each Object.entries(policyPages) as [key, page] (key)}
             {@render pageLink(page.label, `/settings/policies?view=${key}`, page.icon)}
           {/each}
+          {@render pageLink('Analytics collection', '/settings/analytics-policy', 'history')}
         </AuthSurface>
       {:else if data.section === 'policies' && policy}
         {@const config = policy}
@@ -1567,6 +1611,12 @@
 
 
 <style>
+  .dashboard-status {
+    min-block-size: clamp(130px, 25dvh, 260px);
+    margin: var(--gutter);
+    background: var(--surface);
+    border-radius: var(--glass-surface-radius);
+  }
   .page-link-label { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
   .page-link-label + :global(.menu-row-note) { max-inline-size: 42%; overflow-wrap: anywhere; text-align: end; }
 

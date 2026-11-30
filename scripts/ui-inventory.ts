@@ -49,6 +49,9 @@ export function validateRecipeDispatches(recipes: readonly ReferenceRecipe[], di
 
 /** Internal renderers are demonstrated through their owner, not separate public widgets. */
 export const internalReferenceOwners: Record<string, InternalOwner> = {
+  'src/lib/analytics/ActivityChart.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard trends show activity counts and measured viewing time with selectable values.'},
+  'src/lib/analytics/ArtworkHighlight.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard highlights present media artwork, titles and their drill-down links.'},
+  'src/lib/analytics/RequestOutcomes.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard and request reports show playable request outcomes in the shared tile.'},
   'src/lib/auth/ui/GlassSeparator.svelte': {owner:'src/lib/ui/cards/editor/CardLayoutEditor.svelte',reason:'Personalise demonstrates the shared separator between groups.'},
   'src/lib/auth/ui/InviteSecret.svelte': {owner:'src/lib/settings/redesign/AdminInviteSettings.svelte',reason:'One-time output for issued invites.'},
   'src/lib/auth/ui/MemberInvites.svelte': {owner:'src/lib/ui/components/FriendsPanel.svelte',reason:'Friends owns the member invitation tab.'},

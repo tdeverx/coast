@@ -28,7 +28,7 @@ test('actual player report preserves start acknowledgement retry and final liste
  const calls:{event:string;positionSeconds:number;playedSeconds?:number}[]=[];
  let fail=true;const request=async(_path:string,payload:any)=>{calls.push(payload);if(fail){fail=false;throw Error('offline');}};
  const create=new Function('createPlaybackReports','capturePlaybackApi',new Bun.Transpiler({loader:'ts'}).transformSync(`
- let preview=false,active=true,startedSessionId='a',acknowledgedSessionId='',current=12,duration=100,audioMode=true,playedSeconds=7,trackingNotice='';
+ const page={data:{analyticsEnabled:false}}; let preview=false,active=true,startedSessionId='a',acknowledgedSessionId='',current=12,duration=100,audioMode=true,playedSeconds=7,trackingNotice='';
  const reports=createPlaybackReports(),player={session:{id:'a',startSeconds:0,durationSeconds:100},subtitlePrompt:false},media={paused:false};function accountPlayed(){};
  ${handler}
  return {report,position:(n:number,played:number)=>{current=n;playedSeconds=played;},notice:()=>trackingNotice};`));
@@ -46,7 +46,7 @@ test('the actual player stops at a withdrawn report acknowledgement without subm
  for(const replaced of [false,true]){
   const calls:string[]=[],closed:unknown[]=[],pauses:boolean[]=[];
   const create=new Function('createPlaybackReports','capturePlaybackApi','close','pause',new Bun.Transpiler({loader:'ts'}).transformSync(`
-   let preview=false,active=true,startedSessionId='a',acknowledgedSessionId='',current=20,duration=100,audioMode=false,playedSeconds=0,trackingNotice='';
+   const page={data:{analyticsEnabled:false}}; let preview=false,active=true,startedSessionId='a',acknowledgedSessionId='',current=20,duration=100,audioMode=false,playedSeconds=0,trackingNotice='';
    const reports=createPlaybackReports(),player={session:{id:'a',startSeconds:0,durationSeconds:100},subtitlePrompt:false},media={paused:false};function accountPlayed(){};
    ${handler}
    return {report,replace:()=>player.session={...player.session,id:'replacement'}};`));

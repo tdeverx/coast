@@ -2,6 +2,10 @@
   import { untrack } from 'svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import SettingsEditor from '#lib/settings/redesign/SettingsEditor.svelte';
+  import AnalyticsDashboard from '#lib/analytics/Dashboard.svelte';
+  import CollectionPolicy from '#lib/analytics/CollectionPolicy.svelte';
+  import ReportView from '#lib/analytics/ReportView.svelte';
+  import { analyticsPreview } from './demo/analytics.js';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
@@ -17,7 +21,11 @@
   let {name,scenario}: {name:string;scenario:string} = $props();
   let open = $state(false);
   let useGlass = $state(true);
-  let target = $state(untrack(() => settingsPreviewHref(scenario)));
+  const collectionPolicy = { enabled: false, retentionDays: 90 };
+  let target = $state(untrack(() => name === 'settings.analytics'
+    ? (['administrator','requests'].includes(scenario) ? '/settings/library-insights' : '/settings/insights')
+      + (scenario === 'requests' ? '?report=requests' : scenario === 'title' ? '?report=title&workId='+id : '')
+    : settingsPreviewHref(scenario)));
   const data = $derived(settingsPreviewData(target));
   let region = $state('GB');
   const regions = [{ id: 'GB', label: 'United Kingdom' }, { id: 'US', label: 'United States' }];
@@ -34,9 +42,18 @@
 </script>
 <!-- svelte-ignore a11y_click_events_have_key_events,a11y_no_static_element_interactions (Delegates keyboard-generated clicks on links as well.) -->
 <div class="settings-example" onclickcapture={relaySettingsLink}>
-  {#if name === 'settings.sidebar'}
+  {#if name === 'settings.analytics'}
+    <div class="dashboard-example">
+      {#if scenario === 'sparse' || scenario === 'unavailable' || scenario === 'loading'}
+        <ReportView overview data={scenario === 'loading' ? undefined : analyticsPreview(null, scenario, false)} loading={scenario === 'loading'} link={() => '/settings/insights'}/>
+      {:else}
+        <AnalyticsDashboard admin={target.startsWith('/settings/library-insights')} url={new URL(target,'https://preview.invalid')}
+          onback={href => target=href} onnavigate={href => target=href}/>
+      {/if}
+    </div>
+  {:else if name === 'settings.sidebar'}
     <Button onclick={()=>{target=settingsPreviewHref(scenario);open=true;}}>Open settings</Button>
-    <SettingsEditor {data} {target} {open} onclose={()=>open=false} onsection={href=>target=href} />
+    <SettingsEditor {data} {target} {open} {collectionPolicy} onclose={()=>open=false} onsection={href=>target=href} />
   {:else if name === 'settings.controls'}
     {#if scenario==='field'}
       <SettingsField label="Profile name" hint="Shown on your Coast profile."><input value="Alex" /></SettingsField>
@@ -45,6 +62,8 @@
     {:else if scenario==='switch'}
       <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
         description="Use glass effects where supported." />
+    {:else if scenario === 'collection-policy'}
+      <CollectionPolicy policy={collectionPolicy} />
     {:else}
       <SettingsGroup label="Display" icon="layers">
         <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
@@ -61,4 +80,7 @@
   {:else if name === 'account.invites'}<MemberInvites/>
   {/if}
 </div>
-<style>.settings-example {width:min(100%,48rem);}</style>
+<style>
+  .settings-example {width:min(100%,48rem);}
+  .dashboard-example { height:min(72dvh,44rem); }
+</style>

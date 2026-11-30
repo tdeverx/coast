@@ -16,6 +16,7 @@
 - [Books and comics](reading.md): shared browsing/tracking, lazy readers, Jellyfin file access, reading parties and acceptance limits.
 - [Social target and roadmap](social.md): first-pass implementation, privacy decisions and deferred social work.
 - [Personal taste matches](taste-match.md) defines the intended card score and how to judge changes against a viewer’s own history.
+- [Activity analytics](analytics.md) covers administrator access, collection, retention, metric definitions and the widget design references.
 - [Future connector contract](connectors.md): proposed HTTP/webhook boundary; not implemented.
 - [Design](design.md): inherited visual language and UI composition.
 - [Chart preview](chart-preview.md): non-approved chart families, fictional fixtures and preview isolation.

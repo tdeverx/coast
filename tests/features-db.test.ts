@@ -1,6 +1,7 @@
 import {beforeAll,afterAll,test,expect} from 'bun:test';
 import {getSql} from '../src/lib/server/db';
 import {defaultConfig} from '../src/lib/server/config';
+import { analyticsPolicy, changeAnalyticsPolicy } from '../src/lib/analytics/policy.server';
 import {featureDefinitions,featureValues} from '../src/lib/features';
 import {getFeatureConfig,requireFeature} from '../src/lib/server/features';
 import {updateUserSettings,resetUserSettings,undoSettingsReset,updateMemberFeatures,type SessionUser} from '../src/lib/server/auth';
@@ -47,6 +48,35 @@ run('per-user grants and member preferences share one value without granting oth
  expect(await updateMemberFeatures(actor,b,{permissions:{[feature]:false}})).toMatchObject({preferences:{[feature]:true}});
  await expect(requireFeature(b,feature)).rejects.toMatchObject({code:'feature_disabled'});
  await db`update users set settings=${{featurePermissions:grants}}::jsonb where id=${b}`;
+});
+run('analytics collection runs independently of the administrator dashboard experiment', async () => {
+ const db = getSql();
+ const key = 'analyticsDashboard';
+ async function expectDashboard(id: string, expected: boolean) {
+  expect((await getFeatureConfig(id)).features[key]).toBe(expected);
+  const [row] = await db`select coast_feature_enabled(${id}::uuid,${key}) as enabled`;
+  expect(row.enabled).toBe(expected);
+ }
+ try {
+  await changeAnalyticsPolicy({enabled:true});
+  await expectDashboard(a, false);
+  await updateMemberFeatures(actor, a, {permissions:{analyticsDashboard:true}});
+  await expectDashboard(a, false);
+  await updateUserSettings(actor, {features:{analyticsDashboard:true}});
+  await expectDashboard(a, true);
+  await expect(updateMemberFeatures(actor, b, {permissions:{analyticsDashboard:true}})).rejects.toMatchObject({status:403});
+  await db`update users set role='user' where id=${a}`;
+  await expectDashboard(a, false);
+  await db`update users set role='admin', access_defaults='{"libraryOnly":true}' where id=${a}`;
+  await expectDashboard(a, false);
+  await db`update users set access_defaults='{}' where id=${a}`;
+  await updateUserSettings(actor, {features:{analyticsDashboard:false}});
+  await expectDashboard(a, false);
+  expect((await analyticsPolicy()).enabled).toBe(true);
+ } finally {
+  await db`update users set role='admin',access_defaults='{}',settings=${{featurePermissions:grants}}::jsonb where id=${a}`;
+  await changeAnalyticsPolicy({enabled:false});
+ }
 });
 run('undo restore preserves preferences edited after the reset', async () => {
  await updateUserSettings(actor, {region:'US',fullWidth:false});

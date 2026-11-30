@@ -25,7 +25,7 @@ function overlayTarget(href: string, section = false) {
     ? settings ?? mediaDetailTarget(href,page.url) ?? (section || active ? sectionTarget(href,page.url) : null)
     : inviteProfileTarget(href);
   if (target && 'kind' in target) {
-    if (target.kind === 'settings' && (!page.data.user || !settingsTargetAllowed(target, page.data.user, page.data.capabilities?.cardLayouts))) return null;
+    if (target.kind === 'settings' && (!page.data.user || !settingsTargetAllowed(target, page.data.user, page.data.capabilities))) return null;
     if (page.data.user?.access?.libraryOnly && target.kind !== 'settings') return null;
   }
   return target;

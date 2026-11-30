@@ -1001,7 +1001,7 @@ export const playbackSessions = pgTable('playback_sessions', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-}, t => [index('playback_sessions_shared_cleanup_idx').on(t.cleanupAttemptedAt).where(sql`${t.cleanupPending}`),index('playback_sessions_share_viewer_idx').on(t.shareViewerId,t.createdAt).where(sql`${t.shareId} is not null`),index('playback_sessions_share_history_idx').on(t.updatedAt.desc(),t.id.desc()).where(sql`${t.shareId} is not null`)]);
+}, t => [index('playback_sessions_viewing_idx').on(t.viewingId).where(sql`${t.viewingId} is not null`),index('playback_sessions_shared_cleanup_idx').on(t.cleanupAttemptedAt).where(sql`${t.cleanupPending}`),index('playback_sessions_share_viewer_idx').on(t.shareViewerId,t.createdAt).where(sql`${t.shareId} is not null`),index('playback_sessions_share_history_idx').on(t.updatedAt.desc(),t.id.desc()).where(sql`${t.shareId} is not null`)]);
 export const mediaRequests = pgTable(
   'media_requests',
   {
@@ -1703,3 +1703,76 @@ export const serverStreamSessions=pgTable('server_stream_sessions',{
  sessionId:text('session_id').notNull(),externalItemId:text('external_item_id').notNull(),snapshot:jsonb('snapshot').notNull(),
  firstSeenAt:timestamp('first_seen_at',{withTimezone:true}).notNull().defaultNow(),lastSeenAt:timestamp('last_seen_at',{withTimezone:true}).notNull().defaultNow(),endedAt:timestamp('ended_at',{withTimezone:true}),
 },table=>[uniqueIndex('server_stream_sessions_active_unique').on(table.instanceId,table.sessionId).where(sql`${table.endedAt} is null`),index('server_stream_sessions_history_idx').on(table.lastSeenAt.desc(),table.id.desc())]);
+
+// Optional local analytics. Actor and work foreign keys also erase derived contributions on deletion.
+const analyticsTime = (name: string) => timestamp(name, { withTimezone: true });
+const analyticsRanges = customType<{ data: string }>({ dataType: () => 'int4multirange' });
+export const analyticsPeriods = pgTable('analytics_periods', {
+  id: uuid('id').primaryKey().defaultRandom(), startedAt: analyticsTime('started_at').notNull().defaultNow(),
+  endedAt: analyticsTime('ended_at'),
+}, t => [uniqueIndex('analytics_one_active_period').on(sql`(true)`).where(sql`${t.endedAt} is null`)]);
+export const analyticsEvents = pgTable('analytics_events', {
+  id: uuid('id').primaryKey(), userId: uuid('user_id').references(() => users.id, {onDelete:'cascade'}),
+  ownerId: uuid('owner_id').references(() => users.id, {onDelete:'cascade'}), shareId: uuid('share_id'), guestId: uuid('guest_id'),
+  kind: text('kind').notNull(), occurredAt: analyticsTime('occurred_at').notNull(), receivedAt: analyticsTime('received_at').notNull().defaultNow(),
+  workId: uuid('work_id').references(() => works.id, {onDelete:'cascade'}), mediaKey: text('media_key'),
+  sessionId: uuid('session_id'), viewingId: uuid('viewing_id'), journeyId: uuid('journey_id'), parentId: uuid('parent_id'),
+  surface: text('surface'), shelf: text('shelf'), position: integer('position'),
+  query: text('query'), resultCount: integer('result_count'), resultState: text('result_state'), reason: text('reason'),
+  activeSeconds: integer('active_seconds'), readingPage: integer('reading_page'), readingFraction: real('reading_fraction'), edition:text('edition'),
+  processedAt: analyticsTime('processed_at'),
+}, t => [index('analytics_events_actor_work_idx').on(t.userId,t.workId,t.occurredAt),
+  index('analytics_events_parent_idx').on(t.parentId).where(sql`${t.parentId} is not null`),
+  index('analytics_events_search_idx').on(t.userId,t.sessionId,t.occurredAt).where(sql`${t.kind}='search'`),
+  index('analytics_events_kind_time_idx').on(t.kind,t.occurredAt),index('analytics_events_retention_idx').on(t.occurredAt),index('analytics_events_projection_idx').on(t.receivedAt,t.id).where(sql`${t.processedAt} is null`)]);
+export const analyticsDaily = pgTable('analytics_daily', {
+  requestId:uuid('request_id').references(()=>mediaRequests.id,{onDelete:'cascade'}),
+  day: date('day').notNull(), userId: uuid('user_id').references(() => users.id, {onDelete:'cascade'}),
+  ownerId: uuid('owner_id').references(() => users.id, {onDelete:'cascade'}), shareId: uuid('share_id'),
+  workId: uuid('work_id').references(() => works.id, {onDelete:'cascade'}), actorKey: text('actor_key').notNull(),
+  subjectKey: text('subject_key').notNull(), kind: text('kind').notNull(), surface: text('surface').notNull(),
+  shelf: text('shelf').notNull(), evidence: text('evidence').notNull(), occurrences: integer('occurrences').notNull(), activeSeconds:integer('active_seconds').notNull().default(0),
+}, t => [primaryKey({columns:[t.day,t.actorKey,t.subjectKey,t.kind,t.surface,t.shelf,t.evidence]}),
+  index('analytics_daily_request_idx').on(t.requestId).where(sql`${t.requestId} is not null`),
+  index('analytics_daily_actor_day_idx').on(t.userId,t.day),index('analytics_daily_work_day_idx').on(t.workId,t.day)]);
+export const analyticsCoverage = pgTable('analytics_coverage', {
+  userId: uuid('user_id').notNull().references(() => users.id, {onDelete:'cascade'}),
+  workId: uuid('work_id').notNull().references(() => works.id, {onDelete:'cascade'}),
+  day: date('day').notNull(), viewingId: uuid('viewing_id').notNull(), durationSeconds: integer('duration_seconds').notNull(),
+  intervals: analyticsRanges('intervals').notNull(), edition:text('edition').notNull().default(''),
+}, t=>[primaryKey({columns:[t.userId,t.workId,t.day,t.viewingId]}),index('analytics_coverage_work_idx').on(t.workId,t.day)]);
+export const analyticsRequestHistory = pgTable('analytics_request_history', {
+  id: uuid('id').primaryKey().defaultRandom(), requestId: uuid('request_id').notNull().references(()=>mediaRequests.id,{onDelete:'cascade'}),
+  userId: uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  mediaId: uuid('media_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
+  periodId: uuid('period_id').notNull().references(()=>analyticsPeriods.id), observedAt: analyticsTime('observed_at').notNull().defaultNow(),
+  state: text('state').notNull(), initial: boolean('initial').notNull(), isPlayable: boolean('is_playable').notNull(),
+  is4k: boolean('is_4k').notNull(), seasons: integer('seasons').array().notNull(),
+  eligibleEpisodeIds:uuid('eligible_episode_ids').array().notNull(), playableEpisodeIds:uuid('playable_episode_ids').array().notNull(),
+},t=>[index('analytics_request_timeline_idx').on(t.requestId,t.observedAt.desc()),index('analytics_request_cohort_idx').on(t.observedAt,t.userId)]);
+
+// Small per-title invalidations are consumed by the analytics worker; summaries never scan the playback log on a page visit.
+export const analyticsFactQueue = pgTable('analytics_fact_queue', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  queuedAt: analyticsTime('queued_at').notNull().defaultNow(),
+}, t => [primaryKey({columns:[t.userId,t.workId]}), index('analytics_fact_queue_age_idx').on(t.queuedAt)]);
+export const analyticsFacts = pgTable('analytics_facts', {
+  kind: text('kind').notNull(), sourceId: uuid('source_id').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  occurredAt: analyticsTime('occurred_at').notNull(), dateKnown: boolean('date_known').notNull(),
+  provenance: text('provenance').notNull(), observed: boolean('observed').notNull(),
+  seconds: integer('seconds'), repeated: boolean('repeated').notNull().default(false),
+}, t => [primaryKey({columns:[t.kind,t.sourceId]}), index('analytics_facts_actor_idx').on(t.userId,t.occurredAt,t.workId),
+  index('analytics_facts_work_idx').on(t.workId,t.occurredAt,t.userId), index('analytics_facts_period_idx').on(t.occurredAt),
+  index('analytics_facts_session_retention_idx').on(t.occurredAt).where(sql`${t.kind} in ('read','video')`),
+  index('analytics_facts_uptake_idx').on(t.userId,t.workId,t.occurredAt,t.observed)
+    .where(sql`${t.dateKnown} and (${t.kind}='video' and ${t.seconds}>=120 or ${t.kind} in ('listen','read','game','watch'))`)]);
+
+export const analyticsOpenings = pgTable('analytics_openings', {
+  userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
+  day:date('day').notNull(), periodId:uuid('period_id').notNull().references(()=>analyticsPeriods.id),
+  openedAt:analyticsTime('opened_at').notNull(), archivedObserved:boolean('archived_observed').notNull().default(false),
+},t=>[primaryKey({columns:[t.day,t.userId,t.workId,t.periodId]}),index('analytics_openings_work_idx').on(t.workId,t.openedAt)]);

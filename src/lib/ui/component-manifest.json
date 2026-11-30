@@ -70,6 +70,8 @@
       "Icon"
     ],
     "usedBy": [
+      "src/lib/analytics/CollectionPolicy.svelte",
+      "src/lib/analytics/Dashboard.svelte",
       "src/lib/auth/ui/AccountAccess.svelte",
       "src/lib/auth/ui/InviteCodeField.svelte",
       "src/lib/auth/ui/InviteSecret.svelte",
@@ -232,6 +234,7 @@
       "MetricGrid"
     ],
     "usedBy": [
+      "src/lib/analytics/ReportView.svelte",
       "src/lib/games/Details.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/profile/TasteComparison.svelte",
@@ -448,6 +451,10 @@
     "path": "src/lib/ui/components/Icon.svelte",
     "elements": [],
     "usedBy": [
+      "src/lib/analytics/ArtworkHighlight.svelte",
+      "src/lib/analytics/Dashboard.svelte",
+      "src/lib/analytics/ReportView.svelte",
+      "src/lib/analytics/RequestOutcomes.svelte",
       "src/lib/auth/ui/ImportRow.svelte",
       "src/lib/auth/ui/ProfileArtworkPicker.svelte",
       "src/lib/auth/ui/ProfileManager.svelte",
@@ -475,6 +482,7 @@
       "src/lib/ui/components/InlineField.svelte",
       "src/lib/ui/components/IntegrationSettings.svelte",
       "src/lib/ui/components/MediaCard.svelte",
+      "src/lib/ui/components/MetricGrid.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PersistentPlayer.svelte",
       "src/lib/ui/components/PlaybackTimeline.svelte",
@@ -674,8 +682,11 @@
   },
   "MetricGrid": {
     "path": "src/lib/ui/components/MetricGrid.svelte",
-    "elements": [],
+    "elements": [
+      "Icon"
+    ],
     "usedBy": [
+      "src/lib/analytics/ReportView.svelte",
       "src/lib/games/Details.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/profile/PersonalTaste.svelte",

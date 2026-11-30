@@ -1,17 +1,22 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   let {
     items,
-  }: { items: { label: string; value: string | number | null; detail?: string; text?: boolean }[] } =
+  }: { items: { label: string; value: string | number | null; detail?: string; text?: boolean; href?: string; fraction?: number; comparison?: string }[] } =
     $props();
 </script>
 
 <dl class="metrics">
   {#each items as item}<div>
-      <dt>{item.label}</dt>
+      <dt>{#if item.href}<a href={item.href}>{item.label}<Icon name="right" size={14}/></a>{:else}{item.label}{/if}</dt>
       <dd class:copy={item.text} class:missing={item.value === null}>
         {typeof item.value === 'number' ? item.value.toLocaleString() : item.value ?? 'No data'}
       </dd>
       {#if item.detail}<p>{item.detail}</p>{/if}
+      {#if item.comparison}<p class="comparison">{item.comparison}</p>{/if}
+      {#if item.fraction != null && Number.isFinite(item.fraction)}
+        <progress aria-label={item.label} max="1" value={Math.max(0, Math.min(1, item.fraction))}></progress>
+      {/if}
     </div>{/each}
 </dl>
 
@@ -48,7 +53,10 @@
     letter-spacing: var(--tracking-tight);
     line-height: var(--leading-normal);
   }
+  dt a { display:inline-flex; align-items:center; gap:2px; color:var(--ink); font-weight:var(--weight-semibold); }
+  progress { order:2; inline-size:100%; block-size:5px; accent-color:var(--accent); }
   dd.missing { color: var(--muted); }
+  .comparison { color:var(--muted); font-variant-numeric:tabular-nums; }
   p {
     order: 2;
     margin: 0;

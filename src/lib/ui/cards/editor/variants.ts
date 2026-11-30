@@ -1,25 +1,6 @@
-import type { IconName } from '#lib/ui/components/Icon.svelte';
-import type { MediaCardShape } from '#lib/ui/types.js';
 import type { CardKind } from './examples';
 import type { CardLayoutTarget } from '../layout';
-
-export const variantStyle: Record<CardKind, {
-  shape: MediaCardShape;
-  icon: IconName;
-}> = {
-  movie: { shape: 'poster', icon: 'film' },
-  show: { shape: 'poster', icon: 'party' },
-  season: { shape: 'poster', icon: 'collection' },
-  episode: { shape: 'fanart', icon: 'play' },
-  collection: { shape: 'poster', icon: 'collection' },
-  album: { shape: 'square', icon: 'collection' },
-  track: { shape: 'square', icon: 'volume' },
-  artist: { shape: 'circle', icon: 'user' },
-  game: { shape: 'square', icon: 'gamepad' },
-  book: { shape: 'poster', icon: 'library' },
-  comic: { shape: 'poster', icon: 'image' },
-  person: { shape: 'circle', icon: 'user' },
-};
+import { cardKindStyle } from '../kind-style';
 
 export type CardVariant = {
   id: CardLayoutTarget;
@@ -41,4 +22,4 @@ export const variants: readonly [CardVariant, ...CardVariant[]] = [
   { id: 'person', label: 'Person', kind: 'person' },
 ];
 
-export const variantOptions = variants.map(option => ({ ...option, icon: variantStyle[option.kind].icon }));
+export const variantOptions = variants.map(option => ({ ...option, icon: cardKindStyle[option.kind].icon }));

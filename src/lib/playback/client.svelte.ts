@@ -1,3 +1,4 @@
+import { beginAttempt, attachAttempt, preparationFailed, playbackObservation } from '#lib/analytics/playback-client.js';
 import { PlaybackSavePending } from '#lib/playback/stop.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { ApiError, api, capturePlaybackApi } from '#lib/ui/client.js';
@@ -130,6 +131,8 @@ export async function playMedia(
   releasePreparation=()=>{if(syncSwitch&&syncedPlayer.room?.id===room?.id)syncedPlayer.changing=false;};
   const current=()=>revision===preparationRevision&&!abort.signal.aborted;
   player.preparationStartedAt = performance.now();
+  const attempt=beginAttempt(mediaId,options.fallbackSessionId ?? options.reconfigureSessionId,options.continuationId);
+  let prepared=false, failed=false;
   browserDiagnostic('playback.start');
   try {
     if (!previous) {
@@ -164,6 +167,7 @@ export async function playMedia(
       },
     },'POST',{signal:abort.signal});
     if(!current() || previous && player.session?.id !== previous.id){await request(`playback/${session.id}/progress`,{event:'stop',positionSeconds:session.startSeconds,durationSeconds:session.durationSeconds}).catch(()=>{});return;}
+    attachAttempt(attempt,session); prepared=true;
     if (previous) {
       const atSwitch = controller?.snapshot();
       const start = atSwitch?.positionSeconds ?? session.startSeconds;
@@ -192,6 +196,7 @@ export async function playMedia(
     if(syncSwitch)await syncedCommand('item',{playbackId:session.id,queueIndex:Math.max(0,player.audioIndex),...(session.mediaType==='audio'?{queue:player.audioQueue.map(item=>item.id)}:{})});
   } catch (error) {
     if(!current())return;
+    if (!prepared) {preparationFailed(attempt,false);failed=true;}
     if(syncSwitch&&player.session)await controller?.stop();
     // HTTP outcomes have a server request event and a detailed preparation result.
     if (!(error instanceof ApiError) && !(error instanceof PlaybackSavePending)) browserDiagnostic('playback.failed', {
@@ -199,6 +204,7 @@ export async function playMedia(
     });
     throw error;
   } finally {
+    if (!prepared && !failed && !current()) preparationFailed(attempt,true);
     if(current()){preparing=undefined;player.loading = false;releasePreparation?.();releasePreparation=undefined;}
   }
 }
@@ -267,6 +273,8 @@ export async function advanceMusic(direction:1|-1=1,continuing=false,replacingQu
   if(intent!==preparationRevision)return;
   if(syncedPlayer.room&&!canControlPlayback())return;
   if(syncedPlayer.room&&!replacingQueue)player.audioQueue=syncedPlayer.room.queueItems;
+  if (!continuing && !replacingQueue && direction===1 && player.session?.mediaType==='audio' && player.audioIndex+1<player.audioQueue.length)
+    playbackObservation(player.session,'music_skip');
   let index=player.audioIndex+direction;
   const skipped:string[]=[];
   while(index>=0&&index<player.audioQueue.length){
