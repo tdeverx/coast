@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures } from '../src/lib/server/auth';
 import {
-  beginHomePicker, chooseHomeProfile, claimHomeProfile, hasSwitchableHomeProfile, homeProfilePicker, linkHomeMember,
+  beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, linkHomeMember,
   offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
 } from '../src/lib/server/auth/home-profiles.server';
 import { managedLibrary, managedDetails } from '../src/lib/server/auth/managed-library.server';
@@ -39,9 +39,7 @@ async function ownerSession() {
 }
 
 test.skipIf(!enabled)('managed identities have independent activity, an owner re-entry check and a one-time claim', async () => {
-  expect(await hasSwitchableHomeProfile(owner.id)).toBe(false);
   const profile = await saveHomeProfile(owner,{name:'Jamie',locked:true,pin:'1234'});
-  expect(await hasSwitchableHomeProfile(owner.id)).toBe(true);
   const original = await ownerSession();
   await beginHomePicker(owner.id,original.token);
   expect((await authenticateSession(original.token))?.home?.choosing).toBe(true);

@@ -83,29 +83,23 @@
 {/snippet}
 
 {#snippet shortcuts()}
-  {@const hasProfileActions = !!(quickAccount.href || quickAccount.showStatus || quickAccount.canSwitch)}
   <AuthSurface>
-    {#if hasProfileActions}
-      <button class="menu-row quick-profile-identity" type="button" aria-label={`Profile options for ${quickAccount.name}`}
-        aria-expanded={profileExpanded} aria-controls={profileControlsId} onclick={() => profileExpanded = !profileExpanded}>
-        <AccountIdentity name={quickAccount.name} avatar={quickAccount.avatar} />
-        <span class="menu-chevron profile-chevron" class:expanded={profileExpanded} aria-hidden="true"><Icon name="right" size={16} /></span>
-      </button>
-      <ServiceDisclosure id={profileControlsId} expanded={profileExpanded} liveBackdrop>
-        {#if quickAccount.href}{@render row('View profile', 'user', quickAccount.href)}{/if}
-        {#if quickAccount.showStatus}<QuickAccessStatus />{/if}
-        {#if quickAccount.canSwitch}{@render row('Switch profile', 'logout', '/home-profiles')}{/if}
-      </ServiceDisclosure>
-    {:else}
-      <div class="menu-row settings-display-row quick-profile-identity">
-        <AccountIdentity name={quickAccount.name} avatar={quickAccount.avatar} />
-      </div>
-    {/if}
-    {#if !quickAccount.canSwitch}
-      <form class="quick-profile-action" method="POST" action="/logout" onsubmit={event => { if (preview) event.preventDefault(); }}>
-        <Button class="inset-row-action" emphasis="subtle" type="submit" icon="logout" iconSize={16} label="Sign out" title="Sign out" />
-      </form>
-    {/if}
+    <button class="menu-row quick-profile-identity" type="button" aria-label={`Profile options for ${quickAccount.name}`}
+      aria-expanded={profileExpanded} aria-controls={profileControlsId} onclick={() => profileExpanded = !profileExpanded}>
+      <AccountIdentity name={quickAccount.name} avatar={quickAccount.avatar} />
+      <span class="menu-chevron profile-chevron" class:expanded={profileExpanded} aria-hidden="true"><Icon name="right" size={16} /></span>
+    </button>
+    <ServiceDisclosure id={profileControlsId} expanded={profileExpanded} liveBackdrop>
+      {#if quickAccount.href}{@render row('View profile', 'user', quickAccount.href)}{/if}
+      {#if quickAccount.showStatus}<QuickAccessStatus />{/if}
+      {#if quickAccount.canSwitch}
+        {@render row('Switch profile', 'logout', '/home-profiles')}
+      {:else}
+        <form method="POST" action="/logout" onsubmit={event => { if (preview) event.preventDefault(); }}>
+          <button class="menu-row menu-row-danger" type="submit"><Icon name="logout" size={16} /><span>Sign out</span></button>
+        </form>
+      {/if}
+    </ServiceDisclosure>
   </AuthSurface>
   {#if quickAccount.showPlanning}{@render shortcut('Planning', 'list', '/planning')}{/if}
   {#if quickAccount.linkedHomes}{@render shortcut('Linked homes', 'link', '/home-profiles/linked')}{/if}
@@ -237,7 +231,6 @@
   .overview-note { flex: 0 1 auto; max-inline-size: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .overview-note + .menu-chevron { margin-inline-start: 0; }
   .settings-root-group { display: grid; gap: var(--auth-action-gap); }
-  .quick-profile-action { justify-self: end; }
   .quick-profile-identity :global(.menu-action-label > span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .profile-chevron { transition: transform var(--motion) var(--ease); }
   .profile-chevron.expanded { transform: rotate(90deg); }

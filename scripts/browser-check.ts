@@ -212,6 +212,8 @@ try {
 
   step = 'logout and login';
   await openQuickAccess();
+  await expect(quickAccess.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+  await quickAccess.getByRole('button', { name: /^Profile options for /, expanded: false }).click();
   await quickAccess.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Username', { exact: true }).fill(username);

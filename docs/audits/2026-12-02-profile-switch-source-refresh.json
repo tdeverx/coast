@@ -1,0 +1,45 @@
+{
+  "epoch": "2026-12-02-profile-switch",
+  "baseline": "67491120f1be8c5462ddbb85697f7c13147ce68f",
+  "blanketAcceptance": false,
+  "scope": [
+    "Show the existing profile picker when Home Profiles is enabled, including an owner with one profile. Keep the picker accessible from an active managed profile.",
+    "Place the labeled Switch profile or Sign out action at the bottom of the profile disclosure so both use the same layout."
+  ],
+  "files": {
+    "scripts/browser-check.ts": {
+      "previous": "b4fd587ddd37c6981f757b562dae9704794af1629691f15b3a030926442497fd",
+      "current": "29ef4424b5b1432be85ad9496863b45981b1cc142676888e2d4edf81227e4fd8"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "e7af85003975b6d60fcb0b74827591b48d731846529edd99f1a3d4e0752341cc",
+      "current": "2fd9dbd6ce0af8412f62e444cae918a2c4e07f4d4fe8c36804d1b57312df77d6"
+    },
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "20a81b74775d90c72aaf75e7feb53a8684491a8c81deedac0e9ce1cf207b558e",
+      "current": "ec489cd1a98dc82effe3749ea1473c64bae2be6596866fbd95acf186769f63df"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "f29e7e346bf59b5aadfccbbe2af4e8375c7211dbdbc686bada618583e172809b",
+      "current": "ebf252be6aed3fc66396f18ea4c4d142f404048737dac83fd00e5276032b166f"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "d6bbef8ab96b398c69294e8a280808b973748bc0db42b7dfbce2d42ed93e33e6",
+      "current": "b8e0e01cd16634874b4a83b21ad40be8e7d2c9bd2d13fb4da794d29b1d7b8659"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "a9aa770f3165a54e28b5cfb6451042b9a7f5a4ae1c7700fe19aeb984bf5505af",
+      "current": "a125e16659e759beea2c571b2b181c38a97360ea9f1d5fa74dfd8911764c9ec3"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c65c9484e326cc44cfec95ad147dce2f81bad1e2af73b94f0367a389125caa28",
+      "current": "c463d282ad5a0a1779ce66ee5328c200d5c64370d8a95e310dbd6b5b3a1f03e3"
+    }
+  },
+  "verification": {
+    "local": [
+      "In dev, the profile dropdown showed a labeled Switch profile as its last row. The link opened the existing profile picker and browser Back restored the sidebar.",
+      "The browser smoke test opens the profile dropdown before using Sign out on a fixture without Home Profiles."
+    ]
+  }
+}

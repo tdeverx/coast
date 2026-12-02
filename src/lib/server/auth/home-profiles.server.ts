@@ -63,19 +63,6 @@ export async function listHomeProfiles(actor: SessionUser | null) {
   `;
 }
 
-export async function hasSwitchableHomeProfile(ownerId: string): Promise<boolean> {
-  const [row] = await getSql()<{ available: boolean }[]>`
-    SELECT EXISTS (
-      SELECT 1 FROM home_profiles p
-      JOIN users member ON member.id=p.member_id AND member.role='user' AND NOT member.disabled
-        AND coalesce(member.membership_expires_at>now(),true)
-      WHERE p.owner_id=${ownerId} AND NOT p.owner_profile
-        AND (member.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
-    ) AS available
-  `;
-  return row.available;
-}
-
 export async function homeProfilePicker(ownerId: string, manage=false): Promise<Profile[]> {
   await requireFeature(ownerId, 'homeProfiles');
   const db = getSql();
