@@ -23,7 +23,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id:'onboarding.panels', category:'components', title:'Segment panels', family:'production', example:'onboarding.panels', sources:['src/lib/auth/ui/SegmentPanels.svelte'], scenarios:['horizontal','vertical'] },
   { id: 'settings.sidebar', category: 'compositions', title: 'Settings sidebar', family: 'settings', example: 'settings.sidebar',
     sources: ['src/lib/settings/redesign/SettingsEditor.svelte'],
-    scenarios: ['personal', 'administrator', ...settingsSections.map(([section])=>section), 'invitations', 'invitation-defaults', 'unmatched-jellyfin', 'unmatched-trakt'] },
+    scenarios: ['quick-access', 'administrator', ...settingsSections.map(([section])=>section), 'invitations', 'invitation-defaults', 'unmatched-jellyfin', 'unmatched-trakt'] },
   { id: 'settings.controls', category: 'components', title: 'Settings controls', family: 'settings', example: 'settings.controls',
     sources: ['src/lib/settings/SettingsField.svelte', 'src/lib/settings/SettingsChoice.svelte', 'src/lib/settings/SettingsSwitch.svelte', 'src/lib/settings/SettingsGroup.svelte','src/lib/analytics/CollectionPolicy.svelte'],
     scenarios: ['field', 'choice', 'switch', 'disclosure', 'collection-policy'] },

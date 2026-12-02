@@ -3573,7 +3573,18 @@
   },
   "PersistentPlayer": {
     "path": "src/lib/ui/components/PersistentPlayer.svelte",
-    "props": []
+    "props": [
+      {
+        "name": "concealed",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      }
+    ]
   },
   "PlaybackTimeline": {
     "path": "src/lib/ui/components/PlaybackTimeline.svelte",

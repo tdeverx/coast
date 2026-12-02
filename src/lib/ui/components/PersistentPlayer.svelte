@@ -35,6 +35,7 @@
 
   const { api, change } = useClient();
 
+  let { concealed = false }: { concealed?: boolean } = $props();
   const { player, preview } = usePlayback();
   const menuFixture = preview ? useMenuPreview() : undefined;
 
@@ -150,7 +151,7 @@
     ...new Set(player.session?.sources.map((source) => source.edition ?? '') ?? []),
   ] : []);
   const showQuality = $derived(!audioMode && (!!videoQuality || editions.length > 1));
-  const tabTitle = $derived(!preview && active && !audioMode && !player.browsing && player.session
+  const tabTitle = $derived(!preview && !concealed && active && !audioMode && !player.browsing && player.session
     ? playbackTabTitle(player.session) : undefined);
   $effect(() => {
     if (tabTitle) return overridePlaybackTabTitle(tabTitle);
@@ -803,20 +804,21 @@
     host.addEventListener('pointercancel', cancelPlayerTap);
     const key = (e: KeyboardEvent) => {
       if (
-        !active ||
+        concealed || !active ||
         e.defaultPrevented ||
         ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A'].includes((e.target as HTMLElement)?.tagName)
       )
         return;
-      if (e.key === ' ') {
+      const overlayOpen = () => document.querySelector('[popover]:popover-open, dialog[open]');
+      if (e.key === ' ' && !overlayOpen()) {
         e.preventDefault();
         void toggle();
       }
-      if (e.key === 'Escape' && !audioMode && !document.querySelector('dialog[open]')) {
+      if (e.key === 'Escape' && !audioMode && !overlayOpen()) {
         toggleUi();
       }
       if (e.key.toLowerCase() === 'c' && !audioMode && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey &&
-          !document.querySelector('[popover]:popover-open, dialog[open]')) toggleCrop();
+          !overlayOpen()) toggleCrop();
     };
     document.addEventListener('keydown', key);
     for (const event of ['pointermove', 'pointerdown', 'touchstart', 'keydown'])
@@ -869,9 +871,9 @@
   onended={() => { if (audioMode) void ended(); }}
   onerror={() => { if (audioMode) nativeFailure(); }}
 ><track kind="captions" /></audio>
-<div bind:this={host} class="player" class:active={active && !audioMode} class:switching={!!switchingVideo}
+<div bind:this={host} class="player" class:active={active && !audioMode && !concealed} class:switching={!!switchingVideo}
   class:caption-clearance={player.controlsVisible || player.paused}
-  aria-hidden={!active || audioMode} aria-busy={!!switchingVideo}>
+  aria-hidden={!active || audioMode || concealed} aria-busy={!!switchingVideo}>
   <video
     bind:this={video}
     data-player="playback"
@@ -914,7 +916,7 @@
     </div>
   {/if}
 </div>
-{#if active}
+{#if active && !concealed}
   <div
     class="playback-chrome"
     class:chrome-hidden={!player.controlsVisible && !player.paused}
@@ -1072,7 +1074,7 @@
   <SubtitleSearchDialog controls={subtitles} title={player.session?.title ?? 'Video'} selected={subtitle} />
 {/if}
 <Dialog
-  open={player.subtitlePrompt}
+  open={player.subtitlePrompt && !concealed}
   title="Subtitles"
   onclose={() => {
     if (player.subtitlePrompt) void close();

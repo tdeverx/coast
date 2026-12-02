@@ -12,7 +12,15 @@
   }
   .service-details.expanded { grid-template-rows: 1fr; opacity: 1; }
   .service-details.live-backdrop { opacity: 1; transition-property: grid-template-rows; }
+  :global(.menu-content) > .service-details {
+    --service-disclosure-gap: var(--menu-inset);
+    margin-block-start: 0;
+  }
   .details-clip { min-height: 0; overflow: visible clip; }
-  .details-content { display: grid; gap: var(--auth-gap); padding-top: var(--auth-action-gap); }
+  .details-content {
+    display: grid;
+    gap: var(--service-disclosure-gap, var(--auth-gap));
+    padding-top: var(--service-disclosure-gap, var(--auth-action-gap));
+  }
   @media (prefers-reduced-motion: reduce) { .service-details { transition: none; } }
 </style>

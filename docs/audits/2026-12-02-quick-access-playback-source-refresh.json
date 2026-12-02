@@ -1,0 +1,143 @@
+{
+  "epoch": "2026-12-02-quick-access-playback",
+  "baseline": "cc856c699e14bc0b40755ab0d872e2fdde817d4f",
+  "blanketAcceptance": false,
+  "scope": [
+    "Keep foreground player state when shallow-opening a title or sidebar. Give open overlays ownership of keyboard shortcuts.",
+    "Open the sidebar from the account avatar. The profile row discloses View profile, Activity status and the labeled Switch profile action when available. Keep direct sign-out for accounts without a switchable profile.",
+    "Show personal and admin settings on the sidebar home. Keep the gated analytics reports as ordinary settings destinations and defer report loading until opened.",
+    "Center each row of the profile picker, including a single profile selected for PIN entry."
+  ],
+  "files": {
+    "docs/analytics.md": {
+      "previous": "5cf8ead330d42d327f8e69e4cbd90f7a3243b27623681c08fe3f4d923a1e0f54",
+      "current": "e7ce8c499268616dbd840f90d3721251bf589a8714c6c849236677092918cb82"
+    },
+    "scripts/browser-check.ts": {
+      "previous": "5042b13feadde02536d0217c44860de2387cb6913740496c2ab75d8787aac0e4",
+      "current": "b4fd587ddd37c6981f757b562dae9704794af1629691f15b3a030926442497fd"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "88cf07fcef9bd0bc178ce6d3471052d4c4b5144e308063dc994daa4bb48408c4",
+      "current": "8a25a6d358a89935c5ced8dd120089196db932871753afc5ed2a626e61b77bf9"
+    },
+    "src/app.d.ts": {
+      "previous": "783604d87fc3a3271c5c93a20defd3229c6f186bc0dff49298784015d8c7170a",
+      "current": "5af987503fc877bf3836beb92f190cd960db5ce3f52f82a50afec67250382c6b"
+    },
+    "src/lib/analytics/Dashboard.svelte": {
+      "previous": "1082f024bc66449b977fe849e707c0321f4396bc038a14d738354e065a9cb164",
+      "current": "cddaea4fef000d2e177f2bfb3f86c428c19d15012cb14370a5961370e24f49bd"
+    },
+    "src/lib/auth/ui/ProfilePicker.svelte": {
+      "previous": "97a43ef62192ce1bf37b73eb473cfcf8ec5413ae8fc75fdd68a77cf896b4bc4a",
+      "current": "b20eb85148f0ce90ee21af95339861bdfbe9bbe07209a2d9b8bea226276c8e3d"
+    },
+    "src/lib/auth/ui/ServiceDisclosure.svelte": {
+      "previous": "ea40ce391f8e8aeb71432adc112888ca76abd86310c946b2f624193d3fe2c66e",
+      "current": "ebda547fe32e35f866d0344b3db40b73f89e8f8d5e9ff1e3e31b3fd282ea435d"
+    },
+    "src/lib/media/DetailPanel.svelte": {
+      "previous": "4f4b26131ace4f1e20c07b9101caecbd308aa7193612c109b768f1eddbaf7e37",
+      "current": "5582899c507d06b8dc666e7c0673027b3f919519d7a38a7b34df0f1ea7554fc2"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "2fd9dbd6ce0af8412f62e444cae918a2c4e07f4d4fe8c36804d1b57312df77d6",
+      "current": "e7af85003975b6d60fcb0b74827591b48d731846529edd99f1a3d4e0752341cc"
+    },
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "1cf532ceb5ffc07db1cb0d7b07300807eac543008affc8bca98a9fc9c95e5026",
+      "current": "20a81b74775d90c72aaf75e7feb53a8684491a8c81deedac0e9ce1cf207b558e"
+    },
+    "src/lib/settings/SettingsSidebar.svelte": {
+      "previous": "228539b44ccfc15cfb4725ee2851b636ebb8367c68a26a5f15b9e3f04a55d3f6",
+      "current": "f61756ecaae79903d0542bc32089d501ffc404cab5d9b07b70a97ed260b21d82"
+    },
+    "src/lib/settings/navigation.ts": {
+      "previous": "396c794e94798ba0b17c6de263b464ff59ea4d958dad1c88ea1a7d917d64dcca",
+      "current": "9524c2c02437641dfcfafb139cc202884e7f54e697d526b4ad6613d38bdbac4c"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "1103a2bc68252a89cc7ac3af6df43ff2732c20c86c25730340ef1ac12989891b",
+      "current": "22ea1b67f60df00cc7a7857074959909b5d293058990e1b4f5ff6e35ee7c6fa9"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "f824f47e17b57b3c3c6fd4fbd7c1a1601c9dc5dc8adc00b190b551cf5e660424",
+      "current": "aa043de96d8cd014c37e62ec2b31812edafd4d8cb33ae5907ac76740c51742ef"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "36333b631be1a55cac59fb8494438b587ad03392c3fa8ff82021c17da51ce43c",
+      "current": "6338729cdb6b3387d7c7169418395b100108ce7406f1fe05893a56425011cf94"
+    },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "aa43c7d1756d74e7e8d504b3893864d72eed1dc73957dcebb55986b35e17231f",
+      "current": "cd94b233c89e86f20e693d97689d1aedaae3787c3a2974eb545244e357d54b04"
+    },
+    "src/lib/ui/media-navigation.ts": {
+      "previous": "942f1459523f34828ad597bd4df9bfaccc0ac60d82c63975fa2e40c155e55b5b",
+      "current": "fa0f837d30ec0e0177fe567a2c038b01fab904ba60daaa892c6a5c4d0adbbdd5"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "4ddee69a17d70e2edeb6c41d1fbfbb64642529934700d3f52d41012343440686",
+      "current": "f29e7e346bf59b5aadfccbbe2af4e8375c7211dbdbc686bada618583e172809b"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "0c832cc277dc345333639941b6cf3d29e77da4acf67deb282a5bcc4b583a0303",
+      "current": "75b45f0f95be2b875e4ce2a23e20e8278a210c3b8d4ac1dc7105270c10f21fc6"
+    },
+    "src/routes/ui-preview/SettingsExamples.svelte": {
+      "previous": "229ce13f5c836d6d4f1bce8e8309138fa0c246907e07ab44ba84577423a6149e",
+      "current": "6b6cfb4939edd9214f59b446c69ea51fe21e7773dab5079c635a931faf3ee9ec"
+    },
+    "src/routes/ui-preview/demo/settings.ts": {
+      "previous": "5b0a8f153cac18b2730e80698050d79e3a8548d3d81f935fb07ca21acaac8373",
+      "current": "28c2a90deddd8e30e94772993243788f4f6997b8146a175f29ec72e79edd3b61"
+    },
+    "src/routes/ui-preview/menu-examples.ts": {
+      "previous": "01661c37f0dda83f9f5f92a4b636a4112321827510343d7a4d6673529521c478",
+      "current": "ebe7fae1a2a6b6af74d7ebfb6081e04574a837adbf8700eb211bc39c9203d97c"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "3c5a2984762f8980257a680beaaf62fd9869be30893bacc3eeff4029f8263031",
+      "current": "a44bd3cbb9bb1baa07a11cb6c06959a648ce1949369b9c5b6132f496b7aa503e"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "19495dd59791131cf811b4cfef4fb71f787967d141bb53646636d3e79eae3397",
+      "current": "77b1349de7e2253b761503024a40c2c0a4d39226fcf6880a2bbe2cec864a9b0c"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "3861b200f7e09eb4434ae1ab5bf88797263ef5fbbe8c0fa8311f54aee2c99d9c",
+      "current": "d6bbef8ab96b398c69294e8a280808b973748bc0db42b7dfbce2d42ed93e33e6"
+    },
+    "tests/detail-panel-close-owner.test.ts": {
+      "previous": "19757dfddc7a6b15035f53b431e8edba9ebea174b8201e9ebb0eb7e454ca3482",
+      "current": "2a2d2fdd0b8f666474db3c80eb8309a27bcf963092ff78921c511f626b7a8e91"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "a125e16659e759beea2c571b2b181c38a97360ea9f1d5fa74dfd8911764c9ec3",
+      "current": "a9aa770f3165a54e28b5cfb6451042b9a7f5a4ae1c7700fe19aeb984bf5505af"
+    },
+    "tests/media-navigation.test.ts": {
+      "previous": "13cc29efabc0d3b67d492eef1f9bf3951f67e0606f3837f5028d99484d59ddfa",
+      "current": "6f465758801eb9e7586e366980be1c264cc6e0eafc76beedb6a396f9d0e03ab6"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "48ed4cf606a8ffdb3b47727c0495bc82f585f3cb6b40bfbd434a9e32b01cf7f1",
+      "current": "c65c9484e326cc44cfec95ad147dce2f81bad1e2af73b94f0367a389125caa28"
+    },
+    "tests/settings-navigation.test.ts": {
+      "previous": "e0ec9857d41b228a9465a3a5044923cd3fc05edb195d17155b70a6051ebfff7f",
+      "current": "0676852a0791175b4ba8d4024d35f1eef89dea8c79b25ecee0f97c9a3c202846"
+    }
+  },
+  "verification": {
+    "local": [
+      "In production Chromium at 1440×900 and 390×844, a real video in the foreground continued behind a title popup, the Browse sidebar, Quick access, Settings, and Library analytics.",
+      "The dev preview made no analytics requests when opening the sidebar or Appearance. Opening Library analytics from the sidebar made one successful report request and Back returned to the sidebar.",
+      "The detail controller tests verify that changing the active playback session gives foreground control to the new session.",
+      "Chromium at desktop and phone widths verified that the profile opens over playing video and status and activity sharing save inline. The existing picker was visible from playback, rejected a wrong PIN and opened the managed profile after the correct PIN.",
+      "A member with no other eligible profile had no switch shortcut. A Library-only home profile could return to the picker without receiving the profile link or presence controls. The five PostgreSQL home-profile tests passed.",
+      "The dev preview showed Personal and Admin settings directly in the sidebar, including ordinary analytics links and no Dashboard switch. Appearance opened and returned to the same sidebar. The labeled Switch profile action opened the picker, where the two profile cards and the selected profile and PIN were centered."
+    ]
+  }
+}

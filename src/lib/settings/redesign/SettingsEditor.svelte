@@ -16,7 +16,6 @@
   import SettingsOverview from '#lib/settings/SettingsOverview.svelte';
   import MemberFeaturePermissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import { canViewAnalytics } from '#lib/analytics/access.js';
   import { analyticsHref, analyticsViews } from '#lib/analytics/navigation.js';
   import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
@@ -40,7 +39,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import { backMediaDetails, navigateMedia } from '#lib/ui/media-navigation.js';
-  import { accountPages, adminOverviewPages, connectionPageHref, memberPageHref, memberPages, personaliseSettings, settingsPage } from '#lib/settings/navigation.js';
+  import { accountPages, adminOverviewPages, connectionPageHref, memberPageHref, memberPages, personaliseSettings, quickAccessHome, settingsHome, settingsPage } from '#lib/settings/navigation.js';
   import type { CardLayout, CardLayoutTarget, CardLayouts } from '#lib/ui/cards/layout.js';
 
   import { message, refreshRouteDependencies } from '#lib/ui/client.js';
@@ -71,11 +70,14 @@
   const settingsUrl = $derived(new URL(target ?? page.url.href, page.url.href));
   const location = $derived(settingsPage(settingsUrl));
   const viewer = $derived(preview ? data.user : page.data.user);
-  const showAnalytics = $derived(canViewAnalytics(viewer) && (preview ? data.capabilities : page.data.capabilities)?.analyticsDashboard === true);
+  const capabilities = $derived(preview ? data.capabilities : page.data.capabilities);
+  const showAdmin = $derived(canViewAnalytics(viewer));
+  const showAnalytics = $derived(showAdmin && capabilities?.analyticsDashboard === true);
   const personalising = $derived(location.section === 'personalise');
-  const wideDashboard = new MediaQuery('(min-width: 900px)');
   const analyticsSectionOpen = $derived(showAnalytics && (location.section === 'insights' || location.section === 'library-insights'));
-  const dashboardOpen = $derived(open && showAnalytics && (analyticsSectionOpen || !location.section && wideDashboard.current));
+  const dashboardOpen = $derived(open && analyticsSectionOpen);
+  const returnToQuickAccess = $derived(!preview && page.state.settingsPreviousHref === quickAccessHome
+    && location.parent === settingsHome);
   const loadAnalytics = () => import('#lib/analytics/Dashboard.svelte');
   const loadAnalyticsPolicy = () => import('#lib/analytics/CollectionPolicy.svelte');
   function backAnalytics(href: string) {
@@ -95,7 +97,15 @@
   const identity = $derived({
     name: viewer?.settings.profile?.displayName || viewer?.username || 'Account',
     avatar: viewer?.settings.profile?.avatar,
-    detail: viewer?.access?.libraryOnly ? 'Library-only account' : viewer?.role === 'admin' ? 'Administrator' : 'Coast account',
+  });
+  const quickAccount = $derived({
+    name: (!preview && page.data.homeProfileName) || identity.name,
+    avatar: (!preview && page.data.homeProfileArtwork) || identity.avatar,
+    href: viewer && !viewer.access?.libraryOnly ? profilePath(viewer.username) : undefined,
+    canSwitch: preview ? capabilities?.homeProfiles === true : page.data.canSwitchProfile === true,
+    showStatus: !!viewer && !viewer.access?.libraryOnly && capabilities?.presence === true,
+    linkedHomes: !preview && page.data.linkedHomes === true,
+    showPlanning: !!viewer && !viewer.access?.libraryOnly && capabilities?.planning === true,
   });
   let undoReset = $state<Record<string, unknown>>();
   const draftForm = 'coast-settings-draft';
@@ -106,6 +116,7 @@
   const member = $derived(data.accounts.items.find(account => account.id === location.member));
   const headingLocation = $derived({
     ...location,
+    parent: returnToQuickAccess ? quickAccessHome : location.parent,
     title: connection?.name ?? integration?.name ?? (
       !location.memberView && member ? member.settings.profile?.displayName || member.username
       : location.section === 'playback' && viewer?.access?.libraryOnly ? 'Reading' : location.title
@@ -324,7 +335,7 @@
   }
 
   function backSettings(event: MouseEvent) {
-    const parent = location.parent;
+    const parent = headingLocation.parent;
     if (!parent || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const previous = page.state.settingsPreviousHref;
@@ -493,7 +504,7 @@
 {/snippet}
 
 <svelte:head>{#if open && !preview}<title>{location.title} · Coast</title>{/if}</svelte:head>
-<SettingsSidebar {open} label={location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed}
+<SettingsSidebar {open} label={location.quick ? 'Quick access' : location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed}
   dashboard={dashboardOpen ? analyticsDashboard : undefined} fullBackdrop={personalising || dashboardOpen}>
   {#snippet children(previewDock)}
     {#if personalising}
@@ -520,8 +531,9 @@
   {:then { default: Dashboard }}
     <Dashboard url={settingsUrl} admin={location.admin} onnavigate={onsection} onback={backAnalytics} />
   {:catch}
+    {@const back = headingLocation.parent ?? location.home}
     <div role="alert" class="settings-content">Analytics could not load.
-      <Button href={location.home} onclick={event => { event.preventDefault(); backAnalytics(location.home); }}>Back to settings</Button>
+      <Button href={back} onclick={event => { event.preventDefault(); backAnalytics(back); }}>Back</Button>
     </div>
   {/await}
 {/snippet}
@@ -535,7 +547,8 @@
   <SettingsOverview location={headingLocation} onclose={closeSettings} onback={backSettings}
     appearanceNote={viewer?.settings.liquidGlass === false ? 'Standard' : 'Liquid glass'}
     privacyNote={audiencesOptions.find(option => option.id === (viewer?.settings.social?.audience ?? 'friends'))?.label ?? 'Friends'}
-    {identity} {showAnalytics} libraryOnly={viewer?.access?.libraryOnly === true}
+    {quickAccount} {showAnalytics} {showAdmin}
+    libraryOnly={viewer?.access?.libraryOnly === true}
     {returnFromPersonalise}
     saveForm={location.section && (fields.length || canEditName) ? draftForm : undefined} {busy} {dirty}
     footer={dirty ? saveControls : undefined}

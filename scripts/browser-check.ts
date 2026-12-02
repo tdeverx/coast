@@ -29,11 +29,9 @@ const checkPage = async () => {
 };
 const screenshot = (name: string) =>
   page.screenshot({ path: `${output}/${name}.png`, fullPage: false, animations: 'disabled' });
-const accountNavigate = async (name: string) => {
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
-  await page.getByRole('menu', { name: 'Account menu', exact: true })
-    .getByRole('menuitem', { name, exact: true }).click();
-};
+const quickAccess = page.getByRole('dialog', { name: 'Quick access', exact: true });
+const openQuickAccess = () => page.getByRole('link', { name: 'Quick access', exact: true }).click();
+const openYourLists = () => page.goto(`${origin}/profile/${username}?section=lists`);
 const checkSettingsBackdrop = async () => {
   const backdrop = page.locator('.sidebar-effect');
   await expect(backdrop.locator(':scope > :first-child > .blur-band')).toHaveCount(2);
@@ -91,7 +89,7 @@ try {
   console.log('PASS watched/favourite/rating survive reload');
 
   step = 'ordered list';
-  await accountNavigate('Your lists');
+  await openYourLists();
   await page.getByRole('button', { name: 'Create list', exact: true }).click();
   const createDialog = page.getByRole('dialog');
   await createDialog.getByLabel('List name', { exact: true }).fill(listName);
@@ -104,7 +102,7 @@ try {
   const listMenu = page.getByRole('menu', { name: 'Add to a list', exact: true });
   await listMenu.getByRole('menuitem', { name: listName, exact: true }).click();
   await expect(listMenu).not.toBeVisible();
-  await accountNavigate('Your lists');
+  await openYourLists();
   await page
     .getByRole('navigation', { name: 'Your lists', exact: true })
     .getByText(listName, { exact: true })
@@ -157,15 +155,15 @@ try {
   await expect(settingsSidebar).toBeVisible();
   await expect(settingsSidebar.getByRole('button', { name: 'Profile visibility', exact: true })).toBeVisible();
   await page.goto(`${origin}/settings/features-policy`);
-  await expect(settingsSidebar.getByRole('button', { name: `Feature permissions for ${username}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Admin', exact: true }).getByRole('button', { name: `Feature permissions for ${username}`, exact: true })).toBeVisible();
   await page.goto(`${origin}/library`);
   const settingsBackground = new URL(page.url()).pathname;
-  await accountNavigate('Settings');
-  await expect(settingsSidebar).toBeVisible();
+  await openQuickAccess();
+  await expect(quickAccess).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Settings', exact: true })).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe(settingsBackground);
   await checkSettingsBackdrop();
-  await settingsSidebar.getByRole('link', { name: 'Appearance', exact: true }).click();
+  await quickAccess.getByRole('link', { name: /^Appearance\b/ }).click();
   await settingsSidebar.getByRole('button', { name: 'Display', exact: true }).click();
   await page.getByLabel('Full-width content', { exact: true }).uncheck();
   await settingsSidebar.getByRole('button', { name: 'Regional metadata', exact: true }).click();
@@ -191,19 +189,19 @@ try {
     () => document.documentElement.scrollWidth - window.innerWidth
   );
   expect(overflow, 'Mobile content overflows the viewport horizontally').toBeLessThanOrEqual(1);
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
-  await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeVisible();
-  await screenshot('account-menu-mobile');
-  await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+  await openQuickAccess();
+  await expect(quickAccess.getByRole('link', { name: /^Appearance\b/ })).toBeVisible();
+  await screenshot('quick-access-mobile');
+  await quickAccess.getByRole('link', { name: /^Appearance\b/ }).click();
   await expect(settingsSidebar).toBeVisible();
-  expect(new URL(page.url()).searchParams.get('detail')).toBe('/settings');
+  expect(new URL(page.url()).searchParams.get('detail')).toBe('/settings/appearance');
   await checkSettingsBackdrop();
-  await expect(settingsSidebar.getByRole('heading', { name: 'Settings', exact: true })).toBeAttached();
+  await expect(settingsSidebar.getByRole('heading', { name: 'Appearance', exact: true })).toBeAttached();
   await screenshot('settings-mobile');
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ).toBeLessThanOrEqual(1);
-  console.log('PASS mobile layout and pointer menu');
+  console.log('PASS mobile layout and direct Quick access');
 
   step = 'default Settings on a direct route';
   await page.goto(`${origin}/settings/features`);
@@ -213,8 +211,8 @@ try {
   await expect(settingsSidebar).not.toBeVisible();
 
   step = 'logout and login';
-  await page.getByRole('button', { name: 'Account menu', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  await openQuickAccess();
+  await quickAccess.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.locator('input[name="password"]').fill(password);

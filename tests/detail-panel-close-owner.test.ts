@@ -31,7 +31,7 @@ export function create(boundary){
  const {api,closeMediaDetails,backMediaDetails,detailPanelHref,mediaDetailTarget,panelAddress,settingsTarget,sectionTarget}=boundary;
  const message=error=>error.message,editionChoices=()=>[],namedEdition=value=>({value}),contentRevisionKey=data=>data.revision,reportFailure=()=>{};
  ${script}
- return {navigate(href){page.state.mediaDetailHref=href;},refresh(){page.data.revision++;},viewer(id){page.data.user={id};},cardLayouts(enabled){page.data.capabilities.cardLayouts=enabled;},foreground(owner,visible){if(owner==='player')player.visible=visible;else reader.visible=visible;},get foregroundState(){return JSON.stringify({player:{visible:player.visible,session:player.session,browsing:player.browsing},reader:{visible:reader.visible}});},get hasNativeCloseOwner(){return typeof (${onclose})==='function';},emitNativeClose(){(${onclose})?.();},get open(){return open;},get resolved(){return resolved;},get error(){return error;}};
+ return {navigate(href){page.state.mediaDetailHref=href;},refresh(){page.data.revision++;},viewer(id){page.data.user={id};},cardLayouts(enabled){page.data.capabilities.cardLayouts=enabled;},foreground(owner,visible){if(owner==='player')player.visible=visible;else reader.visible=visible;},playback(id){player.session={id};player.visible=true;},anchorToPlayback(){page.state.mediaDetailPlaybackId=player.session?.id;},get foregroundState(){return JSON.stringify({player:{visible:player.visible,session:player.session,browsing:player.browsing},reader:{visible:reader.visible}});},get hasNativeCloseOwner(){return typeof (${onclose})==='function';},emitNativeClose(){(${onclose})?.();},get open(){return open;},get resolved(){return resolved;},get error(){return error;}};
 }`);
 const {create,ApiError,isFeatureDisabled}=await import(moduleUrl(code));
 function fixture(){
@@ -79,6 +79,14 @@ test('hidden terminal403 and real feature classifications withdraw the presenter
 });
 test('successful details retain ordinary hide suppression and resume close authority for player and reader',async()=>{
  for(const owner of ['player','reader'] as const){const f=fixture();try{f.navigate(href);await f.answer();const resolved=f.controller.resolved;f.foreground(owner,true);f.controller.emitNativeClose();expect(f.calls).toEqual([]);expect(f.controller.resolved).toBe(resolved);expect(f.controller.hasNativeCloseOwner).toBe(true);f.foreground(owner,false);f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);}finally{f.destroy();}}
+});
+test('details above ongoing video accept a close until a different session takes over',async()=>{
+ const f=fixture();
+ try{
+  f.controller.playback('original');f.controller.anchorToPlayback();f.navigate(href);await f.answer();
+  f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);
+  f.controller.playback('new');runtime.flush();f.controller.emitNativeClose();expect(f.calls).toEqual(['close']);
+ }finally{f.destroy();}
 });
 test('superseded target and viewer errors cannot publish cleanup after their effect has been aborted',async()=>{
  for(const replacement of ['target','viewer']){const f=fixture();try{f.navigate(href);await f.answer();f.refresh();const old=f.current();if(replacement==='target')f.navigate(other);else{f.controller.viewer('replacement');runtime.flush();}expect(old.signal.aborted).toBe(true);old.reject(new ApiError('Controlled superseded failure',403));await f.drain();expect(f.calls).toEqual([]);expect(f.controller.error).toBe('');await f.answer();expect(f.controller.open).toBe(true);expect(f.controller.hasNativeCloseOwner).toBe(true);expect(f.controller.resolved.href).toBe(replacement==='target'?other:href);expect(f.calls).toEqual([]);}finally{f.destroy();}}

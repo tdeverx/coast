@@ -2,22 +2,27 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import ServiceDisclosure from '#lib/auth/ui/ServiceDisclosure.svelte';
   import SettingsPanels from '#lib/ui/cards/editor/SettingsPanels.svelte';
+  import { useClient } from '#lib/ui/client-context.js';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
   import type { SettingsPage } from './navigation.js';
+  import QuickAccessStatus from './QuickAccessStatus.svelte';
   import { settingsPageSlide } from './page-motion.js';
   import { settingsTitles, type SettingsSection } from './sections.js';
   import './settings-surface.css';
 
-  let { location, identity, appearanceNote, privacyNote, libraryOnly, showAnalytics, returnFromPersonalise = false,
+  let { location, quickAccount, appearanceNote, privacyNote, libraryOnly, showAnalytics, showAdmin, returnFromPersonalise = false,
     saveForm, busy, dirty, onclose, onback, children, footer, dialogs }: {
-    location: SettingsPage;
-    identity: { name: string; avatar?: string | null; detail: string };
+    location: Pick<SettingsPage, 'key' | 'title' | 'depth' | 'admin' | 'quick' | 'section'> & { parent?: string };
+    quickAccount: { name: string; avatar?: string | null; href?: string; canSwitch: boolean;
+      showStatus: boolean; linkedHomes: boolean; showPlanning: boolean };
     appearanceNote: string;
     privacyNote: string;
     libraryOnly: boolean;
     showAnalytics: boolean;
+    showAdmin: boolean;
     returnFromPersonalise?: boolean;
     saveForm?: string;
     busy: boolean;
@@ -38,6 +43,9 @@
     language: 'discover', notifications: 'bell', sync: 'refresh', 'playback-invitations': 'share', developer: 'sliders',
   };
   const titleId = $props.id();
+  const profileControlsId = `${titleId}-profile`;
+  const { preview } = useClient();
+  let profileExpanded = $state(false);
   let heading: HTMLHeadingElement;
   let previous = untrack(() => location);
   let direction = $state<-1 | 1>(1);
@@ -70,14 +78,42 @@
   {@render row(label, icons[id], `/settings/${id}`, note)}
 {/snippet}
 
+{#snippet shortcut(label: string, icon: IconName, href: string)}
+  <AuthSurface>{@render row(label, icon, href)}</AuthSurface>
+{/snippet}
+
+{#snippet shortcuts()}
+  {@const hasProfileActions = !!(quickAccount.href || quickAccount.showStatus || quickAccount.canSwitch)}
+  <AuthSurface>
+    {#if hasProfileActions}
+      <button class="menu-row quick-profile-identity" type="button" aria-label={`Profile options for ${quickAccount.name}`}
+        aria-expanded={profileExpanded} aria-controls={profileControlsId} onclick={() => profileExpanded = !profileExpanded}>
+        <AccountIdentity name={quickAccount.name} avatar={quickAccount.avatar} />
+        <span class="menu-chevron profile-chevron" class:expanded={profileExpanded} aria-hidden="true"><Icon name="right" size={16} /></span>
+      </button>
+      <ServiceDisclosure id={profileControlsId} expanded={profileExpanded} liveBackdrop>
+        {#if quickAccount.href}{@render row('View profile', 'user', quickAccount.href)}{/if}
+        {#if quickAccount.showStatus}<QuickAccessStatus />{/if}
+        {#if quickAccount.canSwitch}{@render row('Switch profile', 'logout', '/home-profiles')}{/if}
+      </ServiceDisclosure>
+    {:else}
+      <div class="menu-row settings-display-row quick-profile-identity">
+        <AccountIdentity name={quickAccount.name} avatar={quickAccount.avatar} />
+      </div>
+    {/if}
+    {#if !quickAccount.canSwitch}
+      <form class="quick-profile-action" method="POST" action="/logout" onsubmit={event => { if (preview) event.preventDefault(); }}>
+        <Button class="inset-row-action" emphasis="subtle" type="submit" icon="logout" iconSize={16} label="Sign out" title="Sign out" />
+      </form>
+    {/if}
+  </AuthSurface>
+  {#if quickAccount.showPlanning}{@render shortcut('Planning', 'list', '/planning')}{/if}
+  {#if quickAccount.linkedHomes}{@render shortcut('Linked homes', 'link', '/home-profiles/linked')}{/if}
+{/snippet}
+
 {#snippet personal()}
   <AuthSurface>
-    <a class="menu-row settings-identity-row" href="/settings/account" aria-label={`Account settings for ${identity.name}`}>
-      <AccountIdentity {...identity} />
-      <span class="menu-chevron"><Icon name="right" size={16} /></span>
-    </a>
-  </AuthSurface>
-  <AuthSurface>
+    {@render sectionRow('account')}
     {#if showAnalytics}{@render sectionRow('insights')}{/if}
     {@render sectionRow('appearance', appearanceNote)}
     {#if libraryOnly}
@@ -128,14 +164,14 @@
 
 <div class="settings-frame settings-aligned">
   <header>
-    <nav class="settings-chrome settings-page-controls settings-row-column" aria-label={location.admin ? 'Admin navigation' : 'Settings navigation'}>
+    <nav class="settings-chrome settings-page-controls settings-row-column" aria-label={location.quick ? 'Quick access navigation' : location.admin ? 'Admin navigation' : 'Settings navigation'}>
       <div class="settings-leading-action" data-detail-back={location.parent ? '' : undefined}>
         <AuthSurface anchor>
           <Button href={location.parent} onclick={location.parent ? onback : onclose} size="segment" icon="arrowLeft"
-            class="settings-chrome-button" label={location.parent ? 'Back' : location.admin ? 'Close Admin' : 'Close Settings'} />
+            class="settings-chrome-button" label={location.parent ? 'Back' : 'Close ' + location.title} />
         </AuthSurface>
       </div>
-      <h1 class="settings-page-title" id={titleId} bind:this={heading} tabindex="-1" use:focusReturnedHeading>{location.title}</h1>
+      <h1 class="settings-page-title" class:sr-only={location.quick} id={titleId} bind:this={heading} tabindex="-1" use:focusReturnedHeading>{location.title}</h1>
       {#if saveForm}
         <div class="settings-ending-action">
           <AuthSurface anchor>
@@ -158,10 +194,18 @@
             {@render maintenance()}
           {:else if location.section}
             {@render children()}
-          {:else if location.admin}
-            {@render administrator()}
           {:else}
-            {@render personal()}
+            {@render shortcuts()}
+            <section class="settings-root-group" aria-label="Personal">
+              {#if showAdmin}<h2 class="settings-group-title">Personal</h2>{/if}
+              {@render personal()}
+            </section>
+            {#if showAdmin}
+              <section class="settings-root-group" aria-label="Admin">
+                <h2 class="settings-group-title">Admin</h2>
+                {@render administrator()}
+              </section>
+            {/if}
           {/if}
         </div>
       </div>
@@ -192,4 +236,10 @@
   .overview-label { flex: 1; min-inline-size: 0; }
   .overview-note { flex: 0 1 auto; max-inline-size: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .overview-note + .menu-chevron { margin-inline-start: 0; }
+  .settings-root-group { display: grid; gap: var(--auth-action-gap); }
+  .quick-profile-action { justify-self: end; }
+  .quick-profile-identity :global(.menu-action-label > span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-chevron { transition: transform var(--motion) var(--ease); }
+  .profile-chevron.expanded { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .profile-chevron { transition: none; } }
 </style>

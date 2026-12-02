@@ -48,7 +48,6 @@ export const menuEntries: MenuEntry[] = [
   menu('profile-background', 'Profile actions', 'profile.identity', 'Profile actions', [['self', 'Profile actions']]),
   menu('friend-options', 'Friend options', 'FriendsPanel', 'Friend options', [['friends', 'Friend options']]),
   menu('notifications', 'Notification options', 'NotificationInbox', 'Notification options', [['all', 'Notification options']]),
-  menu('account', 'Account', 'Header', 'Account menu'),
   menu('navigation', 'Media navigation', 'Header', 'Choose action'),
   menu('row-appearance', 'Row appearance', 'RowStyleMenu', 'Preview row style', [['continue', 'Continue'], ['next', 'Next'], ['paused', 'Paused'], ['watchlist', 'Later'], ['favourites', 'Favourites'], ['finished', 'Finished']]),
   menu('integration', 'Integration', 'IntegrationSettings', 'Preview Jellyfin integration actions'),
@@ -103,7 +102,6 @@ export function menuConditions(entry: MenuEntry, example: MenuExample): Conditio
   if (entry.value === 'friend') return [condition('friendActivity', 'Activity visible'), condition('compare', 'Taste comparison available'), condition('partyInvite', 'Can invite to a party')];
   if (entry.value === 'quality') return [condition('versions', 'Multiple versions')];
   if (entry.value === 'subtitles') return [condition('subtitles', 'Subtitle tracks available')];
-  if (entry.value === 'account') return [condition('presence', 'Presence enabled'),condition('libraryOnly', 'Library-only account',false),condition('requests', 'Requests enabled'),condition('planning', 'Planning enabled'),condition('admin', 'Administrator')];
   if (entry.value === 'navigation') return [condition('screen','Films & TV enabled'),condition('music','Music enabled'),condition('game','Gaming enabled'),condition('book','Books enabled'),condition('comic','Comics enabled')];
   if (entry.value === 'row-appearance')return [condition('artwork','Artwork options')];
   if (entry.value === 'integration')return [condition('integrationEnabled','Integration enabled')];

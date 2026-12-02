@@ -1,36 +1,19 @@
 <script lang="ts">
-  import {userStatus,chooseStatus,sharePresence} from '#lib/social/status.svelte.js';
-  import {activityStatus,preferenceLabels,statusPreferences,statusLabels,type StatusPreference} from '#lib/social/status.js';
+  import { userStatus } from '#lib/social/status.svelte.js';
   import {menuCondition,useMenuPreview} from '#lib/ui/controls/menu-preview.js';
   import {useClient, reportFailure } from '#lib/ui/client-context.js';
   import { blackFadeGradient } from '#lib/ui/materials/black-fade.js';
   const headerScrim = blackFadeGradient('top', 'var(--canvas)', 119 / 255);
-  const {preview,api,feedback}=useClient();
+  const {preview,api}=useClient();
   const fixture=preview?useMenuPreview():undefined;
   const allowed=(key:Parameters<typeof menuCondition>[0],actual:boolean)=>menuCondition(key,actual,preview,fixture);
   const previewId=$props.id();
-  // Preview controls share the presentation, but never the signed-in account's state.
-  let previewStatus = $state<typeof userStatus>({ preference:'automatic', status:'online', busy:false, error:'', sharePresence:true });
-  const status = preview ? previewStatus : userStatus;
-  function selectStatus(preference: StatusPreference) {
-    if (!preview) return chooseStatus(preference);
-    status.preference = preference;
-    status.status = activityStatus(preference, Date.now(), Date.now(), Date.now());
-  }
-  function togglePresence() {
-    if (!preview) return sharePresence(!status.sharePresence);
-    status.sharePresence = !status.sharePresence;
-  }
   import {openNotifications} from '#lib/ui/panels/notifications.svelte.js';
   import {openFriends} from '#lib/ui/panels/friends.svelte.js';
   import {openStreams} from '#lib/ui/panels/streams.svelte.js';
-  import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import Avatar from './Avatar.svelte';
   import Button from '#lib/ui/components/Button.svelte';
-  import { profilePath } from '#lib/profile/url.js';
-  import { copyProfileLink } from '#lib/profile/copy-link.js';
-  import { navigateMedia } from '#lib/ui/media-navigation.js';
-  import { adminSettingsHome, settingsHome } from '#lib/settings/navigation.js';
+  import { quickAccessHome } from '#lib/settings/navigation.js';
   import { page, navigating } from '$app/state';
   import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
@@ -41,11 +24,6 @@
   import { reader, hideReading } from '#lib/reading/client.svelte.js';
   import { usePlayback } from '#lib/playback/context.svelte.js';
   const { player } = usePlayback();
-  const presenceLabel = $derived(status.preference === 'automatic' ? statusLabels[status.status] : preferenceLabels[status.preference]);
-  const accountStatus = $derived(status.preference !== 'automatic' ? presenceLabel
-    : !preview && player.session && !player.paused ? (player.session.mediaType === 'audio' ? 'Listening' : 'Watching')
-    : !preview && reader.session && reader.visible ? 'Reading'
-    : presenceLabel);
   const videoOpen = $derived(!!player.session && player.session.mediaType !== 'audio' && !player.session.shareId);
   const resumeMedia = $derived(videoOpen ? player.browsing : !reader.visible);
   const mediaHomeLabel = $derived(videoOpen ? player.browsing ? 'Resume video' : 'Show app'
@@ -142,7 +120,7 @@
   const canPlan = $derived(!!user && !restricted && allowed('planning', !!page.data.experiments.planning));
   let browseOpen = $state(false);
   $effect(() => { if (!canBrowse) browseOpen = false; });
-  reportFailure(()=>status.error);
+  reportFailure(() => preview ? undefined : userStatus.error);
 </script>
 
 <div class="header-gradient" style:--header-scrim={headerScrim} class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible} aria-hidden="true"></div>
@@ -200,68 +178,14 @@
         class="notification"
         onclick={()=>{if(!preview)openNotifications();}}
         label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-        ><Icon name="bell" size={21} />{#if unread}<i></i>{/if}</Button
-      ><Button menu label="Account menu"
-        >{#snippet trigger()}<span class="avatar"><Avatar name={page.data.homeProfileName ?? user.username}
-          src={page.data.homeProfileArtwork ?? user.settings?.profile?.avatar} label="Your profile" size={28} status={page.data.capabilities?.presence===false?'offline':status.status} class="header-icon" /></span
-          >{/snippet}{#snippet children()}
-          {#if !restricted}
-            {@const ownProfile = profilePath(user.username)}
-            {@const displayName = user.settings?.profile?.displayName?.trim() || user.username}
-            {@const showStatus = allowed('presence', page.data.capabilities?.presence !== false)}
-            <Button menu label={showStatus ? `Profile · ${displayName} · ${accountStatus}` : `Profile · ${displayName}`}
-              primaryAction={() => { if (!preview) void navigateMedia(ownProfile); }}>
-              {#snippet trigger()}
-                <AccountIdentity name={displayName} avatar={user.settings?.profile?.avatar}
-                  detail={showStatus ? accountStatus : undefined} status={showStatus ? status.status : undefined}/>
-                <span class="menu-chevron" data-menu-disclosure><Icon name="right" /></span>
-              {/snippet}
-              <Button item icon="user" href={ownProfile}>View profile</Button>
-              <Button item icon="link" onclick={() => preview
-                ? feedback.notify('Profile link copied.')
-                : void copyProfileLink(user.username, feedback)}>Copy profile link</Button>
-              <Button item icon="shield" href="/settings/privacy">Profile privacy</Button>
-              {#if showStatus}
-                <div class="menu-divider" role="separator"></div>
-                <Button menu label={`Status · ${presenceLabel}`}>
-                  {#snippet trigger()}
-                    <span class="status-choice status-menu-icon" aria-hidden="true">
-                      <span class="status-dot" data-status={status.status}></span>
-                    </span>
-                    <span class="menu-action-label">{presenceLabel}</span>
-                    <span class="menu-chevron"><Icon name="right" /></span>
-                  {/snippet}
-                  {#each statusPreferences as preference}
-                    <Button item selection="radio" checked={status.preference === preference} disabled={status.busy} keepOpen
-                      onclick={() => void selectStatus(preference)}>
-                      <span class="status-choice status-option">
-                        <span class="status-choice status-menu-icon" aria-hidden="true">
-                          <span class="status-dot" data-status={preference === 'automatic' ? 'online' : preference === 'invisible' ? 'offline' : preference}></span>
-                        </span>
-                        {preferenceLabels[preference]}
-                      </span>
-                    </Button>
-                  {/each}
-                  <div class="menu-divider" role="separator"></div>
-                  <Button item icon="broadcast" checked={status.sharePresence} disabled={status.busy} keepOpen onclick={() => void togglePresence()}>Share activity</Button>
-                </Button>
-              {/if}
-            </Button>
-          {/if}
-          {#if !restricted}<div class="menu-divider" role="separator"></div>{/if}
-          {#if canPlan}<Button item icon="list" href="/planning">Planning · experimental</Button>{/if}
-          {#if page.data.capabilities?.homeProfiles === true || page.data.activeHomeProfile}
-            <Button item icon="friends" href="/home-profiles">Switch profile</Button>
-          {/if}
-          {#if page.data.linkedHomes}<Button item icon="link" href="/home-profiles/linked">Linked homes</Button>{/if}
-          <Button item icon="settings" href={settingsHome}>Settings</Button>
-          {#if user.role === 'admin' && !restricted}<Button item icon="shield" href={adminSettingsHome}
-              >Admin</Button>{/if}
-          <div class="menu-divider" role="separator"></div>
-          <form method="POST" action="/logout" onsubmit={event=>{if(preview)event.preventDefault();}}>
-            <Button type="submit" item danger keepOpen icon="logout">Sign out</Button>
-          </form>{/snippet}</Button
-      >
+        ><Icon name="bell" size={21} />{#if unread}<i></i>{/if}</Button>
+      <a class="icon-button avatar" href={quickAccessHome} aria-label="Quick access"
+        aria-haspopup="dialog" onclick={event => { if (preview) event.preventDefault(); }}>
+        <Avatar name={page.data.homeProfileName ?? user.settings?.profile?.displayName ?? user.username}
+          src={page.data.homeProfileArtwork ?? user.settings?.profile?.avatar} size={28}
+          status={allowed('presence', page.data.capabilities?.presence === true) ? preview ? 'online' : userStatus.status : undefined}
+          class="header-icon" />
+      </a>
       {:else}<Button href="/login">Sign in</Button>{/if}
     </div>
   </div>
@@ -275,9 +199,6 @@
 {/if}
 
 <style>
-  .status-choice {display:inline-flex;align-items:center;gap:8px;}
-  .status-menu-icon {width:var(--menu-icon-size);flex:none;justify-content:center;}
-  .status-option {gap:var(--menu-item-inset);}
   header {
     position: fixed;
     inset: 0 0 auto;

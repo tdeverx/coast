@@ -56,11 +56,12 @@ const code=new Bun.Transpiler({loader:'ts'}).transformSync(source)
 const navigation=await import(moduleUrl(`import {history,MouseEvent,HTMLAnchorElement,document} from '${boundaryUrl}';\n${code}`));
 const boundary=await import(boundaryUrl);
 test('nested detail links keep underlying route and filter values in their URL, support Back/Forward history and close the whole trail',async()=>{
- boundary.reset();boundary.player.session={mediaType:'video'};
+ boundary.reset();boundary.player.session={id:'active-video',mediaType:'video'};
  expect(navigation.openMediaDetails(`/media/${id}`)).toBe(true);await navigation.navigateMedia(`/media/${id}`);
  await navigation.navigateMedia(`/media/${other}?section=credits`);
  expect(detailPanelUrl(boundary.page.url).href).toBe(base.href);expect(boundary.page.url.searchParams.get('detail')).toBe(`/media/${other}?section=credits`);expect(boundary.page.state).toMatchObject({mediaDetailDepth:2,friendsPopover:true});
- expect(boundary.player).toMatchObject({browsing:true,paused:false});
+ expect(boundary.player).toMatchObject({browsing:false,paused:false});
+ expect(boundary.page.state.mediaDetailPlaybackId).toBe('active-video');
  await navigation.backMediaDetails();expect(boundary.page.state.mediaDetailHref).toBe(`/media/${id}`);
  boundary.history.go(1);expect(boundary.page.state.mediaDetailHref).toBe(`/media/${other}?section=credits`);
  await navigation.closeMediaDetails();expect(boundary.page.state).toEqual({friendsPopover:true});
@@ -83,6 +84,25 @@ test('settings deep links honor permissions and close back to the original detai
  expect(boundary.page.url.searchParams.get('detail')).toBe('/profile/alice');
  await navigation.closeMediaDetails();
  expect(boundary.page.url.href).toBe(base.href);
+});
+test('quick access, settings and a dashboard keep the current playback view and share Back history', async () => {
+ boundary.reset();
+ boundary.page.data.user={id:'viewer',role:'admin'};
+ boundary.page.data.capabilities={analyticsDashboard:true};
+ boundary.player.session={mediaType:'video'};
+ await navigation.navigateMedia('/settings?area=quick');
+ await navigation.navigateMedia('/settings');
+ expect(boundary.page.state).toMatchObject({mediaDetailDepth:2,settingsPreviousHref:'/settings?area=quick'});
+ await navigation.backMediaDetails();
+ await navigation.navigateMedia('/settings/library-insights');
+ expect(boundary.player).toMatchObject({browsing:false,paused:false});
+ await navigation.backMediaDetails();
+ expect(boundary.page.state.mediaDetailHref).toBe('/settings?area=quick');
+ await navigation.closeMediaDetails();
+ expect(boundary.page.url.href).toBe(base.href);
+ boundary.player.browsing=true;
+ await navigation.navigateMedia(`/media/${id}`);
+ expect(boundary.player.browsing).toBe(true);
 });
 test('changing profile sections replaces the current panel entry', async () => {
  boundary.reset();
