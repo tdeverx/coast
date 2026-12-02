@@ -44,13 +44,17 @@
  const profileRevision=$derived(contentRevisionKey(page.data,['social']));
  const currentHref=$derived(detailPanelHref(panelAddress(page),page.state));
  const loading=$derived(!!pendingHref&&pendingHref===currentHref&&shownHref!==pendingHref);
+ // Keep a panel opened over the current video visible. A new video started
+ // from an existing panel takes the foreground.
+ const foregroundMedia=$derived(reader.visible || (playbackVisible(player)
+   && (!page.state.mediaDetailPlaybackId || player.session?.id !== page.state.mediaDetailPlaybackId)));
  async function publicProfile(href:string):Promise<Detail> {
    const result=await preloadData(href);
    if(result.type!=='loaded'||result.status!==200||!result.data.profile?.visibility.details)throw new ApiError('This profile is private or unavailable.',404);
    const profile:Profile=result.data.profile;
    return {kind:'profile',data:{...profile,activity:await profile.activity}};
  }
- function closed(){if(playbackVisible(player)||reader.visible)return;closeMediaDetails();}
+ function closed(){if(!foregroundMedia)void closeMediaDetails();}
  $effect(()=>{
   const href=currentHref,depth=page.state.mediaDetailDepth??1,viewer=page.data.user?.id;
   const settings=href&&settingsTarget(href,page.url);
@@ -118,13 +122,13 @@
       const subject=key && (key.workId??key.mediaKey);
       const viewer=page.data.user?.id;
       if (!page.data.analyticsEnabled || !currentHref || !viewer || !subject) {previous=undefined;leaveDetail();return;}
-      if (!key || shownHref!==currentHref || loading || !open || playbackVisible(player) || reader.visible || subject===previous) return;
+      if (!key || shownHref!==currentHref || loading || !open || foregroundMedia || subject===previous) return;
       return observePresentation(node,()=>{previous=subject;recordDetail(key);});
     });
   }
   reportFailure(()=>error);
 </script>
-<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} title={!loading&&data?.kind==='history'?'Manage history':undefined} open={(open||loading)&&!playbackVisible(player)&&!reader.visible} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
+<DetailOverlay sectionPage={!loading&&data?.kind==='row'} preserveHero={!loading&&data?.kind==='profile'} title={!loading&&data?.kind==='history'?'Manage history':undefined} open={(open||loading)&&!foregroundMedia} editions={loading?[]:editions} bind:editionName onclose={data||loading?closed:undefined} onback={(page.state.mediaDetailDepth??1)>1?backMediaDetails:undefined} contentKey={loading?pendingHref:shownHref}>
 
  {#if loading}
    <p class="sr-only" role="status">Loading media details…</p>

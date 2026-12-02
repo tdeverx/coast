@@ -185,7 +185,7 @@
 
 <div class="auth-stack profiles">
   <h1>{heading}</h1>
-  <ul class="profile-grid" class:centered={!!highlighted} aria-label="Profiles" inert={!!highlighted} bind:this={grid}>
+  <ul class="profile-grid" aria-label="Profiles" inert={!!highlighted} bind:this={grid}>
     {#each highlighted ? [highlighted] : activeProfiles as profile (profile.id)}
       <li class:featured={profile.id === highlighted?.id} animate:move in:fadeCard out:fadeInPlace
         onpointerenter={event => { if (event.pointerType !== 'touch') hovered = profile; }}
@@ -229,16 +229,23 @@
   }
   .profiles h1 { margin: 0; line-height: var(--leading-tight); }
   .profile-grid {
+    --profile-column-gap: clamp(var(--auth-gap), 4vw, var(--gutter));
     position: relative;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: calc(var(--auth-gap) + var(--auth-action-gap)) clamp(var(--auth-gap), 4vw, var(--gutter));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: calc(var(--auth-gap) + var(--auth-action-gap)) var(--profile-column-gap);
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .profile-grid li { display: grid; align-content: start; gap: var(--auth-action-gap); min-width: 0; }
-  .profile-grid.centered li.featured { grid-column: 2; }
+  .profile-grid li {
+    display: grid;
+    flex: 0 0 calc((100% - 2 * var(--profile-column-gap)) / 3);
+    align-content: start;
+    gap: var(--auth-action-gap);
+    min-width: 0;
+  }
   .profile-grid li :global(.media-card) { transition: scale var(--motion) var(--ease); }
   .profile-grid li.featured :global(.media-card) { scale: 1.10; }
   @media (prefers-reduced-motion: reduce) {

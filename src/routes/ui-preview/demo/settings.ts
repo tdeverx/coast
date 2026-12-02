@@ -1,7 +1,7 @@
 import { collectionPreferences } from '#lib/collection/preferences.js';
 import { defaultBackupPolicy } from '#lib/backups/model.js';
 import { featureDefinitions, featureValues } from '#lib/features.js';
-import { adminSettingsHome, settingsHome, settingsPage, settingsTarget } from '#lib/settings/navigation.js';
+import { quickAccessHome, settingsHome, settingsPage, settingsTarget } from '#lib/settings/navigation.js';
 import type { CoastConfig } from '#lib/server/config.js';
 import type { loadSettingsData } from '#lib/settings/data.server.js';
 import { id, provider, today } from './fixtures.js';
@@ -36,8 +36,9 @@ const providers: Awaited<ReturnType<typeof loadSettingsData>>['providers'] = [
 ];
 
 export function settingsPreviewHref(scenario: string) {
+  if (scenario==='quick-access') return quickAccessHome;
   if (scenario==='personal') return settingsHome;
-  if (scenario==='administrator') return adminSettingsHome;
+  if (scenario==='administrator') return settingsHome;
   if (scenario==='invitations' || scenario==='invitation-defaults')
     return '/settings/users?view='+(scenario==='invitations'?'invites':'defaults');
   if (scenario==='unmatched-jellyfin' || scenario==='unmatched-trakt')

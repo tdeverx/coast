@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { adminSettingsHome, catalogueReviewHref, connectionPageHref, integrationPageHref, memberPageHref, settingsPage, settingsTarget, settingsTargetAllowed } from '../src/lib/settings/navigation';
+import { catalogueReviewHref, connectionPageHref, integrationPageHref, memberPageHref, quickAccessHome, settingsPage, settingsTarget, settingsTargetAllowed } from '../src/lib/settings/navigation';
 import { layoutSettingsData, settingsUsesLayout } from '../src/lib/settings/view-data';
 import { analyticsHref, analyticsQuery } from '../src/lib/analytics/navigation';
 
@@ -35,20 +35,24 @@ test('analytics drilldowns preserve report filters and isolate the two settings 
   expect(next.searchParams.get('page')).toBe('2');
 });
 
-test('the two settings entry points have independent access', () => {
+test('personal and admin share one settings entry point while admin sections retain their access rules', () => {
   const viewer = { role: 'user' };
   const personal = settingsTarget('/settings', base)!;
-  const admin = settingsTarget(adminSettingsHome, base)!;
+  const admin = settingsTarget('/settings?area=admin', base)!;
+  const quick = settingsTarget(quickAccessHome, base)!;
 
   expect(settingsTargetAllowed(personal, viewer)).toBe(true);
-  expect(settingsTargetAllowed(admin, viewer)).toBe(false);
-  expect(settingsTargetAllowed(admin, { role: 'admin' })).toBe(true);
-  expect(settingsTargetAllowed(admin, { role: 'admin', access: { libraryOnly: true } })).toBe(false);
+  expect(settingsTargetAllowed(quick, viewer)).toBe(true);
+  expect(settingsTargetAllowed(quick, { role: 'user', access: { libraryOnly: true } })).toBe(true);
+  expect(settingsPage(new URL(quick.href, base))).toMatchObject({ title: 'Quick access', key: quickAccessHome, quick: true, admin: false });
+  expect(admin).toEqual(personal);
 
   for (const href of ['/settings/accounts', '/settings/maintenance']) {
     const target = settingsTarget(href, base)!;
     expect(settingsTargetAllowed(target, viewer)).toBe(false);
     expect(settingsTargetAllowed(target, { role: 'admin' })).toBe(true);
+    expect(settingsTargetAllowed(target, { role: 'admin', access: { libraryOnly: true } })).toBe(false);
+    expect(settingsPage(new URL(target.href, base))).toMatchObject({ parent: '/settings', depth: 1, admin: true });
   }
   expect(settingsTarget('/settings/general', base)).toBeNull();
 });

@@ -5,6 +5,7 @@
   import Icon from '#lib/ui/components/Icon.svelte';
   import { useClient } from '#lib/ui/client-context.js';
   import { message } from '#lib/ui/client.js';
+  import { quickAccessHome, settingsHome } from '#lib/settings/navigation.js';
   import { popularityLabels, type AnalyticsReport, type AnalyticsReportName } from './reports.js';
   import { analyticsFilters, analyticsHref, analyticsQuery, analyticsViews, type AnalyticsLink } from './navigation.js';
   import ReportView from './ReportView.svelte';
@@ -31,11 +32,10 @@
   ].filter(Boolean).join(' · '));
   const period = $derived(query.get('period') ?? '30d');
   const currentPage = $derived(Math.max(1, Number(query.get('page')) || 1));
-  const compactHome = $derived(url.pathname === '/settings');
-  const scopedHome = $derived(admin ? '/settings?area=admin' : '/settings');
+  const compactHome = $derived(url.pathname === settingsHome);
   const summaryHref = $derived(analyticsHref(url, admin, report === 'overview'
     ? { report: undefined, profileId: undefined } : { report: undefined }, true));
-  const parentHref = $derived(query.get('report') || query.has('profileId') ? summaryHref : scopedHome);
+  const parentHref = $derived(query.get('report') || query.has('profileId') ? summaryHref : settingsHome);
   const title = $derived(report === 'overview' ? admin ? 'Library activity' : 'Your activity' : analyticsViews[report] ?? 'Activity');
   const ranges = analyticsFilters.period;
   let result = $state.raw<AnalyticsReport>();
@@ -113,7 +113,9 @@
 <div class="dashboard" bind:this={scroller} data-select-viewport aria-label={admin ? 'Library analytics' : 'Personal analytics'} role="region">
   <div class="dashboard-inner">
     {#if !compactHome}
-      <button class="back" onclick={returnToParent}><Icon name="arrowLeft" size={16}/>{report === 'overview' ? admin ? 'Admin' : 'Settings' : 'Back'}</button>
+      <button class="back" onclick={returnToParent}><Icon name="arrowLeft" size={16}/>{report === 'overview'
+        ? page.state.settingsPreviousHref === quickAccessHome ? 'Quick access' : 'Settings'
+        : 'Back'}</button>
     {/if}
     <header class="dashboard-header">
       <div class="heading-period">

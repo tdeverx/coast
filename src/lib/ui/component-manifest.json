@@ -463,6 +463,7 @@
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/providers/trakt/PairingCode.svelte",
       "src/lib/settings/MemberFeaturePermissions.svelte",
+      "src/lib/settings/QuickAccessStatus.svelte",
       "src/lib/settings/SettingsGroup.svelte",
       "src/lib/settings/SettingsOverview.svelte",
       "src/lib/settings/SettingsSwitch.svelte",

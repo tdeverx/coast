@@ -4,7 +4,7 @@
   import '../app.css';
   import LoginBackdrop from '#lib/auth/ui/LoginBackdrop.svelte';
   let { data, children } = $props();
-  import { reader, closeReading } from '#lib/reading/client.svelte.js';
+  import { reader, closeReading, hideReading } from '#lib/reading/client.svelte.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
   const readerImport=createResource<typeof import('#lib/reading/Reader.svelte').default|undefined>(undefined);
   const Reader=$derived(readerImport.data);
@@ -203,6 +203,7 @@
       state: {
         ...page.state,
         mediaDetailHref: undefined,
+        mediaDetailPlaybackId: undefined,
         mediaDetailDepth: undefined,
         settingsParentDepth: undefined,
         settingsPreviousHref: undefined,
@@ -298,13 +299,15 @@
     ]) resource.dispose();
   });
 
-  const watching = $derived((!!data.user || page.url.pathname === '/share') && playbackVisible(player));
+  const profilePickerOpen = $derived(page.url.pathname === '/home-profiles');
+  const watching = $derived(!profilePickerOpen && (!!data.user || page.url.pathname === '/share') && playbackVisible(player));
   onNavigate(async (navigation) => {
     if (navigation.shallow) return;
     // These routes animate their own view changes.
     const previewRoute = navigation.from?.route.id;
     if ((previewRoute === '/ui-preview' || previewRoute === '/ui-preview/login' || previewRoute === '/home-profiles') && navigation.to?.route.id === previewRoute) return;
     if (player.session && player.session.mediaType !== 'audio' && !syncedPlayer.room && !player.paused) pausePlayback();
+    if (navigation.to?.url.pathname === '/home-profiles' && reader.visible) await hideReading();
 
     const hero = document.querySelector<HTMLElement>('[data-hero-id]');
     if (
@@ -427,12 +430,12 @@
   use:mediaDetailLinks
   data-coast-glass={data.user?.settings?.liquidGlass === false ? 'off' : 'on'}
   data-width={data.user?.settings?.fullWidth === false ? 'constrained' : 'full'}
-  class:player-active={!!player.session}
+  class:player-active={!!player.session && !profilePickerOpen}
   class:audio-active={player.session?.mediaType === 'audio'}
   class:watching
 >
   {#if readerAllowed&&Reader}<Reader />{/if}
-  {#if canShowDetails&&MediaDetailPanel}<MediaDetailPanel />{/if}<PersistentPlayer />
+  {#if canShowDetails&&MediaDetailPanel}<MediaDetailPanel />{/if}<PersistentPlayer concealed={profilePickerOpen} />
   {#if data.user && SettingsPanel}<SettingsPanel target={settings} />{/if}
   {#if !watching}<a class="skip-link" href="#main-content">Skip to content</a>{/if}
   {#if (data.user || data.publicRead || data.publicProfiles) && !page.data.authArtwork && !['/share', '/ui-preview/media-cards', '/home-profiles', '/home-profiles/claim'].includes(page.url.pathname) && page.route.id !== '/ui-preview'}<Header

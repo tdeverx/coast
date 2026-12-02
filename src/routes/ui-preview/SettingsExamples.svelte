@@ -10,7 +10,7 @@
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
-  import { settingsTarget } from '#lib/settings/navigation.js';
+  import { quickAccessHome, settingsTarget } from '#lib/settings/navigation.js';
   import { settingsPreviewData, settingsPreviewHref } from './demo/settings';
   import InlineInvites from '#lib/settings/redesign/AdminInviteSettings.svelte';
   import InlineMember from '#lib/settings/redesign/AccountAccessControls.svelte';
@@ -35,7 +35,10 @@
     const link = (event.target as Element).closest('a');
     if (!link) return;
     const requested = settingsTarget(link.href,new URL(window.location.href));
-    if (!requested || requested.profiles) return;
+    if (!requested || requested.profiles) {
+      if (target.startsWith(quickAccessHome)) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     target = requested.href;
   }
@@ -52,7 +55,7 @@
       {/if}
     </div>
   {:else if name === 'settings.sidebar'}
-    <Button onclick={()=>{target=settingsPreviewHref(scenario);open=true;}}>Open settings</Button>
+    <Button onclick={()=>{target=settingsPreviewHref(scenario);open=true;}}>{scenario === 'quick-access' ? 'Open Quick access' : 'Open settings'}</Button>
     <SettingsEditor {data} {target} {open} {collectionPolicy} onclose={()=>open=false} onsection={href=>target=href} />
   {:else if name === 'settings.controls'}
     {#if scenario==='field'}

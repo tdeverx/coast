@@ -105,7 +105,7 @@
     --settings-backdrop-width: min(100%, calc(2 * var(--settings-sidebar-width)));
     position: fixed;
     inset: 0;
-    z-index: 81;
+    z-index: 91;
     overflow: clip;
     pointer-events: none;
   }

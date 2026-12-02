@@ -32,7 +32,7 @@ function overlayTarget(href: string, section = false) {
 }
 export function openMediaDetails(href:string,section=false,replace=false){
  const target=overlayTarget(href,section);if(!target)return false;
-  if (player.session) player.browsing = true;
+  const playbackId = player.session?.id;
   const address = detailPanelUrl(panelAddress(page)).href, viewer = page.data.user?.id;
   const isCurrent = () => detailPanelUrl(panelAddress(page)).href === address && page.data.user?.id === viewer;
   // Native shallow goto is asynchronous. Keep a saved parent entry ahead of its
@@ -78,6 +78,7 @@ export function openMediaDetails(href:string,section=false,replace=false){
         ...parent,
         mediaDetailShelf: undefined,
         mediaDetailHref: target.href,
+        mediaDetailPlaybackId: playbackId,
         mediaDetailFromLink: fromLink,
         settingsParentDepth,
         settingsPreviousHref: parentSettings ? replaceCurrent ? parent.settingsPreviousHref : parentSettings.href : undefined,
@@ -103,7 +104,7 @@ export async function closeMediaDetails() {
   else if (state.mediaDetailDepth && !state.mediaDetailFromLink) history.go(-state.mediaDetailDepth);
   else await goto(detailPanelUrl(panelAddress(page)), {
     shallow: true, reset: false, replace: true,
-    state: { ...state, mediaDetailHref: undefined, mediaDetailDepth: undefined,
+    state: { ...state, mediaDetailHref: undefined, mediaDetailDepth: undefined, mediaDetailPlaybackId: undefined,
       mediaDetailFromLink: undefined, settingsParentDepth: undefined, settingsPreviousHref: undefined, mediaDetailShelf: undefined },
   });
 }

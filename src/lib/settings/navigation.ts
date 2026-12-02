@@ -2,16 +2,15 @@ import { canViewAnalytics } from '#lib/analytics/access.js';
 import { administratorSettings, libraryOnlySettings, policyPages, settingsSections, settingsTitles, type SettingsSection } from './sections.js';
 
 export const settingsHome = '/settings';
-export const adminSettingsHome = '/settings?area=admin';
+export const quickAccessHome = '/settings?area=quick';
 export const personaliseSettings = '/settings/personalise';
 
 function settingsSection(pathname: string) {
   return settingsSections.find(([id]) => pathname === `/settings/${id}`)?.[0];
 }
 
-function adminArea(url: URL, section = settingsSection(url.pathname)) {
-  return section ? administratorSettings.some(([id]) => id === section)
-    : url.pathname === settingsHome && url.searchParams.get('area') === 'admin';
+function administratorSection(section: SettingsSection | undefined) {
+  return administratorSettings.some(([id]) => id === section);
 }
 
 export function settingsTarget(href: string, base: Pick<URL, 'href' | 'origin'>) {
@@ -19,6 +18,7 @@ export function settingsTarget(href: string, base: Pick<URL, 'href' | 'origin'>)
   try { url = new URL(href, base.href); } catch { return null; }
   if (url.origin !== base.origin || url.username || url.password || url.href.length > 2048) return null;
   if (url.pathname === '/personalise' && !url.search && !url.hash) url.pathname = personaliseSettings;
+  if (url.pathname === settingsHome && url.searchParams.get('area') === 'admin') url.searchParams.delete('area');
   const owner = url.searchParams.get('owner');
   const profiles: {owner?:string} | undefined = url.pathname === '/home-profiles'
     ? owner && /^[a-f0-9-]{36}$/i.test(owner) ? {owner} : !owner && url.searchParams.get('manage') === '1' ? {} : undefined
@@ -29,7 +29,7 @@ export function settingsTarget(href: string, base: Pick<URL, 'href' | 'origin'>)
     kind: 'settings' as const,
     href: url.pathname + url.search + url.hash,
     profiles,
-    admin: !!profiles?.owner || adminArea(url, section),
+    admin: !!profiles?.owner || administratorSection(section),
     section,
   };
 }
@@ -115,9 +115,13 @@ function definedView<T extends Record<string, unknown>>(pages: T, view: string |
 
 export function settingsPage(url: URL) {
   const section = settingsSection(url.pathname);
-  const admin = adminArea(url, section);
-  const home = admin ? adminSettingsHome : settingsHome;
-  if (!section) return { key: home, title: admin ? 'Admin' : 'Settings', depth: 0, admin, home };
+  const admin = administratorSection(section);
+  const quick = url.pathname === settingsHome && url.searchParams.get('area') === 'quick';
+  const home = settingsHome;
+  if (!section) return {
+    key: quick ? quickAccessHome : home, title: quick ? 'Quick access' : 'Settings',
+    depth: quick ? -1 : 0, admin, quick, home,
+  };
 
   const view = url.searchParams.get('view');
   const hash = url.hash.slice(1);
@@ -186,7 +190,7 @@ export function settingsPage(url: URL) {
     : section === 'api' || section === 'pending' || review && review !== 'catalogue-review' || member && !memberView ? 3
     : memberView ? url.searchParams.get('from') === 'features' ? 3 : 4 : 2;
 
-  return { key, title, depth, admin, home, parent, section, policy, demand, accountView, adminView, service, integration, review, reviewSource, member, memberView, invitationView } as const;
+  return { key, title, depth, admin, quick, home, parent, section, policy, demand, accountView, adminView, service, integration, review, reviewSource, member, memberView, invitationView } as const;
 }
 
 export type SettingsPage = ReturnType<typeof settingsPage>;
