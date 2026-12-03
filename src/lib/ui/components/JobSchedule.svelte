@@ -1,9 +1,10 @@
 <script lang="ts">
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
+  import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import {runTaskControl,taskControlMessage} from '#lib/ui/task-control.svelte.js';
   import type {TaskControlCommand} from '#lib/providers/task-control.js';
   import FormActions from '#lib/ui/components/FormActions.svelte';
-  import Field from '#lib/ui/components/Field.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import {page} from '$app/state';
   import { useClock } from '#lib/ui/clock.svelte.js';
@@ -17,7 +18,6 @@
   import Button from './Button.svelte';
 
   import Dialog from './Dialog.svelte';
-  import RowFilter from './RowFilter.svelte';
   import { jobAttentionCount, jobNeedsAttention, taskJobCount, taskLastRun, lastJobOutcome, jobOutcome, jobRemedy, jobWaiting, jobWaitingReason, jobBlockerHref, jobPurposeLabel, type QueueAction } from '#lib/ui/queue.js';
   import type { JobTiming } from '#lib/providers/job-timing.server.js';
   import {displayLabel} from '#lib/ui/labels.js';
@@ -398,26 +398,17 @@
     }}
   >
     {#if local}
-      <SettingsSwitch label="Automatic runs" bind:checked={draft.enabled} disabled={busy} />
+      <SettingsSwitch label="Automatic runs" icon="clock" descriptionBelow bind:checked={draft.enabled} disabled={busy} />
     {:else}<p class="small">
       {automatic ? 'Automatic runs are enabled.' : 'Automatic runs are paused.'} Manage automatic-run
       toggles in <a class="text-accent" href="/settings/integrations">Integrations</a>.
     </p>{/if}
-    {#if task.interval}<Field label={local?'Refresh taste profiles every (minutes)':task.interval==='recommendationsIntervalMinutes' ? 'Refresh recommendations every (minutes)' : task.scope === 'library'
-              ? 'Library changes every (minutes)'
-              : task.scope === 'users'
-                ? 'User activity every (minutes)'
-                : task.scope === 'streams'
-                  ? task.kinds[0] === 'jellyfin.updates'
-                    ? 'Check plugin updates every (minutes)'
-                    : 'Server streams every (minutes)'
-                  : task.scope === 'live'
-                    ? 'Idle checks every (minutes)'
-                    : task.scope === 'lists'
-                      ? 'Lists every (minutes)'
-                      : task.scope === 'tracking'
-                        ? 'Tracking every (minutes)'
-                : task.scope === 'catalogue' ? 'User catalogue every (minutes)' : task.scope === 'metadata' ? 'Refresh each title every (minutes)' : 'Requests every (minutes)'}><input
+    {#if task.interval}
+      <SettingsField label={task.scope === 'live' ? 'Idle interval (minutes)'
+        : task.scope === 'library' ? 'Library changes interval (minutes)'
+        : task.scope === 'metadata' && !local && task.interval !== 'recommendationsIntervalMinutes'
+          ? 'Interval per title (minutes)' : 'Run interval (minutes)'}>
+        <input
           type="number"
           min="1"
           max="10080"
@@ -426,37 +417,20 @@
           bind:value={draft[task.interval]}
           disabled={busy}
         />
-      </Field>
+      </SettingsField>
     {/if}
 
     {#if task.scope === 'streams'}
-      <div class="field">
-        <span>Server administrator account</span>
-
-        <RowFilter
-          selection
-          groups={[
-            {
-              label: 'Administrator account',
-              value: draft.streamsConnectionId ?? 'auto',
-              options: [
-                {
-                  value: 'auto',
-                  label: 'Automatic · first connected administrator'
-                },
-                ...provider.accounts.filter((account) => account.role === 'admin').map((account) => ({ value: account.id, label: account.username }))
-              ],
-              change: (value) => draft.streamsConnectionId = value === 'auto' ? null : value
-            }
-          ]}
-        />
-
-        <small>This account must also be a Jellyfin administrator.</small>
-      </div>
+      <SettingsChoice label="Server administrator account" icon="user" disabled={busy}
+        value={draft.streamsConnectionId ?? 'auto'}
+        options={[{ id: 'auto', label: 'Automatic' },
+          ...provider.accounts.filter(account => account.role === 'admin').map(account => ({ id: account.id, label: account.username }))]}
+        hint="Automatic uses the first connected administrator. The account must also be a Jellyfin administrator."
+        onchange={value => draft.streamsConnectionId = value === 'auto' ? null : value} />
     {/if}
 
     {#if task.scope === 'live'}
-      <Field label="Active checks every (minutes)">
+      <SettingsField label="Active interval (minutes)">
         <input
           type="number"
           min="1"
@@ -466,11 +440,11 @@
           bind:value={draft.liveActiveMinutes}
           disabled={busy}
         />
-      </Field>
+      </SettingsField>
     {/if}
 
     {#if task.scope === 'library'}
-      <Field label="Full library scan every (hours)"><input
+      <SettingsField label="Full library scan interval (hours)"><input
           type="number"
           min="1"
           max="720"
@@ -478,19 +452,12 @@
           required
           bind:value={draft.fullIntervalHours}
           disabled={busy}
-        /></Field>
-      <div class="field">
-        <span>Library source account</span><RowFilter selection groups={[{label:"Library source account", value:draft.libraryConnectionId ?? 'auto', options:[
-                { value: 'auto', label: 'Automatic · first connected account' },
-                ...provider.accounts.map((account) => ({ value: account.id, label: account.username }))
-              ],
-              change: (value) => draft.libraryConnectionId = value === 'auto' ? null : value
-            }
-          ]}
-        />
-
-        <small>Choose an account that can access every library you want to catalogue. Each user’s access is checked separately.</small>
-      </div>
+        /></SettingsField>
+      <SettingsChoice label="Library source account" icon="user" disabled={busy}
+        value={draft.libraryConnectionId ?? 'auto'}
+        options={[{ id: 'auto', label: 'Automatic' }, ...provider.accounts.map(account => ({ id: account.id, label: account.username }))]}
+        hint="Choose an account with access to every library you want to catalogue, or let Coast select one automatically. Coast checks each user’s access separately."
+        onchange={value => draft.libraryConnectionId = value === 'auto' ? null : value} />
     {/if}
     <FormActions>
       <Button type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save schedule'}</Button>

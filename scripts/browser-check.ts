@@ -154,8 +154,12 @@ try {
   await page.goto(`${origin}/settings/privacy`);
   await expect(settingsSidebar).toBeVisible();
   await expect(settingsSidebar.getByRole('button', { name: 'Profile visibility', exact: true })).toBeVisible();
-  await page.goto(`${origin}/settings/features-policy`);
-  await expect(page.getByRole('dialog', { name: 'Admin', exact: true }).getByRole('button', { name: `Feature permissions for ${username}`, exact: true })).toBeVisible();
+  await page.goto(`${origin}/settings/accounts`);
+  const adminSidebar = page.getByRole('dialog', { name: 'Admin', exact: true });
+  await adminSidebar.getByRole('link', { name: 'Members', exact: true }).click();
+  await adminSidebar.getByRole('link', { name: /Coast fixture|coast-browser-admin/ }).click();
+  await adminSidebar.getByRole('link', { name: 'Feature permissions', exact: true }).click();
+  await expect(adminSidebar.getByRole('switch', { name: 'Allow Music', exact: true })).toBeVisible();
   await page.goto(`${origin}/library`);
   const settingsBackground = new URL(page.url()).pathname;
   await openQuickAccess();

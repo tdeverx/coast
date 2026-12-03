@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { invalidate } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   type SubmitFunction = NonNullable<Parameters<typeof enhance>[1]>;
   import type { ActionData, PageData } from './$types';
@@ -9,22 +10,24 @@
   import ServiceHeader from '#lib/auth/ui/ServiceHeader.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
+  import Toggle from '#lib/ui/components/Toggle.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import PairingCode from '#lib/providers/trakt/PairingCode.svelte';
   import AccessFields from '#lib/providers/trakt/AccessFields.svelte';
   import { beginTraktActivation, traktActivationUrl } from '#lib/providers/trakt/activation.js';
-  let {data,setup,device,manualPoll,busy=$bindable(false)}:{
+  let {data,setup,device,manualPoll,busy=$bindable(false),createRequested=$bindable(false)}:{
     manualPoll?:{instanceId:string;challengeId:string};
-    data:PageData;setup:NonNullable<PageData['serviceSetup']>;device:NonNullable<Extract<NonNullable<ActionData>,{device:unknown}>['device']>|null;busy?:boolean;
+    data:PageData;setup:NonNullable<PageData['serviceSetup']>;device:NonNullable<Extract<NonNullable<ActionData>,{device:unknown}>['device']>|null;busy?:boolean;createRequested?:boolean;
   }=$props();
-  let hydrated=$state(false), jellyfinOpen=$state(false), traktOpen=$state(false), creating=$state(false);
+  let hydrated=$state(false), jellyfinOpen=$state(false), traktOpen=$state(false);
   let name=$state(''), url=$state(''), traktForm=$state<HTMLFormElement>();
   let sync=$state(untrack(()=>structuredClone(setup.connections.sync)));
   let server=$state(untrack(()=>setup.services[0]?.id ?? ''));
   const assigned=$derived(setup.provisioning?.state==='complete');
   const canCreate=$derived(setup.provisioning && !data.linked && !assigned);
-  const existing=$derived(setup.services.length>0 && (!canCreate || setup.connections.inviteAccount==='choice'));
-  const showJellyfin=$derived(data.linked ? !assigned : canCreate || existing || data.requiredProvider==='jellyfin');
+  const canChoose=$derived(setup.connections.inviteAccount==='choice' && setup.provisioning?.state==='pending');
+  const existing=$derived(setup.services.length>0 && (!canCreate || canChoose && !createRequested));
+  const showJellyfin=$derived(data.linked ? !assigned : assigned || canCreate || existing || data.requiredProvider==='jellyfin');
   const required=(service:'jellyfin'|'trakt')=>data.requiredProvider===service?'Required':data.requiredProvider==='either'&&!data.canContinue?'One required':'Optional';
   const validUrl=$derived(/^https?:\/\//i.test(url)&&URL.canParse(url));
   const useUrl=$derived(setup.allowServerUrl && server==='url');
@@ -35,10 +38,15 @@
     wasTraktLinked=linked;
     traktOpen=linked;
   });
-  onMount(()=>{hydrated=true;jellyfinOpen=data.reconnect&&!data.linked||!!setup.provisioning?.failed;});
-  const submit:SubmitFunction=({cancel})=>{
+  onMount(()=>{hydrated=true;jellyfinOpen=!!canCreate || data.reconnect&&!data.linked;});
+  const submit:SubmitFunction=({cancel,formElement})=>{
     if(busy){cancel();return;}busy=true;
-    return async({update})=>{try{await update({reset:false});}finally{busy=false;}};
+    return async({update,result})=>{
+      try{
+        await update({reset:false});
+        if(formElement.id==='onboarding-provision' && result.type==='failure')await invalidate('coast:onboarding');
+      }finally{busy=false;}
+    };
   };
   const pair:SubmitFunction=({cancel,controller})=>{
     if(busy){cancel();return;}busy=true;
@@ -68,19 +76,24 @@
     {#if !data.linked}
       <ServiceDisclosure id="service-jellyfin" expanded={!hydrated||jellyfinOpen}>
         {#if canCreate && setup.provisioning}
-          {#if setup.connections.inviteAccount==='choice' && !creating && hydrated && !setup.provisioning.failed}
-            <AuthSurface><button class="menu-row" onclick={()=>creating=true}><Icon name="user"/>Create one for me</button></AuthSurface>
-          {:else}
-            <form class="auth-action-frame" method="POST" action="?/provision" use:enhance={submit}>
-              <AuthSurface><InlineField label="Coast password" icon="key" validation={{state:'info',message:'Confirm your Coast password to set up your invited Jellyfin account.'}}>
-                <input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required maxlength="128"/>
-              </InlineField></AuthSurface>
-              <div class="auth-side-action"><AuthSurface anchor><Button type="submit" size="segment" icon="link" label="Set up Jellyfin" disabled={busy||(!setup.provisioning.canRetry&&['creating','uncertain'].includes(setup.provisioning.state))}/></AuthSurface></div>
-            </form>
-            {#if !setup.provisioning.canRetry&&['creating','uncertain'].includes(setup.provisioning.state)}<p class="small">An administrator needs to review the previous setup attempt.</p>{/if}
-          {/if}
+          <form id="onboarding-provision" method="POST" action="?/provision" use:enhance={submit}>
+            {#if canChoose}
+              <AuthSurface><Toggle class="menu-row" label="Create an account for me" name="createJellyfin" bind:checked={createRequested} disabled={busy}>
+                <Icon name="user"/><span class="menu-row-copy">Create an account for me</span>
+              </Toggle></AuthSurface>
+            {:else if !setup.provisioning.canRetry && ['creating','uncertain'].includes(setup.provisioning.state)}
+              <p class="small">An administrator needs to review the previous setup attempt.</p>
+            {:else}
+              <input type="hidden" name="createJellyfin" value="on"/>
+              <p class="small">{setup.provisioning.state==='pending' ? 'Coast will create your Jellyfin account when you continue.' : 'Continue to finish connecting your Jellyfin account.'}</p>
+            {/if}
+          </form>
         {/if}
-        {#if existing}
+        {#if assigned && setup.provisioning?.managedReconnect}
+          <form method="POST" action="?/reconnectAssigned" use:enhance={submit}>
+            <AuthSurface anchor><Button type="submit" size="segment" disabled={busy}>Reconnect Jellyfin</Button></AuthSurface>
+          </form>
+        {:else if existing}
           <form class="fields" method="POST" action="?/connect" use:enhance={submit}>
             {#if setup.services.length>1 || setup.allowServerUrl}
               <AuthSurface><InlineField label="Jellyfin server" icon="server">

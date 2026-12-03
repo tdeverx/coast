@@ -1,22 +1,18 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { featureDefinitions, featureGranted, featurePreferenceEnabled, type Feature, type FeatureChoices, type FeatureConfiguration, type FeaturePermissions } from '#lib/features.js';
   import { canViewAnalytics } from '#lib/analytics/access.js';
   import type { UserSettings } from '#lib/server/db/schema.js';
-  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import MemberFeatureRows from './MemberFeatureRows.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import Button from '#lib/ui/components/Button.svelte';
-  import Icon from '#lib/ui/components/Icon.svelte';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
-  const { api, change, feedback } = useClient('current-viewer');
+  const { change, feedback } = useClient('current-viewer');
 
   type Snapshot = { permissions: FeaturePermissions; preferences: FeatureChoices };
-  let { account, config, standalone = false }: {
-    account: {id: string; username: string; role: string; libraryOnly?: boolean; settings: UserSettings}; config: FeatureConfiguration; standalone?: boolean;
+  let { account, config }: {
+    account: {id: string; username: string; role: string; libraryOnly?: boolean; settings: UserSettings}; config: FeatureConfiguration;
   } = $props();
-  let expanded = $state(false);
   let pending = $state(false);
   let error = $state('');
   let snapshot = $state<Snapshot>();
@@ -24,7 +20,6 @@
   let preferences = $state<FeatureChoices>({});
   const dirty = $derived(Object.keys(permissions).length > 0 || Object.keys(preferences).length > 0);
   const endpoint = $derived(`admin/users/${account.id}/features`);
-  const id = $props.id();
   const available = $derived(featureDefinitions.map(([key]) => key).filter(key =>
     key !== 'analyticsDashboard' || canViewAnalytics({role: account.role, access: {libraryOnly: account.libraryOnly}})));
 
@@ -48,26 +43,6 @@
     else preferences[key] = enabled;
   }
 
-  async function toggle() {
-    if (pending) return;
-    if (expanded) {
-      if (dirty && !window.confirm('Discard unsaved feature permissions?')) return;
-      permissions = {};
-      preferences = {};
-      expanded = false;
-      return;
-    }
-    pending = true;
-    error = '';
-    try {
-      snapshot = await api<Snapshot>(endpoint, undefined, 'GET');
-      expanded = true;
-    } catch (cause) { error = message(cause); }
-    finally { pending = false; }
-  }
-
-  onMount(() => { if (standalone) void toggle(); });
-
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (pending || !dirty) return;
@@ -83,43 +58,21 @@
   }
 </script>
 
-<div class="permission-editor">
-  {#if !standalone}<AuthSurface>
-    <button type="button" class="menu-row" aria-expanded={expanded} aria-controls={expanded ? id : undefined} disabled={pending} onclick={toggle}>
-      <Icon name="shield" size={16} />
-      <span class="permission-name">Feature permissions for {account.username}</span>
-      <span class="menu-chevron" class:expanded><Icon name="right" size={16} /></span>
-    </button>
-  </AuthSurface>{/if}
-  {#if standalone && pending && !expanded}<p class="settings-field-help" role="status">Loading feature permissions…</p>{/if}
+<form class="permission-editor" onsubmit={save}>
+  <p class="settings-field-help">Allow gives {account.username} access to a feature. Enable sets their current choice in Settings.</p>
   {#if error}<p class="settings-field-help" role="alert">{error}</p>{/if}
-  {#if standalone && !expanded && !pending && error}
-    <Button size="segment" onclick={toggle}>Retry</Button>
-  {/if}
-  {#if expanded}
-    <form id={id} class="permission-editor" onsubmit={save}>
-      <p class="settings-field-help">Allow gives the member access. Enable turns the feature on for them. They can change it in Settings while they have access.</p>
-      <fieldset disabled={pending} class="permission-editor">
-        {#each [false, true] as experimental}
-          {@const label = experimental ? 'Experimental features' : 'Features'}
-          <SettingsGroup {label} icon={experimental ? 'sliders' : 'sparkle'} inline={standalone}>
-            {@render permissionRows(experimental)}
-          </SettingsGroup>
-        {/each}
-      </fieldset>
-      <Button size="segment" type="submit" disabled={pending || !dirty}>Save feature permissions</Button>
-    </form>
-  {/if}
-</div>
-
-{#snippet permissionRows(experimental: boolean)}
-  <MemberFeatureRows {experimental} include={available} allowed={key=>permissions[key]??granted(key)} enabled={key=>preferences[key]??selected(key)}
-    onallow={setPermission} ontoggle={setPreference} />
-{/snippet}
+  <fieldset disabled={pending} class="permission-editor">
+    {#each [false, true] as experimental}
+      <SettingsGroup label={experimental ? 'Experimental features' : 'Features'} inline>
+        <MemberFeatureRows {experimental} include={available} allowed={key=>permissions[key]??granted(key)} enabled={key=>preferences[key]??selected(key)}
+          onallow={setPermission} ontoggle={setPreference} />
+      </SettingsGroup>
+    {/each}
+  </fieldset>
+  <Button size="segment" type="submit" disabled={pending || !dirty}>Save feature permissions</Button>
+</form>
 
 <style>
   .permission-editor { display: grid; gap: var(--auth-gap); min-inline-size: 0; }
-  .permission-name { flex: 1; text-align: start; }
-  .menu-chevron.expanded { transform: rotate(90deg); }
   fieldset { border: 0; padding: 0; }
 </style>

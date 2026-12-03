@@ -99,7 +99,7 @@ export async function scanJellyfinLibrary(
   onStage?: (stage: string) => void,
   provided?: JellyfinSyncContext
 ) {
-  return runJellyfinScan(userId, connectionId, 'library', full, onStage,provided);
+  return runJellyfinScan(userId, connectionId, 'library', { full, onStage, provided });
 }
 
 export async function syncJellyfinUser(
@@ -108,14 +108,18 @@ export async function syncJellyfinUser(
   onStage?: (stage: string) => void,
   provided?: JellyfinSyncContext
 ) {
-  return runJellyfinScan(userId, connectionId, 'user', true, onStage,provided);
+  return runJellyfinScan(userId, connectionId, 'user', { onStage, provided });
+}
+
+export function seedNewJellyfinLibrary(userId: string, connectionId: string) {
+  return runJellyfinScan(userId, connectionId, 'user', { seed: 'new-account' });
 }
 
 /** Seed invited accounts and import personal state. The full availability scan runs separately. */
 export async function bootstrapJellyfinUser(userId: string, connectionId: string,
-  onStage?: (stage: string) => void, provided?: JellyfinSyncContext) {
+  onStage?: (stage: string) => void, provided?: JellyfinSyncContext, createdAt?: string) {
   const db = getSql();
-  const [status] = await db<{personal_ready:boolean;needs_seed:boolean;restricted:boolean}[]>`
+  const [status] = await db<{personal_ready:boolean;needs_seed:boolean;restricted:boolean;new_account:boolean}[]>`
     select exists (
       select 1 from sync_checkpoints p where p.connection_id=c.id and p.kind='jellyfin-personal'
         and p.scan_id is null and p.completed_at is not null
@@ -126,7 +130,10 @@ export async function bootstrapJellyfinUser(userId: string, connectionId: string
       select 1 from sync_checkpoints seed where seed.connection_id=c.id and seed.kind='jellyfin-seed'
         and seed.cursor=c.account_generation::text and seed.completed_at is not null
     ) as needs_seed,
-    coalesce(u.access_defaults->>'libraryOnly'='true',false) as restricted
+    coalesce(u.access_defaults->>'libraryOnly'='true',false) as restricted,
+    exists (select 1 from sync_checkpoints created where created.connection_id=c.id
+      and created.kind='jellyfin-created' and created.cursor=c.account_generation::text
+      and created.completed_at=${createdAt ?? null}::timestamptz) as new_account
     from provider_connections c join users u on u.id=c.user_id and not u.disabled
     join provider_instances provider on provider.id=c.instance_id and provider.enabled and provider.provider='jellyfin'
     left join user_onboarding o on o.user_id=u.id and o.completed_at is null
@@ -138,12 +145,16 @@ export async function bootstrapJellyfinUser(userId: string, connectionId: string
   const context=await jellyfinContext(userId,connectionId,provided);
   if(status?.needs_seed){
     onStage?.('library-page');
-    const seed = await runJellyfinScan(userId,connectionId,'user',true,onStage,context,undefined,true);
-    if(status.personal_ready)return seed;
+    const seed = await runJellyfinScan(userId, connectionId, 'user', {
+      onStage, provided: context, seed: status.new_account ? 'new-account' : 'standard',
+    });
+    if(status.personal_ready || (status.new_account && status.restricted))return seed;
   }
   onStage?.('cached-library-access');
   if(!status?.restricted&&(await getFeatureConfig(userId)).features.screen)await tryReuseScreenAccess(context);
-  return runJellyfinScan(userId, connectionId, 'personal', true, onStage, context);
+  // A just-created account has no earlier activity. The scheduled user scan still picks up subsequent plays.
+  if(status?.new_account)return {checked:0,count:0,full:false};
+  return runJellyfinScan(userId, connectionId, 'personal', { onStage, provided: context });
 }
 
 /** Incremental hints are re-read with this account's native permissions. They never
@@ -151,18 +162,20 @@ export async function bootstrapJellyfinUser(userId: string, connectionId: string
 export async function syncJellyfinChanges(userId:string,connectionId:string,scope:'library'|'user',
   ids:{video:string[];music:string[];reading?:string[]},provided?:JellyfinSyncContext){
   if(ids.video.length+ids.music.length+(ids.reading?.length??0)>200)throw new Error('Too many incremental Jellyfin items.');
-  return runJellyfinScan(userId,connectionId,scope,true,undefined,provided,ids);
+  return runJellyfinScan(userId, connectionId, scope, { provided, changes: ids });
 }
 
 async function runJellyfinScan(
   userId: string,
   connectionId: string,
   scope: 'library' | 'user' | 'personal',
-  full = true,
-  onStage?: (stage: string) => void,
-  provided?: JellyfinSyncContext,
-  changes?: {video:string[];music:string[];reading?:string[]},
-  seed = false,
+  { full = true, onStage, provided, changes, seed = false }: {
+    full?: boolean;
+    onStage?: (stage: string) => void;
+    provided?: JellyfinSyncContext;
+    changes?: {video:string[];music:string[];reading?:string[]};
+    seed?: false | 'standard' | 'new-account';
+  },
 ) {
   onStage?.('connection');
   const { adapter, connection, instance } = await jellyfinContext(userId, connectionId,provided);
@@ -278,12 +291,16 @@ async function runJellyfinScan(
         order by tmdb.updated_at desc,tmdb.id limit 1))::text
     from episodes e where e.media_id=${id}
   )`;
-  const knownColumns = { providerItem: providerItems, saved: media,
+  // Per-member scans verify shared mappings in batches. Their cast, plots and artwork stay in the catalogue.
+  const addedDate = sql<string | null>`${providerItems.snapshot}->>'addedAt'`;
+  const knownColumns = {
+    providerItem:{id:providerItems.id,externalId:providerItems.externalId,addedAt:addedDate,
+      catalogueMatch:sql<string | null>`${providerItems.snapshot}->>'catalogueMatch'`,
+      cataloguePlacement:sql<string | null>`${providerItems.snapshot}->>'cataloguePlacement'`},
+    saved:{id:media.id,title:media.title,catalogueExcluded:media.catalogueExcluded},
     episodePlacement: sql<string | null>`case when ${media.kind}='episode' then ${episodePlacement(sql`${media.id}`)} end` };
-  const knownItems = new Map<
-    string,
-    { providerItem: typeof providerItems.$inferSelect; saved: typeof media.$inferSelect; episodePlacement: string | null }
-  >();
+  const sharedMappings = () => db.select(knownColumns).from(providerItems).innerJoin(media,eq(media.id,providerItems.mediaId));
+  const knownItems = new Map<string,Awaited<ReturnType<typeof sharedMappings>>[number]>();
   const pendingAvailability = new Map<string, typeof availability.$inferInsert>();
   const pendingAddedDates = new Map<string, string>();
   const availableTitles = new Map<string, string>();
@@ -331,8 +348,7 @@ async function runJellyfinScan(
     ancestry.add(item.id);
     const [known] = knownItems.has(item.id)
       ? [knownItems.get(item.id)!]
-      : await db.select(knownColumns).from(providerItems)
-        .innerJoin(media, eq(media.id, providerItems.mediaId))
+      : await sharedMappings()
         .where(and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, item.id))).limit(1);
     if (userScope && !known) {
       const detail = hydratedItems.get(item.id) ?? await adapter.itemIfAvailable(connection.externalUserId!, item.id);
@@ -340,8 +356,8 @@ async function runJellyfinScan(
       item = detail;
     }
     const identity = jellyfinCatalogueIdentity(item);
-    const verified = known && !known.saved.catalogueExcluded && known.providerItem.snapshot.catalogueMatch === identity
-      && (item.kind !== 'episode' || known.providerItem.snapshot.cataloguePlacement === known.episodePlacement);
+    const verified = known && !known.saved.catalogueExcluded && known.providerItem.catalogueMatch === identity
+      && (item.kind !== 'episode' || (known.episodePlacement !== null && known.providerItem.cataloguePlacement === known.episodePlacement));
     const issueValues = (reason: string, tmdbTitle: string | null = null) => ({
       instanceId: instance.id, externalId: item.id, kind: item.kind,
       title: item.metadata.title, showTitle: item.showTitle ?? null, tmdbTitle,
@@ -450,7 +466,7 @@ async function runJellyfinScan(
           case when ${!item.addedAt} and ${providerItems.snapshot} ? 'addedAt' then jsonb_build_object('addedAt',${providerItems.snapshot}->'addedAt') else '{}'::jsonb end ||
           case when ${item.access?.locationType==='FileSystem'&&(item.access?.sourceType==null||item.access.sourceType==='Library')} and ${providerItems.snapshot}->'screenAccess' is not null then jsonb_build_object('screenAccess',${providerItems.snapshot}->'screenAccess') else '{}'::jsonb end`,
           lastSeenAt: new Date() },
-      }).returning();
+      }).returning({id:providerItems.id,addedAt:addedDate});
       await tx.update(availability).set({ state: 'unavailable' }).where(and(
         eq(availability.providerItemId, linked.id), ne(availability.mediaId, saved.id), eq(availability.state, 'available')));
       await tx.insert(externalIds).values({ mediaId: saved.id, provider: `jellyfin:${instance.id}`,
@@ -473,7 +489,7 @@ async function runJellyfinScan(
     visited.set(item.id, saved.id);
     if (scope === 'library' && item.expectedMembers !== undefined) expectedMembers.set(providerItem.id, item.expectedMembers);
     if (scope === 'library') return saved.id;
-    if (known && item.addedAt && providerItem.snapshot.addedAt !== item.addedAt) {
+    if (known && item.addedAt && providerItem.addedAt !== item.addedAt) {
       pendingAddedDates.set(providerItem.id, item.addedAt);
     }
     const virtual = (item.kind === 'movie' || item.kind === 'episode') && item.access?.locationType === 'Virtual';
@@ -513,7 +529,11 @@ async function runJellyfinScan(
         width: video?.width,
         height: video?.height,
         durationSeconds: source.durationSeconds,
-        source: { ...source.raw, ...(playbackState ? {coastPlaybackState:playbackState} : {}), ...(userScope ? {coastUserData:item.userData??null,coastMembershipCount:item.expectedMembers??null,coastReadStage:scope==='personal'?String(filterIndex):'user',coastListed:listedItems.has(item.id)} : {}) },
+        source: { ...source.raw,
+          coastArtworkAccess: instance.serverIdentity && item.access?.locationType === 'FileSystem' &&
+            (item.access.sourceType == null || item.access.sourceType === 'Library')
+            ? {generation:connection.accountGeneration, server:instance.serverIdentity} : null,
+          ...(playbackState ? {coastPlaybackState:playbackState} : {}), ...(userScope ? {coastUserData:item.userData??null,coastMembershipCount:item.expectedMembers??null,coastReadStage:scope==='personal'?String(filterIndex):'user',coastListed:listedItems.has(item.id)} : {}) },
         state: virtual ? 'unavailable' as const : 'available' as const,
         verifiedAt: new Date(),
         scanId,
@@ -775,7 +795,7 @@ async function runJellyfinScan(
     const current = await ensureConnected();
     importPlayback = !!current && current.settings.importPlayback !== false;
     const page = scope === 'personal' && !importPlayback ? {items: [], total: 0, nextOffset: null} :
-      await adapter.library(connection.externalUserId!, offset, since, userScope ? 'user' : 'library', scope === 'personal' ? filters[filterIndex] : undefined,inventoryProof?.libraryIds[libraryIndex]);
+      await adapter.library(connection.externalUserId!, offset, since, seed==='new-account' ? 'seed' : userScope ? 'user' : 'library', scope === 'personal' ? filters[filterIndex] : undefined,inventoryProof?.libraryIds[libraryIndex]);
     await ensureConnected();
     if(offset>0 && (inventoryProof?libraryTotal:total)!==null && page.total!==(inventoryProof?libraryTotal:total)){
       await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
@@ -798,10 +818,7 @@ async function runJellyfinScan(
     hierarchyItems.clear();
     missingItems.clear();
     if (featureConfig.features.screen && page.items.length) {
-      const mapped = await db
-        .select(knownColumns)
-        .from(providerItems)
-        .innerJoin(media, eq(media.id, providerItems.mediaId))
+      const mapped = await sharedMappings()
         .where(
           and(
             eq(providerItems.instanceId, instance.id),

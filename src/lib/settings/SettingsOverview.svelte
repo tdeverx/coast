@@ -38,7 +38,7 @@
     insights: 'history', 'library-insights': 'discover', 'analytics-policy': 'shield',
     account: 'user', api: 'key', appearance: 'image', collection: 'collection', connections: 'link',
     features: 'sliders', pending: 'refresh', personalise: 'settings05', playback: 'play', privacy: 'shield', users: 'friends',
-    activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler', 'features-policy': 'shield',
+    activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler',
     accounts: 'friends', integrations: 'server', jobs: 'clock', maintenance: 'settings', policies: 'shield',
     language: 'discover', notifications: 'bell', sync: 'refresh', 'playback-invitations': 'share', developer: 'sliders',
   };
@@ -142,7 +142,6 @@
     {@render sectionRow('users')}
     {@render row('Invitations', 'ticket', '/settings/users?view=invites')}
     {@render row('Access presets', 'sliders', '/settings/users?view=defaults')}
-    {@render sectionRow('features-policy')}
   </AuthSurface>
 {/snippet}
 

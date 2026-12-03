@@ -8,10 +8,16 @@
  import Services from './Services.svelte';
  import {enhance,deserialize} from '$app/forms';
  import {refreshRouteDependencies} from '#lib/ui/client.js';
- import {untrack} from 'svelte';
+ import {onMount,untrack} from 'svelte';
  import {createResource} from '#lib/ui/resource.svelte.js';
  import Button from '#lib/ui/components/Button.svelte';
  let {data,form}=$props();let busy=$state(false),deviceError=$state('');
+ let createRequested=$state(false),hydrated=$state(false);
+ onMount(()=>{hydrated=true;});
+ const offer=$derived(data.serviceSetup?.provisioning);
+ const needsProvision=$derived(data.step==='services' && !data.linked && offer && offer.state!=='complete');
+ const provisionBlocked=$derived(!!offer && (!offer.canRetry && ['creating','uncertain'].includes(offer.state)
+   || hydrated && offer.state==='pending' && data.serviceSetup?.connections.inviteAccount==='choice' && !createRequested));
  $effect(()=>{if(form&&'device' in form)deviceError='';});
  const device=$derived(form&&'device' in form?form.device??null:null);
  let displayName=$state(untrack(()=>data.profile.displayName===data.username?'':data.profile.displayName??''));
@@ -19,7 +25,7 @@
  const options=$derived([
    {value:'services',label:'Services',href:'/onboarding?step=services',disabled:data.skipServices||data.step==='imports'&&!data.reconnect},
    {value:'profile',label:'Profile',href:'/onboarding?step=profile',disabled:!data.canContinue||data.background||data.phase==='importing'},
-   {value:'imports',label:'Imports',href:'/onboarding?step=imports',disabled:!data.background&&data.phase!=='importing'},
+   {value:'imports',label:'Imports',href:data.background?'/onboarding?step=imports&view=background':'/onboarding?step=imports',disabled:!data.background&&data.phase!=='importing'},
  ]);
  const importPolling = $derived(data.phase==='importing' || data.background && data.imports.some(item=>item.state==='running'||item.state==='pending'));
  const polling = $derived(Boolean(device && !deviceError && !data.traktLinked || importPolling));
@@ -61,7 +67,7 @@
       <div class="stage">
         <h1 class="sr-only">{options[index].label}</h1>
         {#if step==='services'}
-          {#if data.serviceSetup}<Services {data} setup={data.serviceSetup} {device} manualPoll={form && 'manualPoll' in form ? form.manualPoll : undefined} bind:busy/>{/if}
+          {#if data.serviceSetup}<Services {data} setup={data.serviceSetup} {device} manualPoll={form && 'manualPoll' in form ? form.manualPoll : undefined} bind:busy bind:createRequested/>{/if}
         {:else if step==='profile'}
           <form id="onboarding-profile" action="?/picture" method="POST" use:enhance={({cancel})=>{
             if(busy){cancel();return;}busy=true;return async({update})=>{try{await update({reset:false});}finally{busy=false;}};
@@ -75,7 +81,7 @@
                 {#snippet recovery()}
                   {#if reconnect}<Button emphasis="subtle" href={data.background ? (data.libraryOnly ? '/settings/account' : '/settings/connections') : '/onboarding?step=services'} label={'Reconnect '+item.label}>Reconnect</Button>
                   {:else if !('canRetry' in item)||item.canRetry}
-                    <form method="POST" action={data.background?'?step=imports&/retryBackground':'?step=imports&/retry'} use:enhance>
+                    <form method="POST" action={data.background?'?step=imports&view=background&/retryBackground':'?step=imports&/retry'} use:enhance>
                       <input type="hidden" name="kind" value={item.kind}/><Button emphasis="subtle" type="submit" label={'Retry '+item.label}>Retry</Button>
                     </form>
                   {:else}<span class="menu-row-note">Needs attention</span>{/if}
@@ -101,6 +107,8 @@
         <Button size="segment" icon="arrow" label="Continue" title="Continue" form="onboarding-profile" type="submit" disabled={busy}/>
       {:else if data.step==='imports'}
         <Button size="segment" icon="arrow" label="Open library" title="Open library" href={data.complete ? '/library' : undefined} disabled={!data.complete}/>
+      {:else if needsProvision}
+        <Button size="segment" icon="arrow" label="Continue" title="Continue" form="onboarding-provision" type="submit" disabled={busy || provisionBlocked}/>
       {:else}
         <Button size="segment" icon="arrow" label="Continue" title="Continue" href={data.canContinue ? (data.phase==='importing'?'/onboarding?step=imports':'/onboarding?step=profile') : undefined} disabled={!data.canContinue}/>
       {/if}

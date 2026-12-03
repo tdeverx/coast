@@ -554,32 +554,32 @@ async function refreshMediaNow(id: string, region = 'GB', includeRecommendations
 /** Refresh only a relevant detail page when its regional snapshot is missing or stale. */
 export async function ensureDetails(userId: string, id: string) {
   await requireFeature(userId,'screen');
-  const [viewer] = await getDb()
-    .select({ settings: users.settings })
-    .from(users)
-    .where(eq(users.id, userId));
-  const region = viewer?.settings.region ?? 'GB';
-  const identity = await tmdbIdentity(id);
-  const [snapshot] = await getDb()
-    .select({ raw: metadataSnapshots.raw })
-    .from(metadataSnapshots)
-    .where(
-      and(
-        eq(metadataSnapshots.mediaId, id),
-        eq(metadataSnapshots.provider, 'tmdb'),
-        eq(metadataSnapshots.region, region)
-      )
-    )
-    .limit(1);
+  const language = 'en-US';
+  const viewerRegion = sql<string>`coalesce(${users.settings}->>'region','GB')`;
+  // An ordinary visit needs freshness markers, not the stored cast, artwork and recommendations.
+  const [identity, [snapshot]] = await Promise.all([
+    tmdbIdentity(id),
+    getDb().select({
+      region: viewerRegion,
+      loaded: sql<boolean>`${metadataSnapshots.raw}->'detailLoaded' = 'true'::jsonb`,
+      currentVersion: sql<boolean>`${metadataSnapshots.raw}->'detailVersion' = '3'::jsonb`,
+      hasRecommendations: sql<boolean>`jsonb_typeof(${metadataSnapshots.raw}->'recommendations') = 'array'`,
+      updatedAt: sql<string | null>`${metadataSnapshots.raw}->>'detailsUpdatedAt'`,
+    }).from(users).leftJoin(metadataSnapshots, and(
+      eq(metadataSnapshots.mediaId,id), eq(metadataSnapshots.provider,'tmdb'), isNull(metadataSnapshots.instanceId),
+      eq(metadataSnapshots.language,language), eq(metadataSnapshots.region,viewerRegion),
+    )).where(eq(users.id,userId)).limit(1),
+  ]);
+  const region = snapshot?.region ?? 'GB';
   const needsRecommendations = (identity?.mediaKind === 'movie' || identity?.mediaKind === 'show') &&
-    !Array.isArray(snapshot?.raw.recommendations);
+    !snapshot?.hasRecommendations;
   if (
-    !identity?.unresolvedAnthology && !needsRecommendations && snapshot?.raw.detailLoaded === true &&
-    (identity?.mediaKind === 'collection' || snapshot.raw.detailVersion === 3) &&
-    Date.now() - Date.parse(String(snapshot.raw.detailsUpdatedAt)) < 7 * 86400000
+    !identity?.unresolvedAnthology && !needsRecommendations && snapshot?.loaded &&
+    (identity?.mediaKind === 'collection' || snapshot.currentVersion) && snapshot.updatedAt &&
+    Date.now() - Date.parse(snapshot.updatedAt) < 7 * 86400000
   )
     return false;
-  const adapter = await getTmdb('en-US', region);
+  const adapter = await getTmdb(language, region);
   if (!adapter) return false;
   const kind = identity?.mediaKind;
   const child = !kind || kind === 'episode' || kind === 'season'

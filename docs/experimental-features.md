@@ -1,6 +1,6 @@
 # Experimental features
 
-Administrators manage feature permissions in **Settings → Admin → Feature permissions** or in the member’s details under **Accounts**. **Allow** exposes the feature in the member’s **Settings → Features**. **Enabled** is the member’s current preference. Either the member or an administrator can change it. Revoking access hides the toggle and preserves the saved choice.
+In **Settings → Accounts → Members**, select a member and open **Feature permissions**. **Allow** exposes the feature in the member’s **Settings → Features**. **Enable** sets the member’s current preference. Either the member or an administrator can change it. Revoking access hides the toggle and preserves the saved choice.
 
 Experiments default off on new installations. The migration retains existing grants and choices. Settings opens in the sidebar for every signed-in account.
 

@@ -59,7 +59,7 @@ const sectionParents: Partial<Record<SettingsSection, string>> = {
   api: '/settings/account?view=advanced',
   'playback-invitations': '/settings/playback',
   pending: '/settings/sync', sync: '/settings/connections', personalise: '/settings/appearance',
-  users: '/settings/accounts', 'features-policy': '/settings/accounts',
+  users: '/settings/accounts',
   jobs: '/settings/maintenance', backups: '/settings/maintenance', activity: '/settings/maintenance',
   benchmarks: '/settings/maintenance', developer: '/settings/maintenance',
 };
@@ -101,11 +101,10 @@ export function catalogueReviewHref(provider: 'jellyfin' | 'trakt', source?: str
   return `/settings/integrations?${query}`;
 }
 
-export function memberPageHref(id: string, view?: MemberPage, before?: string | null, fromFeatures?: boolean) {
+export function memberPageHref(id: string, view?: MemberPage, before?: string | null) {
   const query = new URLSearchParams({member: id});
   if (view) query.set('view', view);
   if (before) query.set('before', before);
-  if (fromFeatures) query.set('from', 'features');
   return `/settings/users?${query}`;
 }
 
@@ -171,10 +170,8 @@ export function settingsPage(url: URL) {
       : catalogueReviewHref(review === 'unmatched-trakt' ? 'trakt' : 'jellyfin', reviewSource);
     title = review === 'catalogue-review' ? 'Catalogue review' : review === 'unmatched' ? 'Unmatched Jellyfin items' : 'Unmatched Trakt items';
   } else if (member) {
-    const fromFeatures = url.searchParams.get('from') === 'features';
     const before = settingsInstanceId(url.searchParams.get('before'));
-    const listing = fromFeatures ? '/settings/features-policy' : url.pathname;
-    parent = memberView && !fromFeatures ? memberPageHref(member, undefined, before) : before ? `${listing}?before=${before}` : listing;
+    parent = memberView ? memberPageHref(member, undefined, before) : before ? `${url.pathname}?before=${before}` : url.pathname;
     key = memberPageHref(member, memberView);
     title = memberView ? memberPages[memberView].label : 'Member';
   } else if (invitationView) {
@@ -188,7 +185,7 @@ export function settingsPage(url: URL) {
 
   const depth = parent === home ? 1
     : section === 'api' || section === 'pending' || review && review !== 'catalogue-review' || member && !memberView ? 3
-    : memberView ? url.searchParams.get('from') === 'features' ? 3 : 4 : 2;
+    : memberView ? 4 : 2;
 
   return { key, title, depth, admin, quick, home, parent, section, policy, demand, accountView, adminView, service, integration, review, reviewSource, member, memberView, invitationView } as const;
 }

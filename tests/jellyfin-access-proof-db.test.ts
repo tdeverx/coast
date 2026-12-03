@@ -61,6 +61,9 @@ run('A full user import populates library inventory; B inherits every title with
   expect(f.a.requests.filter(url=>url.pathname==='/Items').map(url=>url.searchParams.get('parentId'))).toEqual([movies,movies,shows]);
   const [instance]=await getDb().select().from(s.providerInstances).where(eq(s.providerInstances.id,f.instance.id));
   expect(Object.keys(instance.settings.screenLibraryCensus as object)).toEqual([movies,shows]);
+  const [direct]=await getDb().select({source:s.availability.source}).from(s.availability)
+    .where(eq(s.availability.connectionId,f.a.context.connection.id)).limit(1);
+  expect(direct.source.coastArtworkAccess).toEqual({generation:f.a.context.connection.accountGeneration,server:instance.serverIdentity});
   const b=await f.account();await bootstrapJellyfinUser(b.user.id,b.context.connection.id,undefined,b.context);
   const grants=await getDb().select().from(s.availability).where(and(eq(s.availability.connectionId,b.context.connection.id),eq(s.availability.state,'available')));
   expect(grants).toHaveLength(f.titles.length);

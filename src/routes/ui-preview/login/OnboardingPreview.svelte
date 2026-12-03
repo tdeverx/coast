@@ -5,6 +5,7 @@
   import { beginTraktActivation } from '#lib/providers/trakt/activation.js';
   import { initialTraktSync, trackingFeatures } from '#lib/providers/trakt/access.js';
   import Button from '#lib/ui/components/Button.svelte';
+  import Toggle from '#lib/ui/components/Toggle.svelte';
   import JellyfinFields from '#lib/auth/ui/JellyfinFields.svelte';
   import Icon from '#lib/ui/components/Icon.svelte';
   import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
@@ -21,10 +22,12 @@
     nextImport: 'success' | 'failure' | 'reconnect';
   } = $props();
 
-  let step = $state<'services' | 'profile' | 'imports'>(untrack(() => account.libraryOnly ? 'profile' : 'services'));
-  let reachedProfile = $state(untrack(() => account.libraryOnly));
-  let jellyfin = $state(untrack(() => account.managed));
-  let jellyfinExpanded = $state(false);
+  let step = $state<'services' | 'profile' | 'imports'>('services');
+  let reachedProfile = $state(false);
+  let jellyfin = $state(false);
+  let createRequested = $state(false);
+  let created = $state(false);
+  let jellyfinExpanded = $state(untrack(() => account.managed || account.jellyfinChoice));
   let serverUrl = $state('');
   let jellyfinName = $state('');
   const validServer = $derived(URL.canParse(serverUrl) && /^https?:\/\//i.test(serverUrl));
@@ -51,20 +54,20 @@
   let sync = $state(initialTraktSync());
   let displayName = $state(''), bio = $state('');
   const provider = $derived(account.requiredProvider);
-  const canContinue = $derived(provider === 'none' || (provider !== 'trakt' && jellyfin) || (provider !== 'jellyfin' && trakt));
+  const canContinue = $derived(provider === 'none' || (provider !== 'trakt' && (jellyfin || account.managed || createRequested)) || (provider !== 'jellyfin' && trakt));
   function requirement(service: 'jellyfin' | 'trakt') {
     if (provider === service) return 'Required';
     if (provider !== 'either' || canContinue) return 'Optional';
     return account.showJellyfin && account.showTrakt ? 'One required' : 'Required';
   }
   const steps = $derived([
-    { value: 'services', label: 'Services', disabled: account.libraryOnly || step === 'imports' },
+    { value: 'services', label: 'Services', disabled: account.libraryOnly && jellyfin || step === 'imports' },
     { value: 'profile', label: 'Profile', disabled: step === 'imports' || !reachedProfile || !canContinue },
     { value: 'imports', label: 'Imports', disabled: step !== 'imports' },
   ]);
   // Trakt has no item total. Its preview finishes after a delay.
   const imports = $derived([
-    ...(jellyfin ? [{ label: 'Jellyfin library', icon: 'jellyfin', total: 84 } as const] : []),
+    ...(jellyfin && !created ? [{ label: 'Jellyfin library', icon: 'jellyfin', total: 84 } as const] : []),
     ...(trakt && trackingFeatures.some(key => sync.import[key]) ? [{ label: 'Trakt activity', icon: 'trakt', total: null } as const] : []),
     ...(trakt && sync.import.lists ? [{ label: 'Trakt lists', icon: 'trakt', total: null } as const] : []),
   ]);
@@ -116,9 +119,13 @@
 
   function advance() {
     if (step === 'services') {
+      if (!jellyfin && (account.managed || createRequested)) {
+        connectJellyfin(account.name);
+        created = true;
+      }
       reachedProfile = true;
       step = 'profile';
-    } else if (step === 'profile') step = 'imports';
+    } else if (step === 'profile' && imports.length) step = 'imports';
     else onfinish();
   }
 </script>
@@ -133,9 +140,9 @@
   <JellyfinFields mode="server" bind:serverUrl/>
 {/snippet}
 {#snippet createJellyfinAccount()}
-  <button type="button" class="menu-row" onclick={() => connectJellyfin(account.name)}>
-    <Icon name="user" /><span class="row-copy">Create one for me</span>
-  </button>
+  <Toggle class="menu-row" label="Create an account for me" bind:checked={createRequested}>
+    <Icon name="user" /><span class="row-copy">Create an account for me</span>
+  </Toggle>
 {/snippet}
 {#snippet jellyfinCredentials()}
   <JellyfinFields mode="credentials" bind:jellyfinName/>
@@ -189,7 +196,7 @@
     <div class="stage">
       <h1 id={'onboarding-' + stage} class="sr-only" tabindex="-1" use:focusHeading>{stage === 'imports' ? 'Initial imports' : stage === 'profile' ? 'Your profile' : 'Connect your services'}</h1>
       {#if stage === 'services'}
-        {#if account.showJellyfin}
+        {#if account.showJellyfin && !created}
           <section class="service-section" aria-labelledby="onboarding-jellyfin">
             <div class="jellyfin-account jellyfin-heading-frame">
               <ServiceHeader provider="jellyfin" id="onboarding-jellyfin" note={jellyfin ? 'Connected' : requirement('jellyfin')}
@@ -202,8 +209,10 @@
             {#snippet jellyfinContent()}
               {#if !jellyfin && account.jellyfinChoice}
                 {@render group(createJellyfinAccount)}
+              {:else if !jellyfin && account.managed}
+                <p class="small">Coast will create your Jellyfin account when you continue.</p>
               {/if}
-              {#if !jellyfin && (account.jellyfinAvailable || account.customJellyfinUrl)}
+              {#if !jellyfin && !account.managed && !createRequested && (account.jellyfinAvailable || account.customJellyfinUrl)}
                 {@render jellyfinForm('Connect Jellyfin', () => connectJellyfin(jellyfinName.trim()))}
               {/if}
             {/snippet}

@@ -207,7 +207,8 @@ export async function executeMemberPolicy(job:OutboxAction) {
   const {userId,actorId,version,operation,reason,defaults,previousVersion,restoreExpiry}=v.parse(v.object({userId:uuid,actorId:v.optional(uuid),version:v.string(),operation:v.picklist(['disable','restore','apply']),
     reason:v.picklist(['manual','expiry','access']),defaults:v.optional(inviteDefaultsSchema),previousVersion:v.optional(v.string()),restoreExpiry:v.optional(v.boolean())}),job.payload);
   const db=getSql();
-  const [target]=await db`select p.*,c.user_id as admin_id,u.disabled,u.membership_expired_at,coalesce(u.membership_expires_at<=now(),false) as expired,
+  const [target]=await db`select p.connection_id,p.authority_instance_id,p.account_generation,p.remote_id,p.active_defaults,
+    c.user_id as admin_id,coalesce(u.membership_expires_at<=now(),false) as expired,
     u.password_hash is null and exists(select 1 from home_profiles h where h.member_id=u.id) as household
     from onboarding_provisioning p join users u on u.id=p.user_id left join provider_connections c on c.id=p.connection_id
     where p.user_id=${userId} and p.connection_id is not distinct from ${job.connectionId??null}::uuid
@@ -280,7 +281,7 @@ export async function reviewProvisioning(actor:SessionUser|null,userId:string,ra
     verifiedAbsent:v.optional(v.literal(true)),
   }),v.check(value=>!!value.remoteId!==!!value.verifiedAbsent,'Choose one reviewed outcome.')),raw);
   const db=getSql();
-  const [target]=await db`select p.*,u.username,c.user_id as admin_id from onboarding_provisioning p
+  const [target]=await db`select p.connection_id,p.authority_instance_id,p.account_generation,p.state,p.updated_at,u.username,c.user_id as admin_id from onboarding_provisioning p
     join users u on u.id=p.user_id left join provider_connections c on c.id=p.connection_id
     where p.user_id=${v.parse(uuid,userId)} and p.remote_id is null and (p.state='uncertain' or p.state='creating' and p.updated_at<now()-interval '2 minutes')`;
   if(!target)throw new AppError(409,'This account has no uncertain Jellyfin creation to review.');
@@ -322,16 +323,21 @@ export async function changeMemberAccess(actor:SessionUser|null,raw:unknown) {
     if(input.presetId&&!preset)throw new AppError(404,'Preset not found.');
     const defaults=input.defaults??v.parse(inviteDefaultsSchema,preset.defaults);
     const revision=draftVersion??preset.version;
-    const targets=await tx.execute<{id:string;username:string;access:CoastAccess;version:string;authority:string|null;managed:boolean;current:InviteDefaults|null;lifecycle:string|null;sharing_granted:boolean}>(sql`
+    const targets=await tx.execute<{id:string;username:string;access:CoastAccess;version:string;authority:string|null;server_id:string|null;managed:boolean;current:InviteDefaults|null;lifecycle:string|null;sharing_granted:boolean}>(sql`
       select u.id,u.username,u.access_defaults as access,concat(u.xmin::text,'/',p.xmin::text,'/',${revision}::text) as version,
-       coalesce(p.authority_instance_id,p.connection_id) as authority,p.lifecycle,coalesce(u.settings#>>'{featurePermissions,sharing}',u.settings->>'allowPlaybackSharing','false')='true' as sharing_granted,coalesce(p.state='complete',false) as managed,p.active_defaults as current
+       coalesce(p.authority_instance_id,p.connection_id) as authority,coalesce(p.authority_instance_id,c.instance_id) as server_id,
+       p.lifecycle,coalesce(u.settings#>>'{featurePermissions,sharing}',u.settings->>'allowPlaybackSharing','false')='true' as sharing_granted,coalesce(p.state='complete',false) as managed,p.active_defaults as current
       from users u left join onboarding_provisioning p on p.user_id=u.id
+      left join provider_connections c on c.id=p.connection_id
       where u.id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)}) and u.role='user'
       order by u.id ${input.confirm ? sql`for no key update of u` : sql``}`);
     if(targets.length!==ids.length)throw new AppError(409,'Choose current member accounts.');
     const provider=defaults.account!=='coast';
-    if(provider && targets.some(item=>!item.managed||item.authority!==defaults.connectionId||!['','active','apply-pending'].includes(item.lifecycle??'')))
-      throw new AppError(409,'Select managed accounts on the Jellyfin authority used by the preset.');
+    const presetServer=input.presetId && defaults.serverId;
+    if(provider && targets.some(item=>!item.managed||!item.authority||
+      (presetServer ? item.server_id!==presetServer : item.authority!==defaults.connectionId)||
+      !['','active','apply-pending'].includes(item.lifecycle??'')))
+      throw new AppError(409,'Select managed accounts on the Jellyfin server used by the preset.');
     if(!provider && targets.some(item=>item.lifecycle==='apply-pending'))
       throw new AppError(409,'Wait for the current Jellyfin access change before editing Coast permissions.');
     if(defaults.sharingGrant&&!provider&&targets.some(item=>item.current?.access.libraryOnly))
@@ -357,7 +363,7 @@ export async function changeMemberAccess(actor:SessionUser|null,raw:unknown) {
         if(item.before.libraryOnly||item.after.libraryOnly)fenced.libraryOnly=true;
         await writeAccess(tx,item.id,fenced,grant===false ? false : null);
         const [remote]=await remoteInTransaction(tx,item.id);
-        await queueRemote(tx,remote,'apply','access',defaults,admin.id);
+        await queueRemote(tx,remote,'apply','access',presetServer ? {...defaults,connectionId:remote.authority_instance_id??remote.connection_id!} : defaults,admin.id);
       } else {
         await writeAccess(tx,item.id,item.after,grant);
       }

@@ -1,7 +1,7 @@
 import {afterAll,beforeAll,expect,spyOn,test} from 'bun:test';
 import {getSql,closeDb} from '../src/lib/server/db';
 import {updateConfig} from '../src/lib/application/configuration.server';
-import {authenticateSession,hashToken,randomToken,type SessionUser} from '../src/lib/server/auth';
+import {authenticateSession,hashToken,randomToken,login,type SessionUser} from '../src/lib/server/auth';
 import {registerAccount,onboardingServices,linkOnboarding,beginOnboardingImports,onboardingStatus,backgroundOnboardingImports,retryBackgroundOnboardingImports} from '../src/lib/server/auth/onboarding';
 import {accountDetails,changeMemberAccess,expireMemberships,manageAccount} from '../src/lib/server/auth/account-management.server';
 import {createInvite,issueMemberInvite,inviteClaims,listInvites,memberInviteOverview,memberInviteGrant,previewInvite,regenerateInvite,requestMemberInvite,saveInvitePreset} from '../src/lib/server/auth/invites.server';
@@ -11,6 +11,8 @@ import {markNotification,notificationInbox,notificationToasts} from '../src/lib/
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import {saveConnection} from '../src/lib/providers/connections.server';
 import {managedDetails,managedLibrary,managedRoute} from '../src/lib/server/auth/managed-library.server';
+import {streamArtwork} from '../src/lib/providers/artwork.server';
+import * as transport from '../src/lib/server/security/provider-fetch';
 
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 const admin:SessionUser={id:crypto.randomUUID(),username:'invite-admin',role:'admin',email:null,settings:{}};
@@ -59,6 +61,23 @@ run('Coast admins use the admin workflow and replacing a server key invalidates 
     await expect(previewInvite(replacement.code,'server-key')).resolves.toMatchObject({account:'managed'});
     await expect(previewInvite(code,'server-key')).rejects.toMatchObject({status:400});
   }finally{await db`delete from registration_invites where provision_instance_id=${server}`;await db`delete from provider_instances where id=${server}`;}
+});
+
+run('managed registration signs in to Coast and waits for Services confirmation before contacting Jellyfin',async()=>{
+  const db=getSql(),server=crypto.randomUUID(),generation=crypto.randomUUID(),code=randomToken();
+  await db`insert into provider_instances(id,provider,name,base_url,credentials,server_identity,settings)
+    values(${server},'jellyfin','Managed signup','https://signup.invalid','fixture','managed-server',${{managementKeyGeneration:generation,approved:true}}::jsonb)`;
+  await db`insert into registration_invites(token_hash,created_by,expires_at,defaults,provision_instance_id,provision_generation,provision_folders)
+    values(${await hashToken(code)},${admin.id},now()+interval '1 hour',${{account:'managed',connectionId:server,access:{},folders:[],jellyfin:{EnableAllFolders:true}}}::jsonb,${server},${generation},'[]')`;
+  const remote=spyOn(JellyfinAdapter.prototype,'identity').mockRejectedValue(new Error('Unexpected provider call'));
+  try{
+    const {user}=await registerAccount(account(code,'signup-invitee'),'managed-signup',true);
+    const [offer]=await db`select p.state,p.remote_id,p.managed_password,c.setup_failed_at from onboarding_provisioning p
+      join invite_claims c on c.user_id=p.user_id where p.user_id=${user.id}`;
+    expect(offer).toEqual({state:'pending',remote_id:null,managed_password:null,setup_failed_at:null});
+    expect((await login({username:user.username,password},'managed-login')).user.id).toBe(user.id);
+    expect(remote).not.toHaveBeenCalled();
+  } finally {remote.mockRestore();}
 });
 
 run('a choice invite keeps its managed offer until an existing account on the invited server connects',async()=>{
@@ -289,12 +308,52 @@ run('Library-only browse and details admit only verified personal observations a
   const library=await managedLibrary(member.id,new URLSearchParams());
   expect(library.items.map(item=>item.id)).toEqual([show]);
   expect(library.items[0]).toMatchObject({certification:'15'});
+  const basePoster=`/api/v1/artwork/${source}/${'c'.repeat(32)}/primary`;
+  const poster=async()=> (await managedLibrary(member.id,new URLSearchParams({q:'Visible episode'}))).items[0]?.poster;
+  expect(await poster()).toBe(basePoster);
+  const taggedPoster=basePoster+'?tag=image-version&index=0';
+  await db`update provider_items set snapshot=${{artwork:{primary:taggedPoster}}}::jsonb where id=${providerItem}`;
+  expect(await poster()).toBe(taggedPoster);
+  await db`update provider_items set snapshot=${{artwork:{primary:'https://unrelated.invalid/primary?tag=fixture&index=0'}}}::jsonb where id=${providerItem}`;
+  expect(await poster()).toBe(basePoster);
   const details=await managedDetails(member.id,show,null);
   expect(details.work.certification).toBe('15');
   expect(details.episodes.map(item=>item.id)).toEqual([allowed]);
+  const episode=await managedLibrary(member.id,new URLSearchParams({q:'Visible episode'}));
+  expect(episode.items).toMatchObject([{id:allowed,poster:`/api/v1/artwork/${source}/${'c'.repeat(32)}/primary`}]);
   expect((await managedLibrary(member.id,new URLSearchParams({q:'Withheld'}))).items).toEqual([]);
   expect((await managedLibrary(member.id,new URLSearchParams({after:hidden}))).items).toEqual([]);
   await expect(managedDetails(member.id,hidden,null)).rejects.toThrow('unavailable');
+  const season=crypto.randomUUID(), seasonItem=crypto.randomUUID(), showItem=crypto.randomUUID();
+  await db`insert into media(id,kind,title) values(${season},'season','First season')`;
+  await db`insert into seasons(media_id,show_id,season_number) values(${season},${show},1)`;
+  await db`insert into provider_items(id,instance_id,media_id,external_id,kind) values
+    (${seasonItem},${source},${season},${'e'.repeat(32)},'season'),(${showItem},${source},${show},${'f'.repeat(32)},'show')`;
+  await db`insert into availability(user_id,connection_id,media_id,provider_item_id,verified_at) values
+    (${member.id},${conn},${season},${seasonItem},now()),(${member.id},${conn},${show},${showItem},now())`;
+  // This member owns a home and has linked their password-backed account to another home.
+  await db`update users set password_hash='fixture' where id=${member.id}`;
+  await db`insert into home_profiles(owner_id,member_id,name,owner_profile) values
+    (${member.id},null,'Owner',true),(${admin.id},${member.id},'Linked',false)`;
+  const image=spyOn(transport,'secureProviderFetch').mockImplementation(async()=>new Response('RIFF1234WEBPposter',{headers:{'content-type':'image/webp'}}));
+  const artwork=(digit:string)=>streamArtwork(member.id,source,digit.repeat(32),'primary',new Request('http://coast.local/artwork'),true);
+  try {
+    for(const digit of ['c','e','f']) expect(await (await artwork(digit)).text()).toBe('RIFF1234WEBPposter');
+    expect((await artwork('d')).status).toBe(404);
+    // Moving the only accessible episode to a different season keeps the show visible.
+    await db`update episodes set season_number=2 where media_id=${allowed}`;
+    expect((await artwork('e')).status).toBe(404);
+    expect((await artwork('f')).status).toBe(200);
+    await db`update availability set verified_at=now()-interval '25 hours' where user_id=${member.id} and media_id=${allowed}`;
+    for(const digit of ['c','f']) expect((await artwork(digit)).status).toBe(404);
+    // Passwordless members require their owner's source grant even if they also own a home.
+    await db`update availability set verified_at=now() where user_id=${member.id} and media_id=${allowed}`;
+    await db`update users set password_hash=null where id=${member.id}`;
+    expect((await artwork('c')).status).toBe(404);
+    expect(image).toHaveBeenCalledTimes(3);
+  } finally {
+    image.mockRestore();
+  }
   const [schedule]=await db`select coast_managed_schedule_open(${{jellyfin:{AccessSchedules:[{DayOfWeek:'Everyday',StartHour:0,EndHour:24}]},jellyfinTimeZone:'Europe/London'}}::jsonb) as open,
     coast_managed_schedule_open(${{jellyfin:{AccessSchedules:[{DayOfWeek:'Everyday',StartHour:0,EndHour:24}]},jellyfinTimeZone:'Unknown/Zone'}}::jsonb) as invalid`;
   expect(schedule).toEqual({open:true,invalid:false});

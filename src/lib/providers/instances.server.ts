@@ -260,6 +260,10 @@ export async function listProviders(userId: string, includeDisabled = false) {
       enabled: providerInstances.enabled,
       linkedMediaInstanceId: providerInstances.linkedMediaInstanceId,
       hasCredentials,
+      managedReconnect: sql<boolean>`exists(select 1 from onboarding_provisioning p
+        left join provider_connections authority on authority.id=p.connection_id and authority.account_generation=p.account_generation
+        where p.user_id=${userId} and p.state='complete' and p.managed_password is not null
+          and coalesce(p.authority_instance_id,authority.instance_id)=provider_instances.id)`,
     }).from(providerInstances).where(includeDisabled ? undefined : eq(providerInstances.enabled, true)),
     db.select({
       id: providerConnections.id,
@@ -308,6 +312,7 @@ export async function listProviders(userId: string, includeDisabled = false) {
         allowPrivateNetwork: instance.settings.allowPrivateNetwork === true,
         linkedMediaInstanceId: instance.linkedMediaInstanceId,
         configured: instance.hasCredentials || instance.provider === 'jellyfin',
+        ...(instance.managedReconnect ? {managedReconnect:true} : {}),
         connection: connection
           ? {
               id: connection.id,
@@ -350,7 +355,7 @@ export function instanceServerUrl(instance: Pick<typeof providerInstances.$infer
 }
 
 export async function instanceFetchConfig(
-  instance: typeof providerInstances.$inferSelect
+  instance: Pick<typeof providerInstances.$inferSelect, 'provider' | 'baseUrl' | 'settings'>
 ): Promise<ProviderFetchConfig> {
   const config = await getConfig();
   const fixed = ['tmdb', 'trakt', 'igdb', 'steam', 'comic-vine'].includes(instance.provider);

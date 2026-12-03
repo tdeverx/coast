@@ -45,7 +45,7 @@
  const onboarding = $derived(form?.onboarding && {
    name: form.onboarding.name, jellyfinChoice: inviteKind === 'choice', jellyfinAvailable,
    libraryOnly: inviteKind === 'library', managed, requiredProvider,
-   showJellyfin: inviteKind === 'choice' || (promptForJellyfin && (jellyfinAvailable || customJellyfinUrl)), customJellyfinUrl, showTrakt: allowTrakt && inviteKind !== 'library',
+   showJellyfin: managed || inviteKind === 'choice' || (promptForJellyfin && (jellyfinAvailable || customJellyfinUrl)), customJellyfinUrl, showTrakt: allowTrakt && inviteKind !== 'library',
  });
  const inviteRequired = $derived(!onboarding && registering && registration === 'invite');
  const inviteValue = $derived(enteredInvite.trim());

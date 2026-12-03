@@ -1,3 +1,4 @@
+import { inheritedScreenAccess } from '#lib/providers/jellyfin/access-query.js';
 import { getConfig, type CoastConfig } from '#lib/server/config.js';
 import { episodeHasAiredForProgress } from '#lib/catalogue/metadata/release-date.server.js';
 import { rewatchFields } from '#lib/core/tracking/rewatch.server.js';
@@ -23,18 +24,6 @@ import { musicWorkCredits } from '#lib/music/credits.server.js';
 import { readingCard } from '#lib/reading/presentation.js';
 
 import { pageInterval, type PageInterval } from '#lib/page-window.js';
-
-/** Cached inventory proves positive access only with this account's fresh grant
- * and the exact completed library census; it never proves negative user state. */
-function inheritedScreenAccess(source:SQL, scanId:SQL, settings:SQL, generation:SQL, inventory:SQL) {
-  return sql`(${source}->>'coastAccessKind'='library-cache'
-    and ${source}->>'coastAccessGeneration'=${generation}::text
-    and ${settings}->'screenAccessInherited'->>'accountGeneration'=${generation}::text
-    and ${scanId}::text=${settings}->'screenAccessInherited'->>'scanId'
-    and ${source}->>'coastLibraryScanId'=${settings}->'screenAccessInherited'->'libraries'->>(${source}->>'coastLibraryId')
-    and ${source}->>'coastLibraryScanId'=${inventory}->'screenLibraryCensus'->(${source}->>'coastLibraryId')->>'scanId'
-    and (${inventory}->'screenLibraryCensus'->(${source}->>'coastLibraryId')->>'expiresAt')::timestamptz>now())`;
-}
 
 export const collectionOptionsSchema = v.object({
   segment:v.optional(v.picklist(librarySegmentValues),'all'),

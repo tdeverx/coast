@@ -348,7 +348,6 @@
       "src/lib/ui/components/AccountFields.svelte",
       "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/InlineField.svelte",
-      "src/lib/ui/components/JobSchedule.svelte",
       "src/lib/ui/components/MetadataEditor.svelte",
       "src/lib/ui/components/RequestDialog.svelte",
       "src/lib/ui/components/SubtitleSearchDialog.svelte",
@@ -462,7 +461,6 @@
       "src/lib/auth/ui/ServiceHeader.svelte",
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/providers/trakt/PairingCode.svelte",
-      "src/lib/settings/MemberFeaturePermissions.svelte",
       "src/lib/settings/QuickAccessStatus.svelte",
       "src/lib/settings/SettingsGroup.svelte",
       "src/lib/settings/SettingsOverview.svelte",
@@ -547,9 +545,7 @@
     "elements": [
       "Button",
       "Dialog",
-      "Field",
-      "FormActions",
-      "RowFilter"
+      "FormActions"
     ],
     "usedBy": [
       "src/lib/ui/components/JobsSettings.svelte"
@@ -914,7 +910,6 @@
       "src/lib/profile/Details.svelte",
       "src/lib/profile/TasteComparison.svelte",
       "src/lib/ui/components/AvatarPicker.svelte",
-      "src/lib/ui/components/JobSchedule.svelte",
       "src/lib/ui/components/JobsSettings.svelte",
       "src/lib/ui/components/MediaDetailRows.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
@@ -1069,7 +1064,9 @@
       "src/lib/planning/PlanAction.svelte",
       "src/lib/providers/trakt/AccessFields.svelte",
       "src/lib/settings/SettingsSwitch.svelte",
-      "src/lib/ui/cards/editor/PreviewToggle.svelte"
+      "src/lib/settings/redesign/SettingsEditor.svelte",
+      "src/lib/ui/cards/editor/PreviewToggle.svelte",
+      "src/routes/onboarding/Services.svelte"
     ],
     "dynamicComposition": true
   },

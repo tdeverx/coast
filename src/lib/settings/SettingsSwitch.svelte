@@ -40,18 +40,16 @@
 
 <style>
   :global(.settings-switch.menu-row) {
+    --toggle-off-fill: var(--inset-control-fill);
+    --toggle-on-tint: color-mix(in srgb, var(--toggle-off-fill), var(--white) 24%);
+    --toggle-thumb-fill: var(--white);
     justify-content: space-between;
     min-block-size: var(--editor-row-height, var(--control-height));
     padding-block: calc(var(--menu-item-inset, var(--auth-action-gap)) - var(--menu-inset, 0px));
   }
   :global(.settings-switch.menu-row:has(:focus-visible)) { background: var(--control-hover-fill); color: var(--ink); }
-  .switch-field :global(.settings-switch.menu-row) {
-    --toggle-off-fill: var(--inset-control-fill);
-    --toggle-on-tint: color-mix(in srgb, var(--toggle-off-fill), var(--white) 24%);
-    --toggle-thumb-fill: var(--white);
-  }
   :global(.settings-switch.menu-row.disabled:hover) { background: transparent; color: var(--menu-row-ink); }
-  .switch-field :global(.settings-switch.menu-row:not(.disabled):is(:hover, :has(:focus-visible))) {
+  :global(.settings-switch.menu-row:not(.disabled):is(:hover, :has(:focus-visible))) {
     --toggle-off-fill: var(--inset-control-hover-fill);
   }
   .menu-row-copy { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }

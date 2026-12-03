@@ -1,4 +1,5 @@
-import { managedLibrary, reconnectManagedLibrary } from '#lib/server/auth/managed-library.server.js';
+import { managedLibrary } from '#lib/server/auth/managed-library.server.js';
+import { reconnectAssignedJellyfin } from '#lib/providers/jellyfin/provisioning.server.js';
 import { requestedPageInterval } from '#lib/server/queries/pagination.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { error, fail } from '@sveltejs/kit';
@@ -87,7 +88,7 @@ export const actions: Actions = {
   reconnect: async ({locals,request}) => {
     if(!locals.user?.access?.libraryOnly)return fail(403,{error:'This action is available for assigned Jellyfin accounts.'});
     try {
-      await reconnectManagedLibrary(locals.user.id,(await request.formData()).get('password'));
+      await reconnectAssignedJellyfin(locals.user.id,{libraryOnly:true,password:(await request.formData()).get('password')});
       return {reconnected:true};
     } catch(cause) {
       return fail(cause instanceof AppError ? cause.status : 400,{error:cause instanceof AppError ? cause.message : 'Could not sign in to your assigned Jellyfin account.'});

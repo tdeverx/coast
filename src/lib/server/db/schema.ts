@@ -1561,7 +1561,7 @@ export const onboardingProvisioning = pgTable('onboarding_provisioning',{
  connectionId:uuid('connection_id').references(()=>providerConnections.id,{onDelete:'set null'}),
  authorityInstanceId:uuid('authority_instance_id').references(()=>providerInstances.id,{onDelete:'set null'}),
  accountGeneration:uuid('account_generation').notNull(),folders:jsonb('folders').$type<string[]>().notNull(),
- remoteId:text('remote_id'),state:text('state').notNull().default('pending'),updatedAt:updatedAt(),
+ remoteId:text('remote_id'),managedPassword:text('managed_password'),state:text('state').notNull().default('pending'),updatedAt:updatedAt(),
  lifecycle: text('lifecycle').notNull().default(''),
  accessAfter: timestamp('access_after',{withTimezone:true}),
  activeDefaults: jsonb('active_defaults').$type<import('../../auth/invites').InviteDefaults>(),

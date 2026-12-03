@@ -5,6 +5,7 @@ import type { MediaView, MediaCardPresentation } from '#lib/ui/types.js';
 import type { JournalEntry } from '#lib/profile/journal.js';
 import type { MusicItem } from '#lib/music/model.js';
 import type { MediaActionData } from '#lib/media/actions.js';
+import type { InviteDefaults } from '#lib/auth/invites.js';
 import { providerSchedule } from '#lib/providers/schedule.js';
 import { analyticsPreview } from './analytics.js';
 export const id='00000000-0000-4000-8000-000000000074';
@@ -136,6 +137,7 @@ export function createPreviewTransport(name: string, scenario: string, condition
   const revokedLinks = new Set<string>();
   const stoppedShares = new Set<string>();
   const featurePermissions = {permissions:{},preferences:{}};
+  const invitePresets = new Map<string,{id:string;name:string;serverId:string|null;defaults:InviteDefaults}>();
   let sharingCreated = false;
   let benchmarkQueued = false;
   const activeCheckin = conditions.checkIn ? {id:show.id,workId:episode.id,mode:conditions.manualCheckIn ? 'manual' as const : 'timed' as const,expiresAt:today+'T22:00:00Z'} : null;
@@ -334,6 +336,12 @@ export function createPreviewTransport(name: string, scenario: string, condition
       }
       return Response.json(featurePermissions);
     }
+    if (path==='admin/invites/presets' && method==='POST') {
+      const draft=JSON.parse(String(init?.body??'{}'));
+      const preset={id:draft.id||crypto.randomUUID(),name:draft.name,serverId:draft.serverId??null,defaults:draft.defaults};
+      invitePresets.set(preset.id,preset);
+      return Response.json({id:preset.id});
+    }
     if (method==='POST' && path==='member-invites') return Response.json({code:'COAST-PREVIEW'});
     if (method !== 'GET') {
       if (name === 'ProfileEditor' && path === 'profile' && method === 'POST') return Response.json({ ok: true });
@@ -382,7 +390,8 @@ export function createPreviewTransport(name: string, scenario: string, condition
     if (/^reading\/[^/]+\/linked$/.test(path)) return Response.json([]);
     if (/^game-playthroughs\/[^/]+$/.test(path)) return Response.json({sessions:[30,90,125].map((minutes,index)=>({id:`preview-session-${index}`,playedAt:`2026-10-0${index+1}T18:00:00Z`,minutesPlayed:minutes,note:'Preview play session'})),page:1,pages:1,total:3});
     if (path === 'member-invites') return Response.json({items:[],next:null,grant:{remaining:2,quota:3},request:null});
-    if (path === 'admin/invites/presets') return Response.json([]);
+    if (path === 'admin/invites/presets') return Response.json([...invitePresets.values()]);
+    if (path === 'admin/invites/libraries') return Response.json([{ItemId:id,Name:'Movies'},{ItemId:show.id,Name:'TV shows'}]);
     if (path === 'admin/invites/overview') return Response.json({funnel:[],audit:[],requests:[]});
     if (path === 'admin/invites') return Response.json({items:[],next:null});
     if (path === 'admin/members/'+id) return Response.json({id,username:'Alex',role:'user',source:'Invitation',connections:[],audit:[],access:{},expiresAt:null});

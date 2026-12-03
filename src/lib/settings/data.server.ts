@@ -7,6 +7,7 @@ import { settingsCapability, settingsPage } from '#lib/settings/navigation.js';
 import { getPendingConflicts } from '#lib/sync/conflicts.server.js';
 import { error } from '@sveltejs/kit';
 import { listUsers, type SessionUser } from '#lib/server/auth/index.js';
+import { inviteServers } from '#lib/server/auth/invites.server.js';
 import { canViewAnalytics } from '#lib/analytics/access.js';
 import { listProviderHealth, listProviders } from '#lib/providers/instances.server.js';
 import { getConfig } from '#lib/server/config.js';
@@ -57,15 +58,9 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
     .orderBy(desc(issueTable.updatedAt), asc(issueTable.instanceId), asc(issueTable.kind), asc(issueTable.externalId))
     .limit(51).offset((unmatchedPage - 1) * 50) : [];
   const usersTab: 'invites' | 'defaults' | 'users' = location.invitationView ?? 'users';
-  const accounts=(section==='users'&&usersTab==='users'||section==='features-policy')
+  const accounts=section==='users' && usersTab==='users'
     ? await listUsers(user, location.member ? null : parameters.get('before'), location.member) : {items:[],next:null};
-  const inviteAuthorities=section==='users'&&usersTab!=='users' ? await getSql()<{id:string;name:string}[]>`select i.id,i.name||' · Server API key' as name
-    from provider_instances i where i.provider='jellyfin' and i.enabled and i.credentials is not null and i.settings ? 'managementKeyGeneration'
-    union all
-    select c.id,i.name||' · '||u.username||' (checks Jellyfin admin access on selection)' as name
-    from provider_connections c join users u on u.id=c.user_id and u.role='admin' and not u.disabled
-    join provider_instances i on i.id=c.instance_id and i.provider='jellyfin' and i.enabled
-    where c.status='connected' and c.credentials is not null order by name,id limit 40` : [];
+  const presetServers = section === 'users' && usersTab !== 'users' ? await inviteServers(user) : [];
   const accountState=section==='account' && (location.accountView === 'security' || !location.accountView && user.access?.libraryOnly)
     || section==='connections' && !location.service
     ? getSql()<{hasLocalPassword:boolean;initialImports:boolean}[]>`select password_hash is not null as "hasLocalPassword",
@@ -121,11 +116,10 @@ export async function loadSettingsData(user: SessionUser, requestedSection: stri
     accountState,
   ]);
   return {
-    section,usersTab,accounts,inviteAuthorities,
+    section,usersTab,accounts,presetServers,
     unmatchedCatalogue: reviewProvider ? { provider: reviewProvider, items: unmatchedRows.slice(0, 50), page: unmatchedPage, more: unmatchedRows.length > 50 } as const : null,
     featurePermissions: section === 'features' || section === 'notifications'
       ? settingsFeaturePermissions(config, user, homeRequests) : {},
-    installationFeatureDefaults: section === 'users' || section === 'features-policy' ? config : null,
     benchmarks:section==='benchmarks'?await listBenchmarks(user,Number(parameters.get('page'))||1):null,
     backups: section === 'backups' ? await (await import('#lib/backups/service.server.js')).backupStatus(user) : null,
     playbackLinks:section==='playback-invitations'?await listShares(user):[],

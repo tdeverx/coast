@@ -15,17 +15,10 @@
 
 <div class="settings-control settings-field" class:stacked>
   <AuthSurface>
-    {#if stacked}
-      <label class="field">
-        {label}
-        {@render children(hint ? id : undefined)}
-      </label>
-    {:else}
-      <InlineField {label}>
-        <span class="input-label" aria-hidden="true">{label}</span>
-        {@render children(hint ? id : undefined)}
-      </InlineField>
-    {/if}
+    <InlineField {label}>
+      <span class="input-label" aria-hidden="true">{label}</span>
+      {@render children(hint ? id : undefined)}
+    </InlineField>
   </AuthSurface>
   {#if hint}<p {id} class="settings-field-help">{hint}</p>{/if}
 </div>
@@ -46,15 +39,18 @@
     border-end-start-radius: 0;
     text-align: end;
   }
-  .stacked label {
+  .settings-field.stacked :global(label.menu-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--menu-inset);
     padding: var(--menu-item-inset);
-    color: var(--menu-row-ink);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-menu);
   }
-  .stacked :global(:is(input, textarea, select)) {
-    background: var(--inset-control-fill);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  .stacked .input-label { padding: 0; }
+  .settings-field.stacked :global(label.menu-row > :is(input, textarea)) {
+    width: 100%;
+    min-block-size: var(--leading-menu);
+    padding: 0;
+    text-align: start;
   }
+  .stacked :global(textarea) { resize: vertical; }
 </style>

@@ -37,6 +37,7 @@
       name: string;
       provider: string;
       configured: boolean;
+      managedReconnect?: boolean;
       connection: {
         id: string;
         accountGeneration?: string;
@@ -160,8 +161,8 @@
   }
   async function connect() {
     await action(
-      'providers/jellyfin',
-      { instanceId: provider.id, username, password },
+      provider.managedReconnect ? 'providers/jellyfin/reconnect' : 'providers/jellyfin',
+      provider.managedReconnect ? { instanceId: provider.id } : { instanceId: provider.id, username, password },
       'Jellyfin connected.'
     );
     password = '';
@@ -308,9 +309,9 @@
       }}
     >
       {#if dynamicCollectionExports.length}<p class="settings-field-help">Collection export impact: {dynamicCollectionExports.join(', ')} will include this linked source after your access is assessed. Additions and unavailable identities are unresolved until user sync completes. Existing Trakt entries stay until cleanup is reviewed.</p>{/if}
-      <AuthSurface><JellyfinFields mode="credentials" bind:jellyfinName={username} bind:jellyfinPassword={password} /></AuthSurface>
+      {#if !provider.managedReconnect}<AuthSurface><JellyfinFields mode="credentials" bind:jellyfinName={username} bind:jellyfinPassword={password} /></AuthSurface>{/if}
       <Button type="submit" size="segment" disabled={busy}
-        >{busy ? 'Connecting…' : 'Connect Jellyfin'}</Button
+        >{busy ? 'Connecting…' : provider.managedReconnect ? 'Reconnect Jellyfin' : 'Connect Jellyfin'}</Button
       >
     </form>{:else if provider.provider === 'steam'}<p class="settings-field-help">Link your Steam account using Steam’s sign-in page. Game details must be readable for imports; signing in does not override Steam privacy.</p><Button disabled={busy||!provider.configured} onclick={startSteam}>Connect Steam</Button>{:else if provider.provider === 'trakt'}{#if device}<div>
         <p>

@@ -4,9 +4,10 @@ import { jellyfinUserId, type InviteDefaults, type JellyfinSettings } from '#lib
 import { provisioningAccessWindows } from '#lib/auth/jellyfin-preset.js';
 import { jellyfinItemKey } from './paging';
 import type { JellyfinAdapter } from './adapter.server';
-import { passwordSchema } from '#lib/auth/registration.js';
 import { connectJellyfin, getJellyfin } from './connection.server';
 import { AppError } from '#lib/server/security/errors.js';
+import { decryptCredential, encryptCredential } from '#lib/server/security/credentials.js';
+import { sql } from 'drizzle-orm';
 import { checkLoginRate, randomToken } from '#lib/server/auth/index.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { getInstance, jellyfinManagement } from '#lib/providers/instances.server.js';
@@ -105,89 +106,138 @@ export async function managedAccountAuthority(target:{
   return provisioningAuthority(target.admin_id,target.connection_id,target.account_generation);
 }
 export async function provisioningOffer(userId:string){
- const [offer]=await getSql()`select p.state,p.remote_id,p.updated_at,i.name,claim.setup_failed_at from onboarding_provisioning p
+ const [offer]=await getSql()`select p.state,p.remote_id,p.updated_at,i.name,claim.setup_failed_at,p.managed_password is not null as managed_reconnect from onboarding_provisioning p
   left join provider_connections c on c.id=p.connection_id left join provider_instances i on i.id=coalesce(p.authority_instance_id,c.instance_id)
   left join invite_claims claim on claim.user_id=p.user_id where p.user_id=${userId}`;
  return offer ? {state:String(offer.state),name:String(offer.name??'Jellyfin'),
-  failed:!!offer.setup_failed_at,canRetry:!!offer.remote_id && Date.now()-new Date(offer.updated_at).getTime()>120000} : null;
+  managedReconnect:!!offer.managed_reconnect,failed:!!offer.setup_failed_at,canRetry:offer.state!=='uncertain' && !!offer.remote_id && Date.now()-new Date(offer.updated_at).getTime()>120000} : null;
 }
-export async function provisionOnboarding(userId:string,input:unknown){
+export async function provisionOnboarding(userId:string){
  checkLoginRate('provision:'+userId);
- const password=v.parse(passwordSchema,typeof input==='string'?input:v.parse(v.pipe(v.strictObject({password:passwordSchema,passwordConfirmation:v.string()}),v.check(data=>data.password===data.passwordConfirmation,'Passwords must match.')),input).password);
- return provisionMember(userId,password,false);
+ return provisionMember(userId,false);
 }
 
 export async function provisionHouseholdJellyfin(userId:string) {
- return provisionMember(userId,'Coast-'+randomToken()+'!a',true);
+ return provisionMember(userId,true);
 }
 
-async function provisionMember(userId:string,password:string,household:boolean) {
+export async function reconnectAssignedJellyfin(userId:string, options:{instanceId?:string;libraryOnly?:boolean;password?:unknown}={}) {
+  checkLoginRate('managed-reconnect:'+userId);
+  const [account]=await getSql()`select p.xmin::text as revision,p.remote_id,p.managed_password,coalesce(member.username,u.username) as username,
+      coalesce(p.authority_instance_id,authority.instance_id) as instance_id
+    from onboarding_provisioning p join users u on u.id=p.user_id
+    left join provider_connections authority on authority.id=p.connection_id and authority.account_generation=p.account_generation
+    left join provider_connections member on member.user_id=u.id and member.instance_id=coalesce(p.authority_instance_id,authority.instance_id)
+      and replace(lower(member.external_user_id),'-','')=replace(lower(p.remote_id),'-','')
+    where p.user_id=${userId} and p.state='complete' and p.lifecycle in ('','active') and not u.disabled
+      and coalesce(u.membership_expires_at>now(),true) and coast_managed_schedule_open(p.active_defaults)
+      and (${!!options.libraryOnly}=false or u.access_defaults->>'libraryOnly'='true')`;
+  if(!account?.remote_id || !account.instance_id || options.instanceId && options.instanceId!==account.instance_id)
+    throw new AppError(403,'Your assigned Jellyfin account is unavailable.');
+  if(!account.managed_password && !options.libraryOnly)throw new AppError(409,'Sign in with your Jellyfin password.');
+  const password=account.managed_password ? await decryptCredential(account.managed_password)
+    : v.parse(v.pipe(v.string(),v.maxLength(4096)),options.password);
+  return connectJellyfin(userId,{instanceId:account.instance_id,username:account.username,password},account.remote_id,
+    async (tx,connection)=>{
+      const [current]=await tx.execute(sql`select 1 from onboarding_provisioning where user_id=${userId} and xmin::text=${account.revision}
+        and coast_managed_schedule_open(active_defaults) for share`);
+      if(!current)throw new AppError(409,'Your assigned Jellyfin access changed. Reopen settings and try again.');
+      await tx.execute(sql`update user_onboarding set connection_id=${connection.id},account_generation=${connection.accountGeneration},requested_at=now()
+        where user_id=${userId} and completed_at is null`);
+    });
+}
+
+async function provisionMember(userId:string,household:boolean) {
  const db=getSql();
- const [entry]=await db`select p.*,c.user_id as admin_id,u.username,u.password_hash,case when ${household} then p.active_defaults else i.defaults end as defaults from onboarding_provisioning p left join invite_claims claim on claim.user_id=p.user_id left join registration_invites i on i.id=claim.invite_id left join provider_connections c on c.id=p.connection_id join users u on u.id=p.user_id where p.user_id=${userId} and not u.disabled and coalesce(u.membership_expires_at>now(),true) and (case when ${household} then u.password_hash is null and exists(select 1 from home_profiles home where home.member_id=p.user_id)
+ const [entry]=await db`select p.xmin::text as revision,p.state,p.remote_id,p.updated_at,p.connection_id,p.authority_instance_id,p.account_generation,p.folders,
+   c.user_id as admin_id,u.username,case when ${household} then p.active_defaults else i.defaults end as defaults
+   from onboarding_provisioning p left join invite_claims claim on claim.user_id=p.user_id left join registration_invites i on i.id=claim.invite_id
+   left join provider_connections c on c.id=p.connection_id join users u on u.id=p.user_id
+   where p.user_id=${userId} and not u.disabled and coalesce(u.membership_expires_at>now(),true) and (case when ${household} then u.password_hash is null and exists(select 1 from home_profiles home where home.member_id=p.user_id)
    else exists(select 1 from user_onboarding o where o.user_id=p.user_id and o.completed_at is null) end)`;
  if(!entry)throw new AppError(403,'This invitation does not include Jellyfin provisioning.');
- if(!household && entry.defaults && (!entry.password_hash || !await Bun.password.verify(password,entry.password_hash))) throw new AppError(403,'Enter your Coast password to finish setting up Jellyfin.');
- if(['creating','uncertain'].includes(entry.state) && !(entry.remote_id && Date.now()-new Date(entry.updated_at).getTime()>120000))throw new AppError(409,'The previous creation needs administrator review. Connect again after an administrator reviews this claim.');
+ if(entry.state==='uncertain' || entry.state==='creating' && !(entry.remote_id && Date.now()-new Date(entry.updated_at).getTime()>120000))
+   throw new AppError(409,'The previous creation needs administrator review. Connect again after an administrator reviews this claim.');
  if(entry.state==='complete')throw new AppError(409,'Jellyfin is already provisioned.');
  const defaults=entry.defaults as InviteDefaults|null;
- let authority:Awaited<ReturnType<typeof managedAccountAuthority>>;
- try {
-   authority=await managedAccountAuthority(entry as Parameters<typeof managedAccountAuthority>[0]);
-   if(!Array.isArray(entry.folders)||!entry.folders.length&&defaults?.jellyfin.EnableAllFolders!==true)
-     throw new AppError(409,'This invitation has no permitted libraries.');
-   await validatePresetLibraries(authority.adapter,entry.folders,defaults?.jellyfin??{});
- } catch(cause) {
-   if(defaults&&!household)await recordProvisioningFailure(userId);
-   throw cause;
- }
- const [lease]=await db`update onboarding_provisioning set state='creating',updated_at=now() where user_id=${userId} and state=${entry.state} and date_trunc('milliseconds',updated_at)=${entry.updated_at} returning user_id`;
+ const [lease]=await db`update onboarding_provisioning set state='creating',updated_at=now()
+   where user_id=${userId} and xmin::text=${entry.revision} returning xmin::text as revision,managed_password`;
  if(!lease)throw new AppError(409,'Provisioning is already in progress.');
- let id=entry.remote_id as string|null;
+ const superseded=()=>new AppError(409,'Another setup attempt has taken over. Reload to see its result.');
+ let revision=String(lease.revision),id=entry.remote_id as string|null;
+ let createSent=false;
  try{
+  const authority=await managedAccountAuthority(entry as Parameters<typeof managedAccountAuthority>[0]);
+  if(!Array.isArray(entry.folders)||!entry.folders.length&&defaults?.jellyfin.EnableAllFolders!==true)
+    throw new AppError(409,'This invitation has no permitted libraries.');
+  await validatePresetLibraries(authority.adapter,entry.folders,defaults?.jellyfin??{});
+  const password=lease.managed_password ? await decryptCredential(lease.managed_password) : 'Coast-'+randomToken()+'!a';
+  const secret=lease.managed_password ?? await encryptCredential(password);
   if(!id){
    const [current]='generation' in authority
      ?await db`select 1 from provider_instances where id=${entry.authority_instance_id} and enabled and credentials is not null and settings->>'managementKeyGeneration'=${authority.generation}`
      :await db`select 1 from provider_connections c join users admin on admin.id=c.user_id
        where c.id=${entry.connection_id} and c.account_generation=${entry.account_generation} and c.status='connected' and not admin.disabled and admin.role='admin'`;
    if(!current)throw new AppError(409,'The Jellyfin management credential changed.');
-   // The user never sees the initial random password. Access is restricted before their chosen password is set.
-   const created=await authority.adapter.createUser(entry.username,randomToken());
+   const [creating]=await db`update onboarding_provisioning set updated_at=now()
+     where user_id=${userId} and xmin::text=${revision} returning xmin::text as revision`;
+   if(!creating)throw superseded();
+   revision=creating.revision;
+   createSent=true;
+   const created=await authority.adapter.createUser(entry.username,password);
    id=v.parse(jellyfinUserId,created.Id);
-   await db`update onboarding_provisioning set remote_id=${id},updated_at=now() where user_id=${userId}`;
+   const [pinned]=await db`update onboarding_provisioning set remote_id=${id},managed_password=${secret},updated_at=now()
+     where user_id=${userId} and xmin::text=${revision} returning xmin::text as revision`;
+   if(!pinned)throw superseded();
+   revision=pinned.revision;
   }
   const remote=await authority.adapter.userForProvisioning(id);
   if(remote.Name.toLowerCase()!==entry.username.toLowerCase())throw new AppError(409,'Provisioned account identity changed. Administrator review is required.');
+  if(remote.Policy.IsAdministrator!==false)throw new AppError(403,'Managed accounts must be non-administrators.');
   if(defaults)await applyJellyfinPreset(authority.adapter,id,remote,defaults,userId);
   else await authority.adapter.setProvisionPolicy(id,provisionPolicy(remote.Policy,entry.folders));
-  await authority.adapter.setProvisionPassword(id,password);
+  if(entry.remote_id && !lease.managed_password){
+   // Older and manually reviewed creations can have a known ID without a saved password.
+   // Serialize their one-time reset so a stale attempt cannot install a different password.
+   await db.begin(async tx=>{
+    const [owner]=await tx`select 1 from onboarding_provisioning where user_id=${userId} and xmin::text=${revision} for update`;
+    if(!owner)throw superseded();
+    await authority.adapter.setProvisionPassword(id!,password);
+    const [saved]=await tx`update onboarding_provisioning set managed_password=${secret},updated_at=now()
+      where user_id=${userId} returning xmin::text as revision`;
+    revision=saved.revision;
+   });
+  }
   const started=new Date();
-  const connection=await connectJellyfin(userId,{instanceId:authority.instance.id,username:entry.username,password},entry.defaults ? id : undefined,
-    household ? async (tx,connection) => {
-      const { sql } = await import('drizzle-orm');
-      await tx.execute(sql`UPDATE provider_connections SET settings=settings||'{"importPlayback":false,"reconcileTracking":false}'::jsonb WHERE id=${connection.id}`);
-    } : undefined);
+  const connection=await connectJellyfin(userId,{instanceId:authority.instance.id,username:entry.username,password},id,
+    async (tx,connection)=>{
+      const [owner]=await tx.execute(sql`select 1 from onboarding_provisioning where user_id=${userId} and xmin::text=${revision} for share`);
+      if(!owner)throw superseded();
+      if(household)await tx.execute(sql`update provider_connections set settings=settings||'{"importPlayback":false,"reconcileTracking":false}'::jsonb where id=${connection.id}`);
+    }, !household && !entry.remote_id ? {at:started,libraryOnly:defaults?.access.libraryOnly===true} : undefined);
   await db.begin(async tx=>{
+   const [completed]=await tx`update onboarding_provisioning set state='complete',managed_password=${household ? null : secret},
+     active_defaults=${entry.defaults ?? null}::jsonb,updated_at=now()
+     where user_id=${userId} and xmin::text=${revision} returning user_id`;
+   if(!completed)throw superseded();
    await tx`update user_onboarding o set connection_id=c.id,account_generation=c.account_generation,requested_at=${started}
      from provider_connections c where o.user_id=${userId} and o.completed_at is null and c.id=${connection.id} and c.user_id=o.user_id`;
-   await tx`update onboarding_provisioning set state='complete',active_defaults=${entry.defaults ?? null}::jsonb,updated_at=now() where user_id=${userId}`;
    await tx`update invite_claims set setup_failed_at=null where user_id=${userId} and setup_failed_at is not null`;
   });
  }catch(cause){
-  // Lost create responses cannot safely be attributed to Coast. Never adopt an existing account by name.
-  const state=id?'configuring':cause instanceof AppError || cause instanceof ProviderHttpError&&cause.status>=400&&cause.status<500?'pending':'uncertain';
-  await db`update onboarding_provisioning set state=${state},updated_at=now() where user_id=${userId}`;
-  if(defaults&&!household)await recordProvisioningFailure(userId);
-  throw new AppError(502,id?(household?'Jellyfin was created. Retry setup to complete the connection.':'Jellyfin was created but setup is incomplete. Retry with your Coast password.'):'Jellyfin creation did not complete. If its outcome is uncertain, an administrator must review the server.');
+  // An unconfirmed create can be retried only after a definite rejection or administrator review.
+  const uncertain=createSent && !(cause instanceof ProviderHttpError && cause.status>=400 && cause.status<500);
+  const failed=await db.begin(async tx=>{
+   const [result]=await tx`update onboarding_provisioning set state=case when remote_id is not null then 'configuring'
+       when ${uncertain} then 'uncertain' else 'pending' end,updated_at=now()
+     where user_id=${userId} and xmin::text=${revision} returning state`;
+   if(result && defaults && !household)await tx`with failed as (
+     update invite_claims set setup_failed_at=now() where user_id=${userId} and ready_at is null returning user_id
+   ) insert into account_audit(event,subject_id) select 'invite.provisioning-failed',user_id from failed`;
+   return result;
+  });
+  if(!failed)throw superseded();
+  if(!createSent && !id)throw cause;
+  throw new AppError(502,failed.state==='configuring'?'Jellyfin was created. Retry setup to complete the connection.':'Jellyfin creation did not complete. If its outcome is uncertain, an administrator must review the server.');
  }
-}
-
-
-async function recordProvisioningFailure(userId:string) {
-  await getSql()`
-    with failed as (
-      update invite_claims set setup_failed_at=now()
-      where user_id=${userId} and ready_at is null returning user_id
-    )
-    insert into account_audit(event,subject_id)
-    select 'invite.provisioning-failed',user_id from failed`;
 }

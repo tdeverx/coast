@@ -1,0 +1,1 @@
+ALTER TABLE "onboarding_provisioning" ADD COLUMN "managed_password" text;

@@ -1,13 +1,15 @@
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
-import {beforeAll, expect, test} from 'bun:test';
+import {beforeAll, expect, spyOn, test} from 'bun:test';
 import {and, eq, inArray} from 'drizzle-orm';
 import {getDb, getSql} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {encryptCredential} from '../src/lib/server/security/credentials';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
+import {connectJellyfin} from '../src/lib/providers/jellyfin/connection.server';
 import {bootstrapJellyfinUser, libraryScanProgress, syncJellyfinUser, type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
 import {unchangedJellyfinPlayback, seedEmptyJellyfinPlayback, type JellyfinPlaybackObservation} from '../src/lib/sync/jellyfin-playback.server';
 import {onboardingStatus} from '../src/lib/server/auth/onboarding';
+import {managedLibrary} from '../src/lib/server/auth/managed-library.server';
 import {enqueueAction, runQueueOnce, registerActionHandler} from '../src/lib/server/queue';
 import {jobExecution,JobYield} from '../src/lib/server/queue/execution';
 import {track} from '../src/lib/core/tracking/service.server';
@@ -54,13 +56,87 @@ async function fixture(count = 1) {
     let rows: any[] = kind === 'MusicAlbum' ? music.filter(item => item.Type === 'MusicAlbum') : kind === 'Audio' ? music.filter(item => item.Type === 'Audio') : visible;
     rows = rows.filter(item => !filter || filter === 'IsPlayed' && item.UserData?.Played || filter === 'IsFavorite' && item.UserData?.IsFavorite || filter === 'IsResumable' && item.UserData?.PlaybackPositionTicks > 0);
     const offset = Number(url.searchParams.get('startIndex') ?? 0);
-    return {Items: rows.slice(offset, offset + 100), StartIndex: offset, TotalRecordCount: rows.length};
+    return {Items: rows.slice(offset, offset + Number(url.searchParams.get('limit') ?? 100)), StartIndex: offset, TotalRecordCount: rows.length};
   }, user.id, 'synthetic');
   const context: JellyfinSyncContext = {adapter, connection, instance};
   await getSql()`insert into user_onboarding(user_id,connection_id,account_generation,imports_started_at,requested_at) values(${user.id},${connection.id},${connection.accountGeneration},now(),now()-interval '1 second')`;
   return {user, instance, connection, context, titles, mappings, items, requests,
     visible: (rows: RemoteItem[]) => {visible = rows;}, music: (rows: Record<string, any>[]) => {music = rows;}, fail: (filter: string | null) => {failure = filter;}};
 }
+
+run('only a confirmed new Jellyfin account can enter without importing existing history', async () => {
+  const f=await fixture(), db=getSql(), at=new Date();
+  const [invite]=await db`insert into registration_invites(token_hash,expires_at,defaults)
+    values(${crypto.randomUUID()},now()+interval '1 day','{"account":"managed","access":{}}') returning id`;
+  await db`insert into invite_claims(invite_id,user_id,username) values(${invite.id},${f.user.id},${f.user.username})`;
+  await db`update user_onboarding set requested_at=${at} where user_id=${f.user.id}`;
+  const remoteId=f.connection.externalUserId!;
+  const authenticate=spyOn(JellyfinAdapter.prototype,'authenticate').mockResolvedValue({
+    id:remoteId,username:f.user.username,serverId:f.instance.serverIdentity!,accessToken:'fixture-only',
+  });
+  try {
+    await connectJellyfin(f.user.id,{instanceId:f.instance.id,username:f.user.username,password:'synthetic'},
+      remoteId,undefined,{at,libraryOnly:false});
+  } finally {authenticate.mockRestore();}
+  const [queued]=await db`select payload from outbox_actions where connection_id=${f.connection.id} and kind='jellyfin.bootstrap' and state='pending'`;
+  expect(queued.payload.createdAt).toBe(at.toISOString());
+  const [proof]=await db`select cursor,completed_at from sync_checkpoints where connection_id=${f.connection.id} and kind='jellyfin-created'`;
+  expect(proof.cursor).toBe(f.connection.accountGeneration);
+  expect(proof.completed_at.toISOString()).toBe(at.toISOString());
+  await db`update sync_checkpoints set cursor=${crypto.randomUUID()} where connection_id=${f.connection.id} and kind='jellyfin-created'`;
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
+  await db`update sync_checkpoints set cursor=${proof.cursor} where connection_id=${f.connection.id} and kind='jellyfin-created'`;
+  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
+  await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context,queued.payload.createdAt);
+  expect(f.requests.filter(request=>request.searchParams.has('filters'))).toHaveLength(0);
+
+  // Reconnecting this identity later must import the watches made since creation.
+  f.items[0].UserData.Played=true;
+  f.items[0].UserData.PlayCount=1;
+  const reconnect=spyOn(JellyfinAdapter.prototype,'authenticate').mockResolvedValue({
+    id:remoteId,username:f.user.username,serverId:f.instance.serverIdentity!,accessToken:'reconnected',
+  });
+  try {await connectJellyfin(f.user.id,{instanceId:f.instance.id,username:f.user.username,password:'synthetic'});}
+  finally {reconnect.mockRestore();}
+  await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context,queued.payload.createdAt);
+  expect(f.requests.some(request=>request.searchParams.get('filters')==='IsPlayed')).toBe(true);
+  const [state]=await db`select watched from tracking_state where user_id=${f.user.id} and media_id=${f.titles[0].id}`;
+  expect(state.watched).toBe(true);
+});
+
+run('a fresh library-only account opens after one bounded page of its own accessible titles', async () => {
+  const f=await fixture(18), db=getSql(), at=new Date();
+  const remoteId=f.connection.externalUserId!;
+  await db`insert into onboarding_provisioning(user_id,authority_instance_id,account_generation,remote_id,folders,state)
+    values(${f.user.id},${f.instance.id},${crypto.randomUUID()},${remoteId},'[]','configuring')`;
+  await db`update users set access_defaults='{"libraryOnly":true}' where id=${f.user.id}`;
+  await db`update user_onboarding set requested_at=${at} where user_id=${f.user.id}`;
+  await db`insert into sync_checkpoints(connection_id,kind,cursor,completed_at)
+    values(${f.connection.id},'jellyfin-created',${f.connection.accountGeneration},${at})`;
+  f.visible(f.items.slice(2));
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
+  const fixtureIdentity=f.context.adapter.identity.bind(f.context.adapter);
+  const fixturePage=f.context.adapter.library.bind(f.context.adapter);
+  const authenticate=spyOn(JellyfinAdapter.prototype,'authenticate').mockResolvedValue({
+    id:remoteId,username:f.user.username,serverId:f.instance.serverIdentity!,accessToken:'fixture-only',
+  });
+  const identity=spyOn(JellyfinAdapter.prototype,'identity').mockImplementation(fixtureIdentity);
+  const library=spyOn(JellyfinAdapter.prototype,'library').mockImplementation(fixturePage);
+  try {
+    await connectJellyfin(f.user.id,{instanceId:f.instance.id,username:f.user.username,password:'synthetic'},
+      remoteId,undefined,{at,libraryOnly:true});
+  } finally {authenticate.mockRestore();identity.mockRestore();library.mockRestore();}
+  await db`update onboarding_provisioning set state='complete' where user_id=${f.user.id}`;
+  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
+  // Running the background bootstrap afterwards must not fetch the same page twice.
+  await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context,at.toISOString());
+  const pages=f.requests.filter(request=>request.pathname==='/Items');
+  expect(pages.map(page=>[page.searchParams.get('limit'),page.searchParams.get('filters')])).toEqual([['10',null]]);
+  expect(new Set((await db<{media_id:string}[]>`select media_id from availability where user_id=${f.user.id}`).map(row=>row.media_id)))
+    .toEqual(new Set(f.titles.slice(2,12).map(title=>title.id)));
+  const result=await managedLibrary(f.user.id,new URLSearchParams());
+  expect(new Set(result.items.map(item=>item.id))).toEqual(new Set(f.titles.slice(2,12).map(title=>title.id)));
+});
 
 run('progress polls ignore a newer job from an old Jellyfin account generation',async()=>{
   const f=await fixture();

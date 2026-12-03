@@ -9,7 +9,7 @@ import {
   updateMemberFeatures,
   type SessionUser,
 } from '../src/lib/server/auth';
-import { defaultConfig, getConfig } from '../src/lib/server/config';
+import { defaultConfig, getConfig, parseConfig } from '../src/lib/server/config';
 import { updateConfig } from '../src/lib/application/configuration.server';
 import { diagnosticStore } from '../src/lib/server/diagnostics';
 
@@ -24,6 +24,11 @@ import { listHomeProfiles, saveHomeProfile } from '../src/lib/server/auth/home-p
 import { loadSettingsData } from '../src/lib/settings/data.server';
 
 const target = process.env.TEST_DATABASE_URL;
+test('shared artwork caches default on and preserve each saved administrator choice', () => {
+  expect(parseConfig({})).toMatchObject({cacheTmdbArtwork:true,cacheServerArtwork:true});
+  expect(parseConfig({cacheServerArtwork:false})).toMatchObject({cacheTmdbArtwork:true,cacheServerArtwork:false});
+  expect(parseConfig({cacheTmdbArtwork:false})).toMatchObject({cacheTmdbArtwork:false,cacheServerArtwork:true});
+});
 const enabled = !!target && new URL(target).pathname.startsWith('/coast_settings_test');
 describe.skipIf(!enabled)('settings persistence', () => {
   let admin: SessionUser;
@@ -247,7 +252,8 @@ describe.skipIf(!enabled)('settings persistence', () => {
       expect(config.metadataSource).toEqual(sources);
       const [card] = await mediaViewsForIds(admin.id,[item.id]);
       const [summary] = await screenWorkSummaries(admin.id,[item.id]);
-      expect(card).toMatchObject({title:base.title,releaseDate:'2000-06-01',genres:['Comedy'],poster:base.posterPath});
+      const sharedPoster='/api/v1/artwork/tmdb/w780/fixture.jpg';
+      expect(card).toMatchObject({title:base.title,releaseDate:'2000-06-01',genres:['Comedy'],poster:sharedPoster});
       expect(summary).toMatchObject({title:card.title,year:card.year});
       const [resolved] = await getDb().execute<{date:string;provider:string}>(sql`select
         ${effectiveReleaseDate(sql`${item.id}::uuid`,config.metadataSource)}::text as date,
@@ -256,7 +262,7 @@ describe.skipIf(!enabled)('settings persistence', () => {
       expect(resolved).toMatchObject({date:card.releaseDate,provider:'trakt'});
       await updateConfig(admin,{metadataSource:{...sources,details:'tmdb-only'}});
       expect((await mediaViewsForIds(admin.id,[item.id]))[0]).toMatchObject({
-        title:base.title,genres:base.genres,releaseDate:'2000-06-01',poster:base.posterPath,
+        title:base.title,genres:base.genres,releaseDate:'2000-06-01',poster:sharedPoster,
       });
       await updateConfig(admin,{metadataSource:sources});
       await ingestMetadata({kind:'movie',provider:'trakt',externalId:'55120',title:'Sparse update'},{mediaId:item.id,complete:true});

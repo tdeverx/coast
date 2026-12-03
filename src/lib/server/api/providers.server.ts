@@ -33,7 +33,10 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
       } else if (path.length === 2 && method === 'DELETE') {
         requireAdmin(user);
         result = await deleteInstance(uid, uuid(path[1]), typeof body.previewId === 'string' ? uuid(body.previewId) : undefined);
-      } else if (path[1] === 'jellyfin' && method === 'POST')
+      } else if (path[1] === 'jellyfin' && path[2] === 'reconnect' && path.length===3 && method==='POST') {
+        const {reconnectAssignedJellyfin}=await import('#lib/providers/jellyfin/provisioning.server.js');
+        result=await reconnectAssignedJellyfin(uid,{instanceId:uuid(body.instanceId)});
+      } else if (path[1] === 'jellyfin' && path.length===2 && method === 'POST')
         result = await connectJellyfin(
           uid,
           v.parse(

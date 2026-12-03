@@ -16,7 +16,7 @@ const config: CoastConfig = {
   diagnosticLevel:'info', diagnosticMaxSizeMiB:256, diagnosticMaxAgeDays:7, sessionLifetimeDays:30,
   allowArbitraryServers:false, serverAllowlist:[], allowedProviderPorts:[80,443,8096,5055],
   playbackDelivery:'direct-and-relay', allowTranscoding:true, maxBitrateMbps:120,
-  cacheTmdbArtwork:false, cacheServerArtwork:false, metadataSource:'local-preferred',
+  cacheTmdbArtwork:true, cacheServerArtwork:true, metadataSource:'local-preferred',
   notificationLevel:'normal', allowNotificationSilencing:true,
   subtitleDefault:'preferred', subtitleLanguages:['en'], enableTrakt:true, enableRequests:true,
 };
@@ -54,12 +54,11 @@ export function settingsPreviewData(href: string) {
   const usersTab = params.get('view')==='invites' ? 'invites' : params.get('view')==='defaults' ? 'defaults' : 'users';
   const issueView = params.get('view');
   const data: Awaited<ReturnType<typeof loadSettingsData>> = {
-    section, usersTab, inviteAuthorities:[{id,name:provider.name}],
+    section, usersTab, presetServers:[{id,name:provider.name,authorityId:id}],
     accounts:{items:[{...user,disabled:false,expired:false,hasLocalPassword:true,libraryOnly:false,createdAt:new Date(today)}],next:null},
     unmatchedCatalogue: issueView==='unmatched' || issueView==='unmatched-trakt'
       ? {provider:issueView==='unmatched'?'jellyfin':'trakt',items:[],page:1,more:false} : null,
     featurePermissions:Object.fromEntries(featureDefinitions.map(([key])=>[key,true])),
-    installationFeatureDefaults:config,
     benchmarks:{runs:[],total:0,page:1,pages:1,activeId:null},
     backups:{available:true,policy:defaultBackupPolicy,state:'idle',attemptedAt:null,error:null,latest:null},
     playbackLinks:[], apiTokens:[], apiActivity:{tokens:0,webhooks:0},

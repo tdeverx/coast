@@ -37,7 +37,16 @@
   {#if config.source==='server'||config.availableOnly}
     <SettingsChoice label="Servers" icon="server" bind:value={config.scope} disabled={busy}
       options={[{ id: 'dynamic', label: 'All eligible linked servers' }, { id: 'fixed', label: 'Selected servers' }]} />
-    {#if config.scope==='fixed'}{#each sources as source}<label class="check"><input type="checkbox" bind:group={config.sourceIds} value={source.id} disabled={busy} />{source.name}</label>{/each}{/if}
+    {#if config.scope === 'fixed'}
+      {#each sources as source (source.id)}
+        <SettingsSwitch descriptionBelow label={source.name} icon="server" disabled={busy}
+          checked={config.sourceIds.includes(source.id)}
+          onchange={selected => config.sourceIds = selected
+            ? [...config.sourceIds, source.id] : config.sourceIds.filter(id => id !== source.id)} />
+      {:else}
+        <p class="settings-field-help">Connect a Jellyfin server to select it for export.</p>
+      {/each}
+    {/if}
   {/if}
   <div><Button  disabled={busy} onclick={prepare}>Preview export changes</Button></div>
 

@@ -1,4 +1,3 @@
-import { provisionOnboarding } from '#lib/providers/jellyfin/provisioning.server.js';
 import { sql } from 'drizzle-orm';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import * as v from 'valibot';
@@ -21,7 +20,7 @@ import { addInviterFriend } from '#lib/social/service.server.js';
 export async function registerAccount(input: unknown, client: string, inviteOnly = false) {
   checkLoginRate(`register:${client}`);
   const data = v.parse(registrationSchema, input);
-  const choices=v.parse(v.object({addInviter:v.optional(v.literal('on')),existingJellyfin:v.optional(v.literal('on'))}),input);
+  const choices=v.parse(v.object({addInviter:v.optional(v.literal('on'))}),input);
   const config = await getConfig();
   if ((inviteOnly || config.registrationMode === 'invite' || data.code) && !/^[A-Za-z0-9_-]{43}$/.test(data.code))
     throw new AppError(400,'Enter a valid invite code.');
@@ -29,15 +28,13 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
   const db = getSql();
   if (data.code && !await findRedeemableInvite(db,tokenHash)) throw new AppError(400,'This invite code has expired, was used, or is invalid.');
   const passwordHash = await Bun.password.hash(data.password, { algorithm:'argon2id',memoryCost:19456,timeCost:2 });
-  let registered: {user:SessionUser;provision:boolean};
+  let registered: SessionUser;
   try {
     registered = await db.begin(async sql => {
       const current = await getConfig(sql);
       const invite = data.code ? await findRedeemableInvite(sql,tokenHash,true) : undefined;
       if ((data.code || inviteOnly || current.registrationMode === 'invite') && !invite)
         throw new AppError(400,'This invite code has expired, was used, or is invalid.');
-      if (choices.existingJellyfin && invite?.defaults?.account !== 'choice')
-        throw new AppError(400,'This invite does not allow an existing Jellyfin account.');
       const defaults = invite?.defaults ? v.parse(inviteDefaultsSchema,invite.defaults) : null;
       const [row] = await sql`insert into users (username,password_hash,role,settings,access_defaults,membership_expires_at)
         values (${data.username},${passwordHash},'user',${{...defaults?.preferences,...defaults?.sharingGrant&&{allowPlaybackSharing:true,featurePermissions:{sharing:true}},profile:{displayName:data.displayName}}}::jsonb,
@@ -45,8 +42,7 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
         returning id,username,email,role,settings,access_defaults`;
       await sql`insert into user_onboarding(user_id,required_provider)
         values(${row.id},${invite?.provision_generation ? 'jellyfin' : current.registrationProvider})`;
-      const provision = !!invite?.provision_generation && !choices.existingJellyfin;
-      if (provision) {
+      if (invite?.provision_generation) {
         if (!invite?.provision_connection_id&&!invite?.provision_instance_id) throw new AppError(409,'This invitation’s Jellyfin authority is unavailable.');
         await sql`insert into onboarding_provisioning(user_id,connection_id,authority_instance_id,account_generation,folders)
           values(${row.id},${invite.provision_connection_id},${invite.provision_instance_id},${invite.provision_generation},${invite.provision_folders}::jsonb)`;
@@ -59,22 +55,13 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
         await recordAccountEvent(sql,'invite.claimed',row.id,invite.id);
       }
       const {access_defaults:access,...user}=row;
-      return {user:{...user,access} as SessionUser,provision: provision && defaults?.account !== 'choice'};
+      return {...user,access} as SessionUser;
     });
   } catch (cause) {
     if ((cause as { errno?: string }).errno === '23505') throw new AppError(409,'That username is already in use.');
     throw cause;
   }
-  const session = await newSession(registered.user);
-  if (registered.provision) {
-    try {
-      await provisionOnboarding(registered.user.id,data.password);
-    } catch {
-      // The account and claim are committed. Onboarding presents the stored
-      // recovery state and can accept the original password again if needed.
-    }
-  }
-  return session;
+  return newSession(registered);
 }
 
 export async function onboardingPending(userId: string) {
@@ -180,7 +167,12 @@ async function onboardingRow(userId:string) {
  t.status as trakt_status,t.account_generation as current_trakt_generation,
  coast_trakt_sync_allowed(t.settings,'import','tracking') as trakt_tracking,
  coast_trakt_sync_allowed(t.settings,'import','lists') as trakt_lists,
+ coalesce(u.access_defaults->>'libraryOnly'='true',false) as library_only,
+ exists(select 1 from sync_checkpoints created where created.connection_id=o.connection_id
+   and created.kind='jellyfin-created' and created.cursor=o.account_generation::text
+   and created.completed_at=o.requested_at) as new_jellyfin,
  claim.id is not null as invited, case when i.defaults is not null then claim.id end as claim_id from user_onboarding o
+ join users u on u.id=o.user_id
  left join invite_claims claim on claim.user_id=o.user_id left join registration_invites i on i.id=claim.invite_id
  left join provider_connections c on c.id=o.connection_id and c.user_id=o.user_id
  left join provider_connections t on t.id=o.trakt_connection_id and t.user_id=o.user_id where o.user_id=${userId}`;
@@ -281,7 +273,8 @@ export async function onboardingStatus(userId:string):Promise<OnboardingStatus> 
  return {invited:!!row.invited,complete:false,phase:row.imports_started_at?'importing' as const:'connections' as const,progress,imports,reconnect,linked:jf&&!jfAuthFailed,traktLinked:trakt&&!traktAuthFailed,requiredProvider:row.required_provider};
 }
 async function jellyfinReady(row:Awaited<ReturnType<typeof onboardingRow>>) {
- const [checkpoint]=row.claim_id
+ if(row.new_jellyfin && !row.library_only)return true;
+ const [checkpoint]=row.claim_id || row.library_only
    ? await getSql()`select completed_at from sync_checkpoints where connection_id=${row.connection_id}
      and kind='jellyfin-seed' and cursor=${row.account_generation} and completed_at is not null`
    : await getSql()`select completed_at from sync_checkpoints where connection_id=${row.connection_id}

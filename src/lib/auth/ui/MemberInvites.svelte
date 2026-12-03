@@ -34,7 +34,7 @@
       <p>{invites.data.grant.remaining} of {invites.data.grant.quota} invites available in your rolling 30-day allowance.</p>
     {:else if invites.data.request!=='approved'&&invites.data.request!=='pending'}<p>Ask a Coast admin for permission to create an invite.</p>{/if}
     {#if (invites.data.grant?.remaining??0)>0||invites.data.request==='approved'}
-        <form class="row" onsubmit={event=>{event.preventDefault();void apply(async()=>{
+        <form class="stack" onsubmit={event=>{event.preventDefault();void apply(async()=>{
           const result=await api<{code:string}>('member-invites',{label},'POST');
           codes=[result.code];label='';
         },'Invite created.');}}>
@@ -45,7 +45,7 @@
     {#if invites.data.request==='pending'}<p role="status">Your request is waiting for a Coast admin.</p>
     {:else if invites.data.request==='approved'}<p>One additional invite was approved.</p>
     {:else if !invites.data.grant||!invites.data.grant.remaining}
-      <form class="row" onsubmit={event=>{event.preventDefault();void apply(()=>api('member-invites/request',{note},'POST'),'Invite request sent.');}}>
+      <form class="stack" onsubmit={event=>{event.preventDefault();void apply(()=>api('member-invites/request',{note},'POST'),'Invite request sent.');}}>
         <SettingsField label="Note for the Coast admin"><input bind:value={note} maxlength="120" /></SettingsField>
         <Button type="submit" disabled={busy}>Request {invites.data.grant?'an extra invite':'an invite'}</Button>
       </form>

@@ -279,20 +279,18 @@ beforeAll(async () => {
     },
   });
   baseUrl = `http://${address}:${server.port}`;
+  const fixtureConfig = { ...defaultConfig, cacheTmdbArtwork:false, cacheServerArtwork:false,
+    allowedProviderPorts:[server.port!], serverAllowlist:[address] };
   await getDb()
     .insert(systemSettings)
     .values({
       key: 'coast',
-      value: { ...defaultConfig, allowedProviderPorts: [server.port!], serverAllowlist: [address] },
+      value: fixtureConfig,
     })
     .onConflictDoUpdate({
       target: systemSettings.key,
       set: {
-        value: {
-          ...defaultConfig,
-          allowedProviderPorts: [server.port!],
-          serverAllowlist: [address],
-        },
+        value: fixtureConfig,
       },
     });
   const people = await getDb()
@@ -394,7 +392,7 @@ run('Jellyfin GIF profile icons survive its WebP conversion bypass',async()=>{
   expect(Buffer.from(bytes).toString('ascii',0,6)).toBe('GIF89a');
  }finally{avatarGif=false;}
 });
-run('Jellyfin artwork always fetches upstream and never creates a disk cache', async () => {
+run('Jellyfin artwork with disk caching off fetches upstream on each request', async () => {
   const before = seenPaths.filter((path) => path.includes('/Images/')).length;
   for (let i = 0; i < 2; i++) {
     const response = await streamArtwork(
@@ -425,20 +423,13 @@ run('Jellyfin artwork always fetches upstream and never creates a disk cache', a
 run(
   'missing Jellyfin artwork falls back to TMDB without bypassing access or caching policy',
   async () => {
-    const [snapshot] = await getDb()
-      .insert(metadataSnapshots)
-      .values({
-        mediaId,
-        provider: 'tmdb',
-        language: 'en-US',
-        region: 'GB',
-        raw: {
-          artwork: { primary: 'https://image.tmdb.org/t/p/w780/fallback.jpg' },
-          artworkUpdatedAt: new Date().toISOString(),
-        },
-      })
-      .returning();
+    const [snapshot] = await getDb().select({id:metadataSnapshots.id,raw:metadataSnapshots.raw}).from(metadataSnapshots)
+      .where(and(eq(metadataSnapshots.mediaId,mediaId),eq(metadataSnapshots.provider,'tmdb'),
+        eq(metadataSnapshots.language,'en-US'),eq(metadataSnapshots.region,'GB')));
     try {
+      await getDb().update(metadataSnapshots).set({raw:{...snapshot.raw,
+        artwork:{primary:'https://image.tmdb.org/t/p/w780/fallback.jpg'},artworkUpdatedAt:new Date().toISOString(),
+      }}).where(eq(metadataSnapshots.id,snapshot.id));
       const image = () =>
         streamArtwork(
           actorId,
@@ -464,8 +455,8 @@ run(
         '/api/v1/artwork/tmdb/w780/fallback.jpg'
       );
     } finally {
-      await getSql()`UPDATE system_settings SET value = jsonb_set(value, '{cacheTmdbArtwork}', 'false') WHERE key = 'coast'`;
-      await getDb().delete(metadataSnapshots).where(eq(metadataSnapshots.id, snapshot.id));
+      await getSql()`update system_settings set value=jsonb_set(value,'{cacheTmdbArtwork}','false') where key='coast'`;
+      await getDb().update(metadataSnapshots).set({raw:snapshot.raw}).where(eq(metadataSnapshots.id, snapshot.id));
     }
   }
 );
