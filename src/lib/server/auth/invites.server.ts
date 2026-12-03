@@ -3,7 +3,7 @@ import { profilePath } from '#lib/profile/url.js';
 import { canView } from '#lib/social/privacy.server.js';
 import { isPublicReadPath } from '#lib/social/public.server.js';
 import { getConfig } from '../config';
-import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteLabel, inviteLimit, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults } from '#lib/auth/invites.js';
+import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
 import { jellyfinConfigurationSchema, jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { provisioningAuthority, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -32,6 +32,40 @@ async function inviteAuthority(authorityId:string) {
   return {adapter:context.adapter,connection:null,instance:id,generation:context.generation};
 }
 
+function presetServers(serverId?: string) {
+  return getSql()<InviteServer[]>`
+    select i.id, i.name, case when i.credentials is not null and i.settings->>'managementKeyGeneration' is not null
+      then i.id else admin.id end as "authorityId"
+    from provider_instances i
+    left join lateral (
+      select c.id from provider_connections c
+      join users u on u.id=c.user_id and u.role='admin' and not u.disabled
+      where c.instance_id=i.id and c.status='connected' and c.credentials is not null
+        and (i.settings#>>'{schedule,streamsConnectionId}' is null or c.id::text=i.settings#>>'{schedule,streamsConnectionId}')
+      order by c.created_at,c.id limit 1
+    ) admin on true
+    where i.provider='jellyfin' and i.enabled and (${serverId ?? null}::uuid is null or i.id=${serverId ?? null})
+    order by lower(i.name),i.id`;
+}
+
+export function inviteServers(actor: SessionUser | null) {
+  requireAdmin(actor);
+  return presetServers();
+}
+
+async function resolveInviteDraft(draft: InviteDefaults, reviewedServer?: string) {
+  const serverId = reviewedServer ?? draft.serverId;
+  // Older presets keep their explicit credential until edited in Settings.
+  if (draft.account === 'coast' || draft.connectionId && !serverId) return draft;
+  const servers = await presetServers(serverId);
+  const server = servers.length === 1 ? servers[0] : undefined;
+  if (!server) throw new AppError(409, 'Choose an enabled Jellyfin server for this account.');
+  if (!server.authorityId) throw new AppError(409, 'Configure a Jellyfin server API key or connect the selected administrator account.');
+  if (reviewedServer && draft.connectionId && server.authorityId !== draft.connectionId)
+    throw new AppError(409, 'Jellyfin management access changed. Reopen the preset to review its libraries.');
+  return {...draft, serverId: server.id, connectionId: server.authorityId};
+}
+
 export async function inviteJellyfinAuthority(actor:SessionUser|null,connectionId:string) {
   requireAdmin(actor);
   return inviteAuthority(connectionId);
@@ -46,12 +80,13 @@ async function validateJellyfin(defaults: InviteDefaults) {
 
 export async function saveInvitePreset(actor: SessionUser | null, raw: unknown) {
   const admin = requireAdmin(actor);
-  const input = v.parse(v.strictObject({id:v.optional(uuid),name:presetName,defaults:inviteDefaultsSchema}),raw);
-  await validateJellyfin(input.defaults);
+  const input = v.parse(v.strictObject({id:v.optional(uuid),name:presetName,defaults:inviteDraftSchema,serverId:v.optional(uuid)}),raw);
+  const defaults = await resolveInviteDraft(input.defaults, input.serverId);
+  await validateJellyfin(defaults);
   return getSql().begin(async db => {
     const [row] = input.id
-      ? await db`update invite_presets set name=${input.name},defaults=${input.defaults}::jsonb,updated_at=now() where id=${input.id} returning id`
-      : await db`insert into invite_presets(name,defaults) values(${input.name},${input.defaults}::jsonb) returning id`;
+      ? await db`update invite_presets set name=${input.name},defaults=${defaults}::jsonb,updated_at=now() where id=${input.id} returning id`
+      : await db`insert into invite_presets(name,defaults) values(${input.name},${defaults}::jsonb) returning id`;
     if (!row) throw new AppError(404,'Invite preset not found.');
     await recordAccountEvent(db,'preset.saved',admin.id,row.id);
     return {id:row.id as string};
@@ -60,7 +95,11 @@ export async function saveInvitePreset(actor: SessionUser | null, raw: unknown) 
 
 export async function listInvitePresets(actor: SessionUser | null) {
   requireAdmin(actor);
-  return getSql()<{id:string; name:string; defaults:InviteDefaults}[]>`select id,name,defaults from invite_presets order by lower(name),id limit 100`;
+  return getSql()<{id:string; name:string; defaults:InviteDefaults; serverId:string|null}[]>`
+    select p.id,p.name,p.defaults,coalesce((p.defaults->>'serverId')::uuid,c.instance_id,i.id) as "serverId"
+    from invite_presets p left join provider_connections c on c.id=(p.defaults->>'connectionId')::uuid
+    left join provider_instances i on i.id=(p.defaults->>'connectionId')::uuid
+    order by lower(p.name),p.id limit 100`;
 }
 
 export async function previewJellyfinDefaults(actor: SessionUser | null, connectionId: string, sourceId: string) {
@@ -110,12 +149,12 @@ async function issueInvites(db: Db, userId: string, input: Issue, defaults: Invi
 
 export async function createInvite(actor: SessionUser | null, raw: unknown) {
   const admin = requireAdmin(actor);
-  const input = v.parse(v.strictObject({...issueFields,presetId:v.optional(uuid),defaults:v.optional(inviteDefaultsSchema),
+  const input = v.parse(v.strictObject({...issueFields,presetId:v.optional(uuid),defaults:v.optional(inviteDraftSchema),serverId:v.optional(uuid),
     provisionConnectionId:v.optional(uuid),folders:v.optional(v.array(v.string()),[])}),raw);
   const db = getSql();
   const [preset] = input.presetId ? await db<{id:string;name:string;defaults:InviteDefaults}[]>`select id,name,defaults from invite_presets where id=${input.presetId}` : [];
   if (input.presetId && !preset) throw new AppError(404,'Invite preset not found.');
-  const defaults = input.defaults ?? (preset ? v.parse(inviteDefaultsSchema,preset.defaults) : undefined) ?? (input.provisionConnectionId
+  const defaults = input.defaults ? await resolveInviteDraft(input.defaults, input.serverId) : (preset ? await resolveInviteDraft(v.parse(inviteDefaultsSchema,preset.defaults)) : undefined) ?? (input.provisionConnectionId
     ? v.parse(inviteDefaultsSchema,{account:'managed',connectionId:input.provisionConnectionId,folders:input.folders})
     : emptyInviteDefaults);
   const [generation,codes] = await Promise.all([validateJellyfin(defaults),prepareCodes(input.count)]);
@@ -293,7 +332,7 @@ export async function issueMemberInvite(actor:SessionUser|null, raw:unknown) {
   const db=getSql();
   const preset=await memberInviteCandidate(db,user.id);
   if(!preset)throw new AppError(409,'You have no invite allowance. Ask an administrator for an invite.');
-  const defaults=v.parse(inviteDefaultsSchema,preset.defaults);
+  const defaults=await resolveInviteDraft(v.parse(inviteDefaultsSchema,preset.defaults));
   const [generation,codes]=await Promise.all([validateJellyfin(defaults),prepareCodes(1)]);
   return db.begin(async tx=>{
     await tx`select id from users where id=${user.id} for no key update`;

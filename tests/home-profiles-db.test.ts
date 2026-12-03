@@ -6,6 +6,7 @@ import {
   offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
 } from '../src/lib/server/auth/home-profiles.server';
 import { managedLibrary, managedDetails } from '../src/lib/server/auth/managed-library.server';
+import { streamArtwork } from '../src/lib/providers/artwork.server';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { getFeatureConfig } from '../src/lib/server/features';
 import { initialManagedAccess } from '../src/lib/auth/home-profile';
@@ -132,7 +133,7 @@ test.skipIf(!enabled)('household access windows and administrator suspension can
 test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seerr and playback limits', async () => {
   const db = getSql();
   const folder = 'a'.repeat(32), scanId = crypto.randomUUID(), ownerExternalId='b'.repeat(32),childExternalId='d'.repeat(32);
-  let childName='',childPolicy:Record<string,unknown>={},childConfiguration:Record<string,unknown>={};
+  let childName='',childPolicy:Record<string,unknown>={IsAdministrator:false},childConfiguration:Record<string,unknown>={};
   const seerrCalls:{path:string; actor:string|null; data:Record<string,unknown>}[]=[];
   let seerrChildExists=false,memberPermissions=SeerrPermission.REQUEST | SeerrPermission.REQUEST_4K,
     childMovieLimit=8,childMovieDays=7,ownerMovieRemaining=2,ownerSeerrPermissions:number=SeerrPermission.REQUEST_MOVIE;
@@ -200,6 +201,7 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   });
   const relay = spyOn(transport,'secureProviderFetch').mockImplementation(async (_config,path,init) => {
     recorded.push({path,auth:new Headers(init?.headers).get('authorization') ?? ''});
+    if (path.includes('/Images/Primary/')) return new Response('RIFF1234WEBPposter',{headers:{'content-type':'image/webp'}});
     return new Response(path.includes('master.m3u8') ? '#EXTM3U\n' : 'fixture video');
   });
   try {
@@ -252,11 +254,26 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
       VALUES (${owner.id},${connection.id},${item.id},${work.id},'default','available',now())`;
     await db`INSERT INTO availability (user_id,connection_id,provider_item_id,media_id,source_id,state,verified_at)
       VALUES (${subject.member_id},${child.id},${item.id},${work.id},'default','available',now())`;
-    if (index>0) await expect(managedDetails(subject.member_id,work.id,null)).rejects.toMatchObject({status:404});
+    if (index===0) {
+      // This other copy sorts first for artwork, but has no owner or folder proof.
+      const ungranted='00000000-0000-0000-0000-000000000001';
+      await db`insert into provider_items(id,instance_id,external_id,kind,media_id)
+        values(${ungranted},${instance.id},${'f'.repeat(32)},'movie',${work.id})`;
+      await db`insert into availability(user_id,connection_id,provider_item_id,media_id,verified_at)
+        values(${subject.member_id},${child.id},${ungranted},${work.id},now())`;
+    } else await expect(managedDetails(subject.member_id,work.id,null)).rejects.toMatchObject({status:404});
   }
   const library = await managedLibrary(subject.member_id,new URLSearchParams());
   expect(library.items.map(item => item.title)).toEqual(['In library']);
+  expect(library.items[0].poster).toBe(`/api/v1/artwork/${instance.id}/${'0'.repeat(32)}/primary`);
   const mediaId = library.items[0].id;
+  const poster = (digit:string) => streamArtwork(subject.member_id,instance.id,digit.repeat(32),'primary',new Request('http://coast.local/artwork'),true);
+  expect(await (await poster('0')).text()).toBe('RIFF1234WEBPposter');
+  for (const digit of ['1','2','3','4','5','f']) expect((await poster(digit)).status).toBe(404);
+  await db`update availability set state='unavailable' where user_id=${owner.id} and media_id=${mediaId}`;
+  expect((await poster('0')).status).toBe(404);
+  expect(recorded.filter(call => call.path.includes('/Images/Primary/'))).toHaveLength(1);
+  await db`update availability set state='available' where user_id=${owner.id} and media_id=${mediaId}`;
   const browser = {containers:['mp4'],videoCodecs:['h264'],audioCodecs:['aac'],nativeHls:false,hlsJs:true};
   const playback = await startPlayback(subject.member_id,{mediaId,browser});
   expect(playback.kind).toBe('direct');

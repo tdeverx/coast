@@ -41,5 +41,5 @@ export async function serverArtwork(scope:string[],download:(signal:AbortSignal)
    if(!bytes)return new Response('Image unavailable.',{status:404});
  }
  signal.throwIfAborted();
- return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'image/webp','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'}});
+ return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'image/webp','Cache-Control':'private, max-age=3600','Vary':'Cookie, Authorization','X-Content-Type-Options':'nosniff'}});
 }

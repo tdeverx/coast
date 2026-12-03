@@ -25,11 +25,12 @@ try {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page).toHaveURL(/\/for-you$/);
   const setEnabled = async (enabled: boolean) => {
-    await page.goto(`${origin}/settings/features-policy`);
-    await page.getByRole('button', { name: 'Feature permissions for diagnostic-browser-admin', exact: true }).click();
+    await page.goto(`${origin}/settings/users`);
+    await page.getByRole('link', { name: /diagnostic-browser-admin/ }).click();
+    await page.getByRole('link', { name: 'Feature permissions', exact: true }).click();
     for (const name of ['Music', 'Gaming', 'Parties']) {
-      await page.getByRole('checkbox', { name: `Allow ${name}`, exact: true }).check();
-      await page.getByRole('checkbox', { name: `Enable ${name}`, exact: true }).setChecked(enabled);
+      await page.getByRole('switch', { name: `Allow ${name}`, exact: true }).check();
+      await page.getByRole('switch', { name: `Enable ${name}`, exact: true }).setChecked(enabled);
     }
     const saved = page.waitForResponse(response => response.url().endsWith('/features') && response.request().method() === 'PATCH');
     await page.getByRole('button', { name: 'Save feature permissions', exact: true }).click();
@@ -101,8 +102,7 @@ try {
   expect((await preserved.json()).title).toBe('Experimental gate preservation fixture');
   await setEnabled(false);
   await page.reload();
-  await page.getByRole('button', { name: 'Feature permissions for diagnostic-browser-admin', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'Enable Music', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Enable Music', exact: true })).not.toBeChecked();
   await page.screenshot({ path: '/tmp/coast-consolidated-experimental-settings.png' });
   expect(issues).toEqual([]);
   console.log(

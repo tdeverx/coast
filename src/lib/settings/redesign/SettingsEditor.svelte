@@ -8,6 +8,7 @@
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
+  import Toggle from '#lib/ui/components/Toggle.svelte';
   import { profilePath } from '#lib/profile/url.js';
   import { diagnosticLevels } from '#lib/diagnostics.js';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
@@ -452,7 +453,7 @@
         ...(password ? { password } : {}) };
       if (await save(`admin/users/${id}`, patch, 'Account updated.', 'PATCH')) editing = null;
     }}>
-      <SettingsField label="Email (optional)" stacked>
+      <SettingsField label="Email (optional)">
         <input type="email" bind:value={account.email} maxlength="254" disabled={busy} />
       </SettingsField>
       <SettingsChoice label="Role" icon="shield" options={roles} bind:value={account.role} disabled={busy || account.id === viewer?.id} />
@@ -601,17 +602,6 @@
             <p class="settings-field-help">There are no optional features available for your account.</p>
           {/if}
         </form>
-      {:else if data.section === 'features-policy' && data.installationFeatureDefaults}
-        <div class="stack">
-          <AuthSurface>
-            {#each data.accounts.items as account (account.id)}
-              {@render pageLink(account.settings.profile?.displayName || account.username,
-                memberPageHref(account.id, 'features', membersPage, true), 'user', account.role === 'admin' ? 'Administrator' : 'Member')}
-            {/each}
-          </AuthSurface>
-          {#if data.accounts.next}<Button href={`/settings/features-policy?before=${data.accounts.next}`}>Next page</Button>{/if}
-          {#if settingsUrl.searchParams.has('before')}<Button href="/settings/features-policy">First page</Button>{/if}
-        </div>
       {:else if data.section === 'collection'}
         <form id={draftForm}
           class="settings-sections form-width"
@@ -1032,7 +1022,7 @@
               {@render pageLink(accountPages.profile.label, '/settings/account?view=profile', accountPages.profile.icon, viewer?.username)}
               {@render pageLink(accountPages.security.label, '/settings/account?view=security', accountPages.security.icon)}
               {#if viewer?.access?.libraryOnly && data.initialImports}
-                {@render pageLink('Initial imports', '/onboarding?step=imports', 'history')}
+                {@render pageLink('Initial imports', '/onboarding?step=imports&view=background', 'history')}
               {/if}
               {#if !viewer?.access?.libraryOnly && data.capabilities?.homeProfiles}
                 {@render pageLink('Home profiles', '/home-profiles?manage=1', 'friends')}
@@ -1080,7 +1070,7 @@
             <SettingsGroup inline label="Sync settings">
               <AuthSurface>
                 {@render pageLink('Sync & history', '/settings/sync', 'refresh')}
-                {#if data.initialImports}{@render pageLink('Initial imports', '/onboarding?step=imports', 'history')}{/if}
+                {#if data.initialImports}{@render pageLink('Initial imports', '/onboarding?step=imports&view=background', 'history')}{/if}
               </AuthSurface>
             </SettingsGroup>
           </div>
@@ -1306,14 +1296,14 @@
           {#if data.usersTab!=='users'}
             {#await loadInvites()}{@render loadingSection()}
             {:then { default: AdminInviteSettings }}
-              {#key data.usersTab}<AdminInviteSettings view={data.usersTab} connections={data.inviteAuthorities} />{/key}
+              {#key data.usersTab}<AdminInviteSettings view={data.usersTab} servers={data.presetServers} />{/key}
             {:catch}{@render failedSection()}{/await}
           {:else if location.member}
             {#if member}
               {#if location.memberView === 'identity'}
                 {@render editMember(member)}
-              {:else if location.memberView === 'features' && data.installationFeatureDefaults}
-                <MemberFeaturePermissions account={member} config={data.installationFeatureDefaults} standalone />
+              {:else if location.memberView === 'features' && data.config}
+                {#key member.id}<MemberFeaturePermissions account={member} config={data.config} />{/key}
               {:else if location.memberView}
                 <AccountAccessControls userId={member.id} section={location.memberView}
                   onchange={() => void refreshRouteDependencies(['settings'])} />
@@ -1358,13 +1348,16 @@
               {@const status = user.disabled ? 'Suspended' : user.expired ? 'Expired' : 'Active'}
               {@const name = user.settings.profile?.displayName || user.username}
               {#if selectingAccounts && user.role === 'user'}
-                <label class="menu-row settings-identity-row member-identity">
+                <Toggle class="menu-row settings-switch settings-identity-row" label={`Select ${user.username}`}
+                  checked={selectedAccounts.includes(user.id)} disabled={selectedAccounts.length >= 20 && !selectedAccounts.includes(user.id)}
+                  onchange={checked => {
+                    selectedAccounts = checked ? [...selectedAccounts, user.id] : selectedAccounts.filter(id => id !== user.id);
+                    if (!selectedAccounts.length) bulkAccess = false;
+                  }}>
                   <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={role} />
-                  <input type="checkbox" bind:group={selectedAccounts} value={user.id} aria-label={`Select ${user.username}`}
-                    disabled={selectedAccounts.length >= 20 && !selectedAccounts.includes(user.id)} />
-                </label>
+                </Toggle>
               {:else}
-                <a class="menu-row settings-identity-row member-identity" href={memberPageHref(user.id, undefined, membersPage)}>
+                <a class="menu-row settings-identity-row" href={memberPageHref(user.id, undefined, membersPage)}>
                   <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={role} />
                   <span class="menu-row-note">{status}</span>
                   <span class="menu-chevron"><Icon name="right" size={16} /></span>
@@ -1399,7 +1392,7 @@
               <SettingsField label="Password">
                 <input name="password" type="password" required minlength="8" autocomplete="new-password" />
               </SettingsField>
-              <SettingsField label="Email (optional)" stacked><input name="email" type="email" /></SettingsField>
+              <SettingsField label="Email (optional)"><input name="email" type="email" /></SettingsField>
               <SettingsChoice label="Role" icon="shield" options={roles} bind:value={newAccountRole}
                 hint="Administrators can change installation policies and manage accounts. Members manage their own tracking and connections." />
               <Button type="submit" disabled={busy}>Create account</Button>
@@ -1463,9 +1456,9 @@
             </SettingsGroup>
             <SettingsGroup inline label="Artwork cache" disabled={busy}>
               <SettingsSwitch label="Cache TMDB artwork" icon="image" descriptionBelow bind:checked={config.cacheTmdbArtwork}
-                description="Save TMDB artwork on this server when viewed. Turning this off bypasses saved copies and stops new disk writes." />
+                description="Save a shared copy of TMDB artwork when someone views it." />
               <SettingsSwitch label="Cache media server artwork" icon="server" descriptionBelow bind:checked={config.cacheServerArtwork}
-                description="Save permission-checked media server artwork when viewed. Turning this off bypasses saved copies and stops new disk writes." />
+                description="Reuse saved artwork for members who have access to the same media." />
             </SettingsGroup>
           {:else if location.policy === 'network'}
             <SettingsGroup inline label="Provider access" id="network" disabled={busy}>
@@ -1628,7 +1621,6 @@
 
   .api-permissions { min-width: 0; border: 0; padding: 0; margin: 0; }
   .api-permissions > legend { margin-block-end: var(--auth-action-gap); }
-  .member-identity input { margin-inline-start: auto; flex: none; }
   .save-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

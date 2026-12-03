@@ -1,9 +1,8 @@
+import { jellyfinArtworkReference } from '#lib/providers/jellyfin/artwork-reference.js';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
-import { checkLoginRate } from './index';
-import { connectJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
-import { is, maxLength, parse, pipe, string, uuid } from 'valibot';
+import { is, pipe, string, uuid } from 'valibot';
 import { libraryOnlySettings } from '#lib/settings/sections.js';
 
 const validId = pipe(string(),uuid());
@@ -11,25 +10,35 @@ const pageSize = 60;
 type ScreenKind='movie'|'show'|'season'|'episode';
 type OtherKind='album'|'track'|'book'|'comic';
 type LibraryCard = {
-  id:string;title:string;year:number|null;kind:ScreenKind|OtherKind;poster:string|null;position:number;duration:number;
+  id:string;title:string;year:number|null;kind:ScreenKind|OtherKind;poster:string|null;storedPoster:string|null;position:number;duration:number;
   showId:string|null;showTitle:string|null;seasonId:string|null;seasonNumber:number|null;episodeNumber:number|null;
   runtimeMinutes:number|null;certification:string|null;watched:boolean;
 };
+const libraryScope = (db:ReturnType<typeof getSql>,userId:string) => db`
+  select c.*,exists(
+    select 1 from home_profiles p join users m on m.id=p.member_id
+    where p.member_id=${userId}::uuid and m.password_hash is null
+  ) as needs_home_policy
+  from coast_managed_catalogue(${userId}::uuid) c
+`;
+// coast_home_item_allowed grants the non-home branch unconditionally. Resolve it once per catalogue query.
+const homeItemAllowed = (db:ReturnType<typeof getSql>,userId:string) => db`
+  case when c.needs_home_policy then coast_home_item_allowed(${userId}::uuid,a.connection_id,a.provider_item_id) else true end
+`;
 const observation = (db:ReturnType<typeof getSql>, userId:string) => db`
   select a.media_id,a.provider_item_id,a.connection_id,p.external_id,p.instance_id,p.kind,a.duration_seconds
   from scope c
   join availability a on a.user_id=${userId} and a.connection_id=c.connection_id and a.state='available'
   join provider_items p on p.id=a.provider_item_id and p.instance_id=c.instance_id
   where coast_managed_observation(a.source,a.verified_at,c.access_after)
-    and coast_home_item_allowed(${userId}::uuid,a.connection_id,a.provider_item_id)
+    and ${homeItemAllowed(db,userId)}
 `;
-const managedCertificate = (db: ReturnType<typeof getSql>, userId: string) => db`(
+const managedCertificate = (db: ReturnType<typeof getSql>, userId: string,
+  instances = db`select instance_id from coast_managed_catalogue(${userId}::uuid)`) => db`(
   select ms.certificate from metadata_snapshots ms where ms.media_id=m.id
     and ms.region=coalesce((select settings->>'region' from users where id=${userId}), 'GB')
     and nullif(btrim(ms.certificate),'') is not null
-    and (ms.provider='tmdb' or (ms.provider='jellyfin' and ms.instance_id in (
-      select instance_id from coast_managed_catalogue(${userId}::uuid)
-    )))
+    and (ms.provider='tmdb' or (ms.provider='jellyfin' and ms.instance_id in (${instances})))
   order by (ms.provider='jellyfin') desc,ms.updated_at desc,ms.id limit 1
 ) as certification`;
 
@@ -40,7 +49,7 @@ export async function managedLibrary(userId:string, search:URLSearchParams) {
   const after = search.get('after');
   const cursor = is(validId,after) ? after : null;
   const rows = await db<LibraryCard[]>`
-    with scope as materialized (select * from coast_managed_catalogue(${userId}::uuid)),
+    with scope as materialized (${libraryScope(db,userId)}),
     gates as materialized (select coast_feature_enabled(${userId}::uuid,'screen') as screen,
       coast_feature_enabled(${userId}::uuid,'music') as music,coast_feature_enabled(${userId}::uuid,'book') as book,
       coast_feature_enabled(${userId}::uuid,'comic') as comic),
@@ -74,9 +83,10 @@ export async function managedLibrary(userId:string, search:URLSearchParams) {
     )
     select page.*,e.show_id as "showId",parent.title as "showTitle",e.season_number as "seasonNumber",e.episode_number as "episodeNumber",
       case when e.season_id is not null and coast_managed_work_visible(${userId}::uuid,e.season_id) then e.season_id end as "seasonId",
-      m.runtime_minutes as "runtimeMinutes",${managedCertificate(db,userId)},coalesce(t.watched,false) as watched,
+      m.runtime_minutes as "runtimeMinutes",${managedCertificate(db,userId,db`select instance_id from scope`)},coalesce(t.watched,false) as watched,
       coalesce(t.position_seconds,mp.position_seconds,0) as position,coalesce(t.duration_seconds,mp.duration_seconds,0) as duration,
-      case when image.external_id is not null then '/api/v1/artwork/'||image.instance_id||'/'||image.external_id||'/primary' end as poster
+      case when image.external_id is not null then '/api/v1/artwork/'||image.instance_id||'/'||image.external_id||'/primary' end as poster,
+      image.snapshot#>>'{artwork,primary}' as "storedPoster"
     from page
     left join media m on m.id=page.id
     left join episodes e on e.media_id=page.id
@@ -87,12 +97,14 @@ export async function managedLibrary(userId:string, search:URLSearchParams) {
       select c.instance_id,a.provider_item_id from scope c
       join availability a on a.user_id=${userId} and a.media_id=page.id and a.connection_id=c.connection_id and a.state='available'
       where coast_managed_observation(a.source,a.verified_at,c.access_after)
-        and coast_home_item_allowed(${userId}::uuid,a.connection_id,a.provider_item_id) order by a.provider_item_id limit 1
+        and ${homeItemAllowed(db,userId)} order by a.provider_item_id limit 1
     ) candidate on true
     left join provider_items image on image.id=candidate.provider_item_id and image.instance_id=candidate.instance_id
     order by lower(page.title),page.id`;
   const items:(MediaView|MediaCardPresentation)[]=rows.slice(0,pageSize).map(row=>{
-    const card={id:row.id,title:row.title,year:row.year,poster:row.poster,available:true};
+    const reference = row.poster ? jellyfinArtworkReference(row.poster,row.storedPoster) : null;
+    const poster = reference?.index === 0 ? reference.url : row.poster;
+    const card={id:row.id,title:row.title,year:row.year,poster,available:true};
     if(row.kind==='album'||row.kind==='track'||row.kind==='book'||row.kind==='comic')
       return {...card,kind:row.kind,href:'/media/'+row.id};
     return {...card,kind:row.kind,showId:row.showId??undefined,showTitle:row.showTitle??undefined,seasonId:row.seasonId??undefined,
@@ -100,7 +112,8 @@ export async function managedLibrary(userId:string, search:URLSearchParams) {
       progress:row.position,duration:row.duration,watched:row.watched,
       playCount:0,watchlist:false,favourite:false,collected:false,dropped:false,rating:null};
   });
-  return {items,next:rows.length>pageSize ? rows[pageSize-1].id : null,query:text,continueOnly};
+  const [assigned]=items.length ? [] : await db`select managed_password is not null as saved from onboarding_provisioning where user_id=${userId} and state='complete'`;
+  return {items,next:rows.length>pageSize ? rows[pageSize-1].id : null,query:text,continueOnly,managedReconnect:!!assigned?.saved};
 }
 
 export async function managedDetails(userId:string, workId:string, after:string|null) {
@@ -115,7 +128,7 @@ export async function managedDetails(userId:string, workId:string, after:string|
   if(!work)throw new AppError(404,'This title is unavailable in your library.');
   const cursor=is(validId,after) ? after : null;
   const episodes = work.kind!=='show'&&work.kind!=='season' ? [] : await db<{id:string;title:string;season:number;episode:number}[]>`
-    with scope as materialized (select * from coast_managed_catalogue(${userId}::uuid)),
+    with scope as materialized (${libraryScope(db,userId)}),
     observed as (${observation(db,userId)})
     select m.id,m.title,e.season_number as season,e.episode_number as episode
     from episodes e join media m on m.id=e.media_id left join seasons s on s.show_id=e.show_id and s.season_number=e.season_number
@@ -151,20 +164,6 @@ export function managedRoute(path:string, method:string) {
     return method==='GET'||method==='POST';
   if (/^\/api\/v1\/reading\/(?:[0-9a-f-]{36}\/session|sessions\/[0-9a-f-]{36}\/(?:manifest|file|pages\/[^/]+|heartbeat|location|close))$/.test(path))return true;
   return /^(?:session(?:\/(?:presence|heartbeat))?|playback(?:\/[0-9a-f-]{36}\/(?:error|progress|stream)(?:\/.*)?)?|artwork\/[0-9a-f-]{36}\/[0-9a-f-]{32,36}\/primary|member-invites(?:\/(?:request|[0-9a-f-]{36}))?|settings(?:\/(?:account|preferences|password|reset|undo-reset))?|profile\/avatar\/[0-9a-f-]{36}\/[^/]+)$/.test(path.slice(8));
-}
-
-
-export async function reconnectManagedLibrary(userId:string,input:unknown) {
-  const password=parse(pipe(string(),maxLength(4096)),input);
-  checkLoginRate('managed-reconnect:'+userId);
- const [account]=await getSql()`select coalesce(member.username,u.username) as username,p.remote_id,coalesce(p.authority_instance_id,authority.instance_id) as instance_id
-    from users u join onboarding_provisioning p on p.user_id=u.id
-  left join provider_connections authority on authority.id=p.connection_id and authority.account_generation=p.account_generation
-  left join provider_connections member on member.user_id=u.id and member.instance_id=coalesce(p.authority_instance_id,authority.instance_id)
-    where u.id=${userId} and p.state='complete' and p.lifecycle in ('','active')
-      and u.access_defaults->>'libraryOnly'='true' and coast_managed_schedule_open(p.active_defaults)`;
-  if(!account?.remote_id)throw new AppError(403,'Your assigned Jellyfin account is not available. Contact an administrator.');
-  await connectJellyfin(userId,{instanceId:account.instance_id,username:account.username,password},account.remote_id);
 }
 
 

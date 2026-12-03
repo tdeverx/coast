@@ -27,7 +27,6 @@ export const administratorSettings = [
   ['benchmarks', 'Benchmarking'],
   ['backups', 'Backups'],
   ['users', 'Members'],
-  ['features-policy', 'Feature permissions'],
   ['policies', 'Policies'],
   ['activity', 'Activity & diagnostics'],
   ['developer', 'Developer tools'],

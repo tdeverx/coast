@@ -153,7 +153,8 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
     const { bootstrapJellyfinUser } = await import('#lib/sync/jellyfin.server.js');
     let stage = 'connection';
     try {
-      const result = await bootstrapJellyfinUser(action.userId, action.connectionId, next => { stage = next; });
+      const createdAt = typeof action.payload.createdAt === 'string' ? action.payload.createdAt : undefined;
+      const result = await bootstrapJellyfinUser(action.userId, action.connectionId, next => { stage = next; }, undefined, createdAt);
       // Finish the bootstrap job and release its worker/account lane. A separate
       // background job completes availability without delaying another user joining.
       await enqueueAction({userId: action.userId, connectionId: action.connectionId, kind: 'jellyfin.sync', purpose: 'scheduled', payload: {}, compactionKey: 'jellyfin.sync'});

@@ -121,6 +121,33 @@ run('optional TMDB reads share missing results but retry outages and recheck cha
   }finally{connection.mockRestore();}
 });
 
+run('members reuse complete TMDB details only for the requested language and region', async () => {
+  const second=crypto.randomUUID(), externalId='841234';
+  const title=await ingestMetadata({provider:'tmdb',externalId,kind:'movie',title:'Titre partagé',
+    region:'GB',language:'fr-FR',recommendations:[]},{complete:true});
+  ids.push(title.id);
+  const db=getDb();
+  await db.insert(s.users).values({id:second,username:`details-${second}`,passwordHash:'test-unused'});
+  const calls:string[]=[];
+  const connection=spyOn(tmdb,'getTmdb').mockImplementation(async (language,region) => new TmdbAdapter(async () => {
+    calls.push(`${language}/${region}`);
+    return {id:Number(externalId),title:'Shared title'};
+  },language,region,'shared-detail-fixture'));
+  try {
+    expect(await ensureDetails(uid,title.id)).toBe(true);
+    expect(await ensureDetails(second,title.id)).toBe(false);
+    expect(calls).toEqual(['en-US/GB']);
+    await db.update(s.users).set({settings:{region:'US'}}).where(eq(s.users.id,second));
+    expect(await ensureDetails(second,title.id)).toBe(true);
+    expect(await ensureDetails(second,title.id)).toBe(false);
+    expect(await ensureDetails(uid,title.id)).toBe(false);
+    expect(calls).toEqual(['en-US/GB','en-US/US']);
+  } finally {
+    connection.mockRestore();
+    await db.delete(s.users).where(eq(s.users.id,second));
+  }
+});
+
 run(
   'media activity shares profile watch semantics, scopes descendants and separates undated history',
   async () => {

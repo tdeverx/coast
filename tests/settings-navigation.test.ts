@@ -88,7 +88,11 @@ test('new settings destinations retain their position and access boundaries', ()
     reviewSource: id, parent: integrationPageHref(id), key: catalogueReviewHref('trakt', id),
   });
   expect(page(memberPageHref(id, 'access', cursor))).toMatchObject({ member: id, parent: memberPageHref(id, undefined, cursor), depth: 4 });
-  expect(page(memberPageHref(id, 'features', cursor, true))).toMatchObject({ parent: `/settings/features-policy?before=${cursor}`, depth: 3 });
+  const permissions = memberPageHref(id, 'features', cursor);
+  expect(page(permissions)).toMatchObject({ member: id, parent: memberPageHref(id, undefined, cursor), title: 'Feature permissions', depth: 4 });
+  expect(settingsTargetAllowed(settingsTarget(permissions, base)!, { role: 'user' })).toBe(false);
+  expect(settingsTargetAllowed(settingsTarget(permissions, base)!, { role: 'admin' })).toBe(true);
+  expect(settingsTarget('/settings/features-policy', base)).toBeNull();
   expect(page('/settings/admin?view=announcements')).toMatchObject({ parent: '/settings/admin', title: 'Announcements' });
   for (const href of ['/settings/privacy', '/settings/notifications', '/settings/language', '/settings/playback']) {
     expect(settingsTargetAllowed(settingsTarget(href, base)!, managed)).toBe(true);

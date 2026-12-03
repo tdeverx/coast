@@ -2,7 +2,7 @@ import { fail, redirect, isRedirect } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { initialTraktSync } from '#lib/providers/trakt/access.js';
 import { updateSyncPreferences } from '#lib/providers/trakt/connection.server.js';
-import { provisioningOffer, provisionOnboarding } from '#lib/providers/jellyfin/provisioning.server.js';
+import { provisioningOffer, provisionOnboarding, reconnectAssignedJellyfin } from '#lib/providers/jellyfin/provisioning.server.js';
 import { disconnectProvider } from '#lib/application/provider-sources.server.js';
 import { updateProfile } from '#lib/core/profile/service.server.js';
 import { requireUser } from '#lib/server/auth/index.js';
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({locals,depends,url}) => {
   const user = requireUser(locals.user);
   const status = await onboardingStatus(user.id);
   const requested = url.searchParams.get('step');
-  const background = status.complete && requested === 'imports';
+  const background = status.complete && requested === 'imports' && url.searchParams.get('view') === 'background';
   if (status.complete && !background) redirect(303,'/library');
   const libraryOnly = !!user.access?.libraryOnly;
   const canContinue = !status.reconnect && (status.requiredProvider === 'none' || status.requiredProvider !== 'trakt' && status.linked || status.requiredProvider !== 'jellyfin' && status.traktLinked);
@@ -64,7 +64,18 @@ async function pendingMember(locals:App.Locals, allowLibraryOnly=true) {
 }
 
 export const actions = {
-  provision:async({locals,request})=>{try{await provisionOnboarding(requireUser(locals.user).id,(await request.formData()).get('password'));return {success:true};}catch(cause){return failure(cause);}},
+  reconnectAssigned:async({locals})=>{
+    try {const user=await pendingMember(locals);await reconnectAssignedJellyfin(user.id);return {success:true};}
+    catch(cause){return failure(cause);}
+  },
+  provision:async({locals,request})=>{
+    try {
+      const user=await pendingMember(locals);
+      if((await request.formData()).get('createJellyfin')!=='on') throw new AppError(400,'Choose how to connect Jellyfin before continuing.');
+      await provisionOnboarding(user.id);
+      redirect(303,'/onboarding?step=profile');
+    }catch(cause){if(isRedirect(cause))throw cause;return failure(cause);}
+  },
   connect:async({locals,request})=>{try{await linkOnboarding(requireUser(locals.user).id,Object.fromEntries(await request.formData()));return {success:true};}catch(cause){return failure(cause);}},
   trakt:async({locals,request})=>{
     try {
@@ -107,11 +118,11 @@ export const actions = {
     try {
       const user=await pendingMember(locals), fields=await request.formData();
       await updateProfile(user.id,{action:'details',displayName:fields.get('displayName') ?? user.username,bio:fields.get('bio') ?? ''});
-      await beginOnboardingImports(user.id);
-      redirect(303,'/onboarding?step=imports');
+      const status=await beginOnboardingImports(user.id);
+      redirect(303,status.complete?'/library':'/onboarding?step=imports');
     }catch(cause){if(isRedirect(cause))throw cause;return failure(cause);}
   },
-  begin:async({locals})=>{try{await beginOnboardingImports(requireUser(locals.user).id);redirect(303,'/onboarding?step=imports');}catch(cause){if(isRedirect(cause))throw cause;return failure(cause);}},
+  begin:async({locals})=>{try{const status=await beginOnboardingImports(requireUser(locals.user).id);redirect(303,status.complete?'/library':'/onboarding?step=imports');}catch(cause){if(isRedirect(cause))throw cause;return failure(cause);}},
   retry:async({locals,request})=>{try{await retryInitialImports(requireUser(locals.user).id,String((await request.formData()).get('kind')??''));return {success:true};}catch(cause){return failure(cause);}},
   retryBackground:async({locals,request})=>{try{await retryBackgroundOnboardingImports(requireUser(locals.user).id,String((await request.formData()).get('kind')??''));return {success:true};}catch(cause){return failure(cause);}},
 } satisfies Actions;

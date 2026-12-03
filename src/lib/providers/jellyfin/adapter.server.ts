@@ -328,19 +328,20 @@ export class JellyfinAdapter {
       serverId: auth.ServerId,
     };
   }
-  async library(userId: string, offset = 0, since?: string, scope: 'library' | 'user' = 'library', filter?: 'IsPlayed' | 'IsResumable' | 'IsFavorite', parentId?: string): Promise<LibraryPage> {
+  async library(userId: string, offset = 0, since?: string, scope: 'library' | 'user' | 'seed' = 'library', filter?: 'IsPlayed' | 'IsResumable' | 'IsFavorite', parentId?: string): Promise<LibraryPage> {
+    const limit = scope === 'seed' ? 10 : 100;
     const query = new URLSearchParams({
       userId,
       recursive: 'true',
-      includeItemTypes: 'Movie,Series,Season,Episode',
+      includeItemTypes: scope === 'seed' ? 'Movie,Episode' : 'Movie,Series,Season,Episode',
       // Source identities/editions are needed for per-user access. Individual
       // streams are obtained from playback info when playback is requested.
-      fields: scope === 'user' ? 'DateCreated,ProviderIds,MediaSources,RecursiveItemCount,Tags,CustomRating,ParentId' : 'DateCreated,ProviderIds,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,Tags,CustomRating,ParentId,AirTime,SortName,Taglines,Studios',
+      fields: scope !== 'library' ? 'DateCreated,ProviderIds,MediaSources,RecursiveItemCount,Tags,CustomRating,ParentId' : 'DateCreated,ProviderIds,Overview,Genres,OriginalTitle,Chapters,RecursiveItemCount,Tags,CustomRating,ParentId,AirTime,SortName,Taglines,Studios',
       enableImages: String(scope === 'library'),
-      enableUserData: String(scope === 'user'),
+      enableUserData: String(scope !== 'library'),
       enableImageTypes: artworkKeys.map((type) => artworkTypes[type].jellyfin).join(','),
       startIndex: String(offset),
-      limit: '100',
+      limit: String(limit),
       sortBy: 'SortName',
       sortOrder: 'Ascending',
       enableTotalRecordCount: 'true',
@@ -357,7 +358,7 @@ export class JellyfinAdapter {
       await this.call(`/Items?${query}`)
     );
     const items: AvailableItem[] = page.Items.map(mapLibraryItem);
-    validateJellyfinPage(page, offset, 100, 'library');
+    validateJellyfinPage(page, offset, limit, 'library');
     const next = offset + page.Items.length;
     return {
       items,

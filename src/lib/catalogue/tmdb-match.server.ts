@@ -47,7 +47,7 @@ async function findExternalIds(adapter: Tmdb, item: Candidate, kind: 'movie' | '
 }
 
 async function verifiedTitle(kind: AvailableItem['kind'], tmdbId: string) {
-  const [known] = await getDb().select({ saved: media, snapshot: metadataSnapshots.raw, title: metadataSnapshots.title })
+  const [known] = await getDb().select({ saved: media, externalIds: sql<unknown>`${metadataSnapshots.raw}->'externalIds'`, title: metadataSnapshots.title })
     .from(externalIds).innerJoin(media, eq(media.id, externalIds.mediaId))
     .innerJoin(metadataSnapshots, and(eq(metadataSnapshots.mediaId, media.id), eq(metadataSnapshots.provider, 'tmdb')))
     .where(and(eq(externalIds.provider, 'tmdb'), eq(externalIds.mediaKind, kind), eq(externalIds.externalId, tmdbId),
@@ -72,7 +72,7 @@ async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>): 
   if (id && !/^\d+$/.test(id)) return { reason: 'invalid-tmdb-id' };
   if (id) {
     const verified = await verifiedTitle(kind, id);
-    if (verified) return conflictingIds(item, verified.snapshot.externalIds)
+    if (verified) return conflictingIds(item, verified.externalIds)
       ? { reason: 'conflicting-ids' } : { saved: verified.saved };
   }
   if (!id && idSources.every(source => !item.metadata.externalIds?.[source])) return { reason: 'missing-id' };
@@ -109,7 +109,7 @@ async function matchChild(item: Candidate, parent: Parent, adapter: () => Promis
     if (verified) {
       const [placed] = await getDb().select({ id: episodes.mediaId }).from(episodes).where(and(eq(episodes.mediaId, verified.saved.id),
         eq(episodes.showId, parent.showId), eq(episodes.seasonNumber, parent.seasonNumber), eq(episodes.episodeNumber, episodeNumber!)));
-      return placed && !conflictingIds(item, verified.snapshot.externalIds)
+      return placed && !conflictingIds(item, verified.externalIds)
         ? { saved: verified.saved, tmdbTitle: titleDifference(item.metadata.title, verified.title ?? verified.saved.title) }
         : { reason: 'episode-order' };
     }

@@ -31,8 +31,11 @@ export const memberPreferencesSchema = v.strictObject({
   });
 export type MemberPreferences = v.InferOutput<typeof memberPreferencesSchema>;
 
-export const inviteDefaultsSchema = v.pipe(v.strictObject({
+export type InviteServer = { id: string; name: string; authorityId: string | null };
+
+export const inviteDraftSchema = v.pipe(v.strictObject({
   account: v.optional(v.picklist(['coast', 'managed', 'choice']), 'coast'),
+  serverId: v.optional(uuid),
   connectionId: v.optional(uuid),
   folders: v.optional(v.pipe(v.array(jellyfinUserId), v.maxLength(100)), []),
   jellyfin: v.optional(jellyfinSettingsSchema, {}),
@@ -46,8 +49,8 @@ export const inviteDefaultsSchema = v.pipe(v.strictObject({
   const restricted = input.access.libraryOnly || jellyfinHasFamilyLimits(input.jellyfin);
   if (restricted && (input.account !== 'managed' || input.jellyfin.EnableAllFolders
     || input.jellyfin.EnableContentDeletion || input.jellyfin.EnableContentDeletionFromFolders?.length)) return false;
-  return input.account === 'coast' || !!input.connectionId && (input.folders.length > 0 || input.jellyfin.EnableAllFolders === true);
-}, 'Choose a Jellyfin management credential and libraries. Restricted accounts need specific libraries and cannot delete media.'),
+  return input.account === 'coast' || input.folders.length > 0 || input.jellyfin.EnableAllFolders === true;
+}, 'Choose libraries for this account. Restricted accounts need specific libraries and cannot delete media.'),
 v.check(input => !input.sharingGrant || !(input.access.sharing===false || input.access.libraryOnly || jellyfinHasFamilyLimits(input.jellyfin)),
   'Playback sharing requires a profile that allows sharing.'),
 v.check(input => !(input.jellyfin.AccessSchedules?.length && !input.jellyfinTimeZone), 'Enter the Jellyfin server time zone for access windows.'),
@@ -58,6 +61,8 @@ v.transform(input => {
   }
   return input;
 }));
+export const inviteDefaultsSchema = v.pipe(inviteDraftSchema,
+  v.check(input => input.account === 'coast' || !!input.connectionId, 'This account needs a configured Jellyfin server.'));
 export type InviteDefaults = v.InferOutput<typeof inviteDefaultsSchema>;
 export type CoastAccess = v.InferOutput<typeof accessSchema>;
 export const emptyInviteDefaults = v.parse(inviteDefaultsSchema, {});

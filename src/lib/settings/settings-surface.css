@@ -172,12 +172,6 @@
   overflow: visible;
 }
 
-.settings-frame .settings-group label.field > :is(input, select, textarea) {
-  background: var(--inset-control-fill);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 .settings-frame :is(.settings-main, .settings-dialog) .setting {
   min-block-size: var(--control-height);
   gap: var(--auth-gap);
@@ -295,10 +289,6 @@
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-}
-
-.settings-frame :is(.settings-main, .settings-dialog) input[type='checkbox']:not([role='switch']) {
-  accent-color: var(--accent);
 }
 
 .settings-frame :is(.settings-main, .settings-dialog) .row-header {

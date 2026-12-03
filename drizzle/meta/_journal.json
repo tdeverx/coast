@@ -743,6 +743,13 @@
       "when": 1796063749500,
       "tag": "0106_analytics_dashboard_experiment",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796321454682,
+      "tag": "0107_managed_jellyfin_password",
+      "breakpoints": true
     }
   ]
 }

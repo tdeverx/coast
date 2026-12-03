@@ -4,7 +4,7 @@
   import { useClient } from '#lib/ui/client-context.js';
   const { api, feedback:actionFeedback } = useClient('current-viewer');
   import { createResource } from '#lib/ui/resource.svelte.js';
-  import { emptyInviteDefaults, inviteBatchLimit, type InviteDefaults } from '#lib/auth/invites.js';
+  import { emptyInviteDefaults, inviteBatchLimit, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
   import type { inviteClaims, inviteOverview, listInvitePresets, listInvites } from '#lib/server/auth/invites.server.js';
   import Button from '#lib/ui/components/Button.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
@@ -17,7 +17,7 @@
   import InviteDefaultsFields from './InviteDefaultsFields.svelte';
   import InviteSecret from '#lib/auth/ui/InviteSecret.svelte';
 
-  let {view,connections}:{view:'invites'|'defaults';connections:{id:string;name:string}[]}=$props();
+  let {view,servers}:{view:'invites'|'defaults';servers:InviteServer[]}=$props();
   const presets=createResource<Awaited<ReturnType<typeof listInvitePresets>>>([]);
   const invites=createResource<Awaited<ReturnType<typeof listInvites>>>({items:[],next:null});
   const claims=createResource<Awaited<ReturnType<typeof inviteClaims>>>({items:[],next:null});
@@ -28,6 +28,9 @@
   let expiry=$state(''),status=$state(''),issuer=$state(''),filterPreset=$state(''),before=$state(''),cursorStack=$state<string[]>([]);
   let requestPreset=$state('');
   let creating = $state(false);
+  let editingPreset = $state(false), serverId = $state('');
+  const incomplete = $derived(defaults.account !== 'coast' &&
+    (!defaults.connectionId || !defaults.folders.length && !defaults.jellyfin.EnableAllFolders));
   const inviteFormId = $props.id();
   const presetOptions = $derived(presets.data.map(preset => ({ id: preset.id, label: preset.name })));
   const statuses = [
@@ -47,7 +50,14 @@
     const selected=presets.data.find(item=>item.id===id);
     presetId=id;
     defaults=structuredClone(selected?.defaults??emptyInviteDefaults);
+    serverId=selected && selected.defaults.account!=='coast' ? selected.serverId ?? ''
+      : servers.length===1 ? servers[0].id : '';
+    if(defaults.account!=='coast')defaults.connectionId=servers.find(server=>server.id===serverId)?.authorityId??undefined;
     name=selected?.name??'';
+  }
+  function editPreset(id:string) {
+    select(id);
+    editingPreset=true;
   }
   async function mutate(operation:()=>Promise<void>,success:string){
     if(busy)return;
@@ -70,15 +80,37 @@
 
 <div class="settings-sections form-width">
 {#if view==='defaults'}
-    <SettingsChoice label="Preset" icon="ticket" value={presetId} onchange={select} options={[{ id: '', label: 'New preset' }, ...presetOptions]} disabled={busy} />
+  {#if editingPreset}
     <form class="settings-sections" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
-      const saved=await api<{id:string}>('admin/invites/presets',{id:presetId||undefined,name,defaults:$state.snapshot(defaults)},'POST');
-      await loadPresets();select(saved.id);
+      await api('admin/invites/presets',{id:presetId||undefined,name,defaults:$state.snapshot(defaults),serverId:serverId||undefined},'POST');
+      await loadPresets();editingPreset=false;
     },'Preset saved.');}}>
       <SettingsField label="Preset name"><input bind:value={name} required maxlength="80" /></SettingsField>
-      <InviteDefaultsFields bind:defaults {connections} />
-      <div class="row"><Button type="submit" disabled={busy}>Save preset</Button></div>
+      <InviteDefaultsFields bind:defaults bind:serverId {servers} />
+      <div class="row">
+        <Button type="submit" disabled={busy||incomplete}>{busy?'Saving…':'Save preset'}</Button>
+        <Button emphasis="subtle" disabled={busy} onclick={()=>editingPreset=false}>Cancel</Button>
+      </div>
     </form>
+  {:else}
+    <AuthSurface>
+      <button type="button" class="menu-row" onclick={()=>editPreset('')}><Icon name="plus" size={16} />New preset</button>
+    </AuthSurface>
+    {#if presets.error}<p class="settings-field-help" role="status">{presets.error}</p>
+      <Button emphasis="subtle" onclick={loadPresets}>Retry</Button>
+    {:else if presets.busy}<p class="settings-field-help" role="status">Loading presets…</p>
+    {:else if presets.data.length}
+      <SettingsGroup inline label="Saved presets">
+        <AuthSurface>
+          {#each presets.data as preset (preset.id)}
+            <button type="button" class="menu-row" onclick={()=>editPreset(preset.id)}>
+              <Icon name="sliders" size={16} /><span>{preset.name}</span><span class="menu-chevron"><Icon name="right" size={16} /></span>
+            </button>
+          {/each}
+        </AuthSurface>
+      </SettingsGroup>
+    {:else}<p class="settings-field-help">Create a preset to reuse the same access and starting preferences for new members.</p>{/if}
+  {/if}
 {:else}
   <section class="invite-create form-width">
     <AuthSurface invite>
@@ -92,18 +124,18 @@
     <ServiceDisclosure id={inviteFormId} expanded={creating} liveBackdrop>
       <div class="stack">
     <form class="stack" onsubmit={event=>{event.preventDefault();void mutate(async()=>{
-      const result=await api<{issued:{code:string}[]}>('admin/invites',{days,count,maxUses,label,presetId:presetId||undefined,defaults:$state.snapshot(defaults)},'POST');
+      const result=await api<{issued:{code:string}[]}>('admin/invites',{days,count,maxUses,label,presetId:presetId||undefined,defaults:$state.snapshot(defaults),serverId:serverId||undefined},'POST');
       codes=result.issued.map(item=>item.code);refresh();
     },'Invites created.');}}>
       <SettingsChoice label="Preset" icon="ticket" value={presetId} onchange={select} options={[{ id: '', label: 'Custom' }, ...presetOptions]} disabled={busy} />
-      <SettingsGroup label="Review or override defaults" icon="sliders">
-        <InviteDefaultsFields bind:defaults {connections} />
+      <SettingsGroup label="Account defaults" icon="sliders">
+        <InviteDefaultsFields bind:defaults bind:serverId {servers} />
       </SettingsGroup>
       <SettingsField label="Private label"><input bind:value={label} maxlength="120" /></SettingsField>
       <SettingsField label="Expires in (days)"><input type="number" min="1" max="30" required bind:value={days} /></SettingsField>
       <SettingsField label="Number of codes"><input type="number" min="1" max={inviteBatchLimit} required bind:value={count} /></SettingsField>
       <SettingsField label="Uses per code"><input type="number" min="1" max="50" required bind:value={maxUses} /></SettingsField>
-      <div class="row"><Button type="submit" disabled={busy}>Create invites</Button></div>
+      <div class="row"><Button type="submit" disabled={busy||incomplete}>Create invites</Button></div>
     </form>
     <InviteSecret {codes} />
       </div>

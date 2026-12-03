@@ -963,7 +963,7 @@
     "props": [
       {
         "name": "provider",
-        "type": "{\n      id: string;\n      name: string;\n      provider: string;\n      configured: boolean;\n      connection: {\n        id: string;\n        accountGeneration?: string;\n        username: string | null;\n        status: string;\n        settings: Record<string, unknown>;\n      } | null;\n    }",
+        "type": "{\n      id: string;\n      name: string;\n      provider: string;\n      configured: boolean;\n      managedReconnect?: boolean;\n      connection: {\n        id: string;\n        accountGeneration?: string;\n        username: string | null;\n        status: string;\n        settings: Record<string, unknown>;\n      } | null;\n    }",
         "optional": false,
         "bindable": false,
         "kind": "data",

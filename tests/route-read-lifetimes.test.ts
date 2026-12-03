@@ -26,7 +26,7 @@ const {createProfile,createOnboarding}=await import(moduleUrl(compileRunes(`
  }
  export function createOnboarding(initial,initialForm,fetch,refreshRouteDependencies,deserialize=JSON.parse){
   let data=$state(initial),form=$state(initialForm),readError;
-  const reportFailure=()=>{};
+  const reportFailure=()=>{},onMount=callback=>callback();
   const dispose=$effect.root(()=>{
    ${onboardingScript}
    readError=()=>deviceError;

@@ -3,7 +3,7 @@ import { jellyfinItemKey } from './paging';
 import * as v from 'valibot';
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
-import { providerConnections } from '#lib/server/db/schema.js';
+import { providerConnections, syncCheckpoints } from '#lib/server/db/schema.js';
 import { decryptCredential } from '#lib/server/security/credentials.js';
 import { enqueueAction } from '#lib/server/queue/index.js';
 import { JellyfinAdapter } from '#lib/providers/jellyfin/adapter.server.js';
@@ -16,7 +16,8 @@ export async function connectJellyfin(
   userId: string,
   input: { instanceId: string; username: string; password: string },
   expectedId?: string,
-  onSaved?: ConnectionSaved
+  onSaved?: ConnectionSaved,
+  created?: {at: Date; libraryOnly: boolean}
 ) {
   const instance = await getInstance(v.parse(uuid, input.instanceId), 'jellyfin');
   const account = await new JellyfinAdapter(instanceTransport(instance), userId).authenticate(
@@ -27,12 +28,30 @@ export async function connectJellyfin(
   if (expectedId && jellyfinItemKey(expectedId)!==jellyfinItemKey(account.id)) throw new AppError(409,'Jellyfin returned a different account.');
   const connection = await saveConnection(userId, instance.id, account.id, account.username, {
     accessToken: account.accessToken,
-  }, {}, true, onSaved);
+  }, {}, true, async (tx, saved) => {
+    if (created && expectedId) {
+      const checkpoint = {connectionId: saved.id, kind: 'jellyfin-created', cursor: saved.accountGeneration, completedAt: created.at};
+      await tx.insert(syncCheckpoints).values(checkpoint).onConflictDoUpdate({
+        target: [syncCheckpoints.connectionId, syncCheckpoints.kind],
+        set: {cursor: saved.accountGeneration, completedAt: created.at},
+      });
+    } else {
+      // A pending bootstrap can survive a same-account reconnect. It must now check for intervening plays.
+      await tx.delete(syncCheckpoints).where(and(eq(syncCheckpoints.connectionId,saved.id),eq(syncCheckpoints.kind,'jellyfin-created')));
+    }
+    await onSaved?.(tx, saved);
+  });
+  if (created?.libraryOnly && expectedId) {
+    // Give a restricted invite its first verified titles before it opens Library.
+    // The durable bootstrap below retries the same bounded read if Jellyfin is temporarily unavailable.
+    const {seedNewJellyfinLibrary} = await import('#lib/sync/jellyfin.server.js');
+    try { await seedNewJellyfinLibrary(userId, connection.id); } catch { /* retried by the bootstrap */ }
+  }
   await enqueueAction({
     userId,
     connectionId: connection.id,
     kind: 'jellyfin.bootstrap',
-    payload: {},
+    payload: created && expectedId ? {createdAt: created.at.toISOString()} : {},
     compactionKey: 'jellyfin.bootstrap',
   });
   return connection;

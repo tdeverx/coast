@@ -29,7 +29,7 @@
   const data = $derived(settingsPreviewData(target));
   let region = $state('GB');
   const regions = [{ id: 'GB', label: 'United Kingdom' }, { id: 'US', label: 'United States' }];
-  const sources = [{id,name:'Home'}];
+  const servers = [{id,name:'Home',authorityId:id}];
   const config = {experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,experimentalParties:true,experimentalPlanning:true,allowPlaybackSharing:false,enableRequests:true};
   function relaySettingsLink(event: MouseEvent) {
     const link = (event.target as Element).closest('a');
@@ -74,7 +74,7 @@
       </SettingsGroup>
     {/if}
   {:else if name === 'admin.invites'}
-    <InlineInvites view={scenario==='defaults'?'defaults':'invites'} connections={sources}/>
+    <InlineInvites view={scenario==='defaults'?'defaults':'invites'} {servers}/>
   {:else if name === 'admin.member'}
     <InlineMember userId={scenario==='account'?id:undefined} selection={[id]} onclose={()=>{}} onchange={()=>{}}/>
   {:else if name === 'admin.permissions'}

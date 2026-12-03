@@ -55,7 +55,7 @@
         reconnecting=true;
         return async({result,update})=>{try{await update();if(result.type==='success')notifyAction('Jellyfin reconnected.');}finally{reconnecting=false;}};
       }}>
-        <label class="field">Jellyfin password<input type="password" name="password" autocomplete="current-password" required /></label>
+        {#if !data.scoped.managedReconnect}<label class="field">Jellyfin password<input type="password" name="password" autocomplete="current-password" required /></label>{/if}
         <Button type="submit" disabled={reconnecting}>Reconnect</Button>
       </form>
     </details>{/if}
