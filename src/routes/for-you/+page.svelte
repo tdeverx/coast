@@ -9,12 +9,13 @@
   import { page } from '$app/state';
   import Heading from '#lib/ui/components/Heading.svelte';
   import MediaHero from '#lib/ui/components/MediaHero.svelte';
+  import MainPageSkeleton from '#lib/ui/pages/MainPageSkeleton.svelte';
   import Shelf from '#lib/ui/components/Shelf.svelte';
   import {actionCategories,actionHref} from '#lib/actions.js';
   import {surfaceEnabled} from '#lib/experimental.js';
   import Button from '#lib/ui/components/Button.svelte';
   import type { PageData } from './$types';
-  let { data }: { data:Pick<PageData,'action'|'heroes'|'heroNext'|'activityFilters'> } = $props();
+  let { data }: { data:Pick<PageData,'action'|'overview'|'activityFilters'> } = $props();
   const category=$derived(actionCategories[data.action]);
   const progressCategory=$derived(data.action==='watch'?'screen':data.action==='play'?'game':'reading');
   const enabled=$derived(surfaceEnabled({...page.data,features:page.data.capabilities},data.action));
@@ -29,8 +30,12 @@
 </script>
 
 <svelte:head><title>For You · Coast</title></svelte:head>
-{#if data.heroes.length && !section}<MediaHero items={data.heroes} next={data.heroNext} context="home" />{/if}
-<div class="content" class:page={!data.heroes.length || !!section} style="padding-bottom:90px">
+{#await data.overview}
+  <MainPageSkeleton title="For You" hero />
+{:then overview}
+{#if overview}
+{#if overview.heroes.length && !section}<MediaHero items={overview.heroes} next={overview.heroNext} context="home" />{/if}
+<div class="content" class:page={!overview.heroes.length || !!section} style="padding-bottom:90px">
   {#key `${data.action}:${page.data.user?.id}`}
   {#if enabled}
   {#if section}
@@ -47,7 +52,7 @@
       <Shelf source={{type:'social',layout:'grid',category,mediums:true,...data.activityFilters}} />
     {/if}
   {:else}
-    {#if !data.heroes.length}<Heading variant="page" title="For You" />{/if}
+    {#if !overview.heroes.length}<Heading variant="page" title="For You" />{/if}
     {#if data.action!=='listen'}
       <Shelf source={{type:'progress-experiment',category:progressCategory}} hideEmpty={false}/>
     {:else}
@@ -64,3 +69,9 @@
   {/if}
   {/key}
 </div>
+{:else}
+  <MainPageSkeleton title="For You" failed />
+{/if}
+{:catch}
+  <MainPageSkeleton title="For You" failed />
+{/await}

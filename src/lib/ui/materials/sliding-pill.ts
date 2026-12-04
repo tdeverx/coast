@@ -12,8 +12,7 @@ export function slidingPill(root: HTMLElement, allowPointerPreview?: () => boole
   let frame = 0;
 
   function selected() {
-    return Array.from(root.children).find((child) => child instanceof HTMLElement
-      && (child.getAttribute('aria-current') === 'page' || child.getAttribute('aria-pressed') === 'true')) as HTMLElement | undefined;
+    return root.querySelector<HTMLElement>(':scope > [data-indicator]') ?? undefined;
   }
 
   function move(target = selected()) {
@@ -46,19 +45,16 @@ export function slidingPill(root: HTMLElement, allowPointerPreview?: () => boole
     if (!root.contains(event.relatedTarget as Node | null)) restore();
   };
   const mutation = new MutationObserver(() => schedule());
-  const resize = new ResizeObserver(() => schedule());
-  mutation.observe(root, { subtree: true, attributes: true, attributeFilter: ['aria-current', 'aria-pressed'] });
-  resize.observe(root);
+  mutation.observe(root, { subtree: true, attributes: true, childList: true, attributeFilter: ['data-indicator'] });
   root.addEventListener('pointerover', pointerOver);
   root.addEventListener('pointerleave', restore);
   root.addEventListener('focusin', focusIn);
   root.addEventListener('focusout', focusOut);
   schedule();
 
-  return { destroy() {
+  return { refresh: restore, destroy() {
     cancelAnimationFrame(frame);
     mutation.disconnect();
-    resize.disconnect();
     root.removeEventListener('pointerover', pointerOver);
     root.removeEventListener('pointerleave', restore);
     root.removeEventListener('focusin', focusIn);

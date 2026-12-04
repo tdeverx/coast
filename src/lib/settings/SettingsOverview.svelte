@@ -37,6 +37,7 @@
   const icons: Record<SettingsSection, IconName> = {
     insights: 'history', 'library-insights': 'discover', 'analytics-policy': 'shield',
     account: 'user', api: 'key', appearance: 'image', collection: 'collection', connections: 'link',
+    'seasonal-effects': 'sparkle', 'ui-reference': 'sliders',
     features: 'sliders', pending: 'refresh', personalise: 'settings05', playback: 'play', privacy: 'shield', users: 'friends',
     activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler',
     accounts: 'friends', integrations: 'server', jobs: 'clock', maintenance: 'settings', policies: 'shield',

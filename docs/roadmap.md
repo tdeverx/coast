@@ -59,6 +59,7 @@ Playback Stop semantics are selected and implemented: close immediately, wait fo
 
 ## Product and metadata follow-ups
 
+- Seasonal scheduling. Define the dates, regions and precedence for automatically applying the themes a profile enables in Appearance → Seasonal effects. Profiles can already save a custom mix there.
 - New-user Library experience: explain connected libraries versus personal Collection, guide users during initial imports, and make an empty Collection useful without hiding the server catalogue.
 - Dynamic For You: refine exact-next-item prioritisation and evaluate relevance, diversity and repetition with real user data. Extend the existing lazy rows and cached provider/taste ranking rather than rebuilding the feed.
 - Media detail panels: preserve loaded rows and horizontal/vertical scroll when navigating back. The panel presentation is now standard signed-in navigation, with no experimental or personal toggle.

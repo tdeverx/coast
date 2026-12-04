@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadingPulse } from '#lib/ui/visibility.js';
  import {usePlayback} from '#lib/playback/context.svelte.js';
  const playback=usePlayback();
  import {onDestroy,untrack} from 'svelte';
@@ -155,7 +156,7 @@
   <div class="loading">
    <span class="sr-only" role="status">{segment==='pending'?'Loading friend requests…':'Loading friends…'}</span>
    {#each [0,1,2] as item (item)}
-    <div class="friend-placeholder" aria-hidden="true">
+    <div class="friend-placeholder" use:loadingPulse aria-hidden="true">
      <span class="skeleton skeleton-circle avatar-placeholder"></span>
      <div class="placeholder-copy">
       <span class="skeleton skeleton-line name-placeholder"></span>

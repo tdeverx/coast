@@ -101,7 +101,7 @@
     {:else}
       <form method="POST" action="/logout"><AuthSurface anchor><Button size="segment" type="submit" icon="arrowLeft" label="Sign out" title="Sign out"/></AuthSurface></form>
     {/if}
-    <AuthSurface anchor><SegmentedControl label="Onboarding progress" options={options} value={data.step} material="clear"/></AuthSurface>
+    <AuthSurface anchor><SegmentedControl label="Onboarding progress" options={options} value={data.step}/></AuthSurface>
     <AuthSurface anchor>
       {#if data.step==='profile'}
         <Button size="segment" icon="arrow" label="Continue" title="Continue" form="onboarding-profile" type="submit" disabled={busy}/>

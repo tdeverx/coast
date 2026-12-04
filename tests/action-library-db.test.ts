@@ -4,6 +4,7 @@ import {getDb,closeDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {getConfig} from '../src/lib/server/config';
 import {libraryContent,libraryImportStatus} from '../src/lib/server/queries/library-content';
+import {load as loadLibraryPage} from '../src/routes/library/+page.server';
 
 const target=process.env.TEST_DATABASE_URL;
 describe.skipIf(!target)('action Library container counts and pagination',()=>{
@@ -21,6 +22,30 @@ describe.skipIf(!target)('action Library container counts and pagination',()=>{
   await getDb().insert(s.listItems).values(lists.map(list=>({listId:list.id,mediaId:track,position:1})));
   await getDb().insert(s.readingGroups).values(groups);
   await getDb().insert(s.readingGroupMembers).values(groups.map(group=>({groupId:group.id,workId:issue,position:'1'})));
+ });
+ test('only cross-page Library handoffs defer the catalogue and its import guidance',async()=>{
+  function load(search:string,from:string,isDataRequest=true,libraryOnly=false,signal?:AbortSignal){
+   const url=new URL('/library'+search,'http://coast.test');
+   const request=new Request(url,{headers:{referer:new URL(from,url).href},signal});
+   const event={url,request,isDataRequest,locals:{user:{id:owner,settings:{},access:{libraryOnly}}},depends(){}};
+   return loadLibraryPage(event as Parameters<typeof loadLibraryPage>[0]);
+  }
+  const direct=await load('?view=watch','/for-you',false);
+  expect(direct.deferredLibrary).toBeNull();
+  expect(direct.content).toMatchObject({page:1});
+  const next=await load('?view=watch','/for-you');
+  expect(next.content).toBeNull();
+  expect(next.deferredLibrary).toBeInstanceOf(Promise);
+  expect(await next.deferredLibrary).toEqual({content:direct.content,importStatus:direct.importStatus});
+  const interrupted=await load('?view=watch','/for-you',true,false,AbortSignal.abort());
+  expect(interrupted.deferredLibrary).toBeInstanceOf(Promise);
+  expect(await interrupted.deferredLibrary).toBeNull();
+  expect((await load('?view=watch','/library')).deferredLibrary).toBeNull();
+  expect((await load('?view=watch&kind=movie','/discover')).deferredLibrary).toBeNull();
+  const managed=await load('?view=watch','/for-you',true,true);
+  expect(managed.deferredLibrary).toBeNull();
+  expect(managed.scoped?.items).toEqual([]);
+  await expect(load('?view=watch&kind=book','/discover')).rejects.toMatchObject({status:400});
  });
  afterAll(async()=>{
   await getDb().delete(s.readingGroups).where(inArray(s.readingGroups.id,groups.map(group=>group.id)));

@@ -15,15 +15,15 @@
 <Dialog bind:open title={section.title||title} wide edgeToEdge expanding onrequestclose={onclose} {contentKey}>
  {#snippet heading()}{#if !customControls}<div class="overlay-controls" style:--detail-controls={onback?2:1}>
   {#if onback}<Button icon="left" material="clear" class="detail-back-button" label="Back within media details" onclick={onback}/>{/if}
-  {#if !sectionView&&editions.length>1}<SegmentedControl label="Edition" material="clear" presentation="navigation" options={editions} value={editionName??editions[0].value} onchange={value=>editionName=value}/>{/if}
+  {#if !sectionView&&editions.length>1}<SegmentedControl label="Edition" options={editions} value={editionName??editions[0].value} onchange={value=>editionName=value}/>{/if}
   {#if sectionView&&section.title}<h1 class="section-title">{section.title}</h1>{/if}
   {#if preserveHero && section.segments}
-   <nav class="section-navigation header-navigation" aria-label={`${section.title} selection`}>{@render section.segments()}</nav>
+   <nav class="section-navigation header-navigation" data-seasonal-row-segments aria-label={`${section.title} selection`}>{@render section.segments()}</nav>
   {/if}
   <div class="section-actions">{#if sectionView}{@render section.controls?.()}{/if}
   <Button icon="close" material="clear" class="detail-close-button" label="Close media details" onclick={requestClose}/></div>
  </div>{/if}{/snippet}
- {#snippet floating()}{#if !preserveHero && section.segments}<nav class="section-navigation" aria-label={`${section.title} selection`}>{@render section.segments()}</nav>{/if}{/snippet}
+ {#snippet floating()}{#if !preserveHero && section.segments}<nav class="section-navigation" data-seasonal-row-segments aria-label={`${section.title} selection`}>{@render section.segments()}</nav>{/if}{/snippet}
  {@render children?.()}
 </Dialog>
 <style>

@@ -3,7 +3,10 @@ import {and,eq,inArray,sql} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
-import {applyCompanionPage,applyCompanionDelta} from '../src/lib/providers/jellyfin/updates.server';
+import {applyCompanionPage,applyCompanionDelta,pollCompanion} from '../src/lib/providers/jellyfin/updates.server';
+import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
+import {ProviderQueueBusyError} from '../src/lib/server/security/request-priority';
+import {scheduleProviderMaintenance} from '../src/lib/providers/maintenance.server';
 import {syncJellyfinChanges,type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
 import type {CompanionPage} from '../src/lib/providers/jellyfin/companion';
 import type {OutboxAction} from '../src/lib/server/queue';
@@ -56,7 +59,9 @@ afterAll(async()=>{if(!enabled||!instance)return;const db=getDb();for(const id o
 run('reset stages baseline work durably, invalidates census and keeps polling until it completes',async()=>{
  await applyCompanionPage(await action(),await context(),page());
  const current=await context();expect(current.instance.settings.screenLibraryCensus).toBeUndefined();expect(current.instance.settings.companion).toMatchObject({epoch,cursor:0,status:'reconciling'});
- const jobs=await getDb().select().from(s.outboxActions).where(inArray(s.outboxActions.kind,['jellyfin.library','jellyfin.sync']));expect(jobs).toHaveLength(3);
+ const jobs=await getDb().select().from(s.outboxActions).where(inArray(s.outboxActions.kind,['jellyfin.library','jellyfin.sync']));
+ expect(jobs.filter(job=>job.kind==='jellyfin.library')).toMatchObject([{connectionId:accounts[0].id,state:'pending',payload:{full:true}}]);
+ expect(jobs.filter(job=>job.kind==='jellyfin.sync'&&job.state==='pending').map(job=>job.connectionId).sort()).toEqual(accounts.map(account=>account.id).sort());
  for(const job of jobs)await getDb().update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,job.id));
  // Finishing a pre-reset worker is insufficient without the matching census marker.
  await applyCompanionPage(await action(),await context(),page({reset:false}));
@@ -64,6 +69,52 @@ run('reset stages baseline work durably, invalidates census and keeps polling un
  for(const job of jobs)if(job.kind==='jellyfin.sync')await getDb().execute(sql`update provider_connections set settings=settings||jsonb_build_object('userSync',jsonb_build_object('phase','complete','accountGeneration',account_generation::text,'resetId',settings->>'userSyncResetId')) where id=${job.connectionId}`);
  await applyCompanionPage(await action(),await context(),page({reset:false}));
  expect((await context()).instance.settings.companion).toMatchObject({status:'healthy',baselineIds:[]});
+});
+
+run('a delayed companion poll recovers without an inventory scan, while a prolonged outage restores native scans',async()=>{
+ const db=getDb(),now=Date.now(),completedAt=new Date(now-2*60*60_000);
+ const fixtureId=crypto.randomUUID(),connectionId=crypto.randomUUID(),generation=crypto.randomUUID();
+ const oldPoll=new Date(now-4*60_000);
+ const [fixture]=await db.insert(s.providerInstances).values({
+  id:fixtureId,provider:'jellyfin',name:'Companion fallback fixture',baseUrl:'https://fixture.invalid',serverIdentity:server,
+  settings:{
+   schedule:{enabled:true,intervalMinutes:10,userIntervalMinutes:10,fullIntervalHours:24,liveEnabled:false,streamsEnabled:false},
+   companion:{connectionId,generation,epoch,cursor:0,status:'healthy',checkedAt:oldPoll.toISOString()},
+   libraryScan:{connectionId,externalUserId:external[0],fullCompletedAt:completedAt.toISOString()},
+  },
+ }).returning();
+ try{
+  const [connection]=await db.insert(s.providerConnections).values({id:connectionId,userId:userIds[0],instanceId:fixtureId,
+   accountGeneration:generation,externalUserId:external[0],status:'connected'}).returning();
+  await db.insert(s.syncCheckpoints).values({connectionId,kind:'jellyfin-user',completedAt});
+  await db.insert(s.outboxActions).values({userId:userIds[0],connectionId,kind:'jellyfin.updates',state:'succeeded',payload:{},createdAt:oldPoll,updatedAt:oldPoll});
+  const pending=()=>db.select().from(s.outboxActions).where(and(eq(s.outboxActions.connectionId,connectionId),eq(s.outboxActions.state,'pending')));
+  const schedule=()=>scheduleProviderMaintenance({instanceId:fixtureId});
+  await schedule();
+  const late=await pending();
+  expect(late.map(job=>job.kind)).toEqual(['jellyfin.updates']);
+  const [poll]=await db.update(s.outboxActions).set({state:'running'}).where(eq(s.outboxActions.id,late[0].id)).returning();
+  const checkedAt=new Date();
+  await applyCompanionPage(poll,{adapter,connection,instance:fixture},page({reset:false}),checkedAt);
+  await db.update(s.outboxActions).set({state:'succeeded',updatedAt:checkedAt}).where(eq(s.outboxActions.id,poll.id));
+  const [refreshed]=await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,fixtureId));
+  expect(refreshed.settings.companion).toMatchObject({status:'healthy',checkedAt:checkedAt.toISOString()});
+  await schedule();
+  expect(await pending()).toHaveLength(0);
+  // Two minutes after recovery the old acknowledgement is six minutes old; only the fresh poll can defer the scans.
+  const clock=spyOn(Date,'now').mockReturnValue(checkedAt.getTime()+2*60_000);
+  try{
+   await schedule();
+   expect((await pending()).map(job=>job.kind)).toEqual(['jellyfin.updates']);
+   // The next poll remains queued. Once its recovery window expires the scans must run.
+   clock.mockReturnValue(checkedAt.getTime()+6*60_000);
+   await schedule();
+  }finally{clock.mockRestore();}
+  expect((await pending()).map(job=>job.kind).sort()).toEqual(['jellyfin.library','jellyfin.sync','jellyfin.updates']);
+ }finally{
+  await db.delete(s.outboxActions).where(eq(s.outboxActions.connectionId,connectionId));
+  await db.delete(s.providerInstances).where(eq(s.providerInstances.id,fixtureId));
+ }
 });
 run('personal events enqueue only their account, and acknowledgement commits with the jobs',async()=>{
  const data=page({reset:false,cursor:1,changes:[{Sequence:1,Kind:'user-data',UserId:accounts[1].externalUserId,ItemId:external[0],ItemType:'Movie'}],sessions:[{Id:'stream',UserId:accounts[1].externalUserId,UserName:'Friend',NowPlayingItem:{Id:external[0],Name:'Movie',Type:'Movie'},PlayState:{IsPaused:false,PositionTicks:10000000}}]});
@@ -185,4 +236,35 @@ run('changed episodes use authenticated parents and a malformed episode does not
  expect(imported.map(item=>({showId:item.showId,seasonId:item.seasonId}))).toEqual([
   {showId:canonical(show),seasonId:canonical(season)},{showId:canonical(show),seasonId:canonical(season)},
  ]);
+});
+
+run('temporary companion outages preserve the cursor for the next probe; policy and rate limits stay visible',async()=>{
+ const db=getDb(),ctx=await context(),cursor=37;
+ const checkpoint={connectionId:ctx.connection.id,generation:ctx.connection.accountGeneration,checkedAt:new Date().toISOString(),epoch,cursor,status:'healthy'};
+ await db.update(s.providerInstances).set({settings:sql`jsonb_set(settings,'{companion}',${checkpoint}::jsonb,true)`}).where(eq(s.providerInstances.id,instance.id));
+ await db.update(s.providerConnections).set({credentials:await encryptCredential(JSON.stringify({accessToken:'fixture'}))}).where(eq(s.providerConnections.id,ctx.connection.id));
+ const job=await action(),read=spyOn(JellyfinAdapter.prototype,'companionChanges');
+ try{
+  const unavailable=[new TypeError('fetch failed',{cause:Object.assign(new Error(),{code:'ECONNREFUSED'})}),new DOMException('Timed out','TimeoutError'),new ProviderHttpError(503)];
+  for(const failure of unavailable){
+   read.mockRejectedValueOnce(failure);
+   expect(await pollCompanion(job)).toEqual({checked:0,deferred:1});
+   expect((await context()).instance.settings.companion).toMatchObject({epoch,cursor,status:'unavailable'});
+  }
+  read.mockResolvedValueOnce(page({reset:false,cursor}));
+  expect(await pollCompanion(job)).toEqual({checked:0});
+  expect(read).toHaveBeenLastCalledWith(epoch,cursor);
+  const healthy=(await context()).instance.settings.companion;
+  expect(healthy).toMatchObject({epoch,cursor,status:'healthy'});
+  for(const failure of [new ProviderHttpError(429,30),new ProviderHttpError(503,60),new ProviderQueueBusyError()]){
+   read.mockRejectedValueOnce(failure);
+   await expect(pollCompanion(job)).rejects.toBe(failure);
+   expect((await context()).instance.settings.companion).toEqual(healthy);
+  }
+  for(const failure of [new ProviderHttpError(401),new SyntaxError('Invalid response')]){
+   read.mockRejectedValueOnce(failure);
+   await expect(pollCompanion(job)).rejects.toBe(failure);
+   expect((await context()).instance.settings.companion).toMatchObject({epoch,cursor});
+  }
+ }finally{read.mockRestore();}
 });

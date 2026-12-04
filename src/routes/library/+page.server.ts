@@ -6,6 +6,7 @@ import { error, fail } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryContent, libraryImportStatus } from '#lib/server/queries/library-content.js';
+import { isMainPageRequest, streamMainPage } from '#lib/server/queries/main-page-request.js';
 import { collectionData, collectionOptionsSchema, collectionParameters } from '#lib/collection/query.server.js';
 import { missingDemand } from '#lib/collection/demand.server.js';
 import { profileUser } from '#lib/server/queries/profile-user.js';
@@ -15,9 +16,12 @@ import { libraryBrowseDefaults, libraryTypeOptions, libraryEntityOptions, type L
 import { requireEnabledCategory } from '#lib/server/experimental.js';
 import { AppError } from '#lib/server/security/errors.js';
 
-const loadLibrary = async ({ locals, url, depends, request }: Parameters<PageServerLoad>[0]) => {
+const loadLibrary = async (event: Parameters<PageServerLoad>[0]) => {
+  let { url } = event;
+  const { locals, depends, request } = event;
   depends('coast:tracking');
   if (!locals.user) error(401, 'Sign in to browse your library.');
+  const userId = locals.user.id;
   const config=await getFeatureConfig(locals.user.id);
   url=actionUrl(url,locals.user.settings?.action,config);
   const parameters=url.searchParams;
@@ -52,16 +56,22 @@ const loadLibrary = async ({ locals, url, depends, request }: Parameters<PageSer
   browseUrl.searchParams.set('scope', scope);
   browseUrl.searchParams.set('kind',kind);
   browseUrl.searchParams.set('collection',String(collection));
-  const content: LibraryContent | null = !fallback ? null : !container&&kind!=='artist'&&(collection || view==='listen'&&collectionFilters.segment!=='all')
-    ? await collectionData(locals.user.id, collectionFilters, username, requestedPageInterval(collectionFilters.page,parameters.get('firstPage')),request.signal)
-    : await libraryContent(locals.user.id, browseUrl,request.signal);
-  const importStatus = !profile && !collection && content?.total === 0 && !content.failure
-    && view !== 'play' && kind !== 'playlist' && !genre && tracking === 'all' && collectionFilters.segment === 'all'
-    ? await libraryImportStatus(locals.user.id) : null;
+  async function readCatalogue() {
+    const content: LibraryContent | null = !fallback ? null : !container&&kind!=='artist'&&(collection || view==='listen'&&collectionFilters.segment!=='all')
+      ? await collectionData(userId, collectionFilters, username, requestedPageInterval(collectionFilters.page,parameters.get('firstPage')),request.signal)
+      : await libraryContent(userId, browseUrl,request.signal);
+    const importStatus = !profile && !collection && content?.total === 0 && !content.failure
+      && view !== 'play' && kind !== 'playlist' && !genre && tracking === 'all' && collectionFilters.segment === 'all'
+      ? await libraryImportStatus(userId) : null;
+    return { content, importStatus };
+  }
+  const read = readCatalogue();
+  const deferredLibrary = fallback && isMainPageRequest(event) ? streamMainPage(read, request.signal) : null;
+  const catalogue = deferredLibrary ? { content:null, importStatus:null } : await read;
   return {
     view, collection, username: profile?.username ?? null, owner: !profile || profile.id === locals.user.id,
     filters: { ...collectionFilters, genre, tracking, scope, kind },
-    content, importStatus,
+    ...catalogue, deferredLibrary,
     missing: view !== 'read' && collection && !profile && parameters.get('missing') === 'true'
       ? missingDemand(locals.user.id, new URL(`http://coast/missing?category=${category}&page=${parameters.get('missingPage') ?? 1}`)) : null,
   };
@@ -72,7 +82,7 @@ export const load = (async (event) => {
     if(event.locals.user?.access?.libraryOnly)return {
       scoped:await managedLibrary(event.locals.user.id,event.url.searchParams),view:'watch' as const,collection:false,username:null,owner:true,
       filters:{...v.parse(collectionOptionsSchema,{}),genre:'',tracking:'all',scope:'available',kind:'all'},
-      content:null,importStatus:null,missing:null,
+      content:null,importStatus:null,deferredLibrary:null,missing:null,
     };
     return {...await loadLibrary(event),scoped:null};
   }

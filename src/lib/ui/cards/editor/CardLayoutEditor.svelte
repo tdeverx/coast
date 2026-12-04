@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dockPreview } from '#lib/settings/dock-preview.js';
   import './editor-options.css';
   import '#lib/settings/settings-surface.css';
   import { onMount, untrack } from 'svelte';
@@ -42,7 +43,7 @@
   import PreviewSelect from './PreviewSelect.svelte';
   import PreviewToggle from './PreviewToggle.svelte';
   import PreviewValueInput, { type PreviewValueEditor } from './PreviewValueInput.svelte';
-  import SettingsCarousel from './SettingsCarousel.svelte';
+  import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
   import SettingsPanels from './SettingsPanels.svelte';
 
   let { backHref, onback, inOverlay = false, inSidebar = false, previewDock, backLabel = 'Back', initialLayouts, save, transport }: {
@@ -144,7 +145,7 @@
   ];
   let settingsSection = $state('sample');
   let sectionDirection = $state<-1 | 1>(1);
-  let sectionCarousel: ReturnType<typeof SettingsCarousel>;
+  let sectionCarousel: ReturnType<typeof SegmentedControl>;
 
   const featureGroups = [
     { label: 'Actions', icon: 'play', controls: [
@@ -446,29 +447,7 @@
     node.focus({ preventScroll: true });
   }
 
-  function dockPreview(node: HTMLElement, dock?: HTMLDivElement) {
-    let placeholder: Comment | undefined;
-    function place(target?: HTMLDivElement) {
-      if (!target) {
-        placeholder?.replaceWith(node);
-        placeholder = undefined;
-        return;
-      }
-      if (!placeholder) {
-        placeholder = document.createComment('Card preview');
-        node.before(placeholder);
-      }
-      if (node.parentNode !== target) target.append(node);
-    }
-    place(dock);
-    return {
-      update: place,
-      destroy() {
-        if (node.parentNode) place();
-        else placeholder?.remove();
-      },
-    };
-  }
+
 
 </script>
 
@@ -769,7 +748,7 @@
         </div>
         <div class="section-rail editor-options-rail">
           <AuthSurface anchor>
-            <SettingsCarousel bind:this={sectionCarousel} value={settingsSection}
+            <SegmentedControl paged label="Settings section" bind:this={sectionCarousel} value={settingsSection}
               options={settingsSections} onchange={selectSettingsSection} />
           </AuthSurface>
         </div>

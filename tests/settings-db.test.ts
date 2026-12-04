@@ -6,6 +6,7 @@ import {
   createUser,
   updateUserSettings,
   resetUserSettings,
+  undoSettingsReset,
   updateMemberFeatures,
   type SessionUser,
 } from '../src/lib/server/auth';
@@ -22,6 +23,7 @@ import { GET as openSettings } from '../src/routes/settings/[[section]]/+server'
 import { GET as loadSidebar } from '../src/routes/api/v1/settings/sidebar/+server';
 import { listHomeProfiles, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
 import { loadSettingsData } from '../src/lib/settings/data.server';
+import { defaultSeasonalPreferences, mixForPreset } from '../src/lib/seasonal/preferences';
 
 const target = process.env.TEST_DATABASE_URL;
 test('shared artwork caches default on and preserve each saved administrator choice', () => {
@@ -51,6 +53,20 @@ describe.skipIf(!enabled)('settings persistence', () => {
   });
   afterAll(closeDb);
 
+  test('seasonal choices persist per profile and participate in preference reset and undo', async () => {
+    const custom = { ...defaultSeasonalPreferences(), mode: 'custom' as const, mix: { ...mixForPreset('winter'), behindSidebar: false } };
+    const stored = async (id: string) => (await getSql()`select settings->'seasonalEffects' as effects from users where id=${id}`)[0].effects;
+    await updateUserSettings(member, { seasonalEffects: custom });
+    expect(await stored(member.id)).toEqual(custom);
+    expect(await stored(admin.id)).toBeNull();
+    await expect(updateUserSettings(member, { seasonalEffects: { ...custom, mode: 'unknown' } })).rejects.toThrow();
+    const reset = await resetUserSettings(member);
+    expect(await stored(member.id)).toBeNull();
+    await undoSettingsReset(member, reset.preferences);
+    expect(await stored(member.id)).toEqual(custom);
+    await resetUserSettings(member);
+  });
+
   test('Settings opens by default while administrator and Library-only boundaries still apply', async () => {
     const request = (user: SessionUser | null, target: string) => loadSidebar({locals:{user},url:new URL(
       `https://coast.fixture/api/v1/settings/sidebar?${new URLSearchParams({target})}`),
@@ -63,6 +79,9 @@ describe.skipIf(!enabled)('settings persistence', () => {
     const managed = {...member,access:{...member.access,libraryOnly:true}};
     expect((await request(managed,'/settings/connections')).status).toBe(403);
     expect((await request(managed,'/settings/playback')).status).toBe(200);
+    expect((await request(managed,'/settings/seasonal-effects')).status).toBe(200);
+    expect((await request(member,'/settings/ui-reference')).status).toBe(403);
+    expect((await request(admin,'/settings/ui-reference')).status).toBe(200);
     expect((await request(managed,'/settings/playback-invitations')).status).toBe(403);
     const response = await request(managed,'/settings/appearance');
     expect(response.headers.get('cache-control')).toBe('private, no-store');

@@ -99,6 +99,7 @@
       "src/lib/settings/HomeProfileSettings.svelte",
       "src/lib/settings/MemberAccessWindows.svelte",
       "src/lib/settings/MemberFeaturePermissions.svelte",
+      "src/lib/settings/SeasonalEffectsSettings.svelte",
       "src/lib/settings/SettingsOverview.svelte",
       "src/lib/settings/UnmatchedCatalogueItems.svelte",
       "src/lib/settings/redesign/AccountAccessControls.svelte",
@@ -153,6 +154,7 @@
       "src/lib/ui/components/WorkListActions.svelte",
       "src/lib/ui/components/WorkMenu.svelte",
       "src/lib/ui/materials/MaterialTweaker.svelte",
+      "src/lib/ui/pages/MainPageSkeleton.svelte",
       "src/lib/ui/panels/BrowseSidebar.svelte",
       "src/lib/ui/task-control/Recovery.svelte",
       "src/lib/ui/work-menu/CatalogueActions.svelte",
@@ -320,6 +322,7 @@
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/QueueList.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
+      "src/lib/ui/pages/MainPageSkeleton.svelte",
       "src/routes/+error.svelte",
       "src/routes/discover/+page.svelte",
       "src/routes/games/+page.svelte",
@@ -409,7 +412,8 @@
       "Avatar",
       "Brand",
       "Button",
-      "Icon"
+      "Icon",
+      "SegmentedControl"
     ],
     "usedBy": [
       "src/routes/+layout.svelte"
@@ -435,6 +439,7 @@
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
       "src/lib/ui/materials/MaterialTweaker.svelte",
+      "src/lib/ui/pages/MainPageSkeleton.svelte",
       "src/routes/discover/+page.svelte",
       "src/routes/for-you/+page.svelte",
       "src/routes/games/+page.svelte",
@@ -521,6 +526,7 @@
       "src/lib/auth/ui/ProfileFields.svelte",
       "src/lib/auth/ui/ProfileManager.svelte",
       "src/lib/auth/ui/ProfilePicker.svelte",
+      "src/lib/settings/SeasonalEffectsSettings.svelte",
       "src/lib/settings/SettingsField.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
@@ -935,11 +941,14 @@
     "path": "src/lib/ui/components/SegmentedControl.svelte",
     "elements": [],
     "usedBy": [
+      "src/lib/auth/ui/ProfileArtworkPicker.svelte",
       "src/lib/games/Details.svelte",
       "src/lib/media/Details.svelte",
       "src/lib/profile/Details.svelte",
+      "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
       "src/lib/ui/components/DetailOverlay.svelte",
       "src/lib/ui/components/FriendsPanel.svelte",
+      "src/lib/ui/components/Header.svelte",
       "src/lib/ui/components/Heading.svelte",
       "src/lib/ui/components/MediaDetailRows.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
@@ -949,7 +958,7 @@
       "src/routes/music/+page.svelte",
       "src/routes/onboarding/+page.svelte"
     ],
-    "dynamicComposition": false
+    "dynamicComposition": true
   },
   "Shelf": {
     "path": "src/lib/ui/components/Shelf.svelte",

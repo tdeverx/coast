@@ -41,6 +41,8 @@ export function settingsUsesLayout(location: SettingsPage, libraryOnly: boolean)
     case 'library-insights':
     case 'analytics-policy':
     case 'appearance':
+    case 'seasonal-effects':
+    case 'ui-reference':
     case 'features':
     case 'notifications':
     case 'language':

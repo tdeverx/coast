@@ -235,7 +235,10 @@
     {#if option.group && option.group !== (index ? items[index - 1].group : precedingGroup)}
       <span class="menu-label">{option.group}</span>
     {/if}
+    <!-- Keep focus inside the picker until click commits. WebKit otherwise focuses
+         the enclosing scroll region on mouse press and dismisses a scrolled option. -->
     <button type="button" class="menu-row"
+      onmousedown={event => { if (event.button === 0) event.preventDefault(); }}
       aria-current={option.id === value ? 'true' : undefined}
       aria-labelledby={`${id}-option-${option.id}`}
       aria-describedby={detailId}

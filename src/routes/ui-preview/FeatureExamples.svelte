@@ -22,6 +22,7 @@
   import PersonalTaste from '#lib/profile/PersonalTaste.svelte';
   import ListOverview from '#lib/ui/components/ListOverview.svelte';
   import ForYou from '../for-you/+page.svelte';
+  import MainPageSkeleton from '#lib/ui/pages/MainPageSkeleton.svelte';
   import TasteComparison from '#lib/profile/TasteComparison.svelte';
   import { comparisonMedia } from '#lib/social/taste.js';
   import DetailCard from '#lib/ui/components/DetailCard.svelte';
@@ -36,6 +37,7 @@
   import { movie, show, items, music, track, days, today, id } from './demo/fixtures';
 
   let { name, scenario }: { name: string; scenario: string } = $props();
+  let retried = $state(false);
   const tasteExample = $derived.by(() => {
     const unknown = scenario === 'unknown';
     const stats = (completed: number, active: number) => ({
@@ -106,7 +108,7 @@
             showCaption={false} showPrimaryAction={false} /></div>
         {/snippet}
         {#snippet segments()}
-          <SegmentedControl material="clear" presentation="navigation" label="Profile sections"
+          <SegmentedControl label="Profile sections"
             options={own ? [...profileSections, {value:'taste', label:'Taste'}, { value: 'lists', label: 'Lists' }] : profileSections}
             value={profileSection} onchange={value => profileSection = value} />
         {/snippet}
@@ -128,8 +130,11 @@
     {:else}<TasteComparison data={tasteExample} href="/profile/alex-example?section=taste" navigate={() => {}} />
     {/if}
   {:else if name === 'pages.browse'}
-    {#if scenario === 'for-you'||scenario === 'empty'}<ForYou data={{action:'watch', heroes:scenario==='empty'?[]:[movie], heroNext:null, activityFilters:{audience:'all',period:'all',mediaKind:'all',activityType:'all'}}} />
-    {:else if scenario === 'discover'}<Discover data={{selection:{surface:'watch',section:'trending',kind:'all',page:1},featured:[movie],selected:undefined,configured:true,tmdb:true}}/>
+    {#if scenario === 'hero-loading'}<MainPageSkeleton title="For You" hero />
+    {:else if scenario === 'library-loading'}<MainPageSkeleton title="Library" />
+    {:else if scenario === 'load-error' && !retried}<MainPageSkeleton title="Discover" failed onretry={() => { retried = true; }} />
+    {:else if scenario === 'for-you'||scenario === 'empty'}<ForYou data={{action:'watch', overview:{heroes:scenario==='empty'?[]:[movie],heroNext:null}, activityFilters:{audience:'all',period:'all',mediaKind:'all',activityType:'all'}}} />
+    {:else if scenario === 'discover' || scenario === 'load-error'}<Discover data={{selection:{surface:'watch',section:'trending',kind:'all',page:1},selected:undefined,overview:{featured:[movie],configured:true,tmdb:true}}}/>
     {:else if scenario === 'search'}<Heading variant="page" title="Search" /><Shelf title="Available" items={[{ ...movie, available: true }]} /><Shelf title="Unavailable" items={[readingCard(reading), game]} />
     {:else if scenario === 'library'}<Heading variant="page" title="Library" /><Shelf source={{ type: 'library', surface: 'watch', collection: false }} />
     {:else if scenario === 'progress'}<Progress data={{surface:'continue',username:'preview',isOwner:true,actionScoped:false,profileContext:false,progress:{items,page:1,pages:1,total:2,view:'watching',category:'screen',kind:'all',scope:'all'}}}/>

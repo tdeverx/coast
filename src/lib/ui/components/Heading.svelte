@@ -40,7 +40,7 @@
     {#if heading}{@render heading()}
     {:else}{@render titleContent()}{/if}
     {#if description}<p>{description}</p>{/if}
-    {#if selection || segments}<div class="filters">
+    {#if selection || segments}<div class="filters" data-seasonal-row-segments={variant === 'row' ? '' : undefined}>
       {#if selection}<SegmentedControl label={selection.label} value={selection.value} options={selection.options} onchange={selection.change} />{/if}
       {@render segments?.()}
     </div>{/if}

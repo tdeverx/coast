@@ -18,8 +18,17 @@
  const activityHref=$derived.by(()=>{const url=new URL(destination);url.searchParams.set('section','activity');return url.pathname+url.search;});
  const colours=$derived([...new Set([...artwork,view.item?.backdrop,view.item?.artwork?.backdrop,view.item?.poster,view.item?.artwork?.primary,
   ...(view.parents??[]).flatMap(parent=>[parent.backdrop,parent.poster]),view.item?.artwork?.thumb,view.item?.artwork?.banner].filter((url):url is string=>!!url))]);
+ // A standalone media page supplies its sampled background beneath the atmosphere.
+ // The popup presentation stays independent of the underlying page.
+ function sceneChanged(node: HTMLElement) {
+   if (!node.matches('#main-content > *')) return;
+   node.dataset.seasonalPresentation = '';
+   const notify = () => window.dispatchEvent(new Event('coast:seasonal-scene'));
+   queueMicrotask(notify);
+   return {destroy() {queueMicrotask(notify);}};
+ }
 </script>
-<div class="detail-presentation" use:artworkColour={colours}>
+<div class="detail-presentation" use:sceneChanged use:artworkColour={colours}>
 <MediaPage {...view} hero={selectedSection?false:view.hero??true} links={selectedSection?[]:view.links} heroAlignment={view.heroAlignment??'left'} details heroActions={actions}>
  {#snippet children()}
  {@render intro?.()}

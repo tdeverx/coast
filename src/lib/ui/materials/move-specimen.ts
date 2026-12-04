@@ -14,8 +14,11 @@ export function moveSpecimen(node: HTMLButtonElement, options: Options = {}) {
   let drag: { id: number; x: number; y: number; start: Position } | undefined;
   let travelX = 0, travelY = 0;
   function home(): Position {
-    const offset = (options.slot ?? 0) * (node.offsetHeight + 16) / 2;
-    return { x: 0.5, y: clamp(0.5 + offset / Math.max(1, travelY)) };
+    const slot = options.slot ?? 0;
+    if (board.clientHeight < 2 * node.offsetHeight + 16 && board.clientWidth >= 2 * node.offsetWidth + 16) {
+      return { x: clamp(0.5 + slot * (node.offsetWidth + 16) / (2 * Math.max(1, travelX))), y: 0.5 };
+    }
+    return { x: 0.5, y: clamp(0.5 + slot * (node.offsetHeight + 16) / (2 * Math.max(1, travelY))) };
   }
   function place() {
     const { x, y } = position ?? home();

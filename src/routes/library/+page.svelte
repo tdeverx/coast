@@ -1,5 +1,6 @@
 <script lang="ts">
   import MediaCard from '#lib/ui/components/MediaCard.svelte';
+  import MainPageSkeleton from '#lib/ui/pages/MainPageSkeleton.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { surfaceEnabled } from '#lib/experimental.js';
@@ -30,6 +31,10 @@
 </script>
 
 <svelte:head><title>{title} · Coast</title></svelte:head>
+{#await data.deferredLibrary ?? data}
+  <MainPageSkeleton {title} />
+{:then catalogue}
+{#if catalogue}
 <div class="content page route-content">
 {#if data.scoped}
   <h1>Library</h1>
@@ -64,8 +69,8 @@
   {#key `${data.view}:${data.collection}:${data.username}:${JSON.stringify(data.filters)}`}
     {#if surfaceEnabled({...data,features:page.data.capabilities},data.view)}
       <Shelf source={{type:'library',surface:data.view as LibrarySurface,collection:data.collection,
-        username:data.username??'',layout:'grid',initial:data.content??undefined,
-        onboarding:!data.username ? {importStatus:data.importStatus} : undefined,
+        username:data.username??'',layout:'grid',initial:catalogue.content??undefined,
+        onboarding:!data.username ? {importStatus:catalogue.importStatus} : undefined,
         genre:data.filters.genre,initialSelection:selection(data.view as LibrarySurface),
         initialKind:data.filters.kind as import('#lib/library.js').LibraryKind,initialScope:data.filters.scope as 'all'|'available',
         initialSort:data.filters.sort,initialSegment:data.filters.segment,segments:true,initialAvailability:data.filters.availability,initialRelationship:data.filters.relationship,initialSource:data.filters.source,kindControl:false,entitySegments:true,countHeading:true}}>
@@ -81,6 +86,12 @@
   </section>{/if}
 {/if}
 </div>
+{:else}
+  <MainPageSkeleton {title} failed />
+{/if}
+{:catch}
+  <MainPageSkeleton {title} failed />
+{/await}
 
 <style>
   .media-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--row-card-width, 160px)),1fr)); gap:var(--gutter); }

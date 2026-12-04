@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { seasonalPreview } from '#lib/seasonal/preview.js';
+  import { mainPageDestination } from '#lib/actions.js';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
   import '../app.css';
@@ -29,7 +31,7 @@
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { version } from '$app/env';
-  import { page, updated } from '$app/state';
+  import { navigating, page, updated } from '$app/state';
   import { onNavigate, goto, invalidate } from '$app/navigation';
   import { inviteProfileTarget, mediaDetailLinks } from '#lib/ui/media-navigation.js';
   import { detailPanelHref, detailPanelUrl, panelAddress } from '#lib/media/detail-target.js';
@@ -82,6 +84,7 @@
   $effect(() => { const batch = scoreBatch; return () => batch?.dispose(); });
   let expiredViewer = $state<string>();
   let content: HTMLElement;
+  const pendingPage = $derived(mainPageDestination(navigating.from?.route.id, navigating.to?.route.id));
   const activePanelUrl = $derived(panelAddress(page));
   const notificationViewer = $derived(data.user?.id);
   const notificationOpen = $derived(!!notificationViewer && (page.state.notificationPopover ?? activePanelUrl.searchParams.get('notifications') === 'true'));
@@ -301,13 +304,51 @@
 
   const profilePickerOpen = $derived(page.url.pathname === '/home-profiles');
   const watching = $derived(!profilePickerOpen && (!!data.user || page.url.pathname === '/share') && playbackVisible(player));
+  const seasonalPreferences = $derived($seasonalPreview && $seasonalPreview.userId === data.user?.id
+    ? $seasonalPreview.preferences : data.user?.settings.seasonalEffects);
+  const customMix = $derived(seasonalPreferences?.mode === 'custom' ? seasonalPreferences.mix : null);
+  const seasonalVisible = $derived(customMix && customMix.intensity > 0 && (
+    customMix.look !== 'none' || customMix.finish !== 'none' || customMix.header !== 'none' ||
+    (customMix.precipitation > 0 && (customMix.rain !== 'off' || customMix.rain2 !== 'off')) ||
+    (customMix.particles > 0 && (customMix.material !== 'none' || customMix.second !== 'none'))
+  ));
+  const seasonalOwner = $derived(seasonalVisible && !watching && !reader.visible
+    && !page.data.authArtwork && !profilePickerOpen ? data.user?.id : undefined);
+  let seasonalRuntime = $state.raw<ReturnType<typeof import('../../renderers/seasonal/index.mjs').mountSeasonalEffects>>();
+  let seasonalLoadError = $state(false);
+  reportImportFailure(() => seasonalOwner && seasonalLoadError ? 'Seasonal effects could not load.' : '', 'current-viewer');
+  $effect(() => {
+    if (!seasonalOwner) return;
+    let closed = false;
+    seasonalLoadError = false;
+    void import('../../renderers/seasonal/index.mjs').then(({mountSeasonalEffects}) => {
+      if (!closed && customMix) seasonalRuntime = mountSeasonalEffects(customMix);
+    }).catch(() => { if (!closed) seasonalLoadError = true; });
+    return () => {
+      closed = true;
+      seasonalRuntime?.destroy();
+      seasonalRuntime = undefined;
+      seasonalLoadError = false;
+    };
+  });
+  $effect(() => { if (customMix) seasonalRuntime?.update(customMix); });
+
   onNavigate(async (navigation) => {
     if (navigation.shallow) return;
     // These routes animate their own view changes.
     const previewRoute = navigation.from?.route.id;
-    if ((previewRoute === '/ui-preview' || previewRoute === '/ui-preview/login' || previewRoute === '/home-profiles') && navigation.to?.route.id === previewRoute) return;
+    if ((previewRoute === '/ui-preview/login' || previewRoute === '/home-profiles') && navigation.to?.route.id === previewRoute) return;
     if (player.session && player.session.mediaType !== 'audio' && !syncedPlayer.room && !player.paused) pausePlayback();
     if (navigation.to?.url.pathname === '/home-profiles' && reader.visible) await hideReading();
+
+    if (mainPageDestination(navigation.from?.route.id, navigation.to?.route.id)) {
+      // Commit as soon as the destination is ready. The main element owns the persistent sky.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      return () => {
+        const heading = content?.querySelector<HTMLElement>('.hero-copy, h1, .row-title');
+        heading?.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+      };
+    }
 
     const hero = document.querySelector<HTMLElement>('[data-hero-id]');
     if (
@@ -438,7 +479,7 @@
   {#if canShowDetails&&MediaDetailPanel}<MediaDetailPanel />{/if}<PersistentPlayer concealed={profilePickerOpen} />
   {#if data.user && SettingsPanel}<SettingsPanel target={settings} />{/if}
   {#if !watching}<a class="skip-link" href="#main-content">Skip to content</a>{/if}
-  {#if (data.user || data.publicRead || data.publicProfiles) && !page.data.authArtwork && !['/share', '/ui-preview/media-cards', '/home-profiles', '/home-profiles/claim'].includes(page.url.pathname) && page.route.id !== '/ui-preview'}<Header
+  {#if (data.user || data.publicRead || data.publicProfiles) && !page.data.authArtwork && !['/share', '/ui-preview/media-cards', '/home-profiles', '/home-profiles/claim'].includes(page.url.pathname)}<Header
       user={data.user}
       publicBrowse={data.publicRead}
       unread={data.unreadNotifications}
@@ -446,7 +487,7 @@
       hasActiveLinks={!!activeShareUntil}
     />{/if}
   <div class="page-shell" class:watching inert={watching||reader.visible} aria-hidden={watching||reader.visible}>
-    <main bind:this={content} id="main-content" tabindex="-1">
+    <main bind:this={content} id="main-content" tabindex="-1" aria-busy={pendingPage ? true : undefined}>
       {#if page.data.authArtwork}
         <LoginBackdrop artwork={page.data.authArtwork}>
           <div class="auth-page access-shell"><div class="auth-card">{@render children()}</div></div>

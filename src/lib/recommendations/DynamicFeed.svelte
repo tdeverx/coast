@@ -102,7 +102,5 @@
  {/each}
 </div>
 <style>
- /* Keep the viewport in place when the document grows at the feed's end. */
- :global(body:has(.dynamic-feed)) { overflow-anchor:none; }
- .feed-start { min-height:1px; }
+ .feed-start { min-height:1px; overflow-anchor:none; }
 </style>

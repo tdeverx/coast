@@ -1,0 +1,352 @@
+{
+  "epoch": "2026-12-04-seasonal-reference-sidebar",
+  "baseline": "cec96aa2215c9232081f8d6e4b88c59c86992971",
+  "blanketAcceptance": false,
+  "scope": [
+    "Mount the administrator UI Reference editor in the settings sidebar and retain its separate canvas, catalogue, controls, delegated previews and direct entry links.",
+    "Share the sidebar preview sizing and positioning with Personalise, and update the UI Reference inventory for its new entry point.",
+    "Store seasonal appearance choices per profile. A custom mix can run across Coast; the automatic mode records the profile’s calendar theme choices ahead of scheduling.",
+    "Port the playground’s effect presets, weather, particles, glass, header and interaction controls into Appearance. Keep page artwork independent of the effects. Keep the ambient sky on the underlying page, over hero artwork and its gradient, and below controls and shelves. Keep foreground and surface effects behind sidebars by default, with a per-profile override.",
+    "Keep shared shelves stable while rows settle, limit offscreen loading and badge work, and reduce seasonal rendering cost while scrolling.",
+    "Unify navigation, shelf and editor segments on one responsive glass control. Anchor seasonal trim to visible header and row segments with a shared animation clock.",
+    "Start main-page handoffs on navigation intent, stream slow overview content after its shell, and keep existing seasonal layers visible. Reuse revision-checked Recently Added rankings while hydrating fresh cards.",
+    "Keep foreground video at its original brightness when playback controls appear.",
+    "Allow a delayed Jellyfin change poll to catch up before scheduling expensive library and account scans. Preserve immediate reset recovery and periodic reconciliation."
+  ],
+  "files": {
+    "README.md": {
+      "previous": "d4ef5c2aecda41663ebc4e92bd4204c23b94cebceedcb646b74b500b5f0a4e66",
+      "current": "05d330bf8d337c02fd57e3de2cad5407bbe65b31626de287f4a772c1233b3b7b"
+    },
+    "docs/behaviour.md": {
+      "previous": "707610355fb8a3255b329d9ad8d404c5b6bf30b911752254a0be78ac0aeee4aa",
+      "current": "160c44e79911cca0a8405c527e67103ebb7693089d9c7c2a8f111216269a8746"
+    },
+    "docs/design.md": {
+      "previous": "f66947fefc36f4cc031c92cf485fff6e302fe8e8c153d8d799e884486bc2b1e8",
+      "current": "dd742400c35502c15b0794cae0d9516d189978d64edb2a46fe1f99d0e832be4c"
+    },
+    "docs/experimental-features.md": {
+      "previous": "1492181f70fab28c001699b8b421a01a7e2c20074b2fcf831adb9bc5fc23c3a6",
+      "current": "c7b0b161877a202ddf75d20062965fc2e279cb14d3bfcbca100cfa17af49adb0"
+    },
+    "docs/performance.md": {
+      "previous": "172bf812511a3aa61f4d14022fb6bc5fd26b49b662d5f1296f81b3ca48237fdb",
+      "current": "9d1211fd9c81fd57f40a4e27cf2f9ac471b987c9bcc032ec6e7239ab22ab75ec"
+    },
+    "docs/roadmap.md": {
+      "previous": "02f62fd8708a9083290947710563e3ec9dceea3c4c422d5f9034b697d377e539",
+      "current": "cfbd49530c40a23f56cf33e043feec6a0cdc07ef2417478fe8fba1e0312b236d"
+    },
+    "scripts/browser-check.ts": {
+      "previous": "d07e1d31d59b8c020ed6ceb92c923e1a83a053ba2e8f258cfd1df688e27e7b78",
+      "current": "99c8cafd6730742be00b251f20d5c6d14d4d5e93b931fd5bb5d363bc2c1942fa"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "8a25a6d358a89935c5ced8dd120089196db932871753afc5ed2a626e61b77bf9",
+      "current": "abadec3f1781a638b849afe7f233ef8b56544cc126e72887105f3af3a313157a"
+    },
+    "src/app.css": {
+      "previous": "1db566455e90ff0788af969ef7260dab6359e90e0ba5ee8e88d4ca72760dff39",
+      "current": "631694ab38197642bc617048b77babae2eff7ee70d990336c1efacfa959bb626"
+    },
+    "src/lib/actions.ts": {
+      "previous": "e2f818458176d8777606590bb1cfedcbb33e10bfa1e9de5a6ed39613d2b9589e",
+      "current": "8bd081b7881777379bbc759fc9bcd95936115774074eac078e2de89971167167"
+    },
+    "src/lib/media/DetailPanel.svelte": {
+      "previous": "5582899c507d06b8dc666e7c0673027b3f919519d7a38a7b34df0f1ea7554fc2",
+      "current": "bb67315adf087dda7858842a59f484f001e2035a88aa5502b75b036f97f4822c"
+    },
+    "src/lib/media/Details.svelte": {
+      "previous": "18d6a1bdd447b1496cd797bd9fd13731cd467aced6c157e0797ed9e681746561",
+      "current": "da20d781a9db2b7c9ebe6935a5f9fedbc16e95e6af3efdc26d8b39629fcd379d"
+    },
+    "src/lib/profile/Details.svelte": {
+      "previous": "5c359e4f6ae4a8439dfeb35d2d9ed3278b264378834fa9ef83a7864bb29c55b4",
+      "current": "b332c6f096c9cc8b4077b60b3a28c3ffb019c8c1327d55819b7d0a947e1e4c42"
+    },
+    "src/lib/providers/jellyfin/companion.ts": {
+      "previous": "18e4854d9044543725c8a49d60edee1223c1689952fc1c269860ff74a5e6ea99",
+      "current": "030811ad20855dddc9654d89bf0586bf28dcbe414df47a10a7e3ac5cddcd1a95"
+    },
+    "src/lib/providers/jellyfin/updates.server.ts": {
+      "previous": "4349924be6cf8d2565ebe3c8f4f043d4bd6f7da778a5264d1a06ace6e68cc347",
+      "current": "4eb7fb023a0873df93e2c1600e34e262ade6b61c0336543fcc59c0e794d08f51"
+    },
+    "src/lib/providers/task-timing.ts": {
+      "previous": "e92868d81949ef11044a37aa7243604e91167dc29f9e096675f3fe8e9b850365",
+      "current": "724efc250ee4c408527262f75765718cc5eb11cba11b87c6e1ada0fc68dc6a39"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "3b29e1ceaa319d7e4e4140f64f88b1a22bd2b14f69508ee9cd9efdbffce4192d",
+      "current": "137ea88f0b001c343808e0431e6e8fc28912471ba17a4d68120f468845d63456"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "22a6112436f71f31d7521d949fcaace1b82bd9bf52df5ab29e7f4fbeb3c95948",
+      "current": "afda59a3ffc0063f37a03a601ece104d2137b04874a2e44a1104b43a10c2f1c6"
+    },
+    "src/lib/server/queries/recent-library.ts": {
+      "previous": "5820ad913709a5c0d746856f4ad1a3e0d26df2018e3008eafaaec5f6a527eca8",
+      "current": "e5c0a15122963fd3e527e4eecd1dfb563f15f9b32c470fbe917d36a97685bd04"
+    },
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "748970231da53e150da4b1af5aad441e67f36a7b4564f7c6c541f8224d038696",
+      "current": "5e718990d3a474fb87f521be88576535d4110234f9532a7e544ef83c3fd3626f"
+    },
+    "src/lib/settings/navigation.ts": {
+      "previous": "870dfa7ab338e1fe59064d35f3b2f39e56cca90ce9e60e30da5f9008603d6374",
+      "current": "a8d5af209469cfcc9b78ebebff53406175f818f52d55a5c93d280b403b72567c"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "294cd6a5ecc4a9203aae0d48cbbe3aa39c3f0a3b6abfafdff2c7f38b8933fd79",
+      "current": "ee046edf349bf29e983d5e7ab011257488629d041a1d3b6a9487a12176e51bef"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "c8c589f5ceb5d63ce47c262afc44c101afbd1b16984923b000aaad3cc97e771a",
+      "current": "9dce4803b52caf86a1ef2f0f65dd7bab84555c9f8e0fc44568240829646480e6"
+    },
+    "src/lib/ui/cards/editor/CardLayoutEditor.svelte": {
+      "previous": "27eb39066f53c304d5f3537d4669002a81c2494c75769469b110068329b995f4",
+      "current": "666af1097222ed7a3f3b38f1f5e17bc9bbb26a8303258a4a4a2697ea66ce6b06"
+    },
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": {
+      "previous": "4fc80cfede51abededa82d83008a286843ad5a00572eaf8c3e96863dd6e16964",
+      "current": "39c5120459d574d820be793bd61ae0d4b7b96a5d53d6d43fddd9a733beac20b3"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "88a9e8bdd36312891b2f1fd8967d7b4f4ef1b161bc85b27c8ca254d171846169",
+      "current": "d1ce4024c4a3105e820300cc4115f37ba2cb71e90a36df3b649ce50a4140f66e"
+    },
+    "src/lib/ui/components/FriendsPanel.svelte": {
+      "previous": "0b71edcc04d816fe740c189e20451e0aadbca19bc6aa067a59d21ea89d9cbe23",
+      "current": "002783ccb7e18e84d811f708348ee2dceacce7f726d4d9f643dab38016f47a1c"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "6338729cdb6b3387d7c7169418395b100108ce7406f1fe05893a56425011cf94",
+      "current": "5d1d134d177b94fc3a81dae8e685a6e5d18ad1379e23e964a4208f0dd8a6d185"
+    },
+    "src/lib/ui/components/JobSchedule.svelte": {
+      "previous": "23f4477a4ddace46d2314c584bce6e682abdbd46eb8b204fa626207cd5c6e45e",
+      "current": "a8c109e2bbfc0f7c32c8fd1b965edb210a5bb10c706d95ed68fac626d618a41c"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "de71577dadc96489a5338c58b14bc738008a986496ac418fa52a4a5dde02f82d",
+      "current": "bbd2dd542f2f33fd59788d2bfd4475b666a674a511b1ee9e37c8a156bd721925"
+    },
+    "src/lib/ui/components/MediaDetailRows.svelte": {
+      "previous": "d018240979c0488d4717992635fdcb1f14b2ddd15efcbdeef031bcace46a7f3a",
+      "current": "6f1eeec0b8d0eee18eafeffa5cabf12131b35fc56ace1c424cd1d5d844f9ebc2"
+    },
+    "src/lib/ui/components/MediaDetails.svelte": {
+      "previous": "73807fbd90176a4192873fce364f219fe2dfc2192b294eca101d0aa6e9fddfea",
+      "current": "444582103b829a0bc3093a33b7dc0cb4296e5702d1795a0a01e489a090665333"
+    },
+    "src/lib/ui/components/MediaHero.svelte": {
+      "previous": "480f61eeaf32a03d8163763ec82f536829c05076fe14a899514cc78505ba506e",
+      "current": "ded5a70d6ef88a7d2132bbc7555b5688166088598c7eab4b9bc1787bdce96441"
+    },
+    "src/lib/ui/components/NotificationInbox.svelte": {
+      "previous": "5af339a1be3192712202a7c89fa1d2e40e999e86df712d72dcd61b1776901624",
+      "current": "b5d762d8d1a52da353005934bf64de54459f2700b5761cbf5514b9305b655d7c"
+    },
+    "src/lib/ui/components/SegmentedControl.svelte": {
+      "previous": "39f78ed3fdef1eb5f1ec28b6eca7c12081e71258552c483416bac9f1708bec6d",
+      "current": "bdccaf11896b228c3a3777d9ecfb0c5aeab4266e1f49111eae40ba39bcf75fdf"
+    },
+    "src/lib/ui/components/Shelf.svelte": {
+      "previous": "c2b835a1aa4be3d1ce240b426ba4ebd9953706b5d854f14a063cff76acb3a164",
+      "current": "959efdccee9c1b4d146b037aadc3ddee836aa243ff9f8fb20621f994defdec01"
+    },
+    "src/lib/ui/components/StreamsPanel.svelte": {
+      "previous": "def0f272ca16e2a094250954878e0ae586c16e382f81cd7c71e93870369eebd8",
+      "current": "bede6eb54316ee6942781cf26a1b5ccdaacc390c27a643d9d2b285eb28664e82"
+    },
+    "src/lib/ui/materials/move-specimen.ts": {
+      "previous": "b32d7c5eefe9af2dceca6c2c79f240772a9eef5aba21468d58cd7f17a9de6981",
+      "current": "038e0c7586f87e971bc895cc102c92483ee4b764f55d74e8afc2fbd707a65ceb"
+    },
+    "src/lib/ui/shelf-position.ts": {
+      "previous": "8ec81e8913ee48c99a8db0c42a438576eb00543a57cf44498acfa229e3189c5b",
+      "current": "a8ac765d18fdd92ed581f4faf387ee4181436cc1e398d8a6264079b9ac71901b"
+    },
+    "src/lib/ui/visibility.ts": {
+      "previous": "4943c53d80f56822a51faf70223b20f7009aeac587096c2531db3551799ddb69",
+      "current": "acc6ce2aa079d05499a6a2374600dcbc57a118371314bba86aa9afca5069c4e0"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "75b45f0f95be2b875e4ce2a23e20e8278a210c3b8d4ac1dc7105270c10f21fc6",
+      "current": "300a5eb7ef99d11e01bf727722f64ef46949c844d5d1b090a3b850054d6a3b91"
+    },
+    "src/routes/discover/+page.svelte": {
+      "previous": "ba85bf39c7099775f328a5c007295585c35f7bab02be2b4e1e4e11b0040c27e5",
+      "current": "4602db1a70a2904ca1b2d47fba8311d624d04446d7ff25c2775ca7e1d0684cde"
+    },
+    "src/routes/for-you/+page.svelte": {
+      "previous": "1bad3d5c517cefc4191b8637df1e35aa60b26d0ae98c3fc25820cb0bd3d7c7ed",
+      "current": "0f90da46b5835442c5d0464806fd5bba5aa5b09bbb2f7a776d1feb07afce8ebc"
+    },
+    "src/routes/onboarding/+page.svelte": {
+      "previous": "27bff99e19a64aab45a95dead43d8062e24d7cd788c61a9a9f791b937a623115",
+      "current": "874094ea4052b775ce4ca30474a40175d7d06fdea860a6aef19a3996964eaf08"
+    },
+    "src/routes/ui-preview/Browser.svelte": {
+      "previous": "6d795ed5a00ccdf8f6fd616b765ce4f91aaf9158b34ba278b15232be628d0f46",
+      "current": "f5f2ef854e6cfd25698c23179130424f7a44f2e1dfb3e8f1985f6c99c0b04665"
+    },
+    "src/routes/ui-preview/ControlChoice.svelte": {
+      "previous": "4049711776a08c94de6b2b4b5e1f87a6244c15471ce20dd09d4ae8efc36a68dd",
+      "current": "92bd5ac13e72876569379b4408f59c4fc865db1167f789eb9f3143ca15a3479a"
+    },
+    "src/routes/ui-preview/Demo.svelte": {
+      "previous": "76495e347b7b3045a2ec2cf8ed565f1d047101ad3eed6a3456f6799cd743c16f",
+      "current": "76495e347b7b3045a2ec2cf8ed565f1d047101ad3eed6a3456f6799cd743c16f"
+    },
+    "src/routes/ui-preview/FeatureExamples.svelte": {
+      "previous": "3623ae946df57f713c1221ae5a83bae70354dc2e3d546a81a5347d0cee127f83",
+      "current": "a094a9f5177b362a61249dd6daca475c85823d4e15138c1e626f5d1da55e6327"
+    },
+    "src/routes/ui-preview/Foundations.svelte": {
+      "previous": "92d73877a3d5a483694fe35bc06f14e5cc7a58922df1ea4572d61cd667c3d35b",
+      "current": "d53df44b603d3fcf4216d51f47909f22138ecc88167b74905a245290a4fdd320"
+    },
+    "src/routes/ui-preview/PreviewExample.svelte": {
+      "previous": "e7ae22ca954eb2da1e3217fd9af2beb439021c77e6da6ea04157701f5ec62e24",
+      "current": "b7758ed6fd60e20d0fd2102be0d0965c85fe93acdc854e306c3597b3ddd1b8bd"
+    },
+    "src/routes/ui-preview/SettingsExamples.svelte": {
+      "previous": "5ec00461d4febed76fec09c7af5d2b3cdf1777de6b060e564e527bbbbb224b5a",
+      "current": "e863ffa13979145ad91b554eabcb002aca9232fc6e0e676d81e3fb9d046eae01"
+    },
+    "src/routes/ui-preview/Workspace.svelte": {
+      "previous": "fa924cc0981e0ff2f3ab41c310632b24bbf028a1d8c491a025d407d969132628",
+      "current": "d5e03d61905599b2f06f5056b1fbaddf64b02e84b78e4896dab84214e9164858"
+    },
+    "src/routes/ui-preview/catalog.ts": {
+      "previous": "8e630fb1c0c0cbeaba6f90ddda44de16ac26e4064563f43c01e90447da2cf736",
+      "current": "a19d5270f3900a5287935d6b34d204d0e54feaf93f6a12b0c6fd4e0e23f39844"
+    },
+    "src/routes/ui-preview/charts/ChartGallery.svelte": {
+      "previous": "c43ad375074985535389a287b2ffcb3d1cb45dd4680e8531cdfb844210462f6c",
+      "current": "16ed02e63b54a0440857c32684cc8202b9ebf40d7a7b59da8fb4787461ecd2bc"
+    },
+    "src/routes/ui-preview/handoff.ts": {
+      "previous": "a23b341d14705aab9b346726e5b51751375019af755beb7c1790df66872fa9b7",
+      "current": "ff9f0958c535370345e1844c322f16fba4ca3896c951d478d7bfc1b95a7a9af9"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "7d06b5a6af719859c914a687e34287b54eb186fc9a78694fe1a6e08a869f5a25",
+      "current": "881bb102a3e59cdc3af6dec70788906897bd1548e4c1fc8bcdea80f3a585ea1e"
+    },
+    "src/routes/ui-preview/props.ts": {
+      "previous": "8f7251eb514cf6b44bb195c54421a247fefe9c80f08692b6b844a09cf9722f67",
+      "current": "24c7e0b8dd1218d591634a074f06212983825d3432752e6f0164d341c89f11e6"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "77b1349de7e2253b761503024a40c2c0a4d39226fcf6880a2bbe2cec864a9b0c",
+      "current": "c56699787417cc1bf3c0c448e4cf6d76661ea428a0c3b749bfb77644b2bc160c"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "036f9e46aba8efdd6a4fa7b3b2a3813c31da699d89eb9e35f5abd956b40e752a",
+      "current": "8b04c0561a6104bf33f79844b9f94266775b92235ca78891b25738a70460ad32"
+    },
+    "tests/action-library-db.test.ts": {
+      "previous": "4b97e4ac8f19d9181fde2e1c20309369adbc8ffbe9bfcc7fb172ecbc2103c879",
+      "current": "15f43fc8a444a781aab97954c5b0e35020312419049d618ec16baa408b61e587"
+    },
+    "tests/action-navigation.test.ts": {
+      "previous": "a84ba0338f78290d1b530a2a51d4de751d914ad81b87ee8b582da5b2ca6fb371",
+      "current": "473b82725deff176dd6e8fb9ef37c10a45fbae3ee4688dffece0b91b59ed14d8"
+    },
+    "tests/domain-application-db.test.ts": {
+      "previous": "b5af24f11561c5f61346bdc02ab27145e4ca6360d658f4d2b6ab45dcfc98975d",
+      "current": "6ceb81ee9689af0b7768480b0b804521697c2e636a85c8a5e3cceebda6107b5b"
+    },
+    "tests/jellyfin-companion-db.test.ts": {
+      "previous": "5a2e0450f42674a08be28621b92f57506f36c58859fce639a585e50ce6669073",
+      "current": "d7d4ba3a08411242b4207ea1000862171a94d1c008c1e7f0484dcc8378413bf3"
+    },
+    "tests/jellyfin-companion.test.ts": {
+      "previous": "d29d6ef23dc8dbf70b37da6afb7bfbc602bf0f57dfe3066b7213e8971a9aa076",
+      "current": "e8a8ff91aa617f94e7363dcb3c04de3878ebb77751c98e685698776b3ee533bb"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7b0e483b3549ba74c6e343ed6dfab87c1f092a10439966bef0610ceee429f0bd",
+      "current": "c1902f101efa130953543cd68b3492683937ffcdd21e2877227af4b5d8ef3d88"
+    },
+    "tests/reading-db.test.ts": {
+      "previous": "228e0f74d84945d4c65d835ed84d3236eca0152c4fcd7efc54fe9ed3a9da508b",
+      "current": "8bbb225d6b924a0e57db0ffe76579da5232835a1cea7ca5b01692d8ba0e0d5f2"
+    },
+    "tests/settings-db.test.ts": {
+      "previous": "ccdaef99223c5138bee3943fc923cc4ecec3d5cbc6bfc70c646118722388b7e0",
+      "current": "da00a99b15cbf90764d0560b421b76e2c2a73f4d4a91c40fbe00a9b8d2e044f4"
+    },
+    "tests/settings-navigation.test.ts": {
+      "previous": "df47680b87771930296e3574728a5891fb007cad40eec781bf1d5231cbdb8602",
+      "current": "4caa1121bfab3127f18f179fc0911c2a813c5fd7d87c7c533213bf78aa4ad370"
+    },
+    "tests/shelf-position.test.ts": {
+      "previous": "301b5844154eeb9f732bd7a94a8e05a4dd03e408644ecf401c9bf6f3d93c93e9",
+      "current": "105b2b787478d582335a4208cb5ef47990ce9196a7ca764014a7f9bc03deeae0"
+    },
+    "tests/ui-reference.test.ts": {
+      "previous": "46a5eed7001b345bf1468d2fbc463d5bdadd65b1887c54d9fab9785c53ecef56",
+      "current": "6c8968170b5e485d9c9c62ad6f302972be0f733e7ff024fbd655189cad7213ad"
+    },
+    "tests/ui-shelf-continuation.test.ts": {
+      "previous": "afe9d34ce5f860bf20e1a00ee00692e66bda3e16a56240951df889f89bd4a075",
+      "current": "d4043b3471960cae576f188f509b7ce6edd81d81dfd43577c1e4f7d9c4e93c7d"
+    },
+    "tests/ui-social-enrichment.test.ts": {
+      "previous": "6b42e4d1233fb756dc1e689d947c2aeef039d779d2e5d6ed892a5e0b27718970",
+      "current": "a1f2dfdc7abdf672e6a2fa0cac73fb06d4c5d6de2c78e9290c67d9a1da2d2877"
+    },
+    "tests/ui-visibility.test.ts": {
+      "previous": "693e7b98a115e36b08d6e6a8e230c063bd7e88252de99f009384ce5c72b465b1",
+      "current": "131409b38dbede8e3ab4382d6e8a4bde08fd81211484b518f5597a7a0528e99a"
+    }
+  },
+  "movedFiles": {
+    "src/routes/ui-preview/+page.svelte": {
+      "previous": "a9f565e98f1c294621b506cf91b8dcd519194826b5cc5da3f36bd5e8583aeb05",
+      "path": "src/routes/ui-preview/ReferenceEditor.svelte",
+      "current": "b535747a8a8124da1dfa169d491ac0866a53f93a85ec60f9b61fa6fc384b93c8"
+    },
+    "src/lib/ui/cards/editor/SettingsCarousel.svelte": {
+      "previous": "cfd8d51b3acded1ddbe876f01d11edec238d133a0a6877aaa0a498c892e52fa0",
+      "path": "src/lib/ui/components/SegmentedControl.svelte",
+      "current": "bdccaf11896b228c3a3777d9ecfb0c5aeab4266e1f49111eae40ba39bcf75fdf"
+    }
+  },
+  "verification": {
+    "hosted": false,
+    "local": [
+      "The 32 preset recipes and all 10 option catalogues matched the playground after excluding its artwork. Four preference tests exercised every option, validation and preset round-trips.",
+      "In a 390 px Chromium fixture the seasonal controls fit the viewport. The picker occupied x=14–376 px, all three sliders exposed accessible names and keyboard input changed their percentages. The second layer, palette choices and theme exclusions survived mode changes.",
+      "Desktop Chromium exercised the production Appearance entry, inert automatic mode, custom preview, discard, save and reload, persistence across pages and disabling the renderer.",
+      "UI Reference tests checked the administrator gate, bookmark redirects with the selected variant, reference coverage and production usage counts.",
+      "All twelve UI Reference collections open on dev and in the production build. Deep links reveal the selected row in the visible Browse list. Typography no longer reads canvas pixels. The incremental static JavaScript over the Settings editor fell from 141,916 to 106,417 bytes.",
+      "Ordinary settings no longer import the seasonal recipe catalogue or its server-side validation schema. At 390 px the controls reflect reduced motion and restore stored interaction choices when it changes.",
+      "A DPR-2 scroll fixture with only a header decoration reduced its surface observer count from 97 to 1 and its backing canvas from 4.096 to 0.150 megapixels. Airborne fireflies performed zero surface measurements. With stationary surfaces, buildup repaints intersecting strips in their original drawing order. A seeded ten-frame comparison differed on fewer than 0.004% of pixels in any sampled frame.",
+      "At 390 px and 1280 px the reference frame had 12 px gutters, an 18 px corner radius and a 1 px border. Two consecutive open and Back cycles each left the preview dock empty.",
+      "During horizontal and vertical scrolling on dev For You, a painted card and its attached pile moved together with 0 CSS px of observed drift in Chromium and WebKit while renderer frames were held. The production settings scroller also moved 40 px with 0 px drift. Chromium, WebKit and Firefox each had a painted pile before its card entered a horizontal shelf.",
+      "On the copied For You route with effects off, a delayed empty recommendation shelf displaced a visible Activity heading by 431 CSS px. After the common Shelf correction the same heading stayed within 0.2 px in Chromium and WebKit.",
+      "With an eight-card badge window advancing one card 40 times and responses delivered four updates later, the shared enrichment owner reduced submitted ID slots from 320 to 47. Cancelled overlapping batches fell from 39 to zero. A separate test checks that fully offscreen batches, scoped resets and late replies remain fenced.",
+      "An isolated 1,008-card fixture exercised 5,544 CSS px vertically and 3,696 px horizontally. During the horizontal pass, Winter, Pride and Spring shower read 487 card rectangles instead of 4,360. Rain read 463 instead of 3,400. An unrelated fixed-panel update triggered zero card reads. Prewarmed piles retained their position in Chromium, WebKit and Firefox.",
+      "On the full 32-preset comparison, the median horizontal 95th-percentile frame interval fell from 33.4 to 16.8 ms on an Apple M4 at 1280 × 800. The separate deep-feed stress test and repeated trials are documented in the linked benchmark.",
+      "On the populated Library grid, transparent contact-canvas padding extended a 1280 px document to 1288 px. With the contained contact host the document retained its original width across 3550 px of scrolling in Chromium and WebKit. Pixel comparisons also verified visible overhang above cards, glass buttons and fixed controls in Firefox.",
+      "On circular artwork, snow shading now follows the local corner radii, and the underside returns along the same curve as the ridge. Same-seed comparisons checked the Coast renderer at rest and during hover.",
+      "In Chromium and WebKit, all 20 seasonal trims rendered from 28 to 2400 CSS px. Six flag widths produced 1, 2, 4, 16, 43 and 125 flags. Three visible trims shared a single 50 ms timer which stopped on teardown. Browser checks covered reversing wind, pointer-only sweeps, reduced motion, scrolling and offscreen removal. On the copied For You route the navigation and three shelf segments carried the trim.",
+      "Chromium and WebKit painted the page hero artwork, gradient, atmosphere and controls in that order. The heat effect drew above a loaded backdrop gradient, and opening a media overview left the sky attached to the underlying page. Library and Discover each used their own main content as the stage.",
+      "With rain and particles active in Chromium and WebKit, the default kept airborne and surface effects below the sidebar and its nested modal. Disabling the preference moved airborne effects into the frontmost dialog and enabled surface contacts there. Both browsers restored the default placement on re-enable and reopen without saving the dev profile.",
+      "On the dev copy, 18 newly mounted shelf cards issued one weather geometry invalidation. Loading 96 shelf images triggered zero redraws of a stationary hero heat effect in Chromium and WebKit.",
+      "In the first warm repeated Recently Added measurements, the same 2,737 titles and 20 ordered first-page IDs returned in 28–73 ms. A cache miss under load took 10.1 s. Disposable database tests covered grants, provider edits and ordering.",
+      "With a fixed 960 × 540 video, 349,440 central pixels matched while playback controls showed, auto-hid and returned. Chromium and WebKit restored the header gradient on browsing and removed it on return to video, including fullscreen.",
+      "In Chromium the native Library data stream painted its loading grid at 230 ms and cards at 2,205 ms. For You painted its shell at 514 ms and its hero at 7,393 ms under load. Each navigation made one route data GET, and Back restored a 1,100 px scroll position. A failed chunk exposed Retry and recovered in the same document.",
+      "In a 540 px hero trailer, waking the controls expanded the bottom gradient from 144 px to 378 px. Decoupling the gradient from pointer activity kept all 54,000 sampled middle pixels identical in Chromium and WebKit.",
+      "Disposable PostgreSQL reproduced premature Jellyfin library and account scans after a four-minute poll delay. After the scheduler change, only the update poll was queued in that fixture. The next acknowledgement refreshed the deadline, six minutes of silence restored native scans, and a reset immediately queued the shared library and both eligible account baselines."
+    ],
+    "scrollBenchmark": "2026-12-04-seasonal-scroll.md"
+  }
+}

@@ -6,6 +6,9 @@
   import CollectionPolicy from '#lib/analytics/CollectionPolicy.svelte';
   import ReportView from '#lib/analytics/ReportView.svelte';
   import { analyticsPreview } from './demo/analytics.js';
+  import SeasonalEffectsSettings from '#lib/settings/SeasonalEffectsSettings.svelte';
+  import { defaultSeasonalPreferences } from '#lib/seasonal/preferences.js';
+  import { useClient } from '#lib/ui/client-context.js';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
@@ -27,6 +30,8 @@
       + (scenario === 'requests' ? '?report=requests' : scenario === 'title' ? '?report=title&workId='+id : '')
     : settingsPreviewHref(scenario)));
   const data = $derived(settingsPreviewData(target));
+  const { feedback } = useClient();
+  let seasonal = $state(defaultSeasonalPreferences());
   let region = $state('GB');
   const regions = [{ id: 'GB', label: 'United Kingdom' }, { id: 'US', label: 'United States' }];
   const servers = [{id,name:'Home',authorityId:id}];
@@ -65,6 +70,8 @@
     {:else if scenario==='switch'}
       <SettingsSwitch label="Liquid glass" icon="layers" descriptionBelow bind:checked={useGlass}
         description="Use glass effects where supported." />
+    {:else if scenario === 'seasonal-effects'}
+      <SeasonalEffectsSettings value={seasonal} onchange={value => seasonal = value} onreset={() => feedback.notify('Preview buildup cleared.')} />
     {:else if scenario === 'collection-policy'}
       <CollectionPolicy policy={collectionPolicy} />
     {:else}

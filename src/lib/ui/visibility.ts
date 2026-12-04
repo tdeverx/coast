@@ -31,3 +31,19 @@ export function observeVisibility(node: HTMLElement, change: (visible: boolean) 
     }
   };
 }
+
+/** A loading artwork or placeholder row shares one visibility subscription for its pulse. */
+export function loadingPulse(node: HTMLElement, loading = true) {
+  let stop: (() => void) | undefined;
+  function update(active: boolean) {
+    if (active) {
+      stop ??= observeVisibility(node, visible => node.toggleAttribute('data-loading-pulse', visible));
+    } else if (stop) {
+      stop();
+      stop = undefined;
+      node.removeAttribute('data-loading-pulse');
+    }
+  }
+  update(loading);
+  return { update, destroy: () => update(false) };
+}

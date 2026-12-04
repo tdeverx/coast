@@ -5,7 +5,7 @@
   import Icon from '#lib/ui/components/Icon.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import MediaCard from '#lib/ui/components/MediaCard.svelte';
-  import SettingsCarousel from '#lib/ui/cards/editor/SettingsCarousel.svelte';
+  import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
   import { avatarPacks, type ProfileArtwork } from '#lib/auth/home-profile.js';
 
   let { current, scrollRoot, onselect }: {
@@ -14,7 +14,7 @@
 
   const initialPack = untrack(() => avatarPacks.find(option => option.artwork.some(artwork => artwork.image === current?.image)) ?? avatarPacks[0]);
   let pack = $state(initialPack.value);
-  let packCarousel = $state<SettingsCarousel>();
+  let packCarousel = $state<ReturnType<typeof SegmentedControl>>();
   let search = $state('');
   let visibleArtwork = $state(initialPack.batchSize);
   const artworkPack = $derived(avatarPacks.find(option => option.value === pack) ?? avatarPacks[0]);
@@ -40,7 +40,7 @@
 
 <div class="pack-selector">
   <AuthSurface anchor><Button size="segment" icon="arrowLeft" label="Previous pack" onclick={() => packCarousel?.step(-1)} /></AuthSurface>
-  <SettingsCarousel label="Avatar pack" bind:this={packCarousel} value={pack} options={avatarPacks} onchange={selectPack} />
+  <SegmentedControl paged label="Avatar pack" bind:this={packCarousel} value={pack} options={avatarPacks} onchange={selectPack} />
   <AuthSurface anchor><Button size="segment" icon="arrow" label="Next pack" onclick={() => packCarousel?.step(1)} /></AuthSurface>
 </div>
 <div class="artwork-search">

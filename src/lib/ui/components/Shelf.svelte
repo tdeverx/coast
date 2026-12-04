@@ -5,16 +5,17 @@
   import { shelfControls } from '#lib/ui/shelves/controls.js';
   import { availabilityControl } from '#lib/ui/controls/actions.js';
   import {useDetailSection} from '#lib/ui/detail-section.svelte.js';
-  import type {ComponentProps} from 'svelte';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { combineFilterResets, type FilterGroup, type FilterReset } from '#lib/ui/controls/filters.js';
-  import { getContext, onDestroy, untrack, type Snippet } from 'svelte';
+  import { getContext, onDestroy, tick, untrack, type Snippet } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { createShelfSource, type ShelfConfig } from '#lib/ui/shelves/index.js';
   import type { ShelfControl } from '#lib/ui/shelves/types.js';
   import { createShelfSelection } from '#lib/ui/shelves/local.svelte.js';
   import { createShelfLayout } from '#lib/ui/shelves/layout.svelte.js';
   import { createShelfContinuation } from '#lib/ui/shelves/continuation.svelte.js';
   import { createShelfBulkSelection, shelfSelectionLimit, shelfSelectionTarget } from '#lib/ui/shelves/bulk-selection.svelte.js';
+  import { anchorAfterShelf } from '#lib/ui/shelf-position.js';
   import { lazyContent } from '#lib/ui/lazy-content.js';
   import Pagination from './Pagination.svelte';
   import { createSequencePlayback } from '#lib/ui/controls/sequence.svelte.js';
@@ -24,7 +25,7 @@
   import { useClient } from '#lib/ui/client-context.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { createSocialEnrichment, type SocialEnrichment } from '#lib/ui/social-enrichment.js';
-  import { observeVisibility } from '#lib/ui/visibility.js';
+  import { loadingPulse, observeVisibility } from '#lib/ui/visibility.js';
 
   import RowFilter from './RowFilter.svelte';
   import SegmentedControl from './SegmentedControl.svelte';
@@ -72,7 +73,7 @@
     artworkStyle?: MediaCardArtwork;
     artworkPriority?: ArtworkPriority;
     mediaKind?: 'screen' | 'music' | 'game' | 'reading';
-    segments?: Snippet<[Pick<ComponentProps<typeof SegmentedControl>,'material'|'presentation'>]>;
+    segments?: Snippet;
     styleSegment?: string;
     filterGroups?: FilterGroup[];
     filterReset?: FilterReset;
@@ -106,22 +107,29 @@
   let selected = $state(false);
   let socialActive=$state(false);
   let social=$state<SocialEnrichment>({});
-  let visibleSocialKeys=$state.raw(new Set<string>());
-  let disposed=false;
-  function observeSocialCard(node: HTMLElement, input: {key:string;enabled:boolean}) {
-    let current:typeof input|undefined, stop=()=>{};
-    const mark=(key:string,visible:boolean)=>{
-      if(disposed||visibleSocialKeys.has(key)===visible)return;
-      const keys=new Set(visibleSocialKeys);if(visible)keys.add(key);else keys.delete(key);
-      visibleSocialKeys=keys;
-    };
-    function update(next:typeof input) {
-      if(current?.key===next.key&&current.enabled===next.enabled)return;
-      stop();if(current)mark(current.key,false);current=next;
-      stop=next.enabled?observeVisibility(node,visible=>mark(next.key,visible)):()=>{};
+  const visibleSocialCards = new SvelteMap<HTMLElement, string>();
+  function observeSocialCard(node: HTMLElement, input: {id:string; enabled:boolean}) {
+    let visible = false;
+    let stop: (() => void) | undefined;
+    function mark(near: boolean) {
+      visible = near;
+      node.toggleAttribute('data-shelf-visible', near);
+      if (near) visibleSocialCards.set(node, input.id);
+      else visibleSocialCards.delete(node);
+    }
+    function update(next: typeof input) {
+      input = next;
+      if (next.enabled) {
+        if (!stop) stop = observeVisibility(node, mark);
+        else if (visible) visibleSocialCards.set(node, next.id);
+      } else if (stop) {
+        stop();
+        stop = undefined;
+        mark(false);
+      }
     }
     update(input);
-    return {update,destroy(){stop();if(current)mark(current.key,false);}};
+    return { update, destroy() { stop?.(); visibleSocialCards.delete(node); } };
   }
 
   let refreshVisible = $state(false);
@@ -188,6 +196,15 @@
   // Keep failed rows and user-selected empty filters reachable.
   const hidden = $derived(displayLayout === 'row' && !displayError && (adapter?.hideRow ||
     !shown && hideEmpty && !loading && !selected && !selection.filtered && count === 0 && (!adapter || adapter.ready) && adapter?.emptyConfirmed !== false));
+  let shelfNode=$state<HTMLDivElement>();
+  $effect.pre(()=>{
+    loading; hidden;
+    const node=untrack(()=>shelfNode);
+    if(node&&displayLayout==='row'){
+      const restore=anchorAfterShelf(node);
+      if(restore)void tick().then(restore);
+    }
+  });
   function selectControl(control: ShelfControl, value: string) { selected = true; control.change(value); }
   const key = (item: T) => item.entryId ?? ('href' in item ? item.href : item.id);
 
@@ -197,12 +214,12 @@
     value => { social = value; },
   );
   $effect(() => {
-    const ids = [...new Set(entries.filter(entry=>visibleSocialKeys.has(entry.key)).map(({item}) => 'workId' in item ? item.workId ?? item.id : item.id).filter(id => /^[0-9a-f-]{36}$/.test(id)))];
+    const ids = [...visibleSocialCards.values()].filter(id => /^[0-9a-f-]{36}$/.test(id));
     const scope = JSON.stringify([socialRevision, displayResetKey, selection.resetKey, adapter?.filters.map(control => [control.label, control.value]), adapter?.controls.map(control => [control.label, control.value])]);
     const active = displayEnrichSocial && socialActive && !!page.data.user && page.data.capabilities?.social!==false;
     untrack(() => enrichment.update({ ids, scope, active }));
   });
-  onDestroy(()=>{disposed=true;enrichment.cancel();});
+  onDestroy(()=>enrichment.cancel());
 
   const entries = $derived<{ key: string; item: T | JournalCard['item']; activity?: JournalCard['activity']; note?: JournalCard['note']; run?: JournalCard['run'] }[]>(
     journal ? journalCards(journal.runs, !!journal.selection).map(entry => entry) : displayItems.map(item => ({ key: key(item), item }))
@@ -281,8 +298,8 @@
  {#each headerControls.availability as control (control.label)}<Button {...availabilityControl(control.value === 'available', value => selectControl(control, value ? 'available' : 'all'), control.label)} />{/each}
 {/snippet}
 {#snippet sectionSegments()}
- {#each headerControls.segments as control (control.label)}<SegmentedControl material="clear" presentation="navigation" label={control.label} value={control.value} options={control.options??[]} onchange={value=>selectControl(control,value)} />{/each}
- {@render customSegments?.({material:'clear',presentation:'navigation'})}
+ {#each headerControls.segments as control (control.label)}<SegmentedControl label={control.label} value={control.value} options={control.options??[]} onchange={value=>selectControl(control,value)} />{/each}
+ {@render customSegments?.()}
 {/snippet}
 {#snippet sectionControls()}
  {@render availabilityToggles()}
@@ -298,7 +315,7 @@
   </div>
 {/snippet}
 {#if !feedLoad || !hidden}
-<div data-shelf data-analytics-shelf={source?.type === 'search' ? 'search-' + source.bucket : source?.type === 'recommendation' ? 'recommendation-' + source.feature : source?.type === 'discovery' ? 'discovery-' + source.section : source?.type} inert={feedLoad==='queued'} use:observeRefreshDemand use:lazyContent={{load: () => {socialActive=true;onactivate?.();if(!feedLoad&&adapter&&!adapter.appendOnly&&!adapter.ready&&!adapter.activated)void adapter.load();}, enabled: () => !socialActive || !feedLoad && !!adapter && !adapter.appendOnly && !adapter.ready && !adapter.activated}}>
+<div bind:this={shelfNode} class:loading-shelf={loading} data-shelf data-analytics-shelf={source?.type === 'search' ? 'search-' + source.bucket : source?.type === 'recommendation' ? 'recommendation-' + source.feature : source?.type === 'discovery' ? 'discovery-' + source.section : source?.type} inert={feedLoad==='queued'} use:observeRefreshDemand use:lazyContent={{load: () => {socialActive=true;onactivate?.();if(!feedLoad&&adapter&&!adapter.appendOnly&&!adapter.ready&&!adapter.activated)void adapter.load();}, enabled: () => !socialActive || !feedLoad && !!adapter && !adapter.appendOnly && !adapter.ready && !adapter.activated}}>
   {#snippet cards(style: MediaRowStyle)}
     {#if panels}{#each panels as panel}<DetailCard {...panel} />{/each}{:else}
     {#each entries as entry, slot (entry.key)}
@@ -311,8 +328,8 @@
       {@const picked = bulk.active && !!target && bulk.has(target.id)}
       <div class={entry.activity ? entry.run ? 'episode-run' : 'entry' : 'shelf-item'}
         style:--mixed-card-ratio={displayMixed ? cardAspectRatio(personalShape && personalShape !== 'auto' ? personalShape : cardStyle.shape) : undefined}
-        data-analytics-rank={slot + 1} data-shelf-id={item.entryId ?? item.id} data-shelf-key={entry.key} data-shelf-visible={visibleSocialKeys.has(entry.key) ? '' : undefined}
-        use:observeSocialCard={{key:entry.key,enabled:displayEnrichSocial && !!page.data.user && page.data.capabilities?.social!==false &&
+        data-analytics-rank={slot + 1} data-shelf-id={item.entryId ?? item.id} data-shelf-key={entry.key}
+        use:observeSocialCard={{id:'workId' in item ? item.workId ?? item.id : item.id,enabled:displayEnrichSocial && !!page.data.user && page.data.capabilities?.social!==false &&
           (!item.captionActor || !!personalLayout) && cardLayoutShowsFriends(personalLayout)}}>
       {#snippet cardAction()}{@render captionAction?.(item as T)}{/snippet}
       {#snippet cardBody()}{@render body?.(item as T)}{/snippet}
@@ -352,10 +369,9 @@
   {#if !inDetailSection}<div use:styleGesture>
     <Heading title={displayTitle} {heading} href={displayHref}>
       {#snippet segments()}
-        {#each headerControls.segments as control (control.label)}<SegmentedControl label={control.label} value={control.value} options={control.options ?? []} onchange={value => selectControl(control, value)} />{/each}
-        {@render customSegments?.({})}
+        {@render sectionSegments()}
         {@render availabilityToggles()}
-             {/snippet}
+      {/snippet}
       {#snippet previous()}{#if hasNavigation}<Button size="icon"
         label={pagedNavigation ? `Previous ${displayTitle} page` : `Scroll ${displayTitle} left`}
         disabled={pagedNavigation ? displayBusy || displayPageNumber <= 1 : emptyRow || !rail.previous && !displayHasPrevious}
@@ -435,7 +451,7 @@
     {#if loading}
     <span class="sr-only" role="status">Loading {displayTitle || 'titles'}…</span>
     {#each displayLayout === 'grid' ? gridPlaceholders : rowPlaceholders as placeholder (placeholder)}
-      <div class="shelf-skeleton" style:--mixed-card-ratio={displayMixed ? [16/9, 2/3, 1, 2/3][placeholder % 4] : undefined} aria-hidden="true">
+      <div class="shelf-skeleton" use:loadingPulse style:--mixed-card-ratio={displayMixed ? [16/9, 2/3, 1, 2/3][placeholder % 4] : undefined} aria-hidden="true">
         {#if activitySkeleton}
           <div class="activity-placeholder">
             <div class="skeleton skeleton-circle avatar-placeholder"></div>
@@ -504,6 +520,7 @@
   .placeholder-line.short{height:calc(var(--text-sm) * var(--leading-relaxed));}
   .reaction-placeholder{width:28px;}
   .content-row[hidden] { display:none; }
+  .loading-shelf { overflow-anchor:none; }
   .mixed-shell {container-type:inline-size;}
   .artwork-placeholder { aspect-ratio:calc(1 / var(--row-art-ratio));border-radius:var(--media-card-corner-radius); }
   .artwork-placeholder.round { border-radius:50%; }

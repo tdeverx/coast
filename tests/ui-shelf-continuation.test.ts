@@ -90,6 +90,7 @@ test('the Shelf script distinguishes loading, settled empty and failed shelves d
  const selectionUrl=await serverModule('../src/lib/ui/shelves/local.svelte.ts');
  const script=(await componentScript('src/lib/ui/components/Shelf.svelte')).replace('$props.id()',"'fixture'").replace('$props()','input').replace('$bindable(false)','false');
  const fixtureSource=`
+  import {SvelteMap} from '${import.meta.resolve('svelte/reactivity')}';
   import {createShelfContinuation} from '${continuationUrl}';import {createShelfSelection} from '${selectionUrl}';
   export function render(input,shelfControls){
    const page={data:{},state:{},url:new URL('http://fixture/for-you')};

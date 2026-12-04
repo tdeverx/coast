@@ -15,7 +15,6 @@
   import type {MediaView} from '#lib/ui/types.js';
   import {createResource} from '#lib/ui/resource.svelte.js';
   import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
-  import type {ComponentProps} from 'svelte';
   let { data,modal=false,editionName,detailHref }: {data:Awaited<ReturnType<typeof import('#lib/application/media-details.server.js').loadMediaDetails>>;modal?:boolean;editionName?:string;detailHref?:string} = $props();
   const detailUrl=$derived(modal?new URL(detailHref??`/media/${data.item.id}`,page.url.href):page.url);
   setContext('profile-read-only',()=>!page.data.user);
@@ -70,8 +69,8 @@
 {#snippet episodeFooter(episode: MediaView)}
   {#if episode.releaseDate}<time datetime={episode.releaseDate}>{new Date(episode.releaseDate).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}</time>{/if}
 {/snippet}
-{#snippet progressSegments(style: Pick<ComponentProps<typeof SegmentedControl>,'material'|'presentation'>)}
-  <SegmentedControl {...style} label="Show progress" value={progressView} options={[{value:'episodes',label:'Episodes'},{value:'seasons',label:'Seasons'}]} onchange={value=>progressView=value}/>
+{#snippet progressSegments()}
+  <SegmentedControl label="Show progress" value={progressView} options={[{value:'episodes',label:'Episodes'},{value:'seasons',label:'Seasons'}]} onchange={value=>progressView=value}/>
 {/snippet}
 {#snippet episodeFilters()}
   <Button item checked={showSpecials} onclick={()=>showSpecials=!showSpecials}>Show specials</Button>

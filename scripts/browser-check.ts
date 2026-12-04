@@ -55,6 +55,110 @@ try {
   await checkPage();
   console.log('PASS setup / sign-in by pointer');
 
+  step = 'main page handoff';
+  const libraryLink = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Library' });
+  const main = page.locator('#main-content');
+  let releaseLibrary!: () => void;
+  const libraryGate = new Promise<void>(resolve => { releaseLibrary = resolve; });
+  const libraryData = '**/library/__data.json*';
+  await page.route(libraryData, async route => {
+    await libraryGate;
+    await route.continue();
+  });
+  try {
+    await libraryLink.click();
+    await expect(libraryLink).toHaveAttribute('aria-current', 'page');
+    await expect(main).toHaveAttribute('aria-busy', 'true');
+    await expect(main).toHaveCSS('opacity', '1');
+    await expect(page).toHaveTitle('For You · Coast');
+  } finally {
+    releaseLibrary();
+  }
+  await expect(page).toHaveTitle('Library · Coast');
+  await expect(main).not.toHaveAttribute('aria-busy', 'true');
+  await page.unroute(libraryData);
+  console.log('PASS pending main navigation responds while the current page stays visible');
+
+  step = 'reference preview ownership';
+  await page.goto(origin + '/settings/developer');
+  const referenceLink = page.getByRole('link', { name: 'UI reference', exact: true });
+  const dock = page.locator('.sidebar-dialog[open] > .sidebar-preview');
+  for (let visit = 0; visit < 2; visit++) {
+    await referenceLink.click();
+    await expect(dock.locator('.reference-stage .canvas-column')).toBeVisible();
+    await expect(dock.locator('.reference-stage')).toHaveCount(1);
+    await page.getByRole('link', { name: 'Back to developer tools' }).click();
+    await expect(referenceLink).toBeVisible();
+    await expect(dock.locator(':scope > *')).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dock).toHaveCount(0);
+  console.log('PASS reference preview cleanup on Back, reopen and dismiss');
+
+  step = 'bookmarked reference item';
+  await page.goto(origin + '/settings/ui-reference?section=charts&context=S&chart=14B');
+  await expect(dock.locator('[data-chart-style="14B"]')).toBeVisible();
+  const chosenStyle = page.getByRole('region', { name: 'Browse', exact: true }).locator('button[aria-pressed=true]');
+  await expect.poll(() => chosenStyle.evaluate(node => {
+    const list = node.closest('.editor-options-scroll')!.getBoundingClientRect();
+    const row = node.getBoundingClientRect();
+    return row.top >= list.top && row.bottom <= list.bottom + 1;
+  })).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dock).toHaveCount(0);
+  console.log('PASS bookmarked chart is visible in Browse');
+
+  step = 'seasonal sidebar layers';
+  await page.goto(origin + '/settings/seasonal-effects');
+  await page.getByRole('switch', { name: 'Custom mix', exact: true }).check();
+  const behindSidebar = page.getByRole('switch', { name: 'Keep effects behind sidebars', exact: true });
+  await expect(behindSidebar).toBeChecked();
+  const atmosphere = page.locator('[data-seasonal-stage] > .coast-seasonal-atmosphere');
+  const backgroundAir = page.locator('body > .coast-seasonal-overlay');
+  const rain = page.locator('dialog:modal .coast-seasonal-overlay canvas[data-layer="rain"]');
+  await expect(atmosphere.locator('canvas[data-layer="atmosphere"]')).toBeAttached();
+  await expect(backgroundAir.locator('canvas[data-layer="rain"]')).toBeVisible();
+  await expect(rain).toHaveCount(0);
+  await behindSidebar.uncheck();
+  await expect(rain).toBeVisible();
+  await expect(rain).toHaveCSS('pointer-events', 'none');
+  const zIndex = (node: Element) => Number(getComputedStyle(node).zIndex);
+  expect(await atmosphere.evaluate(zIndex)).toBeLessThan(await page.locator('.sidebar-effect').evaluate(zIndex));
+  const preset = page.getByRole('button', { name: 'Preset', exact: true });
+  await preset.click();
+  await page.getByRole('button', { name: 'Bookshop after hours', exact: true }).click();
+  await expect(preset).toContainText('Bookshop after hours');
+  await preset.click();
+  await page.getByRole('button', { name: 'Christmas', exact: true }).click();
+  const pile = page.locator('.sidebar-dialog .settings-group canvas[data-seasonal-contact="buildup"]').first();
+  await expect(pile).toBeAttached();
+  // Sample in the same task as the scroll, before a renderer event or frame can catch up.
+  const movement = await pile.evaluate(canvas => {
+    const group = canvas.closest('.settings-group')!;
+    let scroll = group.parentElement;
+    while (scroll && !(scroll.scrollHeight > scroll.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(scroll).overflowY))) {
+      scroll = scroll.parentElement;
+    }
+    if (!scroll) throw new Error('Seasonal settings scroller missing');
+    const start = scroll.scrollTop;
+    const top = group.getBoundingClientRect().top;
+    const offset = canvas.getBoundingClientRect().top - top;
+    scroll.scrollTop = start + (start > 40 ? -40 : 40);
+    const moved = group.getBoundingClientRect().top;
+    const drift = canvas.getBoundingClientRect().top - moved - offset;
+    scroll.scrollTop = start;
+    return { distance: Math.abs(moved - top), drift: Math.abs(drift) };
+  });
+  expect(movement.distance).toBeGreaterThan(30);
+  expect(movement.drift).toBeLessThan(0.5);
+  await behindSidebar.check();
+  await expect(backgroundAir).toBeAttached();
+  await expect(pile).toHaveCount(0);
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(atmosphere).toHaveCount(0);
+  await expect(rain).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
   step = 'native title';
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL(/\/library$/);

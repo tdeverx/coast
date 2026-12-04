@@ -13,13 +13,14 @@
   const filtered = $derived(options.filter(option => `${option.label} ${option.detail ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())));
   let list = $state<HTMLDivElement>();
   $effect(() => {
-    const viewport = list;
+    const choices = list;
+    const viewport = choices?.closest<HTMLElement>('.editor-options-scroll');
     value; filtered;
-    if (!viewport) return;
+    if (!viewport || !choices) return;
     let active = true;
     function revealSelection() {
-      if (!active || !viewport) return;
-      const selected = viewport.querySelector<HTMLElement>('[aria-pressed=true]');
+      if (!active || !viewport || !choices) return;
+      const selected = choices.querySelector<HTMLElement>('[aria-pressed=true]');
       if (!selected) { viewport.scrollTop = 0; return; }
       const bounds = viewport.getBoundingClientRect(), row = selected.getBoundingClientRect();
       if (row.top < bounds.top) viewport.scrollTop += row.top - bounds.top;

@@ -4,7 +4,6 @@
   import { providePreviewClient, reportFailure } from '#lib/ui/client-context.js';
   import { providePreviewPlayback } from '#lib/playback/context.svelte.js';
   import NotificationToasts from '#lib/ui/components/NotificationToasts.svelte';
-  import Demo from './Demo.svelte';
   import { createPreviewTransport } from './demo/fixtures';
   import { recipe, type ReferenceFamily } from './reference';
   import type { Customisation } from './props';
@@ -53,7 +52,11 @@
     {:else if failure}<!-- Failure is delivered by the scoped toast. -->
     {:else if family}
       {#if Renderer}<Renderer name={composition?.family === 'admin' ? composition.example : name} {scenario} {options} onoption={onprop} />{:else}<p role="status" class="quiet">Loading example…</p>{/if}
-    {:else}<Demo {name} {scenario} {initialOpen} />{/if}
+    {:else}
+      {#await import('./Demo.svelte')}<p role="status" class="quiet">Loading example…</p>
+      {:then { default: Demo }}<Demo {name} {scenario} {initialOpen} />
+      {:catch}<p role="alert">This example could not load. Reopen it to retry.</p>{/await}
+    {/if}
     {#if name === 'NotificationToasts'}
       {#if feedback.activeHost === 'preview-canvas' && feedback.notifications}
         <div class="sample-notifications">{@render feedback.notifications()}</div>

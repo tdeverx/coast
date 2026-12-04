@@ -25,8 +25,8 @@ export const referenceRecipes: ReferenceRecipe[] = [
     sources: ['src/lib/settings/redesign/SettingsEditor.svelte'],
     scenarios: ['quick-access', 'administrator', ...settingsSections.map(([section])=>section), 'invitations', 'invitation-defaults', 'unmatched-jellyfin', 'unmatched-trakt'] },
   { id: 'settings.controls', category: 'components', title: 'Settings controls', family: 'settings', example: 'settings.controls',
-    sources: ['src/lib/settings/SettingsField.svelte', 'src/lib/settings/SettingsChoice.svelte', 'src/lib/settings/SettingsSwitch.svelte', 'src/lib/settings/SettingsGroup.svelte','src/lib/analytics/CollectionPolicy.svelte'],
-    scenarios: ['field', 'choice', 'switch', 'disclosure', 'collection-policy'] },
+    sources: ['src/lib/settings/SettingsField.svelte', 'src/lib/settings/SettingsChoice.svelte', 'src/lib/settings/SettingsSwitch.svelte', 'src/lib/settings/SettingsGroup.svelte','src/lib/settings/SeasonalEffectsSettings.svelte','src/lib/analytics/CollectionPolicy.svelte'],
+    scenarios: ['field', 'choice', 'switch', 'disclosure', 'collection-policy', 'seasonal-effects'] },
   { id: 'admin.invites', category: 'compositions', title: 'Invitations', family: 'settings', example: 'admin.invites', sources: ['src/lib/settings/redesign/AdminInviteSettings.svelte'], scenarios: ['invitations', 'defaults'] },
   { id: 'admin.member', category: 'compositions', title: 'Member access', family: 'settings', example: 'admin.member', sources: ['src/lib/settings/redesign/AccountAccessControls.svelte'], scenarios: ['account', 'bulk'] },
   { id: 'admin.permissions', category: 'components', title: 'Feature permissions', family: 'settings', example: 'admin.permissions', sources: ['src/lib/settings/MemberFeaturePermissions.svelte'], scenarios: ['default'] },
@@ -37,7 +37,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id: 'editor.separator', category: 'elements', title: 'Glass separator', family: 'production', example: 'editor.separator', sources: ['src/lib/auth/ui/GlassSeparator.svelte'], scenarios: ['default'] },
   { id: 'editor.toggle', category: 'elements', title: 'Toggle row', family: 'production', example: 'editor.toggle', sources: ['src/lib/ui/cards/editor/PreviewToggle.svelte'], scenarios: ['toggle-row'] },
   { id: 'editor.value', category: 'elements', title: 'Inline value field', family: 'production', example: 'editor.value', sources: ['src/lib/ui/cards/editor/PreviewValueInput.svelte'], scenarios: ['inline-value'] },
-  { id: 'editor.carousel', category: 'components', title: 'Section carousel', family: 'production', example: 'editor.carousel', sources: ['src/lib/ui/cards/editor/SettingsCarousel.svelte', 'src/lib/ui/cards/editor/SettingsPanels.svelte'], scenarios: ['carousel'] },
+  { id: 'editor.carousel', category: 'elements', title: 'Segment behaviour', family: 'production', example: 'editor.carousel', sources: ['src/lib/ui/components/SegmentedControl.svelte', 'src/lib/ui/cards/editor/SettingsPanels.svelte'], scenarios: ['carousel', 'overflow'] },
   { id: 'editor.personalise', category: 'compositions', title: 'Personalise', family: 'production', example: 'editor.personalise', sources: ['src/lib/ui/cards/editor/CardLayoutEditor.svelte'], scenarios: ['editor'] },
   { id: 'onboarding.services', category: 'components', title: 'Service connection row', family: 'production', example: 'onboarding.services', sources: ['src/lib/auth/ui/ServiceHeader.svelte', 'src/lib/auth/ui/ServiceDisclosure.svelte', 'src/lib/auth/ui/JellyfinFields.svelte', 'src/lib/providers/trakt/PairingCode.svelte', 'src/lib/providers/trakt/AccessFields.svelte', 'src/lib/auth/ui/ProfileFields.svelte'], scenarios: ['jellyfin', 'trakt-pairing', 'trakt-permissions', 'profile-fields'] },
   { id: 'onboarding.import', category: 'components', title: 'Import status row', family: 'production', example: 'onboarding.import', sources: ['src/lib/auth/ui/ImportRow.svelte'], scenarios: ['importing', 'queued', 'completed'] },
@@ -61,7 +61,7 @@ export const referenceRecipes: ReferenceRecipe[] = [
   { id: 'admin.benchmark', category: 'compositions', title: 'Benchmark results', family: 'admin', example: 'benchmark', sources: ['src/lib/benchmarks/BenchmarkSettings.svelte'], scenarios: ['complete', 'empty', 'running', 'error'] },
   { id: 'profile.identity', category: 'compositions', title: 'Profile identity', family: 'feature', example: 'profile.identity', sources: ['src/lib/profile/Details.svelte'], scenarios: ['self', 'other', 'private', 'no-art', 'long', 'taste', 'lists'] },
   { id: 'profile.insights', category: 'compositions', title: 'Profile and taste insights', family: 'feature', example: 'profile.insights', sources: ['src/lib/profile/TasteComparison.svelte'], scenarios: ['activity', 'taste', 'unknown'] },
-  { id: 'pages.browse', category: 'compositions', title: 'Browse page compositions', family: 'feature', example: 'pages.browse', sources: ['src/routes/for-you/+page.svelte', 'src/routes/discover/+page.svelte', 'src/routes/search/+page.svelte', 'src/routes/library/+page.svelte', 'src/routes/progress/+page.svelte', 'src/routes/lists/+page.svelte', 'src/routes/music/+page.svelte', 'src/routes/games/+page.svelte', 'src/routes/planning/+page.svelte'], scenarios: ['for-you', 'discover', 'search', 'library', 'progress', 'lists', 'music', 'games', 'planning', 'empty'] },
+  { id: 'pages.browse', category: 'compositions', title: 'Browse page compositions', family: 'feature', example: 'pages.browse', sources: ['src/routes/for-you/+page.svelte', 'src/routes/discover/+page.svelte', 'src/routes/search/+page.svelte', 'src/routes/library/+page.svelte', 'src/routes/progress/+page.svelte', 'src/routes/lists/+page.svelte', 'src/routes/music/+page.svelte', 'src/routes/games/+page.svelte', 'src/routes/planning/+page.svelte', 'src/lib/ui/pages/MainPageSkeleton.svelte'], scenarios: ['for-you', 'discover', 'search', 'library', 'progress', 'lists', 'music', 'games', 'planning', 'empty', 'hero-loading', 'library-loading', 'load-error'] },
   { id: 'recommendations.dynamic', category: 'compositions', title: 'Dynamic recommendations', family: 'feature', example: 'recommendations.dynamic', sources: ['src/lib/recommendations/DynamicFeed.svelte'], scenarios: ['rows', 'empty', 'error'] },
   { id: 'planning.action', category: 'compositions', title: 'Planning dialog', family: 'feature', example: 'planning.action', sources: ['src/lib/planning/PlanAction.svelte'], scenarios: ['normal', 'error'] },
   { id: 'sharing.action', category: 'compositions', title: 'Sharing dialog', family: 'feature', example: 'sharing.action', sources: ['src/lib/sharing/ShareAction.svelte'], scenarios: ['normal', 'reading', 'empty', 'error'] },
@@ -106,7 +106,7 @@ const approvals: ReadonlySet<string> = new Set([
   'Avatar', 'Button', 'Icon', 'InlineField', 'OperationProgress', 'SegmentedControl', 'TextLink', 'Toggle',
   'account.surface', 'editor.separator',
   'AccountFields', 'ActivityHeader', 'Dialog', 'EmptyState', 'MediaCard', 'account.identity',
-  'editor.carousel', 'editor.disclosure', 'editor.picker', 'onboarding.services',
+  'editor.disclosure', 'editor.picker', 'onboarding.services',
 ]);
 export function approvalStatus(id:string): ApprovalStatus { return approvals.has(id) ? 'approved' : 'unapproved'; }
 

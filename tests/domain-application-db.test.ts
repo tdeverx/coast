@@ -990,28 +990,39 @@ suite('application PostgreSQL read models', () => {
   });
   test('Recently added ranks a show using only the viewer’s accessible episodes',async()=>{
     const db=getDb(),owner=crypto.randomUUID(),friend=crypto.randomUUID(),ownerSource=crypto.randomUUID(),friendSource=crypto.randomUUID();
+    const recentInstance=crypto.randomUUID();
     const [series,film,sharedEpisode,privateEpisode]=Array.from({length:4},()=>crypto.randomUUID());
     ids.push(series,film,sharedEpisode,privateEpisode);
     try{
       await db.insert(s.users).values([{id:owner,username:'recent-'+owner},{id:friend,username:'recent-'+friend}]);
-      await db.insert(s.providerConnections).values([{id:ownerSource,userId:owner,instanceId:instance,status:'connected'},{id:friendSource,userId:friend,instanceId:instance,status:'connected'}]);
+      await db.insert(s.providerInstances).values({id:recentInstance,provider:'jellyfin',name:'Recent source',baseUrl:'http://recent.test'});
+      await db.insert(s.providerConnections).values([{id:ownerSource,userId:owner,instanceId:recentInstance,status:'connected'},{id:friendSource,userId:friend,instanceId:recentInstance,status:'connected'}]);
       const entries=[{id:series,kind:'show',addedAt:'2026-01-01T00:00:00.000Z'},{id:film,kind:'movie',addedAt:'2024-01-01T00:00:00.000Z'},
         {id:sharedEpisode,kind:'episode',addedAt:'2023-01-01T00:00:00.000Z'},{id:privateEpisode,kind:'episode',addedAt:'2025-01-01T00:00:00.000Z'}] as const;
       await db.insert(s.media).values(entries.map(({id,kind})=>({id,kind,title:id})));
       await db.insert(s.shows).values({mediaId:series});
       await db.insert(s.episodes).values([sharedEpisode,privateEpisode].map((mediaId,index)=>({mediaId,showId:series,seasonNumber:1,episodeNumber:index+1})));
-      const mappings=await db.insert(s.providerItems).values(entries.map(({id,kind,addedAt})=>({instanceId:instance,mediaId:id,externalId:id,kind,snapshot:{addedAt}}))).returning();
+      const mappings=await db.insert(s.providerItems).values(entries.map(({id,kind,addedAt})=>({instanceId:recentInstance,mediaId:id,externalId:id,kind,snapshot:{addedAt}}))).returning();
       const grant=(mediaId:string,userId:string,connectionId:string)=>({mediaId,userId,connectionId,providerItemId:mappings.find(item=>item.mediaId===mediaId)!.id});
       await db.insert(s.availability).values([grant(series,owner,ownerSource),grant(film,owner,ownerSource),grant(sharedEpisode,owner,ownerSource),grant(film,friend,friendSource),grant(privateEpisode,friend,friendSource)]);
-      const recent=async(id:string)=>(await recentLibraryData(id,{kind:'all',action:'watch'})).items.map(item=>item.id);
+      const preview=async(id:string)=>(await recentLibraryData(id,{kind:'all',action:'watch',preview:true})).items;
+      const recent=async(id:string)=>(await preview(id)).map(item=>item.id);
       expect(await recent(owner)).toEqual([film,series]);
       expect(await recent(friend)).toEqual([series,film]);
       const [newGrant]=await db.insert(s.availability).values(grant(privateEpisode,owner,ownerSource)).returning();
       expect(await recent(owner)).toEqual([series,film]);
       await db.update(s.availability).set({state:'unavailable'}).where(eq(s.availability.id,newGrant.id));
       expect(await recent(owner)).toEqual([film,series]);
+      await db.update(s.providerItems).set({snapshot:{addedAt:'2021-01-01T00:00:00Z'}}).where(eq(s.providerItems.id,mappings.find(item=>item.mediaId===film)!.id));
+      expect(await recent(owner)).toEqual([series,film]);
+      await db.update(s.providerInstances).set({name:'Renamed source'}).where(eq(s.providerInstances.id,recentInstance));
+      expect(await preview(owner)).toMatchObject([{id:series,availableSources:['Renamed source']},{id:film,availableSources:['Renamed source']}]);
+      await db.update(s.providerConnections).set({status:'disconnected'}).where(eq(s.providerConnections.id,ownerSource));
+      expect(await recent(owner)).toEqual([]);
+      expect(await recent(friend)).toEqual([series,film]);
     }finally{
       await db.delete(s.users).where(inArray(s.users.id,[owner,friend]));
+      await db.delete(s.providerInstances).where(eq(s.providerInstances.id,recentInstance));
       await db.delete(s.media).where(inArray(s.media.id,[series,film,sharedEpisode,privateEpisode]));
     }
   });

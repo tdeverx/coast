@@ -545,7 +545,6 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
   border-block-start: var(--menu-divider-stroke);
 }
 .segmented-control { position: relative; isolation: isolate; display: inline-flex; border: 0; border-radius: 999px; padding: var(--segment-inset); }
-.segmented-control:where(:not(.glass)) {background:color-mix(in srgb, var(--white) 5%, transparent);}
 .media-surface-edge::after {content:'';position:absolute;inset:0;border:var(--media-surface-edge-width) solid var(--white);border-radius:inherit;pointer-events:none;mix-blend-mode:overlay;z-index:0;box-sizing:border-box;opacity:var(--media-surface-edge-opacity);}
 .segmented-control > a, .segmented-control > button {
   position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center;
@@ -841,15 +840,17 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
 }
 .empty p:last-child { margin-bottom: 0; }
 .fade-inline-edges {
+  --fade-start: var(--edge-fade-start, var(--edge-fade));
+  --fade-end: var(--edge-fade-end, var(--edge-fade));
   mask-image: linear-gradient(to right,
     transparent,
-    rgb(0 0 0 / 0.156) calc(var(--edge-fade) * 0.25),
-    rgb(0 0 0 / 0.5) calc(var(--edge-fade) * 0.5),
-    rgb(0 0 0 / 0.844) calc(var(--edge-fade) * 0.75),
-    black var(--edge-fade), black calc(100% - var(--edge-fade)),
-    rgb(0 0 0 / 0.844) calc(100% - var(--edge-fade) * 0.75),
-    rgb(0 0 0 / 0.5) calc(100% - var(--edge-fade) * 0.5),
-    rgb(0 0 0 / 0.156) calc(100% - var(--edge-fade) * 0.25),
+    rgb(0 0 0 / 0.156) calc(var(--fade-start) * 0.25),
+    rgb(0 0 0 / 0.5) calc(var(--fade-start) * 0.5),
+    rgb(0 0 0 / 0.844) calc(var(--fade-start) * 0.75),
+    black var(--fade-start), black calc(100% - var(--fade-end)),
+    rgb(0 0 0 / 0.844) calc(100% - var(--fade-end) * 0.75),
+    rgb(0 0 0 / 0.5) calc(100% - var(--fade-end) * 0.5),
+    rgb(0 0 0 / 0.156) calc(100% - var(--fade-end) * 0.25),
     transparent);
 }
 .auth-page {
@@ -1093,7 +1094,8 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
 .status-choice .status-dot[data-status="offline"] {background:transparent;box-shadow:inset 0 0 0 1.5px var(--quiet);}
 
 /* Shared loading treatment for shelves and popovers; geometry belongs to the consumer. */
-.skeleton { background:var(--surface);animation:coast-loading 1.5s ease-in-out infinite alternate; }
+[data-loading-pulse] { --coast-loading-animation:coast-loading; }
+.skeleton { background:var(--surface);animation:var(--coast-loading-animation,none) 1.5s ease-in-out infinite alternate; }
 .skeleton.media-surface-edge { position:relative; }
 .skeleton-line { display:block; height:var(--text-sm); border-radius:4px; }
 .skeleton-circle { display:block; flex:none; aspect-ratio:1; border-radius:50%; }

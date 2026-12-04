@@ -23,7 +23,9 @@
   let showExport = $state(false);
   onMount(() => {
     const style = getComputedStyle(document.documentElement);
-    values = Object.fromEntries([...sizes,...weights,...colors,'--font-sans'].map(token=>[token,style.getPropertyValue(token).trim()]));
+    const tokens = section === 'typography' ? [...sizes, ...weights, '--font-sans'] : colors;
+    values = Object.fromEntries(tokens.map(token=>[token,style.getPropertyValue(token).trim()]));
+    if (section !== 'colors') return;
     // Native colour inputs require six-digit sRGB, including for shorthand and color-mix tokens.
     const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
     const context=canvas.getContext('2d',{willReadFrequently:true});

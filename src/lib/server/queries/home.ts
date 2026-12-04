@@ -1,4 +1,4 @@
-import { getFeatureConfig } from '#lib/server/features.js';
+import { getFeatureConfig, type FeatureConfig } from '#lib/server/features.js';
 import { eq, desc, sql } from 'drizzle-orm';
 import { getDb } from '../db';
 import * as s from '../db/schema';
@@ -8,8 +8,8 @@ import { continueHeroId } from './progress';
 import { mediaViewsForIds, nextPlayable, permittedAvailability } from './media';
 
 /** Keep the initial route limited to its hero; every shelf loads through its own source. */
-export async function homeData(userId: string) {
-  const config=await getFeatureConfig(userId);
+export async function homeData(userId: string, viewerConfig?: FeatureConfig) {
+  const config = viewerConfig ?? await getFeatureConfig(userId);
   if(!config.features.screen)return {heroes:[],heroNext:null};
   if(config.featuredHeroIds.length){
     const views=await mediaViewsForIds(userId,config.featuredHeroIds);

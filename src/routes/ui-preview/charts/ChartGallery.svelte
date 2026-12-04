@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
   import type { Snippet } from 'svelte';
   import type { WorkspaceParts } from '../workspace';
   import { useReferenceHandoff } from '../handoff';
@@ -8,8 +7,9 @@
   import PreviewSelect from '#lib/ui/cards/editor/PreviewSelect.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import PreviewToggle from '#lib/ui/cards/editor/PreviewToggle.svelte';
-  let {layout}: {layout:Snippet<[WorkspaceParts]>} = $props();
-  import { goto } from '$app/navigation';
+  let { layout, url, onchange }: {
+    layout: Snippet<[WorkspaceParts]>; url: URL; onchange: (values: Record<string,string>) => Promise<void>;
+  } = $props();
   import Heading from '#lib/ui/components/Heading.svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
@@ -21,7 +21,7 @@
   import { formatValue, type ChartRow } from '#lib/ui/charts/model.js';
 
   const contexts = ['P', 'T', 'S', 'M'];
-  const parameters = $derived(Object.fromEntries(page.url.searchParams));
+  const parameters = $derived(Object.fromEntries(url.searchParams));
   const context = $derived((contexts.includes(parameters.context ?? '') ? parameters.context : 'P') as ChartContext);
   const available = $derived(styles.filter(style => style.contexts.includes(context)));
   const style = $derived(available.find(item => item.id === parameters.chart) ?? available[0]);
@@ -67,14 +67,12 @@
   $effect(() => { model; selected = 0; tablePage = 0; });
   async function change(values: Record<string, string>) {
     if(navigating)return;
-    const url = new URL(page.url.href);
     const next = { context, chart: style.id, dataset, medium, ...values };
     const nextFixture = fixtures.find(item => item.sourceId === next.chart && item.context === next.context && item.variant === next.dataset)!;
     const nextMedia = supportedMediums(nextFixture);
     next.medium = nextMedia.find(item => item === next.medium) ?? nextMedia[0];
-    for (const [key, value] of Object.entries(next)) url.searchParams.set(key, value);
     navigating=true;
-    try {await goto(url,{reset: false,replace: true});}
+    try {await onchange(next);}
     finally {navigating=false;}
   }
   function changeContext(value: string) {
