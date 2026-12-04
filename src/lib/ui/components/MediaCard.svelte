@@ -21,7 +21,7 @@
   import {provideRetention,type Retain} from '#lib/ui/retention.js';
   import type { Snippet } from 'svelte';
   import {getCardTaste} from '#lib/ui/card-taste-context.js';
-  import {observeVisibility} from '#lib/ui/visibility.js';
+  import {loadingPulse, observeVisibility} from '#lib/ui/visibility.js';
   import type {
     MediaView,
     MediaCardPresentation,
@@ -522,7 +522,7 @@
 
 {#if artworkSelection}
   <div class="media-card" class:loading>
-    <div class="art media-surface-edge {shape}" class:skeleton={loading} class:contained>
+    <div class="art media-surface-edge {shape}" class:skeleton={loading} use:loadingPulse={loading} class:contained>
       <button type="button" class="art-link art-choice" aria-label={item.title} title={item.title}
         aria-pressed={artworkSelection.selected} disabled={loading} onclick={artworkSelection.select}>
         {@render artworkContents()}
@@ -532,7 +532,7 @@
 {:else if artworkOnly}
   {#if artwork}
     <div class="media-card" class:loading aria-hidden="true">
-      <div class="art media-surface-edge {shape}" class:skeleton={loading}>
+      <div class="art media-surface-edge {shape}" class:skeleton={loading} use:loadingPulse={loading}>
         <div class="art-link">{@render artworkImage()}</div>
       </div>
     </div>
@@ -575,7 +575,7 @@
   {/if}
   <div
     class="art media-surface-edge {shape}"
-    class:skeleton={loading}
+    class:skeleton={loading} use:loadingPulse={loading}
     class:unavailable={(monochromeMissing ?? (!!page.data.user && page.data.user.settings?.monochromeMissing !== false))
       && (screenMissingStream || item.available === false)}
     class:has-artwork-menu={hasCardMenu || !!(showArtworkMenu && cornerMenu)}

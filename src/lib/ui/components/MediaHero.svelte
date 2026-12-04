@@ -119,6 +119,7 @@
   class:fading={hero.fading}
   bind:this={hero.host}
   data-hero-id={identity?.id ?? hero.active?.id}
+  data-seasonal-hero={preview ? undefined : ''}
   data-hero-phase={identity ? undefined : hero.phase}
   aria-label={identity?.title ?? hero.active?.title}
   onfocusin={() => {
@@ -162,7 +163,7 @@
           onerror={() => (posterFailed = true)}
         />{/if}</div>{/key}
   </div>
-  <div class="gradient" class:dimmed={hero.chromeDimmed} style:background-image={heroFade} aria-hidden="true"></div>
+  <div class="gradient" class:over-video={hero.showingTrailer && !hero.paused} style:background-image={heroFade} aria-hidden="true"></div>
   {#if canDrag}<div class="background-drag" class:grabbing={!!drag} aria-hidden="true"
     onpointerdown={startDrag} onpointermove={dragBackground} onlostpointercapture={() => drag = undefined}></div>{/if}
   <div class="content hero-inner" class:dimmed={hero.chromeDimmed}>
@@ -316,9 +317,9 @@
     block-size: 70%;
     z-index: -1;
     pointer-events: none;
-    --hero-dim-fade-size: 144px;
+    --hero-video-fade-size: 144px;
   }
-  .gradient.dimmed { block-size: min(70%, var(--hero-dim-fade-size)); }
+  .gradient.over-video { block-size: min(70%, var(--hero-video-fade-size)); }
   .hero-inner.dimmed {
     opacity: 0.5;
   }
@@ -444,7 +445,7 @@
     .hero h1 {
       font-size: var(--text-hero-mobile);
     }
-    .gradient { --hero-dim-fade-size: 112px; }
+    .gradient { --hero-video-fade-size: 112px; }
     .metadata,
     .genres {
       font-size: var(--text-md);

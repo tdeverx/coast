@@ -12,7 +12,7 @@
   <AuthSurface><PreviewToggle label={switchLabel} icon="sliders" checked={value===options[1].id}
     onchange={checked=>onchange(options[Number(checked)].id)} /></AuthSurface>
 {:else if options.length>1 && options.length<=3 && options.every(option=>option.label.length<=12)}
-  <div class="choice"><span>{label}</span><SegmentedControl {label} material="clear" {value} {onchange}
+  <div class="choice"><span>{label}</span><SegmentedControl {label} {value} {onchange}
     options={options.map(option=>({value:option.id,label:option.label}))} /></div>
 {:else if options.length>1}
   <PreviewSelect {label} {options} {value} {onchange} topLayer />

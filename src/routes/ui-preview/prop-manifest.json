@@ -4411,7 +4411,7 @@
     "props": [
       {
         "name": "options",
-        "type": "SegmentOption[]",
+        "type": "T[]",
         "optional": false,
         "bindable": false,
         "kind": "data",
@@ -4428,7 +4428,7 @@
       },
       {
         "name": "onchange",
-        "type": "(value: string) => void",
+        "type": "(value: string, direction: -1 | 1) => void",
         "optional": true,
         "bindable": false,
         "kind": "callback",
@@ -4443,32 +4443,33 @@
         "nullable": false
       },
       {
-        "name": "material",
-        "type": "GlassVariant",
+        "name": "paged",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
+        "name": "landmark",
+        "type": "'navigation'",
         "optional": true,
         "bindable": false,
         "kind": "select",
         "nullable": false,
         "choices": [
-          "clear",
-          "glassLight",
-          "glassDark",
-          "glassProminent"
+          "navigation"
         ]
       },
       {
-        "name": "presentation",
-        "type": "'standard'|'navigation'",
+        "name": "item",
+        "type": "Snippet<[T]>",
         "optional": true,
         "bindable": false,
-        "kind": "select",
-        "nullable": false,
-        "choices": [
-          "standard",
-          "navigation"
-        ],
-        "defaultSource": "'standard'",
-        "defaultValue": "standard"
+        "kind": "snippet",
+        "nullable": false
       }
     ]
   },
@@ -4684,7 +4685,7 @@
       },
       {
         "name": "segments",
-        "type": "Snippet<[Pick<ComponentProps<typeof SegmentedControl>,'material'|'presentation'>]>",
+        "type": "Snippet",
         "optional": true,
         "bindable": false,
         "kind": "snippet",

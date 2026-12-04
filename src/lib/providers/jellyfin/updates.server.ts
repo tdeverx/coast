@@ -6,8 +6,10 @@ import {getJellyfin} from './connection.server';
 import {providerSchedule} from '../schedule';
 import {ProviderHttpError} from '#lib/server/security/provider-fetch.js';
 import {ProviderQueueBusyError} from '#lib/server/security/request-priority.js';
+import {networkDiagnosticCodes} from '#lib/diagnostics.js';
+import {diagnosticErrorCode} from '#lib/server/diagnostics/index.js';
 import {PermanentActionError,type OutboxAction} from '#lib/server/queue/index.js';
-import {assertJobLease,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
+import {assertJobLease,JobYield,jobCheckpoint,readJobCheckpoint,saveJobCheckpoint} from '#lib/server/queue/execution.js';
 import {companionPlan,validateCompanionPage,type CompanionPage,type CompanionState} from './companion';
 import {streamPresentation} from './streams';
 import {recordServerStreams} from './stream-history.server';
@@ -130,7 +132,7 @@ export async function applyCompanionPage(action:OutboxAction,context:Context,pag
     const [failed]=await tx.execute(sql`select a.id from outbox_actions a join provider_connections c on c.id=a.connection_id
       where c.instance_id=${current.id} and a.account_generation=c.account_generation and a.kind='jellyfin.delta' and a.state='failed' limit 1`);
     const state:State={connectionId:context.connection.id,generation:context.connection.accountGeneration,epoch:page.epoch,cursor:page.cursor,checkedAt:checkedAt.toISOString(),
-      status:page.more||outstanding.length||failed?'reconciling':'healthy',baselineIds:outstanding.map(job=>job.id)};
+      status:outstanding.length||failed?'reconciling':page.more?'catching-up':'healthy',baselineIds:outstanding.map(job=>job.id)};
     await tx.update(providerInstances).set({settings:sql`jsonb_set(${providerInstances.settings},'{companion}',${state}::jsonb,true)`}).where(eq(providerInstances.id,current.id));
     if(progress)await saveJobCheckpoint({task:'companion-poll',checked:progress.checked+page.changes.length},tx);
     return {checked:page.changes.length,queued};
@@ -147,13 +149,21 @@ export async function pollCompanion(action:OutboxAction){
     let page:CompanionPage;
     try{page=await context.adapter.companionChanges(previous?.epoch,previous?.cursor??0);}
     catch(error){
-      if(error instanceof ProviderQueueBusyError)throw error;
-      await getDb().transaction(async tx=>{await lockSource(tx,context);
+      if(error instanceof ProviderQueueBusyError || error instanceof JobYield || (error instanceof Error && error.name==='AbortError'))throw error;
+      const http=error instanceof ProviderHttpError ? error : null;
+      if(http && (http.status===429 || http.retryAfterSeconds!==null))throw error;
+      const code=diagnosticErrorCode(error);
+      const missing=http?.status===404;
+      const unreachable=http ? [502,503,504].includes(http.status)
+        : (error instanceof Error && error.name==='TimeoutError') || networkDiagnosticCodes.some(value=>value===code);
+      await getDb().transaction(async tx=>{const current=await lockSource(tx,context);
+        // An older failed request must not overwrite a newer poll's acknowledgement.
+        if(JSON.stringify(current.settings.companion??null)!==JSON.stringify(context.instance.settings.companion??null))return;
         const state:State={...previous,connectionId:context.connection.id,generation:context.connection.accountGeneration,checkedAt:new Date().toISOString(),status:'unavailable',
-          reason:error instanceof ProviderHttpError&&error.status===404?'Plugin not installed or live updates disabled':'Plugin updates unavailable; native polling retained'};
+          reason:missing?'Plugin not installed or live updates disabled':'Plugin updates unavailable; native polling retained'};
         await tx.update(providerInstances).set({settings:sql`jsonb_set(${providerInstances.settings},'{companion}',${state}::jsonb,true)`}).where(eq(providerInstances.id,context.instance.id));
       });
-      if(error instanceof ProviderHttpError&&error.status===404)return {checked,deferred:1};
+      if(missing || unreachable)return {checked,deferred:1};
       throw error;
     }
     const result=await applyCompanionPage(action,context,page,new Date(),{checked});

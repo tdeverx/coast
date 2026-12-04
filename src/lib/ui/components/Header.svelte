@@ -18,11 +18,12 @@
   import Icon from './Icon.svelte';
   import Brand from './Brand.svelte';
   import BrowseSidebar from '#lib/ui/panels/BrowseSidebar.svelte';
-  import {actionOptions,actionLabels,actionIcons,actionHref,resolveAction,actionRoutes} from '#lib/actions.js';
+  import {actionOptions,actionLabels,actionIcons,actionHref,resolveAction,actionRoutes,mainPageDestination} from '#lib/actions.js';
   import type {LibrarySurface} from '#lib/library.js';
   import {goto,beforeNavigate} from '$app/navigation';
   import { reader, hideReading } from '#lib/reading/client.svelte.js';
   import { usePlayback } from '#lib/playback/context.svelte.js';
+  import { playbackVisible } from '#lib/playback/visibility.js';
   const { player } = usePlayback();
   const videoOpen = $derived(!!player.session && player.session.mediaType !== 'audio' && !player.session.shareId);
   const resumeMedia = $derived(videoOpen ? player.browsing : !reader.visible);
@@ -37,8 +38,7 @@
       else reader.visible = true;
     }
   }
-  import { slidingPill } from '#lib/ui/materials/sliding-pill.js';
-  import { liquidGlass } from '#lib/ui/materials/glass.js';
+  import SegmentedControl from './SegmentedControl.svelte';
   let { user, unread = 0, friendRequests = 0, publicBrowse = true, hasActiveLinks = false, previewBrowse = false }: { user: { username: string; role: string; settings?:import('#lib/server/db/schema.js').UserSettings; access?:import('#lib/auth/invites.js').CoastAccess } | null; unread?: number; friendRequests?:number; publicBrowse?:boolean; hasActiveLinks?:boolean; previewBrowse?:boolean } =
     $props();
   const restricted=$derived(allowed('libraryOnly',user?.access?.libraryOnly===true));
@@ -108,12 +108,15 @@
   }
   reportFailure(()=>actionError);
 
-  const nav = $derived(restricted ? [{label:'Library',href:'/library',icon:'library' as const}] : user ? [
+  const nav = $derived((restricted ? [{label:'Library',href:'/library',icon:'library' as const}] : user ? [
     { label: 'For You', href: actionHref('/for-you',action), icon:'home' as const },
     { label: 'Library', href: actionHref('/library',action),icon:'library' as const },
     { label: 'Discover', href: actionHref('/discover',action),icon:'discover' as const },
     { label: 'Search', href: actionHref('/search',action),icon:'search' as const },
-  ] : publicBrowse ? [{label:'Discover',href:'/discover',icon:'discover' as const},{label:'Search',href:'/search',icon:'search' as const}] : []);
+  ] : publicBrowse ? [{label:'Discover',href:'/discover',icon:'discover' as const},{label:'Search',href:'/search',icon:'search' as const}] : [])
+    .map(item => ({...item, value: item.href.split('?')[0]})));
+  const pendingPage = $derived(!preview && mainPageDestination(navigating.from?.route.id, navigating.to?.route.id));
+  const navPath = $derived(pendingPage || (page.url.pathname.startsWith('/games') ? '/library' : page.url.pathname));
   const browseId = `${previewId}-browse`;
   const canChooseAction = $derived(!restricted && actions.length > 0 && nav.length > 0);
   const canBrowse = $derived(canChooseAction && (preview ? previewBrowse : !!user && page.data.capabilities?.browseSidebar === true));
@@ -123,7 +126,9 @@
   reportFailure(() => preview ? undefined : userStatus.error);
 </script>
 
-<div class="header-gradient" style:--header-scrim={headerScrim} class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible} aria-hidden="true"></div>
+{#if !playbackVisible(player)}
+  <div class="header-gradient" style:--header-scrim={headerScrim} class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible} aria-hidden="true"></div>
+{/if}
 <header
   class:chrome-hidden={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible}
   inert={!!player.session && player.session.mediaType!=='audio' && !player.paused && !player.controlsVisible}
@@ -146,19 +151,14 @@
     {/if}
     </div>
     {#if nav.length}
-    <nav
-      use:liquidGlass
-      use:slidingPill
-      class="glass segmented-control"
-      aria-label="Primary navigation"
-    >
-      {#each nav as item}<a
-          href={item.href}
-          class:active={page.url.pathname === item.href.split('?')[0] || (item.href.split('?')[0] === '/library' && page.url.pathname.startsWith('/games'))}
-          aria-current={page.url.pathname === item.href.split('?')[0] || (item.href.split('?')[0] === '/library' && page.url.pathname.startsWith('/games')) ? 'page' : undefined}
-          aria-label={item.label}><span class="nav-icon"><Icon name={item.icon} size={24}/></span><span class="nav-label">{item.label}</span></a
-        >{/each}
-    </nav>
+    <div class="primary-nav" data-seasonal-header data-sveltekit-preload-data={preview ? 'false' : 'hover'}>
+      <SegmentedControl landmark="navigation" label="Primary navigation" value={navPath} options={nav}>
+        {#snippet item(option)}
+          <span class="nav-icon"><Icon name={option.icon} size={24}/></span>
+          <span class="nav-label">{option.label}</span>
+        {/snippet}
+      </SegmentedControl>
+    </div>
     {/if}
     <div class="account">
       {#if user}
@@ -215,16 +215,16 @@
   }
   .header-inner {
     height: var(--app-header-height, 64px);
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     padding-inline: 24px;
   }
   .header-inner > * {
     pointer-events: auto;
   }
-  .action-home {display:flex;align-items:center;gap:8px;flex-shrink:0;}
+  .action-home {display:flex;align-items:center;gap:8px;justify-self:start;}
   .action-home :global(.action-trigger) {display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;min-block-size:44px;padding:0;border:0;background:transparent;color:inherit;font-size:var(--text-xl);font-weight:var(--weight-bold);line-height:var(--leading-tight);cursor:pointer;}
   .action-chevron {display:inline-flex;transform:rotate(90deg);flex-shrink:0;}
   .brand-home {
@@ -244,18 +244,11 @@
     visibility: hidden;
     pointer-events: none;
   }
-  nav {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-  }
+  .primary-nav { min-width: 0; }
   .nav-icon{display:none;}
-  nav a {
-    gap: 8px;
-    padding-inline: 18px;
-    white-space: nowrap;
-  }
   .account {
+    grid-column: 3;
+    justify-self: end;
     display: flex;
     gap: 8px;
     align-items: center;
@@ -280,21 +273,19 @@
   }
   @media (max-width: 767px) {
     .header-inner {
+      display: flex;
+      justify-content: space-between;
       padding-inline: 20px;
     }
-    nav {
+    .primary-nav {
       position: fixed;
       inset: auto 12px calc(env(safe-area-inset-bottom) + 12px);
-      transform: none;
+      width: max-content;
+      max-width: calc(100% - 24px);
+      margin-inline: auto;
     }
-    .nav-label{display:none;}
+    .nav-label {display:none;}
     .nav-icon{display:flex;}
     .nav-icon :global(svg path),.nav-icon :global(svg circle),.nav-icon :global(svg rect){stroke-width:2.5;}
-    nav a {
-      height:52px;
-      flex: 1;
-      min-width: 0;
-      padding-inline: 12px;
-    }
   }
 </style>

@@ -13,69 +13,75 @@ export function createSocialEnrichment(
 ) {
   let scope: string | undefined;
   let ids = new Set<string>();
-  let completed = new Set<string>();
-  let pending = new Set<string>();
+  const completed = new Set<string>();
+  const requests = new Map<AbortController, string[]>();
   let queue: string[] = [];
   let results: SocialEnrichment = {};
-  let controller = new AbortController();
-  let running = 0;
 
   function cancel() {
-    controller.abort();
-    controller = new AbortController();
+    for (const request of requests.keys()) request.abort();
+    requests.clear();
     queue = [];
-    pending = new Set();
-    running = 0;
   }
 
   function pump() {
-    while (running < 2 && queue.length) {
-      const batch = queue.splice(0, 60).filter(id => ids.has(id));
-      if (!batch.length) continue;
-      const request = controller;
-      running++;
+    while (requests.size < 2 && queue.length) {
+      const batch = queue.splice(0, 60);
+      const request = new AbortController();
+      requests.set(request, batch);
       void fetchBatch(batch, request.signal).then(value => {
-        if (request.signal.aborted || request !== controller) return;
-        // Empty results count as resolved too. Only requested, still-visible IDs may publish.
+        if (request.signal.aborted) return;
+        let changed = false;
         for (const id of batch) {
           if (!ids.has(id)) continue;
           completed.add(id);
-          if (Object.hasOwn(value, id)) results[id] = value[id];
+          if (Object.hasOwn(value, id)) {
+            results[id] = value[id];
+            changed = true;
+          }
         }
-        publish({ ...results });
+        if (changed) publish({ ...results });
       }).catch(() => {
-        // Failed IDs remain missing and can retry on the next update/explicit refresh.
+        // A later demand update can retry an unresolved ID.
       }).finally(() => {
-        if (request !== controller) return;
-        batch.forEach(id => pending.delete(id));
-        running--;
-        pump();
+        if (requests.delete(request)) pump();
       });
     }
   }
 
   function update(next: { scope: string; ids: string[]; active: boolean }) {
-    const nextIds = new Set(next.active ? next.ids : []);
-    const changed = scope !== next.scope || !next.active;
-    if (changed) {
+    ids = new Set(next.active ? next.ids : []);
+    if (scope !== next.scope || !next.active) {
       cancel();
       scope = next.scope;
       completed.clear();
       results = {};
-      publish(results);
-    } else if ([...ids].some(id => !nextIds.has(id))) {
-      // Replacement/removal cancels requests that belong to the previous card selection.
-      cancel();
-      completed = new Set([...completed].filter(id => nextIds.has(id)));
-      results = Object.fromEntries(Object.entries(results).filter(([id]) => nextIds.has(id)));
-      publish(results);
+      publish({});
+    } else {
+      let changed = false;
+      for (const id of completed) {
+        if (ids.has(id)) continue;
+        completed.delete(id);
+        if (Object.hasOwn(results, id)) {
+          delete results[id];
+          changed = true;
+        }
+      }
+      if (changed) publish({ ...results });
     }
-    ids = nextIds;
-    for (const id of ids) {
-      if (completed.has(id) || pending.has(id)) continue;
-      pending.add(id);
-      queue.push(id);
+
+    // A moving viewport often retains most of a pending batch. Reuse those
+    // responses for the surviving cards and retire fully offscreen requests.
+    const pending = new Set<string>();
+    for (const [request, batch] of requests) {
+      if (batch.some(id => ids.has(id))) {
+        for (const id of batch) pending.add(id);
+      } else {
+        request.abort();
+        requests.delete(request);
+      }
     }
+    queue = [...ids].filter(id => !completed.has(id) && !pending.has(id));
     pump();
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadingPulse } from '#lib/ui/visibility.js';
  import { mediaIdentity } from '#lib/analytics/observations.js';
  import { recordDetail, leaveDetail } from '#lib/analytics/client.js';
  import { observePresentation } from '#lib/analytics/client-visibility.js';
@@ -133,13 +134,13 @@
  {#if loading}
    <p class="sr-only" role="status">Loading media details…</p>
    <div aria-hidden="true" class="detail-placeholder">
-     <div class="skeleton placeholder-hero">
+     <div class="skeleton placeholder-hero" use:loadingPulse>
        <span class="skeleton-line placeholder-title"></span>
        <span class="skeleton-line placeholder-meta"></span>
      </div>
      <div class="content placeholder-rows">
        {#each [1, 2] as row (row)}
-         <div class="placeholder-row"><span class="skeleton skeleton-line placeholder-heading"></span>
+         <div class="placeholder-row" use:loadingPulse><span class="skeleton skeleton-line placeholder-heading"></span>
            <div class="placeholder-cards">
              {#each [1, 2, 3] as card (card)}<div class="skeleton media-surface-edge"></div>{/each}
            </div>

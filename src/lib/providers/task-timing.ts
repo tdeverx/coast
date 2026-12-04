@@ -1,5 +1,5 @@
 import { traktJobAllowed, traktPreferences, trackingFeatures } from './trakt/access';
-import {companionHealthy,type CompanionState} from './jellyfin/companion';
+import {companionStaleAt,type CompanionState} from './jellyfin/companion';
 import type { ProviderSchedule } from './schedule';
 import type { ServiceTask } from './tasks';
 
@@ -69,18 +69,29 @@ export function taskDue(task: ServiceTask, schedule: ProviderSchedule, settings:
   const kind = task.kinds[0];
   const completed = taskCompletedAt(kind, account, evidence);
   let interval = taskIntervalMs(task, schedule, account);
-  const bridge=settings.companion;
-  const healthy=schedule.updatesEnabled&&companionHealthy(bridge,now,schedule.updatesIntervalMinutes)
-    &&(!schedule.streamsConnectionId||schedule.streamsConnectionId===bridge?.connectionId);
+  const bridge = settings.companion;
+  const staleAt = schedule.updatesEnabled && (!schedule.streamsConnectionId || schedule.streamsConnectionId === bridge?.connectionId)
+    ? companionStaleAt(bridge, now, schedule.updatesIntervalMinutes) : null;
+  const healthy = bridge?.status === 'healthy' && staleAt !== null && now <= staleAt;
+  // A late poll gets its next interval plus one maintenance tick. Anchor this to
+  // its acknowledged page so a queued or stalled poll cannot renew the delay.
+  const scanFallbackAt = staleAt === null ? 0 : staleAt + (schedule.updatesIntervalMinutes + 1) * 60000;
+  const fullInterval = schedule.fullIntervalHours * 3600000;
   if(!force&&healthy&&['jellyfin.live','jellyfin.streams'].includes(kind))return {at:null,completed,interval};
-  if(healthy&&kind==='jellyfin.sync')interval=Math.max(interval,schedule.fullIntervalHours*3600000);
+  if(healthy&&kind==='jellyfin.sync')interval=Math.max(interval,fullInterval);
   if(kind==='jellyfin.updates'&&bridge?.status==='unavailable')interval=Math.max(interval,10*60000);
   if (kind === 'jellyfin.library') {
     const library = settings.libraryScan ?? {};
     const fullAt = timestamp(library.fullCompletedAt), recentAt = timestamp(library.recentCompletedAt);
     const changedSource = library.connectionId !== account.id || library.externalUserId !== account.externalUserId;
-    const full = force || changedSource || !fullAt || now >= fullAt + schedule.fullIntervalHours * 3600000;
-    return { at: evidence.blocked ? null : force || changedSource || !fullAt ? now : Math.min(fullAt + schedule.fullIntervalHours * 3600000, Math.max(fullAt, recentAt) + (healthy?schedule.fullIntervalHours*3600000:interval)), completed: Math.max(fullAt, recentAt), interval, full };
+    const fullDue = fullAt + fullInterval;
+    const latest = Math.max(fullAt, recentAt);
+    const full = force || changedSource || !fullAt || now >= fullDue;
+    const recentDue = healthy ? fullDue : Math.max(latest + interval, scanFallbackAt);
+    return { at: evidence.blocked ? null : force || changedSource || !fullAt ? now : Math.min(fullDue, recentDue), completed: latest, interval, full };
   }
-  return { at: evidence.blocked || !force && !recurringTask(kind) ? null : force || !completed ? now : completed + interval, completed, interval };
+  const next = kind === 'jellyfin.sync'
+    ? Math.min(completed + Math.max(interval, fullInterval), Math.max(completed + interval, scanFallbackAt))
+    : completed + interval;
+  return { at: evidence.blocked || !force && !recurringTask(kind) ? null : force || !completed ? now : next, completed, interval };
 }

@@ -42,7 +42,8 @@ export function createShelfLayout(get: () => LayoutOptions) {
   let anchoredWidth = 0;
   let frame = 0;
   let endRequested = false;
-  let startRequested = false;
+  let previousWheel = false;
+  let lastGridTop = 0;
   let loadingPrevious = false;
   let lastScrollLeft = 0;
   let positionedId: string | undefined;
@@ -101,29 +102,36 @@ export function createShelfLayout(get: () => LayoutOptions) {
       if (destroyed) return;
       const bounds = measure();
       const reached = endRequested;
-      const start = startRequested;
+      const backwardsWheel = previousWheel;
       endRequested = false;
-      startRequested = false;
+      previousWheel = false;
       const config = get();
+      if(config.busy){
+        // A refresh can finish after the user has already hit the physical end
+        // of the row. Recheck its current bounds when the pending read settles.
+        endRequested = reached;
+        previousWheel = backwardsWheel;
+        return;
+      }
       if(config.layout==='grid'&&scroller) {
-        if(config.busy||config.error)return;
+        if(config.error)return;
         const rect=scroller.getBoundingClientRect(),owner=shelfScrollOwner(scroller),viewport=owner.getBoundingClientRect();
         const top=Math.max(0,viewport.top),bottom=Math.min(innerHeight,viewport.bottom);
+        const offset=owner.scrollTop,start=backwardsWheel||reached&&offset<lastGridTop;
+        lastGridTop=offset;
         if(start&&rect.top>=top-300&&config.hasPrevious)void prepend();
         else if(config.autoLoad&&config.hasMore&&rect.bottom<=bottom+300&&rect.top<bottom)config.onend?.();
         return;
       }
-      if (start && bounds && bounds.left <= 300 && config.hasPrevious && !config.busy)
+      const start=reached&&bounds&&bounds.left<lastScrollLeft;
+      if(bounds)lastScrollLeft=bounds.left;
+      if (bounds && (start && bounds.left <= 300 || backwardsWheel && bounds.left <= 1) && config.hasPrevious && !config.busy)
         void prepend();
       else if (reached && bounds && !config.busy && !config.error && config.hasMore && bounds.left + bounds.width >= bounds.total - 300)
         config.onend?.();
     });
   }
   function reachedEnd() {
-    if (scroller) {
-      startRequested ||= scroller.scrollLeft < lastScrollLeft;
-      lastScrollLeft = scroller.scrollLeft;
-    }
     endRequested = true;
     schedule();
   }
@@ -141,13 +149,16 @@ export function createShelfLayout(get: () => LayoutOptions) {
     } finally { loadingPrevious = false; }
   }
   function wheel(event: WheelEvent) {
-    if(get().layout==='grid'&&event.deltaY<0&&scroller) {
-      const owner=shelfScrollOwner(scroller),top=Math.max(0,owner.getBoundingClientRect().top);
-      if(scroller.getBoundingClientRect().top>=top-300)void prepend();
+    const config=get();
+    if(config.layout==='row'&&!next&&config.hasMore&&(event.deltaX>0||event.shiftKey&&event.deltaY>0)){
+      reachedEnd();
       return;
     }
-    if ((event.deltaX < 0 || event.shiftKey && event.deltaY < 0) && scroller && scroller.scrollLeft <= 1)
-      void prepend();
+    if(!config.hasPrevious)return;
+    if(config.layout==='grid'?event.deltaY<0:event.deltaX<0||event.shiftKey&&event.deltaY<0){
+      previousWheel=true;
+      schedule();
+    }
   }
   function scroll(direction: number) {
     const config = get();
@@ -161,14 +172,18 @@ export function createShelfLayout(get: () => LayoutOptions) {
   $effect(() => { size; savedHeight = 0; void tick().then(schedule); });
   $effect(() => { if (!busy) void tick().then(schedule); });
   // Capture immediately before the keyed DOM changes, after any scroll during
-  // the request. Reuse the same surviving visible card for append, prepend and refresh.
-  let anchoredScroller:HTMLDivElement|undefined, anchoredKey:string|undefined;
+  // the request. Reuse the same surviving visible card for prepend and refresh.
+  let anchoredScroller:HTMLDivElement|undefined, anchoredKey:string|undefined, previousItems:readonly string[]|undefined;
   $effect.pre(()=>{
     const nextItems=items,key=resetKey,node=scroller;
-    const same=anchoredScroller===node&&anchoredKey===key;
-    anchoredScroller=node;anchoredKey=key;
+    const same=anchoredScroller===node&&anchoredKey===key,oldItems=previousItems;
+    anchoredScroller=node;anchoredKey=key;previousItems=nextItems;
     if(!node||!same||!nextItems)return;
-    const mode=untrack(()=>get().layout),position=untrack(()=>captureShelfPosition(node,mode,nextItems));
+    const mode=untrack(()=>get().layout);
+    // A tail append leaves all existing column offsets intact. Let the current
+    // gesture finish without capturing or writing a scroll position.
+    if(mode==='row'&&oldItems&&nextItems.length>oldItems.length&&oldItems.every((id,index)=>id===nextItems[index]))return;
+    const position=untrack(()=>captureShelfPosition(node,mode,nextItems));
     if(!position)return;
     void tick().then(()=>{
       if(!destroyed&&scroller===node&&get().resetKey===key) {
@@ -207,16 +222,16 @@ export function createShelfLayout(get: () => LayoutOptions) {
     if(node===resetScroller&&get().layout==='grid')shelfScrollOwner(node).scrollTop=0;
     if (node !== resetScroller) anchoredWidth = 0;
     resetScroller = node; previousResetKey = key; positionedId = undefined;
+    previousWheel=false;endRequested=false;
     node.scrollLeft = 0; lastScrollLeft = 0;
   });
   $effect(()=>{
     const node=scroller,mode=layout;
     if(!node||mode!=='grid')return;
     const owner=shelfScrollOwner(node),target=owner===document.scrollingElement?window:owner;
-    let top=owner.scrollTop;
-    const changed=()=>{startRequested||=owner.scrollTop<top;top=owner.scrollTop;schedule();};
-    target.addEventListener('scroll',changed,{passive:true});
-    return ()=>target.removeEventListener('scroll',changed);
+    lastGridTop=owner.scrollTop;
+    target.addEventListener('scroll',reachedEnd,{passive:true});
+    return ()=>target.removeEventListener('scroll',reachedEnd);
   });
   $effect(() => {
     const targetId = initialItemId, key = resetKey, node = scroller;
@@ -238,9 +253,9 @@ export function createShelfLayout(get: () => LayoutOptions) {
       const resize = new ResizeObserver(schedule);
       const changes = new MutationObserver(schedule);
       resize.observe(scroller!);
-      changes.observe(scroller!, { childList: true, subtree: true });
+      changes.observe(scroller!, { childList: true });
       measure();
-      return () => { cancelAnimationFrame(frame); frame = 0; endRequested = false; startRequested = false; resize.disconnect(); changes.disconnect(); };
+      return () => { cancelAnimationFrame(frame); frame = 0; endRequested = false; previousWheel = false; resize.disconnect(); changes.disconnect(); };
     });
   });
   onDestroy(() => { destroyed = true; if (frame) cancelAnimationFrame(frame); });

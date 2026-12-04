@@ -47,7 +47,7 @@
 </script>
 
 {#snippet links(label: string, entries: Link[], shortcuts = false)}
-  <nav class="drawer-group" aria-label={label}>
+  <nav class="drawer-group" aria-label={label} data-sveltekit-preload-data={shortcuts ? undefined : 'hover'}>
     <h2 class="settings-group-title">{label}</h2>
     <AuthSurface>
       {#each entries as item (item.href)}

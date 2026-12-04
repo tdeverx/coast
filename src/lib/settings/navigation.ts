@@ -60,6 +60,8 @@ const sectionParents: Partial<Record<SettingsSection, string>> = {
   'playback-invitations': '/settings/playback',
   pending: '/settings/sync', sync: '/settings/connections', personalise: '/settings/appearance',
   users: '/settings/accounts',
+  'seasonal-effects': '/settings/appearance',
+  'ui-reference': '/settings/developer',
   jobs: '/settings/maintenance', backups: '/settings/maintenance', activity: '/settings/maintenance',
   benchmarks: '/settings/maintenance', developer: '/settings/maintenance',
 };
@@ -184,7 +186,7 @@ export function settingsPage(url: URL) {
   }
 
   const depth = parent === home ? 1
-    : section === 'api' || section === 'pending' || review && review !== 'catalogue-review' || member && !memberView ? 3
+    : section === 'api' || section === 'pending' || section === 'ui-reference' || review && review !== 'catalogue-review' || member && !memberView ? 3
     : memberView ? 4 : 2;
 
   return { key, title, depth, admin, quick, home, parent, section, policy, demand, accountView, adminView, service, integration, review, reviewSource, member, memberView, invitationView } as const;

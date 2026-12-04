@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import {and,eq,inArray,sql} from 'drizzle-orm';
+import {and,eq,inArray,sql,type SQL} from 'drizzle-orm';
 import {recentLibrarySchema,type LibraryFeedContent} from '#lib/library-feed.js';
 import {workCards} from '#lib/collection/query.server.js';
 import {actionCategories} from '#lib/actions.js';
@@ -13,6 +13,28 @@ import {hasPermittedWorkSource} from './media';
 import {PAGE_SIZE,pagination} from './pagination';
 import {ROW_BATCH_SIZE} from '#lib/page-window.js';
 import {withReadCancellation} from '../db/read-cancellation';
+
+type RecentPage = {total:number;ids:string[]};
+const firstPages = new Map<string,{revision:string;page:RecentPage}>();
+
+async function readIdentities(userId:string, query:SQL, cacheKey?:string):Promise<RecentPage> {
+  const db = getDb();
+  const readPage = async () => (await db.execute(query))[0] as RecentPage;
+  if (!cacheKey) return readPage();
+  // Source grants advance the owner's tracking revision. Shared catalogue,
+  // relationship and provider edits advance the global tracking revision.
+  const [{revision}] = await db.execute<{revision:string}>(sql`
+    select concat(
+      coalesce((select revision from content_revisions where scope=${userId} and domain='tracking'),0), ':',
+      coalesce((select revision from content_revisions where scope='global' and domain='tracking'),0)
+    ) as revision`);
+  const cached = firstPages.get(cacheKey);
+  if (cached && cached.revision === revision) return cached.page;
+  const page = await readPage();
+  if (!firstPages.has(cacheKey) && firstPages.size >= 128) firstPages.delete(firstPages.keys().next().value!);
+  firstPages.set(cacheKey,{revision,page});
+  return page;
+}
 
 /** Accessible library identities, ranked by the source's added date where available. */
 export async function recentLibraryData(userId:string,raw:unknown,signal?:AbortSignal):Promise<LibraryFeedContent>{
@@ -31,7 +53,7 @@ async function recentLibraryRead(userId:string,raw:unknown,signal?:AbortSignal):
   if(options.kind!=='all')requireEnabledCategory(config,['movie','show'].includes(options.kind)?'screen':options.kind);
   const where=and(inArray(s.works.kind,kinds as typeof s.works.$inferSelect.kind[]),hasPermittedWorkSource(userId,category));
   const size=options.preview?ROW_BATCH_SIZE:PAGE_SIZE;
-  const result=await getDb().execute<{total:number;ids:string[]}>(sql`
+  const query=sql`
     with eligible as materialized (
       select ${s.works.id} as id, ${s.works.createdAt} as indexed_at
       from ${s.works} left join ${s.media} on ${eq(s.media.id,s.works.id)} where ${where}
@@ -57,8 +79,9 @@ async function recentLibraryRead(userId:string,raw:unknown,signal?:AbortSignal):
         order by added_at desc,eligible.id limit ${size}
         offset (least(${options.page}, greatest(1,(total+${size}-1)/${size}))-1)*${size}
       ) page
-    ),'[]'::jsonb) as ids from total`);
-  const {total,ids}=result[0];
+    ),'[]'::jsonb) as ids from total`;
+  const cacheKey=options.preview && options.page===1 ? `${userId}/${category}/${kinds.join(',')}` : undefined;
+  const {total,ids}=await readIdentities(userId,query,cacheKey);
   const {page,pages}=pagination(total,options.page,size);
   signal?.throwIfAborted();
   const items=await workCards(userId,userId,ids);

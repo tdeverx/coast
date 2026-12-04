@@ -1,0 +1,57 @@
+.coast-seasonal-atmosphere, .coast-seasonal-overlay {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 81;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+}
+/* Only the base page shares these planes. Modal media overviews keep their own composition. */
+[data-seasonal-stage] { isolation:isolate; }
+[data-seasonal-stage] .hero[data-seasonal-hero] { isolation:auto; }
+[data-seasonal-stage] .hero[data-seasonal-hero] > .hero-video { z-index:-4; }
+[data-seasonal-stage] .hero[data-seasonal-hero] > .art { z-index:-3; }
+[data-seasonal-stage] .hero[data-seasonal-hero] > .gradient { z-index:-2; }
+.coast-seasonal-atmosphere { z-index:-1; }
+.coast-seasonal-atmosphere > canvas,
+.coast-seasonal-overlay > canvas,
+.coast-seasonal-atmosphere .seasonal-night-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.coast-seasonal-overlay [hidden], .coast-seasonal-atmosphere [hidden] { display: none; }
+.coast-seasonal-atmosphere .seasonal-night-sky > canvas { position: absolute; inset: 0 0 auto; width: 100%; height:76%; }
+.coast-seasonal-atmosphere [data-night="starsky"] {
+  background: linear-gradient(180deg, rgb(9 18 41 / 62%), rgb(12 22 45 / 42%) 32%, rgb(14 24 44 / 15%) 59%, transparent 90%);
+}
+.coast-seasonal-atmosphere [data-night="fireworks"] {
+  background: linear-gradient(180deg, rgb(16 16 32 / 57%), rgb(24 19 36 / 41%) 32%, rgb(26 21 37 / 14%) 61%, transparent 92%);
+}
+.coast-seasonal-finish {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  user-select: none;
+}
+.coast-seasonal-finish::before, .coast-seasonal-finish::after {
+  content: '';
+  position: absolute; top: 0;
+  width: min(49%, 136px); aspect-ratio: 136 / 70;
+  background: var(--finish-atlas) left top / 400% 100% no-repeat;
+}
+.coast-seasonal-finish::before { left: 0; background-position: var(--finish-lpos) top; }
+.coast-seasonal-finish::after { right: 0; transform: scaleX(-1); background-position: var(--finish-rpos) top; }
+.coast-seasonal-heat {
+  position: absolute;
+  z-index: -1;
+  inset: 30% 0 auto;
+  width: 100%;
+  height: 40%;
+  pointer-events: none;
+}
+.hero:has(> .art.monochrome) > .coast-seasonal-heat { filter: grayscale(1); }

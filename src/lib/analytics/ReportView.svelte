@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadingPulse } from '#lib/ui/visibility.js';
   import type { AnalyticsItem, AnalyticsReport } from './reports.js';
   import type { AnalyticsLink } from './navigation.js';
   import DetailCard from '#lib/ui/components/DetailCard.svelte';
@@ -77,7 +78,7 @@
 {#if error}
   <div class="report-status" role="alert"><p>{error}</p>{#if retry}<button class="button control-subtle" onclick={retry}>Try again</button>{/if}</div>
 {:else if loading && !data}
-  <div class="skeleton-grid" role="status"><span class="sr-only">Loading activity</span>
+  <div class="skeleton-grid" use:loadingPulse role="status"><span class="sr-only">Loading activity</span>
     <div class="skeleton media-surface-edge"></div><div class="skeleton media-surface-edge"></div><div class="skeleton media-surface-edge"></div>
   </div>
 {:else if data}

@@ -10,7 +10,7 @@ export const companionPageSchema=v.object({
   sessions:activeSessionsSchema,
 });
 export type CompanionPage=v.InferOutput<typeof companionPageSchema>;
-export type CompanionState={connectionId:string;generation:string;epoch?:string;cursor?:number;checkedAt:string;status:'healthy'|'reconciling'|'unavailable';reason?:string};
+export type CompanionState={connectionId:string;generation:string;epoch?:string;cursor?:number;checkedAt:string;status:'healthy'|'catching-up'|'reconciling'|'unavailable';reason?:string};
 /** Reject malformed cursors before any acknowledgement or personal write. */
 export function validateCompanionPage(page:CompanionPage,previous:Pick<CompanionState,'epoch'|'cursor'>,serverId:string){
   if(page.serverId!==serverId)throw new Error('The companion returned a different Jellyfin server.');
@@ -20,10 +20,13 @@ export function validateCompanionPage(page:CompanionPage,previous:Pick<Companion
   for(const change of page.changes){if(change.Sequence<=cursor||change.Sequence>page.cursor)throw new Error('Companion changes are out of order.');cursor=change.Sequence;}
   if(cursor!==page.cursor||(page.more&&!page.changes.length))throw new Error('Incomplete companion page.');
 }
-export function companionHealthy(saved:unknown,now:number,intervalMinutes:number){
-  const state=saved as Partial<CompanionState>|undefined;
+export function companionStaleAt(state: CompanionState | undefined, now: number, intervalMinutes: number) {
+  if (state?.status !== 'healthy' && state?.status !== 'catching-up') return null;
   const checked=Date.parse(state?.checkedAt??'');
-  return state?.status==='healthy'&&Number.isFinite(checked)&&checked<=now&&now-checked<=Math.max(3,intervalMinutes*3)*60000;
+  return Number.isFinite(checked) && checked <= now ? checked + Math.max(3, intervalMinutes * 3) * 60000 : null;
+}
+export function companionHealthy(state: CompanionState | undefined, now: number, intervalMinutes: number) {
+  return state?.status === 'healthy' && now <= (companionStaleAt(state, now, intervalMinutes) ?? -Infinity);
 }
 const videoTypes=new Set(['Movie','Series','Season','Episode']);
 const musicTypes=new Set(['Audio','MusicAlbum']);

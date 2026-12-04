@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { load } from '../src/routes/ui-preview/+layout.server';
+import { load as redirectReference } from '../src/routes/ui-preview/+page.server';
 import { referenceEntries, referenceHref, referenceSection, resolveReference } from '../src/routes/ui-preview/catalog';
 import { standard, variantGroups, variantProps, visibleProps } from '../src/routes/ui-preview/item-controls';
 import { contracts } from '../src/routes/ui-preview/props';
@@ -57,7 +58,8 @@ test('bookmarks for shared controls open the promoted owner and preserve its var
     ['Button', 'navigation', 'Button', 'elements'],
     ['editor.toggle', 'toggle-row', 'Toggle', 'elements'],
     ['onboarding.panels', 'horizontal', 'SegmentedControl', 'elements'],
-    ['editor.carousel', 'carousel', 'editor.carousel', 'components'],
+    ['editor.carousel', 'carousel', 'SegmentedControl', 'elements'],
+    ['editor.carousel', 'overflow', 'SegmentedControl', 'elements'],
     ['editor.picker', 'pinned', 'editor.picker', 'components'],
     ['onboarding.services', 'jellyfin', 'onboarding.services', 'components'],
   ]) {
@@ -91,6 +93,7 @@ test('the browser lists each owner once and all specimen states resolve from own
     expect(new Set(entry.states.map(state => state.id)).size).toBe(entry.states.length);
     const expectedSection = approvalStatus(entry.id)==='approved' ? entry.category : entry.category+'-old';
     const url = new URL(referenceHref(entry.id), 'http://localhost');
+    expect(url.pathname).toBe('/settings/ui-reference');
     expect(url.searchParams.get('section')).toBe(expectedSection);
     expect(url.searchParams.get('component')).toBe(entry.id);
     for (const section of ['elements','components','compositions','elements-old','components-old','compositions-old']) expect(referenceSection(section, entry.id)).toBe(expectedSection);
@@ -129,6 +132,18 @@ test('the permanent reference and its examples require an administrator', () => 
     expect(rejection).toMatchObject(user ? { status: 403 } : { status: 303, location: '/login?next=/ui-preview' });
   }
   expect(load(event({ role: 'admin' }))).toBeUndefined();
+});
+
+test('old reference bookmarks preserve the selected item and variant after the admin check', async () => {
+  const url = new URL('http://localhost/ui-preview?section=menus&menu=work&variant=episode');
+  const event = (parent: () => Promise<unknown>) => ({ url, parent }) as Parameters<typeof redirectReference>[0];
+  let checked = false;
+  await expect(redirectReference(event(async () => { checked = true; return {}; }))).rejects.toMatchObject({
+    status: 303, location: '/settings/ui-reference' + url.search,
+  });
+  expect(checked).toBe(true);
+  const denied = { status: 403 };
+  await expect(redirectReference(event(async () => { throw denied; }))).rejects.toBe(denied);
 });
 
 test('explicit reference recipes account for every production route and feature-owned Svelte file',()=>{

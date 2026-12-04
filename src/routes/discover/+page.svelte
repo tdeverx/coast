@@ -9,10 +9,11 @@
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   import Heading from '#lib/ui/components/Heading.svelte';
   import MediaHero from '#lib/ui/components/MediaHero.svelte';
+  import MainPageSkeleton from '#lib/ui/pages/MainPageSkeleton.svelte';
   import Shelf from '#lib/ui/components/Shelf.svelte';
 
   import type { PageData } from './$types';
-  let { data }: { data:Pick<PageData,'selection'|'featured'|'selected'|'tmdb'|'configured'> } = $props();
+  let { data }: { data:Pick<PageData,'selection'|'selected'|'overview'> } = $props();
   setContext('profile-read-only', () => !page.data.user);
   import { useClient } from '#lib/ui/client-context.js';
   const {preview} = useClient();
@@ -24,10 +25,14 @@
 </script>
 
 <svelte:head><title>Discover · Coast</title></svelte:head>
-{#if data.featured.length && !section}
-  <MediaHero items={data.featured} context="discover" />
+{#await data.overview}
+  <MainPageSkeleton title="Discover" hero />
+{:then overview}
+{#if overview}
+{#if overview.featured.length && !section}
+  <MediaHero items={overview.featured} context="discover" />
 {/if}
-<div class="content" class:page={!data.featured.length || !!section} style="padding-bottom:90px">
+<div class="content" class:page={!overview.featured.length || !!section} style="padding-bottom:90px">
   {#if section}
     <Button href={`/discover?view=${data.selection.surface}`} emphasis="subtle" icon="left">Discover</Button>
     {#if recommendation}
@@ -41,20 +46,26 @@
       {/key}
     {/if}
   {:else}
-    {#if !data.featured.length}<Heading variant="page" title="Discover" />{/if}
+    {#if !overview.featured.length}<Heading variant="page" title="Discover" />{/if}
     {#if enabled}
       {#key `${data.selection.surface}:${page.data.user?.id}`}
-        {#if data.selection.surface==='watch' && !data.configured && !data.featured.length && page.data.user?.role==='admin'}
+        {#if data.selection.surface==='watch' && !overview.configured && !overview.featured.length && page.data.user?.role==='admin'}
           <Button href="/settings/integrations" emphasis="subtle">Set up discovery</Button>
         {/if}
         <DynamicFeed {category} mode="generic" />
-        {#if data.tmdb}<p class="small quiet attribution">Metadata provided by TMDB. This product is not endorsed or certified by TMDB.</p>{/if}
+        {#if overview.tmdb}<p class="small quiet attribution">Metadata provided by TMDB. This product is not endorsed or certified by TMDB.</p>{/if}
       {/key}
     {:else}
       <EmptyState title="Discover is unavailable" description="Choose an enabled media type." icon="discover" />
     {/if}
   {/if}
 </div>
+{:else}
+  <MainPageSkeleton title="Discover" failed />
+{/if}
+{:catch}
+  <MainPageSkeleton title="Discover" failed />
+{/await}
 
 <style>
   .attribution { margin-top: var(--gutter); }

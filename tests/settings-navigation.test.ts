@@ -61,6 +61,8 @@ test('sidebar subpages keep their parent and do not animate when only pagination
   const page = (href: string) => settingsPage(new URL(href, base));
 
   expect(page('/settings/appearance')).toMatchObject({ parent: '/settings', depth: 1 });
+  expect(page('/settings/seasonal-effects')).toMatchObject({ parent: '/settings/appearance', depth: 2, admin: false });
+  expect(page('/settings/ui-reference')).toMatchObject({ parent: '/settings/developer', depth: 3, admin: true });
   expect(page('/settings/pending')).toMatchObject({ parent: '/settings/sync', depth: 3 });
   for (const section of ['features', 'language', 'collection']) {
     expect(page(`/settings/${section}`)).toMatchObject({ parent: '/settings', depth: 1 });
@@ -94,7 +96,7 @@ test('new settings destinations retain their position and access boundaries', ()
   expect(settingsTargetAllowed(settingsTarget(permissions, base)!, { role: 'admin' })).toBe(true);
   expect(settingsTarget('/settings/features-policy', base)).toBeNull();
   expect(page('/settings/admin?view=announcements')).toMatchObject({ parent: '/settings/admin', title: 'Announcements' });
-  for (const href of ['/settings/privacy', '/settings/notifications', '/settings/language', '/settings/playback']) {
+  for (const href of ['/settings/privacy', '/settings/notifications', '/settings/language', '/settings/playback', '/settings/seasonal-effects']) {
     expect(settingsTargetAllowed(settingsTarget(href, base)!, managed)).toBe(true);
   }
   for (const href of ['/settings/sync', '/settings/playback-invitations', connectionPageHref(id), integrationPageHref(id), memberPageHref(id, 'access')]) {
@@ -113,7 +115,7 @@ test('both Personalise URLs open the gated Settings page', () => {
 
 test('preference pages reuse the layout snapshot while live data pages still need the server', () => {
   const page = (href: string) => settingsPage(new URL(href, base));
-  for (const href of ['/settings', '/settings/features', '/settings/notifications', '/settings/appearance', '/settings/language',
+  for (const href of ['/settings', '/settings/features', '/settings/notifications', '/settings/appearance', '/settings/seasonal-effects', '/settings/ui-reference', '/settings/language',
     '/settings/playback', '/settings/privacy', '/settings/account?view=profile', '/settings?area=admin', '/settings/policies']) {
     expect(settingsUsesLayout(page(href), false)).toBe(true);
   }

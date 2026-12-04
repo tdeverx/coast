@@ -1,6 +1,8 @@
 <script lang="ts">
   import { reportFailure, useClient } from '#lib/ui/client-context.js';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
+  import { defaultSeasonalPreferences } from '#lib/seasonal/defaults.js';
+  import { seasonalPreview } from '#lib/seasonal/preview.js';
   import AccountAccessControls from './AccountAccessControls.svelte';
   import { metadataFamilies, metadataProviders, sourcePreference, type MetadataFamily, type MetadataProviderName } from '#lib/catalogue/metadata/resolve.js';
   import ServiceHeader from '#lib/auth/ui/ServiceHeader.svelte';
@@ -57,6 +59,8 @@
   const loadConnections = () => import('#lib/ui/components/ConnectionCard.svelte');
   const loadMemberInvites = () => import('#lib/auth/ui/MemberInvites.svelte');
   const loadInvites = () => import('./AdminInviteSettings.svelte');
+  const loadSeasonalControls = () => import('../SeasonalEffectsSettings.svelte');
+  const loadReferenceEditor = () => import('../../../routes/ui-preview/ReferenceEditor.svelte');
   const { change, preview, feedback } = useClient();
   type CardEditor = typeof import('#lib/ui/cards/editor/CardLayoutEditor.svelte').default;
   let { data, target, open = true, onclose, onclosed, onsection = navigateMedia, cardEditor: LoadedCardEditor, collectionPolicy }: {
@@ -75,6 +79,7 @@
   const showAdmin = $derived(canViewAnalytics(viewer));
   const showAnalytics = $derived(showAdmin && capabilities?.analyticsDashboard === true);
   const personalising = $derived(location.section === 'personalise');
+  const referenceOpen = $derived(location.section === 'ui-reference' && showAdmin);
   const analyticsSectionOpen = $derived(showAnalytics && (location.section === 'insights' || location.section === 'library-insights'));
   const dashboardOpen = $derived(open && analyticsSectionOpen);
   const returnToQuickAccess = $derived(!preview && page.state.settingsPreviousHref === quickAccessHome
@@ -271,11 +276,17 @@
   }, fields));
   const dirty = $derived(canEditName ? displayName.trim() !== (viewer?.settings.profile?.displayName ?? '')
     : fields.length > 0 && JSON.stringify(draft) !== saved);
+  $effect(() => {
+    if (preview || !open || location.section !== 'seasonal-effects' || !viewer || !dirty) return;
+    seasonalPreview.set({ userId: viewer.id, preferences: $state.snapshot(prefs.seasonalEffects) });
+    return () => seasonalPreview.set(null);
+  });
   function readPreferences() {
     const defaults = data.defaults;
     const settings = viewer?.settings;
     const preferences = structuredClone({
       ...defaults, ...settings,
+      seasonalEffects: settings?.seasonalEffects ?? defaultSeasonalPreferences(),
       subtitleLanguages: settings?.subtitleLanguages ?? defaults.subtitleLanguages,
     });
     if (preferences.notificationLevel === 'silent') preferences.notificationLevel = null;
@@ -506,9 +517,17 @@
 
 <svelte:head>{#if open && !preview}<title>{location.title} · Coast</title>{/if}</svelte:head>
 <SettingsSidebar {open} label={location.quick ? 'Quick access' : location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed}
-  dashboard={dashboardOpen ? analyticsDashboard : undefined} fullBackdrop={personalising || dashboardOpen}>
+  dashboard={dashboardOpen ? analyticsDashboard : undefined} fullBackdrop={personalising || dashboardOpen || referenceOpen}>
   {#snippet children(previewDock)}
-    {#if personalising}
+    {#if referenceOpen}
+      {#await loadReferenceEditor()}
+        {@render sidebarPage(loadingSection)}
+      {:then { default: ReferenceEditor }}
+        <ReferenceEditor url={settingsUrl} {previewDock} backHref={location.parent ?? '/settings/developer'} onback={backSettings} navigate={onsection} />
+      {:catch}
+        {@render sidebarPage(failedSection)}
+      {/await}
+    {:else if personalising}
       {#if LoadedCardEditor}
         {@render personalisePage(LoadedCardEditor, previewDock)}
       {:else}
@@ -679,6 +698,18 @@
               <AuthSurface>{@render pageLink('Personalise', personaliseSettings, 'settings05')}</AuthSurface>
             {/if}
           </SettingsGroup>
+          <AuthSurface>{@render pageLink('Seasonal effects', '/settings/seasonal-effects', 'sparkle')}</AuthSurface>
+        </form>
+      {:else if data.section === 'seasonal-effects'}
+        <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+          {#await loadSeasonalControls()}
+            {@render loadingSection()}
+          {:then { default: SeasonalEffectsSettings }}
+            <SeasonalEffectsSettings value={prefs.seasonalEffects} disabled={busy} onchange={value => prefs.seasonalEffects = value}
+              onreset={preview ? undefined : () => window.dispatchEvent(new Event('coast:reset-seasonal-buildup'))} />
+          {:catch}
+            {@render failedSection()}
+          {/await}
         </form>
       {:else if data.section === 'language'}
         <form id={draftForm} class="settings-sections form-width" onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
@@ -1486,7 +1517,7 @@
               <SettingsSwitch label="Developer mode" icon="sliders" descriptionBelow bind:checked={policy.developerMode}
                 description="Pause automatic jobs, queued work and cleanup. Running jobs finish, and you can still run jobs manually." />
             </SettingsGroup>
-          <AuthSurface>{@render pageLink('UI reference', '/ui-preview', 'sliders')}</AuthSurface>
+          <AuthSurface>{@render pageLink('UI reference', '/settings/ui-reference', 'sliders')}</AuthSurface>
         </form>
       {:else if data.section === 'activity'}
         <div class="settings-sections form-width">

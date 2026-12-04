@@ -97,6 +97,7 @@ type VariantPlacement = { owner?: ComponentName; prefix?: string; states?: Recor
 const variants: Readonly<Record<string, VariantPlacement>> = {
   'account.invites': {owner:'FriendsPanel'},
   'editor.toggle': {owner:'Toggle'},
+  'editor.carousel': {owner:'SegmentedControl'},
   'editor.value': {owner:'InlineField'},
   'onboarding.services': {states:{'profile-fields':'ProfileEditor'}},
   'onboarding.panels': {owner:'SegmentedControl',prefix:'Onboarding transition'},
@@ -129,7 +130,7 @@ function countUses(specimen: typeof specimens[number]) {
 const reviewAreas = [
   {label:'Login', owners:['account.auth','AccountFields','account.surface','account.identity']},
   {label:'Onboarding', owners:['onboarding.services','AccountFields','account.surface','SegmentedControl','OperationProgress']},
-  {label:'Personalisation', owners:['editor.personalise','editor.picker','editor.disclosure','editor.carousel','editor.separator','Toggle','account.surface']},
+  {label:'Personalisation', owners:['editor.personalise','editor.picker','editor.disclosure','SegmentedControl','editor.separator','Toggle','account.surface']},
   {label:'Cards', owners:['MediaCard','ActivityHeader','SocialControls','TextLink','Shelf']},
 ];
 
@@ -186,7 +187,7 @@ export function referenceHref(id: string) {
   if (!result) throw new Error(`Unknown UI reference: ${id}`);
   const query = new URLSearchParams({section:result.entry.section, component:result.entry.id});
   if (id !== result.entry.id) query.set('scenario', result.state.id);
-  return `/ui-preview?${query}`;
+  return `/settings/ui-reference?${query}`;
 }
 
 export function referenceSection(value: string | null, item?: string | null) {

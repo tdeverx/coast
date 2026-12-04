@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadingPulse } from '#lib/ui/visibility.js';
  import {onDestroy,untrack,setContext} from 'svelte';
  import Dialog from './Dialog.svelte';
  import Heading from './Heading.svelte';
@@ -168,7 +169,7 @@
   {#if selectedView==='links'?linksLoading:streamsLoading}
    <span class="sr-only" role="status">{selectedView==='links'?'Loading shared links…':'Loading server streams…'}</span>
    {#each [0,1] as item (item)}
-    <div class="stream-placeholder" aria-hidden="true">
+    <div class="stream-placeholder" use:loadingPulse aria-hidden="true">
      <span class="skeleton artwork-placeholder media-surface-edge"></span>
      <span class="skeleton skeleton-line title-placeholder"></span>
      <span class="skeleton skeleton-line detail-placeholder"></span>

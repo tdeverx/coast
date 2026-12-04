@@ -56,6 +56,16 @@
   const clock = useClock('second', () => !preview);
   const companion = $derived(provider.companion as CompanionState | undefined);
   const pluginHealthy = $derived(provider.schedule.updatesEnabled && companionHealthy(companion, clock.now, provider.schedule.updatesIntervalMinutes));
+  const pluginStatus = $derived.by(() => {
+    if (pluginHealthy) return 'Caught up · Native live polling is replaced; full reconciliation remains.';
+    if (companion?.reason) return companion.reason;
+    switch (companion?.status) {
+      case 'healthy': return 'Waiting for the next Jellyfin update.';
+      case 'catching-up': return 'Catching up on Jellyfin changes.';
+      case 'reconciling': return 'Reconciling after a feed reset or incomplete updates · Native polling remains.';
+      default: return 'Plugin not detected yet · Native polling remains.';
+    }
+  });
 
   const countdown = $derived(timing?.nextAt
     ? Math.max(0, Math.ceil((new Date(timing.nextAt).getTime() - clock.now) / 1000))
@@ -257,7 +267,7 @@
         >Needs attention</span
       >{/if}
       </div>
-  {#if provider.provider==='jellyfin'&&task.kinds[0]==='jellyfin.updates'}<p class="small">{pluginHealthy?'Caught up · Native live polling is replaced; full reconciliation remains.':companion?.reason??(companion?.status==='reconciling'?'Reconciling after a feed reset or incomplete updates · Native polling remains.':'Plugin not detected yet · Native polling remains.')}</p>{/if}
+  {#if provider.provider==='jellyfin'&&task.kinds[0]==='jellyfin.updates'}<p class="small">{pluginStatus}</p>{/if}
   {#if provider.provider==='jellyfin'&&['jellyfin.sync','jellyfin.library'].includes(task.kinds[0])&&pluginHealthy}<p class="small">Plugin changes between full reconciliations every {provider.schedule.fullIntervalHours} hours. The minute interval is the polling fallback.</p>{/if}
   {#if task.scope === 'library'}<p class="small">
           Full scan every {provider.schedule.fullIntervalHours} hours{#if progress?.fullCompletedAt}

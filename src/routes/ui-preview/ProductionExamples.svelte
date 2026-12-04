@@ -18,7 +18,6 @@
   import PreviewDisclosure from '#lib/ui/cards/editor/PreviewDisclosure.svelte';
   import PreviewToggle from '#lib/ui/cards/editor/PreviewToggle.svelte';
   import PreviewValueInput from '#lib/ui/cards/editor/PreviewValueInput.svelte';
-  import SettingsCarousel from '#lib/ui/cards/editor/SettingsCarousel.svelte';
   import SettingsPanels from '#lib/ui/cards/editor/SettingsPanels.svelte';
   import { cardLayoutKey, type CardLayouts } from '#lib/ui/cards/layout.js';
   import { useClient } from '#lib/ui/client-context.js';
@@ -28,6 +27,7 @@
   const sections = [{value:'sample',label:'Sample'}, {value:'badges',label:'Badges'}, {value:'metadata',label:'Metadata'}];
   let selected = $state<string>('title'), text = $state('Title'), checked = $state(true);
   let section = $state('sample'), direction = $state<-1|1>(1);
+  let carousel = $state<{ step(direction: -1 | 1): void }>(null!);
   const currentSection = $derived(String(options.section??section));
   function changeSection(value:string,step:-1|1) {
     section=value;
@@ -65,7 +65,7 @@
     {:else if name === 'account.identity'}
       <AuthSurface><div class="menu-row"><AccountIdentity name="Alex" detail={options.detail===false?undefined:'Administrator'} avatar={scenario==='artwork'?'/coast-mark.png':null} status={scenario==='status'?'online':undefined}/></div></AuthSurface>
     {:else if name === 'onboarding.panels'}
-      <AuthSurface anchor><SegmentedControl label="Onboarding sections" material="clear" value={section} options={sections} onchange={value=>section=value}/></AuthSurface>
+      <AuthSurface anchor><SegmentedControl label="Onboarding sections" value={section} options={sections} onchange={value=>section=value}/></AuthSurface>
       <SegmentPanels index={sections.findIndex(option=>option.value===section)} vertical={scenario==='vertical'}>
         {#snippet children(index)}<AuthSurface><div class="menu-row">{sections[index].label}</div></AuthSurface>{/snippet}
       </SegmentPanels>
@@ -83,7 +83,15 @@
       <AuthSurface><PreviewValueInput label="Title" value={text} defaultValue="Title" placeholder="Title" update={value=>text=value} resettable/></AuthSurface>
     {:else if name === 'editor.carousel'}
       <SettingsPanels section={currentSection} {direction}>{#snippet children(value)}<p>{sections.find(item=>item.value===value)?.label}</p>{/snippet}</SettingsPanels>
-      <SettingsCarousel options={sections} value={currentSection} onchange={changeSection}/>
+      {#if scenario === 'overflow'}
+        <div class="narrow-segment"><SegmentedControl label="Sections" options={sections} value={currentSection} onchange={changeSection}/></div>
+      {:else}
+        <div class="paged-segment">
+          <Button size="segment" icon="arrowLeft" label="Previous section" onclick={() => carousel.step(-1)}/>
+          <SegmentedControl paged bind:this={carousel} label="Sections" options={sections} value={currentSection} onchange={changeSection}/>
+          <Button size="segment" icon="arrow" label="Next section" onclick={() => carousel.step(1)}/>
+        </div>
+      {/if}
     {:else if name === 'onboarding.services'}
       {#if scenario==='profile-fields'}<AuthSurface><ProfileFields displayName="Alex"/></AuthSurface>
       {:else if scenario==='trakt-pairing'}
@@ -104,4 +112,7 @@
 <style>
   .production-example {width:min(100%,var(--auth-width));display:grid;gap:var(--auth-gap);}
   .editor-preview {width:100%;height:min(68dvh,680px);position:relative;contain:layout paint;overflow:auto;}
+  .narrow-segment {width:min(100%, 10rem);}
+  .paged-segment {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--auth-gap);}
+  .production-example :global(.section-panels) {min-block-size:var(--control-height);}
 </style>

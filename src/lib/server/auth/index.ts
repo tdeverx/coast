@@ -9,6 +9,7 @@ import type { CoastAccess } from '#lib/auth/invites.js';
 import type { SQL } from 'bun';
 import { usernameSchema, passwordSchema } from '#lib/auth/registration.js';
 import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
+import { seasonalPreferencesSchema } from '#lib/seasonal/schema.js';
 import { socialNotificationSettingsSchema, socialSettingsSchema } from '#lib/social/model.js';
 import * as v from 'valibot';
 import { and, eq } from 'drizzle-orm';
@@ -427,6 +428,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   listenThreshold: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
   fullWidth: v.boolean(),
   liquidGlass: v.boolean(),
+  seasonalEffects: seasonalPreferencesSchema,
   originalTitles: v.boolean(),
   monochromeMissing: v.boolean(),
   sanitizeOddReadingPages: v.boolean(),
@@ -537,7 +539,7 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
 }
 
 const resettablePreferences = ['action','syncConflictWinner','clearPlaysOnUnwatch','collection','listenThreshold','fullWidth','liquidGlass',
-  'originalTitles','monochromeMissing','sanitizeOddReadingPages','region','theme','notificationLevel','notificationsSilenced',
+  'seasonalEffects','originalTitles','monochromeMissing','sanitizeOddReadingPages','region','theme','notificationLevel','notificationsSilenced',
   'subtitleLanguages','subtitlesAlways','subtitlePrompt','preferOriginalAudio'] as const;
 
 export async function resetUserSettings(actor: SessionUser | null) {

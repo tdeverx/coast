@@ -4,6 +4,7 @@ export const personalSettings = [
   ['language', 'Language & region'],
   ['features', 'Features'],
   ['appearance', 'Appearance'],
+  ['seasonal-effects', 'Seasonal effects'],
   ['playback', 'Playback & reading'],
   ['playback-invitations', 'Playback invitations'],
   ['collection', 'Collection'],
@@ -30,6 +31,7 @@ export const administratorSettings = [
   ['policies', 'Policies'],
   ['activity', 'Activity & diagnostics'],
   ['developer', 'Developer tools'],
+  ['ui-reference', 'UI reference'],
 ] as const;
 export const settingsSections = [...personalSettings, ...administratorSettings];
 export const settingsTitles: Record<string, string> = Object.fromEntries(settingsSections);
@@ -41,6 +43,7 @@ export const preferenceFields = {
   privacy: ['social', 'shareDemand'],
   notifications: ['notificationLevel', 'socialNotifications', 'features'],
   appearance: ['fullWidth', 'liquidGlass', 'monochromeMissing'],
+  'seasonal-effects': ['seasonalEffects'],
   language: ['originalTitles', 'region'],
   playback: ['listenThreshold', 'preferOriginalAudio', 'subtitlesAlways', 'subtitleLanguages', 'subtitlePrompt', 'sanitizeOddReadingPages'],
   sync: ['syncConflictWinner', 'clearPlaysOnUnwatch'],
@@ -61,7 +64,7 @@ export const policyPages = {
 } as const;
 
 export const libraryOnlySettings = [
-  'account', 'appearance', 'features', 'language', 'notifications', 'playback', 'privacy',
+  'account', 'appearance', 'seasonal-effects', 'features', 'language', 'notifications', 'playback', 'privacy',
 ] as const satisfies readonly SettingsSection[];
 
 export function selectSettings<T extends object>(settings: T, keys: readonly string[]) {

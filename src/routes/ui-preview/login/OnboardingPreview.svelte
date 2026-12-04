@@ -257,7 +257,7 @@
   <nav class="onboarding-nav" aria-label="Onboarding navigation">
     <AuthSurface anchor><Button size="segment" icon="arrowLeft" label={step === 'profile' && !account.libraryOnly ? 'Back to services' : 'Back to login'}
       onclick={step === 'profile' && !account.libraryOnly ? () => { step = 'services'; } : onfinish}/></AuthSurface>
-    <AuthSurface anchor><SegmentedControl label="Onboarding progress" options={steps} value={step} material="clear"
+    <AuthSurface anchor><SegmentedControl label="Onboarding progress" options={steps} value={step}
       onchange={value => { if (value === 'services' || value === 'profile') step = value; }}/></AuthSurface>
     <AuthSurface anchor><Button size="segment" icon="arrow" label={step === 'imports' ? 'Return to login' : 'Continue'}
       disabled={(step === 'services' && !canContinue) || (step === 'imports' && !finished)} onclick={advance}/></AuthSurface>

@@ -112,3 +112,30 @@ test('card replacement aborts old requests and discards results outside the new 
   await settle(); expect(visible).toEqual({ new: badge });
   enrichment.cancel();
 });
+
+test('scrolling across a pending batch reuses the overlap and only publishes cards still in view', async () => {
+  const calls: { ids: string[]; signal: AbortSignal; response: ReturnType<typeof deferred> }[] = [];
+  let visible: SocialEnrichment = {};
+  const enrichment = createSocialEnrichment((ids, signal) => {
+    const response = deferred();
+    calls.push({ ids, signal, response });
+    return response.promise;
+  }, value => { visible = value; });
+  const show = (ids: string[]) => enrichment.update({ scope: 'same shelf', active: true, ids });
+  show(['a', 'b', 'c']);
+  show(['b', 'c', 'd']);
+  show(['c', 'd', 'e']);
+  expect(calls.map(call => call.ids)).toEqual([['a', 'b', 'c'], ['d']]);
+  expect(calls[0].signal.aborted).toBe(false);
+  calls[0].response.resolve({ a: badge, b: badge, c: badge });
+  await settle();
+  expect(visible).toEqual({ c: badge });
+  expect(calls[2].ids).toEqual(['e']);
+  show(['e']);
+  expect(calls[1].signal.aborted).toBe(true);
+  calls[1].response.resolve({ d: badge });
+  calls[2].response.resolve({ e: badge });
+  await settle();
+  expect(visible).toEqual({ e: badge });
+  enrichment.cancel();
+});

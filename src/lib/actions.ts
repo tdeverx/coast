@@ -6,6 +6,10 @@ export const actionLabels = {watch:'Watch',listen:'Listen',play:'Play',read:'Rea
 export const actionIcons = {watch:'film',listen:'volume',play:'gamepad',read:'library'} as const;
 export const actionCategories = {watch:'screen',listen:'music',play:'game',read:'reading'} as const;
 export const actionRoutes = ['/for-you','/library','/discover','/search'];
+/** The header and page shell follow the same router-owned pending destination. */
+export function mainPageDestination(from?: string | null, to?: string | null) {
+  return from && to && from !== to && actionRoutes.includes(from) && actionRoutes.includes(to) ? to : undefined;
+}
 export function actionOptions(config:MediumFeatures) {
   return actionValues.filter(value=>surfaceEnabled(config,value)).map(value=>({value,label:actionLabels[value]}));
 }

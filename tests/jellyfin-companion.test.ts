@@ -44,6 +44,33 @@ test('healthy plugin schedules retain reconciliation and manual fallback; stale 
  expect(companionHealthy(settings.companion,now-1,1)).toBe(false);
  expect(eligibleTaskAccounts('jellyfin.updates',[{...account,role:'user'},account],schedule,{},true)).toEqual([account]);
 });
+test('a late or still-paging feed gets another poll before an expensive fallback scan', () => {
+ const minute = 60000, day = 24 * 60 * minute;
+ const completed = new Date(now - 60 * minute);
+ const account = {id:'source', externalUserId:user, role:'admin', settings:{}, userCompleted:completed};
+ const settings = {
+   companion:{connectionId:'source', generation:'generation', checkedAt:new Date(now).toISOString(), status:'healthy' as const},
+   libraryScan:{connectionId:'source', externalUserId:user, fullCompletedAt:completed.toISOString()},
+ };
+ const schedule = providerSchedule('jellyfin');
+ for (const kind of ['jellyfin.library', 'jellyfin.sync']) {
+   const task = serviceTasks('jellyfin').find(t => t.kinds[0] === kind)!;
+   const deadline = now + 5 * minute;
+   for (const age of [197200, 217900, 4 * minute, 5 * minute]) {
+     expect(taskDue(task, schedule, settings, account, {}, now + age).at).toBe(deadline);
+   }
+   const paging = {...settings, companion:{...settings.companion, status:'catching-up' as const}};
+   expect(taskDue(task, schedule, paging, account, {}, now + minute).at).toBe(deadline);
+   const recovered = {...settings, companion:{...settings.companion, checkedAt:new Date(now + 4 * minute).toISOString()}};
+   expect(taskDue(task, schedule, recovered, account, {}, deadline).at).toBe(+completed + day);
+   expect(taskDue(task, schedule, settings, account, {}, now + 4 * minute, true).at).toBe(now + 4 * minute);
+   const due = new Date(now - day);
+   expect(taskDue(task, schedule, {...settings, libraryScan:{...settings.libraryScan,fullCompletedAt:due.toISOString()}}, {...account,userCompleted:due}, {}, now + 4 * minute).at).toBe(now);
+   for (const status of ['unavailable','reconciling'] as const) {
+     expect(taskDue(task,schedule,{...settings,companion:{...settings.companion,status}},account,{},now+minute).at).toBeLessThan(now);
+   }
+ }
+});
 test('companion discovery backs off when absent, while authenticated requests retain the token header',async()=>{
  let request='';let auth='';
  const adapter=new JellyfinAdapter(async(path,init)=>{request=path;auth=new Headers(init?.headers).get('Authorization')!;return page();},'device','token');

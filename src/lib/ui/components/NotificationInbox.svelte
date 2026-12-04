@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadingPulse } from '#lib/ui/visibility.js';
   import { useRetention } from '#lib/ui/retention.js';
   import { reportFailure } from '#lib/ui/client-context.js';
  import {page} from '$app/state';
@@ -123,7 +124,7 @@
   <div class="loading">
    <span class="sr-only" role="status">Loading notifications…</span>
    {#each [1,2,3] as row (row)}
-    <article aria-hidden="true">
+    <article aria-hidden="true" use:loadingPulse>
      <div class="notice-copy">
       <div class="notice-heading">
        <span class="skeleton skeleton-circle prefix-placeholder"></span>

@@ -53,3 +53,30 @@ test('missing observer support retains hidden-document admission and cleanup',as
   expect(values).toEqual([false]);state.hide(false);expect(values).toEqual([false,true]);release();expect(state.listeners.size).toBe(0);
  });
 });
+
+test('the shared skeleton pulse only runs near a visible document and releases loaded artwork', async () => {
+ await environment(({loadingPulse}, state) => {
+  const attributes = new Set<string>();
+  const node = {
+   toggleAttribute: (name: string, on: boolean) => on ? attributes.add(name) : attributes.delete(name),
+   removeAttribute: (name: string) => attributes.delete(name),
+  } as unknown as HTMLElement;
+  const pulse = loadingPulse(node, false);
+  expect(state.observed.size).toBe(0);
+  pulse.update(true);
+  state.deliver([{target:node, isIntersecting:true}]);
+  expect(attributes.has('data-loading-pulse')).toBe(true);
+  state.hide(true);
+  expect(attributes.size).toBe(0);
+  state.hide(false);
+  state.deliver([{target:node, isIntersecting:false}]);
+  expect(attributes.size).toBe(0);
+  state.deliver([{target:node, isIntersecting:true}]);
+  pulse.update(false);
+  expect(attributes.size).toBe(0);
+  expect(state.observed.size).toBe(0);
+  pulse.update(true);
+  pulse.destroy();
+  expect(state.listeners.size).toBe(0);
+ });
+});

@@ -491,7 +491,7 @@
 {/snippet}
 
 {#snippet profileNavigation()}
-  <SegmentedControl material="clear" presentation="navigation" label="Profile sections"
+  <SegmentedControl label="Profile sections"
     value={profileSegment} options={profileSegments} onchange={selectProfileSegment} />
 {/snippet}
 

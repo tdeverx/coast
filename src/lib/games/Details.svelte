@@ -164,8 +164,6 @@
 
 {#snippet activitySelection()}
   <SegmentedControl
-    material="clear"
-    presentation="navigation"
     label="Playthrough"
     value={playthrough?.id ?? ''}
     options={data.item.playthroughs.map((entry, index) => ({

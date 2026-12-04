@@ -61,6 +61,7 @@ export type UserSettings = {
   clearPlaysOnUnwatch?: boolean;
   fullWidth?: boolean;
   liquidGlass?: boolean;
+  seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;
   monochromeMissing?: boolean;
   sanitizeOddReadingPages?: boolean;
