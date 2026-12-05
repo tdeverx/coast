@@ -19,6 +19,7 @@ export const featureDefinitions = [
   ['cardTasteScores', 'Taste matches on cards', 'Show personal match scores on media cards. Requires Personalisation.'],
   ['homeProfiles', 'Home profiles', 'Manage profiles that belong to your Coast home.'],
   ['browseSidebar', 'Browse sidebar', 'Open a left-hand drawer for mediums, pages and shortcuts.'],
+  ['rowReflections', 'Artwork reflections', 'Reflect card artwork in the glass of media row selectors.'],
   ['analyticsDashboard', 'Analytics dashboard', 'Show activity widgets in Settings and Admin. Collection is managed separately.'],
   ['api', 'Application API', 'Allow scoped application tokens and webhook delivery.'],
 ] as const;
@@ -48,7 +49,7 @@ const experimentFields = {
   parties: 'experimentalParties', planning: 'experimentalPlanning',
   richToasts: 'experimentalRichToasts', cardTasteScores: 'experimentalCardTasteScores',
 } as const;
-const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar', 'analyticsDashboard']);
+const optInExperiments = new Set<Feature>(['homeProfiles', 'browseSidebar', 'rowReflections', 'analyticsDashboard']);
 export const experimentalFeatures = [...Object.keys(experimentFields), ...optInExperiments] as readonly Feature[];
 
 export function featurePreferenceEnabled(key: Feature, choices?: FeatureChoices) {
@@ -84,5 +85,5 @@ export function featureValues(config: FeatureConfiguration, choices?: FeatureCho
 
 export function hasWithdrawnFeatures(previous:FeatureValues,next:FeatureValues) {
   // Home profiles retires its own sessions when access changes.
-  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores','browseSidebar','analyticsDashboard'].includes(key)&&previous[key]&&!next[key]);
+  return featureDefinitions.some(([key])=>!['cardLayouts','homeProfiles','richToasts','cardTasteScores','browseSidebar','rowReflections','analyticsDashboard'].includes(key)&&previous[key]&&!next[key]);
 }

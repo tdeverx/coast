@@ -596,7 +596,6 @@
       "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
-      "src/lib/ui/components/MediaDetailRows.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PartyCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
@@ -610,7 +609,6 @@
     "elements": [
       "Button",
       "DetailCard",
-      "MediaCard",
       "RowFilter",
       "SegmentedControl",
       "Shelf"
