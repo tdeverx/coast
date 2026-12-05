@@ -16,6 +16,7 @@
   import { createShelfContinuation } from '#lib/ui/shelves/continuation.svelte.js';
   import { createShelfBulkSelection, shelfSelectionLimit, shelfSelectionTarget } from '#lib/ui/shelves/bulk-selection.svelte.js';
   import { anchorAfterShelf } from '#lib/ui/shelf-position.js';
+  import { reflectShelfArtwork, type ShelfReflectionLayer } from '#lib/ui/shelves/artwork-reflection.js';
   import { lazyContent } from '#lib/ui/lazy-content.js';
   import Pagination from './Pagination.svelte';
   import { createSequencePlayback } from '#lib/ui/controls/sequence.svelte.js';
@@ -73,7 +74,7 @@
     artworkStyle?: MediaCardArtwork;
     artworkPriority?: ArtworkPriority;
     mediaKind?: 'screen' | 'music' | 'game' | 'reading';
-    segments?: Snippet;
+    segments?: Snippet<[layeredGlass?: boolean]>;
     styleSegment?: string;
     filterGroups?: FilterGroup[];
     filterReset?: FilterReset;
@@ -272,6 +273,31 @@
     if (displaySize !== 'panel') return contextGesture(node, point => styleMenu?.openAt(point));
   }
 
+  let headingNode = $state<HTMLDivElement>();
+  let reflectionStrip = $state<HTMLDivElement>();
+  let reflectionViewport = $state<HTMLDivElement>();
+  let reflectionLayer = $state.raw<ShelfReflectionLayer>();
+  let reflectionNear = $state(false);
+  const reflectionEligible = $derived(page.data.capabilities?.rowReflections === true && displayLayout === 'row' &&
+    !displayMixed && !children && !journal && !panels && displaySize !== 'panel' &&
+    (headerControls.segments.length > 0 || !!customSegments));
+  const layeredGlass = $derived(reflectionEligible && reflectionNear);
+  const reflecting = $derived(layeredGlass && entries.length > 0 && !bulk.active);
+  $effect(() => {
+    if (!reflectionEligible || !headingNode) return;
+    const stop = observeVisibility(headingNode, near => { reflectionNear = near; });
+    return () => { stop(); reflectionNear = false; };
+  });
+  $effect(() => {
+    if (!reflecting || !rail.scroller || !headingNode || !reflectionStrip || !reflectionViewport) return;
+    const layer = reflectShelfArtwork(rail.scroller, headingNode, reflectionViewport, reflectionStrip);
+    reflectionLayer = layer;
+    return () => {
+      reflectionLayer = undefined;
+      layer?.destroy();
+    };
+  });
+
   reportFailure(()=>({text:displayError,retry:adapter ? continuation.retry : retry}));
 </script>
 
@@ -298,8 +324,11 @@
  {#each headerControls.availability as control (control.label)}<Button {...availabilityControl(control.value === 'available', value => selectControl(control, value ? 'available' : 'all'), control.label)} />{/each}
 {/snippet}
 {#snippet sectionSegments()}
- {#each headerControls.segments as control (control.label)}<SegmentedControl label={control.label} value={control.value} options={control.options??[]} onchange={value=>selectControl(control,value)} />{/each}
- {@render customSegments?.()}
+ {#each headerControls.segments as control, index (control.label)}
+   <SegmentedControl label={control.label} value={control.value} options={control.options??[]}
+     layeredGlass={layeredGlass && index === 0} onchange={value=>selectControl(control,value)} />
+ {/each}
+ {@render customSegments?.(layeredGlass && !headerControls.segments.length)}
 {/snippet}
 {#snippet sectionControls()}
  {@render availabilityToggles()}
@@ -334,7 +363,10 @@
       {#snippet cardAction()}{@render captionAction?.(item as T)}{/snippet}
       {#snippet cardBody()}{@render body?.(item as T)}{/snippet}
       {#snippet cardFooter()}{@render footer?.(item as T)}{/snippet}
-      <MediaCard {item} {...cardStyle} retain={()=>adapter?.retain?.(entry.key)??(()=>{})} social={social['workId' in item?item.workId??item.id:item.id]}
+      <MediaCard {item} {...cardStyle}
+        reflection={reflecting && reflectionLayer && slot % displayRows === 0
+          ? {layer: reflectionLayer, column: Math.floor(slot / displayRows) + 1} : undefined}
+        retain={()=>adapter?.retain?.(entry.key)??(()=>{})} social={social['workId' in item?item.workId??item.id:item.id]}
         shape={displayMixed ? cardStyle.shape : !journal && rail.overrideShape === null && shape === undefined && adapter?.shape === undefined && ['album', 'track', 'game'].includes(item.kind) ? 'square' : style.shape}
         onselectmultiple={target && !bulk.active ? () => bulk.start(target) : undefined}
         selection={target && bulk.active ? { selected: picked, disabled: bulk.busy || !picked && bulk.count >= shelfSelectionLimit,
@@ -366,7 +398,7 @@
 </div>
 {:else if children || adapter || filterMode === 'none' || selection.sourceItems.length || customSegments || customControls || filterGroups.length || empty}
 <section hidden={hidden} class="content-row section" class:detail-section={inDetailSection} aria-label={displayTitle} aria-busy={loading || displayBusy}>
-  {#if !inDetailSection}<div use:styleGesture>
+  {#if !inDetailSection}<div use:styleGesture bind:this={headingNode} class:reflection-heading={reflecting}>
     <Heading title={displayTitle} {heading} href={displayHref}>
       {#snippet segments()}
         {@render sectionSegments()}
@@ -426,7 +458,14 @@
     </div>
   {/if}
   {#if displayLayout==='grid' && displayHasPrevious}<div class="load-more"><Button emphasis="subtle" disabled={displayBusy} onclick={()=>rail.loadPrevious()}>Load previous titles</Button></div>{/if}
-  <div class="rail-shell" class:mixed-shell={displayMixed}>
+  <div class="rail-shell" class:mixed-shell={displayMixed} class:reflection-shell={reflecting}>
+  {#if reflecting}
+    <div class="shelf-reflection-viewport" aria-hidden="true" bind:this={reflectionViewport}>
+      <div class="shelf-reflection-layer">
+        <div class="reflection-crop"><div class="reflection-strip" bind:this={reflectionStrip}></div></div>
+      </div>
+    </div>
+  {/if}
   <div
     class="rail"
     data-shelf-location={adapter?.location}
@@ -551,6 +590,51 @@
   .rail :global(> *) {
     min-width: 0;
     scroll-snap-align: start;
+  }
+  .reflection-heading :global(.segment-content),
+  .reflection-heading :global(.identity > :not(.filters)),
+  .reflection-heading :global(.filters > :not(.layered-glass)),
+  .reflection-heading :global(.actions) { position:relative; z-index:2; }
+  .reflection-shell { position:relative; }
+  .shelf-reflection-viewport {
+    --shelf-reflection-spread: min(16px, calc(var(--shelf-reflection-gap, 0px) * 0.7));
+    --reflection-bleed: 24px;
+    position:absolute;
+    z-index:1;
+    left:calc(-1 * var(--gutter));
+    top:calc(var(--shelf-reflection-seam, 0px) - var(--reflection-bleed) - var(--shelf-reflection-height, 0px) - var(--reflection-inspect-room, 0px));
+    width:var(--shelf-reflection-viewport, 0px);
+    height:calc(var(--reflection-bleed) + var(--shelf-reflection-height, 0px) + var(--reflection-inspect-room, 0px));
+    pointer-events:none;
+    overflow:clip;
+    clip-path:inset(calc(var(--reflection-bleed) + var(--reflection-inspect-room, 0px))
+      var(--shelf-reflection-right, 0px) 0 var(--shelf-reflection-left, 0px) round 999px);
+  }
+  .shelf-reflection-layer {
+    position:absolute;
+    inset:0;
+    filter:blur(8px);
+    mask:var(--shelf-reflection-fade) bottom / 100% var(--shelf-reflection-height) no-repeat;
+  }
+  .reflection-crop { position:absolute; inset:0; overflow:clip; }
+  .reflection-strip { position:absolute; inset:0; will-change:transform; }
+  .shelf-reflection-layer :global(canvas) {
+    position:absolute;
+    inset-inline-start:calc(var(--gutter) + var(--reflection-column) * (var(--reflection-column-width) + var(--shelf-reflection-gap)) - var(--shelf-reflection-spread) / 2);
+    bottom:0;
+    display:block;
+    width:calc(var(--reflection-column-width) + var(--shelf-reflection-spread));
+    max-width:none;
+    height:auto;
+    transform:scaleY(-1);
+    transition:filter var(--fast) var(--ease);
+  }
+  .shelf-reflection-layer :global(.unavailable-reflection) { filter:grayscale(1); }
+  @media (prefers-reduced-motion:reduce) {
+    .shelf-reflection-layer :global(canvas) { transition:none; }
+  }
+  @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+    .shelf-reflection-layer { display:none; }
   }
   .rail.anchored {grid-template-columns:repeat(var(--shelf-card-count),min(100%,var(--row-card-width))) max(0px,calc(var(--shelf-viewport-width) - min(100%,var(--row-card-width)) - 2 * var(--gutter) - var(--row-gap)));}
   .rail.anchored::after {content:'';height:1px;scroll-snap-align:none;pointer-events:none;}

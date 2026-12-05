@@ -17,8 +17,7 @@ test('appearance experiments default off and explicit user grants override insta
   expect(parseConfig({experimentalCardTasteScores:true}).experimentalCardTasteScores).toBe(true);
 });
 
-test('the Browse sidebar requires both an account grant and an opt-in', () => {
-  const key = 'browseSidebar';
+test.each(['browseSidebar', 'rowReflections'] as const)('%s requires both an account grant and an opt-in', key => {
   const grant = { [key]: true };
   expect(experimentalFeatures).toContain(key);
   expect(featureGranted(defaultConfig, key)).toBe(false);

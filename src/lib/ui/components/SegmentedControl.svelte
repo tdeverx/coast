@@ -4,7 +4,7 @@
   import { liquidGlass } from '#lib/ui/materials/glass.js';
   import { slidingPill } from '#lib/ui/materials/sliding-pill.js';
 
-  let { options, value = $bindable(), onchange, label, paged = false, landmark, item }: {
+  let { options, value = $bindable(), onchange, label, paged = false, landmark, item, layeredGlass = false }: {
     options: T[];
     value: string;
     onchange?: (value: string, direction: -1 | 1) => void;
@@ -12,6 +12,7 @@
     paged?: boolean;
     landmark?: 'navigation';
     item?: Snippet<[T]>;
+    layeredGlass?: boolean;
   } = $props();
 
   const looping = $derived(paged && options.length > 1);
@@ -173,7 +174,9 @@
   {#if item}{@render item(option)}{:else}{option.label}{/if}
 {/snippet}
 
-<div class="picker-container glass" class:paged class:looping class:arrow-highlight={centeredWidth !== undefined} use:liquidGlass>
+<div class="picker-container" class:glass={!layeredGlass} class:layered-glass={layeredGlass}
+  class:paged class:looping class:arrow-highlight={centeredWidth !== undefined} use:liquidGlass={!layeredGlass}>
+  {#if layeredGlass}<span class="glass segment-glass-backdrop" aria-hidden="true" use:liquidGlass></span>{/if}
   <div class="segment-content" class:fade-inline-edges={looping || fadeLeft || fadeRight}
     class:fade-left={looping || fadeLeft} class:fade-right={looping || fadeRight}>
     {#if centeredWidth !== undefined}
@@ -223,6 +226,8 @@
 
 <style>
   .picker-container { min-inline-size:0; max-inline-size:100%; inline-size:max-content; border-radius:999px; }
+  .layered-glass { position:relative; }
+  .segment-glass-backdrop { position:absolute; inset:0; border-radius:inherit; pointer-events:none; }
   .picker-container.paged { inline-size:100%; }
   .segment-content { --edge-fade:min(48px,25%); position:relative; border-radius:inherit; }
   .segment-content:not(.fade-left) { --edge-fade-start:0px; }

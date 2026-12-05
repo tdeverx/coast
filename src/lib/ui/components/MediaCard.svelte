@@ -31,6 +31,8 @@
     MediaCardOverlay,
   } from '#lib/ui/types.js';
   import { lazyImage } from '#lib/ui/lazy-image.js';
+  import { cardAspectRatio } from '#lib/ui/mixed-card.js';
+  import type { ShelfReflectionLayer } from '#lib/ui/shelves/artwork-reflection.js';
   import { useClient } from '#lib/ui/client-context.js';
   import { contextGesture, type MenuPoint } from '#lib/ui/context-gesture.js';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
@@ -53,6 +55,7 @@
     overlay: baseOverlay = 'none',
     artworkPriority: baseArtworkPriority,
     artworkOnly = false,
+    reflection,
     artworkSelection,
     selection,
     onselectmultiple,
@@ -95,6 +98,7 @@
     overlay?: MediaCardOverlay;
     artworkPriority?: ArtworkPriority;
     artworkOnly?: boolean;
+    reflection?: { layer: ShelfReflectionLayer; column: number };
     artworkSelection?: { selected: boolean; select: () => void };
     selection?: { selected: boolean; disabled: boolean; select: () => void };
     onselectmultiple?: () => void;
@@ -236,6 +240,8 @@
   const trackedItem = $derived('href' in item ? undefined : item);
   const screenMissingStream = $derived(!!trackedItem && (trackedItem.category ?? 'screen') === 'screen'
     && !(trackedItem.canOpen ?? trackedItem.available));
+  const unavailableArtwork = $derived((monochromeMissing ?? (!!page.data.user && page.data.user.settings?.monochromeMissing !== false))
+    && (screenMissingStream || item.available === false));
   const hideUnavailableGroupAction = $derived(screenMissingStream && ['show', 'season'].includes(item.kind)
     && trackedItem?.requestable !== true);
   const href = $derived('href' in item ? item.href??undefined : `/media/${item.id}`);
@@ -304,6 +310,53 @@
       ? `${artworkTypes[selectedType].label} unavailable; showing fallback artwork`
       : undefined
   );
+  function paintReflection(image: HTMLImageElement) {
+    $effect(() => {
+      const source = artwork;
+      const target = reflection;
+      if (!target || !source || loading || image.getAttribute('src') !== source || !image.naturalWidth) return;
+      const art = image.closest<HTMLElement>('.art');
+      const width = image.clientWidth;
+      const height = image.clientHeight;
+      if (!art || !width || !height) return;
+      const padded = contained && !artworkOnly;
+      const padding = padded ? parseFloat(getComputedStyle(image).paddingTop) : 0;
+      const fit = (padded ? Math.min : Math.max)(
+        (width - 2 * padding) / image.naturalWidth,
+        (height - 2 * padding) / image.naturalHeight
+      );
+      if (fit <= 0) return;
+      const drawnWidth = image.naturalWidth * fit;
+      const drawnHeight = image.naturalHeight * fit;
+      const canvas = document.createElement('canvas');
+      canvas.width = 104;
+      canvas.height = Math.max(1, Math.round(canvas.width * height / width));
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.imageSmoothingQuality = 'high';
+      context.scale(canvas.width / width, canvas.height / height);
+      if (shape === 'circle') {
+        context.beginPath();
+        context.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI);
+        context.clip();
+      }
+      context.drawImage(image, (width - drawnWidth) / 2, (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+      canvas.style.setProperty('--reflection-column', String(target.column - 1));
+      canvas.style.aspectRatio = String(cardAspectRatio(shape));
+      const stop = target.layer.add(canvas, target.column);
+
+      function updateColour() {
+        canvas.classList.toggle('unavailable-reflection', unavailableArtwork && !art?.matches(':hover, :has(:focus-visible)'));
+      }
+      updateColour();
+      const triggers = ['pointerenter', 'pointerleave', 'focusin', 'focusout'];
+      for (const event of triggers) art.addEventListener(event, updateColour);
+      return () => {
+        for (const event of triggers) art.removeEventListener(event, updateColour);
+        stop();
+      };
+    });
+  }
   $effect(() => {
     candidates;
     imageIndex = 0;
@@ -414,6 +467,7 @@
 {#snippet artworkImage()}
   {#if artwork}<img
     use:lazyImage={artwork}
+    {@attach reflection ? paintReflection : undefined}
     alt=""
     loading="lazy"
     decoding="async"
@@ -576,8 +630,7 @@
   <div
     class="art media-surface-edge {shape}"
     class:skeleton={loading} use:loadingPulse={loading}
-    class:unavailable={(monochromeMissing ?? (!!page.data.user && page.data.user.settings?.monochromeMissing !== false))
-      && (screenMissingStream || item.available === false)}
+    class:unavailable={unavailableArtwork}
     class:has-artwork-menu={hasCardMenu || !!(showArtworkMenu && cornerMenu)}
     class:contained
     title={artworkHint}

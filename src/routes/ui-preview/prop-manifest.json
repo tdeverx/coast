@@ -2436,6 +2436,14 @@
         "defaultValue": false
       },
       {
+        "name": "reflection",
+        "type": "{ layer: ShelfReflectionLayer; column: number }",
+        "optional": true,
+        "bindable": false,
+        "kind": "data",
+        "nullable": false
+      },
+      {
         "name": "artworkSelection",
         "type": "{ selected: boolean; select: () => void }",
         "optional": true,
@@ -4470,6 +4478,16 @@
         "bindable": false,
         "kind": "snippet",
         "nullable": false
+      },
+      {
+        "name": "layeredGlass",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
       }
     ]
   },
@@ -4685,7 +4703,7 @@
       },
       {
         "name": "segments",
-        "type": "Snippet",
+        "type": "Snippet<[layeredGlass?: boolean]>",
         "optional": true,
         "bindable": false,
         "kind": "snippet",

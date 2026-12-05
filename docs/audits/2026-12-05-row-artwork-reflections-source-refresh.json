@@ -1,0 +1,67 @@
+{
+  "epoch": "2026-12-05-row-artwork-reflections",
+  "baseline": "afe1a97745d9683ac358ffe16cf9a6d6487a6169",
+  "blanketAcceptance": false,
+  "scope": [
+    "Grant Artwork reflections per account, off by default. Both the administrator grant and the account preference are required.",
+    "Reflect loaded artwork in eligible segmented shelves. Keep segment chrome and controls above the reflection where appropriate, and keep the original cards in the native scrollport.",
+    "Keep the mask and one shared blur in a viewport-sized layer. Follow the native rail with one transform and swap buffered canvases without refetching artwork or drawing during scroll."
+  ],
+  "files": {
+    "docs/experimental-features.md": {
+      "previous": "c7b0b161877a202ddf75d20062965fc2e279cb14d3bfcbca100cfa17af49adb0",
+      "current": "42d61a439850e4b78825cce2118b50441f1811518769041f7ae7f72cac6a1104"
+    },
+    "src/lib/features.ts": {
+      "previous": "966e4c029fdcad0a974c58ea50d88550b8ba3901c30df96695a7d0e08f2f8386",
+      "current": "8b80526dd48174b3a2e4648ef6a7cc11aad5e42008c4a42b8c8f1a79f9f7686c"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "ee046edf349bf29e983d5e7ab011257488629d041a1d3b6a9487a12176e51bef",
+      "current": "a4c085b9f7116ada9cb1da977540c234458550d8503f6417b25236ac44d54639"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "d1ce4024c4a3105e820300cc4115f37ba2cb71e90a36df3b649ce50a4140f66e",
+      "current": "944ef93ad34e9a7381706e6110e49e339ee5add107a70451450f3a66a1d08d59"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "bbd2dd542f2f33fd59788d2bfd4475b666a674a511b1ee9e37c8a156bd721925",
+      "current": "81c3dd6ed8334d9ddace0c8a7ecd40cd06002a38bca2c09c6ad5a1b8fa002a0b"
+    },
+    "src/lib/ui/components/MediaDetailRows.svelte": {
+      "previous": "6f1eeec0b8d0eee18eafeffa5cabf12131b35fc56ace1c424cd1d5d844f9ebc2",
+      "current": "6972fd8e47fdfd2866e7c4d1659913ddca518d771fd7558bb05c6637f4bd9502"
+    },
+    "src/lib/ui/components/SegmentedControl.svelte": {
+      "previous": "bdccaf11896b228c3a3777d9ecfb0c5aeab4266e1f49111eae40ba39bcf75fdf",
+      "current": "09ae9d0ff057f9bcfe3e7deb94c62335f4e1489bbd4dd2e1a1d14d815053b3ee"
+    },
+    "src/lib/ui/components/Shelf.svelte": {
+      "previous": "959efdccee9c1b4d146b037aadc3ddee836aa243ff9f8fb20621f994defdec01",
+      "current": "6899707182d370d4c35a55831218215f31eac2baf3dbf2ac0a2db43df48af77d"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "881bb102a3e59cdc3af6dec70788906897bd1548e4c1fc8bcdea80f3a585ea1e",
+      "current": "571e90e879a471fdd961a43f221be389dc04cdaa8b8b3511260984e77553a71b"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "8b04c0561a6104bf33f79844b9f94266775b92235ca78891b25738a70460ad32",
+      "current": "9fd519f484cb7568753620dc183389431e39fe619906b2ee86a7ca948a537704"
+    },
+    "tests/experimental-features.test.ts": {
+      "previous": "2cc24c4d6adfbf236e5a9fc76e7ea0f909efed20b17b6fc1b65b190a748a6b96",
+      "current": "3d2fe95e51303d04be1e7628e182739c1ff7565c7acfb84763e7a7100ac939dc"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c1902f101efa130953543cd68b3492683937ffcdd21e2877227af4b5d8ef3d88",
+      "current": "cd5121548640365b7eff30cc7863d48482f57c7176f2fdac8b621d58d212a2a7"
+    }
+  },
+  "verification": {
+    "hosted": false,
+    "browserEvidence": [
+      "Loopback preview of the shared Shelf component in Chromium and WebKit at 390 and 1280 CSS pixels. Pixel checks covered the rounded mask, the gap below it, shared blur across two images, and visible sharp foreground artwork at device pixel ratio 2.",
+      "A warmed 60-card row in Chromium at 1280 \u00d7 820 used one roughly 2.2-second scripted sweep per mode. The 95th-percentile animation-frame interval was 16.7 ms both off and on in the final local run. The earlier whole-rail composition reached 150 ms on the same workload. There were eight unique image requests per mode and zero canvas redraws during the measured scrolling. This is a local rendering comparison."
+    ]
+  }
+}

@@ -1,6 +1,5 @@
 <script lang="ts">
  import Shelf from './Shelf.svelte';
- import MediaCard from './MediaCard.svelte';
  import DetailCard from './DetailCard.svelte';
  import Button from './Button.svelte';
  import RowFilter from './RowFilter.svelte';
@@ -12,7 +11,8 @@
  const failureText=(items:DetailFailure[]=[])=>items.map(value=>value.message).join(' ');
  const retryFailures=(items:DetailFailure[]=[])=>Promise.all(items.map(value=>value.retry()));
 </script>
-{#snippet creditSegments()}<SegmentedControl label="Credits selection" value={model.credits!.selection} onchange={model.credits!.select} options={model.credits!.groups.map(({value,label,people,busy})=>({value,label,disabled:!busy&&!model.credits!.errors?.length&&!people.length}))} />{/snippet}
+{#snippet creditSegments(layeredGlass = false)}<SegmentedControl label="Credits selection" value={model.credits!.selection} onchange={model.credits!.select}
+ {layeredGlass} options={model.credits!.groups.map(({value,label,people,busy})=>({value,label,disabled:!busy&&!model.credits!.errors?.length&&!people.length}))} />{/snippet}
 {#snippet reviewSegments()}
  {@const reviews = model.reviews!}
  <SegmentedControl label="Review source" value={reviews.selection}
@@ -21,9 +21,10 @@
 {/snippet}
 {#snippet insightSegments()}<SegmentedControl label="Insights selection" value={model.insights!.selection} onchange={model.insights!.select} options={model.insights!.tabs.map(({value,label,panels,content,busy,confirmed,errors})=>({value,label,disabled:confirmed!==false&&!!panels&&!panels.length&&!content&&!busy&&!errors?.length}))} />{/snippet}
 {#if model.credits&&(!section||section==='credits')}
- <Shelf segments={model.credits.groups.length>1?creditSegments:undefined} styleSegment={model.credits.selection} title="Credits" size="circle" artworkOptions={false} preserveHeight layout={section?'grid':'row'} href={!section?model.credits.href:undefined} onactivate={model.credits.activate} itemCount={credit?.people.length??0} error={failureText(model.credits.errors)} retry={()=>retryFailures(model.credits?.errors)} hideEmpty={model.credits.hideEmpty??false} busy={credit?.busy}>
-  {#snippet children(style)}{#each credit?.people??[] as person(person.id)}<MediaCard item={person} shape={style.shape} artworkStyle={style.artworkStyle} overlay={style.overlay}/>{/each}{/snippet}
- </Shelf>
+ <Shelf segments={model.credits.groups.length>1?creditSegments:undefined} styleSegment={model.credits.selection} title="Credits" size="circle"
+  artworkOptions={false} enrichSocial={false} preserveHeight layout={section?'grid':'row'} href={!section?model.credits.href:undefined}
+  onactivate={model.credits.activate} items={credit?.people??[]} error={failureText(model.credits.errors)} retry={()=>retryFailures(model.credits?.errors)}
+  hideEmpty={model.credits.hideEmpty??false} busy={credit?.busy}/>
 {/if}
 {#if model.reviews&&(!section||section==='reviews')}
  <Shelf segments={model.reviews.options.length>1?reviewSegments:undefined} title="Reviews" size="panel" artworkOptions={false} preserveHeight layout={section?'grid':'row'} href={!section?model.reviews.href:undefined} onactivate={model.reviews.activate} busy={model.reviews.busy} hasMore={!!section && !!model.reviews.more} onend={section?model.reviews.more:undefined} itemCount={model.reviews.items.length} error={failureText(model.reviews.errors)} retry={()=>retryFailures(model.reviews?.errors)} hideEmpty={model.reviews.selection==='all'}>
