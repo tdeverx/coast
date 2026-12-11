@@ -197,6 +197,28 @@ function limitedBody(
   });
 }
 
+/** Native DNS/fetch cancellation must not determine whether our deadline settles.
+ * A response arriving after its caller leaves no longer has a body consumer. */
+async function providerRead<T>(signal: AbortSignal, read: () => Promise<T>, discard?: (value: T) => void | Promise<void>): Promise<T> {
+  signal.throwIfAborted();
+  const pending = read();
+  let onAbort: (() => void) | undefined;
+  let accepted = false;
+  try {
+    const value = await Promise.race([pending, new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+      if (signal.aborted) onAbort();
+    })]);
+    signal.throwIfAborted();
+    accepted = true;
+    return value;
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+    if (!accepted && discard) void pending.then(discard).catch(() => {});
+  }
+}
+
 async function providerFetch(
   config: ProviderFetchConfig,
   path: string,
@@ -218,16 +240,7 @@ async function providerFetch(
   try {
     const addresses = isIP(host)
       ? [{ address: host, family: isIP(host) }]
-      : await Promise.race([
-          lookup(host, { all: true, verbatim: true }),
-          new Promise<never>((_, reject) =>
-            signal.addEventListener(
-              'abort',
-              () => reject(signal.reason),
-              { once: true }
-            )
-          ),
-        ]);
+      : await providerRead(signal, () => lookup(host, { all: true, verbatim: true }));
     if (
       !addresses.length ||
       addresses.some(({ address }) => !isAllowedAddress(address, config.allowPrivateNetwork))
@@ -251,7 +264,8 @@ async function providerFetch(
         : {}),
     };
     // Bun supports proxy:false; bun-types currently omits that value. Never inherit a proxy.
-    const response = await fetch(pinned, fetchOptions as RequestInit);
+    const response = await providerRead(signal, () => fetch(pinned, fetchOptions as RequestInit),
+      late => late.body?.cancel());
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
       await response.body?.cancel();
       throw new AppError(502, 'The service returned a redirect. Configure its final URL.');

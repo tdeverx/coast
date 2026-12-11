@@ -11,8 +11,41 @@ import { assertSameOrigin } from '../src/lib/server/security/csrf';
 import { requireAdmin, hashToken, randomToken } from '../src/lib/server/auth';
 import { safeFields } from '../src/lib/diagnostics';
 import { retryDelayMs } from '../src/lib/server/queue';
+import { providerRequestMetrics } from '../src/lib/server/security/request-priority';
 
 describe('provider network boundary', () => {
+  test('header deadline releases the lane when native fetch ignores abort and cancels late bodies',async()=>{
+    const original=globalThis.fetch;
+    let complete!: (value:Response)=>void,aborted=false,cancelled=false;
+    let watchdog:ReturnType<typeof setTimeout>|undefined;
+    try{
+      globalThis.fetch=Object.assign(async(_url:unknown,init?:RequestInit)=>new Promise<Response>(resolve=>{
+        complete=resolve;
+        init?.signal?.addEventListener('abort',()=>aborted=true,{once:true});
+      }),{preconnect:original.preconnect});
+      const request=secureProviderFetch({baseUrl:'https://1.0.0.1',approved:true,timeoutMs:20},'/ignores-abort');
+      const observed=await Promise.race([request.then(()=>null,error=>error),new Promise(resolve=>{
+        watchdog=setTimeout(()=>resolve('deadline did not settle'),200);
+      })]);
+      expect(observed).toMatchObject({name:'TimeoutError'});
+      expect(aborted).toBe(true);
+      expect(providerRequestMetrics().providerOutstanding).toBe(0);
+      complete(new Response(new ReadableStream({cancel(){cancelled=true;}})));
+      await Bun.sleep(0);
+      expect(cancelled).toBe(true);
+      globalThis.fetch=Object.assign(async()=>new Response('ready'),{preconnect:original.preconnect});
+      expect(await (await secureProviderFetch({baseUrl:'https://1.0.0.1',approved:true,timeoutMs:20},'/next')).text()).toBe('ready');
+    }finally{clearTimeout(watchdog);globalThis.fetch=original;}
+  });
+  test('an already cancelled caller never starts DNS or header work',async()=>{
+    const original=globalThis.fetch;let calls=0;
+    try{
+      globalThis.fetch=Object.assign(async()=>{calls++;return new Response('unexpected');},{preconnect:original.preconnect});
+      const caller=new AbortController();caller.abort(new DOMException('Caller left','AbortError'));
+      await expect(secureProviderFetch({baseUrl:'https://cancelled.invalid',approved:true},'/unused',{signal:caller.signal})).rejects.toMatchObject({name:'AbortError'});
+      expect(calls).toBe(0);
+    }finally{globalThis.fetch=original;}
+  });
   test('cancelling a relayed response resolves when aborting fetch has already errored its body',async()=>{
     const original=globalThis.fetch;let upstreamAborted=false;
     try{
