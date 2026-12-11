@@ -83,9 +83,18 @@ export const readingGroupSchema=v.strictObject({provider:v.literal('comic-vine')
 export type ReadingGroupReference=v.InferOutput<typeof readingGroupSchema>;
 export const readingProviderForId = (id: string): ReadingProvider => id.startsWith('OL') ? 'openlibrary' : 'comic-vine';
 
-/** Subject labels describe a work's medium; the metadata source does not. */
-export function openLibraryKind(subjects: string[]): ReadingKind {
-  return subjects.some(subject => /\b(comic books|comics|graphic novels|manga|bandes dessin[ée]es)\b/i.test(subject)) ? 'comic' : 'book';
+/** Subjects can mix adaptations, prose editions and books about comics. Be conservative. */
+export function openLibraryKind(subjects: string[], title = ''): ReadingKind {
+  const labels = subjects.map(subject => subject.trim().toLowerCase());
+  const study = /\b(?:history and criticism|criticism and interpretation|study and teaching|bibliograph(?:y|ies)|encyclopedias?|authorship|drawing technique)\b/;
+  if (labels.some(subject => study.test(subject)) || /^(?:the )?(?:history of|studies? (?:of|in)|guide to|understanding)\b/i.test(title.trim())) return 'book';
+  // Explicit work titles distinguish a graphic adaptation even when inherited subjects include prose.
+  if (/\b(?:a|the) graphic novel\b|\b(?:graphic novel|manga|comic(?: book)?) (?:adaptation|edition|version)\b|\(\s*(?:graphic novel|manga|comic(?: book)?)\s*\)/i.test(title)) return 'comic';
+  const medium = /^(?:comic books?(?:, strips, etc\.?)?|comics|comic strips|graphic novels?|manga|bandes dessin[ée]es)(?:$|\s*--\s*)/;
+  if (!labels.some(subject => medium.test(subject))) return 'book';
+  // A comic tag mixed into ordinary prose subjects is not enough to reclassify the work.
+  if (labels.some(subject => !medium.test(subject) && /^(?:[\p{L}'’-]+\s+)*(?:fiction|novels?|short stories|prose)(?:$|\s*[,;-])/u.test(subject))) return 'book';
+  return 'comic';
 }
 
 export type ReadingCredit={name:string;role:string};

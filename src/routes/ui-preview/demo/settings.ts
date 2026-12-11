@@ -68,7 +68,7 @@ export function settingsPreviewData(href: string) {
       features:{}, collection:collectionPreferences(), social:{audience:'friends',sections:{},categories:{},notifications:{}},
       syncConflictWinner:'manual', clearPlaysOnUnwatch:false, shareDemand:true, listenThreshold:50,
       fullWidth:true, liquidGlass:true, originalTitles:false, monochromeMissing:true, sanitizeOddReadingPages:true,
-      region:'GB', subtitleLanguages:['en'], subtitlesAlways:false, subtitlePrompt:false, preferOriginalAudio:true, notificationLevel:null,
+      region:'GB', subtitleLanguages:['en'], subtitlesAlways:false, subtitlePrompt:false, preferOriginalAudio:true, autoplayNext:true, autoplayCountdownSeconds:15, notificationLevel:null,
     },
     health:{database:{status:'healthy',latencyMs:2},actions:[],connections:[],uptimeSeconds:3600,telemetry:false},
     demandQuery: settingsPage(url).demand ? url.search : null,

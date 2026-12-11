@@ -157,10 +157,11 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
     try {
       const createdAt = typeof action.payload.createdAt === 'string' ? action.payload.createdAt : undefined;
       const result = await bootstrapJellyfinUser(action.userId, action.connectionId, next => { stage = next; }, undefined, createdAt);
+      const deferred = 'deferred' in result ? result.deferred : 0;
       // Finish the bootstrap job and release its worker/account lane. A separate
       // background job completes availability without delaying another user joining.
-      await enqueueAction({userId: action.userId, connectionId: action.connectionId, kind: 'jellyfin.sync', purpose: 'scheduled', payload: {}, compactionKey: 'jellyfin.sync'});
-      return { checked: result.checked };
+      if (!deferred) await enqueueAction({userId: action.userId, connectionId: action.connectionId, kind: 'jellyfin.sync', purpose: 'scheduled', payload: {}, compactionKey: 'jellyfin.sync'});
+      return { checked: result.checked, deferred };
     }
     catch (error) { tagDiagnosticStage(error, stage); throw error; }
   });

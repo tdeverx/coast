@@ -8,7 +8,7 @@ import { updateProfile } from '#lib/core/profile/service.server.js';
 import { requireUser } from '#lib/server/auth/index.js';
 import { getConfig } from '#lib/server/config.js';
 import { getSql } from '#lib/server/db/index.js';
-import { onboardingPending, onboardingServices, onboardingTraktServices, onboardingStatus, onboardingConnections, linkOnboarding, retryInitialImports, startOnboardingTrakt, pollOnboardingTrakt, beginOnboardingImports, backgroundOnboardingImports, retryBackgroundOnboardingImports } from '#lib/server/auth/onboarding.js';
+import { onboardingPending, onboardingServices, onboardingTraktServices, onboardingStatus, onboardingConnections, linkOnboarding, retryInitialImports, startOnboardingTrakt, beginOnboardingImports, backgroundOnboardingImports, retryBackgroundOnboardingImports } from '#lib/server/auth/onboarding.js';
 import { AppError } from '#lib/server/security/errors.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -77,21 +77,14 @@ export const actions = {
     }catch(cause){if(isRedirect(cause))throw cause;return failure(cause);}
   },
   connect:async({locals,request})=>{try{await linkOnboarding(requireUser(locals.user).id,Object.fromEntries(await request.formData()));return {success:true};}catch(cause){return failure(cause);}},
-  trakt:async({locals,request})=>{
+  trakt:async({locals,request,url})=>{
     try {
       const user=await pendingMember(locals,false),fields=await request.formData();
-      return {device:await startOnboardingTrakt(user.id,{instanceId:fields.get('instanceId'),traktSync:syncChoices(fields)})};
-    }catch(cause){return failure(cause);}
-  },
-  poll:async({locals,request})=>{
-    try {
-      const user=await pendingMember(locals,false), fields=await request.formData();
-      const result=await pollOnboardingTrakt(user.id,Object.fromEntries(fields));
-      if(result.pending && fields.has('manual')) return {pending:true,manualPoll:{
-        instanceId:String(fields.get('instanceId')),challengeId:String(fields.get('challengeId')),
-      }};
-      return result;
-    }catch(cause){return failure(cause);}
+      const authorization=await startOnboardingTrakt(user.id,{instanceId:fields.get('instanceId'),traktSync:syncChoices(fields)},
+        {origin:url.origin,sessionId:locals.home?.sessionId??''});
+      if(request.headers.get('x-sveltekit-action')!=='true')redirect(303,authorization.url);
+      return {authorization};
+    }catch(cause){if(isRedirect(cause))throw cause;return failure(cause);}
   },
   preferences:async({locals,request})=>{
     try {

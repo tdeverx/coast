@@ -142,7 +142,7 @@ run('Progress prefers the episode airtime and falls back to a time-zoned series 
      expect(path).toBe(`/calendars/all/shows/${today}/8?extended=full`);
      return [{first_aired:firstAiredAt,show:{ids:{tmdb:987654309,trakt:987654308},airs:{time,timezone}},
        episode:{season:1,number:1,ids:{trakt:987654307}}}];
-   },'fixture','fixture');
+   },'fixture');
    const schedule=await adapter.airSchedule(today);
    await db.transaction(tx=>saveTraktAirSchedule(tx,instance.id,schedule));
  };

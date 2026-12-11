@@ -63,7 +63,7 @@ function mapDocument(document: v.InferOutput<typeof documentSchema>): ReadingMet
   const title = readingPlainText(document.title).slice(0, 500);
   if (!title) throw new AppError(502, 'Open Library returned an empty book title.', 'openlibrary_unavailable');
   return {
-    provider: 'openlibrary', externalId, kind: openLibraryKind(document.subject), title,
+    provider: 'openlibrary', externalId, kind: openLibraryKind(document.subject, title), title,
     sourceUrl: `${OPEN_LIBRARY_BASE_URL}/works/${externalId}`,
     authors: cleanLabels(document.author_name, 50), subjects: cleanLabels(document.subject),
     publishedYear: document.first_publish_year && document.first_publish_year > 0 ? document.first_publish_year : undefined,
@@ -148,10 +148,11 @@ export class OpenLibraryAdapter {
       if (!title) throw new AppError(502, 'Open Library returned an empty book title.', 'openlibrary_unavailable');
       const subjects = cleanLabels([...(work.subjects.length?work.subjects:metadata.subjects),
         ...work.subject_places,...work.subject_people,...work.subject_times]);
+      const kind = openLibraryKind(work.subjects.length ? work.subjects : indexed?.subject ?? metadata.subjects, title);
       const identities = work.links.flatMap(link => {
         // Only a dedicated metadata link to an issue is a cross-reference.
         // Volume/series links, arbitrary description links and editions cannot merge works.
-        if (!/^comic\s*vine$/i.test(link.title ?? '') || openLibraryKind(subjects) !== 'comic') return [];
+        if (!/^comic\s*vine$/i.test(link.title ?? '') || kind !== 'comic') return [];
         try {
           const url = new URL(link.url);
           const id = url.pathname.match(/\/(4000-[1-9][0-9]*)\/?$/)?.[1];
@@ -161,7 +162,7 @@ export class OpenLibraryAdapter {
       });
       return {
         ...metadata, title, overview: overview || undefined,
-        subjects, kind: openLibraryKind(subjects),
+        subjects, kind,
         facts: {openLibrary:{
           ...(indexed?.language ? {languages:cleanLabels(indexed.language,24)} : {}),
           ...(indexed?.publisher ? {publishers:cleanLabels(indexed.publisher,24)} : {}),

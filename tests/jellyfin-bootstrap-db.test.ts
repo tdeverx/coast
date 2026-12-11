@@ -8,7 +8,7 @@ import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import {connectJellyfin} from '../src/lib/providers/jellyfin/connection.server';
 import {bootstrapJellyfinUser, libraryScanProgress, syncJellyfinUser, type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
 import {unchangedJellyfinPlayback, seedEmptyJellyfinPlayback, type JellyfinPlaybackObservation} from '../src/lib/sync/jellyfin-playback.server';
-import {onboardingStatus} from '../src/lib/server/auth/onboarding';
+import {onboardingStatus,retryOnboarding} from '../src/lib/server/auth/onboarding';
 import {managedLibrary} from '../src/lib/server/auth/managed-library.server';
 import {enqueueAction, runQueueOnce, registerActionHandler} from '../src/lib/server/queue';
 import {jobExecution,JobYield} from '../src/lib/server/queue/execution';
@@ -64,6 +64,15 @@ async function fixture(count = 1) {
     visible: (rows: RemoteItem[]) => {visible = rows;}, music: (rows: Record<string, any>[]) => {music = rows;}, fail: (filter: string | null) => {failure = filter;}};
 }
 
+// Direct scanner calls do not acknowledge their queue job. Model that separate
+// worker commit only after the caller has verified the complete scan succeeded.
+async function acknowledgeBootstrap(connectionId:string,generation:string) {
+  const jobs=await getSql()`update outbox_actions set state='succeeded',updated_at=now()
+    where connection_id=${connectionId} and account_generation=${generation} and kind='jellyfin.bootstrap'
+      and state in ('pending','running') returning id`;
+  expect(jobs.length).toBeGreaterThan(0);
+}
+
 run('only a confirmed new Jellyfin account can enter without importing existing history', async () => {
   const f=await fixture(), db=getSql(), at=new Date();
   const [invite]=await db`insert into registration_invites(token_hash,expires_at,defaults)
@@ -86,9 +95,11 @@ run('only a confirmed new Jellyfin account can enter without importing existing 
   await db`update sync_checkpoints set cursor=${crypto.randomUUID()} where connection_id=${f.connection.id} and kind='jellyfin-created'`;
   expect((await onboardingStatus(f.user.id)).complete).toBe(false);
   await db`update sync_checkpoints set cursor=${proof.cursor} where connection_id=${f.connection.id} and kind='jellyfin-created'`;
-  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
   await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context,queued.payload.createdAt);
   expect(f.requests.filter(request=>request.searchParams.has('filters'))).toHaveLength(0);
+  await acknowledgeBootstrap(f.connection.id,f.connection.accountGeneration);
+  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
 
   // Reconnecting this identity later must import the watches made since creation.
   f.items[0].UserData.Played=true;
@@ -127,9 +138,11 @@ run('a fresh library-only account opens after one bounded page of its own access
       remoteId,undefined,{at,libraryOnly:true});
   } finally {authenticate.mockRestore();identity.mockRestore();library.mockRestore();}
   await db`update onboarding_provisioning set state='complete' where user_id=${f.user.id}`;
-  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
   // Running the background bootstrap afterwards must not fetch the same page twice.
   await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context,at.toISOString());
+  await acknowledgeBootstrap(f.connection.id,f.connection.accountGeneration);
+  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
   const pages=f.requests.filter(request=>request.pathname==='/Items');
   expect(pages.map(page=>[page.searchParams.get('limit'),page.searchParams.get('filters')])).toEqual([['10',null]]);
   expect(new Set((await db<{media_id:string}[]>`select media_id from availability where user_id=${f.user.id}`).map(row=>row.media_id)))
@@ -160,6 +173,8 @@ run('personal bootstrap opens onboarding without a full inventory and grants no 
   expect(states.find(row => row.mediaId === f.titles[1].id)?.positionSeconds).toBe(15);
   const access = await getDb().select().from(s.availability).where(eq(s.availability.userId, f.user.id));
   expect(new Set(access.map(row => row.mediaId))).toEqual(new Set(f.titles.slice(0, 2).map(title => title.id)));
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
+  await acknowledgeBootstrap(f.connection.id,f.connection.accountGeneration);
   expect((await onboardingStatus(f.user.id)).complete).toBe(true);
   expect(await getDb().select().from(s.syncCheckpoints).where(and(eq(s.syncCheckpoints.connectionId, f.connection.id), eq(s.syncCheckpoints.kind, 'jellyfin-user')))).toHaveLength(0);
   const before = f.requests.length;
@@ -183,6 +198,8 @@ run('targeted bootstrap resumes between filters without repeating committed hist
   expect(f.requests.filter(url => url.searchParams.get('filters') === 'IsPlayed' && url.searchParams.get('includeItemTypes') === 'Movie,Series,Season,Episode')).toHaveLength(2);
   const watches = await getDb().select().from(s.trackingEvents).where(and(eq(s.trackingEvents.userId, f.user.id), eq(s.trackingEvents.action, 'watch')));
   expect(watches).toHaveLength(101);
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
+  await acknowledgeBootstrap(f.connection.id,f.connection.accountGeneration);
   expect((await onboardingStatus(f.user.id)).complete).toBe(true);
 });
 
@@ -248,4 +265,39 @@ run('unchanged batches skip only clean agreed values and retain local edits and 
   observations[1].duration=1201;
   expect((await unchangedJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).size).toBe(0);
   await expect(unchangedJellyfinPlayback(f.user.id,f.connection.id,crypto.randomUUID(),observations)).rejects.toThrow('changed');
+});
+
+run('onboarding waits for successful worker completion even after all personal scan checkpoints were committed',async()=>{
+  const f=await fixture(),db=getSql();
+  await db`update outbox_actions set state='cancelled' where state='pending'`;
+  await db`update system_settings set value=jsonb_set(value,'{developerMode}','true'::jsonb) where key='coast'`;
+  f.items[0].UserData.Played=true;f.items[0].UserData.PlayCount=1;
+  let failAfterScan=true,failedAfterScan=false;
+  registerActionHandler('jellyfin.bootstrap',async()=>{
+    const result=await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+    if(failAfterScan){failedAfterScan=true;throw new Error('Fixture failure after personal scan commit');}
+    return result;
+  });
+  const job=await enqueueAction({userId:f.user.id,connectionId:f.connection.id,kind:'jellyfin.bootstrap',payload:{}});
+  // The real worker may yield between its bounded screen/music stages.
+  for(let chunks=0;chunks<10&&!failedAfterScan;chunks++) {
+    await db`update outbox_actions set next_attempt_at=now() where id=${job}`;
+    expect(await runQueueOnce()).toBe(true);
+    expect((await onboardingStatus(f.user.id)).complete).toBe(false);
+  }
+  expect(failedAfterScan).toBe(true);
+  expect(await db`select completed_at from sync_checkpoints where connection_id=${f.connection.id}
+    and kind='jellyfin-personal' and completed_at is not null and scan_id is null`).toHaveLength(1);
+  expect((await db`select state from outbox_actions where id=${job}`)[0].state).toBe('failed');
+  expect(await db`select kind from sync_checkpoints where connection_id=${f.connection.id}
+    and kind=${'initial:jellyfin.bootstrap:'+f.connection.accountGeneration}`).toHaveLength(0);
+  expect((await onboardingStatus(f.user.id)).complete).toBe(false);
+  const requests=f.requests.length;
+  failAfterScan=false;
+  await retryOnboarding(f.user.id);
+  expect(await runQueueOnce()).toBe(true);
+  expect((await db`select state from outbox_actions where id=${job}`)[0].state).toBe('succeeded');
+  expect((await onboardingStatus(f.user.id)).complete).toBe(true);
+  expect(f.requests.length).toBe(requests);
+  expect(await db`select id from tracking_events where user_id=${f.user.id} and action='watch'`).toHaveLength(1);
 });

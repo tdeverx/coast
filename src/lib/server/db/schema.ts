@@ -72,6 +72,8 @@ export type UserSettings = {
   subtitlesAlways?: boolean;
   subtitlePrompt?: boolean;
   preferOriginalAudio?: boolean;
+  autoplayNext?: boolean;
+  autoplayCountdownSeconds?: number;
   notificationsSilenced?: boolean;
   notificationLevel?: 'silent' | 'normal' | 'persistent' | null;
 };

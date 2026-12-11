@@ -58,7 +58,9 @@ export const actions = {
       if (command === 'libraries') {
         const profiles = await managedProfiles();
         const [libraries,scope] = await Promise.all([listHomeLibraries(ownerId),homeAccessScope(ownerId)]);
-        return {profiles,libraries,scope};
+        return {profiles,libraries,scope,libraryRecovery:user.role==='admin'
+          ? 'In Settings → Maintenance, run Jellyfin’s Shared library task, then reopen profiles. The server API key and your connected Jellyfin account must both be valid.'
+          : 'Ask a Coast administrator to verify the server API key and run Jellyfin’s Shared library task in Maintenance, then reopen profiles. Keep your own Jellyfin account connected.'};
       }
       if (command === 'save') {
         const input = JSON.parse(String(fields.get('profile')));

@@ -39,7 +39,7 @@ function ipv6Number(address: string): bigint {
   return words.reduce((n, part) => (n << 16n) | BigInt(`0x${part}`), 0n);
 }
 
-/** Private LANs can be explicitly approved; loopback, link-local and transition ranges never can. */
+/** Private LANs can be explicitly approved; translated addresses must retain their IPv4 restrictions. */
 export function isAllowedAddress(address: string, allowPrivate = false): boolean {
   const version = isIP(address);
   if (version === 4) {
@@ -66,6 +66,14 @@ export function isAllowedAddress(address: string, allowPrivate = false): boolean
   }
   if (version !== 6 || address.includes('%')) return false;
   const n = ipv6Number(address);
+  // DNS64 can synthesize this RFC 6052 well-known prefix for public IPv4
+  // providers. Validate the embedded destination, never the translator alone.
+  // Private/metadata/loopback targets stay blocked even with LAN approval;
+  // network-specific translation prefixes remain untrusted.
+  if (n >> 32n === 0x64ff9b0000000000000000n) {
+    const v4 = Number(n & 0xffffffffn);
+    return isAllowedAddress([v4 >>> 24, (v4 >>> 16) & 255, (v4 >>> 8) & 255, v4 & 255].join('.'), false);
+  }
   if (n >> 32n === 0xffffn) {
     const v4 = Number(n & 0xffffffffn);
     return isAllowedAddress(
@@ -179,9 +187,36 @@ function limitedBody(
     async cancel(reason) {
       cancelled = true;
       controller.abort();
-      await reader.cancel(reason);
+      try { await reader.cancel(reason); }
+      catch (error) {
+        // Aborting fetch can error its body before cancel settles. A disconnected
+        // client has already cancelled this stream; its expected abort is complete.
+        if (classifyFailure(error) !== 'aborted') throw error;
+      }
     },
   });
+}
+
+/** Native DNS/fetch cancellation must not determine whether our deadline settles.
+ * A response arriving after its caller leaves no longer has a body consumer. */
+async function providerRead<T>(signal: AbortSignal, read: () => Promise<T>, discard?: (value: T) => void | Promise<void>): Promise<T> {
+  signal.throwIfAborted();
+  const pending = read();
+  let onAbort: (() => void) | undefined;
+  let accepted = false;
+  try {
+    const value = await Promise.race([pending, new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+      if (signal.aborted) onAbort();
+    })]);
+    signal.throwIfAborted();
+    accepted = true;
+    return value;
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+    if (!accepted && discard) void pending.then(discard).catch(() => {});
+  }
 }
 
 async function providerFetch(
@@ -205,16 +240,7 @@ async function providerFetch(
   try {
     const addresses = isIP(host)
       ? [{ address: host, family: isIP(host) }]
-      : await Promise.race([
-          lookup(host, { all: true, verbatim: true }),
-          new Promise<never>((_, reject) =>
-            signal.addEventListener(
-              'abort',
-              () => reject(signal.reason),
-              { once: true }
-            )
-          ),
-        ]);
+      : await providerRead(signal, () => lookup(host, { all: true, verbatim: true }));
     if (
       !addresses.length ||
       addresses.some(({ address }) => !isAllowedAddress(address, config.allowPrivateNetwork))
@@ -238,7 +264,8 @@ async function providerFetch(
         : {}),
     };
     // Bun supports proxy:false; bun-types currently omits that value. Never inherit a proxy.
-    const response = await fetch(pinned, fetchOptions as RequestInit);
+    const response = await providerRead(signal, () => fetch(pinned, fetchOptions as RequestInit),
+      late => late.body?.cancel());
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
       await response.body?.cancel();
       throw new AppError(502, 'The service returned a redirect. Configure its final URL.');

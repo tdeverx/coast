@@ -7,7 +7,7 @@ import { ProviderQueueBusyError, requestPriority } from '#lib/server/security/re
 import { playbackLimits, sharedResourcePath, minimumSharedBitrate } from '#lib/sharing/policy.js';
 import {h264Level,hevcLevel,vrchatMaximumBitrate,type VrchatVideoCodec} from '#lib/sharing/vrchat-profile.js';
 import {playbackArtwork} from '#lib/media/artwork.js';
-import { acceptedPlayedTime, listenReached } from './listening';
+import { acceptedPlayedTime, listenReached, videoPlaybackMinimum } from './listening';
 import { recordMusicListen } from '#lib/music/persistence.server.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { sequenceContextSchema } from '#lib/media/sequence.js';
@@ -47,11 +47,10 @@ import {
 import { comparePlaybackPlans, planPlayback, type PlaybackPlan } from './planning';
 import type { PlaybackView } from '#lib/ui/types.js';
 import { subtitlePath, subtitleTrack, textSubtitle } from './subtitles';
-import { audioChannelCounts, defaultAudioTrack, originalAudioTrack, qualityStreamPath, requiresQualityEncoding, videoHeights } from './quality';
+import { audioChannelCounts, audioLanguage, defaultAudioTrack, originalAudioTrack, qualityStreamPath, requiresQualityEncoding, videoHeights } from './quality';
 
 const uuid = v.pipe(v.string(), v.uuid());
 const seconds = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(2592000));
-const minimumVideoPlayedSeconds = 120;
 const browserSchema = v.object({
   containers: v.array(v.picklist(['mp4', 'm4v', 'webm', 'mov', 'mkv', 'ts', 'mp3', 'flac', 'ogg', 'opus', 'aac', 'm4a', 'wav'])),
   videoCodecs: v.array(v.picklist(['h264', 'hevc', 'vp8', 'vp9', 'av1'])),
@@ -241,7 +240,7 @@ export async function startPlayback(userId: string,input: unknown,
     throw error;
   }
 }
-export async function verifyPlaybackResume(userId: string, sessionId: string) {
+export async function verifyPlaybackResume(userId: string, sessionId: string, finished=false) {
   const policy = await requireFeature(userId, 'playback');
   const [session] = await getDb().select({
     mediaType: playbackSessions.mediaType, mediaId: playbackSessions.mediaId,
@@ -250,13 +249,23 @@ export async function verifyPlaybackResume(userId: string, sessionId: string) {
     .innerJoin(providerConnections, eq(providerConnections.id, playbackSessions.connectionId))
     .innerJoin(providerInstances, eq(providerInstances.id, providerConnections.instanceId))
     .where(and(eq(playbackSessions.id, sessionId), eq(playbackSessions.userId, userId),
-      isNull(playbackSessions.shareId), ne(playbackSessions.state, 'stopped'), gt(playbackSessions.expiresAt, new Date()),
+      isNull(playbackSessions.shareId), finished?undefined:ne(playbackSessions.state, 'stopped'), gt(playbackSessions.expiresAt, new Date()),
       eq(providerConnections.userId, userId), eq(providerConnections.status, 'connected'), eq(providerInstances.enabled, true),
       eq(providerConnections.accountGeneration, playbackSessions.accountGeneration))).limit(1);
   if (!session) throw new AppError(404, 'This playback session is no longer available.');
   requireEnabledCategory(policy, session.mediaType === 'audio' ? 'music' : 'screen');
   if (policy.libraryOnly && !await managedPlaybackAccess(userId, session.mediaId, session.connectionId, session.itemId))
     throw new AppError(404, 'This title is unavailable in your library.');
+  return session;
+}
+export async function playbackSegments(userId:string,sessionId:string,signal?:AbortSignal) {
+  const session=await verifyPlaybackResume(userId,sessionId);
+  if(session.mediaType==='audio')return {segments:[]};
+  const [item]=await getDb().select({externalId:providerItems.externalId}).from(providerItems).where(eq(providerItems.id,session.itemId));
+  if(!item)return {segments:[]};
+  const {adapter}=await getJellyfin(userId,session.connectionId);
+  const segments=await adapter.mediaSegments(item.externalId,signal);
+  return {segments};
 }
 async function preparePlayback(
   userId: string,
@@ -449,13 +458,13 @@ async function preparePlayback(
         } catch { /* An alternate audio track may still be playable. */ }
         const original = preferOriginalAudio ? originalAudioTrack(source.streams, account?.originalLanguage) : undefined;
         const fileDefault = defaultAudioTrack(source.streams)?.index;
-        const activeAudio = plan?.mode === 'transcode' ? source.defaultAudioStreamIndex ?? fileDefault : fileDefault;
+        const activeAudio = plan?.useHls ? source.defaultAudioStreamIndex ?? fileDefault : fileDefault;
         let originalAudio = !!(original && plan && original.index === activeAudio);
         let automaticAudioIndex: number | undefined;
-        if (original && !originalAudio && source.transcoding && config.allowTranscoding && quality?.mode !== 'direct' &&
+        if (original && !originalAudio && (source.directStream || source.transcoding) &&
             (data.browser.nativeHls || data.browser.hlsJs)) {
           // Jellyfin only applies selection reliably when PlaybackInfo also identifies the exact media source.
-          const selectedQuality = { ...quality, audioTrack: original.index };
+          const selectedQuality = { ...quality, ...(!config.allowTranscoding ? { mode: 'direct' as const } : {}), audioTrack: original.index };
           try {
             const selected = await adapter.playbackInfo(row.providerItem.externalId, connection.externalUserId!,
               data.browser, maximum, { deviceId: providerDeviceId, signal, sourceId: source.id, quality: selectedQuality });
@@ -523,13 +532,13 @@ async function preparePlayback(
     ...(best.playSessionId ? { playSessionId: best.playSessionId } : {}),
   });
   const upstream =
-    best.plan.mode === 'transcode'
+    best.plan.useHls
       ? source.transcodingUrl!
       : `/${mediaType==='audio'?'Audio':'Videos'}/${best.row.providerItem.externalId}/stream?${query}`;
   // PlaybackInfo paths can be absolute from the server's own origin or rooted below its reverse-proxy prefix.
   let streamPath = jellyfinPlaybackResource(best.instance, best.row.providerItem.externalId, upstream, mediaType);
   const streamQuality = best.automaticAudioIndex === undefined ? quality : { ...quality, audioTrack: best.automaticAudioIndex };
-  if (streamQuality && best.plan.mode === 'transcode') streamPath = qualityStreamPath(streamPath, streamQuality);
+  if (streamQuality && best.plan.useHls) streamPath = qualityStreamPath(streamPath, streamQuality);
   if(share) {
     streamPath=sharedResourcePath(streamPath,{providerSessionId:best.playSessionId??crypto.randomUUID(),providerDeviceId,maxBitrate:maximum,mediaType,vrchatCodec:share.vrchatCodec});
     if(share.vrchatCodec){
@@ -603,10 +612,12 @@ async function preparePlayback(
   const preferred = subtitles.find(
     (s) =>
       s.language &&
-      languages.some((language) => s.language!.toLowerCase().startsWith(language.toLowerCase()))
+      languages.some((language) => audioLanguage(s.language) !== undefined && audioLanguage(s.language) === audioLanguage(language))
   );
   const always = preferences.subtitlesAlways ?? config.subtitleDefault === 'always';
-  const enabled = always || config.subtitleDefault === 'preferred';
+  const missingOriginalAudio = preferOriginalAudio && !best.originalAudio &&
+    (!!audioLanguage(account?.originalLanguage) || source.streams.some(s => s.type === 'Audio' && s.isOriginal));
+  const enabled = always || config.subtitleDefault === 'preferred' || missingOriginalAudio;
   signal?.throwIfAborted();
   const artist = music?.artistNames.join(', ');
   const [[presentation], details, sources, initialCrop, [remembered]] = await Promise.all([
@@ -647,7 +658,7 @@ async function preparePlayback(
         sessionId: previous.id, connectionId: previous.connectionId, mediaId: previous.mediaId,
         jellyfinEvent: 'stop', positionSeconds: data.reconfigurePosition ?? previous.positionSeconds,
         durationSeconds: previous.durationSeconds ?? 0,
-        paused: true, operationalOnly: true, cleanupOnly: playedSeconds < minimumVideoPlayedSeconds,
+        paused: true, operationalOnly: true, cleanupOnly: playedSeconds < videoPlaybackMinimum(previous.durationSeconds),
       });
     }
   }
@@ -735,7 +746,7 @@ async function preparePlayback(
       bitrateLimit, allowTranscode: config.allowTranscoding && source.transcoding && (data.browser.nativeHls || data.browser.hlsJs),
       videoCodecs: data.browser.videoCodecs.filter(codec => codec === 'h264' || codec === 'hevc'),
       audioCodecs: data.browser.audioCodecs.filter(codec => codec === 'aac' || codec === 'ac3' || codec === 'eac3'),
-      audioIndex: streamQuality?.audioTrack ?? (best.plan.mode === 'transcode' ? source.defaultAudioStreamIndex : undefined) ?? defaultAudioTrack(source.streams)?.index,
+      audioIndex: streamQuality?.audioTrack ?? (best.plan.useHls ? source.defaultAudioStreamIndex : undefined) ?? defaultAudioTrack(source.streams)?.index,
       audioTracks: source.streams.filter(stream => stream.type === 'Audio').map(stream => ({ index: stream.index,
         label: stream.title || stream.language || `Audio ${stream.index + 1}`, channels: stream.channels, default: stream.isDefault })),
     } : undefined,
@@ -773,7 +784,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         or ${managedPlaybackFence(userId,session.mediaId,session.connectionId,session.providerItemId)}) as allowed`);
     if(!admission.allowed){
       if(session.state!=='stopped'){
-        await enqueuePlaybackActionsInTransaction(tx,userId,{sessionId,connectionId:session.connectionId,mediaId:session.mediaId,jellyfinEvent:'stop',positionSeconds:session.positionSeconds,durationSeconds:session.durationSeconds??0,paused:true,operationalOnly:true,cleanupOnly:session.mediaType==='video'&&session.playedSeconds<minimumVideoPlayedSeconds});
+        await enqueuePlaybackActionsInTransaction(tx,userId,{sessionId,connectionId:session.connectionId,mediaId:session.mediaId,jellyfinEvent:'stop',positionSeconds:session.positionSeconds,durationSeconds:session.durationSeconds??0,paused:true,operationalOnly:true,cleanupOnly:session.mediaType==='video'&&session.playedSeconds<videoPlaybackMinimum(session.durationSeconds)});
         await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(eq(playbackSessions.id,sessionId));
       }
       return {complete:false,state:null,disabled:true};
@@ -823,8 +834,9 @@ export async function progressPlayback(userId: string, sessionId: string, input:
       await tx.update(playbackSessions).set({playedSeconds,listenRecorded:listened,positionSeconds:position,state:nextState,updatedAt:new Date()}).where(eq(playbackSessions.id,sessionId));
       return {complete:listened,state:{positionSeconds:position}};
     }
-    const qualified = playedSeconds >= minimumVideoPlayedSeconds;
-    const firstQualifiedReport = qualified && session.playedSeconds < minimumVideoPlayedSeconds;
+    const minimumPlayedSeconds=videoPlaybackMinimum(duration);
+    const qualified = playedSeconds >= minimumPlayedSeconds;
+    const firstQualifiedReport = qualified && session.playedSeconds < minimumPlayedSeconds;
     const sourceEventId = `playback:${session.viewingId ?? session.id}`;
     const [completed] = qualified ? await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(
       eq(trackingEvents.userId, userId), eq(trackingEvents.source, 'playback'), eq(trackingEvents.sourceEventId, sourceEventId)

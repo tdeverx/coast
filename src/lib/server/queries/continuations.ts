@@ -5,7 +5,7 @@ import { getDb } from '../db';
 import * as s from '../db/schema';
 import { permittedMediaSources } from './media';
 import { getConfig, type CoastConfig } from '../config';
-import { episodeHasAiredForProgress } from '#lib/catalogue/metadata/release-date.server.js';
+import { effectiveReleaseDate, episodeHasAiredForProgress } from '#lib/catalogue/metadata/release-date.server.js';
 
 type EpisodeEntry = {
   id: string;
@@ -63,7 +63,7 @@ export function planEpisodeContinuations(episodes: EpisodeEntry[], availableOnly
   return { nextIds: [...nextIds], newSeasonIds: [...newSeasonIds] };
 }
 
-export async function continuationIds(userId: string, startedIds: string[], availableOnly = true, includePrivatePlaylists = true, firstEpisode = false, policy?: CoastConfig['metadataSource']) {
+export async function continuationIds(userId: string, startedIds: string[], availableOnly = true, includePrivatePlaylists = true, firstEpisode = false, policy?: CoastConfig['metadataSource'], finishingId?: string, includeUpcoming = false) {
   const db = getDb();
   const metadataSource = policy ?? (await getConfig()).metadataSource;
   // Expand the viewer's tracked show and rewatch keys through the episode indexes
@@ -84,6 +84,10 @@ export async function continuationIds(userId: string, startedIds: string[], avai
     where not candidate.is_special and candidate.season_number>0
       and ${allowedParent(sql`candidate.show_id`)} and ${allowedParent(sql`candidate.season_id`)} offset 0)`;
   const episodeId = sql`e.media_id`;
+  const admittedDate = episodeHasAiredForProgress(episodeId,metadataSource,{releaseDate:sql`item.release_date`,showId:sql`e.show_id`});
+  const episodeDate = includeUpcoming
+    ? sql`(${admittedDate} or ${effectiveReleaseDate(episodeId,metadataSource,sql`item.release_date`)} >= (now() at time zone 'UTC')::date)`
+    : admittedDate;
   const { watched } = rewatchFields(userId, episodeId, sql`tracking_state`, sql`rewatch.started_at`);
   const { progress } = rewatchFields(userId, episodeId, sql`e`, sql`e.started_at`);
   const available = availableOnly
@@ -126,7 +130,7 @@ export async function continuationIds(userId: string, startedIds: string[], avai
         offset 0
       ) e
       join media item on item.id=e.media_id and not item.catalogue_excluded
-      where ${episodeHasAiredForProgress(episodeId,metadataSource,{releaseDate:sql`item.release_date`,showId:sql`e.show_id`})}
+      where ${episodeDate}
       order by e.season_number,e.episode_number`),
     db
       .select({ id: s.media.id, title: s.media.title })
@@ -168,5 +172,9 @@ export async function continuationIds(userId: string, startedIds: string[], avai
     const entry=next.get(`${source.kind}:${source.id}`);
     return entry ? [{entry,source:{id:source.id,kind:source.kind},title:source.title}] : [];
   });
-  return { ...planEpisodeContinuations(episodes as EpisodeEntry[], availableOnly, firstEpisode), sequenceNext };
+  // Post-play projects only the currently finishing episode as complete. This is
+  // a read, never a watch mutation; availability stays out of episode selection.
+  const projected = (episodes as EpisodeEntry[]).map(entry=>entry.id===finishingId?{...entry,watched:true,progress:0}:entry);
+  return { ...planEpisodeContinuations(projected, availableOnly, firstEpisode),
+    resumeIds:projected.filter(entry=>active(entry)&&!entry.dropped).map(entry=>entry.id), sequenceNext };
 }

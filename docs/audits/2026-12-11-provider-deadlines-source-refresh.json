@@ -1,0 +1,24 @@
+{
+  "epoch": "provider-deadlines-2026-12-11",
+  "blanketAcceptance": false,
+  "files": {
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "39aa20eba02f5f54dd06a5faf872349eb029d87745773175b0c3ea2aa17ddf83",
+      "current": "4077f3a8aca2c31d90df7225244c7249f6b4855c6b9a6fef0a6cba650d06fbe7"
+    },
+    "tests/platform-security.test.ts": {
+      "previous": "57ff745a441a09305fed2a2c061270b3dbe769c51793ccdf06614e9d4c719a2e",
+      "current": "7e8735340e3e01ac0f08032a3fc79a306e965ad60aac47fe638a04db48b609dc"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "fb1b54068bec472d677d49de4effe039d7bb1ba312eba29bd068a76c34a0952c",
+      "current": "6d347b70eddcab2d28041bc3693962f23926bb1410eaefd790588627149902b6"
+    }
+  },
+  "report": "docs/audits/2026-12-11-provider-deadlines.md",
+  "reportSha256": "358f1210564645e6b13c1d9aecfd7b5266db5b498bf54b0c970dca819659efa0",
+  "remaining": [
+    "Full real-account Trakt import acceptance",
+    "Original UI/UX backlog deferred to the next PR"
+  ]
+}

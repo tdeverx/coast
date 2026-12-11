@@ -10,6 +10,7 @@
   let { adminOwner,onclose,onprofiles }: { adminOwner?:string; onclose:()=>void; onprofiles?:(value:Profile[])=>void } = $props();
   let profiles=$state<Profile[]>([]);
   let libraries=$state<ProfileLibrary[]>([]);
+  let libraryRecovery=$state<string>();
   let scope=$state<HomeAccessScope>();
   let loading=$state(true);
   let failure=$state('');
@@ -59,6 +60,7 @@
     try {
       const result = await send({command:'libraries'});
       libraries = (result?.libraries ?? []) as ProfileLibrary[];
+      libraryRecovery = typeof result?.libraryRecovery==='string' ? result.libraryRecovery : undefined;
       scope = result?.scope as HomeAccessScope;
     } catch (cause) {
       failure = message(cause);
@@ -81,5 +83,5 @@
     {:else}<p role="status" class="settings-field-help">Loading profiles…</p>{/if}
   </div>
 {:else}
-  <ProfileManager {profiles} {libraries} {scope} ownerId={primaryProfile} {actions} admin={!!adminOwner} {onclose} />
+  <ProfileManager {profiles} {libraries} {libraryRecovery} {scope} ownerId={primaryProfile} {actions} admin={!!adminOwner} {onclose} />
 {/if}

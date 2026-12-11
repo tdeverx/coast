@@ -3,6 +3,7 @@
   import { collectionActive, impression, selectMedia, surface } from '#lib/analytics/client.js';
   import { observeExposure } from '#lib/analytics/client-visibility.js';
   import Button from './Button.svelte';
+  import {fullscreenCard} from '#lib/playback/frame-transition.js';
   import { page } from '$app/state';
   import ProgressBar from './ProgressBar.svelte';
   import { primaryMediaAction } from '#lib/media/model.js';
@@ -90,6 +91,14 @@
     body,
     footer,
     retain,
+    artworkOverlay,
+    artworkContent,
+    fullscreenArtwork,
+    artworkBorderEmphasis = false,
+    artworkDimmed = false,
+    onprimaryaction,
+    primaryActionLabel,
+    linkTitle = true,
   }: {
     item: MediaView | MediaCardPresentation | MediaCardDisplay;
     shape?: MediaCardShape;
@@ -132,6 +141,14 @@
     body?: Snippet;
     footer?: Snippet;
     retain?: Retain;
+    artworkOverlay?: Snippet;
+    artworkContent?: Snippet;
+    fullscreenArtwork?: boolean;
+    artworkBorderEmphasis?: boolean;
+    artworkDimmed?: boolean;
+    onprimaryaction?: () => void;
+    primaryActionLabel?: string;
+    linkTitle?: boolean;
     social?:{friends:{username:string;avatar?:string|null;status?:import('#lib/social/status.js').ActivityStatus}[];total:number};
     showFriends?: boolean;
   } = $props();
@@ -288,7 +305,7 @@
   const candidates = $derived(resolvedArtwork.candidates);
   const artwork = $derived(candidates[imageIndex]);
   let loadedArtwork = $state<string>();
-  const loading = $derived(!!artwork && (loadedArtwork !== artwork || (preview && previewArtworkLoading)));
+  const loading = $derived(!artworkContent && !!artwork && (loadedArtwork !== artwork || (preview && previewArtworkLoading)));
   const cardSocial = $derived(showFriends && !loading && (configuredBadges || !item.captionActor) && social?.total ? social : undefined);
   function hasBadge(field: typeof badgeSlots[keyof typeof badgeSlots]) {
     if (field === 'friends') return !!cardSocial;
@@ -376,6 +393,7 @@
     }[primaryAction]
   );
   async function activate(event:MouseEvent) {
+    if(onprimaryaction){event.preventDefault();event.stopPropagation();onprimaryaction();return;}
     if(!primaryMenu) noteChoice(event,primaryAction === 'open' ? 'detail' : primaryAction);
     const release=retainCard();
     try {
@@ -427,8 +445,12 @@
       void openMenu({x:left,y:bottom});
     }
   }
+  function playbackSurface(node:HTMLElement,value:{enabled:boolean;fullscreen:boolean}) {
+    let controller=value.enabled?fullscreenCard(node,value.fullscreen):undefined;
+    return {update(next:typeof value){if(next.enabled){controller??=fullscreenCard(node,next.fullscreen);controller.update(next.fullscreen);}else{controller?.destroy();controller=undefined;}},destroy(){controller?.destroy();}};
+  }
   function select(event: MouseEvent) {
-    if (preview) { event.preventDefault(); return; }
+    if (preview) { event.preventDefault(); if(trackedItem)onselect?.(trackedItem); return; }
     if (event.defaultPrevented) return;
     if(!href)return;
     if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) noteChoice(event,'detail');
@@ -458,7 +480,10 @@
 {/snippet}
 
 {#snippet artworkContents()}
-  {#if artwork}{@render artworkImage()}
+  {#if artworkContent}
+    {#if artwork}{@render artworkImage()}{/if}
+    {@render artworkContent()}
+  {:else if artwork}{@render artworkImage()}
   {:else if artworkStyle !== 'none'}<div class="fallback">
     <Icon name={primaryActionIcon??(item.kind === 'episode' ? 'film' : cardKindStyle[item.kind].icon)} size={32} />
   </div>{/if}
@@ -494,7 +519,7 @@
 
 {#snippet captionTitle()}
   {@const title = metadataValues?.title?.trim() || (screenCaption?.title ?? item.captionTitle ?? item.title)}
-  {@const titleHref = screenCaption ? href : item.captionTitleHref ?? href}
+  {@const titleHref = linkTitle ? (screenCaption ? href : item.captionTitleHref ?? href) : undefined}
   <div class="title" class:activity-media={!!item.captionActor}>
     {#if !selection && titleHref}<TextLink href={titleHref} text={title} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
   </div>
@@ -533,7 +558,7 @@
     type="button"
     class="play glass icon-button"
     use:liquidGlass
-    aria-label={primaryMenu ? (primaryMenuLabel ?? `Actions for ${item.title}`) : `${primaryLabel} ${item.title}`}
+    aria-label={primaryActionLabel ?? (primaryMenu ? (primaryMenuLabel ?? `Actions for ${item.title}`) : `${primaryLabel} ${item.title}`)}
     title={trackedItem?.playbackPending && !primaryMenu ? 'Stream pending · Open details' : undefined}
     aria-haspopup={primaryMenu ? 'menu' : undefined}
     onclick={activate}
@@ -620,12 +645,16 @@
   {/if}
   <div
     class="art media-surface-edge {shape}"
+    class:fullscreen-artwork={fullscreenArtwork} class:border-emphasized={artworkBorderEmphasis} class:dimmed={artworkDimmed}
+    class:custom-artwork={!!artworkContent}
+    use:playbackSurface={{enabled:!!artworkContent || fullscreenArtwork!==undefined,fullscreen:!!fullscreenArtwork}}
     class:skeleton={loading} use:loadingPulse={loading}
     class:unavailable={unavailableArtwork}
     class:has-artwork-menu={hasCardMenu || !!(showArtworkMenu && cornerMenu)}
     class:contained
     title={artworkHint}
   >
+    {#if artworkOverlay}{@render artworkOverlay()}{/if}
     {#if selection}
       <button type="button" class="art-link art-choice" bind:this={selectionButton} aria-label={item.title}
         aria-pressed={selection.selected} disabled={loading || selection.disabled} onclick={selection.select}>
@@ -922,6 +951,7 @@
     -webkit-touch-callout: none;
     user-select: none;
   }
+  .art.custom-artwork .art-link {position:relative;isolation:isolate;}
   .art-choice { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
   .art-choice:disabled { opacity: 1; cursor: default; }
   .art-link img {
@@ -947,6 +977,10 @@
     pointer-events: none;
   }
   .art.banner { --card-primary-size: 44px; }
+  .art.fullscreen-artwork {transform:none!important;}
+  .art.fullscreen-artwork::before,.art.fullscreen-artwork::after,.art.fullscreen-artwork .artwork-overlays {display:none;}
+  .art.dimmed::before {opacity:var(--media-card-hover-dim,.4);}
+  .art.border-emphasized::after {--card-edge-width:var(--media-card-hover-edge-width);opacity:1;}
   .art::before {
     content: '';
     position: absolute;

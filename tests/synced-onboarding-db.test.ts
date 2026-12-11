@@ -106,7 +106,29 @@ run('shared and full availability scans cannot complete onboarding; fresh person
  await getSql()`UPDATE user_onboarding SET account_generation=gen_random_uuid() WHERE user_id=${ids[1]}`;
  const switched=await onboardingStatus(ids[1]);expect(switched.complete).toBe(false);expect(switched.reconnect).toBe(true);
  await getSql()`UPDATE user_onboarding o SET account_generation=c.account_generation FROM provider_connections c WHERE o.user_id=${ids[1]} AND c.id=o.connection_id`;
+ expect((await onboardingStatus(ids[1])).complete).toBe(false);
+ await getSql()`update outbox_actions set state='failed' where connection_id=${conn[1]} and kind='jellyfin.bootstrap'`;
+ expect((await onboardingStatus(ids[1])).complete).toBe(false);
+ await getSql()`update outbox_actions set state='succeeded' where connection_id=${conn[1]} and kind='jellyfin.bootstrap'`;
  expect((await onboardingStatus(ids[1])).complete).toBe(true);
+});
+run('a newly created empty Jellyfin account stays pending until its fast bootstrap succeeds',async()=>{
+ const db=getSql(),user=crypto.randomUUID();extra.push(user);
+ await db`insert into users(id,username) values(${user},${'empty-'+user})`;
+ const [c]=await db`insert into provider_connections(user_id,instance_id,status,external_user_id,credentials)
+   values(${user},${instance},'connected',${user},'opaque-fixture') returning id,account_generation`;
+ const requested=new Date(Date.now()-60000);
+ await db`insert into user_onboarding(user_id,connection_id,account_generation,imports_started_at,requested_at)
+   values(${user},${c.id},${c.account_generation},now(),${requested})`;
+ await db`insert into sync_checkpoints(connection_id,kind,cursor,completed_at)
+   values(${c.id},'jellyfin-created',${c.account_generation},${requested})`;
+ expect((await onboardingStatus(user)).complete).toBe(false);
+ const [job]=await db`select id from outbox_actions where connection_id=${c.id} and kind='jellyfin.bootstrap'`;
+ expect(job).toBeDefined();
+ await db`update outbox_actions set state='failed' where id=${job.id}`;
+ expect((await onboardingStatus(user)).complete).toBe(false);
+ await db`update outbox_actions set state='succeeded' where id=${job.id}`;
+ expect((await onboardingStatus(user)).complete).toBe(true);
 });
 run('private friend membership, own source, revision control, buffering and revocation',async()=>{
  let r=await createRoom(ids[0],{playbackId:play[0],positionSeconds:20});

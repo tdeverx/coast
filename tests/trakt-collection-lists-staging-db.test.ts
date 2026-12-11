@@ -13,6 +13,7 @@ import { reconcileProviderList } from '../src/lib/sync/list-values.server';
 import { jobExecution, JobYield } from '../src/lib/server/queue/execution';
 import type { SyncPreferences } from '../src/lib/providers/contracts';
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
+import {jobFailureDetail,jobFailureMessage} from '../src/lib/server/queue';
 
 const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip,tag=crypto.randomUUID(),base=1890000000;
 let userId:string,instanceId:string,connection:typeof s.providerConnections.$inferSelect,movieId:string,absentId:string;
@@ -61,7 +62,7 @@ run('missing catalogue matches preserve collection observations and allow later 
     if (url.pathname === '/sync/collection/movies') return [{ movie: missing }, { movie }];
     if (url.pathname === '/sync/collection/episodes') return [];
     throw new Error(`Unexpected fixture Trakt path: ${path}`);
-  }, 'client', 'secret');
+  }, 'client');
   expect(await finish(id, adapter, { ...sync, collection: true })).toMatchObject({ unmatched: 1 });
   const state = await db.select().from(s.trackingState).where(eq(s.trackingState.userId, userId));
   expect(state.filter(row => row.collected).map(row => row.mediaId)).toEqual(expect.arrayContaining([movieId, absentId]));
@@ -71,6 +72,35 @@ run('missing catalogue matches preserve collection observations and allow later 
   // Later fixtures establish their own observations for the same titles.
   await db.delete(s.syncValues).where(eq(s.syncValues.connectionId, connection.id));
   await db.delete(s.trackingState).where(eq(s.trackingState.userId, userId));
+});
+
+run('TMDB metadata denial preserves staged observations and directs repair to TMDB',async()=>{
+  const db=getDb(),id=await action(),preferences={...sync,collection:true};
+  const unknown={title:'Metadata denial fixture',ids:{trakt:base+999999,tmdb:base+999999}};
+  const adapter=new TraktAdapter(async path=>{
+    const url=new URL(path,'https://fixture.invalid');
+    if(url.pathname==='/sync/last_activities')return {all:'metadata-denial-stable'};
+    if(url.pathname==='/sync/collection/movies')return [{movie:unknown}];
+    if(url.pathname==='/sync/collection/episodes')return [];
+    throw Error('Unexpected fixture Trakt read.');
+  },'client');
+  const tmdb=spyOn(tmdbConnection,'getTmdb').mockResolvedValue(new TmdbAdapter(async()=>{throw new ProviderHttpError(401);}));
+  try{
+    await reconcileProviderValue(userId,connection.id,absentId,'collection',{value:true},{source:'trakt'});
+    const error=await execute(id,adapter,preferences).catch(error=>error);
+    expect(error).toMatchObject({status:401,diagnosticStage:'tmdb-metadata'});
+    expect(jobFailureDetail(error,true)).toEqual({code:'tmdb.authentication',remedy:'metadata',retryable:false});
+    expect(jobFailureMessage(error,true)).toContain('TMDB integration');
+    const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
+    expect(stage.phase).toBe('applying');
+    expect(await db.select().from(s.traktImportRecords).where(eq(s.traktImportRecords.stageId,stage.id))).toHaveLength(1);
+    expect((await db.select().from(s.trackingState).where(and(eq(s.trackingState.userId,userId),eq(s.trackingState.mediaId,absentId))))[0].collected).toBe(true);
+  }finally{
+    tmdb.mockRestore();
+    await db.delete(s.outboxActions).where(eq(s.outboxActions.id,id));
+    await db.delete(s.syncValues).where(eq(s.syncValues.connectionId,connection.id));
+    await db.delete(s.trackingState).where(eq(s.trackingState.userId,userId));
+  }
 });
 
 run('movie and episode pages resume; incomplete episode pages cannot publish absence',async()=>{
@@ -100,7 +130,7 @@ run('movie and episode pages resume; incomplete episode pages cannot publish abs
       });
     }
     throw new Error(`Unexpected endpoint ${path}`);
-  },'client','secret');
+  },'client');
   await reconcileProviderValue(userId,connection.id,absentId,'collection',{value:true},{source:'trakt'});
   await getDb().insert(s.collectionProjectionEntries).values({accountId:connection.syncAccountId!,workId:movieId,attribution:'coast-added',remote:{}});
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
@@ -166,7 +196,7 @@ run('list header and member pages survive interruption without partial replaceme
       return records.slice((page-1)*100,page*100);
     }
     throw new Error(`Unexpected endpoint ${path}`);
-  },'client','secret');
+  },'client');
   for(let page=0;page<3;page++)await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
   fail=true;await expect(execute(id,adapter,preferences)).rejects.toThrow('Interrupted list member page');fail=false;
   expect((await db.select().from(s.listItems).where(eq(s.listItems.listId,target.id))).map(row=>row.mediaId)).toEqual([absentId]);
@@ -191,7 +221,7 @@ run('a local edit to a newly imported list between member pages remains on the c
     if(url.pathname==='/users/me/lists')return[{name:'Newly imported fixture',ids:{trakt:remoteId,slug:'fixture'}}];
     if(url.pathname.includes(`/lists/${remoteId}/items/`))return records.slice((page-1)*100,page*100);
     throw new Error(`Unexpected endpoint ${path}`);
-  },'client','secret');
+  },'client');
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
   const [target]=await db.select().from(s.lists).where(and(eq(s.lists.sourceConnectionId,connection.id),eq(s.lists.externalId,String(remoteId))));
@@ -222,7 +252,7 @@ run('Trakt lists continue after a missing season and clear its admin flag after 
     if (url.pathname === '/users/me/lists') return [{ name: target.name, ids: { trakt: listId, slug: 'partial-fixture' } }];
     if (url.pathname.includes(`/lists/${listId}/items/`)) return [{ show: missing, season }, { movie }];
     throw new Error(`Unexpected fixture Trakt path: ${path}`);
-  }, 'client', 'secret');
+  }, 'client');
   let status = 503;
   const tmdb = spyOn(tmdbConnection, 'getTmdb').mockResolvedValue(new TmdbAdapter(async path => {
     expect(path).toStartWith(`/3/tv/${missing.ids.tmdb}?`);

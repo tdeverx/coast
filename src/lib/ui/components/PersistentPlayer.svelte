@@ -32,6 +32,7 @@
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
   import PlaybackTimeline from './PlaybackTimeline.svelte';
+  import NextEpisodeScreen from './NextEpisodeScreen.svelte';
 
   const { api, change } = useClient();
 
@@ -87,6 +88,53 @@
     :partyRoom&&!canEditPartyQueue()?'The host controls the party queue':undefined);
   const audioMode = $derived(player.session?.mediaType === 'audio');
   const sharedMode = $derived(!!player.session?.shareId);
+  let overviewOpen=$state(false),overviewItem=$state<MediaView|null>(null),nextBusy=$state(false),nextError=$state('');
+  let nextHandoff=$state<MediaView|null>(null),handoffStartedAt=0;
+  let handoffTimer:ReturnType<typeof setTimeout>|undefined;
+  let dismissedOutros=$state<number[]>([]);
+
+
+  const outro=$derived(player.session?.segments?.find(segment=>segment.type==='Outro'&&current>=segment.start&&current<segment.end));
+  const compact=$derived(overviewOpen&&!audioMode&&!sharedMode&&!partyRoom&&!player.browsing&&!error);
+  const currentCard=$derived<MediaView>(overviewItem??{id:player.session?.mediaId??'',kind:'movie',title:player.session?.title??'Now playing',overview:'',
+    available:true,progress:current,duration,watched:false,playCount:0,watchlist:false,favourite:false,collected:false,dropped:false,rating:null,backdrop:player.session?.artwork});
+  reportFailure(()=>nextError);
+  $effect(()=>{if(error&&nextHandoff)nextHandoff=null;});
+  $effect(()=>{if(compact){player.controlsVisible=true;clearTimeout(idleTimer);}});
+  $effect(()=>{if(outro&&!dismissedOutros.includes(outro.start)&&!sharedMode&&!partyRoom&&!audioMode)overviewOpen=true;});
+  function expandCurrent(){
+    if(outro)dismissedOutros=[...dismissedOutros,outro.start];
+    overviewOpen=false;player.controlsVisible=true;
+  }
+  async function playContinuation(item:MediaView){
+    if(!item.available||item.playbackPending||followingHost||player.loading||nextHandoff)return;
+    nextHandoff=item;handoffStartedAt=performance.now();
+    try{await playMedia(item.id,{continuationId:player.continuationId||item.showId,sequence:item.sequence});if(player.session?.mediaId!==item.id)nextHandoff=null;}
+    catch(cause){nextError=message(cause);nextHandoff=null;}
+  }
+  async function refreshContinuation(signal?:AbortSignal){
+    const session=player.session;if(!session||sharedMode||audioMode)return;
+    nextBusy=true;nextError='';
+    try{
+      const result=await api<{item:MediaView|null;next:MediaView|null}>(`playback/${session.id}/continuation`,undefined,'GET',{signal});
+      if(signal?.aborted||player.session?.id!==session.id)return;
+      overviewItem=result.item;next=result.next;
+      if(session.sequence)await loadSequenceNext(session.sequence.entryId);
+    }catch(cause){if(!signal?.aborted&&player.session?.id===session.id)nextError=message(cause);}
+    finally{if(!signal?.aborted&&player.session?.id===session.id)nextBusy=false;}
+  }
+  $effect(()=>{
+    const session=player.session;
+    if(preview||!session||session.mediaType==='audio'||session.shareId)return;
+    const abort=new AbortController();
+    untrack(()=>{
+      void refreshContinuation(abort.signal);
+      if(session.segments===undefined)void api<{segments:{type:string;start:number;end:number}[]}>(`playback/${session.id}/segments`,undefined,'GET',{signal:abort.signal})
+        .then(result=>{if(!abort.signal.aborted&&player.session?.id===session.id)session.segments=result.segments.filter(segment=>segment.end<=session.durationSeconds+2);})
+        .catch(()=>{/* Optional segment metadata never prevents playback. */});
+    });
+    return()=>abort.abort();
+  });
   const media = $derived<HTMLMediaElement>(audioMode ? audio : video);
   let playedSeconds = 0, playedBeforeRefresh = 0, playedPosition = 0, playedAt = 0, wasPlaying = false, seeking = false;
   function coveredPlayback() {
@@ -124,7 +172,7 @@
   const src = $derived(player.subtitlePrompt ? undefined : player.session?.url);
   const bars = $derived(resolveFrameCrop(player.session?.initialCrop, frame.width, frame.height) ?? noCrop);
   const videoStyle = $derived(
-    videoFitStyle(frame.width, frame.height, bounds.width, bounds.height, bars, crop)
+    videoFitStyle(frame.width, frame.height, bounds.width, bounds.height, bars, compact || crop)
   );
   const tracks = $derived((player.session?.subtitles ?? []).filter((track) => track.url));
   const subtitleSearch = $derived(!!player.session && !audioMode && !sharedMode &&
@@ -225,7 +273,7 @@
   }
   function armIdle() {
     clearTimeout(idleTimer);
-    if (preview || !active || audioMode || player.browsing || player.paused || player.role === 'postplay' || error || switchingVideo) return;
+    if (preview || compact || !active || audioMode || player.browsing || player.paused || player.role === 'postplay' || error || switchingVideo) return;
     idleTimer = setTimeout(() => {
       const focused =
         keyboardInteraction && document.activeElement?.closest('.playback-chrome, header');
@@ -341,7 +389,7 @@
   }
   async function close(cancelPreparing: unknown = true, withdrawn=false) {
     if(preview){player.session=null;player.role='idle';player.paused=true;player.subtitlePrompt=false;return;}
-    if(cancelPreparing!==false)cancelPlaybackPreparation();
+    if(cancelPreparing!==false){cancelPlaybackPreparation();nextHandoff=null;clearTimeout(handoffTimer);}
     if (closed || !player.session) return;
     closed = true;
     switchingVideo = undefined;
@@ -500,6 +548,10 @@
     publishSystemPosition();
   }
   function videoReady() {
+    if(nextHandoff&&player.session?.mediaId===nextHandoff.id&&video.readyState>=2&&!video.seeking){
+      const id=nextHandoff.id;clearTimeout(handoffTimer);
+      handoffTimer=setTimeout(()=>{if(nextHandoff?.id===id)nextHandoff=null;},Math.max(0,500-(performance.now()-handoffStartedAt)));
+    }
     if (switchingVideo && player.session?.handoff && player.session.id !== switchingVideo.from &&
         video.readyState >= 2 && !video.seeking) {
       switchingVideo = undefined;
@@ -523,36 +575,14 @@
     saved = delivered;
     saving = false;
     player.role = 'postplay';
+    overviewOpen = true;
     player.paused = true;
     if(sharedMode)return;
     void refreshAfterChange('tracking');
     if (!saved || !player.session) return;
-    try {
-      if (player.session.sequence) {
-        await loadSequenceNext(player.session.sequence.entryId);
-        return;
-      }
-      const details = await api<{ item: MediaView; next: MediaView | null }>(
-        `media/${player.continuationId || player.session.mediaId}`,
-        undefined,
-        'GET'
-      );
-      if(player.session?.id!==sessionId)return;
-      const continuation =
-        details.item.kind === 'episode' && details.item.showId
-          ? await api<{ next: MediaView | null }>(`media/${details.item.showId}`, undefined, 'GET')
-          : details;
-      if(player.session?.id!==sessionId)return;
-      next =
-        continuation.next?.available &&
-        !continuation.next.watched &&
-        continuation.next.id !== player.session.mediaId
-          ? continuation.next
-          : null;
-    } catch {
-      /* Keep the completed title visible if the next episode cannot be loaded. */
-    }
+    await refreshContinuation();
   }
+
   async function loadSequenceNext(after: string) {
     const sessionId = player.session?.id;
     const source = player.session?.sequence;
@@ -627,6 +657,7 @@
       current = session.startSeconds;
       duration = session.durationSeconds;
       next = null;
+      overviewOpen=false;overviewItem=null;dismissedOutros=[];nextError='';
       saved = false;
       player.controlsVisible = true;
       error = '';
@@ -809,6 +840,7 @@
         ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A'].includes((e.target as HTMLElement)?.tagName)
       )
         return;
+      if(compact){if(e.key==='Escape'){e.preventDefault();expandCurrent();}return;}
       const overlayOpen = () => document.querySelector('[popover]:popover-open, dialog[open]');
       if (e.key === ' ' && !overlayOpen()) {
         e.preventDefault();
@@ -826,7 +858,7 @@
     return () => {
       restoring.abort();
       window.removeEventListener('pagehide', rememberPlayback);
-      clearTimeout(idleTimer);
+      clearTimeout(idleTimer);clearTimeout(handoffTimer);
       for (const event of ['pointermove', 'pointerdown', 'touchstart', 'keydown'])
         document.removeEventListener(event, revealControls);
       observer.disconnect();
@@ -871,8 +903,9 @@
   onended={() => { if (audioMode) void ended(); }}
   onerror={() => { if (audioMode) nativeFailure(); }}
 ><track kind="captions" /></audio>
+{#snippet playbackVideo()}
 <div bind:this={host} class="player" class:active={active && !audioMode && !concealed} class:switching={!!switchingVideo}
-  class:caption-clearance={player.controlsVisible || player.paused}
+  class:caption-clearance={!compact && (player.controlsVisible || player.paused)}
   aria-hidden={!active || audioMode || concealed} aria-busy={!!switchingVideo}>
   <video
     bind:this={video}
@@ -916,14 +949,21 @@
     </div>
   {/if}
 </div>
+{/snippet}
+<NextEpisodeScreen item={currentCard} {next} fullscreen={!compact&&!nextHandoff} visible={(active||!!nextHandoff) && !audioMode && !concealed} handoffItem={nextHandoff}
+  busy={nextBusy} error={nextError} saving={saving || player.loading} playerContent={playbackVideo}
+  autoplay={(page.data.user?.settings.autoplayNext??true)&&(player.role!=='postplay'||saved||saving)}
+  countdownSeconds={page.data.user?.settings.autoplayCountdownSeconds??15} background={currentCard.backdrop || currentCard.poster || player.session?.artwork}
+  onexpand={expandCurrent} onplay={playContinuation} onretry={()=>void refreshContinuation()}/>
+
 {#if active && !concealed}
   <div
     class="playback-chrome"
-    class:chrome-hidden={!player.controlsVisible && !player.paused}
+    class:chrome-hidden={!compact && !player.controlsVisible && !player.paused}
     class:browsing={player.browsing}
-    inert={!player.controlsVisible && !player.paused}
+    inert={!compact && !player.controlsVisible && !player.paused}
   >
-    {#if player.role === 'postplay' && !error}<div class="postplay solid-surface">
+    {#if sharedMode && player.role === 'postplay' && !error}<div class="postplay solid-surface">
         <Icon name="check" size={30} />
         <h2>{sharedMode?'Playback finished':'One more story, remembered.'}</h2>
         <p>
@@ -955,7 +995,7 @@
           >{sharedMode?'Close':'Back to Coast'}</Button
         >
       </div>{/if}
-    <section
+    {#if !compact}<section
       use:liquidGlass={{ variant: 'clear' }}
       class="controls glass"
       class:audio={audioMode}
@@ -1067,7 +1107,7 @@
         <Button size="icon" icon="fullscreen" iconSize={20}
           label="Toggle fullscreen" title="Toggle fullscreen" onclick={fullscreen} />
       {/if}
-    </section>
+    </section>{/if}
   </div>
 {/if}
 {#if subtitles.advanced && subtitleSearch}
@@ -1101,8 +1141,9 @@
 <style>
   .player {
     visibility: hidden;
-    position: fixed;
-    inset: 0;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width:100%;height:100%;
     background: var(--canvas);
     z-index: 0;
     pointer-events: none;

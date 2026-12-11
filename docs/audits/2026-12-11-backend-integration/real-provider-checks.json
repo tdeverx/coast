@@ -1,0 +1,53 @@
+{
+  "scope": "isolated backend validation, not exhaustive platform certification",
+  "managedJellyfin": {
+    "serverVersion": "12.4.0",
+    "container": "coast-managed-jf-acceptance",
+    "syntheticMedia": true,
+    "productionBackend": true,
+    "completedCensusLibraries": 2,
+    "ownerScan": 2,
+    "provisioned": true,
+    "remoteGrantsExact": true,
+    "remoteOutsideDenied": true,
+    "pinDeniedWrong": true,
+    "pinAuthenticatedManagedIdentity": true,
+    "managedLibraryOnlyGranted": true,
+    "localOutsideDenied": true,
+    "playback": {
+      "kind": "direct",
+      "status": 206,
+      "receivedBytes": 2048,
+      "mp4Header": true
+    },
+    "noWatchHistory": true,
+    "passed": true,
+    "disposableDatabaseRemoved": true,
+    "imageDigest": "sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+    "containerRemoved": true,
+    "temporaryFilesRemoved": true,
+    "metadataBoundary": "Synthetic NFO identity with preseeded canonical TMDB snapshots; no external TMDB requests. Jellyfin HTTP and all provisioning/access/playback backend calls used the real server."
+  },
+  "igdb": {
+    "environment": "live-container-network",
+    "source": "uncommitted-current-adapter",
+    "authenticated": true,
+    "searchResults": 17,
+    "detail": "The Witcher 3: Wild Hunt",
+    "productionWrites": false
+  },
+  "recoveredApp": {
+    "syntheticAccounts": true,
+    "actualEncryptedDatabaseArchive": true,
+    "actualEncryptedAppArchive": true,
+    "ciphertextHashesChecked": true,
+    "freshUtf8Database": true,
+    "restoredKeyDecrypts": true,
+    "passwordLogin": true,
+    "authenticatedPage": true,
+    "trackingWrite": true,
+    "existingWatchRetained": true,
+    "productionBuild": true,
+    "disposableResourcesRemoved": true
+  }
+}

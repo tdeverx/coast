@@ -223,8 +223,8 @@ run('provider suggestions work without genre overlap and remain account-generati
 run('Trakt refreshes retain separate recommendation sets for every connected account',async()=>{
  await updateConfig(admin,{enableTrakt:true});
  const db=getSql(),service=crypto.randomUUID(),accounts=[crypto.randomUUID(),crypto.randomUUID()],generations=[crypto.randomUUID(),crypto.randomUUID()];
- const app=await encryptCredential(JSON.stringify({clientId:'fixture',clientSecret:'fixture'}));
- const credentials=await encryptCredential(JSON.stringify({access_token:'fixture',refresh_token:'fixture',created_at:Math.floor(Date.now()/1000),expires_in:3600}));
+ const app=await encryptCredential(JSON.stringify({clientId:'fixture'}));
+ const credentials=await encryptCredential(JSON.stringify({access_token:'fixture',refresh_token:'fixture',created_at:Math.floor(Date.now()/1000),expires_in:3600,redirect_uri:'https://coast.example/connections/trakt/callback'}));
  await db`insert into provider_instances(id,provider,name,base_url,credentials) values(${service},'trakt','Two accounts','https://api.trakt.tv',${app})`;
  for(const [index,userId] of [ownerId,otherId].entries())await db`insert into provider_connections(id,user_id,instance_id,status,account_generation,credentials) values(${accounts[index]},${userId},${service},'connected',${generations[index]},${credentials})`;
  const action=(index:number):OutboxAction=>({id:crypto.randomUUID(),userId:[ownerId,otherId][index],connectionId:accounts[index],accountGeneration:generations[index],kind:'trakt.recommendations',payload:{instanceId:service},attempts:0,correlationId:crypto.randomUUID()});

@@ -56,7 +56,7 @@ run('Trakt collection lookups find existing entries beyond the first page',async
  const adapter=new TraktAdapter(async path=>{
   const page=Number(new URL(path,'https://fixture.invalid').searchParams.get('page'));pages.push(page);
   return page===1?Array.from({length:100},(_,i)=>({movie:{title:'Other movie',ids:{trakt:numeric+i+1}}})):[{movie:{title:'Matching movie',ids:{trakt:numeric}}}];
- },'fixture','fixture');
+ },'fixture');
  expect(await readTraktValue(adapter,movieId,'collection')).toEqual({value:true});expect(pages).toEqual([1,2]);
 });
 run('repairing an obsolete imported order review preserves evidence and dates exactly once',async()=>{

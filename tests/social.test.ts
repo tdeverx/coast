@@ -9,7 +9,7 @@ test('overall taste uses the median across qualifying media',()=>{
   const {TraktAdapter}=await import('../src/lib/providers/trakt/adapter.server');
   const adapter=new TraktAdapter(async path=>{
    expect(path).toBe('/users/settings');return {user:{username:'Fixture',ids:{uuid:'fixture-stable-uuid',slug:'fixture'},images:{avatar:{full:'https://walter-r2.trakt.tv/images/users/fixture.webp'}}}};
-  },'fixture','fixture');
+  },'fixture');
   expect(await adapter.profile()).toMatchObject({id:'fixture-stable-uuid',avatar:'https://walter-r2.trakt.tv/images/users/fixture.webp'});
  });
 

@@ -8,8 +8,6 @@
   import { reportFailure } from '#lib/ui/client-context.js';
   import CollectionProjectionSettings from './CollectionProjectionSettings.svelte';
   import AccessFields from '#lib/providers/trakt/AccessFields.svelte';
-  import PairingCode from '#lib/providers/trakt/PairingCode.svelte';
-  import { beginTraktActivation } from '#lib/providers/trakt/activation.js';
   import { initialTraktSync, traktPreferences } from '#lib/providers/trakt/access.js';
   import type {SourceImpact} from '#lib/collection/source-changes.server.js';
   import { untrack } from 'svelte';
@@ -64,14 +62,7 @@
     busy = $state(false),
     username = $state(''),
     password = $state(''),
-    disconnect = $state(false),
-    device = $state<{
-      challengeId: string;
-      userCode: string;
-      verificationUrl: string;
-      interval: number;
-    } | null>(null),
-    pending = $state(false);
+    disconnect = $state(false);
   type Scan = {
     state: string;
     processed: number;
@@ -177,28 +168,11 @@
     if (busy) return;
     busy = true;
     error = '';
-    const activate = preview ? undefined : beginTraktActivation();
     try {
-      device = await change('providers/trakt/start', { instanceId: provider.id, traktSync: linkSync });
-      void activate?.(device);
-    } catch (e) {
-      void activate?.(null);
-      error = message(e);
-    } finally {
-      busy = false;
-    }
-  }
-  async function finish() {
-    if (!device) return;
-    const result = await action<{ pending?: boolean }>('providers/trakt/finish', {
-      instanceId: provider.id,
-      challengeId: device.challengeId,
-    });
-    pending = result?.result?.pending ?? false;
-    if (result && !result.result?.pending) {
-      device = null;
-      if (!preview) notifyAction('Trakt connected.');
-    }
+      const authorization=await change<{url:string}>('providers/trakt/start',{instanceId:provider.id,traktSync:linkSync});
+      if(!preview)window.location.assign(authorization.url);
+    }catch(cause){error=message(cause);}
+    finally{busy=false;}
   }
   function saveTraktSync() {
     const account = provider.connection!;
@@ -313,22 +287,9 @@
       <Button type="submit" size="segment" disabled={busy}
         >{busy ? 'Connecting…' : provider.managedReconnect ? 'Reconnect Jellyfin' : 'Connect Jellyfin'}</Button
       >
-    </form>{:else if provider.provider === 'steam'}<p class="settings-field-help">Link your Steam account using Steam’s sign-in page. Game details must be readable for imports; signing in does not override Steam privacy.</p><Button disabled={busy||!provider.configured} onclick={startSteam}>Connect Steam</Button>{:else if provider.provider === 'trakt'}{#if device}<div>
-        <p>
-          Open <a class="text-accent" href={device.verificationUrl} target="_blank" rel="noreferrer"
-            >Trakt’s activation page</a
-          > and enter the code.
-        </p>
-        <PairingCode code={device.userCode} />
-      </div>
-      {#if pending}<p class="settings-field-help">
-          Waiting for authorisation. Finish on Trakt, then check again.
-        </p>{/if}<Button  disabled={busy} onclick={finish}
-        >I’ve authorised Coast</Button
-      ><Button emphasis="subtle" disabled={busy} onclick={() => { device = null; pending = false; }}>Start again</Button>
-      {:else}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} group={settingsGroup} standalone /><Button disabled={busy || !provider.configured} onclick={start}
+    </form>{:else if provider.provider === 'steam'}<p class="settings-field-help">Link your Steam account using Steam’s sign-in page. Game details must be readable for imports; signing in does not override Steam privacy.</p><Button disabled={busy||!provider.configured} onclick={startSteam}>Connect Steam</Button>{:else if provider.provider === 'trakt'}<AccessFields bind:sync={linkSync} disabled={busy || !provider.configured} group={settingsGroup} standalone /><Button disabled={busy || !provider.configured} onclick={start}
         >Connect Trakt</Button
-      >{/if}{:else}<p class="settings-field-help">
+      >{:else}<p class="settings-field-help">
       {#if provider.provider === 'seerr'}Your account is linked through the associated Jellyfin server. Connect Jellyfin to request titles.
       {:else}This service supplies catalogue metadata for the installation.{/if}
     </p>{/if}

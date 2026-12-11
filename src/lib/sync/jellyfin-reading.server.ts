@@ -12,17 +12,28 @@ import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {DomainError} from '#lib/core/errors.js';
 import {ProviderHttpError} from '#lib/server/security/provider-fetch.js';
-import {logDiagnostic} from '#lib/server/diagnostics/index.js';
+import {logDiagnostic,diagnosticErrorCode} from '#lib/server/diagnostics/index.js';
+import {networkDiagnosticCodes} from '#lib/diagnostics.js';
+import {ProviderQueueBusyError,ProviderQueueTimeoutError} from '#lib/server/security/request-priority.js';
+import {tagDiagnosticStage} from '#lib/server/queue/index.js';
 import {jobExecution} from '#lib/server/queue/execution.js';
 type Context=Awaited<ReturnType<typeof import('#lib/providers/jellyfin/connection.server.js').getJellyfin>>;
+type MetadataProvider='openlibrary'|'comic-vine';
+class ReadingMetadataFailure {
+ constructor(readonly cause:unknown,readonly provider:MetadataProvider){}
+}
 /** Exact plugin identifiers or the user's explicit file link; never a title/filename guess. */
-export async function importJellyfinReading(context:Context,books:JellyfinBook[],options:{access:boolean;scanId?:string;expectedResetId?:string|null;checkpoint?:(processed:number)=>Promise<void>}){
+export async function importJellyfinReading(context:Context,books:JellyfinBook[],options:{access:boolean;scanId?:string;expectedResetId?:string|null;checkpoint?:(processed:number)=>Promise<void>;deferMetadata?:(book:JellyfinBook,provider:MetadataProvider)=>Promise<void>}){
  const userId=options.access ? context.connection.userId : null;
  const config=userId ? await getFeatureConfig(userId) : await sharedProviderFeatures(await getConfig());let imported=0;
  async function importBook(book:JellyfinBook):Promise<number>{
   book={...book,Id:jellyfinItemKey(book.Id)};
-  const reference=await readingFileReference(book);
-  const [edition]=await getDb().select({work:readingWorks}).from(workEditions).innerJoin(readingWorks,eq(readingWorks.id,workEditions.workId)).where(and(eq(workEditions.instanceId,context.instance.id),sql`replace(lower(${workEditions.externalId}),'-','')=${book.Id}`));
+  const [edition]=await getDb().select({work:readingWorks,metadata:workEditions.metadata}).from(workEditions).innerJoin(readingWorks,eq(readingWorks.id,workEditions.workId)).where(and(eq(workEditions.instanceId,context.instance.id),sql`replace(lower(${workEditions.externalId}),'-','')=${book.Id}`));
+  const version=sourceEdition(context.instance.serverIdentity??context.instance.id,book);
+  const unchanged=edition?.metadata.version===version&&edition.metadata.identityConflict!==true;
+  let reference;
+  try{reference=await readingFileReference(book,!unchanged);}
+  catch(cause){throw new ReadingMetadataFailure(cause,'openlibrary');}
   let work=edition?.work;
   if(!work){
    if(!reference)return 0;
@@ -34,24 +45,42 @@ export async function importJellyfinReading(context:Context,books:JellyfinBook[]
      .where(and(eq(workIdentifiers.provider,provider),eq(workIdentifiers.externalId,externalId)));
    work=saved?.work;
    if(!work){
-    const metadata=await readingProviderDetails(kind,externalId);
+    let metadata;
+    try{metadata=await readingProviderDetails(kind,externalId);}
+    catch(cause){throw new ReadingMetadataFailure(cause,provider);}
     if(metadata.kind==='book'&&!config.experimentalBooks||metadata.kind==='comic'&&!config.experimentalComics)return 0;
     work=await importReading(metadata,userId);
    }
   }
   if(work.kind==='book'&&!config.experimentalBooks||work.kind==='comic'&&!config.experimentalComics)return 0;
-  await observeReadingFile({userId:context.connection.userId,connectionId:context.connection.id,instanceId:context.instance.id,generation:context.connection.accountGeneration,workId:work.id,book,reference,edition:sourceEdition(context.instance.serverIdentity??context.instance.id,book),access:options.access,scanId:options.scanId,expectedResetId:options.expectedResetId});return 1;
+  await observeReadingFile({userId:context.connection.userId,connectionId:context.connection.id,instanceId:context.instance.id,generation:context.connection.accountGeneration,workId:work.id,book,reference,edition:version,access:options.access,scanId:options.scanId,expectedResetId:options.expectedResetId});return 1;
  }
  for(const [index,book] of books.entries()){
   try{imported+=await importBook(book);}
-  catch(cause){
+  catch(error){
+   const cause=error instanceof ReadingMetadataFailure?error.cause:error;
+   const provider=error instanceof ReadingMetadataFailure?error.provider:'jellyfin';
+   if(error instanceof ReadingMetadataFailure){
+    tagDiagnosticStage(cause,`${provider==='comic-vine'?'comic-vine':'openlibrary'}-metadata`);
+    const transient=cause instanceof ProviderHttpError&&(cause.status===429||cause.status>=500)
+      ||cause instanceof ProviderQueueBusyError||cause instanceof ProviderQueueTimeoutError
+      ||cause instanceof Error&&cause.name==='TimeoutError'
+      ||networkDiagnosticCodes.some(code=>code===diagnosticErrorCode(cause));
+    if(transient&&options.deferMetadata){
+     await options.deferMetadata({...book,Id:jellyfinItemKey(book.Id)},error.provider);
+     const job=jobExecution.getStore();
+     await logDiagnostic('warn',job?'job.item-skipped':'application.failed',{operation:'library',stage:'reading-metadata',provider,actionId:job?.id,jobKind:job?.kind,errorCode:'provider.unavailable',count:1});
+     await options.checkpoint?.(index+1);
+     continue;
+    }
+   }
    const missing=cause instanceof ProviderHttpError&&cause.status===404||cause instanceof AppError&&cause.status===404&&cause.code==='not_found';
    const conflict=(cause instanceof AppError||cause instanceof DomainError)&&['reading_identity_conflict','identity_conflict'].includes(cause.code);
    if(!missing&&!conflict)throw cause;
    if(!(cause instanceof ReadingFileIdentityConflict)||cause.newlyHeld){
     const job=jobExecution.getStore();
     await logDiagnostic(missing?'info':'warn',job?'job.item-skipped':'application.failed',{
-     operation:'library',stage:'item-import',provider:'jellyfin',actionId:job?.id,jobKind:job?.kind,
+     operation:'library',stage:'item-import',provider,actionId:job?.id,jobKind:job?.kind,
      errorCode:conflict?'catalogue.identity-conflict':'provider.item-unavailable',count:1,
     });
    }

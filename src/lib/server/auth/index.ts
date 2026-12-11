@@ -440,6 +440,8 @@ const userSettingsPatchSchema = v.partial(v.object({
   subtitlesAlways: v.boolean(),
   subtitlePrompt: v.boolean(),
   preferOriginalAudio: v.boolean(),
+  autoplayNext: v.boolean(),
+  autoplayCountdownSeconds: v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(120)),
 }));
 
 export async function updateUserSettings(actor: SessionUser | null, input: unknown) {
@@ -540,7 +542,7 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
 
 const resettablePreferences = ['action','syncConflictWinner','clearPlaysOnUnwatch','collection','listenThreshold','fullWidth','liquidGlass',
   'seasonalEffects','originalTitles','monochromeMissing','sanitizeOddReadingPages','region','theme','notificationLevel','notificationsSilenced',
-  'subtitleLanguages','subtitlesAlways','subtitlePrompt','preferOriginalAudio'] as const;
+  'subtitleLanguages','subtitlesAlways','subtitlePrompt','preferOriginalAudio','autoplayNext','autoplayCountdownSeconds'] as const;
 
 export async function resetUserSettings(actor: SessionUser | null) {
   const user = requireUser(actor);

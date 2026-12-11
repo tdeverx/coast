@@ -20,7 +20,7 @@
   const unavailable = 'These options are unavailable while playback is changing or synced.';
   function set<K extends keyof PlaybackQuality>(key: K, value: PlaybackQuality[K]) {
     if (selection[key] === value) return;
-    const next = key === 'mode' && value === 'direct' ? { maxBitrate: selection.maxBitrate } : selection;
+    const next = key === 'mode' && value === 'direct' ? { maxBitrate: selection.maxBitrate, audioTrack: selection.audioTrack } : selection;
     void onchange({ ...next, [key]: value });
   }
   function videoReason(codec: VideoEncoding) {
@@ -47,8 +47,8 @@
     <Button item selection="radio" checked={selection.audioTrack === undefined} onclick={() => set('audioTrack', undefined)}>Automatic{#if audio} · {audio.label}{/if}</Button>
     <div class="menu-divider" role="separator"></div>
     {#each info.audioTracks as track (track.index)}
-      <Button item selection="radio" checked={selection.audioTrack === track.index} disabled={!encode}
-        disabledReason="Changing audio tracks requires transcoding." onclick={() => set('audioTrack', track.index)}>{track.label}</Button>
+      <Button item selection="radio" checked={selection.audioTrack === track.index}
+        onclick={() => set('audioTrack', track.index)}>{track.label}</Button>
     {/each}
   </Button>
 {:else if section === 'video-advanced'}

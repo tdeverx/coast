@@ -1,0 +1,37 @@
+# Backend integration follow-up
+
+This is the last backend scope agreed for the combined branch, in addition to all work already recorded in the previous four follow-ups. The unfinished UI/UX backlog belongs to a separate PR. This report does not accept the original handoff wholesale.
+
+## Teardown
+
+The shared bounded JSON reader treats an interrupted incoming body as request cancellation before application dispatch. Only the reader’s own AbortError/ECONNRESET becomes 499. A database/provider reset after a complete body remains an actual 503 with error diagnostics, including when the browser signal has also aborted. Shared provider-stream cancellation separately resolves an expected fetch AbortError without hiding ordinary transfer errors. Native truncated requests reproduced the original false 503 and verified 499 after the fix; real playback/browser closure no longer crashes dev or records those incomplete-body requests as server errors.
+
+## Managed profiles
+
+The live server is Jellyfin 12.4.0; the previous verified inventory path admitted only 10.10/10.11. The 12.4 contract was checked against official UserViewsController, UserView, DtoService, BaseItem and UserPolicy source before adding that explicit version family. Unknown versions and policy restrictions retain authenticated traversal. Shared strict inventory validation now fences both access reuse and library grant discovery by complete, fresh evidence, server identity/version, source generation and active source identity. Grants additionally require fresh owner visibility and management-key authority. Stale mixed grants fail atomically rather than silently losing unavailable libraries.
+
+A known ordinary Virtual movie/episode is negative inventory, so a missing episode cannot invalidate a whole otherwise usable TV library. It never produces inherited availability. Unknown sources, Channels, virtual non-leaf items and unsupported locations still fail publication. All-virtual libraries remain ungrantable. The existing profile editor shows a role-appropriate recovery instruction and keeps setup disabled without verified saved grants; it adds no new setup endpoint or layout.
+
+A disposable official Jellyfin 12.4 container tested the actual backend with two eight-second synthetic clips in separate libraries. Normal startup, library scanning, completed Coast census, managed account provisioning, exact folder policy, wrong/correct PIN, independent library-only identity, outside-library denial and direct MP4 Range delivery all passed. Canonical metadata was preseeded to isolate this permission check. No watch/progress was created. The container, test database, media and credentials were removed and cleanup checked. Sanitized evidence is retained alongside this report.
+
+## Trakt
+
+Real PKCE browser sign-in succeeded using the user-supplied application ID. Public hosts still require HTTPS; the user-approved local exception permits HTTP only for exact loopback callback hosts and the callback path, without userinfo/query/fragment. Authorization, pending challenges, stored tokens, exchange and rotating refresh share that validation. Actual account reads succeeded with every export off and recurring schedules left off.
+
+Initial imports correctly remained incomplete on a downstream TMDB authentication failure. After explicit approval, the working live TMDB application credential was copied only into the dev instance under its own encryption key; a real TMDB lookup succeeded and the exact failed jobs were retried without resetting their stages. No live configuration/history was changed. Trakt import failures in that matching step now name TMDB and direct the administrator to metadata configuration rather than misleadingly asking the member to reconnect Trakt.
+
+Scrobbles validate IDs and finite percentages before dispatch. HTTP 422 is a permanent, redacted failure with a controlled operation stage and actionable identity/history review. Local watches remain durable and an uncertain completion cannot dispatch twice. The historical rejected payload is still unavailable: the cause is not invented, and no live scrobble/export was sent to reproduce it. The real account has 20,002 remote history records, so import completion is tracked separately from sign-in success. A dev hot reload coincided with an old in-process import continuation stalling after 12,500 history records were fetched. The exact pending list record resolved and matched in 42/45 ms in a fresh read-only process, while the provider lane and database remained responsive. Dev alone was restarted to exercise durable checkpoint recovery; this is not presented as a diagnosed production provider timeout or full import completion.
+
+## Validation and regression scope
+
+Authenticated IGDB verify/search/details succeeded using the current adapter on the live container’s network without database changes. Current DNS answers were public IPv4; DNS64 security behavior is covered separately by restricted-address tests, not claimed reproduced on this network run.
+
+Coast’s actual encrypted database/app archives were captured, their ciphertext hashes verified, decrypted and restored into a new UTF-8 database. The restored credential key decrypted in a fresh process; Unicode account/title, watch history, pending work and avatar files survived. The restored production build passed readiness, password/session login, an authenticated page and a favourite update while retaining its original watch. The test uses Kit’s explicit enhanced-action response protocol and bounded application shutdown. Every recovery database and temporary fixture was removed.
+
+The full database run exposed stale legacy-token fixtures, direct-scanner readiness assertions that bypassed worker acknowledgement, and one real overbroad card deduplication. Valid Trakt fixtures now model PKCE tokens. Readiness tests explicitly wait for successful queue acknowledgement and prove a failed post-scan worker remains incomplete until retry. Ordinary card hydration preserves non-game repeated occurrences and ordering while canonical game shelves still collapse editions; concrete lookup keys and playlist identity remain intact. Countdown typography now references shared tokens with unchanged values.
+
+The default suite passed 1,453 checks with 1,071 environment-gated skips and zero failures. All 134 disposable-database suites were exercised; after the scoped corrections, all seven affected suites passed their 56-check rerun, giving 983 database-suite checks across the final suite set (repeated runs are not added). The production build, zero-error/zero-warning type check, code inventory, source style and whitespace checks passed. Generated UI usage counts were refreshed after moving unchanged countdown typography values into shared tokens. Source pins identify the reviewed implementation without claiming exhaustive cross-browser/HDR/real-scale certification.
+
+## Deferred scope
+
+The remaining original UI/UX backlog, including first-run/providerless presentation, request moderation/dialogs, privacy presentation, notification hygiene, search identity, reading controls, guest invitation layout, taste copy and artwork/rating polish, is deferred to the next PR. The optional dedicated pause experience is not implemented. Mobile forced-Progress autoplay behavior retains the existing approved layout semantics pending an explicit product choice. No merge or production deployment is authorized by this report.

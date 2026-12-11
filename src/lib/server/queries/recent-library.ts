@@ -55,8 +55,10 @@ async function recentLibraryRead(userId:string,raw:unknown,signal?:AbortSignal):
   const size=options.preview?ROW_BATCH_SIZE:PAGE_SIZE;
   const query=sql`
     with eligible as materialized (
-      select ${s.works.id} as id, ${s.works.createdAt} as indexed_at
-      from ${s.works} left join ${s.media} on ${eq(s.media.id,s.works.id)} where ${where}
+      select ${category==='game'?sql`coalesce(game.group_root_id,${s.works.id})`:sql`${s.works.id}`} as id, max(${s.works.createdAt}) as indexed_at
+      from ${s.works} left join ${s.media} on ${eq(s.media.id,s.works.id)}
+      ${category==='game'?sql`left join games game on game.id=${s.works.id}`:undefined}
+      where ${where} group by ${category==='game'?sql`coalesce(game.group_root_id,${s.works.id})`:sql`${s.works.id}`}
     ), added as (
       select eligible.id, ${category==='screen' ? sql`coalesce(
         max((item.snapshot->>'addedAt')::timestamptz) filter(where e.show_id is not null),
@@ -66,10 +68,10 @@ async function recentLibraryRead(userId:string,raw:unknown,signal?:AbortSignal):
       join provider_connections c on c.id=a.connection_id and c.user_id=a.user_id
       join provider_instances p on p.id=c.instance_id
       join provider_items item on item.id=a.provider_item_id and item.instance_id=p.id
-      ${category==='screen'?sql`left join episodes e on e.media_id=a.media_id`:undefined}
-      join eligible on eligible.id=${category==='screen'?sql`coalesce(e.show_id,a.media_id)`:sql`a.media_id`}
+      ${category==='screen'?sql`left join episodes e on e.media_id=a.media_id`:category==='game'?sql`left join games source_game on source_game.id=a.media_id`:undefined}
+      join eligible on eligible.id=${category==='screen'?sql`coalesce(e.show_id,a.media_id)`:category==='game'?sql`coalesce(source_game.group_root_id,a.media_id)`:sql`a.media_id`}
       where a.user_id=${userId} and a.state='available' and c.status='connected' and p.enabled
-        and p.provider='jellyfin' and item.snapshot ? 'addedAt'
+        and p.provider=${category==='game'?'steam':'jellyfin'} and item.snapshot ? 'addedAt'
       group by eligible.id
     ), total as (select count(*)::int as total from eligible)
     select total, coalesce((

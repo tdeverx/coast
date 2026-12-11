@@ -1,11 +1,15 @@
 import {expect,test} from 'bun:test';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
-import {unrestrictedScreenPolicy,screenCensusMaxAgeMs} from '../src/lib/providers/jellyfin/access-proof.server';
+import {unrestrictedScreenPolicy,screenCensusMaxAgeMs,screenCensusVersion} from '../src/lib/providers/jellyfin/access-proof.server';
 import {providerSchedule} from '../src/lib/providers/schedule';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 
 const policy={IsDisabled:false,EnableMediaPlayback:true,EnableRemoteAccess:true,EnableAllDevices:true,EnableAllFolders:true,
   EnabledFolders:[],BlockedMediaFolders:[],BlockedTags:[],AllowedTags:[],BlockUnratedItems:[],AccessSchedules:[]};
+test('census contracts explicitly include the verified 12.4 release line and exclude unreviewed releases',()=>{
+  for(const version of ['10.10.7','10.11.0','12.4.0'])expect(screenCensusVersion(version)).toBe(true);
+  for(const version of ['10.9.11','11.0.0','12.0.0','12.3.0','12.5.0','13.0.0','12.40.0'])expect(screenCensusVersion(version)).toBe(false);
+});
 test('cache age follows the configured full census cadence with bounded recent-scan grace',()=>{
   expect(screenCensusMaxAgeMs()).toBe(24*3600000+10*60000);
   expect(screenCensusMaxAgeMs({...providerSchedule('jellyfin'),fullIntervalHours:4,intervalMinutes:120})).toBe(5*3600000);

@@ -45,7 +45,7 @@ export const preferenceFields = {
   appearance: ['fullWidth', 'liquidGlass', 'monochromeMissing'],
   'seasonal-effects': ['seasonalEffects'],
   language: ['originalTitles', 'region'],
-  playback: ['listenThreshold', 'preferOriginalAudio', 'subtitlesAlways', 'subtitleLanguages', 'subtitlePrompt', 'sanitizeOddReadingPages'],
+  playback: ['autoplayNext', 'autoplayCountdownSeconds', 'listenThreshold', 'preferOriginalAudio', 'subtitlesAlways', 'subtitleLanguages', 'subtitlePrompt', 'sanitizeOddReadingPages'],
   sync: ['syncConflictWinner', 'clearPlaysOnUnwatch'],
 } as const;
 

@@ -1,6 +1,8 @@
 import * as v from 'valibot';
 import { ProviderActionError } from '../contracts';
 import type { DiscoverKind, Metadata, ProviderTransport, SyncCategory } from '../contracts';
+import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
+import {isTraktCallbackUri} from './callback';
 const ids = v.object({
   trakt: v.number(),
   slug: v.optional(v.string()),
@@ -112,12 +114,15 @@ const scrobbleReceipt = v.pipe(v.object({
   progress: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
 }), v.forward(v.check(({action, id}) => action !== 'scrobble' || id > 0,
   'Trakt did not return a completed watch ID.'), ['id']));
+const playbackId = v.pipe(v.union([v.number(),v.pipe(v.string(),v.regex(/^\d+$/),v.transform(Number))]),v.safeInteger(),v.minValue(1));
+const playbackIds = v.pipe(v.strictObject({trakt:v.optional(playbackId),tmdb:v.optional(playbackId),
+  tvdb:v.optional(playbackId),imdb:v.optional(v.pipe(v.string(),v.regex(/^tt\d+$/)))}),
+  v.check(value=>Object.values(value).some(id=>id!==undefined),'A playback identity is required.'));
 
 export class TraktAdapter {
   constructor(
     private request: ProviderTransport,
     private clientId: string,
-    private clientSecret: string,
     private accessToken?: string
   ) {}
   private call(path: string, init: RequestInit = {}) {
@@ -176,31 +181,13 @@ export class TraktAdapter {
     }
     throw new Error('Trakt list exceeded the supported page bound.');
   }
-  async startDevice() {
-    return v.parse(
-      v.object({
-        device_code: v.string(),
-        user_code: v.string(),
-        verification_url: v.string(),
-        expires_in: v.number(),
-        interval: v.number(),
-      }),
-      await this.call('/oauth/device/code', {
-        method: 'POST',
-        body: JSON.stringify({ client_id: this.clientId }),
-      })
-    );
+  async exchangeCode(code:string,verifier:string,redirectUri:string){
+    if(!isTraktCallbackUri(redirectUri))throw new ProviderActionError('Trakt requires a registered HTTPS callback or a local loopback HTTP callback.','invalid-request');
+    return v.parse(tokens,await this.call('/oauth/token',{method:'POST',body:JSON.stringify({code,code_verifier:verifier,
+      client_id:this.clientId,redirect_uri:redirectUri,grant_type:'authorization_code'})}));
   }
-  async finishDevice(code: string) {
-    return v.parse(
-      tokens,
-      await this.call('/oauth/device/token', {
-        method: 'POST',
-        body: JSON.stringify({ code, client_id: this.clientId, client_secret: this.clientSecret }),
-      })
-    );
-  }
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string, redirectUri:string) {
+    if(!isTraktCallbackUri(redirectUri))throw new ProviderActionError('Trakt requires a registered HTTPS callback or a local loopback HTTP callback.','invalid-request');
     return v.parse(
       tokens,
       await this.call('/oauth/token', {
@@ -208,8 +195,7 @@ export class TraktAdapter {
         body: JSON.stringify({
           refresh_token: refreshToken,
           client_id: this.clientId,
-          client_secret: this.clientSecret,
-          redirect_uri: 'urn:ietf:wg:oauth:2.0:oob',
+          redirect_uri: redirectUri,
           grant_type: 'refresh_token',
         }),
       })
@@ -564,12 +550,19 @@ export class TraktAdapter {
     traktIds: Record<string, string | number>,
     progress: number
   ) {
-    if (!Number.isFinite(progress) || progress < 0 || progress > 100)
-      throw new Error('Invalid playback progress.');
-    const receipt = v.parse(scrobbleReceipt, await this.call(`/scrobble/${event}`, {
-      method: 'POST',
-      body: JSON.stringify({ [kind]: { ids: traktIds }, progress, app_version: '0.1.0' }),
-    }));
+    const payload=v.parse(v.object({event:v.picklist(['start','pause','stop']),kind:v.picklist(['movie','episode']),
+      ids:playbackIds,progress:v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(100))}),{event,kind,ids:traktIds,progress});
+    let raw:unknown;
+    try {
+      raw=await this.call(`/scrobble/${payload.event}`, {method:'POST',
+        body:JSON.stringify({[payload.kind]:{ids:payload.ids},progress:payload.progress,app_version:'0.1.0'})});
+    }catch(error){
+      // A controlled operation name explains rejection without retaining provider bodies,
+      // title IDs, tokens, or viewing details. Keep HTTP identity and permanent classification.
+      if(error instanceof ProviderHttpError)Object.defineProperty(error,'diagnosticStage',{value:`trakt-scrobble-${payload.event}`,configurable:true});
+      throw error;
+    }
+    const receipt = v.parse(scrobbleReceipt,raw);
     if ((event === 'stop' && receipt.action === 'start') || (event !== 'stop' && receipt.action !== event))
       throw new ProviderActionError('Trakt acknowledged a different playback action. Review the synced activity.', 'invalid-request');
     return receipt;

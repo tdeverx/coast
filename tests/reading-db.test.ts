@@ -518,14 +518,29 @@ suite('experimental reading identity, private state and bounded local reads', ()
     expect((await readingDetails(owner, first.id)).progress?.page).toBe(12);
   });
 
-  test('Open Library comic classification upgrades a saved book without replacing its progress', async () => {
-    const metadata = { ...book, externalId: 'OL977000003W', sourceUrl: 'https://openlibrary.org/works/OL977000003W' };
-    const item = await importReading(metadata); fixtureIds.add(item.id);
-    await updateReading(owner, item.id, { page: 8, totalPages: 30 });
-    expect((await importReading({ ...metadata, kind: 'comic', subjects: ['Graphic novels'] })).id).toBe(item.id);
-    expect((await readingDetails(owner, item.id)).item.kind).toBe('comic');
-    expect((await readingDetails(owner, item.id)).progress?.page).toBe(8);
-    expect((await getDb().select().from(workIdentifiers).where(eq(workIdentifiers.workId, item.id))).map(identity => identity.kind)).toEqual(['comic']);
+  test('Open Library refresh preserves saved book and comic classifications, identifiers and progress', async () => {
+    for(const [index,kind] of (['book','comic'] as const).entries()){
+      const metadata = { ...book, kind, externalId: `OL97700000${index+3}W`, sourceUrl: `https://openlibrary.org/works/OL97700000${index+3}W` };
+      const item = await importReading(metadata); fixtureIds.add(item.id);
+      await updateReading(owner, item.id, { page: 8, totalPages: 30 });
+      const identities=await getDb().select().from(workIdentifiers).where(eq(workIdentifiers.workId,item.id));
+      const refreshed=await importReading({ ...metadata, kind: kind==='book'?'comic':'book', title:'Refreshed metadata', subjects:kind==='book'?['Graphic novels']:['Fantasy fiction'] });
+      expect(refreshed).toMatchObject({id:item.id,kind,title:'Refreshed metadata'});
+      expect((await readingDetails(owner, item.id)).item.kind).toBe(kind);
+      expect((await readingDetails(owner, item.id)).progress?.page).toBe(8);
+      expect(await getDb().select().from(workIdentifiers).where(eq(workIdentifiers.workId,item.id))).toEqual(identities);
+      expect((await getDb().select().from(works).where(eq(works.id,item.id)))[0]).toMatchObject({kind,category:kind});
+    }
+  });
+  test('Open Library refresh checks the saved medium permission when inferred classification changes',async()=>{
+    const metadata={...book,externalId:'OL977000005W',sourceUrl:'https://openlibrary.org/works/OL977000005W'};
+    const item=await importReading(metadata);fixtureIds.add(item.id);
+    try{
+      await saveConfig({...config,experimentalBooks:true,experimentalComics:false});
+      expect(await importReading({...metadata,kind:'comic',subjects:['Graphic novels']},owner)).toMatchObject({id:item.id,kind:'book'});
+      await saveConfig({...config,experimentalBooks:false,experimentalComics:true});
+      await expect(importReading({...metadata,kind:'comic'},owner)).rejects.toMatchObject({code:'feature_disabled'});
+    }finally{await saveConfig({...config,experimentalBooks:true,experimentalComics:true});}
   });
 
   test('local reading search matches punctuation, reordered words, series and authors before typo fallback', async () => {

@@ -5,7 +5,10 @@ import { enqueueCollectionProjectionInTransaction } from '#lib/sync/changes.serv
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 export type GameVariantKind='edition'|'port'|'playtest';
 export async function sharedGameId(tx:Tx,id:string){
- await tx.execute(sql`select pg_advisory_xact_lock_shared(73001621)`);
+ // Other media do not participate in this graph and must not wait for it.
+ const game=await tx.execute(sql`select pg_advisory_xact_lock_shared(73001621)
+  where exists(select 1 from games where id=${id}::uuid)`);
+ if(!game.length)return id;
  const [row]=await tx.execute<{id:string}>(sql`select coast_game_root(${id}::uuid) as id`);
  return row.id;
 }

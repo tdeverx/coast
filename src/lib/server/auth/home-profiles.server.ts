@@ -8,7 +8,11 @@ import { decryptCredential, encryptCredential } from '../security/credentials';
 import { homeProfileFeatures } from '#lib/features.js';
 import { emptyInviteDefaults, memberPreferencesSchema, memberTimeZoneSchema, type InviteDefaults } from '#lib/auth/invites.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinInheritedFlags, homeJellyfinOptionalFlags, homeJellyfinPolicySchema, jellyfinSettingsSchema, syncPlayOptions, provisioningAccessWindows } from '#lib/auth/jellyfin-preset.js';
-import { provisionHouseholdJellyfin } from '#lib/providers/jellyfin/provisioning.server.js';
+import { provisionHouseholdJellyfin, provisioningKeyAuthority } from '#lib/providers/jellyfin/provisioning.server.js';
+import { verifiedScreenLibraries } from '#lib/providers/jellyfin/access-proof.server.js';
+import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
+import { ProviderHttpError } from '../security/provider-fetch';
+import { ProviderActionError } from '#lib/providers/contracts.js';
 import { queueHouseholdLifecycle, queueHouseholdPolicy, stopHomeMemberSessions } from './account-management.server';
 import { AppError } from '../security/errors';
 
@@ -113,19 +117,26 @@ export async function listHomeLibraries(ownerId: string): Promise<ProfileLibrary
   `;
   const results = await Promise.allSettled(connections.map(async connection => {
     const source = await getJellyfin(ownerId, connection.id);
-    await source.adapter.identity(source.instance.serverIdentity ?? undefined);
-    const folders = await source.adapter.visibleLibraries(source.connection.externalUserId!);
-    const census = source.instance.settings.screenLibraryCensus as Record<string,{serverIdentity?:string;expiresAt?:string;total?:number}> | undefined;
-    return folders.filter(folder => {
-      const proof = census?.[folder.id];
-      return proof?.serverIdentity === source.instance.serverIdentity &&
-        Date.parse(proof?.expiresAt ?? '') > Date.now() && (proof?.total ?? 0) > 0;
-    }).map(folder => ({
+    const authority = await provisioningKeyAuthority(source.instance.id);
+    const managed = new Set((await authority.adapter.virtualFolders()).map(folder=>jellyfinItemKey(folder.ItemId)));
+    const folders = await verifiedScreenLibraries(source);
+    return folders.filter(folder => managed.has(folder.id)).map(folder => ({
       id: connection.id + ':' + folder.id, name: connections.length > 1 ? `${folder.name} · ${connection.name}` : folder.name,
       ownerHasAccess: true,
     }));
   }));
-  return results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+  const libraries = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+  if (!libraries.length) for (const result of results) if (result.status==='rejected') {
+    const cause:unknown=result.reason;
+    if (cause instanceof ProviderHttpError) throw new AppError(cause.status===401||cause.status===403 ? 409 : 502,
+      cause.status===401||cause.status===403
+        ? 'Jellyfin rejected library verification. Reconnect your Jellyfin account and ask an administrator to review the server API key.'
+        : 'Jellyfin library verification is unavailable. Try again once Jellyfin responds.');
+    if (cause instanceof AppError || cause instanceof ProviderActionError) throw new AppError(409,cause.message);
+    if (cause instanceof v.ValiError) throw new AppError(409,'Coast could not confirm Jellyfin’s library verification data. Ask an administrator to review this integration.');
+    throw cause;
+  }
+  return libraries;
 }
 
 export async function homeAccessScope(ownerId:string, db=getSql()):Promise<HomeAccessScope> {
@@ -255,11 +266,14 @@ export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,admin
   if (!profile) throw new AppError(404,profileMissing);
   if (profile.disabled) throw new AppError(409,'Restore the profile before setting up Jellyfin.');
   const allowed = new Set((await listHomeLibraries(owner.id)).map(library=>library.id));
-  const grants = profile.libraries.filter(library=>allowed.has(library)).map(library=>library.split(':'));
+  if (profile.libraries.some(library=>!allowed.has(library)))
+    throw new AppError(409,'A selected library is no longer verified. Refresh the shared Jellyfin library, then review this profile’s libraries.');
+  const grants = profile.libraries.map(library=>library.split(':'));
   const [connectionId] = grants[0] ?? [];
   if (!connectionId || grants.some(([id])=>id!==connectionId))
     throw new AppError(400,'Choose verified libraries from one Jellyfin server.');
   const source = await getJellyfin(owner.id,connectionId);
+  const authority = await provisioningKeyAuthority(source.instance.id);
   if (profile.authority_instance_id && profile.authority_instance_id!==source.instance.id)
     throw new AppError(409,'Choose libraries on the profile’s existing Jellyfin server.');
   const proof = await source.adapter.accessIdentity(source.connection.externalUserId!);
@@ -339,10 +353,18 @@ export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,admin
     await queueHouseholdPolicy(editor,owner.id,profileId,defaults);
     return;
   }
-  const generation = source.instance.settings.managementKeyGeneration;
-  if (typeof generation!=='string') throw new AppError(409,'This server has no Jellyfin management authority.');
+  const generation = authority.generation;
   await db.begin(async tx=>{
     await requireFeature(owner.id,'homeProfiles',tx);
+    // Match the census fence: instance before connection, without relying on a
+    // joined query's row-lock order while a scan holds the instance exclusively.
+    const [instance] = await tx`SELECT id FROM provider_instances WHERE id=${source.instance.id}
+      AND enabled AND credentials IS NOT NULL AND server_identity=${source.instance.serverIdentity}
+      AND settings->>'managementKeyGeneration'=${generation} FOR SHARE`;
+    const [credential] = instance ? await tx`SELECT id FROM provider_connections WHERE id=${connectionId}
+      AND instance_id=${source.instance.id} AND user_id=${owner.id} AND account_generation=${source.connection.accountGeneration}
+      AND status='connected' AND credentials IS NOT NULL FOR SHARE` : [];
+    if (!instance || !credential) throw new AppError(409,'The Jellyfin owner connection or management credential changed. Try again.');
     const [current] = await tx`SELECT h.id FROM home_profiles h JOIN users m ON m.id=h.member_id
       WHERE h.id=${profileId} AND h.owner_id=${owner.id} AND m.id=${profile.member_id} AND NOT m.disabled AND m.password_hash IS NULL
       AND h.libraries=(${{grants:profile.libraries}}::jsonb->'grants') AND h.policy=${profile.policy}::jsonb FOR UPDATE OF h`;

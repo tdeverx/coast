@@ -5,7 +5,7 @@ import * as s from '../src/lib/server/db/schema';
 import {getConfig} from '../src/lib/server/config';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import type {JellyfinBook} from '../src/lib/providers/jellyfin/reading.server';
-import {syncJellyfinUser} from '../src/lib/sync/jellyfin.server';
+import {syncJellyfinUser,syncJellyfinChanges} from '../src/lib/sync/jellyfin.server';
 import {jobExecution,JobYield} from '../src/lib/server/queue/execution';
 import {importReading} from '../src/lib/catalogue/reading.server';
 import {importJellyfinReading} from '../src/lib/sync/jellyfin-reading.server';
@@ -15,6 +15,60 @@ import {AppError} from '../src/lib/server/security/errors';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 import {ownedReadingSession,linkedReadingSources} from '../src/lib/reading/sessions.server';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
+run('reading metadata outages do not block the screen census and retry only the affected file',async()=>{
+ const db=getDb(),config=await getConfig(),tag=crypto.randomUUID();
+ const settings={...config,developerMode:false,experimentalMusic:false,experimentalBooks:true,experimentalComics:true};
+ await db.insert(s.systemSettings).values({key:'coast',value:settings}).onConflictDoUpdate({target:s.systemSettings.key,set:{value:settings}});
+ const [user]=await db.insert(s.users).values({username:`reading-outage-${tag}`}).returning();
+ const [instance]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:tag,baseUrl:'https://fixture.invalid',serverIdentity:tag}).returning();
+ const [connection]=await db.insert(s.providerConnections).values({userId:user.id,instanceId:instance.id,externalUserId:tag,credentials:'synthetic',settings:{importPlayback:false}}).returning();
+ const book:JellyfinBook={Id:crypto.randomUUID().replaceAll('-',''),Type:'Book',Name:'Exact PDF',Path:'/books/exact.pdf',Etag:'v1',ProviderIds:{OpenLibrary:'OL9812388W'}};
+ const stages:string[]=[];
+ const adapter=new JellyfinAdapter(async path=>{
+  const url=new URL(path,'https://fixture.invalid');
+  if(url.pathname==='/System/Info/Public')return {Id:tag,ServerName:'Fixture',ProductName:'Jellyfin Server',Version:'10.11.0'};
+  if(url.pathname==='/Users/Me')return {Id:tag,ServerId:tag,Policy:{MaxParentalRating:1}};
+  if(url.pathname===`/Users/${tag}/Items/${book.Id}`)return book;
+  if(url.pathname!=='/Items')throw Error(`Unexpected request: ${url.pathname}`);
+  const reading=url.searchParams.get('IncludeItemTypes')==='Book';stages.push(reading?'reading':'screen');
+  return {Items:reading?[book]:[],TotalRecordCount:reading?1:0,StartIndex:0};
+ },user.id,'synthetic');
+ const metadata=spyOn(readingProviders,'readingProviderDetails').mockRejectedValue(new ProviderHttpError(503));
+ try{
+  for(let scan=0;scan<2;scan++)await syncJellyfinUser(user.id,connection.id,undefined,{adapter,connection,instance});
+  expect(stages).toContain('screen');
+  const jobs=await getSql()`select * from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`;
+  expect(jobs).toHaveLength(1);expect(jobs[0].account_generation).toBe(connection.accountGeneration);
+  expect(jobs[0].payload).toMatchObject({scope:'user',video:[],music:[],reading:[book.Id]});
+  const [checkpoint]=await getSql()`select completed_at from sync_checkpoints where connection_id=${connection.id} and kind='jellyfin-user'`;
+  expect(checkpoint.completed_at).toBeTruthy();
+  expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toHaveLength(0);
+  const failure=new ProviderHttpError(503);metadata.mockRejectedValue(failure);
+  await expect(importJellyfinReading({adapter,connection,instance},[book],{access:true})).rejects.toBe(failure);
+  expect((failure as ProviderHttpError&{diagnosticStage:string}).diagnosticStage).toBe('openlibrary-metadata');
+  metadata.mockImplementation(async()=>({provider:'openlibrary',externalId:'OL9812388W',kind:'book',title:'Recovered PDF',sourceUrl:'https://openlibrary.org/works/OL9812388W',authors:[],subjects:[]}));
+  const retry=await syncJellyfinChanges(user.id,connection.id,'user',jobs[0].payload,{adapter,connection,instance});
+  expect(retry.checked).toBe(1);
+  expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,connection.id))).toHaveLength(1);
+  expect((await getSql()`select count(*)::int as count from reading_progress where user_id=${user.id}`)[0].count).toBe(0);
+  book.ProviderIds={OpenLibrary:'OL9812388M'};
+  const editionLookup=spyOn(readingProviders,'readingWorkForEdition').mockRejectedValue(new ProviderHttpError(502));
+  try{
+   // A verified unchanged file needs no remote edition lookup.
+   await syncJellyfinUser(user.id,connection.id,undefined,{adapter,connection,instance});
+   expect(editionLookup).not.toHaveBeenCalled();
+   book.Etag='v2';
+   await syncJellyfinUser(user.id,connection.id,undefined,{adapter,connection,instance});
+   const [held]=await db.select().from(s.availability).where(eq(s.availability.connectionId,connection.id));
+   expect(held.state).toBe('unknown'); // Neither playable under an uncertain identity nor falsely removed.
+   expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toHaveLength(1);
+   expect((await getSql()`select count(*)::int as n from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`)[0].n).toBe(1);
+   editionLookup.mockResolvedValue('OL9812388W');
+   expect(await importJellyfinReading({adapter,connection,instance},[book],{access:true})).toBe(1);
+   expect((await db.select().from(s.availability).where(eq(s.availability.connectionId,connection.id)))[0].state).toBe('available');
+  }finally{editionLookup.mockRestore();}
+ }finally{metadata.mockRestore();}
+});
 run('Jellyfin reading imports commit their cursor before yielding, including skipped files',async()=>{
  const db=getDb(),config=await getConfig(),tag=crypto.randomUUID();
  await db.insert(s.systemSettings).values({key:'coast',value:{...config,developerMode:true,experimentalMusic:false,experimentalBooks:true,experimentalComics:true}}).onConflictDoUpdate({target:s.systemSettings.key,set:{value:{...config,developerMode:true,experimentalMusic:false,experimentalBooks:true,experimentalComics:true}}});

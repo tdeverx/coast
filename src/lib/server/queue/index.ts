@@ -194,14 +194,29 @@ export async function enqueueAction(input: {
 
 /** Safe, actionable descriptions without leaking provider response bodies. */
 export function jobFailureMessage(error: unknown, permanent: boolean) {
+  const metadataProvider=metadataFailureProvider(error);
+  if(metadataProvider==='tmdb'){
+    if(error instanceof ProviderHttpError&&[401,403].includes(error.status))
+      return 'TMDB denied this title lookup. Ask a Coast administrator to check the TMDB integration before retrying this import. Your connected account and completed import pages are retained.';
+    return permanent?'TMDB metadata could not be accepted. Review the TMDB integration and this title before retrying; completed import pages are retained.'
+      :'TMDB metadata is temporarily unavailable. Coast will retry this title lookup; completed import pages are retained.';
+  }
+  if(metadataProvider){
+    const name=metadataProvider==='openlibrary'?'Open Library':'Comic Vine';
+    return permanent?`${name} metadata could not be accepted. Review this reading file and its metadata service; other Jellyfin imports can continue.`
+      :`${name} metadata is temporarily unavailable. Coast will retry this reading file separately; other Jellyfin imports can continue.`;
+  }
   if (error instanceof PermanentActionError && (error.reason === 'request-quota' || error.reason === 'request-covered'))
     return requestDeliveryMessages[error.reason];
   const code = safeDiagnosticErrorCode(error);
   if (code === 'local.database-deadlock') return 'Concurrent database work conflicted. Coast will retry automatically; committed work is retained.';
+  if (code === 'sync.initial-incomplete') return 'Initial import still has work awaiting retry. Coast will retry automatically; completed pages are retained.';
   if (code === 'local.database-cardinality') return 'Coast found duplicate data in a database operation. Review diagnostics before retrying. Completed work is retained.';
   if (error instanceof ProviderQueueBusyError) return 'Coast is busy contacting connected services. This job will retry automatically.';
   if (classifyFailure(error) === 'timeout') return 'The service did not respond in time. Coast will retry automatically; completed import pages are retained.';
   if (error instanceof ProviderHttpError) {
+    if(error.status===422&&safeDiagnosticStage(error)?.startsWith('trakt-scrobble-'))
+      return 'Trakt rejected this playback update (HTTP 422). Coast history is retained. Review the title’s Trakt identity and Trakt history before retrying; an unconfirmed completion will not be sent twice.';
     if (error.status === 401) return 'Authentication failed. Reconnect this account in Connections before retrying.';
     if (error.status === 403) return 'Access denied. Check this account’s service permissions before retrying.';
     if ([404, 410].includes(error.status)) return 'The requested item or endpoint is unavailable. Check the source or metadata mapping.';
@@ -215,8 +230,10 @@ export function jobFailureMessage(error: unknown, permanent: boolean) {
   return permanent ? 'This action could not be accepted. Review the connection and diagnostics before retrying.' : 'The connection was interrupted. Coast will retry automatically.';
 }
 
-export type JobFailure = { stage?:string; validation?:{path:string;expected:string;receivedType:string}[]; code: string; remedy: 'connection' | 'permissions' | 'metadata' | 'retry'; retryable: boolean };
+export type JobFailure = { provider?:'openlibrary'|'comic-vine'|'tmdb'; stage?:string; validation?:{path:string;expected:string;receivedType:string}[]; code: string; remedy: 'connection' | 'permissions' | 'metadata' | 'retry'; retryable: boolean };
 export function jobFailureDetail(error: unknown, permanent: boolean): JobFailure {
+  if(metadataFailureProvider(error)==='tmdb'&&error instanceof ProviderHttpError&&[401,403].includes(error.status))
+    return {code:error.status===401?'tmdb.authentication':'tmdb.permission',remedy:'metadata',retryable:false};
   if(error instanceof PermanentActionError && error.reason){
     if(error.reason==='request-quota'||error.reason==='request-covered')return {code:`seerr.${error.reason}`,remedy:'retry',retryable:false};
     if(error.reason==='permission')return {code:'provider.permission',remedy:'permissions',retryable:false};
@@ -228,6 +245,8 @@ export function jobFailureDetail(error: unknown, permanent: boolean): JobFailure
   if (classifyFailure(error) === 'timeout') return { code: 'provider.timeout', remedy: 'retry', retryable: true };
   if(error instanceof AppError && error.code === 'steam_private')return {code:'provider.permission',remedy:'permissions',retryable:false};
   const status = error instanceof ProviderHttpError ? error.status : undefined;
+  if(status===422&&safeDiagnosticStage(error)?.startsWith('trakt-scrobble-'))
+    return {code:'trakt.scrobble-rejected',remedy:'metadata',retryable:false};
   if (status === 401) return { code: 'provider.authentication', remedy: 'connection', retryable: false };
   if (status === 403) return { code: 'provider.permission', remedy: 'permissions', retryable: false };
   if (status === 404 || status === 410) return { code: 'provider.item-unavailable', remedy: 'metadata', retryable: false };
@@ -317,6 +336,7 @@ export function safeDiagnosticErrorCode(error: unknown) {
     'Conflicting provider identities require administrator review.': 'catalogue.identity-conflict',
     'A season requires its canonical show.': 'catalogue.season-missing-show',
     'An episode requires its canonical show.': 'catalogue.episode-missing-show',
+    'Initial import still has work awaiting retry.': 'sync.initial-incomplete',
   };
   return codes[error.message];
 }
@@ -334,6 +354,10 @@ function safeDiagnosticStage(error: unknown) {
   if (!error || typeof error !== 'object') return undefined;
   const stage = (error as { diagnosticStage?: unknown }).diagnosticStage;
   return typeof stage === 'string' && /^[a-z-]{1,40}$/.test(stage) ? stage : undefined;
+}
+function metadataFailureProvider(error:unknown):JobFailure['provider']{
+  const stage=safeDiagnosticStage(error);
+  return stage==='openlibrary-metadata'?'openlibrary':stage==='comic-vine-metadata'?'comic-vine':stage==='tmdb-metadata'?'tmdb':undefined;
 }
 
 export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | null> {
@@ -434,11 +458,20 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         const handler = handlers.get(action.kind);
         if (!handler) throw new PermanentActionError('This action type is no longer supported.');
         const outcome = await handler(action);
+        if((action.payload.initialImport===true||action.kind==='jellyfin.bootstrap')&&(outcome?.deferred??0)>0)throw new Error('Initial import still has work awaiting retry.');
         await getSql().begin(async (sql) => {
           const completed =
             await sql`UPDATE outbox_actions SET state = 'succeeded', locked_at = NULL, last_error = NULL, payload = (payload - '_jobFailure') || ${outcome ? { _jobOutcome: outcome } : {}}::jsonb, updated_at = NOW() WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts} RETURNING id,payload`;
           if (completed.length && action.purpose==='bootstrap' && action.connectionId && action.accountGeneration)
             await sql`INSERT INTO sync_checkpoints(connection_id,kind,completed_at) VALUES(${action.connectionId},${'initial:'+action.kind+':'+action.accountGeneration},NOW()) ON CONFLICT(connection_id,kind) DO UPDATE SET completed_at=NOW(),updated_at=NOW()`;
+          if(completed.length&&action.payload.initialImport===true&&action.connectionId&&action.accountGeneration)
+            await sql`update provider_connections c set settings=jsonb_set(c.settings,'{initialTraktImport,completedAt}',to_jsonb(now()::text),true)
+              where c.id=${action.connectionId}::uuid and c.account_generation=${action.accountGeneration}::uuid and c.status='connected'
+                and c.settings#>>'{initialTraktImport,accountGeneration}'=c.account_generation::text
+                and c.settings#>>array['initialTraktImport','jobs',${action.kind}]=${action.id}::text
+                and not exists(select 1 from jsonb_each_text(c.settings#>'{initialTraktImport,jobs}') required
+                  left join outbox_actions job on job.id::text=required.value and job.kind=required.key and job.connection_id=c.id and job.user_id=c.user_id and job.account_generation=c.account_generation
+                  where job.state is distinct from 'succeeded')`;
           if (completed.length && completed[0].payload._followupFull === true &&
               (action.kind === 'jellyfin.library' || action.kind === 'jellyfin.sync')) {
             const payload = {
@@ -489,7 +522,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
             [400, 401, 403, 404, 405, 409, 410, 422].includes(error.status));
         const developerMode=(await getConfig()).developerMode;
         const message = developerMode?'Automatic retries are paused in developer mode. Review this failure and Retry when ready.':jobFailureMessage(error, permanent);
-        const failure:JobFailure = {...jobFailureDetail(error, permanent),stage:safeDiagnosticStage(error),validation:validationDiagnostic(error)};
+        const failure:JobFailure = {...jobFailureDetail(error, permanent),provider:metadataFailureProvider(error),stage:safeDiagnosticStage(error),validation:validationDiagnostic(error)};
         void logDiagnostic(permanent || developerMode || action.attempts >= taskRetryAttentionAttempts ? 'error' : 'warn', 'job.failed', {
           actionId: action.id,
           jobKind: action.kind,
@@ -499,6 +532,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
           status: error instanceof ProviderHttpError ? error.status : undefined,
           errorCode: failure.code,
           stage: failure.stage,
+          provider: failure.provider,
           retryable: !permanent && !developerMode,
           backfill: action.payload.backfill === true ? true : undefined,
           durationMs: performance.now() - started,

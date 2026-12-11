@@ -3,6 +3,7 @@
   import type { SegmentOption } from '#lib/ui/controls/filters.js';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
   import { slidingPill } from '#lib/ui/materials/sliding-pill.js';
+  import {enabledSegment} from '#lib/ui/controls/segments.js';
 
   let { options, value = $bindable(), onchange, label, paged = false, landmark, item, layeredGlass = false }: {
     options: T[];
@@ -20,6 +21,13 @@
   const middle = $derived(looping ? 2 : 0);
   const canonical = $derived(middle * options.length);
   const optionIndex = $derived(options.findIndex(option => option.value === value));
+  $effect(()=>{
+    const resolved=enabledSegment(options,value);
+    if(resolved!==value)untrack(()=>{
+      const previous=options.findIndex(option=>option.value===value),next=options.findIndex(option=>option.value===resolved);
+      value=resolved;chosenCopy=undefined;onchange?.(resolved,next<previous?-1:1);
+    });
+  });
   let chosenCopy = $state<number>();
   const visibleCopy = $derived(looping ? chosenCopy ?? middle : 0);
   const selected = $derived(optionIndex < 0 ? -1 : visibleCopy * options.length + optionIndex);

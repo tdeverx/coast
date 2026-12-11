@@ -3,7 +3,7 @@
   import { invalidate } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   type SubmitFunction = NonNullable<Parameters<typeof enhance>[1]>;
-  import type { ActionData, PageData } from './$types';
+  import type { PageData } from './$types';
   import JellyfinFields from '#lib/auth/ui/JellyfinFields.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import ServiceDisclosure from '#lib/auth/ui/ServiceDisclosure.svelte';
@@ -12,12 +12,9 @@
   import Icon from '#lib/ui/components/Icon.svelte';
   import Toggle from '#lib/ui/components/Toggle.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
-  import PairingCode from '#lib/providers/trakt/PairingCode.svelte';
   import AccessFields from '#lib/providers/trakt/AccessFields.svelte';
-  import { beginTraktActivation, traktActivationUrl } from '#lib/providers/trakt/activation.js';
-  let {data,setup,device,manualPoll,busy=$bindable(false),createRequested=$bindable(false)}:{
-    manualPoll?:{instanceId:string;challengeId:string};
-    data:PageData;setup:NonNullable<PageData['serviceSetup']>;device:NonNullable<Extract<NonNullable<ActionData>,{device:unknown}>['device']>|null;busy?:boolean;createRequested?:boolean;
+  let {data,setup,busy=$bindable(false),createRequested=$bindable(false)}:{
+    data:PageData;setup:NonNullable<PageData['serviceSetup']>;busy?:boolean;createRequested?:boolean;
   }=$props();
   let hydrated=$state(false), jellyfinOpen=$state(false), traktOpen=$state(false);
   let name=$state(''), url=$state(''), traktForm=$state<HTMLFormElement>();
@@ -48,13 +45,13 @@
       }finally{busy=false;}
     };
   };
-  const pair:SubmitFunction=({cancel,controller})=>{
+  const pair:SubmitFunction=({cancel})=>{
     if(busy){cancel();return;}busy=true;
-    const activate=beginTraktActivation();
-    const abandon=()=>{void activate(null);};controller.signal.addEventListener('abort',abandon,{once:true});
     return async({result,update})=>{
-      try{void activate(result.type==='success'&&result.data?.device ? result.data.device as NonNullable<typeof device> : null);await update({reset:false,invalidateAll:false});}
-      finally{controller.signal.removeEventListener('abort',abandon);busy=false;}
+      try{
+        if(result.type==='success'&&result.data?.authorization){window.location.assign((result.data.authorization as {url:string}).url);return;}
+        await update({reset:false,invalidateAll:false});
+      }finally{busy=false;}
     };
   };
 </script>
@@ -119,32 +116,16 @@
 {#if !data.libraryOnly && (setup.traktServices.length || data.traktLinked)}
   <section aria-label="Trakt">
     <div class="auth-action-frame">
-      {#if device && !data.traktLinked}
-        <ServiceHeader provider="trakt" note="" activateLabel="Waiting for approval" activationUrl={traktActivationUrl(device.verificationUrl)}>
-          {#snippet trailing()}<PairingCode code={device.userCode}/>{/snippet}
-        </ServiceHeader>
-        <div class="auth-side-action centered"><Button size="icon" icon="retry" label="Retry Trakt connection" disabled={busy} onclick={()=>traktForm?.requestSubmit()}/></div>
-      {:else}
-        <ServiceHeader provider="trakt" activateLabel={data.traktLinked?'Trakt':'Connect Trakt'} note={data.traktLinked?'Connected':required('trakt')}
-          expanded={data.traktLinked?traktOpen:undefined} controls={data.traktLinked?'trakt-preferences':undefined} username={setup.connections.traktName}
-          onactivate={()=>{if(data.traktLinked)traktOpen=!traktOpen;else traktForm?.requestSubmit();}}/>
-      {/if}
+      <ServiceHeader provider="trakt" activateLabel={data.traktLinked?'Trakt':'Connect Trakt'} note={data.traktLinked?'Connected':required('trakt')}
+        expanded={data.traktLinked?traktOpen:undefined} controls={data.traktLinked?'trakt-preferences':undefined} username={setup.connections.traktName}
+        onactivate={()=>{if(data.traktLinked)traktOpen=!traktOpen;else traktForm?.requestSubmit();}}/>
       {#if data.traktLinked && setup.connections.traktId}{@render unlink('trakt',setup.connections.traktId)}{/if}
     </div>
-    {#if !data.traktLinked && (device || manualPoll)}
-      {@const pending=device ?? manualPoll!}
-      <noscript><form method="POST" action="?/poll">
-        <input type="hidden" name="manual" value="1"/>
-        <input type="hidden" name="instanceId" value={pending.instanceId}/>
-        <input type="hidden" name="challengeId" value={pending.challengeId}/>
-        <Button type="submit">Check approval</Button>
-      </form></noscript>
-    {/if}
     {#if !data.traktLinked}
       <form bind:this={traktForm} method="POST" action="?/trakt" use:enhance={pair}>
-        {#if !device && setup.traktServices.length>1}
+        {#if setup.traktServices.length>1}
           <AuthSurface><InlineField label="Trakt service" hideLabel={false}><select name="instanceId">{#each setup.traktServices as service}<option value={service.id}>{service.name}</option>{/each}</select></InlineField></AuthSurface>
-        {:else}<input type="hidden" name="instanceId" value={device?.instanceId ?? setup.traktServices[0]?.id}/>{/if}
+        {:else}<input type="hidden" name="instanceId" value={setup.traktServices[0]?.id}/>{/if}
         <div hidden><AccessFields bind:sync form/></div>
         <noscript><Button type="submit">Connect Trakt</Button></noscript>
       </form>

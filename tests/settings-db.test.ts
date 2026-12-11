@@ -318,6 +318,25 @@ describe.skipIf(!enabled)('settings persistence', () => {
     expect(await getConfig()).toEqual(previous);
   });
 
+  test('autoplay preferences persist per profile, validate their range and support reset/undo',async()=>{
+    const db=getSql(),[before]=await db`select settings from users where id=${member.id}`;
+    const [other]=await db`select settings from users where id=${admin.id}`;
+    try{
+      await updateUserSettings(member,{autoplayNext:false,autoplayCountdownSeconds:27});
+      expect((await db`select settings from users where id=${member.id}`)[0].settings).toMatchObject({autoplayNext:false,autoplayCountdownSeconds:27});
+      await updateUserSettings(member,{autoplayNext:true});
+      expect((await db`select settings from users where id=${member.id}`)[0].settings.autoplayCountdownSeconds).toBe(27);
+      for(const value of [0,-1,121,1.5,'15'])await expect(updateUserSettings(member,{autoplayCountdownSeconds:value})).rejects.toThrow();
+      await expect(updateUserSettings(member,{autoplayNext:'on'})).rejects.toThrow();
+      const reset=await resetUserSettings(member);
+      const [cleared]=await db`select settings from users where id=${member.id}`;
+      expect(cleared.settings.autoplayNext).toBeUndefined();expect(cleared.settings.autoplayCountdownSeconds).toBeUndefined();
+      await undoSettingsReset(member,reset.preferences);
+      expect((await db`select settings from users where id=${member.id}`)[0].settings).toMatchObject({autoplayNext:true,autoplayCountdownSeconds:27});
+      expect((await db`select settings from users where id=${admin.id}`)[0].settings).toEqual(other.settings);
+    }finally{await db`update users set settings=${before.settings}::jsonb where id=${member.id}`;}
+  });
+
   test('public-profile-only access persists independently of registration and other policies', async () => {
     const previous = await getConfig();
     await updateConfig(admin, { siteAccess: 'public-profiles' });

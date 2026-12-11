@@ -1,0 +1,141 @@
+{
+  "epoch": "backend-integration-2026-12-11",
+  "blanketAcceptance": false,
+  "scope": [
+    "J05 managed profiles",
+    "T01/T02/T03 Trakt linking and delivery safety",
+    "U13 encrypted archive and recovered application",
+    "I01 authenticated deployment read",
+    "Request teardown and integrated regression corrections"
+  ],
+  "files": {
+    "docs/deployment.md": {
+      "previous": "a7af175b120760aae1771561b7e45604e0a26f81f0cb44079334123888a6d5b1",
+      "current": "bac08b5fa5f3594a069eadbf55136ce7b3e95f4c27827693983c2bbbec923ed8"
+    },
+    "docs/providers.md": {
+      "previous": "441352caeeb5687bb7d97b250bb6ddc4415700f1903e2b0decb3b632ac2ce326",
+      "current": "d2bbc27dcc1ad09dc1bed36ae305e0b444402407131593a1dd9d20ea9c7a8141"
+    },
+    "src/app.css": {
+      "previous": "5dd158ae55d16b42efd493b674d57e994d54529bc50c3229127ed33f064f3a70",
+      "current": "3b102c616eca528898e491c4c50a1151a44e252990c8538cf73b3c6b8fa00315"
+    },
+    "src/lib/auth/ui/ProfileManager.svelte": {
+      "previous": "69dca89bea4dde11026296474e6fbc2236856940a099486a2c365b615957bb45",
+      "current": "46e25f5d1c4bd66267eefd7ab4da35ad82e61fa0b98d9f56356c9cd2e6a471f3"
+    },
+    "src/lib/collection/query.server.ts": {
+      "previous": "d423514825569b671c7de5940b425342d0b1c0fa28effae64c24e4089f4e9490",
+      "current": "fd3957fffbb3db303698e0ed6e5ea37b63f5bdaee41804046cbe630bb7e6f808"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "e2f38a4ed665e0e688eb8116e1b0e201900e611ee604d35dc3d189670d1527b0",
+      "current": "102af87950dd9bbd6dff4eeac0c6d65e7b2fef5b9c1720937239681a5081cb1d"
+    },
+    "src/lib/providers/trakt/connection.server.ts": {
+      "previous": "eaee8d3760ed17d8eab7e45753de3cb17d09d6d82763e53daeb623707ee93b3e",
+      "current": "052c9fa48437542303881f2ad9bf0a9e3dbacbc20d595a0b7a74ad8f80aad39c"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "2fd9dbd6ce0af8412f62e444cae918a2c4e07f4d4fe8c36804d1b57312df77d6",
+      "current": "34d904c598741281d7a513cf9411b9a152ea70a272175c16c87038987cdacd16"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "f6be53284fc014f497e42dfda0a41e31e1c4a25ae2be59278c663aa2438964d5",
+      "current": "4dcdaf5874178f30a9eb73fe7488debf2fc3dc2cdae1649e484dcf87da4014d3"
+    },
+    "src/lib/settings/HomeProfileSettings.svelte": {
+      "previous": "0310487693013dc6021b19beb49c8b9a92aaf3e16f0884a477d34ecec3432a64",
+      "current": "1e6f71c68b810bf75069be4e7e7f3ad5236b645e1bff2b8920b724bbb848ba3d"
+    },
+    "src/lib/ui/components/Heading.svelte": {
+      "previous": "d45222228571d63655a945e11163b9a331804b39b4b8999b1791867fc97e2ea2",
+      "current": "8c428d7e1e7618012adf8b042616f6254d6654d5eedb83a023687427955af997"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "f2fc3c3f67527a4830363ba176511f3acab56e92c4c306f55e4f0c40438979e0",
+      "current": "901f47baf18009c16f3380d5a93acdd0c30cadf788f680368b71f114864b5093"
+    },
+    "tests/api-http-errors.test.ts": {
+      "previous": "6c0a482a43289f3ae48f0607281543e3de3b7b9a8b3295df8b557ea848e12df1",
+      "current": "8e467f40bc3c01b1a98b31ea4ce66ad181cc7ea791800c851348cac286100524"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "555f9e345431e7f4b9c701e63643b8f1a7606d92c5ca8c93b98d61378e888820",
+      "current": "43e87f7984bf4908281d133a1fc4460908a39a7da2ef67e3e18ff031038d1a71"
+    },
+    "tests/invites-experiments-db.test.ts": {
+      "previous": "cf234706d758fd48311bed84d1a2534b53797bdd754627e4e0ac183168802b47",
+      "current": "5150134626da3947ae6bd1faf5372e5eee759c710b944fa7cab1a8da70e8933b"
+    },
+    "tests/jellyfin-access-proof-db.test.ts": {
+      "previous": "b10818d8906096be3aee40da7db2b99991aa50a276677255dbbed59788a07174",
+      "current": "cb2ef68ad9feb34eb8b5e8fd5805efdf69d0823b372ca99ad2f5cf38106a4b4a"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "a3a32bffb7ef0f5030b22d39aad5470bce5c2d12c2be871950057fdc6acb9b39",
+      "current": "82f79f469f9290e799992ed5c3e9d6a44e7c3981804b83ec8c1061a3d05f472c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2b51166e86c7afcf02229c25deadb7d03e0eecaeb63dbaea9458cb3e0c06bf31",
+      "current": "fb1b54068bec472d677d49de4effe039d7bb1ba312eba29bd068a76c34a0952c"
+    },
+    "tests/player-stop-lifecycle.test.ts": {
+      "previous": "625b7b941be6a5f9423a7a3ae036170080cb6d2827cc771401dc2956c5e01b56",
+      "current": "b7b8ca5b8a282d0ee8aabefd3c86f3ea3aa8483c609efff1c17d28ead264c8c2"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "950d994af25d5a82eed75efaa112fba0f5e31cf9ba8ab27dd8fb8b4fb9deb43a",
+      "current": "25bc213d40ed79c3e8cbf8f4e499672080d2087bfde6bddc5718bcdfd677227a"
+    },
+    "tests/queue-diagnostics.test.ts": {
+      "previous": "3c8a05b4fcfe4959063e2bb2e3421302ecd76f60711a5bca811e4cf997dd5361",
+      "current": "b062c9dd781d53b8c51e18fca7aa316c4dacd4e4eb80b86b936c850fef6ffa9c"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "1d69376f179e2089f15b57159b9487a673b71bf99a222f8867ab667e24c74129",
+      "current": "4427b8f514801ca161c74cbd3ff4c0abceb793b82da80e957a0ce593567ccc57"
+    },
+    "tests/trakt-collection-lists-staging-db.test.ts": {
+      "previous": "e7d898d6f70db0bde458414e771abfc9f988abed03851c1a4bfd209f162d8947",
+      "current": "3fa643bae52cb62424d59b708c79d5b78822fc2ad94ac2e1dd4a8594e0ae25b3"
+    },
+    "tests/trakt-sync-db.test.ts": {
+      "previous": "1be3c84807973cc040c366fd68761b4491ea9b28d127c7bf4031469f259df452",
+      "current": "3a609426812f8fc8507422eb37f4d6b0935b33c267f9fd917790ea8f5eb6f810"
+    },
+    "tests/trakt-token-scope-db.test.ts": {
+      "previous": "b4a56cfe77b16b013ad035da9723c03122c063cb9591f47cc2043af23b694510",
+      "current": "d5f2a84b4126642d0bff268bd7819baba845e9e30090a8f37485bf62efd7b9e6"
+    }
+  },
+  "supportingFiles": {
+    "docs/audits/2026-12-11-backend-integration/real-provider-checks.json": "95e4f1632b0fe0a4050f7d022254c7b3ad0f68eb38738fd232b8b878d16cb303",
+    "src/lib/providers/jellyfin/access-proof.server.ts": "eb02d9e76f553e53b51ce32d8684ff4f663ae92bd0c20a122597a5e4b4ee5973",
+    "src/lib/providers/trakt/callback.ts": "490634cb53645f410a362c6e32fb41a6ece2aefb49f399a78d8d75aa5e16338c",
+    "src/lib/server/security/request-body.ts": "0c0d80c9e9b1118cb35d6cc0313428375f9390f5ea85dc8776438dada7d2e8bb",
+    "src/lib/sync/trakt-import-match.server.ts": "9f8064d1d29faf563d252ae5e87e14de3faee2b1c8237fba83a993532e0f4853",
+    "src/routes/home-profiles/+page.server.ts": "68f3983371354b2e314f9fdd8ca794bf55c59fcc9e2bddf1723c05a16e94df87",
+    "tests/api-body.test.ts": "150a404c0c2f82f184f321f456e51cd269ba613d589ea6224262f3e97d9a96f2",
+    "tests/coast-backup-db.test.ts": "480a3a598c51a813ba1d2f45f866c6767c8e997a79de1072dc390e52784c3db0",
+    "tests/dynamic-ranking.test.ts": "e6d58e47f3c6ba34c4f2ec4d4593c135313d263352ae2e9849904588b580851c",
+    "tests/game-groups-db.test.ts": "15d8c63de78a903090ce1b29224ed9c7050c3e81d5458584bc90e5f471924427",
+    "tests/jellyfin-access-proof.test.ts": "56b2c9604b8bdf64173d18174ff68767dc3b5ea10a437ff8ba0b559c31f2811b",
+    "tests/provider-browse.test.ts": "203d7974322ac4ea033423cf6b022ec3e50705fecd34c346a72fb0e66c50b77d",
+    "tests/provider-lock-order-db.test.ts": "21cdca17bbb7d606e7bd075a3abe052af1512c8ff72b63cc8c059e0f0ef462a6",
+    "tests/provider-recommendations-db.test.ts": "1a4e124f0e1abd3bd8d7acc37da2f3bfb5320259c63c82793ab63f7ed38e60d6",
+    "tests/sync-conflicts-db.test.ts": "3009d56d2283ef973728f35c3256820aac002c1674927077844fee93f2fac0a1",
+    "tests/trakt-callback.test.ts": "7d42f7c8fb82c80593f5a3246491d1e14c4d80b538191478379d11ff93d7ab3c",
+    "tests/trakt-history-db.test.ts": "0d5c2347c4975c7d0303063407b3270a1eb51c8b6d33f8be785f49f88911b7ad",
+    "tests/trakt-history.test.ts": "1e5d63541bb8238a202b6a66ac1aadaf9a2507fd0c0e7ed044f177f65822ef1c"
+  },
+  "report": "docs/audits/2026-12-11-backend-integration.md",
+  "remaining": [
+    "Full real-account initial Trakt import completion",
+    "Original UI/UX backlog reserved for a separate PR",
+    "Historical Trakt422 payload remains unavailable",
+    "Exhaustive browser/HDR/device and production-scale certification"
+  ],
+  "reportSha256": "42821616498956687c160b891c338b9e8ff541786d86372af7d9dc76d4c48e53"
+}

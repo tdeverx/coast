@@ -48,11 +48,11 @@ const connectionCode=compileRunes(`import {untrack} from ${JSON.stringify(import
  import {createResource} from ${JSON.stringify(resourceUrl)};
  import {traktPreferences,initialTraktSync} from ${JSON.stringify(import.meta.resolve('../src/lib/providers/trakt/access'))};
  export function create(initial,transport){
-  const reportFailure=()=>{},useClient=()=>({api:transport,change:transport,feedback:{notify:()=>{}}});
-  const beginTraktActivation=()=>async()=>false;
+  const redirects=[],window={location:{assign:url=>redirects.push(url)}};
+  const reportFailure=()=>{},message=cause=>cause.message,useClient=()=>({api:transport,change:transport,preview:false,feedback:{notify:()=>{}}});
   ${connectionScript}
   return {toggleService,setProvider(next){provider=next;},get scan(){return scan;},get error(){return scanStatus.error;},
-    start,finish,saveTraktSync,link(next){linkSync=next;},edit(direction,category,value){traktSync[direction][category]=value;},get sync(){return traktSync;},initialTraktSync};
+    start,saveTraktSync,get redirects(){return redirects;},link(next){linkSync=next;},edit(direction,category,value){traktSync[direction][category]=value;},get sync(){return traktSync;},initialTraktSync};
  }`);
 const {create:createConnection}=await import(moduleUrl(connectionCode));
 const settle = async () => { for (let i=0;i<6;i++) { runtime.flush(); await Promise.resolve(); } };
@@ -180,7 +180,7 @@ test('Trakt saves separate per-feature choices before linking and on an existing
  let card:any;
  const dispose=runtime.effect_root(()=>card=createConnection({...instance,connection:null},async(path:string,body:Record<string,unknown>)=>{
    calls.push({path,body:JSON.parse(JSON.stringify(body))});
-   return path.endsWith('/start')?{challengeId:'chosen-code'}:{};
+   return path.endsWith('/start')?{url:'https://auth.trakt.tv/oauth/authorize'}:{};
  }));
  try{
    await settle();
@@ -195,8 +195,7 @@ test('Trakt saves separate per-feature choices before linking and on an existing
    card.link(granular);
    await card.start();
    expect(calls[1].body.traktSync).toEqual(granular);
-   await card.finish();
-   expect(calls[2]).toEqual({path:'providers/trakt/finish',body:{instanceId:'service',challengeId:'chosen-code'}});
+   expect(card.redirects).toEqual(['https://auth.trakt.tv/oauth/authorize','https://auth.trakt.tv/oauth/authorize']);
    const connection={id:'account',status:'connected',accountGeneration:'generation',settings:{
      traktAccess:{import:true,export:true},sync:{history:true,scrobble:true},liveRead:false,
      collectionProjection:{enabled:true},
@@ -207,7 +206,7 @@ test('Trakt saves separate per-feature choices before linking and on an existing
    expect(card.sync.export).toMatchObject({history:true,collection:true,scrobble:true});
    card.edit('export','history',false);
    await card.saveTraktSync();
-   expect(calls[3]).toMatchObject({path:'providers/account/sync',body:{accountGeneration:'generation',
+   expect(calls[2]).toMatchObject({path:'providers/account/sync',body:{accountGeneration:'generation',
      traktSync:{import:{history:true,live:false},export:{history:false,collection:true,scrobble:true}}}});
    card.setProvider({...instance,connection:{...connection,settings:{...connection.settings,traktSync:granular}}});
    await settle();

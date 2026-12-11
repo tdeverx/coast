@@ -59,7 +59,7 @@ test('history export finds the exact episode ID through TMDB, TVDB or IMDb', asy
   const adapter = new TraktAdapter(async path => {
     paths.push(path);
     return [{ show: { title: 'Story', ids } }, { episode: wrongEpisode }, { episode }];
-  }, 'fixture', 'fixture');
+  }, 'fixture');
   expect(await adapter.resolveExactId('episode', { tmdb: 10, tvdb: 20, imdb: 'tt30' })).toBe(7);
   expect(await adapter.resolveExactId('episode', { tvdb: 20 })).toBe(7);
   expect(await adapter.resolveExactId('episode', { imdb: 'tt30' })).toBe(7);
@@ -73,7 +73,7 @@ test('history export skips absent, conflicting and ambiguous identities', async 
     if (path === '/search/tmdb/11?type=movie') return [{ movie: { ...movie, ids: { trakt: 8, tmdb: 11 } } }];
     if (path === '/search/imdb/tt30?type=movie') return [{ movie: { ...movie, ids: { trakt: 9, imdb: 'tt30' } } }];
     return [{ movie }];
-  }, 'fixture', 'fixture');
+  }, 'fixture');
   expect(await adapter.resolveExactId('movie', {})).toBeUndefined();
   expect(await adapter.resolveExactId('movie', { tmdb: 999 })).toBeUndefined();
   expect(await adapter.resolveExactId('movie', { trakt: 7, tmdb: 11 })).toBeUndefined();

@@ -42,7 +42,7 @@ test('TMDB sends closed genre and release filters, and Trakt reads public app li
     expect(new Headers(init?.headers).has('Authorization')).toBe(false);
     expect(init?.signal).toBe(requestSignal);
     return [{show:{title:'New show',first_aired:'2026-12-01T12:00:00.000Z',ids:{trakt:1,tmdb:2,tvdb:3}}}];
-  },'fixture-client','fixture-secret');
+  },'fixture-client');
   expect(await trakt.browse('show','anticipated','science-fiction',requestSignal)).toMatchObject([{provider:'trakt',kind:'show',releaseDate:'2026-12-01',externalIds:{tmdb:'2',tvdb:'3'}}]);
 });
 

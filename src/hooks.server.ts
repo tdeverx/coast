@@ -104,7 +104,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
   const onboardingImageRead = event.request.method === 'GET' && !!event.locals.user && ((/^\/api\/v1\/profile\/avatars(?:\/[0-9a-f-]{36})?$/).test(event.url.pathname) || event.url.pathname.startsWith(`/api/v1/profile/avatar/${event.locals.user.id}/`));
 
-  if (event.locals.user && !['/onboarding', '/logout', '/setup'].includes(event.url.pathname) && !onboardingImageRead && await onboardingPending(event.locals.user.id)) {
+  if (event.locals.user && !['/onboarding', '/logout', '/setup','/connections/trakt/callback'].includes(event.url.pathname) && !onboardingImageRead && await onboardingPending(event.locals.user.id)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json(
       {
         error: 'Finish account setup and your initial imports before continuing.',
