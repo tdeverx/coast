@@ -438,10 +438,12 @@ export async function mediaViews(
       }
     }
     const local = artworkById.get(id);
+    const shared=overrides.find(row=>row.mediaId===id)?.artwork;
     const images = artworkPreference === 'tmdb-only' ? tmdbImages
       : artworkProviderOrder.indexOf('tmdb') < artworkProviderOrder.indexOf('jellyfin') ? { ...local, ...tmdbImages }
       : { ...tmdbImages, ...local };
     const values = metadataById.get(id);
+    Object.assign(images,shared);
     images.primary = tmdbArtworkUrl(values?.posterPath, config.cacheTmdbArtwork) || images.primary;
     const backdrop = tmdbArtworkUrl(values?.backdropPath, config.cacheTmdbArtwork);
     images.backdrop = options.progressPresentation ? images.backdrop || backdrop || undefined : backdrop || images.backdrop;

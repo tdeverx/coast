@@ -144,3 +144,13 @@ test('For You Activity loads only the selected medium and clears incompatible fi
   expect(source.filters[0].options?.map(option=>option.label)).toEqual(['Watching','Playing','Reading']);
  }finally{lifecycle.destroy();dispose();page.data.experimentalMusic=true;}
 });
+
+// Games follow the landscape screen-activity presentation, rather than catalogue posters.
+test('game Activity uses landscape backdrops in both row and full-grid presentations',()=>{
+ for(const layout of ['row','grid'] as const){
+  let source!:ReturnType<typeof createSocialSource>;
+  const dispose=runtime.effect_root(()=>source=createSocialSource(()=>({type:'social',category:'game',layout})));runtime.flush();
+  try{expect(source.shape).toBe('fanart');expect(source.artworkStyle).toBe('backdrop');}
+  finally{lifecycle.destroy();dispose();}
+ }
+});

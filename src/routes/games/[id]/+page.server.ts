@@ -11,7 +11,7 @@ export const load: PageServerLoad = async ({locals, params, url, depends}) => {
 
   depends('coast:games');
   try {
-    return await gameDetailData(null,params.id,url.searchParams.get('playthrough'));
+    return await gameDetailData(null,params.id,url.searchParams.get('playthrough'),url.searchParams.get('version'));
   } catch (cause) {
     if (v.isValiError(cause)) error(400, 'Check the game and playthrough identifiers.');
     if (cause instanceof DomainError || cause instanceof AppError) error(cause.status, cause.message);

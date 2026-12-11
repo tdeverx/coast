@@ -6,7 +6,7 @@ import { gameRow } from '../src/lib/server/queries/media-rows';
 import { getConfig } from '../src/lib/server/config';
 import { libraryContent } from '../src/lib/server/queries/library-content';
 import { users, games, systemSettings, gamePlaythroughs } from '../src/lib/server/db/schema';
-import { createGame, createPlaythrough, gameDetails, logGameSession, playthroughDetails, playthroughChoices, updatePlaythrough, listGames } from '../src/lib/core/games/service.server';
+import { createGame, createPlaythrough, gameDetails, logGameSession, playthroughDetails, playthroughChoices, updatePlaythrough, listGames,markGamePlayed,startGameReplay } from '../src/lib/core/games/service.server';
 
 const target = process.env.TEST_DATABASE_URL;
 const suite = target ? describe : describe.skip;
@@ -99,6 +99,12 @@ suite('game catalog and private playthroughs', () => {
       const unknown=await browse(owner,'preview=true&personal=true&scope=available');
       expect(unknown.items).toEqual([]);expect(unknown.failure).toBeFalsy();
       expect((await browse(owner,'scope=all')).items.map(item=>item.id)).toEqual([gameId]);
+      const matching=await browse(owner,'scope=all&genre=RPG');
+      expect(matching.total).toBe(1);expect(matching.items.map(item=>item.id)).toEqual([gameId]);
+      const missing=await browse(owner,'scope=all&genre=Adventure');
+      expect(missing.total).toBe(0);expect(missing.items).toEqual([]);
+      expect((await browse(owner,'preview=true&scope=all&genre=Adventure')).items).toEqual([]);
+      expect((await browse(owner,'preview=true&scope=all&genre=RPG')).items.map(item=>item.id)).toEqual([gameId]);
       expect((await browse(owner,'scope=available')).failure).toBeUndefined();
     }finally{await getDb().update(systemSettings).set({value:saved}).where(eq(systemSettings.key,'coast'));}
   });
@@ -123,4 +129,27 @@ suite('game catalog and private playthroughs', () => {
     }
   });
 
+  test('mark played and replay are dated, retry-safe and preserve earlier plays and session history',async()=>{
+    const selected=(await createGame({title:'Played and replay fixture',platforms:['PC']})).id,db=getDb();
+    try{
+      const date='2020-01-01T12:00:00.000Z';
+      const [first,retried]=await Promise.all([markGamePlayed(owner,selected,{completedAt:date}),markGamePlayed(owner,selected,{completedAt:date})]);
+      expect(first.id).toBe(retried.id);expect(first.status).toBe('completed');expect(first.progressPercent).toBe(100);
+      expect((await playthroughDetails(owner,first.id)).minutesPlayed).toBe(0);
+      const startedAt='2021-01-01T12:00:00.000Z';
+      const [replay,again]=await Promise.all([startGameReplay(owner,selected,{startedAt,platform:'PC'}),startGameReplay(owner,selected,{startedAt,platform:'PC'})]);
+      expect(replay.id).toBe(again.id);expect(replay.id).not.toBe(first.id);expect(replay.repeat).toBe(true);expect(replay.startedAt?.toISOString()).toBe(startedAt);
+      expect((await playthroughDetails(owner,first.id)).completedAt?.toISOString()).toBe(date);
+      await logGameSession(owner,replay.id,{id:crypto.randomUUID(),minutesPlayed:35,playedAt:'2021-02-01T12:00:00.000Z'});
+      await markGamePlayed(owner,selected,{playthroughId:replay.id,completedAt:'2021-03-01T12:00:00.000Z'});
+      expect((await playthroughDetails(owner,replay.id)).minutesPlayed).toBe(35);
+      expect((await gameDetails(owner,selected)).playthroughs).toHaveLength(2);
+      await expect(markGamePlayed(other,selected,{playthroughId:first.id})).rejects.toMatchObject({status:404});
+      await expect(markGamePlayed(owner,selected,{completedAt:'2999-01-01T00:00:00.000Z'})).rejects.toThrow();
+      await expect(startGameReplay(owner,selected,{startedAt:'2999-01-01T00:00:00.000Z'})).rejects.toThrow();
+      await db.update(users).set({settings:{features:{game:false}}}).where(eq(users.id,owner));
+      await expect(markGamePlayed(owner,selected,{})).rejects.toMatchObject({status:403});
+      await expect(startGameReplay(owner,selected,{})).rejects.toMatchObject({status:403});
+    }finally{await db.update(users).set({settings:{}}).where(eq(users.id,owner));await db.delete(games).where(eq(games.id,selected));}
+  });
 });

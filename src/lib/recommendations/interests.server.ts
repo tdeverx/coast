@@ -103,19 +103,19 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
    from reading_progress p join users u on coast_feature_enabled(u.id,'personalisation') and u.id=p.user_id and not u.disabled where (${userId}::uuid is null or p.user_id=${userId})
   union all select r.user_id,r.media_id,r.updated_at,0,false,0,r.value,false,false,null,null,false,false,
     case when r.source='coast' then r.updated_at end from ratings r join users u on coast_feature_enabled(u.id,'personalisation') and u.id=r.user_id and not u.disabled where (${userId}::uuid is null or r.user_id=${userId})
-  union all select p.user_id,p.game_id,p.updated_at,
+  union all select p.user_id,coast_game_root(p.game_id),p.updated_at,
    case when p.status='dropped' then -2 when p.status='completed' then 3 when p.status in ('in-progress','paused') then 2 else 1 end,
    p.status='completed',0,null,p.status='completed' or p.progress_percent>0,p.status='completed' and p.repeat,null,
    case when p.status='completed' then true when p.status='dropped' and p.progress_percent>0 then false end,false,p.status='completed' or p.progress_percent>=10,null
-   from (select distinct on(user_id,game_id) * from game_playthroughs where (${userId}::uuid is null or user_id=${userId}) order by user_id,game_id,created_at desc,id desc) p
+   from (select distinct on(user_id,coast_game_root(game_id)) * from game_playthroughs where (${userId}::uuid is null or user_id=${userId}) order by user_id,coast_game_root(game_id),created_at desc,id desc) p
    join users u on coast_feature_enabled(u.id,'personalisation') and u.id=p.user_id and not u.disabled
-  union all select c.user_id,g.game_id,max(coalesce(g.last_played_at,g.observed_at)),
+  union all select c.user_id,coast_game_root(g.game_id),max(coalesce(g.last_played_at,g.observed_at)),
    case when max(g.minutes_played)>=60 then 3 else 2 end,false,0,null,true,false,max(g.minutes_played),null,false,max(g.minutes_played)>=30,max(g.last_played_at)
   from game_account_state g join provider_connections c on c.sync_account_id=g.account_id and c.status='connected'
   join provider_instances i on i.id=c.instance_id and i.provider='steam' and i.enabled
   join users u on u.id=c.user_id and not u.disabled and coast_feature_enabled(u.id,'personalisation')
   where ${category??'all'} in ('all','game') and (${userId}::uuid is null or c.user_id=${userId}) and g.minutes_played>0
-  group by c.user_id,g.game_id
+  group by c.user_id,coast_game_root(g.game_id)
   union all select p.user_id,p.track_id,p.updated_at,case when p.play_count>=3 then 4 when p.play_count>0 then 3 else 1 end,p.play_count>0,0,null,p.play_count>0,p.play_count>1,null,null,false,p.play_count>0,null
    from music_progress p join users u on coast_feature_enabled(u.id,'personalisation') and u.id=p.user_id and not u.disabled where (${userId}::uuid is null or p.user_id=${userId}) and (p.play_count>0 or p.position_seconds>0)
   union all select l.user_id,l.track_id,max(l.occurred_at),case when count(*)>=3 then 4 else 3 end,true,0,null,true,count(*)>1,null,null,
@@ -135,12 +135,12 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
     count(distinct (h.occurred_at at time zone 'UTC')::date) filter(where h.state='completed')>=3,
     bool_or(h.state='completed' or h.page>=least(10,greatest(2,coalesce(h.total_pages*0.15,10)))),max(h.occurred_at)
    from reading_history h where h.user_id=${userId} and (h.state='completed' or h.page>0) group by h.user_id,h.work_id
-   union all select p.user_id,p.game_id,max(p.completed_at),3,true,0,null,true,bool_or(p.repeat) or count(*)>1,null,true,
+   union all select p.user_id,coast_game_root(p.game_id),max(p.completed_at),3,true,0,null,true,bool_or(p.repeat) or count(*)>1,null,true,
     count(distinct (p.completed_at at time zone 'UTC')::date)>=3,true,max(p.completed_at)
-   from game_playthroughs p where p.user_id=${userId} and p.status='completed' group by p.user_id,p.game_id
-   union all select p.user_id,p.game_id,max(s.played_at),2,false,0,null,true,false,sum(s.minutes_played),
+   from game_playthroughs p where p.user_id=${userId} and p.status='completed' group by p.user_id,coast_game_root(p.game_id)
+   union all select p.user_id,coast_game_root(p.game_id),max(s.played_at),2,false,0,null,true,false,sum(s.minutes_played),
     case when bool_or(p.status='dropped') then false end,false,sum(s.minutes_played)>=30,max(s.played_at)
-   from game_playthroughs p join game_sessions s on s.playthrough_id=p.id where p.user_id=${userId} group by p.user_id,p.game_id
+   from game_playthroughs p join game_sessions s on s.playthrough_id=p.id where p.user_id=${userId} group by p.user_id,coast_game_root(p.game_id)
   `:sql``}
  )${musicHistory?sql`, recorded_albums as (
   select distinct on(rel.child_id) rel.child_id,rel.parent_id

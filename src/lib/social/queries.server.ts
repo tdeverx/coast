@@ -6,7 +6,7 @@ import {getDb} from '#lib/server/db/index.js';
 import {withReadCancellation} from '#lib/server/db/read-cancellation.js';
 import {sql,type SQL} from 'drizzle-orm';
 import * as v from 'valibot';
-import {workCards} from '#lib/collection/query.server.js';
+import {workCardsById} from '#lib/collection/query.server.js';
 const uuid=v.pipe(v.string(),v.uuid());
 export const feedOptionsSchema=v.object({...activityFiltersSchema.entries,category:v.optional(v.picklist(['all','screen','music','game','reading']),'all'),kind:v.optional(v.pipe(v.string(),v.maxLength(40)),'all'),friendId:v.optional(uuid),profileId:v.optional(uuid),workId:v.optional(uuid),artistId:v.optional(uuid),readingGroupId:v.optional(uuid),relationship:v.optional(v.picklist(workFriendFilters)),beforeRelationship:v.optional(v.picklist(['true','false'])),beforeKnown:v.optional(v.picklist(['true','false'])),before:v.optional(v.pipe(v.string(),v.isoTimestamp())),beforeId:v.optional(uuid)});
 export async function activityFeed(userId:string,raw:unknown={},activityIds?:string[]) {
@@ -17,7 +17,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  if(o.relationship!==undefined)v.parse(v.literal(true),!o.profileId&&!!(o.workId||o.artistId||o.readingGroupId));
  const scoped=!!(o.profileId||o.workId||o.artistId||o.readingGroupId)||activityIds!==undefined;
  const activityScope=sql`and (${activityIds===undefined} or a.id in (${activityIds?.length?sql.join(activityIds.map(id=>sql`${id}::uuid`),sql`, `):sql`null::uuid`}))`;
- const workScope=o.workId?sql`and (a.work_id=${o.workId}::uuid or e.show_id=${o.workId}::uuid or e.season_id=${o.workId}::uuid or se.show_id=${o.workId}::uuid or exists(select 1 from media_relationships member where member.parent_id=${o.workId}::uuid and member.child_id in (a.work_id,e.show_id,e.season_id,se.show_id) and member.kind='contains'))`:sql``;
+ const workScope=o.workId?sql`and (a.work_id=${o.workId}::uuid or e.show_id=${o.workId}::uuid or e.season_id=${o.workId}::uuid or se.show_id=${o.workId}::uuid or exists(select 1 from games variant where variant.id=a.work_id and variant.group_root_id=${o.workId}::uuid) or exists(select 1 from media_relationships member where member.parent_id=${o.workId}::uuid and member.child_id in (a.work_id,e.show_id,e.season_id,se.show_id) and member.kind='contains'))`:sql``;
  const artistScope=o.artistId?sql`and (a.work_id=${o.artistId}::uuid and exists(select 1 from music_works artist where artist.id=a.work_id and artist.kind='artist')
   or exists(select 1 from music_credits credit where credit.work_id=a.work_id and credit.artist_id=${o.artistId}::uuid))`:sql``;
  const readingGroupScope=o.readingGroupId?sql`and exists(select 1 from reading_group_members member where member.group_id=${o.readingGroupId}::uuid and member.work_id=a.work_id)`:sql``;
@@ -31,6 +31,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
   union select media_id from episodes where show_id in(select work_id from admitted_work_roots)
   union select media_id from episodes where season_id in(select work_id from admitted_work_roots)
   union select media_id from seasons where show_id in(select work_id from admitted_work_roots)
+  union select id from games where group_root_id in(select work_id from admitted_work_roots)
  ), `:sql``;
  // Materialize only admitted event rows before policy and enrichment. A
  // semijoin keeps each event once even when several structural paths match.
@@ -113,10 +114,10 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  and (is_relationship or ${o.period}='all' or occurred_at>=now()-case when ${o.period}='year' then interval '1 year' else interval '30 days' end) and (${o.before??null}::timestamptz is null or
  (not is_relationship,date_known,occurred_at,id)<(not coalesce(${o.beforeRelationship??null}::boolean,false),coalesce(${o.beforeKnown??null}::boolean,true),${o.before??null}::timestamptz,coalesce(${o.beforeId??null}::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
  order by is_relationship,date_known desc,occurred_at desc,id desc limit 61`);
- const page=Array.from(rows).slice(0,60),cards=await workCards(userId,userId,[...new Set(page.flatMap(r=>[r.displayWorkId,r.rootId]))]);
+ const page=Array.from(rows).slice(0,60),cards=await workCardsById(userId,userId,[...new Set(page.flatMap(r=>[r.displayWorkId,r.rootId]))]);
  const [statuses,reactions]=await Promise.all([statusesForUsers(userId,page.map(event=>event.userId)),reactionSummary(userId,'activity',page.filter(event=>!event.isRelationship).map(event=>event.id))]);
  const items=page.flatMap(event=>{
-   const item=cards.find(c=>('workId' in c?c.workId??c.id:c.id)===event.displayWorkId);
+   const item=cards.get(event.displayWorkId);
    if(!item)return [];
    if(event.isRelationship){
     const labels=workFriendOptions(item.kind);
@@ -127,7 +128,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
    const extras=[event.readingPage!=null?`${event.readingPage}${event.readingTotal?' of '+event.readingTotal:''} pages`:null,event.eventKind==='listen'&&event.count===1?event.trackTitle:null,event.eventKind==='listen'&&event.count===1&&event.listenNumber>1?`Listen ${event.listenNumber}`:null,event.rating!=null?`${event.rating}/5`:null,event.minutes!=null?`${event.minutes} minutes`:null,event.rewatch?'Rewatch':null].filter(Boolean);
    const episodeCount=new Set(event.episodeCodes).size;
    const action=event.eventKind==='watch'&&episodeCount>0?`Watched ${episodeCount} ${episodeCount===1?'episode':'episodes'}`:activityAction(event.eventKind);
-   const root=cards.find(c=>('workId' in c?c.workId??c.id:c.id)===event.rootId);
+   const root=cards.get(event.rootId);
    const detail=[event.eventKind==='watch'&&episodeCount>0?`${episodeCount} ${episodeCount===1?'episode':'episodes'}`:event.count>1?`${event.count} ${event.eventKind==='listen'?'tracks':'items'}`:null,...extras].filter(Boolean).join(' · ');
    return [{...item,captionTitle:item.kind==='episode'?root?.title??item.title:item.title,captionTitleHref:item.kind==='episode'&&root?`/media/${root.id}`:undefined,entryId:event.id,captionActivity:{myReaction:reactions[event.id]?.find(reaction=>reaction.mine)?.emoji??null,id:event.id,occurredAt:new Date(event.occurredAt).toISOString(),dateKnown:event.dateKnown,kind:event.eventKind,action:activityAction(event.eventKind),detail},captionActor:{username:event.username,avatar:event.avatar,status:statuses[event.userId]??'offline'},captionSubtitle:`${action}${episodeCount===0&&event.count>1?` · ${event.count} ${event.eventKind==='listen'?'tracks':'items'}`:''}${extras.length?` · ${extras.join(' · ')}`:''}`}];
  });

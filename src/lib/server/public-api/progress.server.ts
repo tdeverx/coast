@@ -11,9 +11,9 @@ export async function publicProgress(userId:string,items:(MediaView|MediaCardPre
    select w.id,
      (select jsonb_build_object('positionSeconds',p.position_seconds,'durationSeconds',p.duration_seconds,'playCount',p.play_count)
        from music_progress p where p.track_id=w.id and p.user_id=${userId}) as music,
-     (select jsonb_build_object('status',g.status,'progressPercent',g.progress_percent,'repeat',g.repeat,'startedAt',g.started_at,'completedAt',g.completed_at,
+     (select jsonb_build_object('gameId',g.game_id,'status',g.status,'progressPercent',g.progress_percent,'repeat',g.repeat,'startedAt',g.started_at,'completedAt',g.completed_at,
        'minutesPlayed',coalesce((select sum(gs.minutes_played) from game_sessions gs where gs.playthrough_id=g.id),0))
-       from game_playthroughs g where g.game_id=w.id and g.user_id=${userId} order by g.created_at desc,g.id desc limit 1) as game,
+       from game_playthroughs g where coast_game_root(g.game_id)=w.id and g.user_id=${userId} order by g.created_at desc,g.id desc limit 1) as game,
      (select jsonb_build_object('state',p.state,'page',p.page,'totalPages',p.total_pages,'startedAt',p.started_at,'completedAt',p.completed_at)
        from reading_progress p where p.work_id=w.id and p.user_id=${userId}) as reading,
      (select jsonb_build_object('collected',t.collected,'watchlist',t.watchlist,'favourite',t.favourite,'dropped',t.dropped)

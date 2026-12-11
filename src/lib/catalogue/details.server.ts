@@ -1,4 +1,6 @@
-import { requireFeature } from '#lib/server/features.js';
+import { getFeatureConfig,requireFeature } from '#lib/server/features.js';
+import {gamePersonCredits,gamePersonCreditSummary,storedGamePerson} from '#lib/games/credits.server.js';
+import {personCreditStatistics} from '#lib/media/person-insights.js';
 import {AppError} from '#lib/server/security/errors.js';
 import { creditRoles } from '#lib/media/credits.js';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -32,9 +34,10 @@ function optionalInsights(key:string,load:()=>Promise<MediaInsights|null>) {
 const peopleCache = providerCache<PersonDetails>();
 export async function personDetailData(userId:string,id:number){
  if(!Number.isSafeInteger(id)||id<1)throw new AppError(404,'This person was not found.');
- await requireFeature(userId,'screen');
+ const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'People are unavailable.','feature_disabled');
  const {credits,...person}=await personDetails(id);
- return {person};
+ const statistics=personCreditStatistics(features.features.screen?credits:[],features.features.game?await gamePersonCreditSummary(id):{total:0,genres:[]});
+ return {person,statistics};
 }
 async function viewerRegion(userId: string) {
   const [user] = await getDb()
@@ -88,6 +91,7 @@ export async function titleInsights(userId: string, id: string, source: string, 
   return optionalInsights(`tmdb:${adapter.cacheScope}:${region}:${path}:${page}`, () => adapter.insights(path, page));
 }
 export async function personDetails(id: number) {
+  const stored=await storedGamePerson(id);if(stored)return stored;
   const adapter = await getTmdb();
   if (!adapter) error(503, 'Configure TMDB to view people and their credits.');
   return peopleCache(`${adapter.cacheScope}:${id}`, () => adapter.person(id));
@@ -103,8 +107,8 @@ export async function personCredits(
     available?: boolean;
   } = {}
 ) {
-  await requireFeature(userId,'screen');
-  const person = await personDetails(id);
+  const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'Credits are unavailable.','feature_disabled');
+  const person = features.features.screen&&options.type!=='game'?await personDetails(id):{credits:[] as PersonDetails['credits']};
   const matches = person.credits.filter(
     (c) =>
       (!options.type || options.type === 'all' || c.metadata.kind === options.type) &&
@@ -148,10 +152,12 @@ export async function personCredits(
       ? (a, b) => b.popularity - a.popularity
       : (a, b) => (b.metadata.releaseDate ?? '').localeCompare(a.metadata.releaseDate ?? '')
   );
-  const total = credits.length,
-    pages = Math.max(1, Math.ceil(total / 24)),
-    page = Math.min(Math.max(1, options.page ?? 1), pages);
-  const selected = credits.slice((page - 1) * 24, page * 24);
+  const gameMatches=features.features.game&&(!options.type||['all','game'].includes(options.type))&&(!options.department||['all','Acting','acting'].includes(options.department))
+    ?await gamePersonCredits(userId,id,options.available===true||options.scope==='library'):[];
+  const ordered=[...credits.map(value=>({kind:'screen' as const,value,date:value.metadata.releaseDate??'',popularity:value.popularity})),...gameMatches.map(value=>({kind:'game' as const,value,date:value.releaseDate,popularity:0}))];
+  ordered.sort(options.scope==='known'?(a,b)=>b.popularity-a.popularity:(a,b)=>b.date.localeCompare(a.date));
+  const total=ordered.length,pages=Math.max(1,Math.ceil(total/24)),page=Math.min(Math.max(1,options.page??1),pages),visible=ordered.slice((page-1)*24,page*24);
+  const selected=visible.flatMap(entry=>entry.kind==='screen'?[entry.value]:[]);
   // Only materialize the visible page, never import an entire filmography.
   const saved = await mapConcurrent(selected, 4, (c) => ingestMetadata(c.metadata));
   const views = new Map(
@@ -162,8 +168,7 @@ export async function personCredits(
       )
     ).map((m) => [m.id, m])
   );
-  return {
-    items: saved.flatMap((m, index) => {
+  const screenItems=saved.map((m, index) => {
       const view = views.get(m.id);
       const roles = creditRoles(selected[index].role);
       const caption = [
@@ -173,11 +178,16 @@ export async function personCredits(
       ]
         .filter(Boolean)
         .join(' · ');
-      return view ? [{ ...view, captionSubtitle: caption, creditRoles: roles }] : [];
-    }),
+      return view ? { ...view, captionSubtitle: caption, creditRoles: roles } : undefined;
+    });
+  let screenIndex=0;
+  const items:((typeof screenItems)[number]|(typeof gameMatches)[number])[]=[];
+  for(const entry of visible){if(entry.kind==='game')items.push(entry.value);else{const item=screenItems[screenIndex++];if(item)items.push(item);}}
+  return {
+    items:items.filter((item):item is NonNullable<typeof item>=>!!item),
     departments: [
       ...new Set(
-        person.credits.map(
+        [...gameMatches.length?[{creditDepartment:'Acting',department:'acting'}]:[],...person.credits].map(
           (c) => c.creditDepartment ?? (c.department === 'acting' ? 'Acting' : 'Crew')
         )
       ),

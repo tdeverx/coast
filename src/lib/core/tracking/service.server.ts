@@ -1,4 +1,5 @@
 import { requireWorkFeature } from '#lib/server/features.js';
+import { sharedGameId } from '../games/groups.server';
 import { effectiveReleaseDate } from '#lib/catalogue/metadata/release-date.server.js';
 import { getConfig } from '#lib/server/config.js';
 import { sequenceContextSchema } from '../../media/sequence';
@@ -501,6 +502,7 @@ export async function trackInTransaction(
 ): Promise<TrackingResult> {
   v.parse(uuidSchema, userId);
   const input = v.parse(trackingInputSchema, raw);
+  if(['collect','watchlist','favourite'].includes(input.action))input.mediaId=await sharedGameId(tx,input.mediaId);
   await requireWorkFeature(tx,userId,input.mediaId);
   if (
     input.source === 'coast' &&

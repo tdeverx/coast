@@ -43,3 +43,11 @@ test('artwork fallback is sequential, cached and cannot repaint a replaced or de
   action.destroy();expect(properties.has('--artwork-colour')).toBe(false);expect(images[3].onload).toBeNull();
  }finally{globalThis.Image=originalImage;globalThis.document=originalDocument;}
 });
+
+test('TMDB background sampling uses its own canonical CORS cache key',()=>{
+ const saved=globalThis.Image,images:{src:string;onload:null;onerror:null;removeAttribute:()=>void}[]=[];
+ globalThis.Image=class{src='';onload=null;onerror=null;constructor(){images.push(this);}removeAttribute(){this.src='';}} as unknown as typeof Image;
+ const node={style:{setProperty(){},removeProperty(){}}} as unknown as HTMLElement;
+ try{const action=artworkColour(node,['https://media.themoviedb.org/t/p/w500/portrait.jpg']);expect(images[0].src).toBe('https://image.tmdb.org/t/p/w500/portrait.jpg?coast-colour=1');action.destroy();expect(images[0].src).toBe('');}
+ finally{globalThis.Image=saved;}
+});

@@ -57,7 +57,7 @@
   const usesMaterial = $derived(menu ? !!material && !nested : !item && !compact && size !== 'icon' && emphasis === 'standard');
   const controlMaterial = $derived(material ?? (size === 'hero' || size === 'segment' ? 'clear' : 'glassDark'));
   const controlClass = $derived(`${menu ? triggerClass ?? (nested ? 'menu-row' : text ? 'button control-subtle' : 'icon-button')
-    : item ? 'menu-row' : size === 'icon' ? `icon-button control-${emphasis}` : compact ? 'availability-toggle' : `button control-${emphasis}${size === 'standard' ? '' : ` ${size}`}`} ${className}`);
+    : item ? 'menu-row' : size === 'icon' ? `icon-button control-${emphasis}` : compact ? 'availability-toggle' : `button control-${emphasis}${size === 'standard' ? '' : ` ${size}`}${size==='hero'&&icon?' has-leading-icon':''}`} ${className}`);
   const role = $derived(item || (menu && nested)
     ? (checked === undefined ? 'menuitem' : selection === 'radio' ? 'menuitemradio' : 'menuitemcheckbox')
     : undefined);

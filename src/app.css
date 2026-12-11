@@ -597,6 +597,19 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
 .button.hero:hover:where(:not(:disabled, [aria-disabled='true'])) {
   color: var(--ink);
 }
+.button.hero.has-leading-icon {
+  min-width: 0;
+  justify-content: flex-start;
+  padding-inline-start: 16px;
+  padding-inline-end: 20px;
+}
+.button.hero.has-leading-icon > .glass-button-content { justify-content:flex-start; }
+.button.hero.has-leading-icon > :is(svg,img),
+.button.hero.has-leading-icon > .glass-button-content > :is(svg,img) {
+  width:var(--icon-control);
+  height:var(--icon-control);
+  flex:none;
+}
 .icon-button {
   width: var(--control-height);
   height: var(--control-height);

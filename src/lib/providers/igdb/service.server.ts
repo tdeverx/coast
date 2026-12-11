@@ -15,6 +15,11 @@ const uuid = v.pipe(v.string(), v.uuid());
 // Keep app tokens in memory, separate from persisted encrypted application credentials.
 const adapters = new Map<string, { credentials: string; adapter: IgdbAdapter; cacheScope: string }>();
 const listings = providerRowCache<IgdbGame[]>();
+const galleries=providerRowCache<import('#lib/media/gallery.js').GalleryAsset[]>();
+export async function igdbMedia(instanceId:string,id:string,signal:AbortSignal){
+ const {adapter,cacheScope}=await igdbSource(instanceId);
+ return galleries(`${cacheScope}:gallery:${id}`,signal,upstream=>adapter.gallery(id,upstream));
+}
 async function igdbSource(instanceId: string) {
   v.parse(uuid, instanceId);
   const [instance] = await getDb().select().from(providerInstances).where(and(
@@ -42,6 +47,11 @@ export async function searchIgdb(instanceId: string, query: string, page = 1) {
 export async function igdbDetails(instanceId: string, externalId: string) {
   return (await igdbAdapter(instanceId)).details(externalId);
 }
+export async function igdbEnrichment(instanceId:string,id:string,signal:AbortSignal){
+ const {adapter,cacheScope}=await igdbSource(instanceId);
+ return enrichmentListings(`${cacheScope}:${id}`,signal,upstream=>adapter.enrichment(id,upstream));
+}
+const enrichmentListings=providerRowCache<import('#lib/games/enrichment.js').GameEnrichment>(80,86400000);
 export async function importIgdbGame(raw: unknown) {
   const input = v.parse(v.strictObject({ instanceId: uuid, externalId: v.string() }), raw);
   // Fetch before opening the transaction; a failed provider call leaves catalog and history intact.
@@ -66,4 +76,18 @@ export async function browseIgdb(instanceId:string,order: 'popular'|'rated'|'upc
 }
 export async function igdbRecommendations(instanceId:string,id:string){
   return (await igdbAdapter(instanceId)).recommendations(id);
+}
+
+const versionListings=providerRowCache<(IgdbGame&{editionFeatures:string[]})[]>();
+export async function igdbVersions(instanceId:string,id:string,features=false,signal=new AbortController().signal){
+ const {adapter,cacheScope}=await igdbSource(instanceId);
+ return versionListings(JSON.stringify([cacheScope,'versions',id,features]),signal,async upstream=>{
+  const game=await adapter.details(id,upstream);
+  const editions=await adapter.editions(id,upstream);
+  const ports=await adapter.gamesByIds(game.ports??[],upstream);
+  let differences:Awaited<ReturnType<typeof adapter.editionFeatures>>=[];
+  if(features)try{differences=await adapter.editionFeatures(id,upstream);}catch{upstream.throwIfAborted();/* Optional comparison data cannot block selection. */}
+  return [...new Map([...editions,...ports.filter(port=>port.relationship==='port'&&port.parent?.externalId===id)].map(version=>[version.externalId,version])).values()].map(version=>({...version,
+   editionFeatures:differences.flatMap(feature=>{const value=feature.values.find(value=>String(value.game)===version.externalId);return value?.included_feature===1?[value.note||feature.title]:[];})}));
+ });
 }

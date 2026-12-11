@@ -142,3 +142,22 @@ test('grid geometry recovers a missed sentinel edge, gates busy/errors and relea
   globalThis.document=saved.document;globalThis.getComputedStyle=saved.style;globalThis.requestAnimationFrame=saved.raf;globalThis.cancelAnimationFrame=saved.cancel;globalThis.ResizeObserver=saved.resize;globalThis.MutationObserver=saved.mutation;
  }
 });
+
+test('panel height survives a refresh but resets when its segment changes',async()=>{
+ const saved={raf:globalThis.requestAnimationFrame,cancel:globalThis.cancelAnimationFrame,resize:globalThis.ResizeObserver,mutation:globalThis.MutationObserver};
+ const frames=new Map<number,FrameRequestCallback>();let frame=0,naturalHeight=260;
+ globalThis.requestAnimationFrame=callback=>{frames.set(++frame,callback);return frame;};
+ globalThis.cancelAnimationFrame=id=>{frames.delete(id);};
+ globalThis.ResizeObserver=class{observe(){}disconnect(){}} as unknown as typeof ResizeObserver;
+ globalThis.MutationObserver=class{observe(){}disconnect(){}} as unknown as typeof MutationObserver;
+ const segment=runtime.state('overview');let rail!:ReturnType<typeof createShelfLayout>;
+ const scroller={scrollLeft:0,clientWidth:900,scrollWidth:1400,getBoundingClientRect:()=>({height:Math.max(naturalHeight,rail.savedHeight)})} as unknown as HTMLDivElement;
+ const dispose=runtime.effect_root(()=>rail=createShelfLayout(()=>({size:'panel',artworkStyle:'auto',overlay:'none',layout:'row',preserveHeight:true,busy:false,hasMore:false,styleSegment:runtime.get(segment)})));
+ const settle=async()=>{for(let i=0;i<5;i++){runtime.flush();await Promise.resolve();const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(0));}};
+ try{
+  await settle();rail.scroller=scroller;await settle();expect(rail.savedHeight).toBe(260);
+  naturalHeight=420;runtime.set(segment,'community');await settle();expect(rail.savedHeight).toBe(420);
+  naturalHeight=260;rail.reachedEnd();await settle();expect(rail.savedHeight).toBe(420);
+  runtime.set(segment,'overview');await settle();expect(rail.savedHeight).toBe(260);
+ }finally{lifecycle.callbacks.splice(0).forEach((cleanup:()=>void)=>cleanup());dispose();globalThis.requestAnimationFrame=saved.raf;globalThis.cancelAnimationFrame=saved.cancel;globalThis.ResizeObserver=saved.resize;globalThis.MutationObserver=saved.mutation;}
+});

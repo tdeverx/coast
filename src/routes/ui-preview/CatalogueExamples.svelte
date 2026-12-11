@@ -27,15 +27,17 @@
   import { musicCard } from '#lib/music/presentation.js';
   import { overviewPanels } from '#lib/ui/insights/overview.js';
   import type { MediaView, MediaCardPresentation, MediaCardShape } from '#lib/ui/types.js';
-  import { movie, show, episode, music, track, id, journal, today } from './demo/fixtures';
+  import { movie, show, episode, music, track, id, journal, today, reviews as previewReviews } from './demo/fixtures';
 
   let { name, scenario, options = {} }: { name: string; scenario: string; options?:Record<string,unknown> } = $props();
   providePreviewPlayback();
   const artwork = '/coast-mark.png';
   const season: MediaView = { ...show, id: '00000000-0000-4000-8000-000000000077', kind: 'season', title: 'Season one', seasonNumber: 1 };
   const game = { id: '00000000-0000-4000-8000-000000000078', title: 'Preview game', available: true, overview: 'A fictional game for inspecting the existing media presentation.', releaseDate: '2026-01-01', posterPath: artwork, backdropPath: artwork, platforms: ['PC'], genres: ['Adventure'], developers: ['Preview studio'], publishers: ['Preview publisher'] };
+  const gameBase={...game,groupRootId:null,catalogueFacts:{},createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01')};
+  const gameGroup={artwork:{},groupId:game.id,versionCount:1,playtestOnly:false,selectedVersionId:game.id,selectedVersion:{...gameBase,variantKind:null},versions:[{...gameBase,variantKind:null}]};
   const gameSession={id,gameId:game.id,platform:'PC',status:'in-progress' as const,progressPercent:40,repeat:false,startedAt:new Date('2026-10-01'),completedAt:null,createdAt:new Date('2026-10-01'),updatedAt:new Date('2026-10-01'),minutesPlayed:245,total:3};
-  const gameData={item:{...game,catalogueFacts:{},category:'game' as const,identities:[],steam:[],playthroughs:[gameSession],createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01')},playthrough:gameSession,sources:[]};
+  const gameData={item:{...game,...gameGroup,groupRootId:null,catalogueFacts:{},category:'game' as const,identities:[],steam:[],playthroughs:[gameSession],createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01')},playthrough:gameSession,sources:[]};
   const book: ReadingDisplay = { id: '00000000-0000-4000-8000-000000000079', kind: 'book', title: 'A different chapter', provider: 'openlibrary', externalId: 'OL123W', authors: ['Alex Example'], subjects: ['Fantasy'], sourceUrl: 'https://openlibrary.org/works/OL123W', coverUrl: artwork, overview: 'Fictional book metadata for inspecting the shared reading presentation.', publishedYear: 2026, pageCount: 320 };
   const comic: ReadingDisplay = { ...book, id: '00000000-0000-4000-8000-000000000080', kind: 'comic', title: 'Preview comic', provider: 'comic-vine', externalId: '4000-123', sourceUrl: 'https://comicvine.gamespot.com/', seriesTitle: 'Preview series', issueNumber: '3' };
   const person: MediaCardPresentation = { id: 'preview-person', kind: 'person', title: 'Alex Example', href: '/people/1', poster: artwork, captionSubtitle: 'Actor · Director' };
@@ -83,9 +85,9 @@
     {#if scenario === 'music'}<MusicDetails data={{item:{...music,workId:id},connectionId:id,children:{items:[],total:0,nextOffset:null},failure:'',page:1,pages:1}} />
     {:else if scenario==='reading-collection'}<GroupDetails detailHref={`/media/reading-collection/${id}`} data={{group:{id,title:'Preview comic volume'},cover:artwork,statistics:{issues:12,reading:2,completed:5,available:8}}} />
     {:else if ['book','comic','remote-reading'].includes(scenario)}<ReadingDetails data={{item:scenario==='comic'?comic:book,kind:scenario==='comic'?'comic':'book',remote:scenario==='remote-reading',progress:null,relationships:{favourite:false,watchlist:false,collected:false},rating:null}} />
-    {:else if scenario==='game'}<GameDetails modal data={{item:{...game,catalogueFacts:{},category:'game',identities:[],steam:[],playthroughs:[],createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01')},playthrough:null,sources:[]}} />
+    {:else if scenario==='game'}<GameDetails modal data={{item:{...game,...gameGroup,groupRootId:null,catalogueFacts:{},category:'game',identities:[],steam:[],playthroughs:[],createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01')},playthrough:null,sources:[]}} />
     {:else if scenario==='game-remote'}<RemoteGameDetails detailHref={`/games/igdb/${id}/123`} data={{item:{...game,externalId:'123'},instanceId:id}} />
-    {:else}<MediaDetails view={{item:detailItem}} model={{insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:detailPanels}]}}}>
+    {:else}<MediaDetails view={{item:detailItem}} model={{reviews:previewReviews,insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:detailPanels}]}}}>
       {#snippet heroActions()}<Button size="hero" icon="play" onclick={()=>delivery.notify('Preview action acknowledged.')}>Play</Button>{/snippet}
 
       {#if detailKind === 'show'}<Shelf title="Seasons" items={[season]} filterBy="watched" />
@@ -105,7 +107,7 @@
   {:else if name === 'reading.reader'}
     <Reader example={{ title: book.title, state: (scenario === 'loading' ? 'opening' : ['opening','error','unsaved','follower'].includes(scenario) ? scenario : 'ready') as 'ready'|'opening'|'error'|'unsaved'|'follower' }} />
   {:else if name === 'people.intro'}
-    <PersonDetails detailHref="/people/1" data={{person:{id:1,name:'Alex Example',department:'Acting',birthday:'1980-04-12',birthplace:'Preview city',portrait:scenario==='missing-art'?undefined:artwork,biography:scenario==='long-bio'?'A fictional biography.\n\n'+'Additional biography text follows the existing native disclosure. '.repeat(12):'A fictional biography demonstrating the existing person-page composition.'}}}/>
+    <PersonDetails detailHref="/people/1" data={{statistics:{totals:{movie:12,show:8,game:2},genres:[{label:'Drama',value:12},{label:'Comedy',value:8},{label:'Adventure',value:5}]},person:{id:1,name:'Alex Example',department:'Acting',birthday:'1980-04-12',birthplace:'Preview city',portrait:scenario==='missing-art'?undefined:artwork,aliases:['A. Example'],links:[{label:'Website',href:'https://example.com'}],biography:scenario==='long-bio'?'A fictional biography.\n\n'+'Additional biography text demonstrates the expanded copy. '.repeat(12):'A fictional biography demonstrating the existing person-page composition.'}}}/>
   {:else if name === 'search.form'}
     <Heading variant="page" title="Search" />
     <form class="filter-row search-controls" onsubmit={() => searched = true}>

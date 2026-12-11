@@ -35,6 +35,7 @@ const profileInput = v.variant('action', [
   v.object({ action: v.literal('move'), mediaId: uuid, beforeId: v.nullable(uuid) }),
 ]);
 function setBackground(profile: ProfileSettings, mediaId: string | null) {
+  delete profile.backgroundImage;
   profile.backgroundMediaId = mediaId;
   profile.backgroundMode = mediaId ? 'fixed' : 'activity';
   profile.backgroundPosition = 50;

@@ -169,7 +169,13 @@ export function createShelfLayout(get: () => LayoutOptions) {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   }
-  $effect(() => { size; savedHeight = 0; void tick().then(schedule); });
+  // Preserve a panel during refreshes of the same view, never across segment changes.
+  let heightScope:string|undefined;
+  $effect(() => {
+    const scope=JSON.stringify([size,styleSegment,resetKey]);
+    if(scope===heightScope)return;
+    heightScope=scope;savedHeight=0;void tick().then(schedule);
+  });
   $effect(() => { if (!busy) void tick().then(schedule); });
   // Capture immediately before the keyed DOM changes, after any scroll during
   // the request. Reuse the same surviving visible card for prepend and refresh.

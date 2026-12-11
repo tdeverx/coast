@@ -53,8 +53,8 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
  const evidence=sql`with completed_history as materialized (
  select user_id,track_id as id,count(distinct occurred_at) filter(where occurred_at_known)>1 as repeated from music_listens
   where user_id in (${viewerId},${friendId}) group by user_id,track_id
- union all select user_id,game_id,bool_or(repeat) or count(*)>1 from game_playthroughs
-  where user_id in (${viewerId},${friendId}) and status='completed' group by user_id,game_id
+ union all select user_id,coast_game_root(game_id),bool_or(repeat) or count(*)>1 from game_playthroughs
+  where user_id in (${viewerId},${friendId}) and status='completed' group by user_id,coast_game_root(game_id)
  union all select user_id,work_id,count(distinct occurred_at)>1 from reading_history
   where user_id in (${viewerId},${friendId}) and state='completed' group by user_id,work_id
  ), candidates as (
@@ -63,7 +63,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
  union select user_id,target_id from social_reactions where user_id in (${viewerId},${friendId}) and target_kind='work'
  union select user_id,id from completed_history
  union select user_id,track_id from music_progress where user_id in (${viewerId},${friendId}) and (position_seconds>0 or play_count>0)
- union select user_id,game_id from game_playthroughs where user_id in (${viewerId},${friendId})
+ union select user_id,coast_game_root(game_id) from game_playthroughs where user_id in (${viewerId},${friendId})
  union select user_id,work_id from reading_progress where user_id in (${viewerId},${friendId})
  ), verified_returns as (
   select user_id,media_id from tracking_events where user_id in (${viewerId},${friendId}) and action='watch'
@@ -108,7 +108,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
      and u.progress and rp.total_pages is null and rp.state in ('reading','paused')
      and rs.share_id is null and rs.format='epub' and rs.location is not null
    order by rs.position_updated_at desc nulls last,rs.id desc limit 1) epub on true
- left join lateral(select progress_percent,status from game_playthroughs where user_id=u.id and game_id=w.id order by created_at desc,id desc limit 1) gp on true
+ left join lateral(select progress_percent,status from game_playthroughs where user_id=u.id and coast_game_root(game_id)=w.id order by created_at desc,id desc limit 1) gp on true
  left join tracking_state t on t.user_id=u.id and t.media_id=w.id left join ratings r on r.user_id=u.id and r.media_id=w.id
  left join completed_history history on history.user_id=u.id and history.id=w.id
  left join verified_returns returns on returns.user_id=u.id and returns.media_id=w.id

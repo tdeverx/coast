@@ -1068,6 +1068,54 @@
         "choices": [
           "clear"
         ]
+      },
+      {
+        "name": "menu",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "kind": "snippet",
+        "nullable": false
+      },
+      {
+        "name": "leading",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "kind": "snippet",
+        "nullable": false
+      },
+      {
+        "name": "leadingLayout",
+        "type": "'stack'|'inline'",
+        "optional": true,
+        "bindable": false,
+        "kind": "select",
+        "nullable": false,
+        "choices": [
+          "stack",
+          "inline"
+        ],
+        "defaultSource": "'stack'",
+        "defaultValue": "stack"
+      },
+      {
+        "name": "leadingSize",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "kind": "number",
+        "nullable": false
+      },
+      {
+        "name": "obscured",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
       }
     ]
   },
@@ -1233,6 +1281,16 @@
       },
       {
         "name": "wide",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
+        "name": "unframed",
         "type": "boolean",
         "optional": true,
         "bindable": false,
@@ -1475,7 +1533,7 @@
     "props": [
       {
         "name": "items",
-        "type": "{ label: string; value: string | null; detail?: string }[]",
+        "type": "{ label: string; value: string | null; detail?: string;href?:string;external?:boolean }[]",
         "optional": false,
         "bindable": false,
         "kind": "data",
@@ -2436,14 +2494,6 @@
         "defaultValue": false
       },
       {
-        "name": "reflection",
-        "type": "{ layer: ShelfReflectionLayer; column: number }",
-        "optional": true,
-        "bindable": false,
-        "kind": "data",
-        "nullable": false
-      },
-      {
         "name": "artworkSelection",
         "type": "{ selected: boolean; select: () => void }",
         "optional": true,
@@ -2681,6 +2731,24 @@
         "nullable": false
       },
       {
+        "name": "primaryActionIcon",
+        "type": "import('./Icon.svelte').IconName",
+        "optional": true,
+        "bindable": false,
+        "kind": "data",
+        "nullable": false
+      },
+      {
+        "name": "artworkContain",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
         "name": "activityTrailing",
         "type": "import('svelte').Snippet",
         "optional": true,
@@ -2796,6 +2864,23 @@
       },
       {
         "name": "detailHref",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "kind": "text",
+        "nullable": false
+      },
+      {
+        "name": "gallery",
+        "type": "GalleryAsset[]",
+        "optional": true,
+        "bindable": false,
+        "kind": "data",
+        "nullable": false,
+        "defaultSource": "[]"
+      },
+      {
+        "name": "galleryWorkId",
         "type": "string",
         "optional": true,
         "bindable": false,
@@ -4885,6 +4970,16 @@
         "nullable": false
       },
       {
+        "name": "reflectArtwork",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
         "name": "url",
         "type": "ReadonlyURL",
         "optional": true,
@@ -5173,6 +5268,24 @@
         "nullable": false,
         "defaultSource": "false",
         "defaultValue": false
+      },
+      {
+        "name": "external",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
+        "name": "expanded",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false
       },
       {
         "name": "onclick",
@@ -5675,6 +5788,14 @@
         "optional": true,
         "bindable": false,
         "kind": "callback",
+        "nullable": false
+      },
+      {
+        "name": "manageActions",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "kind": "snippet",
         "nullable": false
       }
     ]

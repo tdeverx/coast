@@ -27,7 +27,7 @@ export async function librarySegmentCondition(ownerId:string,viewerId:string,seg
     return sql`${id}=any(${`{${roots.join(',')}}`}::uuid[]) and ${visible('progress')}`;
   }
   if(category==='screen')return sql`${visible('progress')} and exists(select 1 from media segment_media left join tracking_state segment_tracking on segment_tracking.media_id=segment_media.id and segment_tracking.user_id=${ownerId} where segment_media.id=${id} and ${libraryTrackingCondition(ownerId,segment==='finished'?'watched':segment,{id:sql`segment_media.id`,kind:sql`segment_media.kind`,state:sql`segment_tracking`,dropped:sql`segment_tracking.dropped`})})`;
-  const state=category==='game'?sql`(select p.status from game_playthroughs p where p.game_id=${id} and p.user_id=${ownerId} order by p.created_at desc,p.id desc limit 1)`
+  const state=category==='game'?sql`(select p.status from game_playthroughs p where coast_game_root(p.game_id)=coast_game_root(${id}) and p.user_id=${ownerId} order by p.created_at desc,p.id desc limit 1)`
     :sql`(select p.state from reading_progress p where p.work_id=${id} and p.user_id=${ownerId})`;
   return sql`${visible('progress')} and ${segment==='unwatched'?sql`coalesce(${state}<>'completed',true)`:sql`${state}=${segment==='finished'?'completed':'dropped'}`}`;
 }

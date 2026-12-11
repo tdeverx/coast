@@ -3,7 +3,7 @@ import { getSql } from '#lib/server/db/index.js';
 import { requireUser,type SessionUser } from '#lib/server/auth/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { serviceTasks } from '#lib/providers/tasks.js';
-import { workCards,workAssessments } from '#lib/collection/query.server.js';
+import { workCardsById,workAssessments } from '#lib/collection/query.server.js';
 import { activityFeed } from '#lib/social/queries.server.js';
 import { friends } from '#lib/social/service.server.js';
 import { statusesForUsers } from '#lib/social/status.server.js';
@@ -31,10 +31,10 @@ export async function notificationToasts(user: SessionUser, rich = false): Promi
  const workIds = [...new Set(rows.map(row => row.data?.workId ?? workByNotice.get(row.id)).filter((id): id is string => !!id))];
  const [actors,cards] = await Promise.all([
   notificationActors(user.id, actorIds),
-  workCards(user.id, user.id, workIds),
+  workCardsById(user.id, user.id, workIds),
  ]);
  const byActor = new Map(actors.map(actor => [actor.id, actor]));
- const byWork = new Map(cards.map(card => [('workId' in card ? card.workId : undefined) ?? card.id, card]));
+ const byWork = cards;
  return rows.map(({data,...notice}) => {
   const actor = data?.actorId && socialKinds.includes(notice.kind) ? byActor.get(data.actorId) : undefined;
   const workId = data?.workId ?? workByNotice.get(notice.id);
@@ -94,12 +94,12 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  const friendIds=[...new Set(rows.flatMap(row=>row.kind==='friend-accepted'&&row.data?.actorId?[String(row.data.actorId)]:[]))];
  const friendCards=friendIds.length?await friends(userId,1,'accepted',friendIds):[];
  const artworkIds=[...new Set([...ids,...friendCards.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]),...parents.flatMap(parent=>parent.root_id?[String(parent.root_id)]:[])])];
- const [cards,assessments,actors,statuses,activity,reactions]=await Promise.all([workCards(userId,userId,artworkIds),workAssessments(userId,userId,ids),notificationActors(userId,actorIds),statusesForUsers(userId,actorIds),activityIds.length?activityFeed(userId,{},activityIds):{items:[]},activityIds.length?db`select target_id,user_id,emoji from social_reactions where target_kind='activity' and target_id in ${db(activityIds)}`:[]]);
+ const [cards,assessments,actors,statuses,activity,reactions]=await Promise.all([workCardsById(userId,userId,artworkIds),workAssessments(userId,userId,ids),notificationActors(userId,actorIds),statusesForUsers(userId,actorIds),activityIds.length?activityFeed(userId,{},activityIds):{items:[]},activityIds.length?db`select target_id,user_id,emoji from social_reactions where target_kind='activity' and target_id in ${db(activityIds)}`:[]]);
  return rows.map(row=>{
-  const card=cards.find(card=>('workId' in card?card.workId??card.id:card.id)===row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
+  const card=cards.get(row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
   const parent=parents.find(parent=>parent.id===row.work_id);
   const specific=['recommendation','reaction','synced-invite'].includes(row.kind);
-  const artworkCard=!specific&&parent?.root_id?cards.find(card=>('workId' in card?card.workId??card.id:card.id)===parent.root_id)??card:card;
+  const artworkCard=!specific&&parent?.root_id?cards.get(parent.root_id)??card:card;
   const task=row.provider_kind?serviceTasks(row.provider_kind).find(task=>task.kinds.includes(row.job_kind)):null;
   const destination=row.kind==='external-action'&&row.data?.destination==='/settings/jobs'&&user.role!=='admin'
     ? '/settings/connections':row.data?.destination;
@@ -108,7 +108,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
   return {id:row.id,kind:row.kind,title:row.title,body:row.body,createdAt:new Date(row.created_at).toISOString(),readAt:row.read_at?new Date(row.read_at).toISOString():null,locked:row.locked,actor:actor?{username:actor.username,avatar:actor.avatar,status:statuses[actor.id]??'offline'}:null,
    reaction:row.kind==='reaction'?reactions.find((reaction:{target_id:string;user_id:string;emoji:string})=>reaction.target_id===row.data?.subjectId&&reaction.user_id===row.data?.actorId)?.emoji??null:null,
    activity:row.kind==='reaction'?activity.items.find(item=>item.captionActivity?.id===row.data?.subjectId)??null:null,
-   friend:row.kind==='friend-accepted'?(()=>{const friend=friendCards.find(friend=>friend.userId===row.data?.actorId);const background=cards.find(card=>('workId' in card?card.workId??card.id:card.id)===friend?.backgroundWorkId);return friend?{...friend,backgroundArtwork:background?.backdrop??background?.poster??undefined}:null;})():null,
+   friend:row.kind==='friend-accepted'?(()=>{const friend=friendCards.find(friend=>friend.userId===row.data?.actorId);const background=friend?.backgroundWorkId?cards.get(friend.backgroundWorkId):undefined;return friend?{...friend,backgroundArtwork:background?.backdrop??background?.poster??undefined}:null;})():null,
    media:card&&!['friend-request','friend-accepted'].includes(row.kind)?{card:artworkCard??card,id:row.work_id,title:card.title,href:href!,artwork:artworkCard?.artwork?.thumb??artworkCard?.backdrop??artworkCard?.poster??null,availability:assessment?.availability??'unknown',stale:assessment?.stale??false}:null,
    sourceLabel:row.service_name?`${row.service_name}${task?' · '+task.title:''}`:null,
    destination:jobDestination??notificationDestination(row.kind,destination)??(row.kind==='availability'?href:null),requestState:row.request_state??null,sessionState:row.session_state??null,

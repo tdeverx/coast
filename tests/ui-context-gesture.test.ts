@@ -16,9 +16,29 @@ class Target {
   count(type: string) { return this.listeners.get(type)?.size ?? 0; }
 }
 class ElementTarget extends Target {
-  closest() { return null; }
+  parent?:ElementTarget;
+  boundary?:ElementTarget;
+  closest() { return this.boundary??null; }
+  contains(node:ElementTarget):boolean {return node===this||!!node.parent&&this.contains(node.parent);}
   getBoundingClientRect() { return { left: 2, top: 3, width: 100, height: 80 }; }
 }
+
+test('cards inside a detail dialog keep their context gestures while nested menus retain their input',()=>{
+ const original={window:globalThis.window,Element:globalThis.Element};
+ Object.assign(globalThis,{window:new Target(),Element:ElementTarget});
+ try{
+  const dialog=new ElementTarget(),card=new ElementTarget(),menu=new ElementTarget(),entry=new ElementTarget();
+  card.parent=dialog;card.boundary=dialog;menu.parent=card;entry.parent=menu;entry.boundary=menu;
+  const opened:unknown[]=[],action=contextGesture(card as unknown as HTMLElement,point=>opened.push(point));
+  try{
+   card.dispatch('pointerdown',{pointerType:'mouse'});
+   expect(card.dispatch('contextmenu').prevented).toBe(true);expect(opened).toHaveLength(1);
+   card.dispatch('pointerdown',{pointerType:'mouse'});
+   expect(card.dispatch('contextmenu',{target:entry}).prevented).toBe(false);expect(opened).toHaveLength(1);
+   card.dispatch('keydown',{key:'ContextMenu'});expect(opened).toHaveLength(2);
+  }finally{action.destroy();}
+ }finally{Object.assign(globalThis,original);}
+});
 
 test('global scroll cancellation exists only during a hold and preserves context, movement, keyboard and cleanup behavior', () => {
   const original = { window: globalThis.window, Element: globalThis.Element, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };

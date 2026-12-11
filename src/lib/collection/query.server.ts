@@ -22,6 +22,7 @@ import type { MediaCardPresentation, MediaView, WorkSummary } from '#lib/ui/type
 import { readingCards, readingCardColumns } from '#lib/reading/query.server.js';
 import { musicWorkCredits } from '#lib/music/credits.server.js';
 import { readingCard } from '#lib/reading/presentation.js';
+import { gameCard } from '#lib/games/presentation.js';
 
 import { pageInterval, type PageInterval } from '#lib/page-window.js';
 
@@ -74,7 +75,8 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
       social_visible(${ownerId}::uuid,${viewerId}::uuid,'ratings',category) as ratings_visible
     from (select distinct category from works) categories
   ), edges as (
-    select parent_id,child_id from media_relationships where kind in ('contains','collection','sequence')
+    select parent_id,game_id as child_id from game_variants where kind is not null
+    union select parent_id,child_id from media_relationships where kind in ('contains','collection','sequence')
     union select show_id,media_id from episodes where not is_special
     union select season_id,media_id from episodes where season_id is not null and not is_special
     union select show_id,media_id from seasons
@@ -115,8 +117,8 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
     union select media_id,'history' from tracking_events where user_id=${ownerId} and applied and action='watch'
     union select id,'active' from active_shows
     union select id,'active' from active_albums
-    union select game_id,'active' from game_playthroughs p where user_id=${ownerId} and status<>'completed' and (status in ('in-progress','paused','dropped') or progress_percent>0)
-    union select game_id,'history' from game_playthroughs p where user_id=${ownerId} and (status='completed' or exists(select 1 from game_sessions where playthrough_id=p.id))
+    union select coast_game_root(game_id),'active' from game_playthroughs p where user_id=${ownerId} and status<>'completed' and (status in ('in-progress','paused','dropped') or progress_percent>0)
+    union select coast_game_root(game_id),'history' from game_playthroughs p where user_id=${ownerId} and (status='completed' or exists(select 1 from game_sessions where playthrough_id=p.id))
     union select track_id,'history' from music_listens where user_id=${ownerId}
     union select track_id,'active' from music_progress where user_id=${ownerId} and position_seconds>0
     union select track_id,'history' from music_progress where user_id=${ownerId} and play_count>0
@@ -130,7 +132,7 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
       coalesce((u.settings->'collection'->w.category->>(case when d.relationship like 'reading-%' then split_part(d.relationship,'-',2) else d.relationship end))::boolean,true)
       and (coalesce((u.settings->'collection'->w.category->>'dropped')::boolean,false) or not (
         (exists(select 1 from tracking_state t where t.user_id=${ownerId} and t.dropped and t.media_id=d.id) or exists(select 1 from episodes e join tracking_state t on t.media_id=e.show_id and t.user_id=${ownerId} and t.dropped where e.media_id=d.id))
-        or coalesce((select p.status='dropped' from game_playthroughs p where p.user_id=${ownerId} and p.game_id=d.id order by p.created_at desc,p.id desc limit 1),false)
+        or coalesce((select p.status='dropped' from game_playthroughs p where p.user_id=${ownerId} and coast_game_root(p.game_id)=d.id order by p.created_at desc,p.id desc limit 1),false)
         or (vis.progress_visible and exists(select 1 from reading_progress p where p.user_id=${ownerId} and p.work_id=d.id and p.state='dropped'))
       ))
     ))
@@ -167,8 +169,8 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
       where mp.position_seconds>0 or (d.id<>d.root and mp.play_count>0)
     union select d.root from descendants d join music_listens ml on ml.track_id=d.id and ml.user_id=${ownerId} where d.id<>d.root
   ), game_status as (
-    select distinct on (game_id) game_id,status='dropped' as dropped,status='completed' as completed,
-      status in ('in-progress','paused') as active from game_playthroughs where user_id=${ownerId} order by game_id,created_at desc,id desc
+    select distinct on (coast_game_root(game_id)) coast_game_root(game_id) as game_id,status='dropped' as dropped,status='completed' as completed,
+      status in ('in-progress','paused') as active from game_playthroughs where user_id=${ownerId} order by coast_game_root(game_id),created_at desc,id desc
   ), listened as (
     select distinct track_id from music_listens where user_id=${ownerId}
   ), music_completion as (
@@ -262,15 +264,17 @@ export async function workAssessments(ownerId: string, viewerId: string, ids: st
 export async function workActionData(userId: string, id: string, playthroughId?: string): Promise<import('#lib/media/work-actions.js').WorkActionState> {
   // The menu edits direct relationships. It does not need Collection's recursive
   // coverage/ancestor assessment or every inherited member's reason payload.
+  const [group]=await getDb().execute<{id:string}>(sql`select coast_game_root(${id}::uuid) as id`);
+  id=group.id;
   const rows = await getDb().execute<import('#lib/media/work-actions.js').WorkActionState>(sql`
     select coalesce((select jsonb_agg(jsonb_build_object('relationship',v.relationship,'origin','direct'))
       from tracking_state t cross join lateral (values ('collected',t.collected),('watchlist',t.watchlist),('favourite',t.favourite)) v(relationship,enabled)
       where t.user_id=${userId} and t.media_id=${id} and v.enabled),'[]'::jsonb) as reasons,
       (select value from ratings where user_id=${userId} and media_id=${id}) as rating,
       exists(select 1 from up_next where user_id=${userId} and media_id=${id}) as queued,
-      (select jsonb_build_object('platforms',g.platforms,'playthrough',
+      (select jsonb_build_object('gameId',coalesce((select p.game_id from game_playthroughs p where coast_game_root(p.game_id)=g.id and p.user_id=${userId} and (${playthroughId??null}::uuid is null or p.id=${playthroughId??null}::uuid) order by p.created_at desc,p.id desc limit 1),g.id),'releaseDate',coalesce((select version.release_date from game_playthroughs p join games version on version.id=p.game_id where coast_game_root(p.game_id)=g.id and p.user_id=${userId} and (${playthroughId??null}::uuid is null or p.id=${playthroughId??null}::uuid) order by p.created_at desc,p.id desc limit 1),g.release_date),'platforms',g.platforms,'playthrough',
         (select jsonb_build_object('id',p.id,'status',p.status,'progressPercent',p.progress_percent,'repeat',p.repeat,'platform',p.platform)
-         from game_playthroughs p where p.game_id=g.id and p.user_id=${userId}
+         from game_playthroughs p where coast_game_root(p.game_id)=g.id and p.user_id=${userId}
          and (${playthroughId ?? null}::uuid is null or p.id=${playthroughId ?? null}::uuid)
          order by p.created_at desc,p.id desc limit 1)) from games g where g.id=${id}) as game,
       (select jsonb_build_object('state',state,'page',page,'totalPages',total_pages,
@@ -335,15 +339,31 @@ export async function workSummaries(ownerId: string, viewerId: string | null, id
   return ids.flatMap(id=>summaries.has(id)?[summaries.get(id)!]:[]);
 }
 
-export async function workCards(ownerId: string, viewerId: string | null, ids: string[], airedProgress = false,
-  progressPresentation?: import('#lib/server/queries/progress-card-context.js').ProgressPresentation): Promise<(MediaView | MediaCardPresentation)[]> {
-  const unique = [...new Set(ids)];
+/** Ordered cards for rendering; their identity stays canonical. */
+export async function workCards(...args:Parameters<typeof readWorkCards>):Promise<(MediaView|MediaCardPresentation)[]> {
+  const {ids,cards}=await readWorkCards(...args);
+  return ids.flatMap(id=>cards.has(id)?[cards.get(id)!]:[]);
+}
+/** Join persisted concrete IDs to canonical cards without losing version-specific events. */
+export async function workCardsById(...args:Parameters<typeof readWorkCards>) {
+  const {requested,ids,cards}=await readWorkCards(...args);
+  return new Map(requested.flatMap((id,index)=>{const card=cards.get(ids[index]);return card?[[id,card] as const]:[];}));
+}
+async function readWorkCards(ownerId: string, viewerId: string | null, ids: string[], airedProgress = false,
+  progressPresentation?: import('#lib/server/queries/progress-card-context.js').ProgressPresentation) {
+  const requested=ids;
   const cards = new Map<string,MediaView|MediaCardPresentation>();
+  if(!ids.length)return {requested,ids,cards};
+  v.parse(v.array(v.pipe(v.string(),v.uuid())),ids);
+  const normalized=await getDb().execute<{id:string;root:string}>(sql`select w.id,coalesce(w.group_root_id,w.id) as root from games w where w.id in (${sql.join([...new Set(ids)].map(id=>sql`${id}::uuid`),sql`,`)})`);
+  const roots=new Map(Array.from(normalized,row=>[row.id,row.root]));
+  ids=ids.map(id=>roots.get(id)??id);
+  const unique = [...new Set(ids)];
   for (let offset=0;offset<unique.length;offset+=PAGE_SIZE) {
     for (const card of await workCardPage(ownerId,viewerId,unique.slice(offset,offset+PAGE_SIZE),airedProgress,progressPresentation))
       cards.set(('workId' in card ? card.workId : undefined)??card.id,card);
   }
-  return ids.flatMap(id => cards.has(id) ? [cards.get(id)!] : []);
+  return {requested,ids,cards};
 }
 async function workCardPage(ownerId: string, viewerId: string | null, ids: string[], airedProgress: boolean,
   progressPresentation?: import('#lib/server/queries/progress-card-context.js').ProgressPresentation): Promise<(MediaView | MediaCardPresentation)[]> {
@@ -363,7 +383,7 @@ async function workCardPage(ownerId: string, viewerId: string | null, ids: strin
   const readingIds=identities.filter(work=>work.category==='book'||work.category==='comic').map(work=>work.id);
   const [screen,gameRows,musicRows,readingRows] = await Promise.all([
     screenIds.length?mediaViews(ownerId,{ids:screenIds,limit:PAGE_SIZE,airedProgress,progressPresentation},viewerId):[],
-    gameIds.length?(await import('#lib/core/games/service.server.js')).gamePresentationMetadata(gameIds).then(rows=>[...rows.values()]):[],
+    gameIds.length?(await import('#lib/core/games/service.server.js')).gamePresentationMetadata(gameIds,undefined,viewerId).then(rows=>[...rows.values()]):[],
     musicIds.length?db.select({...getTableColumns(musicWorks),available:sql<boolean>`exists(
       select 1 from music_credits credit
       join availability a on a.media_id=credit.work_id and a.user_id=${viewerId}::uuid and a.state='available'
@@ -388,7 +408,7 @@ async function workCardPage(ownerId: string, viewerId: string | null, ids: strin
     musicWorkCredits(musicRows.map(row=>row.id),viewerId),
   ]);
   const cards=new Map<string,MediaView|MediaCardPresentation>(screen.map(i=>[i.id,i]));
-  for(const g of gameRows) cards.set(g.id,{id:g.id,workId:g.id,kind:'game',title:g.title,href:`/games/${g.id}`,poster:g.posterPath,backdrop:g.backdropPath});
+  for(const g of gameRows) cards.set(g.id,gameCard(g));
   for(const m of musicRows){ const source=mappings.find(p=>p.mediaId===m.id),credit=credits.get(m.id),artists=credit?(m.kind==='album'?credit.albumArtists:credit.artists):[];cards.set(m.id,{id:source?.externalId??m.id,workId:m.id,artistId:source?.artistId??undefined,...(m.kind==='artist'?{available:m.available}:{}),kind:m.kind,title:m.title,captionCredits:artists,captionSubtitle:artists.length?artists.map(artist=>artist.name).join(', '):m.kind==='artist'?'Artist':m.artistNames.join(', '),year:m.year,href:`/music/work/${m.id}`,connectionId:source?.connection,poster:source?.primaryImageTag?`/api/v1/providers/${source.connection}/music/${source.externalId}/artwork`:undefined}); }
   for(const item of await readingCards(ownerId,viewerId,readingRows))cards.set(item.id,item);
   const personal = await personaliseWorkCards(viewerId,[...cards.values()].filter((card): card is MediaCardPresentation => 'href' in card && card.kind !== 'book' && card.kind !== 'comic'));
@@ -407,14 +427,14 @@ async function collectionPage(viewerId: string, raw: unknown={}, username?: stri
   const config=await getFeatureConfig(viewerId);if(input.category!=='all')requireEnabledCategory(config,input.category);
   const category=input.category==='game'?'game':input.category==='music'?'music':['reading','book','comic'].includes(input.category)?'reading':'screen';
   const segment=await librarySegmentCondition(ownerId,viewerId,input.segment,sql`c.id`,category);
-  const condition=sql`${segment??sql`true`} and (select collection_visible from visibility where category=c.category) and ${enabledCategories(sql`c.category`,config)} and ${selectedCategory(sql`c.category`,input.category)} and (${input.kind}='all' or c.kind=${input.kind})
+  const condition=sql`c.id=coast_game_root(c.id) and ${segment??sql`true`} and (select collection_visible from visibility where category=c.category) and ${enabledCategories(sql`c.category`,config)} and ${selectedCategory(sql`c.category`,input.category)} and (${input.kind}='all' or c.kind=${input.kind})
     and (${input.level}='all' or (c.kind not in ('episode','season') and not exists(select 1 from edges e join works parent on parent.id=e.parent_id where e.child_id=c.id and parent.kind in ('show','season','album'))))
     and (${input.relationship}='all' or exists(select 1 from jsonb_array_elements(c.reasons) r where r->>'relationship'=${input.relationship}))
     and (${input.activity}='all' or (${input.activity}='active' and c.active and not c.dropped and not c.completed)
       or (${input.activity}='reading' and (select progress_visible from visibility where category=c.category) and exists(select 1 from reading_progress p where p.user_id=${ownerId} and p.work_id=c.id and p.state='reading'))
       or (${input.activity}='unwatched' and not c.completed and not c.dropped)
       or (${input.activity}='planned' and not c.active and not c.completed and not c.dropped)
-      or (${input.activity}='paused' and (select progress_visible from visibility where category=c.category) and (exists(select 1 from tracking_state p where p.user_id=${ownerId} and p.media_id=c.id and p.paused and not p.dropped) or (select p.status from game_playthroughs p where p.user_id=${ownerId} and p.game_id=c.id order by p.created_at desc,p.id desc limit 1)='paused' or exists(select 1 from reading_progress p where p.user_id=${ownerId} and p.work_id=c.id and p.state='paused')))
+      or (${input.activity}='paused' and (select progress_visible from visibility where category=c.category) and (exists(select 1 from tracking_state p where p.user_id=${ownerId} and p.media_id=c.id and p.paused and not p.dropped) or (select p.status from game_playthroughs p where p.user_id=${ownerId} and coast_game_root(p.game_id)=c.id order by p.created_at desc,p.id desc limit 1)='paused' or exists(select 1 from reading_progress p where p.user_id=${ownerId} and p.work_id=c.id and p.state='paused')))
       or (${input.activity}='completed' and c.completed) or (${input.activity}='dropped' and c.dropped))
     and (${input.availability}='all' or (${input.availability}='available' and c.availability in ('available','partial')) or c.availability=${input.availability} or
       (${input.availability}='ready' and exists(select 1 from assessments a where a.id=c.next_id and a.availability='available')))
@@ -456,7 +476,7 @@ async function collectionDataRead(viewerId:string,raw:unknown,username?:string,i
   const byId=new Map(assessments.map(a=>[a.id,a]));
   const items=cards.map(item=>{
     const assessment=byId.get('workId' in item?item.workId??item.id:item.id);
-    const details=[assessment?.category==='game' && assessment.availability==='available' ? 'Owned on Steam' : item.captionSubtitle,assessment?.availability==='partial'?'Partly available':undefined,
+    const details=[item.captionSubtitle,assessment?.availability==='partial'?'Partly available':undefined,
       assessment?.stale?'Last known availability · access needs refresh':undefined].filter(Boolean);
     return {...item,available:assessment?['available','partial'].includes(assessment.availability):item.available ?? false,...(details.length?{captionSubtitle:details.join(' · ')}:{})};
   });

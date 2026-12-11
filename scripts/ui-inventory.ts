@@ -49,6 +49,9 @@ export function validateRecipeDispatches(recipes: readonly ReferenceRecipe[], di
 
 /** Internal renderers are demonstrated through their owner, not separate public widgets. */
 export const internalReferenceOwners: Record<string, InternalOwner> = {
+  'src/lib/ui/components/CardExpansion.svelte': {owner:'src/lib/ui/components/DetailCard.svelte',reason:'Detail and review cards share one top-layer expansion renderer.'},
+  'src/lib/ui/components/ReviewCard.svelte': {owner:'src/lib/ui/components/MediaDetailRows.svelte',reason:'Shared detail review rows own the review card renderer.'},
+  'src/lib/games/AchievementCard.svelte': {owner:'src/lib/games/Details.svelte',reason:'Game detail achievements reuse the shared insight card with manual-state menu actions.'},
   'src/lib/analytics/ActivityChart.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard trends show activity counts and measured viewing time with selectable values.'},
   'src/lib/analytics/ArtworkHighlight.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard highlights present media artwork, titles and their drill-down links.'},
   'src/lib/analytics/RequestOutcomes.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard and request reports show playable request outcomes in the shared tile.'},
@@ -85,6 +88,7 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/ui/work-menu/ScreenActions.svelte': { owner: 'src/lib/ui/components/WorkMenu.svelte', reason: 'Screen-specific action composition behind the shared work menu.' },
   'src/lib/ui/work-menu/CatalogueActions.svelte': { owner: 'src/lib/ui/components/WorkMenu.svelte', reason: 'Other media action composition behind the shared work menu.' },
   'src/lib/ui/work-menu/GameCommands.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Game command dialogs owned by the catalogue action composition.' },
+  'src/lib/games/Options.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Manage owns lazy version and platform choices for game cards.' },
   'src/lib/ui/work-menu/MusicCommands.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Music command dialogs owned by the catalogue action composition.' },
   'src/lib/ui/work-menu/ReadingCommands.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Reading command dialogs owned by the catalogue action composition.' },
   'src/lib/ui/work-menu/WorkHistory.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Reading, selected-playthrough and listening history dialogs are owned by the catalogue command compositions.' },

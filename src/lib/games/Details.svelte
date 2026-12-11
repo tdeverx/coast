@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Versions from './Versions.svelte';
+  import {gameGallery} from '#lib/media/gallery.js';
   import { goto, afterNavigate } from '$app/navigation';
   import { navigateMedia } from '#lib/ui/media-navigation.js';
   import { page } from '$app/state';
-  import {setContext} from 'svelte';
+  import {setContext,onDestroy} from 'svelte';
   import { untrack } from 'svelte';
   import { message } from '#lib/ui/client.js';
   import { displayLabel } from '#lib/ui/labels.js';
@@ -10,13 +12,18 @@
   import { gameHero, gameFacts, gameMinutes } from '#lib/games/presentation.js';
   import Button from '#lib/ui/components/Button.svelte';
   import { overviewPanels } from '#lib/ui/insights/overview.js';
+  import {gameEnrichmentPanels,gameCommunityPanels} from './insight-panels';
+  import {createResource,uniqueItems} from '#lib/ui/resource.svelte.js';
+  import type {GameInsights,GameAchievements} from './enrichment';
+  import Shelf from '#lib/ui/components/Shelf.svelte';
   import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
+  import ExtraRows from './ExtraRows.svelte';
+  import AchievementCard from './AchievementCard.svelte';
   import type {DetailRowsModel} from '#lib/ui/pages/detail-rows.js';
   import DetailCard from '#lib/ui/components/DetailCard.svelte';
   import MetricGrid from '#lib/ui/components/MetricGrid.svelte';
   import ChartView from '#lib/ui/charts/ChartView.svelte';
   import { targetModel } from '#lib/ui/charts/insights.js';
-  import EmptyState from '#lib/ui/components/EmptyState.svelte';
 
   import WorkMenu from '#lib/ui/components/WorkMenu.svelte';
   import { gameCard } from '#lib/games/presentation.js';
@@ -38,24 +45,67 @@
     ? new URL(detailHref ?? `/games/${data.item.id}`, page.url.href)
     : page.url);
 
-  const { change, preview } = useClient();
+  const { api,change, preview } = useClient();
+  let enrichment=$state.raw(createResource<GameInsights>({facts:{},credits:[],related:[],reviews:[],failures:[]}));
+  let reviewsMore=$state.raw(createResource<import('#lib/providers/steam/reviews.server.js').SteamReviews>({items:[],summary:{positive:0,negative:0,total:0}}));
+  let achievements=$state.raw(createResource<GameAchievements>({items:[],page:1,pages:1,total:0}));
+  let achievementsActive=$state(false),achievementState=$state('all'),reviewsActive=$state(false),reviewsStarted=$state(false);
+  let enrichmentActive=$state(false);
+  async function loadEnrichment(){
+    if(!preview&&page.data.user)await enrichment.load(signal=>api<GameInsights>(`games/${data.item.id}/insights?version=${data.item.selectedVersionId}`,undefined,'GET',{signal}));
+  }
+  function activateEnrichment(){if(enrichmentActive)return;enrichmentActive=true;void loadEnrichment();}
+  const contextKey=$derived(`${data.item.id}:${data.item.selectedVersionId}:${page.data.user?.id??''}`);
+  let previousContext=untrack(()=>contextKey);
+  $effect(()=>{
+    const key=contextKey;
+    untrack(()=>{
+      if(key===previousContext)return;
+      previousContext=key;
+      enrichment.dispose();reviewsMore.dispose();achievements.dispose();
+      enrichment=createResource<GameInsights>({facts:{},credits:[],related:[],reviews:[],failures:[]});
+      reviewsMore=createResource<import('#lib/providers/steam/reviews.server.js').SteamReviews>({items:[],summary:{positive:0,negative:0,total:0}});
+      achievements=createResource<GameAchievements>({items:[],page:1,pages:1,total:0});
+      reviewsStarted=false;
+      if(enrichmentActive)void loadEnrichment();
+      if(achievementsActive)void loadAchievements();
+      if(reviewsActive)void loadReviews();
+    });
+  });
+  onDestroy(()=>{enrichment.dispose();reviewsMore.dispose();achievements.dispose();});
+  const reviewCursor=$derived(reviewsMore.data.cursor);
+  async function loadReviews(){const cursor=reviewsStarted?reviewCursor:'*';if(cursor&&!preview){const result=await reviewsMore.load(signal=>api(`games/${data.item.id}/reviews?`+new URLSearchParams({version:data.item.selectedVersionId,cursor}),undefined,'GET',{signal}),{merge:(old,next)=>({...next,summary:next.summary??old.summary,items:uniqueItems([...old.items,...next.items],item=>item.id)})});if(result)reviewsStarted=true;}}
+  function activateReviews(){if(reviewsActive)return;reviewsActive=true;void loadReviews();}
+  async function loadAchievements(pageNumber=1){if(!preview&&page.data.user)await achievements.load(signal=>api(`games/${data.item.id}/achievements?`+new URLSearchParams({version:data.item.selectedVersionId,page:String(pageNumber),state:achievementState}),undefined,'GET',{signal}));}
+  function activateAchievements(){if(achievementsActive)return;achievementsActive=true;void loadAchievements();}
+  const facts=$derived({...data.item.catalogueFacts,...enrichment.data.facts});
 
   setContext('profile-read-only', () => !page.data.user);
 
+  let selectedPlatform=$state('');
+  const platformScope=$derived(`${data.item.selectedVersionId}:${data.playthrough?.id??''}`);
+  $effect(()=>{platformScope;selectedPlatform=untrack(()=>data.playthrough?.platform??data.item.selectedVersion.platforms[0]??'');});
   const section = $derived(detailUrl.searchParams.get('section'));
-  let insight = $state(untrack(() => detailUrl.searchParams.get('insight') === 'progress' ? 'progress' : 'overview'));
+  let insight = $state(untrack(() => ['progress','community'].includes(detailUrl.searchParams.get('insight')??'') ? detailUrl.searchParams.get('insight')! : 'overview'));
+  $effect(()=>{if(insight==='community'&&enrichmentActive)untrack(activateReviews);});
 
   const rowHref = (name: string) => `/games/${data.item.id}?${new URLSearchParams({
     section: name,
+    version:data.item.selectedVersionId,
     ...data.playthrough ? { playthrough: data.playthrough.id } : {}
   })}`;
 
+  const presentation = $derived({...data.item,
+    platforms:selectedPlatform?[selectedPlatform]:data.item.selectedVersion.platforms,
+    releaseDate:data.item.catalogueFacts.releaseDates?.find(release=>release.platform===selectedPlatform)?.date??data.item.selectedVersion.releaseDate??data.item.releaseDate,
+  });
   const overview = $derived([
-    ...overviewPanels(data.item.overview, gameFacts(data.item)),
+    ...overviewPanels(data.item.overview, gameFacts({...presentation,catalogueFacts:facts})),
+    ...gameEnrichmentPanels(facts),
     ...data.item.steam.map((account) => ({
       title: `Steam · ${account.username}`,
       description: account.owned
-        ? 'Owned on Steam · installation unknown'
+        ? data.item.versions.find(version=>version.id===data.item.selectedVersionId)?.variantKind==='playtest'?'Playtest in Steam library · installation unknown':'Owned on Steam · installation unknown'
         : 'Last imported Steam progress',
 
       content: {
@@ -135,51 +185,33 @@
   }
 
   const model = $derived<DetailRowsModel>({
+    credits:{selection:'cast',groups:[{value:'cast',label:'Cast',people:enrichment.data.credits,busy:enrichment.busy||!enrichment.ready&&!enrichment.error}],activate:activateEnrichment,hideEmpty:true,href:rowHref('credits')},
     insights: {
+      activate:activateEnrichment,
       selection: insight,
       select: (value) => insight = value,
       tabs: [
         { value: 'overview', label: 'Overview', panels: overview },
-        { value: 'progress', label: 'Your progress', content: progress }
+        ...page.data.user?[{ value: 'progress', label: 'Your progress', content: progress,
+          filters:data.item.playthroughs.length>1?[{
+            label:'Playthrough',icon:'gamepad' as const,value:playthrough?.id??'',
+            options:data.item.playthroughs.map((entry,index)=>({value:entry.id,label:`${entry.repeat?'Replay':'Playthrough'} ${data.item.playthroughs.length-index} · ${entry.platform||'All platforms'} · ${displayLabel(entry.status)}`})),
+            change:(value:string)=>{if(!preview)void navigateMedia(selectedUrl(value),{reset:false});},
+          }]:[],
+        }]:[],
+        {value:'community',label:'Community',panels:gameCommunityPanels(facts,reviewsMore.ready?reviewsMore.data.summary:undefined),busy:enrichment.busy||reviewsMore.busy,confirmed:enrichment.ready},
       ],
       href: `${rowHref('insights')}&insight=${insight}`
-    }
+    },
+    reviews:{selection:'steam',options:[{value:'steam',label:'Steam'}],items:reviewsMore.data.items.map(review=>({...review,source:'Steam'})),activate:activateReviews,href:rowHref('reviews'),busy:reviewsMore.busy||!reviewsMore.ready&&!reviewsMore.error,more:reviewCursor?loadReviews:undefined,errors:reviewsMore.error?[{title:'Steam reviews',message:reviewsMore.error,retry:loadReviews}]:[]},
   });
 
   reportFailure(() => failure);
 </script>
 
-{#snippet activityControls()}
-  {#if identity && data.sources.length > 1}
-    <select
-      aria-label="Metadata refresh source"
-      bind:value={refreshInstance}
-    >
-      {#each data.sources as source}
-        <option value={source.id}>{source.name}</option>
-      {/each}
-    </select>
-  {/if}
-{/snippet}
-
-{#snippet activitySelection()}
-  <SegmentedControl
-    label="Playthrough"
-    value={playthrough?.id ?? ''}
-    options={data.item.playthroughs.map((entry, index) => ({
-      value: entry.id,
-      label: `${entry.repeat ? 'Replay' : 'Playthrough'} · ${entry.platform || 'All platforms'} · ${displayLabel(entry.status)} · ${data.item.playthroughs.length - index}`
-    }))}
-    onchange={(value) => {
-      if (!preview) void navigateMedia(selectedUrl(value), { reset: false, });
-    }}
-  />
-{/snippet}
-
 {#snippet progress()}
- <DetailCard title="Playthrough">{@render activitySelection()}{@render activityControls()}</DetailCard>
     {#if playthrough}
-        <DetailCard title={displayLabel(playthrough.status)} description={playthrough.repeat ? 'Replaying' : 'Current playthrough'}>
+        <DetailCard title="Completion" description={`${playthrough.repeat ? 'Replay' : 'Current playthrough'} · ${displayLabel(playthrough.status)}`}>
           <ChartView model={targetModel({label:'Game completion',items:[{ label: 'Completion', value: playthrough.progressPercent, total: 100 }]})} compact />
         </DetailCard>
         <DetailCard title="At a glance"><MetricGrid items={[
@@ -188,18 +220,32 @@
           { label: 'Started', value: playthrough.startedAt ? new Date(playthrough.startedAt).toLocaleDateString() : 'Not started', text: true },
           { label: 'Completed', value: playthrough.completedAt ? new Date(playthrough.completedAt).toLocaleDateString() : 'Unfinished', text: true },
         ]} /></DetailCard>
-    {:else}<EmptyState title="Start your first playthrough" description="Track completion and log the time you spend playing." icon="library">
+    {:else}<DetailCard title="Playthrough" description="Not started">
+      <p>Track completion and log the time you spend playing.</p>
+      {#snippet footer()}
       <Button icon="plus" href={!page.data.user?'/login':undefined} onclick={() => menu?.gameAction('start')}>{page.data.user?'Start playthrough':'Sign in to track'}</Button>
-    </EmptyState>{/if}
+      {/snippet}
+    </DetailCard>{/if}
 {/snippet}
 <svelte:head><title>{data.item.title} · Games · Coast</title></svelte:head>
 
 <MediaDetails
   detailHref={detailHref}
-  view={{ hero: !section, item: gameHero(data.item) }}
+  gallery={gameGallery(data.item.catalogueFacts,data.item.title)}
+  galleryWorkId={data.item.selectedVersionId}
+  view={{ hero: !section, item: gameHero(presentation) }}
   model={model}
   section={section}
 >
+
+  {#if page.data.user&&(!section||section==='achievements')}<Shelf title="Achievements" size="panel" reflectArtwork items={achievements.data.items.map(item=>({id:item.id,entryId:item.id,kind:'game' as const,title:item.name,href:rowHref('achievements')}))} artworkOptions={false} itemCount={achievements.data.items.length}
+    layout={section?'grid':'row'} href={!section?rowHref('achievements'):undefined} onactivate={activateAchievements} hideEmpty={achievements.ready&&!achievements.data.total}
+    busy={achievements.busy||!achievements.ready&&!achievements.error} error={achievements.error} retry={()=>loadAchievements(achievements.data.page)}
+    pageNumber={achievements.data.page} pages={achievements.data.pages} onpage={loadAchievements}
+    segments={achievementSegments} styleSegment={achievementState}>
+    {#snippet children()}{#each achievements.data.items as achievement(achievement.id)}<AchievementCard {achievement} gameId={data.item.id} onchange={()=>loadAchievements(achievements.data.page)}/>{/each}{/snippet}
+  </Shelf>{/if}
+  <ExtraRows data={enrichment.data} busy={enrichment.busy||!enrichment.ready&&!enrichment.error} ready={enrichment.ready} error={enrichment.error} activate={activateEnrichment} retry={loadEnrichment} href={rowHref} {section} relationship={detailUrl.searchParams.get('relationship')}/>
   {#if section && !modal}
     <Button
       emphasis="subtle"
@@ -210,37 +256,25 @@
 
   {#snippet heroActions()}
     {#if page.data.user}
-      {#if loggingAllowed}
-        <Button
-          size="hero"
-          icon="plus"
-          disabled={busy || menu?.isBusy()}
-          onclick={() => menu?.gameAction('log')}
-        >Log a play session</Button>
-      {:else if playthrough && playthrough.status !== 'completed'}
-        <Button
-          size="hero"
-          icon="play"
-          disabled={busy || menu?.isBusy()}
-          onclick={() => menu?.updateGame('in-progress')}
-        >Resume playthrough</Button>
-      {:else}
-        <Button
-          size="hero"
-          icon="plus"
-          disabled={busy || menu?.isBusy()}
-          onclick={() => menu?.gameAction('start')}
-        >Start {playthrough ? 'replaying' : 'playthrough'}</Button>
-      {/if}
-
+      {@render gameMenu(true)}
+    {:else}
+      <Button href="/login" size="hero">Sign in to track</Button>
+    {/if}
+  {/snippet}
+</MediaDetails>
+{#snippet achievementSegments(layeredGlass=false)}<SegmentedControl {layeredGlass} label="Achievements selection" value={achievementState} options={(['all','unlocked','locked','hidden'] as const).map(value=>({value,label:value[0].toUpperCase()+value.slice(1),disabled:achievements.ready&&achievements.data.counts?.[value]===0}))} onchange={value=>{achievementState=value;void loadAchievements();}}/>{/snippet}
+{#if section && page.data.user}{@render gameMenu()}{/if}
+{#snippet gameMenu(hero = false)}
       <WorkMenu
         bind:this={menu}
         item={gameCard(data.item)}
-        showTrigger
-        hero
-        menuOnly
+        showTrigger={hero}
+        {hero}
+        manageActions={gameOptions}
         gameState={{
-          platforms: data.item.platforms,
+          gameId:data.item.selectedVersionId,
+          releaseDate:presentation.releaseDate,
+          platforms: selectedPlatform?[selectedPlatform,...data.item.selectedVersion.platforms.filter(platform=>platform!==selectedPlatform)]:data.item.selectedVersion.platforms,
           playthrough: data.playthrough
         }}
         selectedPlaythrough={playthrough?.id}
@@ -249,8 +283,24 @@
           : navigateMedia(selectedUrl(id), { refreshAll: true })}
         refreshGame={identity && data.sources.length ? refresh : undefined}
       />
-    {:else}
-      <Button href="/login" size="hero">Sign in to track</Button>
-    {/if}
-  {/snippet}
-</MediaDetails>
+{/snippet}
+<style>
+
+</style>
+{#snippet gameOptions()}
+ <Versions id={data.item.id} selected={data.item.selectedVersionId} versions={data.item.versions.map(version=>({id:version.id,title:version.title,label:version.variantKind==='playtest'?'Playtest':version.catalogueFacts.editionTitle??(version.id===data.item.id?'Original':version.title),platforms:version.platforms}))} sources={data.sources}/>
+ {#if data.item.selectedVersion.platforms.length>1}
+  <Button menu panel label="Platform" icon="gamepad">
+   {#each data.item.selectedVersion.platforms as platform(platform)}
+    <Button item selection="radio" checked={platform===selectedPlatform} onclick={()=>selectedPlatform=platform}>{platform}</Button>
+   {/each}
+  </Button>
+ {/if}
+ {#if identity && data.sources.length>1}
+  <Button menu label="Metadata source" icon="server">
+   {#each data.sources as source(source.id)}
+    <Button item selection="radio" checked={source.id===refreshInstance} onclick={()=>refreshInstance=source.id}>{source.name}</Button>
+   {/each}
+  </Button>
+ {/if}
+{/snippet}

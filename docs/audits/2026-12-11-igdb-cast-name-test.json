@@ -1,0 +1,895 @@
+{
+  "source": "https://www.igdb.com/games/the-witcher-3-wild-hunt/credits",
+  "testedAt": "2026-12-11",
+  "method": "Public TMDB person search; no credentials, no identity IDs, no role/portrait/known-for filters. Exact name uses Unicode NFKC, casefold, whitespace only. All linked person result pages followed. Public search results may differ from the authenticated API. One result is a candidate, not a verified identity. This saved report retains all exact-name candidates and all returned candidates for exact-name misses; broad fuzzy hits for successful exact-name queries are omitted.",
+  "total": 38,
+  "errors": 0,
+  "rawSearch": {
+    "zero": 3,
+    "one": 9,
+    "multiple": 26
+  },
+  "exactNames": {
+    "zero": 7,
+    "one": 17,
+    "multiple": 14
+  },
+  "results": [
+    {
+      "name": "Doug Cockle",
+      "igdbSection": "English",
+      "searchCount": 11,
+      "exactNameMatches": [
+        {
+          "id": 1047370,
+          "name": "Doug Cockle",
+          "url": "https://www.themoviedb.org/person/1047370-doug-cockle?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Denise Gough",
+      "igdbSection": "English",
+      "searchCount": 5,
+      "exactNameMatches": [
+        {
+          "id": 1182597,
+          "name": "Denise Gough",
+          "url": "https://www.themoviedb.org/person/1182597-denise-gough?language=en-US"
+        },
+        {
+          "id": 4230422,
+          "name": "Denise Gough",
+          "url": "https://www.themoviedb.org/person/4230422-denise-gough?language=en-US"
+        }
+      ],
+      "exactCount": 2,
+      "pages": 1
+    },
+    {
+      "name": "Jo Wyatt",
+      "igdbSection": "English",
+      "searchCount": 29,
+      "exactNameMatches": [
+        {
+          "id": 1237892,
+          "name": "Jo Wyatt",
+          "url": "https://www.themoviedb.org/person/1237892-jo-wyatt?language=en-US"
+        },
+        {
+          "id": 4309107,
+          "name": "Jo Wyatt",
+          "url": "https://www.themoviedb.org/person/4309107-jo-wyatt?language=en-US"
+        },
+        {
+          "id": 2610868,
+          "name": "Jo Wyatt",
+          "url": "https://www.themoviedb.org/person/2610868-jo-wyatt?language=en-US"
+        },
+        {
+          "id": 4556529,
+          "name": "Jo Wyatt",
+          "url": "https://www.themoviedb.org/person/4556529-jo-wyatt?language=en-US"
+        },
+        {
+          "id": 3832961,
+          "name": "Jo wyatt",
+          "url": "https://www.themoviedb.org/person/3832961-jo-wyatt?language=en-US"
+        }
+      ],
+      "exactCount": 5,
+      "pages": 3
+    },
+    {
+      "name": "Jaimi Barbakoff",
+      "igdbSection": "English",
+      "searchCount": 1,
+      "exactNameMatches": [
+        {
+          "id": 1625157,
+          "name": "Jaimi Barbakoff",
+          "url": "https://www.themoviedb.org/person/1625157-jaimi-barbakoff?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Katie McGuinness",
+      "igdbSection": "English",
+      "searchCount": 4,
+      "exactNameMatches": [
+        {
+          "id": 2045734,
+          "name": "Katie McGuinness",
+          "url": "https://www.themoviedb.org/person/2045734-katie-mcguinness?language=en-US"
+        },
+        {
+          "id": 6322682,
+          "name": "Katie McGuinness",
+          "url": "https://www.themoviedb.org/person/6322682-katie-mcguinness?language=en-US"
+        }
+      ],
+      "exactCount": 2,
+      "pages": 1
+    },
+    {
+      "name": "James Clyde",
+      "igdbSection": "English",
+      "searchCount": 46,
+      "exactNameMatches": [
+        {
+          "id": 1663818,
+          "name": "James Clyde",
+          "url": "https://www.themoviedb.org/person/1663818-james-clyde?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 4
+    },
+    {
+      "name": "Christian Contreras",
+      "igdbSection": "English",
+      "searchCount": 12,
+      "exactNameMatches": [
+        {
+          "id": 989603,
+          "name": "Christian Contreras",
+          "url": "https://www.themoviedb.org/person/989603-christian-contreras?language=en-US"
+        },
+        {
+          "id": 5266404,
+          "name": "Christian Contreras",
+          "url": "https://www.themoviedb.org/person/5266404-christian-contreras?language=en-US"
+        },
+        {
+          "id": 5216927,
+          "name": "Christian Contreras",
+          "url": "https://www.themoviedb.org/person/5216927-christian-contreras?language=en-US"
+        },
+        {
+          "id": 2802095,
+          "name": "Christian Contreras",
+          "url": "https://www.themoviedb.org/person/2802095-christian-contreras?language=en-US"
+        }
+      ],
+      "exactCount": 4,
+      "pages": 1
+    },
+    {
+      "name": "Richard Hawley",
+      "igdbSection": "English",
+      "searchCount": 81,
+      "exactNameMatches": [
+        {
+          "id": 1233348,
+          "name": "Richard Hawley",
+          "url": "https://www.themoviedb.org/person/1233348-richard-hawley?language=en-US"
+        },
+        {
+          "id": 1539232,
+          "name": "Richard Hawley",
+          "url": "https://www.themoviedb.org/person/1539232-richard-hawley?language=en-US"
+        },
+        {
+          "id": 2506890,
+          "name": "Richard Hawley",
+          "url": "https://www.themoviedb.org/person/2506890-richard-hawley?language=en-US"
+        }
+      ],
+      "exactCount": 3,
+      "pages": 6
+    },
+    {
+      "name": "John Schwab",
+      "igdbSection": "English",
+      "searchCount": 25,
+      "exactNameMatches": [
+        {
+          "id": 207304,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/207304-john-schwab?language=en-US"
+        },
+        {
+          "id": 1212463,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/1212463-john-schwab?language=en-US"
+        },
+        {
+          "id": 3370753,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/3370753-john-schwab?language=en-US"
+        },
+        {
+          "id": 3485335,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/3485335-john-schwab?language=en-US"
+        },
+        {
+          "id": 3381125,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/3381125-john-schwab?language=en-US"
+        },
+        {
+          "id": 3598839,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/3598839-john-schwab?language=en-US"
+        },
+        {
+          "id": 3925994,
+          "name": "John Schwab",
+          "url": "https://www.themoviedb.org/person/3925994-john-schwab?language=en-US"
+        }
+      ],
+      "exactCount": 7,
+      "pages": 3
+    },
+    {
+      "name": "Alexander Morton",
+      "igdbSection": "English",
+      "searchCount": 37,
+      "exactNameMatches": [
+        {
+          "id": 32808,
+          "name": "Alexander Morton",
+          "url": "https://www.themoviedb.org/person/32808-alexander-morton?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 3
+    },
+    {
+      "name": "Sarah Jane-Greene",
+      "igdbSection": "English",
+      "searchCount": 0,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": []
+    },
+    {
+      "name": "Allen Leech",
+      "igdbSection": "English",
+      "searchCount": 12,
+      "exactNameMatches": [
+        {
+          "id": 85718,
+          "name": "Allen Leech",
+          "url": "https://www.themoviedb.org/person/85718-allen-leech?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Michael Maloney",
+      "igdbSection": "English",
+      "searchCount": 74,
+      "exactNameMatches": [
+        {
+          "id": 17483,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/17483-michael-maloney?language=en-US"
+        },
+        {
+          "id": 1713059,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/1713059-michael-maloney?language=en-US"
+        },
+        {
+          "id": 3536220,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/3536220-michael-maloney?language=en-US"
+        },
+        {
+          "id": 2117572,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/2117572-michael-maloney?language=en-US"
+        },
+        {
+          "id": 5159484,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/5159484-michael-maloney?language=en-US"
+        },
+        {
+          "id": 6103036,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/6103036-michael-maloney?language=en-US"
+        },
+        {
+          "id": 6345852,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/6345852-michael-maloney?language=en-US"
+        },
+        {
+          "id": 2864629,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/2864629-michael-maloney?language=en-US"
+        },
+        {
+          "id": 2572169,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/2572169-michael-maloney?language=en-US"
+        },
+        {
+          "id": 4268504,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/4268504-michael-maloney?language=en-US"
+        },
+        {
+          "id": 4569243,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/4569243-michael-maloney?language=en-US"
+        },
+        {
+          "id": 5063896,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/5063896-michael-maloney?language=en-US"
+        },
+        {
+          "id": 5911475,
+          "name": "Michael Maloney",
+          "url": "https://www.themoviedb.org/person/5911475-michael-maloney?language=en-US"
+        }
+      ],
+      "exactCount": 13,
+      "pages": 5
+    },
+    {
+      "name": "Tom Clarke Hill",
+      "igdbSection": "English",
+      "searchCount": 1,
+      "exactNameMatches": [
+        {
+          "id": 1089912,
+          "name": "Tom Clarke Hill",
+          "url": "https://www.themoviedb.org/person/1089912-tom-clarke-hill?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Gary Lilburn",
+      "igdbSection": "English",
+      "searchCount": 3,
+      "exactNameMatches": [
+        {
+          "id": 150583,
+          "name": "Gary Lilburn",
+          "url": "https://www.themoviedb.org/person/150583-gary-lilburn?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Patrick Drury",
+      "igdbSection": "English",
+      "searchCount": 9,
+      "exactNameMatches": [
+        {
+          "id": 182092,
+          "name": "Patrick Drury",
+          "url": "https://www.themoviedb.org/person/182092-patrick-drury?language=en-US"
+        },
+        {
+          "id": 2158239,
+          "name": "Patrick Drury",
+          "url": "https://www.themoviedb.org/person/2158239-patrick-drury?language=en-US"
+        }
+      ],
+      "exactCount": 2,
+      "pages": 1
+    },
+    {
+      "name": "William Roberts",
+      "igdbSection": "English",
+      "searchCount": 201,
+      "exactNameMatches": [
+        {
+          "id": 14521,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/14521-william-roberts?language=en-US"
+        },
+        {
+          "id": 1529474,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/1529474-william-roberts?language=en-US"
+        },
+        {
+          "id": 2755423,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/2755423-william-roberts?language=en-US"
+        },
+        {
+          "id": 1803073,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/1803073-william-roberts?language=en-US"
+        },
+        {
+          "id": 4985616,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/4985616-william-roberts?language=en-US"
+        },
+        {
+          "id": 2474061,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/2474061-william-roberts?language=en-US"
+        },
+        {
+          "id": 6025097,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/6025097-william-roberts?language=en-US"
+        },
+        {
+          "id": 2463062,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/2463062-william-roberts?language=en-US"
+        },
+        {
+          "id": 1736891,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/1736891-william-roberts?language=en-US"
+        },
+        {
+          "id": 2467821,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/2467821-william-roberts?language=en-US"
+        },
+        {
+          "id": 6561708,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/6561708-william-roberts?language=en-US"
+        },
+        {
+          "id": 5542128,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/5542128-william-roberts?language=en-US"
+        },
+        {
+          "id": 5630548,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/5630548-william-roberts?language=en-US"
+        },
+        {
+          "id": 6191647,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/6191647-william-roberts?language=en-US"
+        },
+        {
+          "id": 2882006,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/2882006-william-roberts?language=en-US"
+        },
+        {
+          "id": 4698721,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/4698721-william-roberts?language=en-US"
+        },
+        {
+          "id": 2683460,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/2683460-william-roberts?language=en-US"
+        },
+        {
+          "id": 5494771,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/5494771-william-roberts?language=en-US"
+        },
+        {
+          "id": 4889327,
+          "name": "William Roberts",
+          "url": "https://www.themoviedb.org/person/4889327-william-roberts?language=en-US"
+        }
+      ],
+      "exactCount": 19,
+      "pages": 12
+    },
+    {
+      "name": "Emma Hiddleston",
+      "igdbSection": "English",
+      "searchCount": 2,
+      "exactNameMatches": [
+        {
+          "id": 1642096,
+          "name": "Emma Hiddleston",
+          "url": "https://www.themoviedb.org/person/1642096-emma-hiddleston?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Charles Dance",
+      "igdbSection": "English",
+      "searchCount": 35,
+      "exactNameMatches": [
+        {
+          "id": 4391,
+          "name": "Charles Dance",
+          "url": "https://www.themoviedb.org/person/4391-charles-dance?language=en-US"
+        },
+        {
+          "id": 3519754,
+          "name": "Charles Dance",
+          "url": "https://www.themoviedb.org/person/3519754-charles-dance?language=en-US"
+        }
+      ],
+      "exactCount": 2,
+      "pages": 3
+    },
+    {
+      "name": "Sergio Moreno",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 31,
+      "exactNameMatches": [
+        {
+          "id": 2331798,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/2331798-sergio-moreno?language=en-US"
+        },
+        {
+          "id": 3212713,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/3212713-sergio-moreno?language=en-US"
+        },
+        {
+          "id": 5327962,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/5327962-sergio-moreno?language=en-US"
+        },
+        {
+          "id": 6111259,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/6111259-sergio-moreno?language=en-US"
+        },
+        {
+          "id": 5551500,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/5551500-sergio-moreno?language=en-US"
+        },
+        {
+          "id": 4932161,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/4932161-sergio-moreno?language=en-US"
+        },
+        {
+          "id": 5536824,
+          "name": "Sergio Moreno",
+          "url": "https://www.themoviedb.org/person/5536824-sergio-moreno?language=en-US"
+        }
+      ],
+      "exactCount": 7,
+      "pages": 3
+    },
+    {
+      "name": "Simone Benfica",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 0,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": []
+    },
+    {
+      "name": "Gabi Costa",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 31,
+      "exactNameMatches": [
+        {
+          "id": 6054670,
+          "name": "Gabi Costa",
+          "url": "https://www.themoviedb.org/person/6054670-gabi-costa?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 3
+    },
+    {
+      "name": "Sarito Rodrigues",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 7,
+      "exactNameMatches": [
+        {
+          "id": 3568675,
+          "name": "Sarito Rodrigues",
+          "url": "https://www.themoviedb.org/person/3568675-sarito-rodrigues?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Andrea Suhett",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": [
+        {
+          "id": 5602958,
+          "name": "Michaële-Andréa Schatt",
+          "url": "https://www.themoviedb.org/person/5602958-michaele-andrea-schatt?language=en-US"
+        }
+      ]
+    },
+    {
+      "name": "Roney Villela",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 3,
+      "exactNameMatches": [
+        {
+          "id": 143500,
+          "name": "Roney Villela",
+          "url": "https://www.themoviedb.org/person/143500-roney-villela?language=en-US"
+        },
+        {
+          "id": 6150617,
+          "name": "Roney Villela",
+          "url": "https://www.themoviedb.org/person/6150617-roney-villela?language=en-US"
+        }
+      ],
+      "exactCount": 2,
+      "pages": 1
+    },
+    {
+      "name": "Julio Monjardim",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": [
+        {
+          "id": 4112331,
+          "name": "Júlio Monjardim",
+          "url": "https://www.themoviedb.org/person/4112331-julio-monjardim?language=en-US"
+        }
+      ]
+    },
+    {
+      "name": "Ricardo Vooght",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [
+        {
+          "id": 5507557,
+          "name": "Ricardo Vooght",
+          "url": "https://www.themoviedb.org/person/5507557-ricardo-vooght?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Thiago Fagundes",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [
+        {
+          "id": 6592996,
+          "name": "Thiago Fagundes",
+          "url": "https://www.themoviedb.org/person/6592996-thiago-fagundes?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Helder Teixeira",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [
+        {
+          "id": 6059801,
+          "name": "Helder Teixeira",
+          "url": "https://www.themoviedb.org/person/6059801-helder-teixeira?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Georgea Rodrigues",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 9,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": [
+        {
+          "id": 4602320,
+          "name": "George Rodriguez",
+          "url": "https://www.themoviedb.org/person/4602320-george-rodriguez?language=en-US"
+        },
+        {
+          "id": 5189218,
+          "name": "George Rodriguez",
+          "url": "https://www.themoviedb.org/person/5189218-george-rodriguez?language=en-US"
+        },
+        {
+          "id": 4464611,
+          "name": "George Rodriguez",
+          "url": "https://www.themoviedb.org/person/4464611-george-rodriguez?language=en-US"
+        },
+        {
+          "id": 5336871,
+          "name": "Georgia Rodríguez",
+          "url": "https://www.themoviedb.org/person/5336871-georgia-rodriguez?language=en-US"
+        },
+        {
+          "id": 5525899,
+          "name": "George Rodríguez",
+          "url": "https://www.themoviedb.org/person/5525899-george-rodriguez?language=en-US"
+        },
+        {
+          "id": 2224229,
+          "name": "José George Rodrigues Alves",
+          "url": "https://www.themoviedb.org/person/2224229-jose-george-rodrigues-alves?language=en-US"
+        },
+        {
+          "id": 5884549,
+          "name": "George Camilo Rodriguez Pardo",
+          "url": "https://www.themoviedb.org/person/5884549-george-camilo-rodriguez-pardo?language=en-US"
+        },
+        {
+          "id": 59238,
+          "name": "Christopher Rodriguez Marquette",
+          "url": "https://www.themoviedb.org/person/59238-christopher-rodriguez-marquette?language=en-US"
+        },
+        {
+          "id": 2502301,
+          "name": "Georgina Rodríguez",
+          "url": "https://www.themoviedb.org/person/2502301-georgina-rodriguez?language=en-US"
+        }
+      ]
+    },
+    {
+      "name": "Eduardo Bastos",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 32,
+      "exactNameMatches": [
+        {
+          "id": 4616632,
+          "name": "Eduardo Bastos",
+          "url": "https://www.themoviedb.org/person/4616632-eduardo-bastos?language=en-US"
+        },
+        {
+          "id": 3840042,
+          "name": "Eduardo Bastos",
+          "url": "https://www.themoviedb.org/person/3840042-eduardo-bastos?language=en-US"
+        },
+        {
+          "id": 5614869,
+          "name": "Eduardo Bastos",
+          "url": "https://www.themoviedb.org/person/5614869-eduardo-bastos?language=en-US"
+        }
+      ],
+      "exactCount": 3,
+      "pages": 3
+    },
+    {
+      "name": "Reinaldo Simões",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": [
+        {
+          "id": 1903988,
+          "name": "Reinaldo Guarany Simões",
+          "url": "https://www.themoviedb.org/person/1903988-reinaldo-guarany-simoes?language=en-US"
+        }
+      ]
+    },
+    {
+      "name": "Luiz Carlos Gomes",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 3,
+      "exactNameMatches": [
+        {
+          "id": 1307753,
+          "name": "Luiz Carlos Gomes",
+          "url": "https://www.themoviedb.org/person/1307753-luiz-carlos-gomes?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Sergio Navarro",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 13,
+      "exactNameMatches": [
+        {
+          "id": 2211774,
+          "name": "Sergio Navarro",
+          "url": "https://www.themoviedb.org/person/2211774-sergio-navarro?language=en-US"
+        },
+        {
+          "id": 3233441,
+          "name": "Sergio Navarro",
+          "url": "https://www.themoviedb.org/person/3233441-sergio-navarro?language=en-US"
+        },
+        {
+          "id": 4631189,
+          "name": "Sergio Navarro",
+          "url": "https://www.themoviedb.org/person/4631189-sergio-navarro?language=en-US"
+        },
+        {
+          "id": 4559573,
+          "name": "Sergio Navarro",
+          "url": "https://www.themoviedb.org/person/4559573-sergio-navarro?language=en-US"
+        },
+        {
+          "id": 5716021,
+          "name": "Sergio Navarro",
+          "url": "https://www.themoviedb.org/person/5716021-sergio-navarro?language=en-US"
+        },
+        {
+          "id": 5734808,
+          "name": "Sergio Navarro",
+          "url": "https://www.themoviedb.org/person/5734808-sergio-navarro?language=en-US"
+        }
+      ],
+      "exactCount": 6,
+      "pages": 1
+    },
+    {
+      "name": "Carlos Gesteira",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 0,
+      "exactNameMatches": [],
+      "exactCount": 0,
+      "pages": 1,
+      "unverifiedSearchCandidates": []
+    },
+    {
+      "name": "Miguel Rosenberg",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 5,
+      "exactNameMatches": [
+        {
+          "id": 1918478,
+          "name": "Miguel Rosenberg",
+          "url": "https://www.themoviedb.org/person/1918478-miguel-rosenberg?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Cacau Melo",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 2,
+      "exactNameMatches": [
+        {
+          "id": 2271379,
+          "name": "Cacau Melo",
+          "url": "https://www.themoviedb.org/person/2271379-cacau-melo?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    },
+    {
+      "name": "Isaac Bardavid",
+      "igdbSection": "Spanish (IGDB label)",
+      "searchCount": 1,
+      "exactNameMatches": [
+        {
+          "id": 1300027,
+          "name": "Isaac Bardavid",
+          "url": "https://www.themoviedb.org/person/1300027-isaac-bardavid?language=en-US"
+        }
+      ],
+      "exactCount": 1,
+      "pages": 1
+    }
+  ]
+}

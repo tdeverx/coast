@@ -11,8 +11,13 @@ export function contextGesture(node: HTMLElement, open: (point: MenuPoint) => vo
     origin = undefined;
     window.removeEventListener('scroll', cancel, true);
   };
-  const insideMenu = (target: EventTarget | null) =>
-    target instanceof Element && !!target.closest('[role="menu"], dialog');
+  const insideMenu = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return false;
+    const boundary = target.closest('[role="menu"], dialog');
+    // A hosting detail dialog is outside the card; its cards still own context gestures.
+    // Nested menus/dialogs keep their own input and never reopen the card's menu.
+    return !!boundary && !boundary.contains(node);
+  };
   const context = (event: MouseEvent) => {
     if (insideMenu(event.target)) return;
     event.preventDefault();

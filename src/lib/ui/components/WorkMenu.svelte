@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getContext } from 'svelte';
+  import { getContext,type Snippet } from 'svelte';
   import { page } from '$app/state';
   import ScreenActions from '../work-menu/ScreenActions.svelte';
   import CatalogueActions from '../work-menu/CatalogueActions.svelte';
@@ -16,12 +16,13 @@
   import type { GameStatus } from '#lib/games/model.js';
   let { item, context = 'details', next = null, requestable = false, hero = false,
     menuOnly = false, showTrigger = false, gameState, readingState,
-    editionName,selectedPlaythrough, ongamecreated, onchanged, refreshGame, onselectmultiple }: {
+    editionName,selectedPlaythrough, ongamecreated, onchanged, refreshGame, onselectmultiple,manageActions }: {
     editionName?:string;item: MediaView | MediaCardPresentation; context?: 'discover' | 'details' | 'home';
     next?: MediaView | null; requestable?: boolean; hero?: boolean; menuOnly?: boolean;
     showTrigger?: boolean; gameState?: GameActionState; readingState?: ReadingActionState | null;
     selectedPlaythrough?: string; ongamecreated?: (id: string) => Promise<void>;
     onchanged?: () => void; refreshGame?: () => Promise<void>; onselectmultiple?: () => void;
+    manageActions?:Snippet;
   } = $props();
   let screen = $state<ScreenActions>(), catalogue = $state<CatalogueActions>();
   let volumeMenu = $state<Button>();
@@ -62,6 +63,7 @@
   export async function start() { if (isScreenWork(item)) await screen?.start(); else await catalogue?.start(); }
   export function request() { screen?.request(); }
   export function gameAction(action: 'start' | 'progress' | 'log') { return catalogue?.gameAction(action); }
+  export function checkIn(){return catalogue?.checkIn();}
   export function updateGame(status: GameStatus) { return catalogue?.updateGame(status); }
   export function isBusy() { return catalogue?.isBusy() ?? false; }
   export function startReading() { return catalogue?.startReading(); }
@@ -85,7 +87,7 @@
       {/if}
     </Button>
   {:else if isScreenWork(item)}<ScreenActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={screen} {editionName} {item} {context} {next} {requestable} {hero} {menuOnly} {showTrigger} {onselectmultiple} />
-  {:else}<CatalogueActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={catalogue} {item} {hero} {gameState} {readingState} {selectedPlaythrough} {ongamecreated} {onchanged} {refreshGame} primary={hero && !menuOnly} {showTrigger} {onselectmultiple} />{/if}
+  {:else}<CatalogueActions entryActions={entry ? entryMenu : undefined} tasteAction={canCalculateTaste ? calculateTaste : undefined} bind:this={catalogue} {item} {hero} {gameState} {readingState} {selectedPlaythrough} {ongamecreated} {onchanged} {refreshGame} {manageActions} primary={hero && !menuOnly} {showTrigger} {onselectmultiple} />{/if}
   {#if canCalculateTaste && taste?.scope === identity}
     <TasteInspection workId={taste.workId} group={taste.group} kind={item.kind} rating={taste.rating} inspect={{title:item.title,admin:true}} onclose={() => { taste = undefined; }} />
   {/if}

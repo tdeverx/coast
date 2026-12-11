@@ -9,6 +9,7 @@
   import { createResource, uniqueItems } from '#lib/ui/resource.svelte.js';
   import { creditRoles } from '#lib/media/credits.js';
   import { createCastSelection } from '#lib/ui/shelves/cast.svelte.js';
+  import {overviewPanels} from '#lib/ui/insights/overview.js';
   import { mediaOverviewPanels } from '#lib/ui/insights/media.js';
   import MediaActivity from '#lib/ui/components/MediaActivity.svelte';
   import { communityPanels } from '#lib/ui/insights/community.js';
@@ -137,7 +138,7 @@
     insights:{selection,select:value=>selection=value,activate:()=>insightsActive=true,
       href:`/media/${item.id}?section=insights&insight=${selection}&source=${communitySource}&period=${period}`,
       tabs:[
-        {value:'overview',label:'Overview',panels:[...mediaOverviewPanels(item,members,seasons),...(data.tmdb?.facts.length?[{title:'About this title',content:{kind:'facts' as const,props:{items:data.tmdb.facts}},footerLink:{href:data.tmdb.url,label:'View on TMDB ↗',external:true}}]:[])]},
+        {value:'overview',label:'Overview',panels:[...overviewPanels(item.overview,data.tmdb?.facts??[]).map(panel=>panel.title==='Details'&&data.tmdb?{...panel,footerLink:{href:data.tmdb.url,label:'View on TMDB ↗',external:true}}:panel),...mediaOverviewPanels(item,members,seasons)]},
         {value:'activity',label:'Your activity',content:activity,filters:[{label:'Activity period',value:period,options:[{value:'all',label:'All time'},{value:'month',label:'Last 30 days'},{value:'year',label:'Last 365 days'}],change:value=>period=value as ProfilePeriod}]},
         {value:'community',label:'Community',panels:community.flatMap(source=>data[source]?communityPanels(data[source]!):[]),busy:community.some(source=>busy[source]),confirmed:community.every(source=>resources[source].ready),filters:[{label:'Community source',value:communitySource,options,change:value=>communitySource=value}]},
       ]},

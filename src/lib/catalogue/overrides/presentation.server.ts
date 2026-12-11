@@ -1,19 +1,30 @@
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
-import { userMetadataPreferences } from '#lib/server/db/schema.js';
+import { userMetadataPreferences,metadataOverrides,metadataLocks } from '#lib/server/db/schema.js';
+import type {ArtworkImages} from '#lib/artwork.js';
+import {gameLogoUrl} from '#lib/games/artwork.js';
 import { PAGE_SIZE } from '#lib/server/queries/pagination.js';
 import type { MediaCardPresentation } from '#lib/ui/types.js';
 import { searchDocument, searchSql } from '#lib/server/queries/search-ranking.js';
 
 /** Viewer-owned preferences; never borrow the displayed profile owner's private aliases. */
 export async function presentationPreferences(viewerId: string | null, ids: string[]) {
-  const result = new Map<string, typeof userMetadataPreferences.$inferSelect>();
-  if (!viewerId) return result;
+  const result = new Map<string,{title?:string|null;posterPath?:string|null;backdropPath?:string|null;artwork?:ArtworkImages}>();
   const unique = [...new Set(ids)];
   for (let offset = 0; offset < unique.length; offset += PAGE_SIZE) {
-    const rows = await getDb().select().from(userMetadataPreferences).where(and(eq(userMetadataPreferences.userId, viewerId),
-      inArray(userMetadataPreferences.mediaId, unique.slice(offset, offset + PAGE_SIZE))));
-    for (const row of rows) result.set(row.mediaId, row);
+    const batch=unique.slice(offset,offset+PAGE_SIZE),db=getDb();
+    const [rows,shared,locks]=await Promise.all([
+      viewerId?db.select().from(userMetadataPreferences).where(and(eq(userMetadataPreferences.userId,viewerId),inArray(userMetadataPreferences.mediaId,batch))):[],
+      db.select().from(metadataOverrides).where(inArray(metadataOverrides.mediaId,batch)),
+      db.select().from(metadataLocks).where(inArray(metadataLocks.mediaId,batch)),
+    ]);
+    for(const id of batch){
+      const own=rows.find(row=>row.mediaId===id),global=shared.find(row=>row.mediaId===id);
+      if(!own&&!global)continue;
+      const values:{title?:string|null;posterPath?:string|null;backdropPath?:string|null;artwork?:ArtworkImages}={artwork:global?.artwork};
+      for(const field of ['title','posterPath','backdropPath'] as const)values[field]=!locks.some(lock=>lock.mediaId===id&&lock.field===field)?own?.[field]??global?.[field]:global?.[field];
+      result.set(id,values);
+    }
   }
   return result;
 }
@@ -21,8 +32,10 @@ export async function personaliseWorkCards<T extends MediaCardPresentation>(view
   const preferences = await presentationPreferences(viewerId, items.flatMap(item => item.workId ? [item.workId] : []));
   return items.map(item => {
     const preference = item.workId ? preferences.get(item.workId) : undefined;
+    const logo=preference?.artwork?.logo;
+    const art=logo&&item.kind==='game'?{...preference?.artwork,logo:gameLogoUrl(logo)!}:preference?.artwork;
     return preference ? { ...item, title: preference.title ?? item.title, poster: preference.posterPath ?? item.poster,
-      backdrop: preference.backdropPath ?? item.backdrop } : item;
+      backdrop: preference.backdropPath ?? item.backdrop,artwork:{...item.artwork,...art},logo:art?.logo??item.logo } : item;
   });
 }
 /** Match private aliases before counts/limits using the existing indexed document. */

@@ -1,0 +1,1 @@
+ALTER TABLE "game_people" ADD COLUMN "profile" jsonb;

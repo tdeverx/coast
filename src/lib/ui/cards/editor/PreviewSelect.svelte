@@ -1,4 +1,5 @@
 <script lang="ts" generics="Value extends string">
+  import '#lib/settings/settings-surface.css';
   import { tick } from 'svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
@@ -15,13 +16,14 @@
     detail?: string;
     textSize?: 'small' | 'medium' | 'large';
   };
-  let { label, options, value = $bindable(), defaultValue, onchange, valueEditor, presentation = 'pinned',
+  let { label, options, value = $bindable(), defaultValue, onchange, onopen, valueEditor, presentation = 'pinned',
     disabled = false, topLayer = false, icon, hint }: {
     label: string;
     options: readonly Option[];
     value: Value;
     defaultValue?: Value;
     onchange?: (value: Value) => void;
+    onopen?:()=>void;
     valueEditor?: PreviewValueEditor;
     presentation?: 'centered' | 'pinned';
     disabled?: boolean;
@@ -119,6 +121,7 @@
   }
 
   async function expand() {
+    onopen?.();
     fit();
     aboveSize = 0;
     belowSize = 0;
@@ -249,7 +252,7 @@
   {/each}
 {/snippet}
 
-<div class="select-field" class:editable={!!valueEditor} bind:this={root}
+<div class="select-field editor-row-layout" class:editable={!!valueEditor} bind:this={root}
   onfocusout={event => { if (event.relatedTarget instanceof Node && !root.contains(event.relatedTarget)) open = false; }}>
   <div class="select-anchor" class:expanded={open} bind:this={anchor}>
     <div class="select-panel" class:revealed={open && revealed} bind:this={panel} popover={topLayer && open ? 'manual' : undefined}

@@ -21,7 +21,8 @@ const fixture=compileRunes(`
  import {createResource as nativeResource} from ${JSON.stringify(resource)};
  import {contentRevisionKey} from ${JSON.stringify(revision)};
  import {ApiError} from ${JSON.stringify(errors)};
- import {libraryBrowsePaths,libraryTitles,librarySelections,librarySortOptions,libraryGenres,librarySegments,libraryEntityOptions,libraryCountTitle} from ${JSON.stringify(paths)};
+ import {libraryBrowsePaths,libraryTitles,librarySelections,librarySortOptions,libraryGenres,gameGenres,librarySegments,libraryEntityOptions,libraryCountTitle} from ${JSON.stringify(paths)};
+ import {genreLabel} from ${JSON.stringify(new URL('../../src/lib/ui/labels.ts',import.meta.url).href)};
  import {createPageRetention,retainPageWindow,retainedInterval} from ${JSON.stringify(windows)};
  import {surfaceEnabled,categoryEnabled} from ${JSON.stringify(features)};
  import {readingTypeOptions} from ${JSON.stringify(filters)};

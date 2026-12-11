@@ -1,4 +1,19 @@
 export interface GameCatalogueFacts {
+  creditIdentity?:{imdbId?:string;checkedAt:string};
+  creditsCheckedAt?:string;
+  reviews?:{checkedAt:string;language:'english';items:import('#lib/media/details.js').Review[];summary?:{positive:number;negative:number;total:number;description?:string}};
+  enrichment?:import('./enrichment').GameEnrichment;
+  artwork?:import('#lib/artwork.js').ArtworkImages;
+  gallery?:import('#lib/media/gallery.js').GalleryAsset[];
+  steamGallery?:import('#lib/media/gallery.js').GalleryAsset[];
+  groupingVersion?:number;
+  detailsVersion?:number;
+  gameType?:string;
+  editionTitle?:string;
+  screenshots?:string[];
+  videos?:{id:string;name:string}[];
+  certificates?:{rating:string;organization?:string}[];
+  timeToBeat?:{hastily?:number;normally?:number;completely?:number;count?:number};
   status?: string;
   audience?: { score: number; votes?: number; scale: 100 };
   critics?: { score: number; votes?: number; scale: 100 };
@@ -27,11 +42,15 @@ export const gameInputSchema = v.strictObject({
     externalId: label,
   })), v.maxLength(20), v.check((items) => new Set(items.map((item) => `${item.provider}:${item.externalId}`)).size === items.length, 'Provider identities must be unique.')), []),
 });
-export const playthroughInputSchema = v.strictObject({
+const pastDate=v.pipe(v.string(),v.isoTimestamp(),v.check(value=>Number.isFinite(Date.parse(value))&&Date.parse(value)<=Date.now(),'Choose a valid date in the past.'));
+export const playthroughInputSchema = v.pipe(v.strictObject({
   status: v.optional(v.picklist(['planned', 'in-progress']), 'planned'),
   platform: v.optional(label),
   repeat: v.optional(v.boolean(), false),
-});
+  startedAt:v.optional(pastDate),
+}),v.check(input=>!input.startedAt||input.status==='in-progress','A start date requires an active playthrough.'));
+export const markGamePlayedSchema=v.strictObject({playthroughId:v.optional(v.pipe(v.string(),v.uuid())),platform:v.optional(label),completedAt:v.optional(pastDate)});
+export const startGameReplaySchema=v.strictObject({platform:v.optional(label),startedAt:v.optional(pastDate)});
 export const playthroughUpdateSchema = v.pipe(v.strictObject({
   status: v.optional(v.picklist(gameStatuses)),
   progressPercent: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100))),

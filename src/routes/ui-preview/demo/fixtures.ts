@@ -451,3 +451,13 @@ export function createPreviewTransport(name: string, scenario: string, condition
     return Response.json(result);
   };
 }
+
+/** Fictional provider-shaped reviews for the shared review/insight reference. */
+export const reviews: import('#lib/ui/pages/detail-rows.js').DetailRowsModel['reviews'] = {
+  selection:'all',options:[{value:'all',label:'All'},{value:'tmdb',label:'TMDB'},{value:'trakt',label:'Trakt'},{value:'steam',label:'Steam'}],busy:false,errors:[],
+  items:[
+    {id:'preview-tmdb',source:'TMDB',author:'Preview critic',date:`${today}T10:00:00Z`,rating:8.5,text:'An absorbing story with vivid characters and a memorable setting. '.repeat(12),spoiler:false,url:'https://www.themoviedb.org/'},
+    {id:'preview-trakt',source:'Trakt',author:'Preview viewer',date:`${today}T12:00:00Z`,text:'A fictional spoiler review for checking the reveal control and expanded layout. '.repeat(8),spoiler:true,url:'https://trakt.tv/'},
+    {id:'preview-steam',source:'Steam',author:'Steam user',date:`${today}T14:00:00Z`,recommendation:true,text:'A rewarding experience with plenty to discover. '.repeat(10),spoiler:false,url:'https://store.steampowered.com/'},
+  ],
+};

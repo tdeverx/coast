@@ -208,3 +208,13 @@ test('closed menu surfaces release material owners and reopening survives stale 
     }finally{material.destroy();env.restore();}
   }
 });
+
+test('paint-only surfaces retain the shared material without backdrop optics or observers',()=>{
+ const env=runtime();try{
+  const surface=env.mount({variant:'glassDark',optics:false});
+  expect(surface.node.style.getPropertyValue('backdrop-filter')).toBe('none');expect(surface.node.style.getPropertyValue('-webkit-backdrop-filter')).toBe('none');
+  expect(surface.node.style.getPropertyValue('--coast-glass-fill')).not.toBe('');expect(surface.node.style.getPropertyValue('--coast-glass-stroke-opacity')).toBe('20%');
+  expect(env.maps).toBe(0);expect(env.resizes.filter(row=>!row.disconnected)).toHaveLength(0);
+  surface.action.update({variant:'glassDark'});env.flush();expect(surface.node.dataset.coastGlassRenderer).toBe('original-svg-backdrop');
+ }finally{env.restore();}
+});
