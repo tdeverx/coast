@@ -3,7 +3,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures } from '../src/lib/server/auth';
 import {
   beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, linkHomeMember,
-  offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
+  offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember, listHomeLibraries,
 } from '../src/lib/server/auth/home-profiles.server';
 import { managedLibrary, managedDetails } from '../src/lib/server/auth/managed-library.server';
 import { streamArtwork } from '../src/lib/providers/artwork.server';
@@ -134,6 +134,7 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   const db = getSql();
   const folder = 'a'.repeat(32), scanId = crypto.randomUUID(), ownerExternalId='b'.repeat(32),childExternalId='d'.repeat(32);
   let childName='',childPolicy:Record<string,unknown>={IsAdministrator:false},childConfiguration:Record<string,unknown>={};
+  let verificationFailure=0;
   const seerrCalls:{path:string; actor:string|null; data:Record<string,unknown>}[]=[];
   let seerrChildExists=false,memberPermissions=SeerrPermission.REQUEST | SeerrPermission.REQUEST_4K,
     childMovieLimit=8,childMovieDays=7,ownerMovieRemaining=2,ownerSeerrPermissions:number=SeerrPermission.REQUEST_MOVIE;
@@ -180,6 +181,7 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
         media:{id:12,tmdbId:510000,mediaType:'movie',status:2}};
       throw new Error('Unexpected Seerr fixture call: '+path);
     }
+    if (path==='/Users/Me' && verificationFailure) throw new transport.ProviderHttpError(verificationFailure);
     if (path==='/Users/Me') return {Id:ownerExternalId,ServerId:'fixture-server',Policy:{EnableMediaPlayback:true,EnableContentDownloading:true,EnableLiveTvAccess:false,EnableAllDevices:false,
       EnabledDevices:['approved-device'],IsDisabled:false}};
     if (path==='/Library/VirtualFolders') return [{ItemId:folder,Name:'Movies'}];
@@ -207,10 +209,22 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   try {
   const [instance] = await db`INSERT INTO provider_instances (provider,name,base_url,server_identity,credentials,settings)
     VALUES ('jellyfin','Fixture','https://provider-fixture.invalid','fixture-server',${key},
-      ${{managementKeyGeneration:crypto.randomUUID(),screenLibraryCensus:{[folder]:{serverIdentity:'fixture-server',
-        scanId,total:1,expiresAt:new Date(Date.now()+600_000).toISOString()}}}}::jsonb) RETURNING id`;
+      ${{managementKeyGeneration:crypto.randomUUID()}}::jsonb) RETURNING id`;
   const [connection] = await db`INSERT INTO provider_connections (user_id,instance_id,external_user_id,credentials,status)
-    VALUES (${owner.id},${instance.id},${ownerExternalId},${credentials},'connected') RETURNING id`;
+    VALUES (${owner.id},${instance.id},${ownerExternalId},${credentials},'connected') RETURNING id,account_generation`;
+  const censusTitle=await ingestMetadata({kind:'movie',title:'Census evidence',provider:'tmdb',externalId:'519999'});
+  await db`INSERT INTO provider_items(instance_id,external_id,kind,media_id,snapshot)
+    VALUES(${instance.id},${'e'.repeat(32)},'movie',${censusTitle.id},
+      ${{screenAccess:{libraries:{[folder]:{scanId,sourceType:'Library'}}}}}::jsonb)`;
+  await db`UPDATE provider_instances SET settings=settings || ${{screenLibraryCensus:{[folder]:{serverIdentity:'fixture-server',serverVersion:'10.11.0',
+    sourceConnectionId:connection.id,accountGeneration:connection.account_generation,externalUserId:ownerExternalId,
+    scanId,total:1,completedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+600_000).toISOString()}}}}::jsonb WHERE id=${instance.id}`;
+  expect((await listHomeLibraries(owner.id)).map(library=>library.id)).toEqual([connection.id+':'+folder]);
+  verificationFailure=401;
+  await expect(listHomeLibraries(owner.id)).rejects.toMatchObject({status:409,message:expect.stringContaining('Jellyfin rejected library verification')});
+  verificationFailure=503;
+  await expect(listHomeLibraries(owner.id)).rejects.toMatchObject({status:502});
+  verificationFailure=0;
   const draft=initialManagedAccess();
   draft.defaults.theme='dark';
   draft.jellyfin.BlockedTags=['Violence'];
@@ -222,6 +236,10 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   draft.jellyfinConfiguration={AudioLanguagePreference:'eng',RememberAudioSelections:true};
   const profile = await saveHomeProfile(owner,{name:'Restricted library',maximumRating:'7',hideUnrated:true,
     libraries:[connection.id+':'+folder],access:draft});
+  await db`UPDATE home_profiles SET libraries=libraries || to_jsonb(${connection.id+':'+('c'.repeat(32))}::text) WHERE id=${profile.id}`;
+  await expect(syncManagedHomeProfile(owner,profile.id)).rejects.toMatchObject({status:409});
+  expect(recorded.some(call=>call.path==='/Users/New')).toBe(false);
+  await db`UPDATE home_profiles SET libraries=${{libraries:[connection.id+':'+folder]}}::jsonb->'libraries' WHERE id=${profile.id}`;
   await syncManagedHomeProfile(owner,profile.id);
   expect(childPolicy).toMatchObject({IsAdministrator:false,EnableAllFolders:false,EnabledFolders:[folder],
     RemoteClientBitrateLimit:7_000_000,BlockedTags:['Violence'],EnableContentDownloading:true,EnableLiveTvAccess:false});

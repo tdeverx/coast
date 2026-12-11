@@ -35,7 +35,6 @@ test('user catalogue scans all direct Trakt categories and pages, never recommen
       return [];
     },
     'client',
-    'secret',
     'token'
   );
   await scanTraktCatalogue(adapter, async (kind, id) => {
@@ -140,7 +139,7 @@ test('Trakt cursor resumes inside a bounded list page without repeating earlier 
       { name: 'First', ids: { trakt: 9, slug: 'first' } }, { name: 'Second', ids: { trakt: 10, slug: 'second' } },
     ];
     return [];
-  }, 'client', 'secret', 'token');
+  }, 'client', 'token');
   let checkpoint: NonNullable<Parameters<typeof scanTraktCatalogue>[2]>['cursor'];
   const save = async (_kind: unknown, id: string) => { saved.push(id); return true; };
   await expect(scanTraktCatalogue(adapter, save, {

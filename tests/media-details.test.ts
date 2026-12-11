@@ -137,8 +137,7 @@ describe('rich details', () => {
                   user: { username: 'viewer' },
                 },
               ],
-      'key',
-      'secret'
+      'key'
     );
     const result = await adapter.community('/shows/1/seasons/2');
     expect(result.source).toBe('Trakt');
@@ -196,8 +195,7 @@ test('partial Trakt failure preserves available ratings', async () => {
       if (path.includes('/ratings')) return { rating: 8, votes: 10 };
       throw new Error('offline');
     },
-    'key',
-    'secret'
+    'key'
   );
   const data = await adapter.community('/movies/1');
   expect(data.rating).toBe(8);
@@ -216,8 +214,7 @@ test('public Trakt community reads use app credentials without a personal token 
       if (path.endsWith('/stats')) return { watchers: 3, plays: 5 };
       return [];
     },
-    'public-client',
-    'unused-secret'
+    'public-client'
   );
   const result = await adapter.community('/movies/1');
   expect(result.ratingDistribution).toBeUndefined();

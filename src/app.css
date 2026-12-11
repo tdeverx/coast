@@ -73,6 +73,7 @@
   --text-2xl: 28px;
   --text-hero-mobile: 34px;
   --text-hero: 58px;
+  --text-playback-countdown: clamp(48px, 7vw, 80px);
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 650;

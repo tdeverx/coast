@@ -1,0 +1,88 @@
+{
+  "epoch": "backend-qa-2026-12-11",
+  "baseCommit": "a83d8e9ca74310d8c2ed176af2d69aa1871e144e",
+  "blanketAcceptance": false,
+  "scope": [
+    "J06",
+    "D01",
+    "U13",
+    "U08",
+    "R131-02",
+    "I01"
+  ],
+  "files": {
+    "docs/deployment.md": {
+      "previous": "a0d58ae8abcb9dbf4fd29bb4a0043571b7e67fa95cdc54f08daf83aaaef3a221",
+      "current": "a7af175b120760aae1771561b7e45604e0a26f81f0cb44079334123888a6d5b1"
+    },
+    "scripts/container-storage.sh": {
+      "previous": "7279faf5bb3c1db6498fde25f594eb653288594b750274e857a621d886bf90d9",
+      "current": "1cb3ce4e67003a92c954653fb10b9e7af0b3500dcb51476fc8d55096c1acad1c"
+    },
+    "scripts/test-database.ts": {
+      "previous": "975a514b7e58619ae585437c05fdaecc4795621d1b508d123631d7f1b4beb090",
+      "current": "c612da05ba023e4f99838a42388cb9b7149480615b3a159ed532b69b44add522"
+    },
+    "scripts/test-recovery.ts": {
+      "previous": "1d43989dcb302ae2ec18d12367b1caaba3c7d5e925adfb8bf8445e807c8eedee",
+      "current": "51ea66f62fbf13a20a3874c62fe9a627c7e01777bde8e11998c329ab7c02295f"
+    },
+    "src/lib/core/games/groups.server.ts": {
+      "previous": "1a1277c1c32434adc23f118b39051dcb0413ecc953fe0c576203e8ad5bf04e78",
+      "current": "df3f6c5816eab2eeee9dc5fd1e3cc7b463a378fb927a1d9322a221506446c2d9"
+    },
+    "src/lib/planning/service.server.ts": {
+      "previous": "af5f29c3517dc9d308cdb142651ad623b764e8d80db44ec23b7bef052eb27679",
+      "current": "d63066a168257f8996a867a7866a686db8ab2fdcbb925c513632cf63cf01b068"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "e45f8412b7596adf944530520877f8a0c23d99ffade6a7a782797d9c3e236407",
+      "current": "47f75dbff031b5c30eece28f256825bc92e84fd3be88f0515eeeb23a05bf2dc4"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "874efc60385646fb9a59b4412c539183737254e6d64ac59710eca86fa7229d53",
+      "current": "2db1699a2650d18c0ea8995e2b2a5bec64bac77ff29dcdae69afce295e214c16"
+    },
+    "src/lib/sync/jellyfin-reading.server.ts": {
+      "previous": "698386d1b7129d4926f477a3513fa1aaa4dd17bfc572f0971b05a55e6e121555",
+      "current": "da0ccdebb40efe4e1817129b323f2efc57e0d486b0b11896a80300343af53067"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "07e59b43c3deb6640e764334916f035bc2401ae573f8b93762bea7f050fa8c52",
+      "current": "17e2bebcee1106d0167960bb03fb098e1b1f332c14b025a4739028b0635e29d9"
+    },
+    "tests/platform-security.test.ts": {
+      "previous": "5237b492ffefa5eb70c029cca792d2e097ca6604b899f426c66b4feaff0fb1f9",
+      "current": "bbf977be80b5e08f303c306849708e24a6a317982270e0779dd9c8b06416ffaf"
+    },
+    "tests/queue-diagnostics.test.ts": {
+      "previous": "8850d837e50deb9af468c1d91ce52c53673d6755dd01b0b5d6698605de7e0fb9",
+      "current": "3c8a05b4fcfe4959063e2bb2e3421302ecd76f60711a5bca811e4cf997dd5361"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "656742f9bfb07d1dfdff39a7bba60cf4d318da20632a512d122de55fa072161a",
+      "current": "c3e0c2abd92dfed920277d7846f8af73ab2813f0a453517dd911e0a8eee2bc30"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c1f59cdb806b3197507a6c4e565eea91f39481a2fce25d6c65f2eee078f9d32e",
+      "current": "7935cfda07a3d43e5cbef36c4b6434617b07125d88123a1a886d422e81e61c20"
+    }
+  },
+  "supportingFiles": {
+    "tests/container-postgres-layout.test.ts": "b769918f8c594fedd44c996496404e6a0b594ab8debfd61aee3e7d242c125383",
+    "tests/game-group-contention-db.test.ts": "5220ca2c3b08c7bc2209b010fccb91d80a64fbef8b06c8bedcf7cb906ac1c285",
+    "tests/planning-db.test.ts": "0f4a38e3b2ddcb4f6143f405963a65d1721a6766e5aafbde584ac3aab7e45c5e"
+  },
+  "report": "docs/audits/2026-12-11-backend-qa.md",
+  "reportSha256": "a01a084950e2e651f3239e4d0c81bcef01a14b2b1ad20621cb2ce36fcfb290e6",
+  "remaining": [
+    "Short-video threshold",
+    "Trakt PKCE and scheduling decisions",
+    "Adjacent playback behavior",
+    "Managed provisioning acceptance",
+    "Historic Trakt 422 reproduction",
+    "UI and UX findings",
+    "Authenticated IGDB on the affected DNS64 deployment",
+    "Encrypted archive restoration and recovered app login"
+  ]
+}

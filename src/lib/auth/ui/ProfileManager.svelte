@@ -18,8 +18,8 @@
 
   // The drawer uses the composed page backdrop through the shared Settings glass.
   setArtworkSample(undefined);
-  let { profiles, libraries, ownerId, actions, onclose, previewPassword, scope, admin = false }: {
-    profiles: Profile[]; libraries: ProfileLibrary[]; ownerId: string; actions: ProfileManagerActions; onclose: () => void; previewPassword?: string; scope?: HomeAccessScope; admin?: boolean;
+  let { profiles, libraries, libraryRecovery, ownerId, actions, onclose, previewPassword, scope, admin = false }: {
+    profiles: Profile[]; libraries: ProfileLibrary[]; libraryRecovery?:string; ownerId: string; actions: ProfileManagerActions; onclose: () => void; previewPassword?: string; scope?: HomeAccessScope; admin?: boolean;
   } = $props();
   let screen = $state<'list' | 'add' | 'editor' | 'artwork' | 'promote' | 'link' | 'link-pin' | 'link-confirm' | 'linked' | 'profile-pin' | 'profile-confirm'>('list');
   let draft = $state<ProfileDraft>();
@@ -279,7 +279,9 @@
             <GlassSeparator />
             <SettingsGroup label="Library access" icon="library" reveal={!original}
               description="Choose which libraries this profile can use from one Jellyfin server.">
-              {#if grantableLibraries.length === 0}<p class="settings-field-help">No verified Jellyfin video libraries are available.</p>{/if}
+              {#if grantableLibraries.length === 0}
+                <p class="settings-field-help">No verified Jellyfin video libraries are available. {libraryRecovery ?? 'Ask an administrator to refresh the shared Jellyfin library, then reopen profiles.'}</p>
+              {/if}
               {#each grantableLibraries as library (library.id)}
                 <SettingsSwitch label={library.name} icon="library" descriptionBelow checked={draft.libraries.includes(library.id)}
                   disabled={!draft.libraries.includes(library.id) && draft.libraries.length > 0 &&
@@ -297,7 +299,7 @@
               {@const sync = actions.syncJellyfin}
               {@const profileId = original.id}
               <AuthSurface anchor>
-                <Button size="segment" icon="jellyfin" disabled={working} onclick={() => void run(async () => {
+                <Button size="segment" icon="jellyfin" disabled={working || !original.libraries.length || original.libraries.some(id=>!grantableLibraries.some(library=>library.id===id))} onclick={() => void run(async () => {
                   await sync(profileId);
                   draft = undefined;
                   screen = 'list';

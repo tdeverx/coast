@@ -24,12 +24,12 @@ const {createProfile,createOnboarding}=await import(moduleUrl(compileRunes(`
    get favouriteLoading(){return favouriteLoading;},get insightLoading(){return insightLoading;},
    get favouriteError(){return favouriteError;},get insightError(){return insightError;}};
  }
- export function createOnboarding(initial,initialForm,fetch,refreshRouteDependencies,deserialize=JSON.parse){
+ export function createOnboarding(initial,initialForm,refreshRouteDependencies){
   let data=$state(initial),form=$state(initialForm),readError;
   const reportFailure=()=>{},onMount=callback=>callback();
   const dispose=$effect.root(()=>{
    ${onboardingScript}
-   readError=()=>deviceError;
+   readError=()=>pollError;
   });
   return {get error(){return readError();},setForm(next){form=next;},setData(next){data=next;},mount:()=>dispose};
  }
@@ -120,73 +120,43 @@ function browser(){
   restore(){globalThis.document=original.document;globalThis.setInterval=original.setInterval;globalThis.clearInterval=original.clearInterval;Date.now=original.now;}};
 }
 const onboardingData=(phase='connections')=>({profile:{avatar:null},requiredProvider:'none',traktLinked:false,linked:false,phase});
-const deviceForm=(challengeId='one')=>({device:{instanceId:'service',challengeId,interval:5}});
-const action=(result:unknown)=>({text:async()=>JSON.stringify(result)});
-
-test('onboarding only runs its polling timer while a device or import needs updates',()=>{
+test('onboarding polls imports only and never polls a pending PKCE redirect',()=>{
  const env=browser();let controller:any,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),null,()=>{},()=>{}));
- try {
-  runtime.flush();cleanup=controller.mount();
-  expect(env.timers.size).toBe(0);
-  controller.setForm(deviceForm());runtime.flush();expect(env.timers.size).toBe(1);
-  controller.setForm(null);runtime.flush();expect(env.timers.size).toBe(0);
+ const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),null,()=>{}));
+ try{
+  runtime.flush();cleanup=controller.mount();expect(env.timers.size).toBe(0);
+  controller.setForm({authorization:{url:'https://auth.trakt.tv/oauth/authorize'}});runtime.flush();expect(env.timers.size).toBe(0);
   controller.setData(onboardingData('importing'));runtime.flush();expect(env.timers.size).toBe(1);
   controller.setData({...onboardingData('complete'),background:true,imports:[{state:'succeeded'}]});
   runtime.flush();expect(env.timers.size).toBe(0);expect(env.listeners.size).toBe(0);
- } finally {cleanup();dispose();env.restore();}
-});
-
-test('onboarding aborts the owned device wait on teardown and ignores a late successful body',async()=>{
- const env=browser(),response=deferred<any>();let controller:any,signal!:AbortSignal,refreshes=0,calls=0,bodies=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),deviceForm(),(_path:string,options:{signal:AbortSignal})=>{calls++;signal=options.signal;return response.promise;},async()=>{refreshes++;}));
- try{runtime.flush();cleanup=controller.mount();env.tick();env.tick();expect(calls).toBe(1);expect(signal.aborted).toBe(false);
-  cleanup();expect(signal.aborted).toBe(true);expect(env.timers.size).toBe(0);expect(env.listeners.size).toBe(0);
-  response.resolve({text:async()=>{bodies++;return JSON.stringify({type:'success',data:{pending:false}});}});await settle();expect(bodies).toBe(0);expect(refreshes).toBe(0);expect(controller.error).toBe('');
-  env.tick();expect(calls).toBe(1);
  }finally{cleanup();dispose();env.restore();}
 });
 
-test('onboarding pauses hidden import refreshes and resumes one bounded refresh when visible',async()=>{
+test('onboarding pauses hidden imports, bounds in-flight refreshes and ignores late teardown errors',async()=>{
  const env=browser(),wait=deferred<void>();let controller:any,refreshes=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,()=>{throw Error('No device code');},()=>{refreshes++;return wait.promise;}));
+ const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,()=>{refreshes++;return wait.promise;}));
  try{runtime.flush();cleanup=controller.mount();env.visible(true);env.tick();await settle();expect(refreshes).toBe(0);
   env.visible(false);expect(refreshes).toBe(1);env.tick();env.visible(false);expect(refreshes).toBe(1);
-  cleanup();wait.reject(Error('admitted invalidation finished after teardown'));await settle();expect(controller.error).toBe('');expect(refreshes).toBe(1);
+  cleanup();wait.reject(Error('late invalidation'));await settle();expect(controller.error).toBe('');expect(refreshes).toBe(1);
+  expect(env.timers.size).toBe(0);expect(env.listeners.size).toBe(0);env.tick();expect(refreshes).toBe(1);
  }finally{cleanup();dispose();env.restore();}
 });
 
-test('onboarding device completion and import polling retain their shared onboarding dependency',async()=>{
+test('onboarding import refreshes use their scoped dependency and stop when imports finish',async()=>{
  const env=browser(),refreshes:string[][]=[];let controller:any,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),deviceForm(),async()=>action({type:'success',data:{pending:false}}),async(dependencies:string[])=>{refreshes.push(dependencies);}));
+ const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,async(dependencies:string[])=>{refreshes.push(dependencies);}));
  try{
   runtime.flush();cleanup=controller.mount();env.tick();await settle();expect(refreshes).toEqual([['onboarding']]);
-  controller.setForm(null);controller.setData(onboardingData('importing'));runtime.flush();env.tick();await settle();expect(refreshes).toEqual([['onboarding'],['onboarding']]);expect(controller.error).toBe('');
+  env.tick();await settle();expect(refreshes).toEqual([['onboarding'],['onboarding']]);expect(controller.error).toBe('');
+  controller.setData(onboardingData('complete'));runtime.flush();env.tick();await settle();expect(refreshes).toHaveLength(2);
  }finally{cleanup();dispose();env.restore();}
 });
 
-test('onboarding does not deserialize an action body that finishes after its owner is disposed',async()=>{
- const env=browser(),body=deferred<string>();let controller:any,decodes=0,refreshes=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),deviceForm(),async()=>({text:()=>body.promise}),async()=>{refreshes++;},(text:string)=>{decodes++;return JSON.parse(text);}));
- try{runtime.flush();cleanup=controller.mount();env.tick();await settle();cleanup();body.resolve('not a valid action response');await settle();
-  expect(decodes).toBe(0);expect(refreshes).toBe(0);expect(controller.error).toBe('');
- }finally{cleanup();dispose();env.restore();}
-});
-
-test('onboarding device authorization keeps polling while hidden at the provider interval and reports failures',async()=>{
- const env=browser();let controller:any,calls=0,refreshes=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),deviceForm(),async()=>{calls++;return action(calls===1?{type:'success',data:{pending:true}}:{type:'failure',data:{error:'Code expired'}});},async()=>{refreshes++;}));
- try{runtime.flush();cleanup=controller.mount();env.visible(true);env.tick();await settle();expect(calls).toBe(1);
-  env.advance(4000);env.tick();await settle();expect(calls).toBe(1);env.advance(1000);env.tick();await settle();expect(calls).toBe(2);
-  expect(controller.error).toBe('Code expired');expect(refreshes).toBe(0);env.advance(5000);env.tick();await settle();expect(calls).toBe(2);
- }finally{cleanup();dispose();env.restore();}
-});
-
-test('onboarding ignores a superseded code response and preserves current transport error feedback',async()=>{
- const env=browser(),response=deferred<any>();let controller:any,calls=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),deviceForm(),(_path:string,{body}:{body:FormData})=>{calls++;expect(Object.fromEntries(body)).toEqual({instanceId:'service',challengeId:calls===1?'one':'two'});return calls===1?response.promise:Promise.reject(Error('network failed'));},async()=>{}));
- try{runtime.flush();cleanup=controller.mount();env.tick();controller.setForm(deviceForm('two'));runtime.flush();
-  response.resolve(action({type:'failure',data:{error:'Old code expired'}}));await settle();expect(controller.error).toBe('');
-  env.advance(5000);env.tick();await settle();expect(controller.error).toBe('Connection interrupted. Try connecting again.');
+test('onboarding reports import refresh errors and clears them after a successful refresh',async()=>{
+ const env=browser();let controller:any,calls=0,cleanup=()=>{};
+ const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,async()=>{if(++calls===1)throw Error('network failed');}));
+ try{
+  runtime.flush();cleanup=controller.mount();env.tick();await settle();expect(controller.error).toBe('Connection interrupted. Try again.');
+  env.tick();await settle();expect(controller.error).toBe('');expect(calls).toBe(2);
  }finally{cleanup();dispose();env.restore();}
 });

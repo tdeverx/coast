@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { providerInstances, providerConnections, users } from '#lib/server/db/schema.js';
@@ -9,13 +9,15 @@ import { TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
 import { getInstance, instanceTransport, instanceFetchConfig } from '#lib/providers/instances.server.js';
 import { createProviderTransport, ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { initialTraktSync, traktAllows, traktPreferences, traktSyncSchema, type TraktDirection, type TraktFeature, type TraktTrackingPreferences } from './access';
-import { cancelDisabledTraktJobs, enqueueExistingTraktShowTracking, traktFeatureAllowed } from './access.server';
+import { cancelDisabledTraktJobs, enqueueExistingTraktShowTracking, enqueueInitialTraktImports, traktFeatureAllowed } from './access.server';
 import { connectionFor, saveConnection, upgradeTraktIdentity } from '#lib/providers/connections.server.js';
 import { PermanentActionError } from '#lib/server/queue/index.js';
 import { jobExecution, JobYield } from '#lib/server/queue/execution.js';
 import { AppError } from '#lib/server/security/errors.js';
+import {isTraktCallbackUri,traktCallbackPath} from './callback';
 
-const savedTokenSchema=v.object({access_token:v.string(),refresh_token:v.string(),created_at:v.number(),expires_in:v.number()});
+const callbackUriSchema=v.pipe(v.string(),v.check(isTraktCallbackUri));
+const savedTokenSchema=v.object({access_token:v.string(),refresh_token:v.string(),created_at:v.number(),expires_in:v.number(),redirect_uri:callbackUriSchema});
 const tokenNeedsRefresh=(token:v.InferOutput<typeof savedTokenSchema>)=>(token.created_at+token.expires_in)*1000<Date.now()+60000;
 
 /** Upgrade the merged slug identity only after the authenticated account proves it. */
@@ -37,7 +39,7 @@ async function traktApp(instance: typeof providerInstances.$inferSelect) {
   if (!instance.credentials)
     throw new Error('Trakt application credentials are not configured.');
   return v.parse(
-    v.object({ clientId: v.string(), clientSecret: v.string() }),
+    v.object({ clientId: v.pipe(v.string(),v.minLength(1)) }),
     JSON.parse(await decryptCredential(instance.credentials))
   );
 }
@@ -57,115 +59,94 @@ export async function getTraktCommunity(instanceId?: string) {
   return {
     instanceId: instance.id,
     cacheScope: `${instance.id}:${createHash('sha256').update(instance.credentials).digest('hex')}`,
-    adapter: new TraktAdapter(instanceTransport(instance), app.clientId, app.clientSecret),
+    adapter: new TraktAdapter(instanceTransport(instance), app.clientId),
   };
 }
 
-const challengeSchema = v.object({
-  challengeId: v.pipe(v.string(), v.uuid()),
-  deviceCode: v.string(),
-  deviceExpires: v.number(),
-  interval: v.number(),
-  nextPoll: v.number(),
-  sync: traktSyncSchema,
-  tokens: v.optional(savedTokenSchema),
+export type TraktAuthorizationContext={origin:string;sessionId:string;returnTo:'/onboarding'|'/settings/connections'};
+const authorizationSchema=v.object({
+  state:v.string(),sessionHash:v.string(),clientId:v.string(),redirectUri:callbackUriSchema,
+  returnTo:v.picklist(['/onboarding','/settings/connections']),expiresAt:v.number(),claimUntil:v.number(),
+  sync:traktSyncSchema,tokens:v.optional(savedTokenSchema),codeHash:v.optional(v.string()),
 });
-const challengeChanged = () => new AppError(409, 'This Trakt linking request was replaced or cancelled. Start again.');
+const challengeChanged=()=>new AppError(409,'This Trakt linking request was replaced or cancelled. Start again.');
+const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
+function sameSecret(a:string,b:string){return timingSafeEqual(Buffer.from(digest(a)),Buffer.from(digest(b)));}
 
-export async function startTraktDevice(userId: string, instanceId: string, input: unknown = initialTraktSync()) {
-  const sync = v.parse(traktSyncSchema, input);
-  const instance = await getInstance(instanceId, 'trakt'), app = await traktApp(instance);
-  const db = getDb();
-  const key = and(eq(providerConnections.userId, userId), eq(providerConnections.instanceId, instanceId));
-  const [previous] = await db.select({ id: providerConnections.id, status: providerConnections.status,
-    credential: providerConnections.credentials }).from(providerConnections).where(key);
-  if (previous?.status === 'connected') throw new AppError(409, 'Disconnect the current Trakt account before linking another.');
-  const device = await new TraktAdapter(instanceTransport(instance), app.clientId, app.clientSecret).startDevice();
-  const challengeId = crypto.randomUUID(), now = Date.now();
-  const credentials = await encryptCredential(JSON.stringify({
-    challengeId, deviceCode: device.device_code, deviceExpires: now + device.expires_in * 1000,
-    interval: device.interval, nextPoll: now + device.interval * 1000, sync,
-  }));
-  const written = previous
-    ? await db.update(providerConnections).set({ credentials, status: 'disconnected', updatedAt: new Date() })
-      .where(and(eq(providerConnections.id, previous.id), eq(providerConnections.status, previous.status),
-        sql`${providerConnections.credentials} is not distinct from ${previous.credential}`)).returning({ id: providerConnections.id })
-    : await db.insert(providerConnections).values({ userId, instanceId, credentials, status: 'disconnected' })
-      .onConflictDoNothing({ target: [providerConnections.userId, providerConnections.instanceId] }).returning({ id: providerConnections.id });
-  if (!written.length) throw challengeChanged();
-  return { challengeId, userCode: device.user_code, verificationUrl: device.verification_url,
-    expiresIn: device.expires_in, interval: device.interval };
+/** A fresh, encrypted verifier belongs to this signed-in browser and exact redirect URI. */
+export async function startTraktAuthorization(userId:string,instanceId:string,context:TraktAuthorizationContext,input:unknown=initialTraktSync()){
+  const sync=v.parse(traktSyncSchema,input),redirectUri=context.origin+traktCallbackPath;
+  if(!isTraktCallbackUri(redirectUri))throw new AppError(400,'Trakt sign-in requires Coast’s registered HTTPS address, or HTTP on localhost for local development. Open Coast at that address and try again.');
+  if(!context.sessionId)throw new AppError(401,'Sign in to Coast before linking Trakt.');
+  const instance=await getInstance(instanceId,'trakt'),app=await traktApp(instance),db=getDb();
+  const [previous]=await db.select().from(providerConnections).where(and(eq(providerConnections.userId,userId),eq(providerConnections.instanceId,instanceId)));
+  if(previous?.status==='connected')throw new AppError(409,'Disconnect the current Trakt account before linking another.');
+  const verifier=randomBytes(32).toString('base64url'),state=instanceId+'.'+randomBytes(32).toString('base64url');
+  const credentials=await encryptCredential(JSON.stringify({state,verifier,sessionHash:digest(context.sessionId),clientId:app.clientId,
+    redirectUri,returnTo:context.returnTo,expiresAt:Date.now()+600000,claimUntil:0,sync}));
+  const written=previous?await db.update(providerConnections).set({credentials,status:'disconnected',updatedAt:new Date()})
+    .where(and(eq(providerConnections.id,previous.id),eq(providerConnections.status,previous.status),sql`${providerConnections.credentials} is not distinct from ${previous.credentials}`)).returning({id:providerConnections.id})
+    :await db.insert(providerConnections).values({userId,instanceId,credentials,status:'disconnected'}).onConflictDoNothing({target:[providerConnections.userId,providerConnections.instanceId]}).returning({id:providerConnections.id});
+  if(!written.length)throw challengeChanged();
+  const parameters=new URLSearchParams({response_type:'code',client_id:app.clientId,redirect_uri:redirectUri,state,
+    code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
+  return {url:'https://auth.trakt.tv/oauth/authorize?'+parameters};
 }
 
-export async function finishTraktDevice(userId: string, instanceId: string, challengeId: string) {
-  const instance = await getInstance(instanceId, 'trakt'), app = await traktApp(instance);
-  // The claim outlasts the bounded HTTP operation. A crashed poll can be retried
-  // without holding a database connection while Trakt or its network queue waits.
-  const pollTimeoutMs = 30_000, claimMs = pollTimeoutMs + 15_000;
-  const transport = instanceTransport(instance, AbortSignal.timeout(pollTimeoutMs));
-  const db = getDb();
-  const [connection] = await db.select({ id: providerConnections.id, credentials: providerConnections.credentials })
-    .from(providerConnections).where(and(eq(providerConnections.userId, userId), eq(providerConnections.instanceId, instanceId),
-      eq(providerConnections.status, 'disconnected')));
-  if (!connection?.credentials) throw challengeChanged();
-  const decoded = v.safeParse(challengeSchema, JSON.parse(await decryptCredential(connection.credentials)));
-  if (!decoded.success || decoded.output.challengeId !== challengeId) throw challengeChanged();
-  const challenge = decoded.output;
-  let expectedCredential = connection.credentials;
-  const savePending = async (clear = false) => {
-    const credentials = clear ? null : await encryptCredential(JSON.stringify(challenge));
-    const rows = await db.update(providerConnections).set({ credentials, updatedAt: new Date() })
-      .where(and(eq(providerConnections.id, connection.id), eq(providerConnections.status, 'disconnected'),
-        eq(providerConnections.credentials, expectedCredential))).returning({ id: providerConnections.id });
-    if (rows.length && credentials) expectedCredential = credentials;
-    return rows.length > 0;
+export async function finishTraktAuthorization(userId:string,url:URL,sessionId:string){
+  for(const key of ['state','code','error'])if(url.searchParams.getAll(key).length>1)throw new AppError(400,'Invalid Trakt sign-in response.');
+  if(url.searchParams.has('code')&&url.searchParams.has('error'))throw new AppError(400,'Invalid Trakt sign-in response.');
+  const state=url.searchParams.get('state')??'',instanceId=state.split('.')[0];
+  if(!v.safeParse(v.pipe(v.string(),v.uuid()),instanceId).success)throw challengeChanged();
+  const db=getDb(),[connection]=await db.select().from(providerConnections).where(and(eq(providerConnections.userId,userId),eq(providerConnections.instanceId,instanceId),eq(providerConnections.status,'disconnected')));
+  if(!connection?.credentials)throw challengeChanged();
+  const raw=JSON.parse(await decryptCredential(connection.credentials));
+  const parsed=v.safeParse(v.object({...authorizationSchema.entries,verifier:v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{43}$/))}),raw);
+  if(!parsed.success)throw challengeChanged();
+  const challenge=parsed.output;
+  if(url.username||url.password||url.hash||!sameSecret(challenge.state,state)||!sessionId||!sameSecret(challenge.sessionHash,digest(sessionId))
+    ||url.origin+url.pathname!==challenge.redirectUri)throw new AppError(400,'This Trakt sign-in belongs to another browser session or Coast address.');
+  let expectedCredential=connection.credentials;
+  const savePending=async(clear=false)=>{
+    const credentials=clear?null:await encryptCredential(JSON.stringify(challenge));
+    const rows=await db.update(providerConnections).set({credentials,updatedAt:new Date()}).where(and(eq(providerConnections.id,connection.id),eq(providerConnections.status,'disconnected'),eq(providerConnections.credentials,expectedCredential))).returning({id:providerConnections.id});
+    if(!rows.length)throw challengeChanged();
+    if(credentials)expectedCredential=credentials;
   };
-  if (Date.now() >= challenge.deviceExpires) {
-    if (!await savePending(true)) throw challengeChanged();
-    throw new AppError(410, 'The Trakt code expired. Start linking again.');
-  }
-  if (Date.now() < challenge.nextPoll) return { pending: true as const };
-  challenge.nextPoll = Date.now() + claimMs;
-  if (!await savePending()) return { pending: true as const };
-  if (!challenge.tokens) {
-    try {
-      challenge.tokens = await new TraktAdapter(transport, app.clientId, app.clientSecret).finishDevice(challenge.deviceCode);
-    } catch (error) {
-      if (error instanceof ProviderHttpError) {
-        if (error.status === 400 || error.status === 429) {
-          if (error.status === 429) challenge.interval += 5;
-          challenge.nextPoll = Date.now() + Math.max(challenge.interval, error.retryAfterSeconds ?? 0) * 1000;
-          if (!await savePending()) throw challengeChanged();
-          return { pending: true as const };
-        }
-        const terminal: Record<number, string> = {
-          404: 'The Trakt code is invalid.', 409: 'This Trakt code has already been used.',
-          410: 'The Trakt code expired.', 418: 'Trakt linking was declined.',
-        };
-        if (terminal[error.status]) {
-          if (!await savePending(true)) throw challengeChanged();
-          throw new AppError(400, terminal[error.status] + ' Start linking again.');
-        }
-      }
-      challenge.nextPoll = Date.now() + challenge.interval * 1000;
-      if (!await savePending()) throw challengeChanged();
-      throw error;
+  if(challenge.expiresAt<=Date.now()){await savePending(true);throw new AppError(410,'Trakt sign-in expired. Start linking again.');}
+  if(url.searchParams.has('error')){await savePending(true);throw new AppError(400,'Trakt sign-in was cancelled. Return to Coast and try again.');}
+  const code=url.searchParams.get('code');
+  if(!code||code.length>2048)throw new AppError(400,'Trakt did not return a valid sign-in code.');
+  if(challenge.claimUntil>Date.now())throw new AppError(409,'This Trakt sign-in is already being verified. Try again shortly.');
+  if(challenge.codeHash&&!sameSecret(challenge.codeHash,digest(code)))throw challengeChanged();
+  const instance=await getInstance(instanceId,'trakt'),app=await traktApp(instance);
+  if(challenge.clientId!==app.clientId)throw challengeChanged();
+  challenge.claimUntil=Date.now()+45000;challenge.codeHash=digest(code);await savePending();
+  const adapter=new TraktAdapter(instanceTransport(instance,AbortSignal.timeout(30000)),app.clientId);
+  try{
+    if(!challenge.tokens){
+      challenge.tokens={...await adapter.exchangeCode(code,challenge.verifier,challenge.redirectUri),redirect_uri:challenge.redirectUri};
+      // The one-use code is consumed. Persist tokens before a possibly failing profile request.
+      challenge.claimUntil=Date.now()+45000;await savePending();
     }
-    // The exchange consumes the code. Save its tokens before verifying identity in case of an outage.
-    if (!await savePending()) throw challengeChanged();
+    const profile=await new TraktAdapter(instanceTransport(instance,AbortSignal.timeout(30000)),app.clientId,challenge.tokens.access_token).profile();
+    const saved=await saveConnection(userId,instanceId,profile.id,profile.username,challenge.tokens,{traktSync:challenge.sync},
+      {expectedCredential,slug:profile.slug,sync:challenge.sync},async(tx,linked)=>{
+        const jobs=await enqueueInitialTraktImports(tx,linked);
+        await tx.execute(sql`update user_onboarding set trakt_connection_id=${linked.id}::uuid,
+          trakt_account_generation=${linked.accountGeneration}::uuid,import_jobs=${jobs}::jsonb where user_id=${userId}::uuid`);
+      });
+    return {returnTo:challenge.returnTo==='/onboarding'?'/onboarding':`/settings/connections?service=${instanceId}`,connection:saved};
+  }catch(cause){
+    if(cause instanceof ProviderHttpError&&[400,401,403].includes(cause.status))await savePending(true);
+    else {challenge.claimUntil=Date.now()+(cause instanceof ProviderHttpError?Math.max(0,cause.retryAfterSeconds??0)*1000:0);await savePending();}
+    if(cause instanceof ProviderHttpError){
+      if([400,401,403].includes(cause.status))throw new AppError(400,'Trakt could not verify this sign-in. Check the application client ID and registered redirect URI, then start linking again.');
+      if(cause.status===429)throw new AppError(429,'Trakt is busy. Wait a moment, then reload to retry this sign-in.');
+      if(cause.status>=500)throw new AppError(503,'Trakt is temporarily unavailable. Reload to retry this sign-in.');
+    }
+    throw cause;
   }
-  let profile;
-  try {
-    profile = await new TraktAdapter(transport, app.clientId, app.clientSecret, challenge.tokens.access_token).profile();
-  } catch (error) {
-    challenge.nextPoll = Date.now() + challenge.interval * 1000;
-    if (!await savePending()) throw challengeChanged();
-    throw error;
-  }
-  const saved = await saveConnection(userId, instanceId, profile.id, profile.username, challenge.tokens,
-    { traktSync: challenge.sync },
-    { expectedCredential, slug: profile.slug, sync: challenge.sync });
-  return { pending: false as const, connection: saved };
 }
 
 export async function getTrakt(userId: string, connectionId: string, direction: TraktDirection = 'import', feature?: TraktFeature) {
@@ -174,7 +155,9 @@ export async function getTrakt(userId: string, connectionId: string, direction: 
   const disabled = () => new PermanentActionError(`Trakt ${direction} is off for this connection.`);
   if (!traktAllows(context.connection.settings, direction, feature)) throw disabled();
   if (!context.connection.credentials) throw new Error('Reconnect Trakt to continue.');
-  const initial=v.parse(savedTokenSchema,JSON.parse(await decryptCredential(context.connection.credentials)));
+  const decoded=v.safeParse(savedTokenSchema,JSON.parse(await decryptCredential(context.connection.credentials)));
+  if(!decoded.success)throw new PermanentActionError('Reconnect Trakt using browser sign-in.','identity');
+  const initial=decoded.output;
   // Valid tokens do not need a transaction or the rotating-refresh-token lock.
   const token = !tokenNeedsRefresh(initial)?initial:await getDb().transaction(async (tx) => {
     // Refresh tokens may rotate: concurrent API/worker requests must consume only the latest token.
@@ -198,11 +181,11 @@ export async function getTrakt(userId: string, connectionId: string, direction: 
       JSON.parse(await decryptCredential(current.credentials))
     );
     if (tokenNeedsRefresh(saved)) {
-      saved = await new TraktAdapter(
+      const refreshed = await new TraktAdapter(
         instanceTransport(context.instance),
-        app.clientId,
-        app.clientSecret
-      ).refresh(saved.refresh_token);
+        app.clientId
+      ).refresh(saved.refresh_token,saved.redirect_uri);
+      saved={...refreshed,redirect_uri:saved.redirect_uri};
       await tx
         .update(providerConnections)
         .set({
@@ -240,7 +223,7 @@ export async function getTrakt(userId: string, connectionId: string, direction: 
       throw new PermanentActionError('This Trakt operation requires export permission.');
     const config = await instanceFetchConfig(context.instance);
     return createProviderTransport({ ...config, beforeDispatch })(path,init);
-  },app.clientId,app.clientSecret,token.access_token);
+  },app.clientId,token.access_token);
   const connection=context.connection.settings.traktIdentityPending
     ? await verifyTraktIdentity(context.connection,await adapter.profile()) : context.connection;
   const preferences = traktPreferences(connection.settings);

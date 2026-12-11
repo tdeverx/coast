@@ -14,6 +14,10 @@ import {lockFeaturePolicyInTransaction} from '#lib/server/features.js';
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 export type JellyfinAccessContext={connection:typeof providerConnections.$inferSelect;instance:typeof providerInstances.$inferSelect;adapter:JellyfinAdapter};
 export type ScreenAccessProof={serverIdentity:string;serverVersion:string;connectionId:string;accountGeneration:string;externalUserId:string;libraryIds:string[];policyFingerprint:string};
+/** Only release lines whose collection folders, policy and omitted SourceType contracts were verified. */
+export function screenCensusVersion(version:string) {
+  return /^(?:10\.(?:10|11)|12\.4)\./.test(version);
+}
 /** Permissions are always fetched anew; this fence bounds the inventory observation. */
 export function screenCensusMaxAgeMs(savedSchedule?:unknown) {
   const schedule=providerSchedule('jellyfin',savedSchedule);
@@ -41,7 +45,7 @@ export async function captureScreenAccessProof(context:JellyfinAccessContext):Pr
   try {
     const identity=await adapter.identity(instance.serverIdentity);
     // These versions' GroupingOptions and omitted Library SourceType semantics are verified against upstream source.
-    if(!/^10\.(10|11)\./.test(identity.version))return null;
+    if(!screenCensusVersion(identity.version))return null;
     const own=await adapter.accessIdentity(connection.externalUserId);
     if(own.ServerId!==identity.id)throw new PermanentActionError('Jellyfin account returned a different server identity.');
     const policyFingerprint=unrestrictedScreenPolicy(own.Policy);
@@ -72,8 +76,10 @@ async function assertContext(tx:Tx,context:JellyfinAccessContext) {
 }
 function libraryEvidence(item:AvailableItem,scanId:string) {
   // Jellyfin emits SourceType only for Channel; a real CollectionFolder census on known versions establishes Library.
-  const ordinary=(item.access?.sourceType==null||item.access.sourceType==='Library')&&item.access?.locationType==='FileSystem';
-  return {scanId,sourceType:ordinary?'Library':'Unsupported',locationType:item.access?.locationType??null,
+  const ordinary=item.access?.sourceType==null||item.access.sourceType==='Library';
+  // Missing movies/episodes are explicitly negative inventory, never positive access.
+  const virtual=ordinary&&(item.kind==='movie'||item.kind==='episode')&&item.access?.locationType==='Virtual';
+  return {scanId,sourceType:ordinary&&item.access?.locationType==='FileSystem'?'Library':virtual?'Virtual':'Unsupported',locationType:item.access?.locationType??null,
     parentId:item.parentId??null,officialRating:item.access?.officialRating??null,customRating:item.access?.customRating??null,
     tags:item.access?.tags??null,expectedMembers:item.expectedMembers??null};
 }
@@ -101,6 +107,47 @@ export async function observeScreenLibraryPage(context:JellyfinAccessContext,pro
 const censusSchema=v.object({sourceConnectionId:v.pipe(v.string(),v.uuid()),accountGeneration:v.pipe(v.string(),v.uuid()),externalUserId:v.string(),
   serverIdentity:v.string(),serverVersion:v.string(),scanId:v.pipe(v.string(),v.uuid()),total:v.pipe(v.number(),v.integer(),v.minValue(0)),completedAt:v.pipe(v.string(),v.isoTimestamp()),expiresAt:v.pipe(v.string(),v.isoTimestamp())});
 type Census=v.InferOutput<typeof censusSchema>;
+async function eligibleScreenLibraries(tx:Tx,instance:typeof providerInstances.$inferSelect,
+  proof:Pick<ScreenAccessProof,'libraryIds'|'serverIdentity'|'serverVersion'>) {
+  const raw=instance.settings.screenLibraryCensus as Record<string,unknown>|undefined;
+  const maxAge=screenCensusMaxAgeMs(instance.settings.schedule);
+  const eligible:{libraryId:string;census:Census;availableTotal:number}[]=[];
+  if(!screenCensusVersion(proof.serverVersion))return eligible;
+  for(const libraryId of proof.libraryIds) {
+    const parsed=v.safeParse(censusSchema,raw?.[libraryId]);
+    if(!parsed.success)continue;
+    const census=parsed.output,age=Date.now()-Date.parse(census.completedAt);
+    if(age<0||age>maxAge||Date.parse(census.expiresAt)<=Date.now()||census.serverIdentity!==proof.serverIdentity||census.serverVersion!==proof.serverVersion)continue;
+    const [source]=await tx.select({connection:providerConnections,user:users}).from(providerConnections).innerJoin(users,eq(users.id,providerConnections.userId))
+      // Source identity and disabled state are read-only fences. An exclusive
+      // user lock here would recreate the reconciliation cycle across accounts.
+      .where(and(eq(providerConnections.id,census.sourceConnectionId),eq(providerConnections.instanceId,instance.id))).for('share');
+    if(!source||source.user.disabled||source.connection.status!=='connected'||!source.connection.credentials||source.connection.accountGeneration!==census.accountGeneration||source.connection.externalUserId!==census.externalUserId)continue;
+    const [size]=await tx.execute<{total:number;availableTotal:number}>(sql`select count(*)::integer as total,
+      count(*) filter(where
+        (snapshot->'screenAccess'->'libraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType'='Library') or
+        (snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'sourceType'='Library'))::integer as "availableTotal"
+      from provider_items where instance_id=${instance.id}
+      and kind in ('movie','show','season','episode') and (
+        (snapshot->'screenAccess'->'libraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType' in ('Library','Virtual')) or
+        (snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'sourceType' in ('Library','Virtual')))`);
+    if(size.total===census.total)eligible.push({libraryId,census,availableTotal:size.availableTotal});
+  }
+  return eligible;
+}
+/** A visible folder is grantable only with complete, fresh inventory from an unchanged source account. */
+export async function verifiedScreenLibraries(context:JellyfinAccessContext) {
+  const identity=await context.adapter.identity(context.instance.serverIdentity??undefined);
+  const owner=await context.adapter.accessIdentity(context.connection.externalUserId!);
+  if(owner.ServerId!==identity.id||owner.Policy.IsDisabled!==false||owner.Policy.EnableMediaPlayback!==true)return [];
+  const folders=await context.adapter.visibleLibraries(context.connection.externalUserId!);
+  return getDb().transaction(async tx=>{
+    const {instance}=await assertContext(tx,context);
+    const eligible=await eligibleScreenLibraries(tx,instance,{libraryIds:folders.map(folder=>folder.id),serverIdentity:identity.id,serverVersion:identity.version});
+    const ids=new Set(eligible.filter(({availableTotal})=>availableTotal>0).map(({libraryId})=>libraryId));
+    return folders.filter(folder=>ids.has(folder.id));
+  });
+}
 /** Publish only a stable completed library traversal; partial pages never replace its completion marker. */
 export async function publishScreenLibraryCensus(context:JellyfinAccessContext,initial:ScreenAccessProof,libraryId:string,scanId:string,total:number):Promise<boolean> {
   if(!initial.libraryIds.includes(libraryId)||!sameScreenAccessProof(initial,await captureScreenAccessProof(context)))throw new Error('Jellyfin library permissions changed before census completion.');
@@ -108,7 +155,7 @@ export async function publishScreenLibraryCensus(context:JellyfinAccessContext,i
     const {instance}=await assertContext(tx,context);
     const [size]=await tx.execute<{total:number}>(sql`select count(*)::integer as total from provider_items where instance_id=${context.instance.id}
       and kind in ('movie','show','season','episode') and snapshot->'screenAccess'->'libraries'->${libraryId}->>'scanId'=${scanId}
-      and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType'='Library'`);
+      and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType' in ('Library','Virtual')`);
     if(size.total!==total)return false;
     const completedAt=new Date();
     const marker:Census={sourceConnectionId:context.connection.id,accountGeneration:context.connection.accountGeneration,externalUserId:context.connection.externalUserId!,
@@ -125,25 +172,7 @@ export async function tryReuseScreenAccess(context:JellyfinAccessContext):Promis
   if(!proof)return null;
   return getDb().transaction(async tx=>{
     const {instance}=await assertContext(tx,context);
-    const raw=instance.settings.screenLibraryCensus as Record<string,unknown>|undefined;
-    const maxAge=screenCensusMaxAgeMs(instance.settings.schedule);
-    const eligible:{libraryId:string;census:Census}[]=[];
-    for(const libraryId of proof.libraryIds) {
-      const parsed=v.safeParse(censusSchema,raw?.[libraryId]);
-      if(!parsed.success)continue;
-      const census=parsed.output,age=Date.now()-Date.parse(census.completedAt);
-      if(age<0||age>maxAge||Date.parse(census.expiresAt)<=Date.now()||census.serverIdentity!==proof.serverIdentity||census.serverVersion!==proof.serverVersion)continue;
-      const [source]=await tx.select({connection:providerConnections,user:users}).from(providerConnections).innerJoin(users,eq(users.id,providerConnections.userId))
-        // Source identity and disabled state are read-only fences. An exclusive
-        // user lock here would recreate the reconciliation cycle across accounts.
-        .where(and(eq(providerConnections.id,census.sourceConnectionId),eq(providerConnections.instanceId,instance.id))).for('share');
-      if(!source||source.user.disabled||source.connection.status!=='connected'||!source.connection.credentials||source.connection.accountGeneration!==census.accountGeneration||source.connection.externalUserId!==census.externalUserId)continue;
-      const [size]=await tx.execute<{total:number}>(sql`select count(*)::integer as total from provider_items where instance_id=${instance.id}
-        and kind in ('movie','show','season','episode') and (
-          (snapshot->'screenAccess'->'libraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType'='Library') or
-          (snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'sourceType'='Library'))`);
-      if(size.total===census.total)eligible.push({libraryId,census});
-    }
+    const eligible=await eligibleScreenLibraries(tx,instance,proof);
     if(!eligible.length)return null;
     const inheritedId=crypto.randomUUID(),verifiedAt=new Date(),libraries=Object.fromEntries(eligible.map(({libraryId,census})=>[libraryId,census.scanId]));
     const granted=await tx.execute<{id:string}>(sql`insert into availability (user_id,connection_id,provider_item_id,media_id,source_id,state,source,verified_at,scan_id)

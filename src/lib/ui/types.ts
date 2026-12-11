@@ -77,6 +77,7 @@ export interface MediaView {
   overview?: string | null;
   year?: number | null;
   releaseDate?: string | null;
+  firstAiredAt?: string | null;
   runtimeMinutes?: number | null;
   durationLabel?: string;
   poster?: string | null;
@@ -124,6 +125,7 @@ export interface MediaView {
   requestable?: boolean;
 }
 export interface PlaybackView {
+  segments?: {type:string;start:number;end:number}[];
   initialCrop?: import('#lib/playback/crop.js').VideoCrop | null;
   shareId?: string;
   measureSharePlayback?: boolean;

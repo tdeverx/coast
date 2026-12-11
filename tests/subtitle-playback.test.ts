@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { JellyfinAdapter } from '../src/lib/providers/jellyfin/adapter.server';
 import { planPlayback } from '../src/lib/playback/planning';
-import { qualityStreamPath } from '../src/lib/playback/quality';
+import { qualityStreamPath, requiresQualityEncoding } from '../src/lib/playback/quality';
 import { ProviderHttpError } from '../src/lib/server/security/provider-fetch';
 import { addedSubtitleTrack, subtitleLanguage, type JellyfinSubtitle } from '../src/lib/playback/subtitles';
 import type { BrowserCapabilities, PlaybackSource } from '../src/lib/providers/contracts';
@@ -79,4 +79,32 @@ test('quality changes keep the correct source, restrict unusable choices and upd
     MediaSourceId: 'original', MaxHeight: '720', AudioStreamIndex: '1', MaxAudioChannels: '6',
     TranscodingMaxAudioChannels: '6', VideoCodec: 'hevc', AllowVideoStreamCopy: 'false', AllowAudioStreamCopy: 'false',
   });
+});
+
+test('audio selection in Direct mode remuxes compatible streams with copy codecs under the no-encoding policy', () => {
+  const source: PlaybackSource = {
+    id:'original',name:'Original',container:'mkv',bitrate:4_000_000,directPlay:false,directStream:false,transcoding:true,
+    transcodingUrl:'/Videos/abc/master.m3u8?videoCodec=h264&AudioCodec=aac&AudioStreamIndex=2&AllowVideoStreamCopy=false',raw:{},
+    streams:[{type:'Video',index:0,codec:'h264'},{type:'Audio',index:1,codec:'aac',isDefault:true},{type:'Audio',index:2,codec:'aac'}],
+  };
+  const browser:BrowserCapabilities={containers:['mp4'],videoCodecs:['h264'],audioCodecs:['aac'],nativeHls:false,hlsJs:true};
+  const policy={delivery:'allow-direct',maxBitrate:5_000_000,allowTranscoding:false} as const;
+  expect(requiresQualityEncoding({mode:'direct',audioTrack:2})).toBe(false);
+  const plan=planPlayback([source],browser,policy,undefined,'video',{mode:'direct',audioTrack:2});
+  expect(plan).toMatchObject({mode:'relay',useHls:true});
+  const params=new URL(plan.source.transcodingUrl!,'https://example.invalid').searchParams;
+  expect(Object.fromEntries(params)).toEqual({AudioStreamIndex:'2',VideoCodec:'copy',AudioCodec:'copy',AllowVideoStreamCopy:'true',AllowAudioStreamCopy:'true'});
+  expect(source.transcodingUrl).toContain('videoCodec=h264');
+  expect(()=>planPlayback([source],{...browser,hlsJs:false},policy,undefined,'video',{mode:'direct',audioTrack:2})).toThrow();
+  expect(()=>planPlayback([source],browser,{...policy,maxBitrate:1_000_000},undefined,'video',{mode:'direct',audioTrack:2})).toThrow();
+  expect(()=>planPlayback([source],{...browser,audioCodecs:[]},policy,undefined,'video',{mode:'direct',audioTrack:2})).toThrow();
+  expect(()=>planPlayback([source],browser,policy,undefined,'video',{mode:'direct',audioTrack:2,maxHeight:480})).toThrow();
+});
+
+test('Jellyfin negotiates the requested audio source with direct streaming enabled and encoding disabled in Direct mode',async()=>{
+  let body:Record<string,unknown>={};
+  const adapter=new JellyfinAdapter(async(_path,init)=>{body=JSON.parse(String(init?.body));return {MediaSources:[]};},'device');
+  await adapter.playbackInfo('item','viewer',{containers:['mp4'],videoCodecs:['h264'],audioCodecs:['aac'],nativeHls:false,hlsJs:true},5_000_000,
+    {sourceId:'edition',quality:{mode:'direct',audioTrack:2}});
+  expect(body).toMatchObject({EnableDirectPlay:false,EnableDirectStream:true,EnableTranscoding:false,AllowVideoStreamCopy:true,AllowAudioStreamCopy:true,MediaSourceId:'edition',AudioStreamIndex:2});
 });

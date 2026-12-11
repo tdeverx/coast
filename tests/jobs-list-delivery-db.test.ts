@@ -59,7 +59,7 @@ run('export acknowledges the sent snapshot when another local edit commits durin
       return {updated:1,skipped_ids:[]};
     }
     return[{id:1,movie:movie(external[0])}];
-  },'fixture','fixture');
+  },'fixture');
   const sending=exportTraktListToAdapter(userId,connection.id,{listId:list.id},{adapter,sync,connection});
   await ready;
   try{await addListItem(userId,list.id,second);}finally{release();}

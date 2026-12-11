@@ -610,6 +610,7 @@
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
+      "src/lib/ui/components/NextEpisodeScreen.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PartyCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
@@ -888,6 +889,7 @@
     ],
     "usedBy": [
       "src/lib/ui/components/MediaCard.svelte",
+      "src/lib/ui/components/NextEpisodeScreen.svelte",
       "src/lib/ui/components/WorkActions.svelte"
     ],
     "dynamicComposition": false
@@ -1005,6 +1007,7 @@
       "src/lib/ui/components/MediaDetailRows.svelte",
       "src/lib/ui/components/MediaDetails.svelte",
       "src/lib/ui/components/MediaPage.svelte",
+      "src/lib/ui/components/NextEpisodeScreen.svelte",
       "src/lib/ui/pages/SectionDetails.svelte",
       "src/routes/discover/+page.svelte",
       "src/routes/for-you/+page.svelte",

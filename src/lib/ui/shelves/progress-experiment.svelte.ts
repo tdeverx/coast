@@ -13,7 +13,7 @@ import {progressCardStyle} from '#lib/ui/progress-card-style.js';
 import {profileRowPath} from '#lib/profile/url.js';
 import type {ShelfSource, ShelfControl} from './types';
 
-export type ProgressExperimentSourceOptions={category?:'screen'|'game'|'reading';type:'progress-experiment';username?:string;title?:string;profile?:boolean;showEmpty?:boolean;layout?:'row'|'grid';initial?:ProgressExperimentContent;filters?:ProgressExperimentOptions};
+export type ProgressExperimentSourceOptions={category?:'screen'|'game'|'reading';type:'progress-experiment';username?:string;title?:string;profile?:boolean;showEmpty?:boolean;layout?:'row'|'grid';initial?:ProgressExperimentContent;filters?:ProgressExperimentOptions;omitIds?:string[]};
 export function createProgressExperimentSource(get:()=>ProgressExperimentSourceOptions):ShelfSource {
   const {api,preview}=useClient(),location=useShelfLocation();
   const initial=$derived(get().initial);
@@ -109,7 +109,7 @@ export function createProgressExperimentSource(get:()=>ProgressExperimentSourceO
     get title(){return get().title ?? (get().username?'Watching':'Progress');},
     get items(){
       if(loadedOwner!==ownerKey||scopedCategory&&resource.data.category!==scopedCategory||resource.data.view!==view||resource.data.kind!==current.kind||resource.data.scope!==current.scope)return [];
-      const items=resource.data.items.filter(item=>!['album','track','artist'].includes(item.kind)&&categoryEnabled({...page.data,features:page.data.capabilities},item.kind==='game'?'game':['book','comic'].includes(item.kind)?item.kind:'screen'));
+      const items=resource.data.items.filter(item=>!get().omitIds?.includes(item.id)&&!['album','track','artist'].includes(item.kind)&&categoryEnabled({...page.data,features:page.data.capabilities},item.kind==='game'?'game':['book','comic'].includes(item.kind)?item.kind:'screen'));
       return items;
     },
     get busy(){return resource.busy;},get ready(){return resource.ready;},get error(){return resource.error;},

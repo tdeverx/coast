@@ -13,6 +13,22 @@ import { safeFields } from '../src/lib/diagnostics';
 import { retryDelayMs } from '../src/lib/server/queue';
 
 describe('provider network boundary', () => {
+  test('cancelling a relayed response resolves when aborting fetch has already errored its body',async()=>{
+    const original=globalThis.fetch;let upstreamAborted=false;
+    try{
+      globalThis.fetch=Object.assign(async(_url:unknown,init?:RequestInit)=>new Response(new ReadableStream<Uint8Array>({
+        start(output){init?.signal?.addEventListener('abort',()=>{upstreamAborted=true;output.error(init.signal?.reason);},{once:true});}
+      })),{preconnect:original.preconnect});
+      const response=await secureProviderFetch({baseUrl:'https://1.1.1.1',approved:true},'/video',{}, {stream:true});
+      await expect(response.body!.cancel()).resolves.toBeUndefined();
+      expect(upstreamAborted).toBe(true);
+      globalThis.fetch=Object.assign(async()=>new Response(new ReadableStream<Uint8Array>({
+        pull(output){output.error(new Error('Provider transfer failed'));}
+      })),{preconnect:original.preconnect});
+      const failed=await secureProviderFetch({baseUrl:'https://1.1.1.1',approved:true},'/broken-video',{}, {stream:true});
+      await expect(failed.arrayBuffer()).rejects.toThrow('Provider transfer failed');
+    }finally{globalThis.fetch=original;}
+  });
   test('buffered provider responses cannot extend the total deadline by dripping chunks',async()=>{
     const original=globalThis.fetch;let cancelled=false,timer:ReturnType<typeof setInterval>|undefined;
     try{
@@ -78,6 +94,16 @@ describe('provider network boundary', () => {
     }
     for (const ip of ['1.1.1.1', '8.8.8.8', '2606:4700:4700::1111'])
       expect(isAllowedAddress(ip)).toBe(true);
+  });
+  test('well-known DNS64 accepts only public embedded IPv4 destinations', () => {
+    for(const address of ['64:ff9b::808:808','64:ff9b::8.8.8.8','0064:ff9b:0000:0000:0000:0000:1210:0001'])
+      expect(isAllowedAddress(address),address).toBe(true);
+    for(const address of ['64:ff9b::127.0.0.1','64:ff9b::10.0.0.1','64:ff9b::172.16.1.1',
+      '64:ff9b::192.168.1.1','64:ff9b::169.254.169.254','64:ff9b::100.64.0.1','64:ff9b::0.0.0.0',
+      '64:ff9b::224.0.0.1','64:ff9b::192.0.2.1','64:ff9b::198.18.0.1','64:ff9b:1::808:808']){
+      expect(isAllowedAddress(address,false),address).toBe(false);
+      expect(isAllowedAddress(address,true),address).toBe(false);
+    }
   });
   test('requires approval, permitted protocol/port and configured reverse-proxy prefix', () => {
     expect(() => validateProviderUrl({ baseUrl: 'https://example.com' })).toThrow('administrator');

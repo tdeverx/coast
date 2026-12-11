@@ -19,7 +19,7 @@ try {
     let created = false;
     const env = { ...process.env, DATABASE_URL: url.toString(), TEST_DATABASE_URL: url.toString(), COAST_DB_TEST: '1', COAST_DATA_DIR: directory };
     try {
-      await admin.unsafe(`CREATE DATABASE ${name}`);
+      await admin.unsafe(`CREATE DATABASE ${name} TEMPLATE template0 ENCODING 'UTF8'`);
       created = true;
       const migration = await Bun.spawn([process.execPath, 'scripts/migrate.ts'], { env, stdout: 'inherit', stderr: 'inherit' }).exited;
       // Bulk import fixtures and their FK cleanup exceed Bun's 5s default on CI.

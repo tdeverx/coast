@@ -4,6 +4,7 @@ import {eq} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
 import {users,providerInstances,providerConnections,media} from '../src/lib/server/db/schema';
 import {TraktAdapter} from '../src/lib/providers/trakt/adapter.server';
+import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 import {defaultSyncPreferences} from '../src/lib/providers/contracts';
 import {ingestMetadata} from '../src/lib/catalogue/service.server';
 import {pollLiveFromAdapter,deliverCheckinToAdapter} from '../src/lib/social/trakt.server';
@@ -30,7 +31,7 @@ beforeAll(async()=>{
   if(route==='/checkin'&&init?.method==='POST'){remote={id:700,started_at:new Date().toISOString(),expires_at:new Date(Date.now()+60000).toISOString(),action:'checkin',type:'movie',movie};return {id:700,watched_at:(remote as {started_at:string}).started_at,movie};}
   if(route==='/checkin'&&init?.method==='DELETE'){remote=null;return null;}
   throw Error('Unexpected fixture request: '+path);
- },'fixture','fixture');
+ },'fixture');
  context={instance,connection,adapter,sync};
 });
 afterAll(async()=>{
@@ -97,7 +98,7 @@ run('Adventure Time S01E02 accepts a Trakt start receipt without recording a wat
     expect(init?.method).toBe('POST');
     requests.push(JSON.parse(String(init?.body)));
     return {id:0,action:'start',progress:18.06};
-  }, 'fixture', 'fixture');
+  }, 'fixture');
   await executeLiveScrobbleToAdapter(userId, context.connection.id,
     {mediaId:episode.id,sessionId,event:'start',progress:18.06}, {...context,adapter});
   expect(requests).toEqual([{episode:{ids:{trakt:traktId}},progress:18.06,app_version:'0.1.0'}]);
@@ -126,10 +127,24 @@ run('playback scrobble evidence prevents feedback and unknown delivery cannot cr
  expect(calls.filter(c=>c==='POST /scrobble/stop')).toHaveLength(1);
 });
 
+run('a rejected Trakt completion preserves local history and cannot dispatch a second play',async()=>{
+ const sessionId=crypto.randomUUID(),input={mediaId:workId,sessionId,event:'stop',progress:100};
+ await track(userId,{mediaId:workId,action:'watch',source:'coast',sourceEventId:'playback:'+sessionId,rewatch:true});
+ const before=await getSql()`select * from tracking_events where user_id=${userId} and source_event_id=${'playback:'+sessionId}`;
+ let attempts=0;
+ const adapter=new TraktAdapter(async()=>{attempts++;throw new ProviderHttpError(422);},'fixture');
+ const deliver=()=>executeLiveScrobbleToAdapter(userId,context.connection.id,input,{...context,adapter});
+ await expect(deliver()).rejects.toMatchObject({status:422,diagnosticStage:'trakt-scrobble-stop'});
+ expect(await getSql()`select * from tracking_events where user_id=${userId} and source_event_id=${'playback:'+sessionId}`).toEqual(before);
+ expect(await getSql()`select state,remote_id from social_scrobble_deliveries where session_id=${sessionId}`).toEqual([{state:'uncertain',remote_id:null}]);
+ await expect(deliver()).rejects.toThrow('uncertain');
+ expect(attempts).toBe(1);
+});
+
 run('a pause receipt cannot mark a completed play as confirmed or trigger a second scrobble',async()=>{
  const input={mediaId:workId,sessionId:crypto.randomUUID(),event:'stop',progress:100};
  let attempts=0;
- const adapter=new TraktAdapter(async()=>{attempts++;return {id:801,action:'pause',progress:99};},'fixture','fixture');
+ const adapter=new TraktAdapter(async()=>{attempts++;return {id:801,action:'pause',progress:99};},'fixture');
  const deliver=()=>executeLiveScrobbleToAdapter(userId,context.connection.id,input,{...context,adapter});
  await expect(deliver()).rejects.toThrow('did not confirm a completed play');
  expect(await getSql()`select state,remote_id from social_scrobble_deliveries where session_id=${input.sessionId}`).toEqual([{state:'uncertain',remote_id:null}]);
@@ -155,7 +170,7 @@ run('disabling Trakt import or live activity clears just the current observation
    expect(before.work_id).toBe(workId);
    let release!:()=>void,entered!:()=>void;
    const started=new Promise<void>(done=>{entered=done;}),held=new Promise<void>(done=>{release=done;});
-   const delayed=new TraktAdapter(async()=>{entered();await held;return observation;},'fixture','fixture');
+   const delayed=new TraktAdapter(async()=>{entered();await held;return observation;},'fixture');
    const poll=pollLiveFromAdapter(userId,connection.id,{...scoped,adapter:delayed}).catch((error:unknown)=>error);
    try {
     await started;

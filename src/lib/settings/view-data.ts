@@ -30,6 +30,8 @@ export function settingsDefaults(settings: Pick<UserSettings, 'collection'>, pol
     subtitlesAlways: policy.subtitlesAlways,
     subtitlePrompt: false,
     preferOriginalAudio: true,
+    autoplayNext: true,
+    autoplayCountdownSeconds: 15,
     notificationLevel: null,
   };
 }

@@ -6,6 +6,7 @@ import { getDb } from '#lib/server/db/index.js';
 import { providerConnections, traktCatalogueIssues as issues } from '#lib/server/db/schema.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { traktEntry } from './trakt-identity.server';
+import {tagDiagnosticStage} from '#lib/server/queue/index.js';
 
 /** Keep catalogue issues shared across imports without retaining account or list data. */
 export function createTraktImportMatcher(userId: string, connectionId: string) {
@@ -29,7 +30,12 @@ export function createTraktImportMatcher(userId: string, connectionId: string) {
     const matched = await resolveTrakt(record).catch(error => {
       if (error instanceof CatalogueIdentityConflict) reason = 'conflicting-ids';
       else if (error instanceof ProviderHttpError && [404, 410].includes(error.status)) reason = 'missing-tmdb-item';
-      else throw error;
+      else {
+        // Identity resolution reads TMDB metadata. A failed lookup must not tell
+        // the member to reconnect their successfully authenticated Trakt account.
+        if(error instanceof ProviderHttpError)tagDiagnosticStage(error,'tmdb-metadata');
+        throw error;
+      }
       return null;
     });
     const { instanceId, known } = await (review ??= loadIssues());

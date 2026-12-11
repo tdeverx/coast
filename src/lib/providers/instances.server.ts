@@ -133,6 +133,7 @@ export async function configureInstance(adminId: string, input: unknown, signal?
       }).filter(([, value]) => !!value)
     ),
   };
+  if(data.provider==='trakt')delete secret.clientSecret;
   if (data.provider === 'tmdb') {
     if (data.apiKey) delete secret.accessToken;
     else if (data.accessToken) delete secret.apiKey;
@@ -391,7 +392,7 @@ export function instanceTransport(instance: typeof providerInstances.$inferSelec
   return async (path: string, init?: RequestInit) => {
     signal?.throwIfAborted();
     const config = await instanceFetchConfig(instance);
-    if (instance.provider === 'trakt' && ['/oauth/device/code', '/oauth/device/token', '/oauth/token'].includes(path)) {
+    if (instance.provider === 'trakt' && ['/oauth/token', '/oauth/revoke'].includes(path)) {
       config.baseUrl = 'https://auth.trakt.tv';
       config.allowPrivateNetwork = false;
     }

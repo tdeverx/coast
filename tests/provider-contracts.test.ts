@@ -598,12 +598,12 @@ describe('Seerr permissions and season scope', () => {
     await expect(unrelated.adapter.create(seasonScope)).rejects.toMatchObject({name:'ValiError'});
   });
 });
-test('Trakt uses server-held OAuth application credentials and validates tokens', async () => {
+test('Trakt PKCE exchanges and refreshes omit the secret without legacy auth', async () => {
   let sent: Record<string, unknown> = {};
   const adapter = new TraktAdapter(
     async (path, init) => {
       sent = JSON.parse(String(init?.body));
-      expect(path).toBe('/oauth/device/token');
+      expect(path).toBe('/oauth/token');
       return {
         access_token: 'token',
         refresh_token: 'refresh',
@@ -613,11 +613,12 @@ test('Trakt uses server-held OAuth application credentials and validates tokens'
         scope: 'public',
       };
     },
-    'client',
-    'secret'
+    'client'
   );
-  expect((await adapter.finishDevice('device')).access_token).toBe('token');
-  expect(sent).toMatchObject({ code: 'device', client_id: 'client', client_secret: 'secret' });
+  expect((await adapter.exchangeCode('code','verifier','https://coast.example/connections/trakt/callback')).access_token).toBe('token');
+  expect(sent).toEqual({code:'code',code_verifier:'verifier',client_id:'client',redirect_uri:'https://coast.example/connections/trakt/callback',grant_type:'authorization_code'});
+  await adapter.refresh('refresh','https://coast.example/connections/trakt/callback');expect(sent.client_secret).toBeUndefined();
+  expect(sent.redirect_uri).toBe('https://coast.example/connections/trakt/callback');
 });
 describe('Trakt list and nullable metadata contracts', () => {
   test('reads all personal list and mixed-item pages without losing order', async () => {
@@ -645,8 +646,7 @@ describe('Trakt list and nullable metadata contracts', () => {
         }
         return values.slice((page - 1) * 100, page * 100);
       },
-      'client',
-      'secret'
+      'client'
     );
     expect((await adapter.lists()).map((list) => list.ids.trakt)).toEqual(
       lists.map((list) => list.ids.trakt)
@@ -676,8 +676,7 @@ describe('Trakt list and nullable metadata contracts', () => {
         { type: 'season', season: null, show: null },
         { type: 'episode', episode: null, show: null },
       ],
-      'client',
-      'secret'
+      'client'
     );
     const records = await adapter.read('ratings');
     expect(records[0].season).toEqual({
@@ -698,7 +697,7 @@ describe('Trakt list and nullable metadata contracts', () => {
       { title: 'Movie', runtime: '90', ids: { trakt: 1 } },
       { title: null, runtime: 90, ids: { trakt: 1 } },
     ]) {
-      const adapter = new TraktAdapter(async () => [{ type: 'movie', movie }], 'client', 'secret');
+      const adapter = new TraktAdapter(async () => [{ type: 'movie', movie }], 'client');
       await expect(adapter.listItems('42')).rejects.toThrow();
     }
   });
@@ -849,7 +848,7 @@ test('Trakt accepts existing list items and zero deletions but rejects partial o
   const payload = {movies:[{ids:{trakt:11}}]};
   const list = {updated_at:'2026-11-01T00:00:00Z',item_count:3};
   let receipt: unknown = {added:counts,existing:{...counts,movies:1},not_found:{movies:[],episodes:null},list};
-  const adapter = new TraktAdapter(async () => receipt, 'client', 'secret');
+  const adapter = new TraktAdapter(async () => receipt, 'client');
   await adapter.writeList('example', payload);
   await adapter.write('watchlist', payload);
   receipt = {deleted:counts,not_found:{},list};
@@ -873,7 +872,7 @@ test('Trakt accepts existing list items and zero deletions but rejects partial o
 
 test('Trakt playback acknowledges the requested action only after a valid scrobble receipt', async () => {
   let receipt: unknown = {id:12,action:'pause',progress:41.21};
-  const adapter = new TraktAdapter(async () => receipt, 'client', 'secret');
+  const adapter = new TraktAdapter(async () => receipt, 'client');
   expect(await adapter.scrobble('pause','movie',{trakt:1},41.21)).toMatchObject({id:12,action:'pause'});
   await expect(adapter.scrobble('start','movie',{trakt:1},41.21)).rejects.toMatchObject({code:'invalid-request'});
   expect(await adapter.scrobble('stop','movie',{trakt:1},41.21)).toMatchObject({action:'pause'});
@@ -894,6 +893,18 @@ test('Trakt playback acknowledges the requested action only after a valid scrobb
   }
 });
 
+test('Trakt scrobbles validate identities and percentages before making a request',async()=>{
+  let calls=0,body:unknown;
+  const adapter=new TraktAdapter(async(_path,init)=>{calls++;body=JSON.parse(String(init?.body));return {id:0,action:'start',progress:0};},'client');
+  const invalidIds:Record<string,string|number>[]=[{},{trakt:0},{tmdb:-1},{tvdb:1.2},{trakt:Number.MAX_SAFE_INTEGER+1},{imdb:'private invalid ID'},{unknown:123}];
+  for(const ids of invalidIds)
+    await expect(adapter.scrobble('start','movie',ids,0)).rejects.toThrow();
+  for(const progress of [NaN,Infinity,-1,101])await expect(adapter.scrobble('start','movie',{trakt:1},progress)).rejects.toThrow();
+  expect(calls).toBe(0);
+  await adapter.scrobble('start','episode',{trakt:'123',imdb:'tt456'},0);
+  expect(body).toEqual({episode:{ids:{trakt:123,imdb:'tt456'}},progress:0,app_version:'0.1.0'});
+});
+
 test('Trakt cleared progress deletes only the matching media kind and identity', async () => {
   const deleted: string[] = [];
   const adapter = new TraktAdapter(
@@ -908,7 +919,6 @@ test('Trakt cleared progress deletes only the matching media kind and identity',
         { id: 12, movie: { title: 'Other', ids: { trakt: 2 } } },
       ];
     },
-    'fixture',
     'fixture',
     'fixture'
   );
@@ -932,4 +942,12 @@ test('Jellyfin shared scans omit account state and activity scans omit expensive
   expect(calls[1].get('enableImages')).toBe('false');
   expect(calls[1].get('fields')).not.toContain('Overview');
   expect(calls[1].get('minDateLastSaved')).toBeNull();
+});
+
+test('Jellyfin media segments retain typed intro/recap/outro times in seconds',async()=>{
+ const adapter=new JellyfinAdapter(async(path,init)=>{
+  expect(path).toBe('/MediaSegments/item');expect(new Headers(init?.headers).get('Authorization')).toContain('Token="token"');
+  return {Items:[{Type:'Intro',StartTicks:100000000,EndTicks:200000000},{Type:'Recap',StartTicks:0,EndTicks:90000000},{Type:'Outro',StartTicks:900000000,EndTicks:1000000000},{Type:'Outro',StartTicks:8,EndTicks:2}]};
+ },'device','token');
+ expect(await adapter.mediaSegments('item')).toEqual([{type:'Intro',start:10,end:20},{type:'Recap',start:0,end:9},{type:'Outro',start:90,end:100}]);
 });

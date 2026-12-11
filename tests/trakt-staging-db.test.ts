@@ -45,7 +45,7 @@ run('history pages survive interruption; stale leases roll back effects; apply r
     const page=Number(new URL(path,'https://fixture.invalid').searchParams.get('page'));reads.push(page);
     if(page===2&&fail)throw new Error('Interrupted staged page');
     return all.slice((page-1)*100,page*100);
-  },'client','secret');
+  },'client');
   await reconcileProviderValue(userId,connectionId,absentId,'history',{value:true},{source:'trakt'});
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   let [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
@@ -99,7 +99,7 @@ run('history rechecks a legacy snapshot and keeps linked watches after a short p
       reads.push(page);
       if (page === 2 && interrupted) throw new Error('Next history page unavailable');
       return pages[page - 1] ?? [];
-    }, 'client', 'secret');
+    }, 'client');
     const execute = (id: string) => jobExecution.run({ id, attempts: 1, purpose: 'scheduled',
       started: performance.now(), checkpoints: 0 }, () => importTraktFromAdapter(person.id, account.id, { adapter, sync }));
     async function finish(id: string) {
@@ -151,7 +151,7 @@ run('changed provider activity restarts incomplete census before applying observ
     const page=Number(new URL(path,'https://fixture.invalid').searchParams.get('page'));pages++;
     if(page===1)return Array.from({length:100},(_,index)=>({id:500+index,watched_at:date(500+index),movie}));
     activity='second';return[];
-  },'client','secret');
+  },'client');
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
@@ -169,7 +169,7 @@ run('synthetic 2,000-event history completes in bounded chunks and retains every
     if(path==='/sync/last_activities')return{all:'benchmark-stable'};
     const page=Number(new URL(path,'https://fixture.invalid').searchParams.get('page'));pages++;
     return all.slice((page-1)*100,page*100);
-  },'client','secret');
+  },'client');
   const durations:number[]=[],started=performance.now();let yields=0,maxPages=0,complete=false;
   for(let chunks=0;chunks<100;chunks++){
     const before=pages,start=performance.now();
@@ -187,7 +187,7 @@ run('synthetic 2,000-event history completes in bounded chunks and retains every
 
 run('repeated activity changes back off with a fresh fence and a stable retry can converge',async()=>{
   const db=getDb(),id=await action();let version=0,changing=true;
-  const adapter=new TraktAdapter(async(path)=>path==='/sync/last_activities'?{all:String(changing?++version:version)}:[],'client','secret');
+  const adapter=new TraktAdapter(async(path)=>path==='/sync/last_activities'?{all:String(changing?++version:version)}:[],'client');
   for(let restart=0;restart<3;restart++)await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,4)).rejects.toThrow('changed repeatedly');
   const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
@@ -216,7 +216,7 @@ run('staging is removed on reconnect, connection deletion and terminal-only rete
   generation=crypto.randomUUID();
   await db.update(s.providerConnections).set({accountGeneration:generation}).where(eq(s.providerConnections.id,connectionId));
   expect(await db.select().from(s.traktImportStages)).toHaveLength(0);
-  const adapter=new TraktAdapter(async()=>({all:'stable'}),'client','secret');
+  const adapter=new TraktAdapter(async()=>({all:'stable'}),'client');
   await expect(execute(id,adapter)).rejects.toThrow('execution changed');
   await db.update(s.outboxActions).set({state:'cancelled'}).where(eq(s.outboxActions.id,id));
   id=await action();const stage=await seed(id);

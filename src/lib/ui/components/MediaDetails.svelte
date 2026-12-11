@@ -1,7 +1,7 @@
 <script lang="ts">
  import {page} from '$app/state';
  import {workFriendFilters} from '#lib/social/model.js';
- import {canShowTaste,detailActivity,detailTaste} from '../pages/detail';
+ import {detailActivity} from '../pages/detail';
  import type {Snippet} from 'svelte';
  import MediaPage from './MediaPage.svelte';
  import Shelf from './Shelf.svelte';
@@ -9,7 +9,6 @@
  import type {DetailPage,DetailRow} from '../pages/detail';
  import type {DetailRowsModel} from '../pages/detail-rows';
  import {artworkColour} from '../artwork-colour';
- import TasteMatch from '#lib/profile/TasteMatch.svelte';
  import Gallery from '#lib/media/Gallery.svelte';
  import {cardGallery,type GalleryAsset} from '#lib/media/gallery.js';
  let {view,model,section,detailHref,gallery=[],galleryWorkId,artwork=[],before=[],after=[],intro,hierarchy,heroActions:actions,children:content}:{view:DetailPage;model?:DetailRowsModel;section?:string|null;detailHref?:string;gallery?:GalleryAsset[];galleryWorkId?:string;artwork?:(string|null|undefined)[];before?:DetailRow[];after?:DetailRow[];intro?:Snippet;hierarchy?:Snippet;heroActions?:Snippet;children?:Snippet}=$props();
@@ -19,7 +18,6 @@
  const workId=$derived(view.item&&'workId' in view.item?view.item.workId: view.item&&/^[0-9a-f-]{36}$/.test(view.item.id)?view.item.id:undefined);
  const mediaHref=$derived.by(()=>{const url=new URL(destination);url.searchParams.set('section','media');return url.pathname+url.search;});
  const mediaKind=$derived(view.item?.kind==='game'?'game':view.item?.kind==='book'||view.item?.kind==='comic'?'reading':view.item?.kind==='album'||view.item?.kind==='track'||view.item?.kind==='artist'?'music':'screen');
- const tasteTarget=$derived(page.data.user && !selectedSection && canShowTaste(view.item,page.data.capabilities) ? detailTaste(view.item) : undefined);
  const activityHref=$derived.by(()=>{const url=new URL(destination);url.searchParams.set('section','activity');return url.pathname+url.search;});
  const colours=$derived([...new Set([...artwork,view.item?.backdrop,view.item?.artwork?.backdrop,view.item?.poster,view.item?.artwork?.primary,
   ...(view.parents??[]).flatMap(parent=>[parent.backdrop,parent.poster]),view.item?.artwork?.thumb,view.item?.artwork?.banner].filter((url):url is string=>!!url))]);
@@ -39,9 +37,6 @@
  {#if selectedSection!=='media'}
  {@render intro?.()}
  {@render hierarchy?.()}
- {#if tasteTarget&&page.data.user}
-  {#key `${page.data.user.id}:${tasteTarget.group??'title'}:${tasteTarget.workId}`}<TasteMatch {...tasteTarget} kind={view.item?.kind} rating={view.item?.rating}/>{/key}
- {/if}
  {#each before as row(row.key)}<Shelf {...row.shelf} />{/each}
  {#if model&&selectedSection!=='activity'}<MediaDetailRows {model} section={selectedSection}/>{/if}
  {/if}

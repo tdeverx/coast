@@ -9,7 +9,7 @@ import {rate} from '../src/lib/core/ratings/service.server';
 import {track} from '../src/lib/core/tracking/service.server';
 import {createList,getList} from '../src/lib/core/lists/service.server';
 import {progressData} from '../src/lib/server/queries/progress';
-import {workActionData,workCardsById} from '../src/lib/collection/query.server';
+import {workActionData,workCards,workCardsById} from '../src/lib/collection/query.server';
 import {activityFeed} from '../src/lib/social/queries.server';
 import {createPlan,planningData} from '../src/lib/planning/service.server';
 import {gameDetailData} from '../src/lib/games/detail.server';
@@ -74,6 +74,7 @@ suite('verified game groups',()=>{
   const missing=crypto.randomUUID(),cards=await workCardsById(user,user,[root,child,missing]);
   expect([...cards.keys()]).toEqual([root,child]);
   expect(cards.get(child)).toBe(cards.get(root));expect(cards.get(child)?.id).toBe(root);
+  expect((await workCards(user,user,[root,child,root])).map(card=>card.id)).toEqual([root]);
   expect(cards.get(child)).toMatchObject({available:false,collected:false});
   await track(user,{mediaId:child,action:'collect',value:true});
   expect((await workCardsById(user,user,[child])).get(child)).toMatchObject({available:false,collected:true});

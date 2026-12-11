@@ -19,8 +19,8 @@ beforeAll(async()=>{
  if(!enabled)return;
  const db=getSql();
  await db`insert into users(id,username,role) values(${user},${`recommendations-${user}`},'admin')`;
- await db`insert into provider_instances(id,provider,name,base_url,credentials) values(${instance},'tmdb','Recommendation fixture','https://fixture.invalid',${await encryptCredential(JSON.stringify({apiKey:'fixture'}))}),(${traktInstance},'trakt','Personal fixture','https://fixture.invalid',${await encryptCredential(JSON.stringify({clientId:'fixture',clientSecret:'fixture'}))})`;
- const token=await encryptCredential(JSON.stringify({access_token:'fixture',refresh_token:'fixture',created_at:Math.floor(Date.now()/1000),expires_in:3600}));
+ await db`insert into provider_instances(id,provider,name,base_url,credentials) values(${instance},'tmdb','Recommendation fixture','https://fixture.invalid',${await encryptCredential(JSON.stringify({apiKey:'fixture'}))}),(${traktInstance},'trakt','Personal fixture','https://fixture.invalid',${await encryptCredential(JSON.stringify({clientId:'fixture'}))})`;
+ const token=await encryptCredential(JSON.stringify({access_token:'fixture',refresh_token:'fixture',created_at:Math.floor(Date.now()/1000),expires_in:3600,redirect_uri:'https://coast.example/connections/trakt/callback'}));
  const [account]=await db`insert into provider_connections(id,user_id,instance_id,external_user_id,credentials) values(${connection},${user},${traktInstance},'fixture',${token}) returning account_generation`;generation=account.account_generation;
  for(const [index,id] of works.entries()){
   await db`insert into media(id,kind,title) values(${id},'movie','Seed fixture')`;

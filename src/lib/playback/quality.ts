@@ -33,7 +33,7 @@ const bibliographicLanguages: Record<string, string> = {
   geo: 'ka', ger: 'de', gre: 'el', ice: 'is', mac: 'mk', mao: 'mi', may: 'ms', per: 'fa',
   rum: 'ro', slo: 'sk', tib: 'bo', wel: 'cy',
 };
-function audioLanguage(value?: string | null) {
+export function audioLanguage(value?: string | null) {
   const code = value?.trim().toLowerCase().replaceAll('_', '-');
   if (!code || !/^[a-z]{2,3}(?:-[a-z0-9]+)*$/.test(code) || /^(und|zxx|mul)(-|$)/.test(code)) return;
   try {
@@ -55,15 +55,24 @@ export function originalAudioTrack(streams: readonly MediaStream[], language?: s
 }
 
 export function requiresQualityEncoding(quality?: PlaybackQuality) {
-  return !!quality && (quality.mode === 'transcode' || quality.maxHeight !== undefined || quality.audioTrack !== undefined ||
+  return !!quality && (quality.mode === 'transcode' || quality.maxHeight !== undefined ||
     quality.audioChannels !== undefined || quality.videoCodec !== undefined || quality.audioCodec !== undefined);
 }
 export function qualitySourceAllowed(source: PlaybackSource, quality?: PlaybackQuality) {
   if (quality?.audioTrack === undefined) return true;
   return source.streams.some(stream => stream.type === 'Audio' && stream.index === quality.audioTrack);
 }
+/** Track selection can remux compatible streams without granting permission to encode them. */
+export function remuxStreamPath(path: string) {
+  const url = new URL(path, 'http://coast.invalid');
+  const overrides = { VideoCodec: 'copy', AudioCodec: 'copy', AllowVideoStreamCopy: 'true', AllowAudioStreamCopy: 'true' };
+  const keys = new Set(Object.keys(overrides).map(key => key.toLowerCase()));
+  for (const key of [...url.searchParams.keys()]) if (keys.has(key.toLowerCase())) url.searchParams.delete(key);
+  for (const [key, value] of Object.entries(overrides)) url.searchParams.set(key, value);
+  return url.pathname + url.search;
+}
 export function qualityStreamPath(path: string, quality: PlaybackQuality) {
-  if (!requiresQualityEncoding(quality)) return path;
+  if (!requiresQualityEncoding(quality) && quality.audioTrack === undefined) return path;
   const url = new URL(path, 'http://coast.invalid');
   const overrides: Record<string, string> = {};
   if (quality.maxHeight) overrides.MaxHeight = String(quality.maxHeight);

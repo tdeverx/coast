@@ -756,9 +756,16 @@
           }}
         >
           {#if !viewer?.access?.libraryOnly}
+            <SettingsGroup inline label="Autoplay" disabled={busy}>
+              <SettingsSwitch label="Play next automatically" icon="play" descriptionBelow bind:checked={prefs.autoplayNext}
+                description="Start the next episode or movie after the countdown." />
+              <SettingsField label="Countdown (seconds)" hint="Choose 1–120 seconds before the next title starts.">
+                {#snippet children(help)}<input aria-describedby={help} type="number" min="1" max="120" step="1" required disabled={!prefs.autoplayNext} bind:value={prefs.autoplayCountdownSeconds} />{/snippet}
+              </SettingsField>
+            </SettingsGroup>
             <SettingsGroup inline label="Audio" disabled={busy}>
               <SettingsSwitch label="Prefer original audio" icon="volume" descriptionBelow bind:checked={prefs.preferOriginalAudio}
-                description="Use the original-language track when available. Otherwise, use the source’s default audio." />
+                description="Use original-language audio when available. Otherwise, use the default audio with your preferred subtitles, if available." />
             </SettingsGroup>
             <SettingsGroup inline label="Subtitles" disabled={busy}>
               <SettingsSwitch label="Always enable subtitles" icon="subtitles" descriptionBelow bind:checked={prefs.subtitlesAlways}

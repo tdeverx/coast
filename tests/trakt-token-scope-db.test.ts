@@ -3,7 +3,7 @@ import {eq,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {decryptCredential,encryptCredential} from '../src/lib/server/security/credentials';
-import {finishTraktDevice,getTrakt,startTraktDevice,updateSyncPreferences} from '../src/lib/providers/trakt/connection.server';
+import {finishTraktAuthorization,getTrakt,startTraktAuthorization,updateSyncPreferences} from '../src/lib/providers/trakt/connection.server';
 
 import * as instances from '../src/lib/providers/instances.server';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
@@ -19,7 +19,7 @@ beforeAll(async()=>{
   const [user]=await db.insert(s.users).values({username:`trakt-token-${tag}`}).returning();userId=user.id;
   const credentials=await encryptCredential(JSON.stringify({clientId:'fixture-client',clientSecret:'fixture-secret'}));
   const [instance]=await db.insert(s.providerInstances).values({provider:'trakt',name:tag,baseUrl:'https://api.trakt.tv',credentials}).returning();instanceId=instance.id;
-  const token=await encryptCredential(JSON.stringify({access_token:'fixture-valid',refresh_token:'fixture-refresh',created_at:Math.floor(Date.now()/1000),expires_in:3600}));
+  const token=await encryptCredential(JSON.stringify({access_token:'fixture-valid',refresh_token:'fixture-refresh',created_at:Math.floor(Date.now()/1000),expires_in:3600,redirect_uri:'https://coast.example/connections/trakt/callback'}));
   const [connection]=await db.insert(s.providerConnections).values({userId,instanceId,externalUserId:tag,credentials:token}).returning();connectionId=connection.id;
 });
 afterAll(async()=>{if(enabled){const db=getDb();await db.delete(s.users).where(eq(s.users.id,userId));await db.delete(s.providerInstances).where(eq(s.providerInstances.id,instanceId));}});
@@ -108,15 +108,14 @@ run('restoring export cannot resume an adapter owned by a cancelled worker',asyn
   } finally {fetch.mockRestore();}
 });
 
-async function withDevice(testLink: (owner: string, upstream: {
+async function withAuthorization(testLink: (owner: string, upstream: {
   profileId: string; token: () => Promise<typeof fixtureTokens>; profile: () => Promise<void>;
 }) => Promise<void>) {
   const db = getDb();
   const [owner] = await db.insert(s.users).values({username:'device-'+crypto.randomUUID()}).returning();
   const upstream = {profileId:crypto.randomUUID() as string,token:async()=>fixtureTokens,profile:async()=>{}};
   const transport = spyOn(instances, 'instanceTransport').mockReturnValue(async path => {
-    if (path === '/oauth/device/code') return { device_code:crypto.randomUUID(),user_code:'FIXTURE',verification_url:'https://fixture.invalid/device',expires_in:600,interval:0 };
-    if (path === '/oauth/device/token') return upstream.token();
+    if (path === '/oauth/token') return upstream.token();
     if (path === '/users/settings') { await upstream.profile(); return {user:{username:'Fixture',ids:{uuid:upstream.profileId}}}; }
     throw new Error('Unexpected synthetic Trakt call.');
   });
@@ -124,7 +123,7 @@ async function withDevice(testLink: (owner: string, upstream: {
   finally { transport.mockRestore(); await db.delete(s.users).where(eq(s.users.id,owner.id)); }
 }
 
-run('Trakt device and refresh credentials go to the auth host while account reads go to the API host', async () => {
+run('Trakt OAuth credentials go to the auth host while account reads go to the API host', async () => {
   const [instance] = await getDb().select().from(s.providerInstances).where(eq(s.providerInstances.id,instanceId));
   const destinations: string[] = [];
   const transport = spyOn(providerFetch, 'createProviderTransport').mockImplementation(config => async path => {
@@ -133,98 +132,152 @@ run('Trakt device and refresh credentials go to the auth host while account read
   });
   try {
     const send = instances.instanceTransport(instance);
-    const paths = ['/oauth/device/code','/oauth/device/token','/oauth/token','/users/settings'];
+    const paths = ['/oauth/token','/oauth/revoke','/users/settings'];
     for (const path of paths) await send(path);
-    expect(destinations).toEqual(paths.map((path, index) => (index < 3 ? 'https://auth.trakt.tv' : 'https://api.trakt.tv') + path));
+    expect(destinations).toEqual(paths.map((path, index) => (index < 2 ? 'https://auth.trakt.tv' : 'https://api.trakt.tv') + path));
   } finally { transport.mockRestore(); }
 });
 
-run('device linking preserves account identity while the displayed code owns per-feature consent', async () => {
-  await withDevice(async(owner, upstream) => {
-    const db = getDb(), accountA = upstream.profileId;
-    const lookup = async () => (await db.select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner)))[0];
-    const link = async (sync = initialTraktSync()) => {
-      const request = await startTraktDevice(owner,instanceId,sync);
-      const pending = await lookup();
-      expect(pending.credentials).not.toContain(request.challengeId);
-      const stored = JSON.parse(await decryptCredential(pending.credentials!));
-      expect(stored).toMatchObject({challengeId:request.challengeId,sync});
-      await finishTraktDevice(owner,instanceId,request.challengeId);
-      return lookup();
-    };
-    const a = await link();
-    expect(a.settings).toMatchObject({traktSync:selected(true,false)});
-    const chosen = selected(true,true);
-    chosen.import.ratings = false;
-    chosen.import.collection = true;
-    await db.update(s.providerConnections).set({status:'disconnected',credentials:null,settings:{...a.settings,traktSync:chosen}}).where(eq(s.providerConnections.id,a.id));
-    const [write] = await db.insert(s.outboxActions).values({userId:owner,connectionId:a.id,accountGeneration:a.accountGeneration,kind:'trakt.export',payload:{category:'watchlist'}}).returning();
-    const same = await link(selected(false,false));
-    expect(same.accountGeneration).toBe(a.accountGeneration);
-    expect(same.settings).toMatchObject({traktSync:selected(false,false)});
-    expect((await db.select().from(s.outboxActions).where(eq(s.outboxActions.id,write.id)))[0].state).toBe('cancelled');
-    const disconnect = () => db.update(s.providerConnections).set({status:'disconnected',credentials:null}).where(eq(s.providerConnections.id,a.id));
-    await disconnect();
-    upstream.profileId=crypto.randomUUID();
-    const b = await link(selected(false,true));
-    expect(b.accountGeneration).not.toBe(a.accountGeneration);
-    expect(b.settings).toMatchObject({traktSync:selected(false,true)});
-    await disconnect();
-    upstream.profileId=accountA;
-    const restored=await link(chosen);
-    expect(restored.syncAccountId).toBe(a.syncAccountId);
-    expect(restored.settings).toMatchObject({traktSync:chosen});
+const authorizationContext={origin:'https://coast.example',sessionId:'fixture-browser-session',returnTo:'/settings/connections' as const};
+const callback=(authorization:{url:string})=>{
+ const signIn=new URL(authorization.url),url=new URL('/connections/trakt/callback',authorizationContext.origin);
+ url.searchParams.set('state',signIn.searchParams.get('state')!);url.searchParams.set('code','fixture-authorization-code');return url;
+};
+run('PKCE linking queues the selected first imports even when recurring Trakt jobs are disabled',async()=>{
+ const db=getDb(),[instance]=await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,instanceId));
+ await db.update(s.providerInstances).set({settings:{...instance.settings,trackingEnabled:false,listsEnabled:false}}).where(eq(s.providerInstances.id,instanceId));
+ try{await withAuthorization(async owner=>{
+  const sync=selected(false,false);sync.import.history=true;sync.import.lists=true;
+  const authorization=await startTraktAuthorization(owner,instanceId,authorizationContext,sync);
+  const linked=await finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId);
+  const [connection]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,linked.connection.id));
+  const jobs=await db.select().from(s.outboxActions).where(eq(s.outboxActions.connectionId,linked.connection.id));
+  expect(jobs.map(job=>job.kind).sort()).toEqual(['trakt.import','trakt.lists-import']);
+  for(const job of jobs){expect(job.accountGeneration).toBe(connection.accountGeneration);expect(job.payload).toMatchObject({initialImport:true,_manual:true,_jobPurpose:'bootstrap'});}
+  expect((await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,instanceId)))[0].settings).toMatchObject({trackingEnabled:false,listsEnabled:false});
+ });}finally{await db.update(s.providerInstances).set({settings:instance.settings}).where(eq(s.providerInstances.id,instanceId));}
+});
+run('PKCE linking preserves account identities and the selected per-feature consent',async()=>{
+ await withAuthorization(async(owner,upstream)=>{
+  const db=getDb(),accountA=upstream.profileId;
+  const lookup=async()=>(await db.select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner)))[0];
+  const link=async(sync=initialTraktSync())=>{
+   const authorization=await startTraktAuthorization(owner,instanceId,authorizationContext,sync),url=new URL(authorization.url);
+   const pending=await lookup(),stored=JSON.parse(await decryptCredential(pending.credentials!));
+   expect(pending.credentials).not.toContain(stored.verifier);expect(url.searchParams.has('code_verifier')).toBe(false);
+   expect(stored.sync).toEqual(sync);expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+   expect(url.searchParams.get('code_challenge')).toBe(new Bun.CryptoHasher('sha256').update(stored.verifier).digest('base64url'));
+   await finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId);return lookup();
+  };
+  const first=await link(),chosen=selected(true,true);chosen.import.ratings=false;chosen.import.collection=true;
+  const disconnect=()=>db.update(s.providerConnections).set({status:'disconnected',credentials:null}).where(eq(s.providerConnections.id,first.id));
+  await disconnect();
+  const [write]=await db.insert(s.outboxActions).values({userId:owner,connectionId:first.id,accountGeneration:first.accountGeneration,kind:'trakt.export',payload:{category:'watchlist'}}).returning();
+  const same=await link(selected(false,false));expect(same.accountGeneration).toBe(first.accountGeneration);
+  expect(same.settings.traktSync).toEqual(selected(false,false));
+  expect((await db.select().from(s.outboxActions).where(eq(s.outboxActions.id,write.id)))[0].state).toBe('cancelled');
+  await disconnect();upstream.profileId=crypto.randomUUID();const other=await link(selected(false,true));
+  expect(other.accountGeneration).not.toBe(first.accountGeneration);expect(other.settings.traktSync).toEqual(selected(false,true));
+  await disconnect();upstream.profileId=accountA;const restored=await link(chosen);
+  expect(restored.syncAccountId).toBe(first.syncAccountId);expect(restored.settings.traktSync).toEqual(chosen);
+ });
+});
+run('overlapping and replaced PKCE callbacks cannot exchange twice or publish stale consent',async()=>{
+ await withAuthorization(async(owner,upstream)=>{
+  const first=await startTraktAuthorization(owner,instanceId,authorizationContext,selected(false,true));
+  let entered!:()=>void,release!:()=>void,exchanges=0;
+  const started=new Promise<void>(resolve=>entered=resolve),held=new Promise<void>(resolve=>release=resolve);
+  upstream.token=async()=>{exchanges++;entered();await held;return fixtureTokens;};
+  const outstanding=finishTraktAuthorization(owner,callback(first),authorizationContext.sessionId).catch((cause:unknown)=>cause);
+  try{
+   await started;
+   await expect(finishTraktAuthorization(owner,callback(first),authorizationContext.sessionId)).rejects.toThrow('already being verified');expect(exchanges).toBe(1);
+   const next=await startTraktAuthorization(owner,instanceId,authorizationContext);release();
+   expect(await outstanding).toMatchObject({status:409});
+   await expect(finishTraktAuthorization(owner,callback(first),authorizationContext.sessionId)).rejects.toThrow('another browser');
+   expect(exchanges).toBe(1);
+   await finishTraktAuthorization(owner,callback(next),authorizationContext.sessionId);
+   const [saved]=await getDb().select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner));
+   expect(saved.settings.traktSync).toEqual(initialTraktSync());
+   await expect(finishTraktAuthorization(owner,callback(next),authorizationContext.sessionId)).rejects.toThrow('replaced or cancelled');
+  }finally{release();await outstanding;}
+ });
+});
+run('PKCE rejects wrong browser, user, origin, state, repeated fields, expired and declined attempts before exchange',async()=>{
+ await withAuthorization(async(owner,upstream)=>{
+  let exchanges=0;upstream.token=async()=>{exchanges++;return fixtureTokens;};
+  const authorization=await startTraktAuthorization(owner,instanceId,authorizationContext),url=callback(authorization);
+  await expect(finishTraktAuthorization(owner,url,'another-browser')).rejects.toThrow('another browser');
+  await expect(finishTraktAuthorization(userId,url,authorizationContext.sessionId)).rejects.toThrow('replaced or cancelled');
+  const wrongOrigin=new URL(url);wrongOrigin.host='other.example';
+  await expect(finishTraktAuthorization(owner,wrongOrigin,authorizationContext.sessionId)).rejects.toThrow('another browser');
+  const wrongState=new URL(url);wrongState.searchParams.set('state',instanceId+'.wrong');
+  await expect(finishTraktAuthorization(owner,wrongState,authorizationContext.sessionId)).rejects.toThrow('another browser');
+  const repeated=new URL(url);repeated.searchParams.append('code','second');
+  await expect(finishTraktAuthorization(owner,repeated,authorizationContext.sessionId)).rejects.toThrow('Invalid');
+  const denied=new URL(url);denied.searchParams.delete('code');denied.searchParams.set('error','access_denied');
+  await expect(finishTraktAuthorization(owner,denied,authorizationContext.sessionId)).rejects.toThrow('cancelled');
+  const next=await startTraktAuthorization(owner,instanceId,authorizationContext),db=getDb();
+  const [row]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner));
+  const expired={...JSON.parse(await decryptCredential(row.credentials!)),expiresAt:0};
+  await db.update(s.providerConnections).set({credentials:await encryptCredential(JSON.stringify(expired))}).where(eq(s.providerConnections.id,row.id));
+  await expect(finishTraktAuthorization(owner,callback(next),authorizationContext.sessionId)).rejects.toThrow('expired');expect(exchanges).toBe(0);
+ });
+});
+run('PKCE saves exchanged tokens across a profile outage and works without a client secret',async()=>{
+ const db=getDb(),[instance]=await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,instanceId));
+ await db.update(s.providerInstances).set({credentials:await encryptCredential(JSON.stringify({clientId:'fixture-client'}))}).where(eq(s.providerInstances.id,instanceId));
+ try{await withAuthorization(async(owner,upstream)=>{
+  const authorization=await startTraktAuthorization(owner,instanceId,authorizationContext);let exchanges=0;
+  upstream.token=async()=>{exchanges++;return fixtureTokens;};upstream.profile=async()=>{throw new ProviderHttpError(503);};
+  await expect(finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId)).rejects.toMatchObject({status:503});
+  upstream.profile=async()=>{};
+  expect(await finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId)).toMatchObject({returnTo:`/settings/connections?service=${instanceId}`});expect(exchanges).toBe(1);
+  const [saved]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner));
+  expect(JSON.parse(await decryptCredential(saved.credentials!)).redirect_uri).toBe('https://coast.example/connections/trakt/callback');
+  upstream.token=async()=>{exchanges++;return {...fixtureTokens,created_at:Math.floor(Date.now()/1000)};};
+  await getTrakt(owner,saved.id);
+  const [refreshed]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,saved.id));
+  expect(JSON.parse(await decryptCredential(refreshed.credentials!)).redirect_uri).toBe('https://coast.example/connections/trakt/callback');
+  await getTrakt(owner,saved.id);expect(exchanges).toBe(2);
+ });}finally{await db.update(s.providerInstances).set({credentials:instance.credentials}).where(eq(s.providerInstances.id,instanceId));}
+});
+run('loopback HTTP PKCE linking retains its exact callback through token resolution and refresh',async()=>{
+ for(const origin of ['http://127.0.0.1:5291','http://localhost:5291','http://[::1]:5291']){
+  await withAuthorization(async(owner,upstream)=>{
+   const context={...authorizationContext,origin},redirectUri=origin+'/connections/trakt/callback';
+   for(const invalid of ['http://coast.example','http://192.168.0.18:5291','http://0.0.0.0:5291'])
+    await expect(startTraktAuthorization(owner,instanceId,{...context,origin:invalid})).rejects.toThrow('HTTPS');
+   const authorization=await startTraktAuthorization(owner,instanceId,context);
+   const signIn=new URL(authorization.url),response=new URL(redirectUri);
+   expect(signIn.searchParams.get('redirect_uri')).toBe(redirectUri);
+   response.searchParams.set('state',signIn.searchParams.get('state')!);response.searchParams.set('code','fixture-loopback-code');
+   const fragment=new URL(response);fragment.hash='fragment';
+   await expect(finishTraktAuthorization(owner,fragment,context.sessionId)).rejects.toThrow('another browser');
+   const linked=await finishTraktAuthorization(owner,response,context.sessionId),db=getDb();
+   const read=async()=>JSON.parse(await decryptCredential((await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,linked.connection.id)))[0].credentials!));
+   expect((await read()).redirect_uri).toBe(redirectUri);
+   let refreshes=0;upstream.token=async()=>{refreshes++;return {...fixtureTokens,created_at:Math.floor(Date.now()/1000)};};
+   await getTrakt(owner,linked.connection.id);expect(refreshes).toBe(1);
+   expect((await read()).redirect_uri).toBe(redirectUri);
+   await getTrakt(owner,linked.connection.id);expect(refreshes).toBe(1);
   });
+ }
 });
 
-run('overlapping and replaced polls cannot spend a second code or publish stale consent', async () => {
-  await withDevice(async(owner,upstream) => {
-    const first = await startTraktDevice(owner,instanceId,selected(false,true));
-    let entered!:()=>void, release!:()=>void, exchanges=0;
-    const started = new Promise<void>(done=>{entered=done;}), held = new Promise<void>(done=>{release=done;});
-    upstream.token = async () => { exchanges++; entered(); await held; return fixtureTokens; };
-    const outstanding = finishTraktDevice(owner,instanceId,first.challengeId).catch((error:unknown)=>error);
-    try {
-      await started;
-      expect(await finishTraktDevice(owner,instanceId,first.challengeId)).toEqual({pending:true});
-      expect(exchanges).toBe(1);
-      const next=await startTraktDevice(owner,instanceId);
-      release();
-      expect(await outstanding).toMatchObject({status:409,message:expect.stringContaining('replaced or cancelled')});
-      await expect(finishTraktDevice(owner,instanceId,first.challengeId)).rejects.toThrow('replaced or cancelled');
-      expect(exchanges).toBe(1);
-      expect(await finishTraktDevice(owner,instanceId,next.challengeId)).toMatchObject({pending:false});
-      const [saved]=await getDb().select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner));
-      expect(saved.settings.traktSync).toEqual(initialTraktSync());
-    } finally { release(); await outstanding; }
-  });
-});
-
-run('Trakt polling honors Retry-After, stops on denial and resumes identity verification after a transient outage',async()=>{
-  await withDevice(async(owner,upstream)=>{
-    const db=getDb();
-    const attempt=await startTraktDevice(owner,instanceId);
-    let exchanges=0;
-    upstream.token=async()=>{exchanges++;throw new ProviderHttpError(429,45);};
-    const poll=()=>finishTraktDevice(owner,instanceId,attempt.challengeId), before=Date.now();
-    expect(await poll()).toEqual({pending:true});
-    expect(await poll()).toEqual({pending:true});
-    expect(exchanges).toBe(1);
-    const [row]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner));
-    const saved=JSON.parse(await decryptCredential(row.credentials!));
-    expect(saved.interval).toBe(5);
-    expect(saved.nextPoll).toBeGreaterThanOrEqual(before+45_000);
-    await db.update(s.providerConnections).set({credentials:await encryptCredential(JSON.stringify({...saved,nextPoll:0}))}).where(eq(s.providerConnections.id,row.id));
-    upstream.token=async()=>{throw new ProviderHttpError(418);};
-    await expect(poll()).rejects.toThrow('declined');
-    await expect(poll()).rejects.toThrow('replaced or cancelled');
-    const next=await startTraktDevice(owner,instanceId);
-    exchanges=0;
-    upstream.token=async()=>{exchanges++;return fixtureTokens;};
-    upstream.profile=async()=>{throw new ProviderHttpError(503);};
-    await expect(finishTraktDevice(owner,instanceId,next.challengeId)).rejects.toThrow('503');
-    upstream.profile=async()=>{};
-    expect(await finishTraktDevice(owner,instanceId,next.challengeId)).toMatchObject({pending:false});
-    expect(exchanges).toBe(1);
-  });
+run('PKCE respects provider cooldowns and invalidates a rejected code without linking',async()=>{
+ await withAuthorization(async(owner,upstream)=>{
+  await expect(startTraktAuthorization(owner,instanceId,{...authorizationContext,origin:'http://coast.example'})).rejects.toThrow('HTTPS');
+  const authorization=await startTraktAuthorization(owner,instanceId,authorizationContext),db=getDb();let exchanges=0;
+  upstream.token=async()=>{exchanges++;throw new ProviderHttpError(429,45);};
+  const before=Date.now();
+  await expect(finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId)).rejects.toMatchObject({status:429});
+  await expect(finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId)).rejects.toThrow('already being verified');
+  const [row]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.userId,owner));
+  const pending=JSON.parse(await decryptCredential(row.credentials!));expect(pending.claimUntil).toBeGreaterThanOrEqual(before+45000);expect(exchanges).toBe(1);
+  await db.update(s.providerConnections).set({credentials:await encryptCredential(JSON.stringify({...pending,claimUntil:0}))}).where(eq(s.providerConnections.id,row.id));
+  upstream.token=async()=>{exchanges++;throw new ProviderHttpError(400);};
+  await expect(finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId)).rejects.toMatchObject({status:400});
+  expect((await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,row.id)))[0]).toMatchObject({credentials:null,status:'disconnected'});
+ });
 });

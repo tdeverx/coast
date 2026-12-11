@@ -5,7 +5,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { listProviders, configureInstance } from '#lib/providers/instances.server.js';
 import { setInstanceEnabled, deleteInstance } from '#lib/application/provider-sources.server.js';
 import { connectJellyfin, updateJellyfinPlaybackImport } from '#lib/providers/jellyfin/connection.server.js';
-import { startTraktDevice, finishTraktDevice, updateSyncPreferences } from '#lib/providers/trakt/connection.server.js';
+import { startTraktAuthorization, updateSyncPreferences } from '#lib/providers/trakt/connection.server.js';
 import { disconnectProvider } from '#lib/application/provider-sources.server.js';
 import { updateProviderSchedule, runProviderJob } from '#lib/providers/maintenance.server.js';
 import { musicLibrary, musicDetails, setMusicFavourite } from '#lib/music/service.server.js';
@@ -51,9 +51,7 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
       else if (path[1] === 'steam' && path[2] === 'start' && method === 'POST')
         result = await (await import('#lib/providers/steam/connection.server.js')).startSteam(uid,uuid(body.instanceId),url.origin);
       else if (path[1] === 'trakt' && path[2] === 'start' && method === 'POST')
-        result = await startTraktDevice(uid, uuid(body.instanceId), body.traktSync);
-      else if (path[1] === 'trakt' && path[2] === 'finish' && method === 'POST')
-        result = await finishTraktDevice(uid, uuid(body.instanceId), uuid(body.challengeId));
+        result = await startTraktAuthorization(uid, uuid(body.instanceId),{origin:url.origin,sessionId:context.locals.home?.sessionId??'',returnTo:'/settings/connections'},body.traktSync);
       else if (path[2] === 'music' && path.length === 5 && path[4] === 'artwork' && method === 'GET')
         return await streamMusicArtwork(uid, uuid(path[1]), path[3], request);
       else if (path[2] === 'music' && path.length === 3 && method === 'GET')

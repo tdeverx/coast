@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { OpenLibraryAdapter } from '../src/lib/providers/openlibrary/adapter.server';
 import { ComicVineAdapter } from '../src/lib/providers/comic-vine/adapter.server';
-import { readingPlainText, READING_PROVIDER_PAGE_LIMIT } from '../src/lib/reading/model';
+import { openLibraryKind, readingPlainText, READING_PROVIDER_PAGE_LIMIT } from '../src/lib/reading/model';
 import { ProviderHttpError } from '../src/lib/server/security/provider-fetch';
 import { readingCard, readingHero } from '../src/lib/reading/presentation';
 import { jellyfinComicVineId, jellyfinOpenLibraryId } from '../src/lib/providers/jellyfin/reading.server';
@@ -21,6 +21,27 @@ test('Jellyfin Comic Vine identities accept issue permalinks without guessing vo
 
 const book = { key: '/works/OL123W', title: 'A Book', author_name: ['Writer'], subject: ['Fiction'], first_publish_year: 2001, cover_i: 42, edition_key: ['OL456M'] };
 const issue = { id: 123, site_detail_url: 'https://comicvine.gamespot.com/a-series-12/4000-123/', resource_type: 'issue', name: null, issue_number: '½', volume: { id: 456, name: 'A Series' }, description: '<p>A &amp; B</p><script>unsafe()</script>', store_date: '2001-02-03', image: { super_url: 'https://comicvine.gamespot.com/a/uploads/scale_large/1/2/123-cover.jpg' }, person_credits: [{ name: 'Writer', role: 'writer' }, { name: 'Artist', role: 'penciler' }] };
+
+test('Open Library defaults ambiguous prose and books about comics to book',()=>{
+  for(const subjects of [[],['Fiction'],['Fantasy fiction','English fiction','Graphic novels'],['Comics in education'],['Comic books, strips, etc. -- History and criticism'],['Graphic novels','Study and teaching']])
+    expect(openLibraryKind(subjects,'A work')).toBe('book');
+  expect(openLibraryKind(['Graphic novels'],'Understanding Comics')).toBe('book');
+  for(const subjects of [['Comic books, strips, etc.'],['Graphic novels','Superheroes'],['Manga'],['Bandes dessinées']])
+    expect(openLibraryKind(subjects,'A series')).toBe('comic');
+  for(const title of ['The Hobbit: A Graphic Novel','The Hobbit (Graphic Novel)','A story: Manga Adaptation','A story: Comic Book Edition'])
+    expect(openLibraryKind(['Fantasy fiction','Graphic novels'],title)).toBe('comic');
+});
+
+test('Open Library search and details agree on mixed prose and an explicit graphic adaptation',async()=>{
+  for(const title of ['The Hobbit','The Hobbit: A Graphic Novel']){
+    const subjects=['Fantasy fiction','English fiction','Graphic novels'];
+    const document={...book,key:'/works/OL27482W',title,subject:subjects};
+    const adapter=new OpenLibraryAdapter(async path=>path.startsWith('/works/')?{key:document.key,title,subjects}:{docs:[document],numFound:1});
+    const expected=title==='The Hobbit'?'book':'comic';
+    expect((await adapter.search(title)).items[0]).toMatchObject({kind:expected,externalId:'OL27482W'});
+    expect(await adapter.details('OL27482W')).toMatchObject({kind:expected,externalId:'OL27482W'});
+  }
+});
 
 describe('experimental Open Library book provider', () => {
   test('search uses one paged request and retains work and edition identities separately', async () => {

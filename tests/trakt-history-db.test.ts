@@ -39,7 +39,7 @@ run('history applies oldest-first across pages, retains equal-date order and sup
     const page = Number(new URL(path, 'https://fixture.invalid').searchParams.get('page'));
     if (page === 2 && fail) throw new Error('Interrupted history page');
     return all.slice((page - 1) * 100, page * 100);
-  }, 'client', 'secret');
+  }, 'client');
   await expect(importTraktFromAdapter(userId, connectionId, { adapter, sync })).rejects.toThrow('Interrupted history page');
   expect(await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId, userId))).toHaveLength(0);
   fail = false;

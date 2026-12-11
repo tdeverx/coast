@@ -5,7 +5,7 @@ import { readingWorks, readingGroups, readingGroupMembers, workIdentifiers, work
 import {namedFeatures} from '#lib/social/taste-profile.js';
 import { DomainError } from '#lib/core/errors.js';
 import { openLibraryEditionIdSchema, readingReferenceSchema, readingIdentitySchema, readingGroupSchema, readingProviderForId, type ReadingMetadata, type ReadingCatalogueFacts } from '#lib/reading/model.js';
-import { requireFeatureInTransaction } from '#lib/server/features.js';
+import { lockFeaturePolicyInTransaction, requireFeatureInTransaction } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(500));
@@ -74,11 +74,8 @@ export async function importReading(metadata: ReadingMetadata, userId: string | 
     issueNumber: input.issueNumber ?? null,
   };
   return getDb().transaction(async (tx) => {
-    if (userId) await requireFeatureInTransaction(tx, userId, input.kind);
-    else {
-      const [admission] = await tx.execute<{ enabled: boolean }>(sql`select coast_shared_feature_enabled(${input.kind}) as enabled`);
-      if (!admission.enabled) throw new AppError(404, 'This medium is disabled.', 'experimental_disabled');
-    }
+    // Policy locks precede identity locks; the saved medium is resolved before its admission check.
+    if (userId) await lockFeaturePolicyInTransaction(tx, userId);
     // Every identity is locked in the same order, including aliases, before writing.
     for (const identity of identities) {
       const key = `reading:${identity.provider}:${identity.externalId}`;
@@ -89,6 +86,13 @@ export async function importReading(metadata: ReadingMetadata, userId: string | 
       sql`${workIdentifiers.kind} in ('book','comic')`)));
     const registered = await tx.select().from(workIdentifiers).where(identityCondition);
     const existingIds = [...new Set(registered.map(identity => identity.workId))];
+    const [existing] = existingIds.length === 1 ? await tx.select().from(readingWorks).where(eq(readingWorks.id, existingIds[0])) : [];
+    const kind = existing?.kind ?? input.kind;
+    if (userId) await requireFeatureInTransaction(tx, userId, kind);
+    else {
+      const [admission] = await tx.execute<{ enabled: boolean }>(sql`select coast_shared_feature_enabled(${kind}) as enabled`);
+      if (!admission.enabled) throw new AppError(404, 'This medium is disabled.', 'experimental_disabled');
+    }
     if (existingIds.length > 1)
       throw new DomainError('These identities already belong to separate saved works. Resolve the conflict before combining them.', 409, 'identity_conflict');
     async function saveFeatures(workId: string) {
@@ -101,16 +105,11 @@ export async function importReading(metadata: ReadingMetadata, userId: string | 
     }
     let item;
     if (existingIds.length) {
-      const [existing] = await tx.select().from(readingWorks).where(eq(readingWorks.id, existingIds[0]));
-      const upgrade = existing?.kind === 'book' && input.kind === 'comic' && existing.provider === 'openlibrary' && input.provider === 'openlibrary' && existing.externalId === input.externalId;
-      if (!existing || existing.kind !== input.kind && !upgrade)
+      const sameOpenLibraryIdentity = input.provider === 'openlibrary' && registered.some(identity => identity.provider === input.provider && identity.externalId === input.externalId);
+      if (!existing || existing.kind !== input.kind && !sameOpenLibraryIdentity || kind === 'book' && identities.some(identity => identity.provider === 'comic-vine'))
         throw new DomainError('This provider identity refers to a different work.', 409, 'identity_conflict');
-      if (upgrade) {
-        await tx.update(works).set({ category: 'comic', kind: 'comic' }).where(eq(works.id, existing.id));
-        await tx.update(workIdentifiers).set({ kind: 'comic' }).where(eq(workIdentifiers.workId, existing.id));
-      }
       // Alternate-source enrichment never changes UUIDs or overwrites primary metadata.
-      const update = existing.provider === input.provider && existing.externalId === input.externalId ? {...values} : {
+      const update = existing.provider === input.provider && existing.externalId === input.externalId ? {...values, kind: existing.kind} : {
         overview: existing.overview ?? values.overview,
         coverUrl: existing.coverUrl ?? values.coverUrl,
         pageCount: existing.pageCount ?? values.pageCount,
@@ -129,12 +128,12 @@ export async function importReading(metadata: ReadingMetadata, userId: string | 
       const [work] = await tx.insert(works).values({ category: input.kind, kind: input.kind }).returning({ id: works.id });
       [item] = await tx.insert(readingWorks).values({ id: work.id, ...values }).returning();
     }
-    await tx.insert(workIdentifiers).values(identities.map(identity => ({ workId: item.id, ...identity, kind: input.kind }))).onConflictDoNothing();
+    await tx.insert(workIdentifiers).values(identities.map(identity => ({ workId: item.id, ...identity, kind: item.kind }))).onConflictDoNothing();
     const saved = await tx.select().from(workIdentifiers).where(identityCondition);
     if (saved.length !== identities.length || saved.some(identity => identity.workId !== item.id))
       throw new DomainError('This provider identity changed. Retry the import.', 409, 'identity_conflict');
     await saveFeatures(item.id);
-    if(group&&input.kind==='comic'&&input.provider===group.provider){
+    if(group&&item.kind==='comic'&&input.provider===group.provider){
       const [changedGroup]=await tx.insert(readingGroups).values({...group,kind:input.kind}).onConflictDoUpdate({target:[readingGroups.provider,readingGroups.externalId],set:{title:group.title},setWhere:sql`${readingGroups.title} is distinct from ${group.title}`}).returning();
       const container=changedGroup??(await tx.select().from(readingGroups).where(and(eq(readingGroups.provider,group.provider),eq(readingGroups.externalId,group.externalId))))[0];
       await tx.delete(readingGroupMembers).where(and(eq(readingGroupMembers.workId,item.id),

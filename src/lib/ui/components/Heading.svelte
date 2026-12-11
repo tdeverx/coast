@@ -48,7 +48,9 @@
   {#if actions || previous || controls || next}<div class="actions">
     {@render actions?.()}
     {#if previous || controls || next}<div class="page-navigation">
-      {@render previous?.()}{@render controls?.()}{@render next?.()}
+      {#if previous}<div class="row-navigation-arrow">{@render previous()}</div>{/if}
+      {@render controls?.()}
+      {#if next}<div class="row-navigation-arrow">{@render next()}</div>{/if}
     </div>{/if}
   </div>{/if}
 </svelte:element>
@@ -99,13 +101,18 @@
     flex-wrap: wrap;
     gap: 12px;
   }
+  .row-navigation-arrow {display:contents;}
   @media (max-width: 600px) {
-    .identity:has(:global(.picker-container)) {
+    .row-header {justify-content:flex-start;}
+    .identity,.row-header .actions,.row-header .page-navigation {display:contents;}
+    .row-header .filters {
       flex-basis: 100%;
+      order:1;
+      justify-content:flex-start;
+      flex-wrap:wrap;
     }
-    .actions {
-      margin-left: auto;
-    }
+    .actions {margin-left:auto;}
+    .row-header .row-navigation-arrow,.row-header :global(.availability-toggle) {display:none;}
   }
   a {
     display: inline-flex;

@@ -1080,14 +1080,13 @@ run(
       allowPrivateNetwork: true,
       allowedPorts: [server.port!],
     });
-    const initial = new TraktAdapter(transport, 'synthetic-client', 'synthetic-secret');
-    const tokens = await initial.refresh('synthetic-refresh');
+    const initial = new TraktAdapter(transport, 'synthetic-client');
+    const tokens = await initial.refresh('synthetic-refresh','https://coast.example/connections/trakt/callback');
     expect(tokens.access_token).toBe('synthetic-refreshed');
     expect(tokens.refresh_token).toBe('synthetic-next-refresh');
     const adapter = new TraktAdapter(
         transport,
         'synthetic-client',
-        'synthetic-secret',
         tokens.access_token
       ),
       sync = { ...defaultSyncPreferences, history: true };
@@ -1128,7 +1127,6 @@ run('Trakt durable export reconciles a lost response before retrying history', a
         allowedPorts: [server.port!],
       }),
       'synthetic-client',
-      'synthetic-secret',
       'synthetic-refreshed'
     ),
     sync = { ...defaultSyncPreferences, history: true };

@@ -342,7 +342,16 @@ export async function workSummaries(ownerId: string, viewerId: string | null, id
 /** Ordered cards for rendering; their identity stays canonical. */
 export async function workCards(...args:Parameters<typeof readWorkCards>):Promise<(MediaView|MediaCardPresentation)[]> {
   const {ids,cards}=await readWorkCards(...args);
-  return ids.flatMap(id=>cards.has(id)?[cards.get(id)!]:[]);
+  const games=new Set<string>();
+  return ids.flatMap(id=>{
+    const card=cards.get(id);
+    if(!card)return [];
+    if(card.kind==='game'){
+      if(games.has(card.id))return [];
+      games.add(card.id);
+    }
+    return [card];
+  });
 }
 /** Join persisted concrete IDs to canonical cards without losing version-specific events. */
 export async function workCardsById(...args:Parameters<typeof readWorkCards>) {

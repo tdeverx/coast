@@ -3,6 +3,7 @@ import { anthologyTmdb, isAnthologyRoot } from '#lib/catalogue/anthology.server.
 import type { Database } from '#lib/server/db/index.js';
 import { outboxActions, providerConnections, socialLiveState } from '#lib/server/db/schema.js';
 import { traktJobFeatures, traktJobKinds, traktPreferences, trackingFeatures, type TraktDirection, type TraktFeature } from './access';
+import {AppError} from '#lib/server/security/errors.js';
 
 /** Match the same complete, explicitly writable grant as traktAccess before admitting native changes. */
 export const traktFeatureAllowed = (direction: TraktDirection, feature?: TraktFeature) =>
@@ -13,6 +14,35 @@ export const traktImportAllowed = traktFeatureAllowed('import');
 export const traktExportAllowed = traktFeatureAllowed('export');
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/** Linking is explicit one-off consent, independent of the recurring schedule. */
+export async function enqueueInitialTraktImports(tx:Tx,connection:typeof providerConnections.$inferSelect){
+ const [current]=await tx.select().from(providerConnections).where(and(eq(providerConnections.id,connection.id),eq(providerConnections.userId,connection.userId),
+  eq(providerConnections.accountGeneration,connection.accountGeneration),eq(providerConnections.status,'connected'))).for('update');
+ if(!current)throw new AppError(409,'The connected account changed. Reconnect Trakt before importing.');
+ connection=current;
+ const sync=traktPreferences(connection.settings),jobs:Record<string,string>={};
+ const kinds=[...(trackingFeatures.some(feature=>sync.import[feature])?['trakt.import']:[]),...(sync.import.lists?['trakt.lists-import']:[])];
+ for(const kind of kinds){
+  const [policy]=await tx.execute<{allowed:boolean}>(sql`select coast_job_allowed(${connection.userId}::uuid,${kind},'{}'::jsonb) as allowed`);
+  if(!policy.allowed)throw new AppError(403,'This import is disabled by Coast feature settings.','feature_disabled');
+  const [existing]=await tx.select({id:outboxActions.id}).from(outboxActions).where(and(
+   eq(outboxActions.userId,connection.userId),eq(outboxActions.connectionId,connection.id),eq(outboxActions.accountGeneration,connection.accountGeneration),eq(outboxActions.kind,kind),
+   sql`${outboxActions.payload}->>'initialImport'='true'`,inArray(outboxActions.state,['pending','running','failed']))).limit(1);
+  if(existing){
+   jobs[kind]=existing.id;
+   await tx.execute(sql`update outbox_actions set payload=(payload-'_jobFailure')||'{"_manual":true,"_jobPurpose":"bootstrap"}'::jsonb,
+    state=case when state='failed' then 'pending' else state end,next_attempt_at=now(),last_error=null,updated_at=now() where id=${existing.id}::uuid`);
+  }else{
+   const [job]=await tx.insert(outboxActions).values({userId:connection.userId,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind,
+    payload:{initialImport:true,_manual:true,_jobPurpose:'bootstrap'},compactionKey:kind,createdAt:sql`clock_timestamp()`}).returning({id:outboxActions.id});
+   jobs[kind]=job.id;
+  }
+ }
+ await tx.update(providerConnections).set({settings:sql`${providerConnections.settings} || ${{initialTraktImport:{accountGeneration:connection.accountGeneration,jobs,completedAt:kinds.length?null:new Date().toISOString()}}}::jsonb`})
+  .where(and(eq(providerConnections.id,connection.id),eq(providerConnections.accountGeneration,connection.accountGeneration)));
+ return jobs;
+}
 
 /** Withdraw old work with the preference change, so re-enabling cannot replay it. */
 export async function cancelDisabledTraktJobs(tx: Tx, connection: typeof providerConnections.$inferSelect, previous?: Record<string, unknown>) {

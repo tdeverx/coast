@@ -6,7 +6,8 @@ import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { setupState } from '../src/lib/server/auth';
 import { actions as setupActions } from '../src/routes/setup/+page.server';
-import { beginOnboardingImports, onboardingStatus, pollOnboardingTrakt, startOnboardingTrakt } from '../src/lib/server/auth/onboarding';
+import {finishTraktAuthorization} from '../src/lib/providers/trakt/connection.server';
+import { beginOnboardingImports, onboardingStatus, startOnboardingTrakt } from '../src/lib/server/auth/onboarding';
 import { initialTraktSync } from '../src/lib/providers/trakt/access';
 import { encryptCredential } from '../src/lib/server/security/credentials';
 import * as instances from '../src/lib/providers/instances.server';
@@ -142,7 +143,7 @@ run('failed onboarding Trakt reconnect cancels stale evidence and completes only
   const transport = spyOn(instances, 'instanceTransport').mockReturnValue(async path => {
     calls.push(path);
     if (path === '/oauth/device/code') return { device_code: 'fixture-code', user_code: 'FIXTURE', verification_url: 'https://fixture.invalid/device', expires_in: 600, interval: 0 };
-    if (path === '/oauth/device/token') return { access_token: 'new-token', refresh_token: 'new-refresh', created_at: Math.floor(Date.now() / 1000), expires_in: 3600, token_type: 'bearer', scope: 'public' };
+    if (path === '/oauth/token') return { access_token: 'new-token', refresh_token: 'new-refresh', created_at: Math.floor(Date.now() / 1000), expires_in: 3600, token_type: 'bearer', scope: 'public' };
     if (path === '/users/settings') return { user: { username: 'reconnected', ids: { uuid: 'verified-replacement-account' } } };
     throw new Error(`Unexpected Trakt fixture path: ${path}`);
   });
@@ -150,15 +151,16 @@ run('failed onboarding Trakt reconnect cancels stale evidence and completes only
     expect(await onboardingStatus(owner.id)).toMatchObject({ reconnect: true, traktLinked: false, complete: false });
     const traktSync = initialTraktSync();
     traktSync.import.lists = true;
-    const challenge = await startOnboardingTrakt(owner.id, { instanceId: instance.id, traktSync });
-    expect(challenge).toMatchObject({ userCode: 'FIXTURE' });
+    const challenge = await startOnboardingTrakt(owner.id, { instanceId: instance.id, traktSync },{origin:'https://coast.example',sessionId:'onboarding-browser'});
+    expect(challenge.url).toStartWith('https://auth.trakt.tv/oauth/authorize?');
     const [pending] = await db.select().from(s.providerConnections).where(eq(s.providerConnections.id, connection.id));
     expect(pending.status).toBe('disconnected');
     expect(await db.select().from(s.availability).where(eq(s.availability.connectionId, connection.id)))
       .toMatchObject([{ state: 'unknown' }]);
     expect((await db.select().from(s.outboxActions).where(inArray(s.outboxActions.id, jobs.map(job => job.id)))).every(job => job.state === 'cancelled')).toBe(true);
     expect(await db.select().from(s.providerConnections).where(eq(s.providerConnections.id, healthy.id))).toEqual([healthy]);
-    expect(await pollOnboardingTrakt(owner.id, { instanceId: instance.id, challengeId: challenge.challengeId })).toEqual({ pending: false });
+    const callback=new URL('https://coast.example/connections/trakt/callback');callback.searchParams.set('state',new URL(challenge.url).searchParams.get('state')!);callback.searchParams.set('code','fixture-code');
+    await finishTraktAuthorization(owner.id,callback,'onboarding-browser');
     const [replaced] = await db.select().from(s.providerConnections).where(eq(s.providerConnections.id, connection.id));
     expect(replaced.externalUserId).toBe('verified-replacement-account');
     expect(replaced.accountGeneration).not.toBe(connection.accountGeneration);
@@ -179,9 +181,9 @@ run('failed onboarding Trakt reconnect cancels stale evidence and completes only
       userId: other.id, requiredProvider: 'trakt', traktConnectionId: healthy.id,
       traktAccountGeneration: healthy.accountGeneration,
     });
-    await expect(startOnboardingTrakt(other.id, { instanceId: instance.id })).rejects.toThrow('Disconnect');
+    await expect(startOnboardingTrakt(other.id, { instanceId: instance.id },{origin:'https://coast.example',sessionId:'other-browser'})).rejects.toThrow('Disconnect');
     expect(await db.select().from(s.providerConnections).where(eq(s.providerConnections.id, healthy.id))).toEqual([healthy]);
-    expect(calls.filter(path => path === '/oauth/device/token')).toHaveLength(1);
+    expect(calls.filter(path => path === '/oauth/token')).toHaveLength(1);
   } finally {
     transport.mockRestore();
     await db.delete(s.users).where(inArray(s.users.id, [owner.id, other.id]));

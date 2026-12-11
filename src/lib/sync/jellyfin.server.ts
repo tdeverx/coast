@@ -772,6 +772,26 @@ async function runJellyfinScan(
       await validateStagePage('reading',{items:page.items.map(item=>({id:item.Id})),total:page.total},access.offset,access.total);
       const start=access.offset;
       await importJellyfinReading({adapter,connection,instance},page.items,{access:scope==='user',scanId,
+        deferMetadata:async(book)=>{
+          // Retry only this observed file, independently of the multi-medium
+          // census. A metadata outage is neither a Jellyfin disconnect nor
+          // evidence that the file disappeared.
+          await db.transaction(async tx=>{
+            await ensureConnected(tx,true);
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${connectionId}`},0))`);
+            if(scope==='user')await tx.execute(sql`update availability a set state='unknown',scan_id=${scanId}::uuid
+              from provider_items pi join reading_works r on r.id=pi.media_id
+              where a.provider_item_id=pi.id and a.connection_id=${connectionId} and pi.instance_id=${instance.id}
+                and replace(lower(pi.external_id),'-','')=${book.Id}`);
+            const key=`reading-metadata:${scope}:${book.Id}`;
+            await tx.execute(sql`insert into outbox_actions(user_id,connection_id,account_generation,kind,payload,compaction_key)
+              select ${userId}::uuid,${connectionId}::uuid,${connection.accountGeneration}::uuid,'jellyfin.delta',
+                ${{scope:scope==='user'?'user':'library',video:[],music:[],reading:[book.Id],_jobPurpose:'live'}}::jsonb,${key}
+              where not exists(select 1 from outbox_actions where connection_id=${connectionId}::uuid
+                and account_generation=${connection.accountGeneration}::uuid and kind='jellyfin.delta'
+                and compaction_key=${key} and state in ('pending','running','failed'))`);
+          });
+        },
         expectedResetId:scope==='user'?resetId??null:undefined,checkpoint:async count=>{
           access={...access,offset:start+count,total:page.total};
           await saveJobCheckpoint(access);

@@ -87,10 +87,15 @@ import settingsCleanupRefresh from '../docs/audits/2026-12-03-settings-cleanup-s
 import seasonalReferenceRefresh from '../docs/audits/2026-12-04-seasonal-reference-sidebar-source-refresh.json';
 import rowArtworkReflectionsRefresh from '../docs/audits/2026-12-05-row-artwork-reflections-source-refresh.json';
 import gameGroupsRefresh from '../docs/audits/2026-12-11-game-groups-source-refresh.json';
+import backendQaRefresh from '../docs/audits/2026-12-11-backend-qa-source-refresh.json';
+import pkcePlaybackRefresh from '../docs/audits/2026-12-11-pkce-short-playback-source-refresh.json';
+import initialSyncContinuationReadingRefresh from '../docs/audits/2026-12-11-initial-sync-continuation-reading-source-refresh.json';
+import postplayUpcomingRefresh from '../docs/audits/2026-12-11-postplay-upcoming-source-refresh.json';
+import backendIntegrationRefresh from '../docs/audits/2026-12-11-backend-integration-source-refresh.json';
 
 type SourceRefresh = {previous: string; current: string};
 const sourceReceipts = [accountSourceRefresh, inviteFollowupSourceRefresh, housekeepingSourceRefresh, recommendationSourceRefresh, providerRowsSourceRefresh, viewportSourceRefresh, pausedTrackingSourceRefresh, progressFollowupSourceRefresh, menuReadRetrySourceRefresh, menuTrackingSourceRefresh, menuRolloutSourceRefresh, menuRolloutFollowupSourceRefresh, menuPlaybackEligibilitySourceRefresh, menuResolvedArtistSourceRefresh, menuStatusFeedbackSourceRefresh, subtitlePlaybackSourceRefresh, diagnosticsFollowupSourceRefresh, shelfSegmentsSourceRefresh, accessNotificationsSourceRefresh, legacyIntegritySourceRefresh, progressSegmentsSourceRefresh, unifiedProgressSourceRefresh, metadataPrioritySourceRefresh, tasteProfileEntrySourceRefresh, liveErrorSourceRefresh, clearGlassSourceRefresh, fullHistoryTasteSourceRefresh, providerDeliverySourceRefresh, traktFeatureSourceRefresh, tmdbOrderSetupSourceRefresh, playbackViewportCropSourceRefresh, playbackSystemMediaSourceRefresh, automaticAnthologiesSourceRefresh, anthologyReplaySourceRefresh, tasteWeightsSourceRefresh, tasteComparisonsSourceRefresh, tasteRatingClaritySourceRefresh, adminTasteBreakdownSourceRefresh, fixedTasteScaleSourceRefresh, tasteRatingInfluenceSourceRefresh, lightDarkGlassSourceRefresh];
-const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh].map(receipt => receipt.files);
+const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh].map(receipt => receipt.files);
 
 const movedSources: Readonly<Record<string, SourceRefresh & { path: string }>> = { ...appHousekeepingRefresh.movedFiles, ...traktCatalogueReviewRefresh.movedFiles, ...seasonalReferenceRefresh.movedFiles };
 
@@ -434,4 +439,46 @@ test('ordinary personal matches retain their selected rules, publication boundar
   for (const [path, hash] of Object.entries(review.supportingFiles))
     await expectCurrentSource(path, hash, 'Review the supporting source, fixtures and local measurements.');
   await expectCurrentSource(review.report, review.reportSha256, 'Review the permissions, replay and measurement boundaries.');
+});
+
+
+test('backend QA fixes retain scoped evidence without accepting the remaining handoff',async()=>{
+ expect(backendQaRefresh.blanketAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(backendQaRefresh.files))await expectCurrentSource(path,pin.current,'Review the scoped backend QA change.');
+ for(const[path,hash]of Object.entries(backendQaRefresh.supportingFiles))await expectCurrentSource(path,hash,'Review the isolated backend regressions.');
+ await expectCurrentSource(backendQaRefresh.report,backendQaRefresh.reportSha256,'Preserve the remaining backend decisions and acceptance boundaries.');
+});
+
+
+test('approved PKCE and short-video decisions retain their bounded acceptance evidence',async()=>{
+ expect(pkcePlaybackRefresh.blanketAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(pkcePlaybackRefresh.files))await expectCurrentSource(path,pin.current,'Review the approved PKCE and short-video changes.');
+ for(const[path,hash]of Object.entries(pkcePlaybackRefresh.supportingFiles))await expectCurrentSource(path,hash,'Review the exact callback and regression evidence.');
+ await expectCurrentSource(pkcePlaybackRefresh.report,pkcePlaybackRefresh.reportSha256,'Keep the next import-scheduling decision explicit.');
+});
+
+
+test('initial sync, post-play reads and reading classification retain scoped follow-up evidence',async()=>{
+ const review=initialSyncContinuationReadingRefresh;
+ expect(review.blanketAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(review.files))await expectCurrentSource(path,pin.current,'Review the approved follow-up without accepting unresolved provider or UI work.');
+ for(const[path,hash]of Object.entries(review.supportingFiles))await expectCurrentSource(path,hash,'Review the exact migration and isolated regression coverage.');
+ await expectCurrentSource(review.report,review.reportSha256,'Preserve the historical reports and remaining real-provider acceptance boundaries.');
+});
+
+test('Planning-gated upcoming continuation retains read-only scoped evidence',async()=>{
+ const review=postplayUpcomingRefresh;
+ expect(review.blanketAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(review.files))await expectCurrentSource(path,pin.current,'Preserve the playback-only Planning gate and normal Progress behavior.');
+ for(const[path,hash]of Object.entries(review.supportingFiles))await expectCurrentSource(path,hash,'Review date labels and permission/non-skipping regressions.');
+ await expectCurrentSource(review.report,review.reportSha256,'Keep real-provider and wider QA acceptance open.');
+});
+
+
+test('backend integration retains teardown, profile, Trakt and recovery evidence without accepting the UI backlog',async()=>{
+ const review=backendIntegrationRefresh;
+ expect(review.blanketAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(review.files))await expectCurrentSource(path,pin.current,'Review the bounded backend integration and regression correction.');
+ for(const[path,hash]of Object.entries(review.supportingFiles))await expectCurrentSource(path,hash,'Retain isolated provider and recovery proof without expanding scope.');
+ await expectCurrentSource(review.report,review.reportSha256,'Keep remaining UI work, real import status and historical uncertainty explicit.');
 });

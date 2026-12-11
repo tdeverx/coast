@@ -5,7 +5,7 @@ import { getSql } from '../db';
 import { inviteDefaultsSchema } from '#lib/auth/invites.js';
 import { registrationSchema } from '#lib/auth/registration.js';
 import { getConfig } from '../config';
-import { startTraktDevice, finishTraktDevice } from '#lib/providers/trakt/connection.server.js';
+import { startTraktAuthorization, type TraktAuthorizationContext } from '#lib/providers/trakt/connection.server.js';
 import { initialTraktSync, traktPreferences, traktSyncSchema } from '#lib/providers/trakt/access.js';
 import { hashToken, newSession, checkLoginRate, type SessionUser } from './index';
 import { AppError } from '../security/errors';
@@ -138,7 +138,7 @@ async function pendingOnboarding(userId:string) {
  if(!row)throw new AppError(409,'Onboarding is already complete.');
  return row;
 }
-export async function startOnboardingTrakt(userId:string,input:unknown) {
+export async function startOnboardingTrakt(userId:string,input:unknown,context:Omit<TraktAuthorizationContext,'returnTo'>) {
  const onboarding=await pendingOnboarding(userId);
  const {instanceId,traktSync}=v.parse(v.object({instanceId:v.pipe(v.string(),v.uuid()),traktSync:v.optional(traktSyncSchema,initialTraktSync)}),input);
  if(!(await onboardingTraktServices()).some((entry:{id:string})=>entry.id===instanceId))throw new AppError(403,'Trakt is unavailable.');
@@ -150,14 +150,7 @@ export async function startOnboardingTrakt(userId:string,input:unknown) {
       and a.user_id=${userId} and a.state='failed' and a.payload->'_jobFailure'->>'code'='provider.authentication')`;
   if(failed)await (await import('#lib/application/provider-sources.server.js')).disconnectProvider(userId,failed.id);
  }
- return {...await startTraktDevice(userId,instanceId,traktSync),instanceId};
-}
-export async function pollOnboardingTrakt(userId:string,input:unknown) {
- await pendingOnboarding(userId);
- const {instanceId,challengeId}=v.parse(v.object({instanceId:v.pipe(v.string(),v.uuid()),challengeId:v.pipe(v.string(),v.uuid())}),input);
- const result=await finishTraktDevice(userId,instanceId,challengeId);
- if(!result.pending && result.connection)await getSql()`update user_onboarding o set trakt_connection_id=c.id,trakt_account_generation=c.account_generation,import_jobs='{}'::jsonb from provider_connections c where o.user_id=${userId} and o.completed_at is null and c.id=${result.connection.id} and c.user_id=o.user_id`;
- return {pending:result.pending};
+ return startTraktAuthorization(userId,instanceId,{...context,returnTo:'/onboarding'},traktSync);
 }
 function requiredConnection(required:string,jellyfin:boolean,trakt:boolean) {
  return required==='none'||required==='jellyfin'&&jellyfin||required==='trakt'&&trakt||required==='either'&&(jellyfin||trakt);
@@ -206,7 +199,7 @@ async function ensureTraktImports(userId:string,row:any) {
  const db=getSql();
  for(const kind of selectedTraktImports(row)) {
   if(row.import_jobs?.[kind])continue;
-  const id=await enqueueAction({userId,connectionId:row.trakt_connection_id,kind,payload:{initialImport:true},compactionKey:kind});
+  const id=await enqueueAction({userId,connectionId:row.trakt_connection_id,kind,payload:{initialImport:true},compactionKey:kind,purpose:'bootstrap'});
   // An integration-wide existing task may belong to another user. Never use its
   // outcome, or an ordinary import with unselected categories, as our evidence.
   const [job]=await db`select id,state,payload from outbox_actions where id=${id} and user_id=${userId} and connection_id=${row.trakt_connection_id} and account_generation=${row.trakt_account_generation}`;
@@ -249,7 +242,7 @@ export async function onboardingStatus(userId:string):Promise<OnboardingStatus> 
     const id=row.import_jobs?.[kind];
     const [job]=id?await getSql()`select state,last_error,payload from outbox_actions where id=${id} and user_id=${userId} and connection_id=${row.trakt_connection_id} and account_generation=${row.trakt_account_generation}`:[];
     traktAuthFailed||=job?.payload?._jobFailure?.code==='provider.authentication';reconnect||=traktAuthFailed;
-    const done=trakt&&job?.state==='succeeded';ready&&=row.claim_id&&row.account_generation ? !!job : done;
+    const done=trakt&&job?.state==='succeeded';ready&&=done;
     imports.push({kind,label:kind==='trakt.import'?'Trakt tracking':'Trakt lists',state:trakt?job?.state??'pending':'failed',processed:0,total:null,stage:kind==='trakt.import'?'Importing history, progress and favourites':'Importing saved titles and lists',error:!trakt||job?.payload?._jobFailure?.code==='provider.authentication'?'Reconnect Trakt to continue.':job?.last_error??null});
    }
   }
@@ -273,6 +266,13 @@ export async function onboardingStatus(userId:string):Promise<OnboardingStatus> 
  return {invited:!!row.invited,complete:false,phase:row.imports_started_at?'importing' as const:'connections' as const,progress,imports,reconnect,linked:jf&&!jfAuthFailed,traktLinked:trakt&&!traktAuthFailed,requiredProvider:row.required_provider};
 }
 async function jellyfinReady(row:Awaited<ReturnType<typeof onboardingRow>>) {
+ const [completion]=await getSql()`select
+   (select state from outbox_actions where user_id=${row.user_id} and connection_id=${row.connection_id}
+     and account_generation=${row.account_generation} and kind='jellyfin.bootstrap' and created_at>=${row.requested_at}
+     order by created_at desc,id desc limit 1) as state,
+   exists(select 1 from sync_checkpoints where connection_id=${row.connection_id}
+     and kind=${'initial:jellyfin.bootstrap:'+row.account_generation} and completed_at>=${row.requested_at}) as completed`;
+ if(completion.state?completion.state!=='succeeded':!completion.completed)return false;
  if(row.new_jellyfin && !row.library_only)return true;
  const [checkpoint]=row.claim_id || row.library_only
    ? await getSql()`select completed_at from sync_checkpoints where connection_id=${row.connection_id}
@@ -300,7 +300,9 @@ async function backgroundImportRows(db:ReturnType<typeof getSql>,userId:string) 
     select j.id,j.kind,case when j.auth_failed then 'reconnect' else j.state end as state,
       j.progress,j."startedAt",j."canRetry" and not coalesce(j.auth_failed,false) as "canRetry"
     from user_onboarding o cross join lateral (
-      select bootstrap.id,'jellyfin.bootstrap' as kind,case when c.status='connected' then coalesce(bootstrap.state,'succeeded') else 'reconnect' end as state,
+      select bootstrap.id,'jellyfin.bootstrap' as kind,case when c.status='connected' then coalesce(bootstrap.state,
+        case when exists(select 1 from sync_checkpoints where connection_id=c.id and kind='initial:jellyfin.bootstrap:'||c.account_generation::text
+          and completed_at>=o.requested_at) then 'succeeded' else 'pending' end) else 'reconnect' end as state,
         c.settings->'initialSync' as progress,bootstrap.created_at as "startedAt",
         c.status='connected' and bootstrap.state in ('failed','cancelled') as "canRetry",
         bootstrap.state='failed' and bootstrap.failure_code='provider.authentication' as auth_failed
@@ -311,7 +313,7 @@ async function backgroundImportRows(db:ReturnType<typeof getSql>,userId:string) 
       ) bootstrap on true
       where c.id=o.connection_id and c.user_id=o.user_id and c.account_generation=o.account_generation
       union all
-      select job.id,requested.kind,case when c.status='connected' then coalesce(job.state,'succeeded') else 'reconnect' end,
+      select job.id,requested.kind,case when c.status='connected' then coalesce(job.state,'pending') else 'reconnect' end,
         null::jsonb,null::timestamptz,c.status='connected' and job.state in ('failed','cancelled'),
         job.state='failed' and job.payload#>>'{_jobFailure,code}'='provider.authentication'
       from (values ('trakt.import'),('trakt.lists-import')) requested(kind)

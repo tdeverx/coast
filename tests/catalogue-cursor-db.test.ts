@@ -30,7 +30,7 @@ run('catalogue releases its lane with a durable cursor after committed metadata,
       ? Array.from({ length: 100 }, (_, index) => ({ movie: { title: 'Metadata reference', ids: { trakt: base + index, tmdb: base + index } } })) : [];
     if (path.includes('/sync/watchlist?')) return [{ movie: { title: 'Watchlist reference', ids: { trakt: base + 100, tmdb: base + 100 } } }];
     return [];
-  }, 'client', 'secret', 'token');
+  }, 'client', 'token');
   let added = 0;
   const save: typeof persistMissingTmdb = async (...args) => {
     const created = await persistMissingTmdb(...args); if (created) added++; return created;

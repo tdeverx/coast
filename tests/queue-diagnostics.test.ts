@@ -3,7 +3,42 @@ import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapte
 import { ProviderActionError, requestDeliveryMessages } from '../src/lib/providers/contracts';
 import { describe, expect, test } from 'bun:test';
 import * as v from 'valibot';
-import { jobFailureMessage, safeDiagnosticErrorCode, validationDiagnostic } from '../src/lib/server/queue';
+import { jobFailureMessage, safeDiagnosticErrorCode, validationDiagnostic,tagDiagnosticStage } from '../src/lib/server/queue';
+import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
+
+test('Trakt rejected scrobbles retain an actionable operation and omit private response data',async()=>{
+ const rejection=new ProviderHttpError(422,null,{error:'private provider details',token:'private-token',title:'private title'});
+ const adapter=new TraktAdapter(async()=>{throw rejection;},'private-client','private-token');
+ const caught=await adapter.scrobble('stop','movie',{trakt:12345},100).catch(error=>error);
+ expect(caught).toBe(rejection);
+ expect(caught.diagnosticStage).toBe('trakt-scrobble-stop');
+ const {jobFailureDetail}=await import('../src/lib/server/queue');
+ const detail=jobFailureDetail(caught,true),message=jobFailureMessage(caught,true);
+ expect(detail).toEqual({code:'trakt.scrobble-rejected',remedy:'metadata',retryable:false});
+ expect(message).toContain('HTTP 422');expect(message).toContain('history is retained');expect(message).toContain('before retrying');
+ const saved=JSON.stringify({detail,message,stage:caught.diagnosticStage});
+ for(const secret of ['private','12345'])expect(saved).not.toContain(secret);
+});
+
+test('reading metadata failures name their actual service rather than a Jellyfin disconnect',()=>{
+ const openLibrary=tagDiagnosticStage(new ProviderHttpError(503),'openlibrary-metadata');
+ const comicVine=tagDiagnosticStage(new ProviderHttpError(403),'comic-vine-metadata');
+ expect(jobFailureMessage(openLibrary,false)).toContain('Open Library');
+ expect(jobFailureMessage(openLibrary,false)).toContain('separately');
+ expect(jobFailureMessage(comicVine,true)).toContain('Comic Vine');
+ expect(jobFailureMessage(openLibrary,false)).not.toContain('connection was interrupted');
+});
+
+test('TMDB identity lookup denial asks for metadata service repair instead of reconnecting Trakt',async()=>{
+ const {jobFailureDetail}=await import('../src/lib/server/queue');
+ for(const status of [401,403]){
+  const error=tagDiagnosticStage(new ProviderHttpError(status),'tmdb-metadata');
+  const message=jobFailureMessage(error,true);
+  expect(message).toContain('TMDB');expect(message).toContain('administrator');expect(message).toContain('retained');
+  expect(message).not.toContain('Reconnect');
+  expect(jobFailureDetail(error,true)).toEqual({code:status===401?'tmdb.authentication':'tmdb.permission',remedy:'metadata',retryable:false});
+ }
+});
 
 describe('queue validation diagnostics', () => {
   test('records failing field paths and types without recording provider values', () => {

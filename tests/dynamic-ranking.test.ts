@@ -16,7 +16,7 @@ test('recommendation headings carry the context without conversational suffixes'
  expect(titles.every(title=>!/(?:try these|to try|for you)$/i.test(title))).toBe(true);
 });
 test('Trakt recommendations use the authenticated bounded read endpoint',async()=>{
- const adapter=new TraktAdapter(async(path,init)=>{expect(path).toBe('/recommendations/movies?limit=40');expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');return [{title:'Suggestion',year:2025,ids:{trakt:2,tmdb:3}}];},'client','secret','token');
+ const adapter=new TraktAdapter(async(path,init)=>{expect(path).toBe('/recommendations/movies?limit=40');expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token');return [{title:'Suggestion',year:2025,ids:{trakt:2,tmdb:3}}];},'client','token');
  expect((await adapter.recommendations('movie'))[0].ids.tmdb).toBe(3);
 });
 

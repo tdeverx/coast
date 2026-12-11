@@ -25,10 +25,12 @@ const catches=Object.fromEntries(await Promise.all(Object.entries(owners).map(as
   return [owner,new Function(...Object.keys(dependencies),owner==='central'?'error':'cause',
     'request','path','source','url','method',`return (async()=>{${body}})();`) as (...args:unknown[])=>Promise<Response>];
 }))) as Record<keyof typeof owners,(...args:unknown[])=>Promise<Response>>;
-async function invoke(owner:keyof typeof owners,cause:unknown,aborted=false,path='library',source='tmdb'){
+async function invoke(owner:keyof typeof owners,cause:unknown,aborted=false,path='library',source='tmdb',logged?:unknown[][]){
   const controller=new AbortController();if(aborted)controller.abort();
   const request=new Request(`https://fixture.invalid/api/v1/${path}`,{signal:controller.signal});
-  const response=await catches[owner](...Object.values(dependencies),cause,request,[path],source,new URL(request.url),request.method);
+  const values=Object.entries(dependencies).map(([key,value])=>key==='logDiagnostic'&&logged
+    ?async(...args:unknown[])=>{logged.push(args);}:value);
+  const response=await catches[owner](...values,cause,request,[path],source,new URL(request.url),request.method);
   return {status:response.status,body:await response.text(),retryAfter:response.headers.get('retry-after')};
 }
 const known=(status:number)=>{try{error(status,'Known request failure.');}catch(cause){return cause;}};
@@ -79,6 +81,18 @@ test('API catch owners trust Kit errors while preserving redaction, provider map
   expect(await invoke('central',abort,true)).toEqual({status:499,body:'',retryAfter:null});
   expect((await invoke('central',abort)).status).toBe(503);
   expect((await invoke('central',new Error(secret),true)).status).toBe(503);
+  // A client disconnect does not establish that a provider/database reset was
+  // caused by it. Only the incoming body reader can make that distinction.
+  for(const aborted of [false,true])for(const cause of [
+    Object.assign(new Error('database connection reset'),{code:'ECONNRESET'}),
+    new Error('provider request failed',{cause:Object.assign(new Error('provider reset'),{code:'ECONNRESET'})}),
+  ]){
+    const logged:unknown[][]=[];
+    expect((await invoke('central',cause,aborted,'library','tmdb',logged)).status).toBe(503);
+    expect(logged).toHaveLength(1);
+    expect(logged[0].slice(0,2)).toEqual(['error','application.failed']);
+    expect(logged[0][2]).toMatchObject({failure:'network',errorCode:'ECONNRESET'});
+  }
   expect((await invoke('central',known(404),true)).status).toBe(404);
 });
 

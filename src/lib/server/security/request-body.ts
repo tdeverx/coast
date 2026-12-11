@@ -14,7 +14,17 @@ export async function readJsonBody(request: Request, maxBytes = 1_048_576, allow
   let size = 0;
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      let chunk: Awaited<ReturnType<typeof reader.read>>;
+      try { chunk = await reader.read(); }
+      catch (error) {
+        // Only the incoming body owns this reset. Kit can report it before its
+        // request signal aborts; no parsed input or application write exists yet.
+        if (error instanceof Error && (error.name === 'AbortError' ||
+          (error as NodeJS.ErrnoException).code === 'ECONNRESET'))
+          throw new AppError(499, 'The request body was interrupted.', 'request_aborted');
+        throw error;
+      }
+      const { value, done } = chunk;
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) {

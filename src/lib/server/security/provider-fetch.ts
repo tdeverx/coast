@@ -39,7 +39,7 @@ function ipv6Number(address: string): bigint {
   return words.reduce((n, part) => (n << 16n) | BigInt(`0x${part}`), 0n);
 }
 
-/** Private LANs can be explicitly approved; loopback, link-local and transition ranges never can. */
+/** Private LANs can be explicitly approved; translated addresses must retain their IPv4 restrictions. */
 export function isAllowedAddress(address: string, allowPrivate = false): boolean {
   const version = isIP(address);
   if (version === 4) {
@@ -66,6 +66,14 @@ export function isAllowedAddress(address: string, allowPrivate = false): boolean
   }
   if (version !== 6 || address.includes('%')) return false;
   const n = ipv6Number(address);
+  // DNS64 can synthesize this RFC 6052 well-known prefix for public IPv4
+  // providers. Validate the embedded destination, never the translator alone.
+  // Private/metadata/loopback targets stay blocked even with LAN approval;
+  // network-specific translation prefixes remain untrusted.
+  if (n >> 32n === 0x64ff9b0000000000000000n) {
+    const v4 = Number(n & 0xffffffffn);
+    return isAllowedAddress([v4 >>> 24, (v4 >>> 16) & 255, (v4 >>> 8) & 255, v4 & 255].join('.'), false);
+  }
   if (n >> 32n === 0xffffn) {
     const v4 = Number(n & 0xffffffffn);
     return isAllowedAddress(
@@ -179,7 +187,12 @@ function limitedBody(
     async cancel(reason) {
       cancelled = true;
       controller.abort();
-      await reader.cancel(reason);
+      try { await reader.cancel(reason); }
+      catch (error) {
+        // Aborting fetch can error its body before cancel settles. A disconnected
+        // client has already cancelled this stream; its expected abort is complete.
+        if (classifyFailure(error) !== 'aborted') throw error;
+      }
     },
   });
 }

@@ -1,0 +1,116 @@
+{
+  "epoch": "pkce-short-playback-2026-12-11",
+  "blanketAcceptance": false,
+  "scope": [
+    "J01",
+    "T01"
+  ],
+  "files": {
+    "docs/providers.md": {
+      "previous": "a51efaf48a8a8aa9dce5980348e4ee99e8591cb73ff0abaa2cc9f4c8b0d6bf19",
+      "current": "a6fc38e4119b72616cf604caf5fa7c0a59d7a6032a55dea8fdf91699e58044f5"
+    },
+    "src/hooks.server.ts": {
+      "previous": "2ee633977eefab62680f74ecc83c65e38794da1e8986a935bf96a136b486c2ff",
+      "current": "bac0e92497cb694d20cc6ffdcaba221176b7361a52936bf6cff8d7758cef96bd"
+    },
+    "src/lib/playback/listening.ts": {
+      "previous": "6163c4303a16615878ccf1a9e51125bbbcd9fa03f3808353339a5d430ecd1231",
+      "current": "9770bbc7ffb7f118861e1e6e1321f3807e3fec306d16cadbc0b689e345209d9d"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "b685f9f3d3fa47608b22f8ee5cdcb29aaa97356705c3358d9991f2a61b524f39",
+      "current": "3f40524acf9f71054a9bec1af9624f769840f47e6e2f938aa5199deabdf2986e"
+    },
+    "src/lib/providers/connections.server.ts": {
+      "previous": "93d5d53b950b8b82721afbd243f70ef62419e0b30849e2a8ea2f348af577fc79",
+      "current": "d2aa0f1ab5d9728acd9113776ebf319a905a739e225a5d1fbd65c4755ede5ae8"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "92c2d1f52f44949c0dc7c87c020f90de6c3b41a1df09101775d144ada174394d",
+      "current": "e71fb44895d58abb8a19ab26fd8739edb1e4bcc408bc61320eaa1d893bd218cc"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "2d11ea6e419670b9feaeb76bc545c5bedd74f19cca790a21a911dced22d1f608",
+      "current": "43ad6a6336530e342f05793a5cf4167b959e9f929124479a8f1a9fe695f6c6f7"
+    },
+    "src/lib/providers/trakt/connection.server.ts": {
+      "previous": "eaeb36a1ea103560cd3710ea5ab49601b899a62f9fa318e8276d123fbe619e81",
+      "current": "fbe61129af370cd1bb016dfe318ff8002ca1217dbb319199629bec1b6be4ba9b"
+    },
+    "src/lib/server/api/providers.server.ts": {
+      "previous": "91fcfad82890a152e456acc9f9858eea214f3ed3deb5562e2bf14b0e18835a4c",
+      "current": "a3c6a211db4292422df528e327f1af12d29b5d4398c7eaaec70411b69801679f"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "9012aa8dd74faa12c07cefbdb8110f3751e3bc77545c0821f5c971672b1b7148",
+      "current": "e29209e35dc50d6c11c6ab0f1217dd73aa4f5d8b6b4dc2ec45ad32564c3306eb"
+    },
+    "src/lib/ui/components/ConnectionCard.svelte": {
+      "previous": "7b34ce3b9793eeaefa36c70358ca22af66b4544c29c0357c54a6ae5dfd676a0a",
+      "current": "6c557d84b564aa72bf2bfe1088841613c5ad43de49e8bdeacf161b1777a0bd43"
+    },
+    "src/lib/ui/components/IntegrationSettings.svelte": {
+      "previous": "0547d5f0e25c3758fbcc6ccf0b28746f20cf9618d83690a5531bdc3f4084b314",
+      "current": "4c870f78b8daf1d018d2bb13b1b126b616a897085b9246ffbb837110930afc63"
+    },
+    "src/routes/onboarding/+page.server.ts": {
+      "previous": "2b1db6e3f5f6860f6ec3b401104a9e5c16413c5e9f654a58060d4bd1e81e85dd",
+      "current": "545ab451a6f51ab6462f92efbde63c36b500fb17de099ceef4e8fc764e8ccc8b"
+    },
+    "src/routes/onboarding/+page.svelte": {
+      "previous": "874094ea4052b775ce4ca30474a40175d7d06fdea860a6aef19a3996964eaf08",
+      "current": "fadbb81d9f85509ee9d3c7e80ad536827a016b2f672e2a7bc455afb0719f67f3"
+    },
+    "src/routes/onboarding/Services.svelte": {
+      "previous": "e7bc5e364255fb3440be534c954c0a66025d58337fe0eddc683aeee2fb390872",
+      "current": "14ac34e10c2f898d24ebc4243b3b24e1ba1bd23b9fe219c2b1da2784d5df820b"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "e7f85d06a318422ebf15dadf0feef773250d796933ccf7a718a37644bf33bc53",
+      "current": "567f8f2932a20b1c040cc9d4829e893c4995a6ab6a6c41a2a4632ff9abb3c70c"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "ce0a1a11add9d0bf9be12e2017d80a9f93ef94abf75983b4b996954a933d8cee",
+      "current": "44296b17819e05dfcb4fc38ae5d92ab279877dda2429761eef63abac9ed24b72"
+    },
+    "tests/listening.test.ts": {
+      "previous": "5cb000858ae5842484746bdc850decd4303f718e5e884d765568f854ac733d49",
+      "current": "d06ebebd225b6a212e95feb0146c3e052bf6b08d28daaa8ff87940d6d8a3661f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7935cfda07a3d43e5cbef36c4b6434617b07125d88123a1a886d422e81e61c20",
+      "current": "add64c2ec74ac684c9113080e96ccdd510017c15782796b4a765e5f6aada46c0"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "8e68fcb574e1ab3f2f63ceea3b1a4f80c536f6f6ce08af1b610d3e55b3bd1143",
+      "current": "473c6b995fce0fdd34628b71d959b9460b857b92d4c3a816d898def478f37d9e"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "47230ad38762714bf7665163269254073373654c8c66c82e553f20b8462d31bb",
+      "current": "5b007ff694f0a19325dbfbeabbf4cb4e8d2668914d59dea640bd3cf4ae72746b"
+    },
+    "tests/route-read-lifetimes.test.ts": {
+      "previous": "9372f33132c75e318506a609caf6fb61cc94c92ffb303785d479578e98630ef2",
+      "current": "83cde40611f3235c7da54f34cefe059e1c6cebaae1f50e0406c505e28063356a"
+    },
+    "tests/trakt-token-scope-db.test.ts": {
+      "previous": "7875cda52ad7af197328238e3bce41b24c53913f596de7e7cc8445eb4c2e993c",
+      "current": "a513d29f18e8dbff765c07e3f878e750d053d7bc756471f241a2aca65d669968"
+    },
+    "tests/ui-panel-lifecycle.test.ts": {
+      "previous": "57572d8291b9318d2b3c54758f7b269bedafd2736ede52f5a27f97efee408528",
+      "current": "88311417c40caa4f033eb74b7855d804400c1a30ede26a83a33898dd9d3635a8"
+    }
+  },
+  "supportingFiles": {
+    "src/routes/connections/trakt/callback/+server.ts": "8df32912a05dc2a4f8293dd1093d78416dc75882d831fc57e96f9d7b23c396f0"
+  },
+  "report": "docs/audits/2026-12-11-pkce-short-playback.md",
+  "reportSha256": "3ba7dc9cdb85aedf525c97fc3c83e59ea9da70338f80d7dfff1f88624c20b9f3",
+  "remaining": [
+    "T02 initial import versus recurring scheduling decision",
+    "Real Trakt application validation and redirect registration",
+    "Other handoff findings"
+  ]
+}

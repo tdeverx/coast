@@ -14,6 +14,7 @@
   import Icon from '#lib/ui/components/Icon.svelte';
   import { createResource } from '#lib/ui/resource.svelte.js';
   import { onDestroy, untrack } from 'svelte';
+  import { page } from '$app/state';
 
   import ProviderAutomation from './ProviderAutomation.svelte';
   import type { ProviderSchedule } from '#lib/providers/schedule.js';
@@ -428,13 +429,15 @@
         </SettingsField>
         <p class="settings-field-help"><a href="https://comicvine.gamespot.com/api/" target="_blank" rel="noreferrer">API terms and key</a></p>
       {:else if provider === 'trakt' || provider === 'igdb'}
-        <SettingsField label={provider === 'igdb' ? 'Twitch client ID' : 'Application client ID'} stacked>
+        <SettingsField label={provider === 'igdb' ? 'Twitch client ID' : 'Application client ID'} stacked
+          hint={provider === 'trakt' ? `Register ${page.url.origin}/connections/trakt/callback as the redirect URI using your HTTPS Coast address.` : undefined}>
           <input name="clientId" autocomplete="off" required={!editing} />
         </SettingsField>
-        <SettingsField label={provider === 'igdb' ? 'Twitch client secret' : 'Application client secret'}
-          hint={provider === 'igdb' ? 'Use credentials from your Twitch developer application. Coast verifies them with IGDB.' : undefined}>
-          {#snippet children(help)}<input aria-describedby={help} name="clientSecret" type="password" autocomplete="off" required={!editing} />{/snippet}
-        </SettingsField>
+        {#if provider === 'igdb'}
+          <SettingsField label="Twitch client secret" hint="Use credentials from your Twitch developer application. Coast verifies them with IGDB.">
+            {#snippet children(help)}<input aria-describedby={help} name="clientSecret" type="password" autocomplete="off" required={!editing} />{/snippet}
+          </SettingsField>
+        {/if}
       {:else if provider === 'seerr'}
         <SettingsField label="Seerr API key">
           <input name="apiKey" type="password" autocomplete="off" required={!editing} />

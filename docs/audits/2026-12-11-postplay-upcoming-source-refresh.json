@@ -1,0 +1,126 @@
+{
+  "epoch": "postplay-upcoming-2026-12-11",
+  "blanketAcceptance": false,
+  "scope": [
+    "J02",
+    "Planning-gated upcoming playback continuation",
+    "Per-user autoplay preferences",
+    "Original audio in Direct mode and subtitle fallback"
+  ],
+  "files": {
+    "src/lib/server/queries/continuations.ts": {
+      "previous": "4cffcc88d88d60b88ce3ae63419bbedff66a5d0423023a946d1264814f2725d6",
+      "current": "5a7965b37cf959de5745fce34a561d55a7a98a6cf66e84dd6e91b48ed9918a3d"
+    },
+    "src/lib/playback/continuation.server.ts": {
+      "previous": "6abfeebe352a4d68f3b813d21e20c9e0f105c4b1d4686347915147422403a6d6",
+      "current": "d378cf27d1d8aaa865da65e2835114f3f8a1c3c6321a602659df6f15b60c1092"
+    },
+    "tests/playback-continuation-db.test.ts": {
+      "previous": "80814e3640857dd0a8e2bf7d9feb381608be5dbf0cf69ce9ad0e6095ceadebb7",
+      "current": "cbc7df04a2fa47f3ecfb7f090973921fab1fe6ed099dbfc4455805a8ca127635"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4dae36b13b65e5f2f2c70454e80d659133906c8dd57849a5f0507bf22e0e8135",
+      "current": "2b51166e86c7afcf02229c25deadb7d03e0eecaeb63dbaea9458cb3e0c06bf31"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "cdae1f47f85916c5eba1784e51a995312e3cee642701b58a902b78838f4cff2b",
+      "current": "52be9f91a18ecc2669d861e4673477fe019b2c78bf95ec9a8316acc41538ef24"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "567f8f2932a20b1c040cc9d4829e893c4995a6ab6a6c41a2a4632ff9abb3c70c",
+      "current": "f2fc3c3f67527a4830363ba176511f3acab56e92c4c306f55e4f0c40438979e0"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "5a000025ad204feb1037a549677657a232bd600df0b2d1c478535ebe6bc409eb",
+      "current": "bafdb388d0f578d7507c95f9affab468b7127a193fe1de3d9d0a8116826334b7"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "ea5d150fb96c7db2eb96a4373bdec56d3211e4f1ebf2385bf4538f29e37d0d9b",
+      "current": "9e72cfb4d4afa6b590227e601c2326d784f8bfc67ce56ecb0d2be25dcece4a52"
+    },
+    "src/lib/playback/planning.ts": {
+      "previous": "dfab708d4277301d019f4a9df7866118408925b3d7d28e67b3430e73555ce79a",
+      "current": "01daf53ff7f2f9a2ac338ea5cec8b3e4eb0174d11c5444983269c92a2dcf2782"
+    },
+    "src/lib/playback/quality.ts": {
+      "previous": "499b130e66bebb7d20ee2cdf3690896ac4fc72b694fde8dda42bcb097020203b",
+      "current": "bb56fbeb37387c1044178f5d1a634d9b857d93695fa5fc0f59fdbdd1bf739535"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "dc3a607efaf1c647b71034d89956f3957cf71fc471488b86ea046e36cb0c5671",
+      "current": "85407bcc350ff10841366147f0058e378502ddea1e7a7c8469f0680c06a75662"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "d540ae8782ee6081288df98d4b733c3e8f35513acaaddb9f6b0daae2bd3b96ce",
+      "current": "3b9d3aba82506eba4ce9df8ce10a4c68fa6b43a48f32cc745cae9140d6de2628"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "137ea88f0b001c343808e0431e6e8fc28912471ba17a4d68120f468845d63456",
+      "current": "8d9df635c75571f531c2adc21101eb7a2889b263a5dc147e0824a98ae6b52f3a"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d8a8f2b58b16c2fb41195386f432292d4add22d0f4936ae2e572ecf02f7e5034",
+      "current": "c7c92d9bf69a92655974f15486ca6c9bd084c3706d02ae7e76bd1097d8e717ea"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "a4c085b9f7116ada9cb1da977540c234458550d8503f6417b25236ac44d54639",
+      "current": "446b992967bafeeacc951dda30724c698b2ed9189c99c4e4cc47a2823034a062"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "9dce4803b52caf86a1ef2f0f65dd7bab84555c9f8e0fc44568240829646480e6",
+      "current": "344945abbc2edc8eff6e6fb54eec521b14a10b2f647846af7035f719b132b3ed"
+    },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "9896b67b7d884307979a20919b84492c8855a3e966459d0622d5c13dc53464fd",
+      "current": "16cad7f208c79f4ff96b05ea9d6dbf484fdc2395dd653a1f881df932044a18d3"
+    },
+    "src/lib/ui/components/PlaybackQualityMenu.svelte": {
+      "previous": "6d973e808f6d0eb18b6ca739ab5ab1cac407a24be536383a8601089699a5d644",
+      "current": "21c1b7c7c798cf4e5c6262a58447ae57f5abe7ae2fcdb1bfe099e0e6034ee1fc"
+    },
+    "src/routes/ui-preview/demo/settings.ts": {
+      "previous": "02a4343fc62f834e8786d6a1f7551192f9919593178dac1c82d1271fbdf6ce99",
+      "current": "0ded64d10dec1a1faed153a99a70d41e9c2883668d92892e5b37db62b1bd9c14"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "473c6b995fce0fdd34628b71d959b9460b857b92d4c3a816d898def478f37d9e",
+      "current": "e91e9417483e7924eedea6566a6d7e300fb14c812439d7a23923a4d16eccd356"
+    },
+    "tests/settings-db.test.ts": {
+      "previous": "da00a99b15cbf90764d0560b421b76e2c2a73f4d4a91c40fbe00a9b8d2e044f4",
+      "current": "2afccf914185aa5f4c32538a94ba89b470f69ac91c479be14747296c0d73a122"
+    },
+    "tests/subtitle-playback.test.ts": {
+      "previous": "45536f6afa4a0946136e8f5aeb8a4e4624958200a01787288b21471d47161968",
+      "current": "5689a7833bf755ce877ec3257f6256769b1ddcf0c5d60edac5afd82089a838fd"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "0b5987aaba62b2d841b7001fffcdde968b21f8e378a52292d3c34650d8c2ebdc",
+      "current": "ac3e278403b15d6936269e2a0303cbc920332207b05d0d670587c8884e17dc25"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "2db1699a2650d18c0ea8995e2b2a5bec64bac77ff29dcdae69afce295e214c16",
+      "current": "39aa20eba02f5f54dd06a5faf872349eb029d87745773175b0c3ea2aa17ddf83"
+    },
+    "tests/platform-security.test.ts": {
+      "previous": "bbf977be80b5e08f303c306849708e24a6a317982270e0779dd9c8b06416ffaf",
+      "current": "57ff745a441a09305fed2a2c061270b3dbe769c51793ccdf06614e9d4c719a2e"
+    }
+  },
+  "supportingFiles": {
+    "src/lib/playback/upcoming.ts": "6d92acf944308e59270d160a1c80e71e5a531911c59d8a3600e7bec77137abeb",
+    "tests/playback-upcoming.test.ts": "eefa0b0fd9ce5392f88730f7cfbcaf865e9b430bc4a248edf41f3618ea0e0310",
+    "src/lib/settings/view-data.ts": "668c8dbb339095483938600ecaeb86fc486b675d00f811192a61e814280da849"
+  },
+  "report": "docs/audits/2026-12-11-postplay-upcoming.md",
+  "reportSha256": "a4e0de99aa6dd33f66ddd0ff151e4f8e589456d4e9f4aa2ba091f0fc87fb0924",
+  "remaining": [
+    "Phone Progress layout versus autoplay decision",
+    "Real Trakt acceptance and other unresolved backend handoff findings",
+    "Complete playback UI acceptance",
+    "Final integrated build and performance checks",
+    "Unclassified dev teardown heartbeat/feedback/progress 503 responses"
+  ]
+}

@@ -144,10 +144,19 @@ lock_coast_storage() {
   flock -n 9 || storage_error 'this data directory is already in use by Coast or PostgreSQL maintenance. Stop the other container first.'
 }
 
+postgres_recovery_mount() {
+  local directory="$1" entries
+  [[ -d "$directory/lost+found" && ! -L "$directory/lost+found" ]] || return 1
+  entries="$(find "$directory/lost+found" -mindepth 1 -print -quit)" || return 1
+  [[ -z "$entries" ]] || return 1
+  entries="$(find "$directory" -mindepth 1 -maxdepth 1 ! -name lost+found ! -name 17 -print -quit)" || return 1
+  [[ -z "$entries" ]]
+}
+
 bundled_postgres_directory() {
   # Upgraded installations keep both majors on the original database volume.
   # A legacy/fresh cluster may still occupy the volume root.
-  if [[ -f "$1/postgres/17/PG_VERSION" && ! -e "$1/postgres/PG_VERSION" ]]; then
+  if [[ -f "$1/postgres/17/PG_VERSION" && ! -e "$1/postgres/PG_VERSION" ]] || postgres_recovery_mount "$1/postgres"; then
     printf '%s/postgres/17\n' "$1"
   else
     printf '%s/postgres\n' "$1"
@@ -161,6 +170,7 @@ check_bundled_postgres_version() {
     storage_error 'PostgreSQL upgrade is incomplete. See docs/postgresql-17.md for recovery; startup will not initialise or select a cluster.'
   fi
   pg_data="$(bundled_postgres_directory "$data_dir")"
+  [[ ! -L "$pg_data" ]] || storage_error 'the PostgreSQL data directory must not be a symbolic link.'
   if [[ -f "$pg_data/PG_VERSION" ]]; then
     version="$(cat "$pg_data/PG_VERSION")"
     case "$version" in
@@ -170,7 +180,7 @@ check_bundled_postgres_version() {
     esac
   elif [[ -e "$data_dir/postgres-15" || -e "$data_dir/postgres-upgrade" ]]; then
     storage_error 'bundled PostgreSQL data is missing during an upgrade. See docs/postgresql-17.md; refusing to initialise an empty database.'
-  elif [[ -d "$data_dir/postgres" && -n "$(find "$data_dir/postgres" -mindepth 1 -print -quit)" ]]; then
+  elif [[ -d "$pg_data" && -n "$(find "$pg_data" -mindepth 1 -print -quit)" ]]; then
     storage_error 'existing PostgreSQL files have no PG_VERSION; restore the original cluster metadata. Refusing to initialise a replacement database.'
   fi
 }

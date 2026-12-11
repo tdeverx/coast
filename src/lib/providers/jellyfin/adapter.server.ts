@@ -245,6 +245,13 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
   };
 }
 export class JellyfinAdapter {
+  async mediaSegments(itemId:string,signal?:AbortSignal) {
+    const result = await this.call(`/MediaSegments/${encodeURIComponent(itemId)}`,{signal});
+    const parsed=v.parse(v.object({Items:v.array(v.object({Type:v.string(),StartTicks:v.number(),EndTicks:v.number()}))}),result);
+    return parsed.Items.filter(segment=>Number.isFinite(segment.StartTicks)&&Number.isFinite(segment.EndTicks)
+      &&segment.StartTicks>=0&&segment.EndTicks>segment.StartTicks)
+      .map(segment=>({type:segment.Type,start:segment.StartTicks/10_000_000,end:segment.EndTicks/10_000_000}));
+  }
   constructor(
     private request: ProviderTransport,
     private deviceId: string,
@@ -536,7 +543,8 @@ export class JellyfinAdapter {
   ) {
     options.signal?.throwIfAborted();
     const { quality } = options;
-    const direct = !options.shared && !requiresQualityEncoding(quality);
+    const directStream = !options.shared && !requiresQualityEncoding(quality);
+    const direct = directStream && quality?.audioTrack === undefined;
     const profile = {
       Name: 'Coast browser',
       MaxStreamingBitrate: maxBitrate,
@@ -597,7 +605,7 @@ export class JellyfinAdapter {
           MaxStreamingBitrate: maxBitrate,
           DeviceProfile: options.vrchatCodec ? {...vrchatDeviceProfile(options.vrchatCodec),MaxStreamingBitrate:maxBitrate,MaxStaticBitrate:maxBitrate} : profile,
           EnableDirectPlay: direct,
-          EnableDirectStream: direct,
+          EnableDirectStream: directStream,
           EnableTranscoding: quality?.mode !== 'direct',
           ...(options.sourceId ? { MediaSourceId: options.sourceId } : {}),
           ...(quality?.audioTrack !== undefined ? { AudioStreamIndex: quality.audioTrack } : {}),

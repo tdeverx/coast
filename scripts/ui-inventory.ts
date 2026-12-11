@@ -49,6 +49,8 @@ export function validateRecipeDispatches(recipes: readonly ReferenceRecipe[], di
 
 /** Internal renderers are demonstrated through their owner, not separate public widgets. */
 export const internalReferenceOwners: Record<string, InternalOwner> = {
+  'src/lib/ui/components/NextEpisodeScreen.svelte': {owner:'src/lib/ui/components/PersistentPlayer.svelte',reason:'The persistent player owns the credits, next-title and Progress overview; the isolated playback preview exercises its states.'},
+  'src/lib/ui/components/PlaybackCountdown.svelte': {owner:'src/lib/ui/components/NextEpisodeScreen.svelte',reason:'The playback overview owns the autoplay countdown and its reversible gesture presentation.'},
   'src/lib/ui/components/CardExpansion.svelte': {owner:'src/lib/ui/components/DetailCard.svelte',reason:'Detail and review cards share one top-layer expansion renderer.'},
   'src/lib/ui/components/ReviewCard.svelte': {owner:'src/lib/ui/components/MediaDetailRows.svelte',reason:'Shared detail review rows own the review card renderer.'},
   'src/lib/games/AchievementCard.svelte': {owner:'src/lib/games/Details.svelte',reason:'Game detail achievements reuse the shared insight card with manual-state menu actions.'},

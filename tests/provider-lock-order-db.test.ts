@@ -53,8 +53,8 @@ beforeAll(async()=>{
   throw Error('Unexpected fixture request.');
  },viewer.id,'fixture');
  context={connection:destination,instance,adapter};
- const [trakt]=await db.insert(s.providerInstances).values({provider:'trakt',name:tag,baseUrl:'https://fixture.invalid',credentials:await encryptCredential(JSON.stringify({clientId:'fixture',clientSecret:'fixture'}))}).returning();
- const token=await encryptCredential(JSON.stringify({access_token:'fixture',refresh_token:'fixture',created_at:Math.floor(Date.now()/1000),expires_in:3600}));
+ const [trakt]=await db.insert(s.providerInstances).values({provider:'trakt',name:tag,baseUrl:'https://fixture.invalid',credentials:await encryptCredential(JSON.stringify({clientId:'fixture'}))}).returning();
+ const token=await encryptCredential(JSON.stringify({access_token:'fixture',refresh_token:'fixture',created_at:Math.floor(Date.now()/1000),expires_in:3600,redirect_uri:'https://coast.example/connections/trakt/callback'}));
  const [personal]=await db.insert(s.providerConnections).values({userId:user.id,instanceId:trakt.id,externalUserId:tag,credentials:token}).returning();
  action={id:crypto.randomUUID(),userId:user.id,connectionId:personal.id,accountGeneration:personal.accountGeneration,kind:'trakt.recommendations',payload:{instanceId:trakt.id},attempts:1,correlationId:crypto.randomUUID()};
  TraktAdapter.prototype.recommendations=async()=>[];

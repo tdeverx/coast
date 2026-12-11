@@ -74,7 +74,7 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
       return url.searchParams.get('page') === '1' ? records : [];
     }
     throw new Error(`Unexpected Trakt call ${path}`);
-  },'fixture','secret');
+  },'fixture');
   const importHistory = async () => {
     const [job] = await db.insert(s.outboxActions).values({userId:user.id,connectionId:trakt.id,
       accountGeneration:trakt.accountGeneration,kind:'trakt.import',state:'running',attempts:1,payload:{}}).returning();
@@ -154,7 +154,7 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
       expect(init?.method).toBe('POST');
       removals.push(JSON.parse(String(init?.body)));
       return {deleted:{movies:1},not_found:{}};
-    },'fixture','secret')});
+    },'fixture')});
   try { await executeHistoryRemoval(user.id,trakt.id,queued.payload); }
   finally { traktMock.mockRestore(); }
   expect(removals).toEqual([{ ids:[102] }]);
@@ -172,7 +172,7 @@ run('check-ins before playback link in reverse order and ambiguous rewatches sta
         episode:{title:'Episode',season:1,number:1,ids:{trakt:78}} },
     ] : [];
     throw new Error(`Unexpected Trakt call ${path}`);
-  },'fixture','secret');
+  },'fixture');
   await importTraktFromAdapter(user.id,trakt.id,{adapter,sync:preferences});
   await observeJellyfin(true,date(6,2*3600));
   const links=await db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.mediaId,movie.id));
@@ -193,7 +193,7 @@ run('an in-flight Trakt history scan cannot remove a newly linked play', async (
       return [];
     }
     throw new Error(`Unexpected Trakt call ${path}`);
-  },'fixture','secret');
+  },'fixture');
   await finish(job.id,'scheduled',()=>importTraktFromAdapter(user.id,trakt.id,{adapter,sync:preferences}));
   const [receipt] = await db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!));
   expect(receipt.watchId).toBeTruthy();
@@ -219,7 +219,7 @@ run('removing the last Trakt play refreshes its baseline and the next Coast watc
       return {added:{movies:1},not_found:{}};
     }
     throw new Error(`Unexpected Trakt call ${path}`);
-  },'fixture','secret');
+  },'fixture');
   const importHistory = async () => {
     const [job] = await db.insert(s.outboxActions).values({userId:user.id,connectionId:trakt.id,
       accountGeneration:trakt.accountGeneration,kind:'trakt.import',state:'running',attempts:1,payload:{}}).returning();
@@ -270,7 +270,7 @@ run('enabling Trakt history export backfills dated movie and episode plays once'
       return {added:{[`${mediaType}s`]:1},not_found:{}};
     }
     throw new Error(`Unexpected Trakt call ${path}`);
-  },'fixture','secret');
+  },'fixture');
   const traktMock = spyOn(traktConnection,'getTrakt').mockResolvedValue({adapter,connection:trakt,instance:traktSource,sync:preferences});
   try {
     await executeTraktExport(user.id,trakt.id,job.payload);

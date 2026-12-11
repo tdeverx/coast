@@ -71,7 +71,7 @@ run('import-only sync pairs exact Jellyfin and Trakt watches and keeps Trakt rem
       const url = new URL(path, 'https://fixture.invalid');
       if (url.pathname === '/sync/history') return url.searchParams.get('page') === '1' ? remote : [];
       throw new Error(`Unexpected fixture read ${path}`);
-    }, 'fixture-client', 'fixture-secret');
+    }, 'fixture-client');
     const importHistory = () => importTraktFromAdapter(person.id, account.id, { adapter, sync: {
       history: true, progress: false, collection: false, ratings: false, watchlist: false, lists: false, scrobble: false,
     } });
@@ -218,7 +218,7 @@ run('Trakt show tracking preserves Coast pauses and viewing history through drop
     expect(route).toBe(`/shows/${showTraktId}/progress/watched/reset`);
     remoteDate = method === 'DELETE' ? null : JSON.parse(String(init?.body)).reset_at;
     return remoteDate ? { reset_at: remoteDate } : null;
-  }, 'fixture-client', 'fixture-secret');
+  }, 'fixture-client');
   try {
     const [account] = await db.insert(providerConnections).values({
       userId: person.id, instanceId, status: 'connected', externalUserId: 'show-sync',
@@ -331,7 +331,7 @@ run('season ratings, watchlist and mixed-list imports preserve season identity a
     if(route==='/users/me/lists')return[{name:'Mixed fixture list',ids:{trakt:remoteListId,slug:'fixture'}}];
     if(route===`/users/me/lists/${remoteListId}/items/movie,show,season,episode`)return remoteItems;
     throw new Error(`Unexpected fixture read ${route}`);
-  },'fixture-client','fixture-secret');
+  },'fixture-client');
   await importTraktFromAdapter(userId,connection.id,{adapter,sync});
   await importTraktFromAdapter(userId,connection.id,{adapter,sync});
   const importedSeasons=await getDb().select().from(seasons).where(eq(seasons.showId,showId));
@@ -359,7 +359,7 @@ run('season rating and watchlist exports use real season IDs and respect categor
   const adapter=new TraktAdapter(async(path,init)=>{
     calls.push({path,body:JSON.parse(String(init?.body))});
     return {[path.endsWith('/remove')?'deleted':'added']:{seasons:1},not_found:{}};
-  },'fixture-client','fixture-secret');
+  },'fixture-client');
   await exportTraktToAdapter(userId,{mediaId:seasonId,category:'ratings',value:4.5},{adapter,sync});
   await exportTraktToAdapter(userId,{mediaId:seasonId,category:'watchlist',remove:true},{adapter,sync});
   await exportTraktToAdapter(userId,{mediaId:seasonId,category:'watchlist'},{adapter,sync:{...sync,watchlist:false}});
@@ -386,7 +386,7 @@ run('committed Trakt categories and lists resume without replaying or revoking t
     if(route==='/users/me/lists')return[{name:'Mixed fixture list',ids:{trakt:remoteListId,slug:'fixture'}}];
     if(route===`/users/me/lists/${remoteListId}/items/movie,show,season,episode`)return remoteItems;
     throw new Error(`Unexpected fixture read ${route}`);
-  },'fixture-client','fixture-secret');
+  },'fixture-client');
   const execute=(checkpoints:number)=>jobExecution.run({id,attempts:1,purpose:'scheduled',started:performance.now(),checkpoints},()=>importTraktFromAdapter(userId,connection.id,{adapter,sync}));
   try{
     let yields=0,complete=false;
@@ -425,7 +425,7 @@ run('mixed-list reconciliation scopes matching and rank to media kind, including
       {id:500,type:'movie',movie:{title:'Wanted movie',ids:{trakt:numericId+9}}},
     ];
     throw new Error(`Unexpected fixture call ${path}`);
-  },'fixture-client','fixture-secret');
+  },'fixture-client');
   await exportTraktListToAdapter(userId,connection.id,{listId:list.id},{adapter,sync,connection});
   expect(calls).toEqual([
     {path:`/users/me/lists/${remoteListId}/items`,body:{movies:[{ids:{trakt:numericId}},{ids:{trakt:numericId+9}}],shows:[{ids:{tmdb:numericId,trakt:numericId}}],seasons:[{ids:{trakt:numericId}}],episodes:[]}},
@@ -443,8 +443,8 @@ run('an export-only account delivers native history and a private list without i
   const db=getDb(),occurredAt='2025-03-08T12:00:00.000Z';
   const [account]=await db.insert(providerConnections).values({userId:otherId,instanceId,externalUserId:crypto.randomUUID(),
     settings:{traktAccess:{import:false,export:true},sync:{...sync,history:true}},
-    credentials:await encryptCredential(JSON.stringify({access_token:'synthetic',refresh_token:'synthetic',created_at:Math.floor(Date.now()/1000),expires_in:3600}))}).returning();
-  await db.update(providerInstances).set({baseUrl:'https://api.trakt.tv',credentials:await encryptCredential(JSON.stringify({clientId:'synthetic',clientSecret:'synthetic'}))}).where(eq(providerInstances.id,instanceId));
+    credentials:await encryptCredential(JSON.stringify({access_token:'synthetic',refresh_token:'synthetic',created_at:Math.floor(Date.now()/1000),expires_in:3600,redirect_uri:'https://coast.example/connections/trakt/callback'}))}).returning();
+  await db.update(providerInstances).set({baseUrl:'https://api.trakt.tv',credentials:await encryptCredential(JSON.stringify({clientId:'synthetic'}))}).where(eq(providerInstances.id,instanceId));
   const writes:{path:string;body:Record<string,unknown>}[]=[];
   const historyReads: string[] = [];
   const transport=spyOn(network,'createProviderTransport').mockImplementation(config=>async(path,init={})=>{
@@ -510,7 +510,7 @@ run('history export skips a Trakt ID already attached to another Coast movie', a
   const adapter = new TraktAdapter(async path => {
     paths.push(path);
     return [{ movie: { title: 'Movie sharing show ID', ids: { trakt: numericId, tmdb: tmdbId } } }];
-  }, 'fixture', 'fixture');
+  }, 'fixture');
   const result = await exportTraktToAdapter(userId, {
     mediaId: id, category: 'history', occurredAt: '2025-03-08T12:00:00.000Z',
   }, { adapter, sync: { ...sync, history: true } });
@@ -536,7 +536,7 @@ run('staged history follows a verified TMDB episode across numbering differences
     if(path.startsWith('/sync/history?'))return new URL(path,'https://fixture.invalid').searchParams.get('page') === '1'
       ? [{id:101,watched_at:'1991-08-25T18:22:00Z',show:series,episode}] : [];
     throw new Error(`Unexpected Trakt read: ${path}`);
-  },'fixture-client','fixture-secret');
+  },'fixture-client');
   let outcome: Awaited<ReturnType<typeof importTraktFromAdapter>> | undefined;
   for (let pass = 0; pass < 8 && !outcome; pass++) {
     try {
@@ -591,7 +591,7 @@ run('anthology source IDs keep seasons and Trakt ratings distinct even when the 
       ];
       writes.push({ path, body: JSON.parse(String(init.body)) });
       return { added: { shows: 1 }, not_found: {} };
-    }, 'fixture-client', 'fixture-secret');
+    }, 'fixture-client');
     await db.insert(ratings).values({ userId, mediaId: root.id, source: 'coast', value: 3.5 });
     await db.insert(syncValues).values({
       connectionId: connection.id, mediaId: root.id, category: 'ratings',
@@ -630,7 +630,7 @@ run.each([
     instanceId, cacheScope: 'replay-fixture', adapter: new TraktAdapter(async path => {
       lookups.push(path);
       return [{ show: fixture.showRecord(2) }];
-    }, 'fixture-client', 'fixture-secret'),
+    }, 'fixture-client'),
   });
   try {
     const root = await importTmdb('show', String(base + 1));

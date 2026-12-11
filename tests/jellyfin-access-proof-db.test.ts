@@ -5,7 +5,7 @@ import {getDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import {bootstrapJellyfinUser,syncJellyfinUser,scanJellyfinLibrary,type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
-import {captureScreenAccessProof,tryReuseScreenAccess,screenCensusMaxAgeMs} from '../src/lib/providers/jellyfin/access-proof.server';
+import {captureScreenAccessProof,tryReuseScreenAccess,screenCensusMaxAgeMs,verifiedScreenLibraries} from '../src/lib/providers/jellyfin/access-proof.server';
 import {providerSchedule} from '../src/lib/providers/schedule';
 import {workAssessments} from '../src/lib/collection/query.server';
 
@@ -20,7 +20,7 @@ beforeAll(async()=>{
   await getDb().insert(s.systemSettings).values({key:'coast',value:{experimentalMusic:false,developerMode:true}})
     .onConflictDoUpdate({target:s.systemSettings.key,set:{value:{experimentalMusic:false,developerMode:true}}});
 });
-async function fixture(count=104) {
+async function fixture(count=104,version='10.11.0') {
   const db=getDb(),tag=crypto.randomUUID();
   const [instance]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:tag,baseUrl:'https://fixture.invalid',serverIdentity:tag}).returning();
   const titles=Array.from({length:count+2},(_,index)=>({id:crypto.randomUUID(),kind:'movie' as const,title:`Cached ${index}`}));
@@ -38,7 +38,7 @@ async function fixture(count=104) {
     const requests:URL[]=[];let currentPolicy=policy,currentFolders=folders,failOffset:number|null=null;
     const adapter=new JellyfinAdapter(async path=>{
       const url=new URL(path,'https://fixture.invalid');requests.push(url);
-      if(url.pathname==='/System/Info/Public')return {Id:tag,ServerName:'Fixture',ProductName:'Jellyfin Server',Version:'10.11.0'};
+      if(url.pathname==='/System/Info/Public')return {Id:tag,ServerName:'Fixture',ProductName:'Jellyfin Server',Version:version};
       if(url.pathname==='/Users/Me')return {Id:connection.externalUserId,ServerId:tag,Policy:currentPolicy};
       if(url.pathname==='/UserViews/GroupingOptions')return currentFolders.map(Id=>({Id}));
       if(url.pathname!=='/Items')throw new Error(`Unexpected fixture request ${url.pathname}`);
@@ -55,6 +55,53 @@ async function fixture(count=104) {
   const a=await account();
   return {a,account,instance,titles,mappings,remote};
 }
+
+run('12.4 full inventory establishes grantable libraries and independent-account access with the same fences',async()=>{
+  const f=await fixture(2,'12.4.0');
+  expect(await verifiedScreenLibraries(f.a.context)).toEqual([]);
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).toEqual([movies,shows]);
+  const b=await f.account([movies]);expect(await tryReuseScreenAccess(b.context)).toBe(2);
+  f.a.folders([shows]);expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).toEqual([shows]);
+  f.a.policy({...unrestricted(),IsDisabled:true});expect(await verifiedScreenLibraries(f.a.context)).toEqual([]);
+});
+
+run('grantable inventory rejects partial markers, missing membership, changed source and shortened freshness',async()=>{
+  const f=await fixture(1,'12.4.0'),db=getDb();
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  const [original]=await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,f.instance.id));
+  const reset=()=>db.update(s.providerInstances).set({settings:original.settings}).where(eq(s.providerInstances.id,f.instance.id));
+  await db.update(s.providerInstances).set({settings:{screenLibraryCensus:{[movies]:{serverIdentity:f.instance.serverIdentity,total:1,expiresAt:new Date(Date.now()+600000).toISOString()}}}}).where(eq(s.providerInstances.id,f.instance.id));
+  expect(await verifiedScreenLibraries(f.a.context)).toEqual([]);
+  await reset();
+  await db.update(s.providerConnections).set({accountGeneration:crypto.randomUUID()}).where(eq(s.providerConnections.id,f.a.context.connection.id));
+  const b=await f.account();expect(await verifiedScreenLibraries(b.context)).toEqual([]);
+  await db.update(s.providerConnections).set({accountGeneration:f.a.context.connection.accountGeneration}).where(eq(s.providerConnections.id,f.a.context.connection.id));
+  await db.execute(sql`update provider_items set snapshot=snapshot-'screenAccess' where instance_id=${f.instance.id}`);
+  expect(await verifiedScreenLibraries(b.context)).toEqual([]);
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  const observed=new Date(Date.now()-2*3600000).toISOString();
+  await db.execute(sql`update provider_instances set settings=jsonb_set(jsonb_set(settings,ARRAY['screenLibraryCensus',${movies},'completedAt'],to_jsonb(${observed}::text)),ARRAY['screenLibraryCensus',${shows},'completedAt'],to_jsonb(${observed}::text)) || jsonb_build_object('schedule',${{...providerSchedule('jellyfin'),fullIntervalHours:1}}::jsonb) where id=${f.instance.id}`);
+  expect(await verifiedScreenLibraries(b.context)).toEqual([]);
+});
+
+run('explicit virtual leaf inventory completes a mixed library without projecting access to missing files',async()=>{
+  const f=await fixture(2,'12.4.0'),db=getDb();
+  f.remote[0].LocationType='Virtual';
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).toEqual([movies,shows]);
+  const [missing]=await db.select().from(s.providerItems).where(and(eq(s.providerItems.instanceId,f.instance.id),eq(s.providerItems.externalId,f.mappings[0].externalId)));
+  expect(missing.snapshot.screenAccess).toMatchObject({libraries:{[movies]:{sourceType:'Virtual',locationType:'Virtual'}}});
+  const b=await f.account([movies]);expect(await tryReuseScreenAccess(b.context)).toBe(1);
+  const grants=await db.select().from(s.availability).where(eq(s.availability.connectionId,b.context.connection.id));
+  expect(grants.map(row=>row.mediaId)).toEqual([f.titles[1].id]);
+  expect(grants.some(row=>row.providerItemId===missing.id)).toBe(false);
+  f.remote[1].LocationType='Virtual';
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).toEqual([shows]);
+  const c=await f.account([movies]);expect(await tryReuseScreenAccess(c.context)).toBe(0);
+  expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,c.context.connection.id))).toEqual([]);
+});
 
 run('A full user import populates library inventory; B inherits every title without a full Items traversal or A personal state',async()=>{
   const f=await fixture();await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
@@ -161,8 +208,8 @@ run('C inherits the last completed inventory while B full verification is interr
   const d=await f.account();expect(await tryReuseScreenAccess(d.context)).toBe(f.titles.length);
 });
 
-run('new Channel, unknown or non-file evidence invalidates the retained completed library slot',async()=>{
-  for(const change of [{SourceType:'Channel'},{SourceType:'Unexpected'},{LocationType:'Virtual'}]) {
+run('new Channel, unknown source or unknown location invalidates the retained completed library slot',async()=>{
+  for(const change of [{SourceType:'Channel'},{SourceType:'Unexpected'},{LocationType:'Unknown'}]) {
     const f=await fixture(101),db=getDb();await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
     Object.assign(f.remote[0],change);
     const b=await f.account();b.fail(100);await expect(syncJellyfinUser(b.user.id,b.context.connection.id,undefined,b.context)).rejects.toThrow('Census interruption');
@@ -212,4 +259,12 @@ run('inherited show, season and leaf access is fresh and complete before B has f
   expect(assessments).toHaveLength(hierarchy.length);
   for(const item of assessments){expect(item.availability).toBe('available');expect(item.stale).toBe(false);expect(item.completed).toBe(false);}
   expect(await db.select().from(s.syncCheckpoints).where(and(eq(s.syncCheckpoints.connectionId,b.context.connection.id),eq(s.syncCheckpoints.kind,'jellyfin-user')))).toHaveLength(0);
+  f.remote.find(item=>item.Id===mappings[3].externalId)!.LocationType='Virtual';
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  const c=await f.account([shows]);expect(await tryReuseScreenAccess(c.context)).toBe(f.titles.length-1+hierarchy.length-1);
+  expect(await db.select().from(s.availability).where(and(eq(s.availability.connectionId,c.context.connection.id),eq(s.availability.mediaId,hierarchy[3].id)))).toEqual([]);
+  expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).toContain(shows);
+  f.remote.find(item=>item.Id===mappings[0].externalId)!.LocationType='Virtual';
+  await syncJellyfinUser(f.a.user.id,f.a.context.connection.id,undefined,f.a.context);
+  expect((await verifiedScreenLibraries(f.a.context)).map(folder=>folder.id)).not.toContain(shows);
 });

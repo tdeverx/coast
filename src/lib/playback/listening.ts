@@ -8,3 +8,5 @@ export function listenReached(played:number,duration:number,threshold:number){re
 // Media timestamps and server report arrivals are sampled on different clocks.
 // Bound reports by elapsed time with a quarter-second sampling allowance.
 export function acceptedPlayedTime(previous:number,reported:number,elapsed:number,active:boolean){return previous+(active?Math.min(Math.max(0,reported-previous),Math.max(0,elapsed)+0.25):0);}
+/** Short videos qualify after a quarter of their runtime; unknown durations keep the two-minute guard. */
+export function videoPlaybackMinimum(duration:number|null|undefined){return duration&&Number.isFinite(duration)&&duration>0?Math.min(120,duration*0.25):120;}

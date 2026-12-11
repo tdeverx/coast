@@ -21,7 +21,7 @@ import { cancelDisabledTraktJobs, enqueueExistingTraktShowTracking } from './tra
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Connection = typeof providerConnections.$inferSelect;
 export type ConnectionSaved = (tx: Tx, connection: Connection) => Promise<void>;
-type TraktDeviceProof = { expectedCredential: string; slug?: string; sync: TraktSync };
+type TraktLinkProof = { expectedCredential: string; slug?: string; sync: TraktSync };
 
 /** A verified slug-to-UUID correction preserves the durable account and its generation. */
 export async function upgradeTraktIdentity(tx: Tx, current: Connection, externalUserId: string) {
@@ -57,7 +57,7 @@ export async function saveConnection(
   username: string,
   credentials: Record<string, unknown>,
   settings: Record<string, unknown> = {},
-  identity: boolean | TraktDeviceProof = false,
+  identity: boolean | TraktLinkProof = false,
   onSaved?: ConnectionSaved
 ) {
   const jellyfinIdentity = identity === true;
@@ -136,7 +136,7 @@ export async function saveConnection(
       })
       .returning();
     if (device) {
-      // A restored account keeps its sync history. The completed device
+      // A restored account keeps its sync history. The completed authorization
       // challenge supplies the permissions for this link.
       const [restored] = await tx.update(providerConnections).set({
         settings: sql`(${providerConnections.settings} - 'sync' - 'traktAccess' - 'liveRead') || ${{ traktSync: device.sync }}::jsonb`,

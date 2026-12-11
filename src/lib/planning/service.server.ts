@@ -6,6 +6,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { requireFriends } from '#lib/social/service.server.js';
 import { workCards,workCardsById } from '#lib/collection/query.server.js';
 import { notify, notifyMany } from '#lib/server/notifications/index.js';
+import { resolveNotification } from '#lib/server/notifications/index.js';
 import { pagination,PAGE_SIZE } from '#lib/server/queries/pagination.js';
 const uuid=v.pipe(v.string(),v.uuid());
 async function enabled(userId:string){return requireFeature(userId,'planning');}
@@ -29,8 +30,19 @@ export async function createPlan(userId:string,input:unknown){
   return {id:row.id};
  });
 }
-export async function completePlan(userId:string,id:string){await enabled(userId);const rows=await getSql()`update media_plans set state='completed' where id=${v.parse(uuid,id)} and user_id=${userId} and state='scheduled' returning id`;if(!rows.length)throw new AppError(404,'Plan not found.');return {completed:true};}
-export async function cancelPlan(userId:string,id:string){const rows=await getSql()`update media_plans set state='cancelled' where id=${v.parse(uuid,id)} and user_id=${userId} returning id`;if(!rows.length)throw new AppError(404,'Plan not found.');return {cancelled:true};}
+async function finishPlan(userId:string,id:string,state:'completed'|'cancelled'){
+ v.parse(uuid,id);
+ await getSql().begin(async tx=>{
+  const rows=await tx`update media_plans set state=${state} where id=${id} and user_id=${userId} and (${state}='cancelled' or state='scheduled') returning id`;
+  if(!rows.length)throw new AppError(404,'Plan not found.');
+  const jobs=await tx`update outbox_actions set state='cancelled',updated_at=now()
+   where user_id=${userId} and kind='planning.reminder' and payload->>'planId'=${id}
+    and state in ('pending','failed') returning id`;
+  for(const job of jobs)await resolveNotification(userId,`outbox:${job.id}`,tx);
+ });
+}
+export async function completePlan(userId:string,id:string){await enabled(userId);await finishPlan(userId,id,'completed');return {completed:true};}
+export async function cancelPlan(userId:string,id:string){await finishPlan(userId,id,'cancelled');return {cancelled:true};}
 export async function planningData(userId:string,url:URL){
  const config=await enabled(userId),view=v.parse(v.picklist(['plans','releases']),url.searchParams.get('view')??'plans');
  const category=v.parse(v.picklist(['screen','game','music','reading']),url.searchParams.get('category')??'screen');

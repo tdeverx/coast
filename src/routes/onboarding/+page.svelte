@@ -6,20 +6,17 @@
  import ImportRow from '#lib/auth/ui/ImportRow.svelte';
  import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
  import Services from './Services.svelte';
- import {enhance,deserialize} from '$app/forms';
+ import {enhance} from '$app/forms';
  import {refreshRouteDependencies} from '#lib/ui/client.js';
  import {onMount,untrack} from 'svelte';
- import {createResource} from '#lib/ui/resource.svelte.js';
  import Button from '#lib/ui/components/Button.svelte';
- let {data,form}=$props();let busy=$state(false),deviceError=$state('');
+ let {data,form}=$props();let busy=$state(false),pollError=$state('');
  let createRequested=$state(false),hydrated=$state(false);
  onMount(()=>{hydrated=true;});
  const offer=$derived(data.serviceSetup?.provisioning);
  const needsProvision=$derived(data.step==='services' && !data.linked && offer && offer.state!=='complete');
  const provisionBlocked=$derived(!!offer && (!offer.canRetry && ['creating','uncertain'].includes(offer.state)
    || hydrated && offer.state==='pending' && data.serviceSetup?.connections.inviteAccount==='choice' && !createRequested));
- $effect(()=>{if(form&&'device' in form)deviceError='';});
- const device=$derived(form&&'device' in form?form.device??null:null);
  let displayName=$state(untrack(()=>data.profile.displayName===data.username?'':data.profile.displayName??''));
  let bio=$state(untrack(()=>data.profile.bio??''));
  const options=$derived([
@@ -28,35 +25,21 @@
    {value:'imports',label:'Imports',href:data.background?'/onboarding?step=imports&view=background':'/onboarding?step=imports',disabled:!data.background&&data.phase!=='importing'},
  ]);
  const importPolling = $derived(data.phase==='importing' || data.background && data.imports.some(item=>item.state==='running'||item.state==='pending'));
- const polling = $derived(Boolean(device && !deviceError && !data.traktLinked || importPolling));
  $effect(()=>{
-  if (!polling) return;
-  let pending=false,nextPoll=0,stopped=false;
-  const poll=createResource<ReturnType<typeof deserialize>|null>(null);
+  if(!importPolling)return;
+  let pending=false,stopped=false;
   const refresh=async()=>{
-   if(stopped||pending)return;pending=true;
-   try{const currentDevice=device;
-    if(currentDevice&&!deviceError&&!data.traktLinked&&Date.now()>=nextPoll){
-     nextPoll=Date.now()+currentDevice.interval*1000;const body=new FormData();body.set('instanceId',currentDevice.instanceId);body.set('challengeId',currentDevice.challengeId);
-     const result=await poll.load(async signal=>{
-      const response=await fetch('?/poll',{method:'POST',body,headers:{'x-sveltekit-action':'true'},signal});signal.throwIfAborted();
-      const text=await response.text();signal.throwIfAborted();return deserialize(text);
-     });
-     if(stopped)return;
-     if(device===currentDevice){
-      if(result===undefined&&poll.error)throw Error(poll.error);
-      if(result?.type==='failure')deviceError=String(result.data?.error??'Could not connect Trakt.');
-      if(result?.type==='success'&&result.data?.pending===false){await refreshRouteDependencies(['onboarding']);return;}
-     }
-    }
-    if(!stopped&&!document.hidden&&importPolling)await refreshRouteDependencies(['onboarding']);
-   }catch{if(!stopped)deviceError='Connection interrupted. Try connecting again.';}finally{pending=false;}
+   if(stopped||pending||document.hidden)return;
+   pending=true;
+   try{await refreshRouteDependencies(['onboarding']);if(!stopped)pollError='';}
+   catch{if(!stopped)pollError='Connection interrupted. Try again.';}
+   finally{pending=false;}
   };
   const visible=()=>{if(!document.hidden)void refresh();};
   const timer=setInterval(()=>void refresh(),2000);document.addEventListener('visibilitychange',visible);
-  return()=>{stopped=true;clearInterval(timer);document.removeEventListener('visibilitychange',visible);poll.dispose();};
+  return()=>{stopped=true;clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
  });
-  reportFailure(()=>(form && 'error' in form ? form.error : '') || deviceError);
+ reportFailure(()=>(form && 'error' in form ? form.error : '') || pollError);
   reportFailure(() => data.imports.map(item => item.error).filter(Boolean).join(' '));
 </script>
 <svelte:head><title>{data.step==='imports'?'Initial imports':'Set up your account'} · Coast</title></svelte:head>
@@ -67,7 +50,7 @@
       <div class="stage">
         <h1 class="sr-only">{options[index].label}</h1>
         {#if step==='services'}
-          {#if data.serviceSetup}<Services {data} setup={data.serviceSetup} {device} manualPoll={form && 'manualPoll' in form ? form.manualPoll : undefined} bind:busy bind:createRequested/>{/if}
+          {#if data.serviceSetup}<Services {data} setup={data.serviceSetup} bind:busy bind:createRequested/>{/if}
         {:else if step==='profile'}
           <form id="onboarding-profile" action="?/picture" method="POST" use:enhance={({cancel})=>{
             if(busy){cancel();return;}busy=true;return async({update})=>{try{await update({reset:false});}finally{busy=false;}};
@@ -94,7 +77,7 @@
     {/snippet}
   </SegmentPanels>
   {#if form && 'error' in form && form.error}<p class="small" role="alert">{form.error}</p>{/if}
-  {#if deviceError}<p class="small" role="alert">{deviceError}</p>{/if}
+  {#if pollError}<p class="small" role="alert">{pollError}</p>{/if}
   <nav class="onboarding-nav" aria-label="Onboarding navigation">
     {#if data.step==='profile' && !data.skipServices}
       <AuthSurface anchor><Button href="/onboarding?step=services" size="segment" icon="arrowLeft" label="Back to services" title="Back to services"/></AuthSurface>

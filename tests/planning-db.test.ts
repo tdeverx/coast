@@ -1,0 +1,28 @@
+import {test,expect} from 'bun:test';
+import {getSql} from '../src/lib/server/db';
+import {getConfig} from '../src/lib/server/config';
+import {createPlan,cancelPlan,completePlan,remindPlan} from '../src/lib/planning/service.server';
+const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
+run('finishing a plan atomically cancels only its own pending and failed reminders',async()=>{
+ const db=getSql(),config=await getConfig();
+ await db`insert into system_settings(key,value) values('coast',${{...config,experimentalPlanning:true}}::jsonb) on conflict(key) do update set value=excluded.value`;
+ const [user]=await db`insert into users(username,settings) values(${`plans-${crypto.randomUUID()}`},${{featurePermissions:{planning:true},features:{planning:true}}}::jsonb) returning id`;
+ const [other]=await db`insert into users(username) values(${`plans-other-${crypto.randomUUID()}`}) returning id`;
+ const [work]=await db`insert into works(category,kind) values('screen','movie') returning id`;
+ await db`insert into media(id,kind,title) values(${work.id},'movie','Planning fixture')`;
+ const input={workId:work.id,startsAt:new Date(Date.now()+3600000).toISOString()};
+ const cancelled=await createPlan(user.id,input),completed=await createPlan(user.id,input),untouched=await createPlan(user.id,input);
+ await db`update outbox_actions set state='failed',last_error='Fixture retry' where user_id=${user.id} and payload->>'planId'=${cancelled.id}`;
+ await db`insert into outbox_actions(user_id,kind,payload) values(${other.id},'planning.reminder',${{planId:cancelled.id}}::jsonb),(${user.id},'unrelated.fixture',${{planId:cancelled.id}}::jsonb)`;
+ await expect(cancelPlan(other.id,cancelled.id)).rejects.toMatchObject({status:404});
+ expect((await db`select state from media_plans where id=${cancelled.id}`)[0].state).toBe('scheduled');
+ await cancelPlan(user.id,cancelled.id);await cancelPlan(user.id,cancelled.id);
+ await completePlan(user.id,completed.id);
+ const jobs=await db<{user_id:string;kind:string;payload:{planId:string};state:string}[]>`select user_id,kind,payload,state from outbox_actions where user_id in (${user.id},${other.id}) order by created_at`;
+ expect(jobs.filter(j=>j.user_id===user.id&&j.kind==='planning.reminder'&&[cancelled.id,completed.id].includes(j.payload.planId)).map(j=>j.state)).toEqual(['cancelled','cancelled']);
+ expect(jobs.find(j=>j.payload.planId===untouched.id)?.state).toBe('pending');
+ expect(jobs.find(j=>j.user_id===other.id)?.state).toBe('pending');
+ expect(jobs.find(j=>j.kind==='unrelated.fixture')?.state).toBe('pending');
+ await remindPlan(user.id,cancelled.id);await remindPlan(user.id,completed.id);
+ expect((await db`select count(*)::int as n from notifications where user_id=${user.id}`)[0].n).toBe(0);
+});

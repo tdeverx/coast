@@ -19,7 +19,7 @@ let config:CoastConfig,credential:string,onInfo:(signal?:AbortSignal)=>Promise<v
 let onIdentity:(signal?:AbortSignal)=>Promise<void>=async()=>{};
 let onCrop:(signal?:AbortSignal)=>Promise<void>=async()=>{};
 let infos=0,relays=0,scrobbles:string[]=[],editionSources:PlaybackSource[]=[];
-let alternateAudio:MediaStream[]=[], requestedAudio:{source?:string;index:number}[]=[];
+let alternateAudio:MediaStream[]=[], subtitleStreams:MediaStream[]=[], requestedAudio:{source?:string;index:number}[]=[];
 let restore:()=>void=()=>{};
 beforeAll(async()=>{
  if(process.env.COAST_DB_TEST!=='1')return;
@@ -46,6 +46,8 @@ beforeAll(async()=>{
    if(options?.quality?.audioTrack!==undefined)requestedAudio.push({source:options.sourceId,index:options.quality.audioTrack});
    const audio=itemId==='audio-item';
    const source:PlaybackSource={id:'source',name:'Original',container:audio?'m4a':'mp4',bitrate:1_000_000,durationSeconds:120,directPlay:true,directStream:true,transcoding:true,transcodingUrl:`/${audio?'Audio':'Videos'}/${itemId}/master.m3u8`,raw:{},streams:audio?[{type:'Audio',codec:'aac',index:0}]:[{type:'Video',codec:'h264',index:0,width:1280,height:720},{type:'Audio',codec:'aac',index:1,isDefault:true,language:'eng'},...alternateAudio]};
+   source.streams.push(...subtitleStreams);
+   if(options?.quality?.audioTrack!==undefined){source.directPlay=false;source.defaultAudioStreamIndex=options.quality.audioTrack;}
    return {sources:[source,...editionSources],playSessionId:crypto.randomUUID()};
   };
   context.adapter.scrobble=async()=>{scrobbles.push(context.connection.externalUserId!);};
@@ -58,13 +60,51 @@ beforeAll(async()=>{
 beforeEach(async()=>{
  if(process.env.COAST_DB_TEST!=='1')return;
  onIdentity=async()=>{};onInfo=async()=>{};onCrop=async()=>{};onPresentation=async()=>{};infos=0;relays=0;scrobbles=[];editionSources=[];
- alternateAudio=[];requestedAudio=[];
+ alternateAudio=[];subtitleStreams=[];requestedAudio=[];
  const db=getSql();
  await db`DELETE FROM synced_rooms WHERE host_id=${user}`;
  await db`DELETE FROM playback_sessions WHERE user_id=${user}`;
  await db`DELETE FROM outbox_actions WHERE user_id=${user}`;
  await db`UPDATE provider_connections SET external_user_id='account-a',credentials=${credential},status='connected' WHERE id=${connection}`;
  await db`UPDATE availability SET state='available' WHERE connection_id=${connection}`;
+});
+
+run('Direct mode selects original audio without encoding and missing original audio enables preferred subtitles',async()=>{
+ const db=getSql();
+ alternateAudio=[{type:'Audio',codec:'aac',language:'jpn',index:3}];
+ subtitleStreams=[{type:'Subtitle',codec:'srt',language:'fra',index:6},{type:'Subtitle',codec:'srt',language:'eng',index:7}];
+ await db`INSERT INTO metadata_snapshots(media_id,provider,raw) VALUES(${movie},'tmdb',${{facts:{originalLanguage:'ja'}}}::jsonb)`;
+ const [saved]=await db`select settings from users where id=${user}`;
+ const [settings]=await db`select value from system_settings where key='coast'`;
+ try{
+  await db`update system_settings set value=value||'{"allowTranscoding":false,"subtitleDefault":"off"}'::jsonb where key='coast'`;
+  await db`update users set settings=settings||'{"preferOriginalAudio":true,"subtitlesAlways":false,"subtitleLanguages":["en"]}'::jsonb where id=${user}`;
+  const direct=await startPlayback(user,{mediaId:movie,browser,quality:{mode:'direct'}});
+  expect(direct).toMatchObject({kind:'hls',quality:{mode:'relay',audioIndex:3,selection:{mode:'direct'}},defaultSubtitleIndex:null});
+  expect(requestedAudio).toEqual([{source:'source',index:3}]);
+  const manual=await startPlayback(user,{mediaId:movie,browser,quality:{mode:'direct',audioTrack:1}});
+  expect(manual.quality).toMatchObject({audioIndex:1,mode:'relay'});
+  expect(manual.defaultSubtitleIndex).toBeNull();
+  alternateAudio=[{type:'Audio',codec:'opus',language:'jpn',index:3}];
+  const incompatible=await startPlayback(user,{mediaId:movie,browser,quality:{mode:'direct'}});
+  expect(incompatible).toMatchObject({kind:'direct',quality:{audioIndex:1},defaultSubtitleIndex:7});
+  alternateAudio=[];
+  const fallback=await startPlayback(user,{mediaId:movie,browser,quality:{mode:'direct'}});
+  expect(fallback).toMatchObject({kind:'direct',quality:{audioIndex:1},defaultSubtitleIndex:7});
+  const off=await startPlayback(user,{mediaId:movie,browser,quality:{mode:'direct'},subtitleIndex:-1});
+  expect(off.defaultSubtitleIndex).toBeNull();
+  const selected=await startPlayback(user,{mediaId:movie,browser,subtitleIndex:6});
+  expect(selected.defaultSubtitleIndex).toBe(6);
+  await db`update users set settings=settings||'{"preferOriginalAudio":false}'::jsonb where id=${user}`;
+  expect((await startPlayback(user,{mediaId:movie,browser})).defaultSubtitleIndex).toBeNull();
+  await db`update users set settings=settings||'{"preferOriginalAudio":true}'::jsonb where id=${user}`;
+  await db`delete from metadata_snapshots where media_id=${movie} and provider='tmdb'`;
+  expect((await startPlayback(user,{mediaId:movie,browser})).defaultSubtitleIndex).toBeNull();
+ }finally{
+  await db`delete from metadata_snapshots where media_id=${movie} and provider='tmdb'`;
+  await db`update users set settings=${saved.settings}::jsonb where id=${user}`;
+  await db`update system_settings set value=${settings.value}::jsonb where key='coast'`;
+ }
 });
 afterAll(async()=>{
  if(process.env.COAST_DB_TEST!=='1')return;restore();const db=getSql();
@@ -316,17 +356,17 @@ run('video grace period preserves the old resume point and completion clears eve
 
  const active=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
  await progressPlayback(user,active.id,{event:'start',positionSeconds:0});
- await db`UPDATE playback_sessions SET duration_seconds=300,updated_at=now()-interval '119 seconds' WHERE id=${active.id}`;
- await progressPlayback(user,active.id,{positionSeconds:259,playedSeconds:119});
+ await db`UPDATE playback_sessions SET duration_seconds=300,updated_at=now()-interval '74 seconds' WHERE id=${active.id}`;
+ await progressPlayback(user,active.id,{positionSeconds:259,playedSeconds:74});
  expect(await readState()).toMatchObject({position_seconds:23});
  await db`UPDATE playback_sessions SET updated_at=now()-interval '1 second' WHERE id=${active.id}`;
- expect(await progressPlayback(user,active.id,{positionSeconds:269,playedSeconds:120})).toMatchObject({complete:false});
+ expect(await progressPlayback(user,active.id,{positionSeconds:269,playedSeconds:75})).toMatchObject({complete:false});
  expect(await readState()).toMatchObject({watched:false,position_seconds:269});
  await db`INSERT INTO edition_progress(user_id,media_id,edition_id,position_seconds,duration_seconds)
    VALUES(${user},${movie},'old-edition',44,300)`;
- expect(await progressPlayback(user,active.id,{positionSeconds:270,playedSeconds:120})).toMatchObject({complete:true});
- await progressPlayback(user,active.id,{positionSeconds:70,playedSeconds:120});
- await progressPlayback(user,active.id,{event:'stop',positionSeconds:70,playedSeconds:120});
+ expect(await progressPlayback(user,active.id,{positionSeconds:270,playedSeconds:75})).toMatchObject({complete:true});
+ await progressPlayback(user,active.id,{positionSeconds:70,playedSeconds:75});
+ await progressPlayback(user,active.id,{event:'stop',positionSeconds:70,playedSeconds:75});
  expect(await readState()).toMatchObject({watched:true,play_count:watchStartCount+1,position_seconds:0});
  const positions: { position_seconds: number }[] = await db`SELECT position_seconds FROM edition_progress WHERE user_id=${user} AND media_id=${movie}`;
  expect(positions.map(row=>row.position_seconds)).toEqual([0]);
@@ -372,4 +412,22 @@ run('edition presentation uses only permitted Jellyfin items, source runtime and
   await db`DELETE FROM provider_items WHERE id=${extended}`;
   await db`UPDATE provider_items SET snapshot='{}'::jsonb WHERE id=${original.id}`;
  }
+});
+
+run('a one-minute video qualifies after fifteen real seconds and clears resume at ninety percent',async()=>{
+ const db=getSql();
+ await db`update tracking_state set watched=false,position_seconds=23 where user_id=${user} and media_id=${movie}`;
+ const [before]=await db`select play_count from tracking_state where user_id=${user} and media_id=${movie}`;
+ const session=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ await progressPlayback(user,session.id,{event:'start',positionSeconds:0});
+ await db`update playback_sessions set duration_seconds=60,updated_at=now()-interval '1 second' where id=${session.id}`;
+ expect(await progressPlayback(user,session.id,{positionSeconds:59,playedSeconds:60})).toMatchObject({complete:false});
+ expect((await db`select position_seconds from tracking_state where user_id=${user} and media_id=${movie}`)[0].position_seconds).toBe(23);
+ await db`update playback_sessions set updated_at=now()-interval '14 seconds' where id=${session.id}`;
+ expect(await progressPlayback(user,session.id,{positionSeconds:30,playedSeconds:15})).toMatchObject({complete:false});
+ expect((await db`select position_seconds from tracking_state where user_id=${user} and media_id=${movie}`)[0].position_seconds).toBe(30);
+ await db`update playback_sessions set updated_at=now()-interval '1 second' where id=${session.id}`;
+ expect(await progressPlayback(user,session.id,{event:'stop',positionSeconds:54,playedSeconds:16})).toMatchObject({complete:true});
+ expect((await db`select watched,position_seconds,play_count from tracking_state where user_id=${user} and media_id=${movie}`)[0])
+  .toMatchObject({watched:true,position_seconds:0,play_count:before.play_count+1});
 });
