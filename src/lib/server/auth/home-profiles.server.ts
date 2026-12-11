@@ -356,12 +356,15 @@ export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,admin
   const generation = authority.generation;
   await db.begin(async tx=>{
     await requireFeature(owner.id,'homeProfiles',tx);
-    const [credential] = await tx`SELECT c.id FROM provider_connections c JOIN provider_instances i ON i.id=c.instance_id
-      WHERE c.id=${connectionId} AND c.user_id=${owner.id} AND c.account_generation=${source.connection.accountGeneration}
-        AND c.status='connected' AND c.credentials IS NOT NULL AND i.id=${source.instance.id} AND i.enabled
-        AND i.credentials IS NOT NULL AND i.server_identity=${source.instance.serverIdentity}
-        AND i.settings->>'managementKeyGeneration'=${generation} FOR SHARE OF c,i`;
-    if (!credential) throw new AppError(409,'The Jellyfin owner connection or management credential changed. Try again.');
+    // Match the census fence: instance before connection, without relying on a
+    // joined query's row-lock order while a scan holds the instance exclusively.
+    const [instance] = await tx`SELECT id FROM provider_instances WHERE id=${source.instance.id}
+      AND enabled AND credentials IS NOT NULL AND server_identity=${source.instance.serverIdentity}
+      AND settings->>'managementKeyGeneration'=${generation} FOR SHARE`;
+    const [credential] = instance ? await tx`SELECT id FROM provider_connections WHERE id=${connectionId}
+      AND instance_id=${source.instance.id} AND user_id=${owner.id} AND account_generation=${source.connection.accountGeneration}
+      AND status='connected' AND credentials IS NOT NULL FOR SHARE` : [];
+    if (!instance || !credential) throw new AppError(409,'The Jellyfin owner connection or management credential changed. Try again.');
     const [current] = await tx`SELECT h.id FROM home_profiles h JOIN users m ON m.id=h.member_id
       WHERE h.id=${profileId} AND h.owner_id=${owner.id} AND m.id=${profile.member_id} AND NOT m.disabled AND m.password_hash IS NULL
       AND h.libraries=(${{grants:profile.libraries}}::jsonb->'grants') AND h.policy=${profile.policy}::jsonb FOR UPDATE OF h`;

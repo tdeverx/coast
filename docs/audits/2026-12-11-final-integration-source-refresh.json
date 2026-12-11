@@ -1,0 +1,24 @@
+{
+  "epoch": "final-integration-2026-12-11",
+  "blanketAcceptance": false,
+  "files": {
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "34d904c598741281d7a513cf9411b9a152ea70a272175c16c87038987cdacd16",
+      "current": "4108e127f415447fe7d5c92394e2643c519649f2c1e9c9ef4c95cf73897e85df"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "43e87f7984bf4908281d133a1fc4460908a39a7da2ef67e3e18ff031038d1a71",
+      "current": "fb395b317c56a0408bbc0ddcf08a5ac0eacf1bfb7ed1c2189aed1926219128da"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6d347b70eddcab2d28041bc3693962f23926bb1410eaefd790588627149902b6",
+      "current": "2ba143e294e99268c893b81cf4d16e1de753ea493df3d331fac9ecc521dabd2a"
+    }
+  },
+  "report": "docs/audits/2026-12-11-final-integration.md",
+  "reportSha256": "310154e76ba63c2d33cb0c5ef92e5f8f54ea109bd9f113c4cceca3efca402a9c",
+  "remaining": [
+    "Full real-account Trakt import acceptance",
+    "Original UI/UX backlog deferred to the next PR"
+  ]
+}
