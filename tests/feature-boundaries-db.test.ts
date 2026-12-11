@@ -42,7 +42,7 @@ run('direct Continue, rewatch, manual-episode and initial-list-item writes rejec
  expect(row).toEqual({queued:0,rewatches:0,episodes:0,lists:0});
 });
 run('direct title/people enrichment and personal statistics fail before provider work',async()=>{
- await choices(a,{screen:false});
+ await choices(a,{screen:false,game:false});
  await expect(titleInsights(a,movie,'tmdb')).rejects.toMatchObject({code:'feature_disabled'});
  await expect(personCredits(a,1)).rejects.toMatchObject({code:'feature_disabled'});
  await expect(mediaStatistics(a,movie,'all')).rejects.toMatchObject({code:'feature_disabled'});
@@ -106,7 +106,7 @@ run('Presence Off blocks optional Trakt live reports while history imports and o
 });
 
 run('direct statistics, insights and credits endpoints return feature refusal rather than an internal outage',async()=>{
- await choices(a,{screen:false});
+ await choices(a,{screen:false,game:false});
  const {GET:statistics}=await import('../src/routes/api/v1/media/[id]/statistics/+server');
  const {GET:insights}=await import('../src/routes/api/v1/media/[id]/insights/+server');
  const {GET:credits}=await import('../src/routes/api/v1/people/[id]/credits/+server');

@@ -20,7 +20,7 @@
   export function isBusy() { return mutation.busy; }
   let alive = true;
   onDestroy(() => alive = false);
-  let form = $state<'start' | 'progress' | 'log' | 'finish' | null>(null);
+  let form = $state<'start' | 'progress' | 'log' | 'finish' | 'replay' | null>(null);
   let platform = $state(''), repeat = $state(false), percent = $state<number | undefined>(0), status = $state<GameStatus>('in-progress');
   let minutes = $state<number | undefined>(60), playedAt = $state(''), note = $state(''), sessionId = $state('');
   let target = $state(''), playthroughId = $state('');
@@ -36,9 +36,9 @@
     if (!gameData && await ensure() === undefined) return;
     if (!alive || workId !== requestedWork) return;
     const selected = gameData?.playthrough;
-    if (action !== 'start' && !selected) return;
-    target = workId; playthroughId = selected?.id ?? '';
-    repeat = !!selected; platform = gameData?.platforms[0] ?? ''; percent = selected?.progressPercent ?? 0;
+    if (!['start','finish','replay'].includes(action) && !selected) return;
+    target = gameData?.gameId??workId; playthroughId = selected?.id ?? '';
+    repeat = action==='replay'||!!selected; platform = gameData?.platforms[0] ?? ''; percent = selected?.progressPercent ?? 0;
     status = selected?.status ?? 'in-progress';
     const now = new Date(); playedAt = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     sessionId = randomId(); minutes = 60; note = ''; mutation.error = ''; form = action;
@@ -52,8 +52,27 @@
     await mutation.run(() => change(`game-playthroughs/${id}`, { status: nextStatus }, 'PATCH'),
       nextStatus === 'completed' ? 'Playthrough marked finished.' : 'Playthrough updated.');
   }
-  export function finish() { return update('completed'); }
+  async function acknowledgeCreated(id:string){
+    if(alive&&created)try{await created(id);}catch{mutation.error='Saved. Reload to see the updated playthrough.';}
+  }
+  export async function finish(onRelease=false){
+    const requestedWork=workId;
+    if(!gameData&&await ensure()===undefined)return;
+    if(!alive||workId!==requestedWork)return;
+    let id:string|undefined;
+    const completedAt=onRelease&&gameData?.releaseDate?`${gameData.releaseDate}T00:00:00.000Z`:undefined;
+    if(onRelease&&!completedAt)return;
+    if(await mutation.run(async()=>{const result=await change<{id:string}>(`games/${gameData?.gameId??requestedWork}/played`,{playthroughId:gameData?.playthrough?.id,platform:gameData?.platforms[0],completedAt});id=result.id;},'Marked as played.')&&id)await acknowledgeCreated(id);
+  }
+  export async function replay(){
+    const requestedWork=workId;
+    if(!gameData&&await ensure()===undefined)return;
+    if(!alive||workId!==requestedWork)return;
+    let id:string|undefined;
+    if(await mutation.run(async()=>{const result=await change<{id:string}>(`games/${gameData?.gameId??requestedWork}/replay`,{platform:gameData?.platforms[0]});id=result.id;},'Replay started. Earlier playthroughs are kept.')&&id)await acknowledgeCreated(id);
+  }
   export function chooseFinishDate() { return open('finish'); }
+  export function chooseReplayDate(){return open('replay');}
   async function submit() {
     const action = form, id = target, selected = playthroughId;
     let createdId: string | undefined;
@@ -66,9 +85,13 @@
       else if (action === 'finish') {
         const date = new Date(playedAt);
         if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now()) throw new Error('Choose a valid completion date in the past.');
-        await change(`game-playthroughs/${selected}`, { status: 'completed', completedAt: date.toISOString() }, 'PATCH');
+        const result=await change<{id:string}>(`games/${id}/played`,{playthroughId:selected||undefined,platform:platform||undefined,completedAt:date.toISOString()});createdId=result.id;
+      } else if(action==='replay'){
+        const date=new Date(playedAt);
+        if(!Number.isFinite(date.getTime())||date.getTime()>Date.now())throw new Error('Choose a valid start date in the past.');
+        const result=await change<{id:string}>(`games/${id}/replay`,{platform:platform||undefined,startedAt:date.toISOString()});createdId=result.id;
       } else return false;
-    }, action === 'log' ? 'Play session logged.' : action === 'finish' ? 'Playthrough marked finished.' : 'Playthrough updated.');
+    }, action === 'log' ? 'Play session logged.' : action === 'finish' ? 'Marked as played.' : action==='replay'?'Replay started. Earlier playthroughs are kept.':'Playthrough updated.');
     if (accepted) {
       form = null;
       if (alive && createdId && created) {
@@ -79,7 +102,7 @@
   }
   reportFailure(()=>mutation.error);
 </script>
-<Dialog open={form !== null} onclose={() => form = null} title={form === 'start' ? repeat ? 'Start replaying' : 'Start a playthrough' : form === 'log' ? 'Log a play session' : form === 'finish' ? 'Mark as finished' : 'Update progress'}>
+<Dialog open={form !== null} onclose={() => form = null} title={form === 'start' ? repeat ? 'Start replay' : 'Start a playthrough' : form === 'log' ? 'Log a play session' : form === 'finish' ? 'Mark as played' : form==='replay'?'Start replay':'Update progress'}>
   <form class="stack" onsubmit={event => { event.preventDefault(); void submit(); }}>
 
     {#if form === 'start'}
@@ -93,10 +116,10 @@
       <Field label="Time played (minutes)"><input type="number" bind:value={minutes} required min="1" max="1440" step="1" /></Field>
       <Field label="Played at"><input type="datetime-local" bind:value={playedAt} required /></Field>
       <Field label="Note"><textarea bind:value={note} maxlength="2000" rows="3"></textarea></Field>
-    {:else if form === 'finish'}
-      <Field label="Finished at"><input type="datetime-local" bind:value={playedAt} required /></Field>
+    {:else if form === 'finish'||form==='replay'}
+      <Field label={form==='finish'?'Played at':'Replay started at'}><input type="datetime-local" bind:value={playedAt} required /></Field>
     {/if}
-    <Button type="submit" disabled={mutation.busy}>{mutation.busy ? 'Saving…' : form === 'start' ? 'Start playthrough' : form === 'log' ? 'Save session' : form === 'finish' ? 'Mark as finished' : 'Save progress'}</Button>
+    <Button type="submit" disabled={mutation.busy}>{mutation.busy ? 'Saving…' : form === 'start' ? 'Start playthrough' : form === 'log' ? 'Save session' : form === 'finish' ? 'Mark as played' : form==='replay'?'Start replay':'Save progress'}</Button>
   </form>
 </Dialog>
 <WorkHistory bind:open={historyOpen} target={historyTarget} kind="game" {changed} />

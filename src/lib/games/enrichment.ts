@@ -1,0 +1,21 @@
+import type {MediaCardPresentation} from '#lib/ui/types.js';
+import type {Review} from '#lib/media/details.js';
+export type GameReference={id:string;name:string;url?:string;image?:string};
+export type GameCompany=GameReference&{description?:string;roles:string[];parents?:GameReference[]};
+export type GameRelationship=GameReference&{type:string;releaseDate?:string;platforms:string[];genres:string[]};
+export type GameEnrichment={
+  version:1;checkedAt:string;slug?:string;storyline?:string;alternativeNames:string[];
+  modes:string[];perspectives:string[];themes:string[];keywords:string[];
+  franchises:GameReference[];collections:GameReference[];engines:GameReference[];
+  companies:GameCompany[];
+  languages:{name:string;type:string}[];
+  multiplayer:{platform?:string;campaignCoop?:boolean;dropIn?:boolean;lanCoop?:boolean;offlineCoop?:boolean;onlineCoop?:boolean;splitScreen?:boolean;splitScreenOnline?:boolean;offlinePlayers?:number;onlinePlayers?:number;offlineCoopPlayers?:number;onlineCoopPlayers?:number}[];
+  releases:{id:string;date?:string;label?:string;platform?:string;region?:string;status?:string;format?:string}[];
+  websites:{name:string;url:string}[];externalIds:{source:string;id:string;url?:string}[];
+  relationships:GameRelationship[];awards:{id:string;category:string;ceremony?:string;year?:number;winner:boolean}[];
+  incomplete?:string[];
+};
+export type GameInsights={facts:import('./model').GameCatalogueFacts;credits:MediaCardPresentation[];related:(MediaCardPresentation&{relationship:string})[];
+  reviews:Review[];reviewCursor?:string;reviewSummary?:{positive:number;negative:number;total:number;description?:string};failures:string[]};
+export type GameAchievement={id:string;achievementId:string;name:string;description:string;icon?:string;unlocked:boolean;unlockedAt?:string;account?:string;manual:boolean};
+export type GameAchievements={items:GameAchievement[];page:number;pages:number;total:number;counts?:Record<'all'|'unlocked'|'locked'|'hidden',number>};

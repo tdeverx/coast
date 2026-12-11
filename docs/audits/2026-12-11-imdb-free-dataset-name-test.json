@@ -1,0 +1,362 @@
+{
+  "testedAt": "2026-12-11",
+  "title": "The Witcher 3: Wild Hunt",
+  "identity": {
+    "igdb": "1942",
+    "wikidata": "Q4267401",
+    "imdb": "tt2993508"
+  },
+  "sources": {
+    "igdb": "https://www.igdb.com/games/the-witcher-3-wild-hunt/credits",
+    "principals": "https://datasets.imdbws.com/title.principals.tsv.gz",
+    "datasetLastModified": "Fri, 11 Dec 2026 00:34:02 GMT",
+    "names": "https://datasets.imdbws.com/name.basics.tsv.gz"
+  },
+  "method": "Join the previously extracted IMDb free title.principals rows for this exact title to name.basics by nconst. Compare each visible IGDB cast name to primaryName (Unicode NFKC, casefold, whitespace only). Deduplicate matches by nconst, accepting exactly one distinct ID. No fuzzy matching, portraits, popularity, birth dates, Wikidata person names or website IMDb cast API used.",
+  "inputs": {
+    "igdbNames": 38,
+    "castCreditRows": 24,
+    "distinctDatasetCastPeople": 10
+  },
+  "summary": {
+    "match": 10,
+    "no candidates": 28,
+    "ambiguous": 0
+  },
+  "tmdb": {
+    "verifiedExactLinks": 9,
+    "unresolvedMatchedPeople": 1,
+    "method": "Reuses the independent public TMDB person-page IMDb-link verification performed earlier today; not an authenticated TMDB /find API test."
+  },
+  "limitation": "The free principals dataset contains selected principal cast, not the complete game cast. No candidates means absent under this exact-name test, not absent from all IMDb credits. name.basics supplies primary names, not all aliases.",
+  "results": [
+    {
+      "name": "Doug Cockle",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm0168339"
+      ],
+      "outcome": "match",
+      "imdbName": "Doug Cockle",
+      "creditRows": 2,
+      "characters": [
+        "Geralt of Rivia"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 1047370,
+      "tmdbUrl": "https://www.themoviedb.org/person/1047370"
+    },
+    {
+      "name": "Denise Gough",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm1740112"
+      ],
+      "outcome": "match",
+      "imdbName": "Denise Gough",
+      "creditRows": 2,
+      "characters": [
+        "Yennefer"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 1182597,
+      "tmdbUrl": "https://www.themoviedb.org/person/1182597"
+    },
+    {
+      "name": "Jo Wyatt",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm0943557"
+      ],
+      "outcome": "match",
+      "imdbName": "Jo Wyatt",
+      "creditRows": 2,
+      "characters": [
+        "Ciri"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 1237892,
+      "tmdbUrl": "https://www.themoviedb.org/person/1237892"
+    },
+    {
+      "name": "Jaimi Barbakoff",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm1881580"
+      ],
+      "outcome": "match",
+      "imdbName": "Jaimi Barbakoff",
+      "creditRows": 2,
+      "characters": [
+        "Triss"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 1625157,
+      "tmdbUrl": "https://www.themoviedb.org/person/1625157"
+    },
+    {
+      "name": "Katie McGuinness",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm1595086"
+      ],
+      "outcome": "match",
+      "imdbName": "Katie McGuinness",
+      "creditRows": 2,
+      "characters": [
+        "Keira"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 2045734,
+      "tmdbUrl": "https://www.themoviedb.org/person/2045734"
+    },
+    {
+      "name": "James Clyde",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm0167399"
+      ],
+      "outcome": "match",
+      "imdbName": "James Clyde",
+      "creditRows": 2,
+      "characters": [
+        "Baron"
+      ],
+      "tmdbVerification": "unresolved; no exact IMDb-to-TMDB link verified"
+    },
+    {
+      "name": "Christian Contreras",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm2757852"
+      ],
+      "outcome": "match",
+      "imdbName": "Christian Contreras",
+      "creditRows": 2,
+      "characters": [
+        "Lambert"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 989603,
+      "tmdbUrl": "https://www.themoviedb.org/person/989603"
+    },
+    {
+      "name": "Richard Hawley",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm0370343"
+      ],
+      "outcome": "match",
+      "imdbName": "Richard Hawley",
+      "creditRows": 6,
+      "characters": [
+        "Caleb Menge",
+        "Dijkstra",
+        "Francis Bedlam"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 1233348,
+      "tmdbUrl": "https://www.themoviedb.org/person/1233348"
+    },
+    {
+      "name": "John Schwab",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm1134945"
+      ],
+      "outcome": "match",
+      "imdbName": "John Schwab",
+      "creditRows": 2,
+      "characters": [
+        "Dandelion"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 207304,
+      "tmdbUrl": "https://www.themoviedb.org/person/207304"
+    },
+    {
+      "name": "Alexander Morton",
+      "igdbSection": "English",
+      "matchingImdbIds": [
+        "nm0607916"
+      ],
+      "outcome": "match",
+      "imdbName": "Alexander Morton",
+      "creditRows": 2,
+      "characters": [
+        "Zoltan Chivay"
+      ],
+      "tmdbVerification": "exact IMDb link previously verified on public TMDB person page",
+      "tmdbId": 32808,
+      "tmdbUrl": "https://www.themoviedb.org/person/32808"
+    },
+    {
+      "name": "Sarah Jane-Greene",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Allen Leech",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Michael Maloney",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Tom Clarke Hill",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Gary Lilburn",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Patrick Drury",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "William Roberts",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Emma Hiddleston",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Charles Dance",
+      "igdbSection": "English",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Sergio Moreno",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Simone Benfica",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Gabi Costa",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Sarito Rodrigues",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Andrea Suhett",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Roney Villela",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Julio Monjardim",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Ricardo Vooght",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Thiago Fagundes",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Helder Teixeira",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Georgea Rodrigues",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Eduardo Bastos",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Reinaldo Simões",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Luiz Carlos Gomes",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Sergio Navarro",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Carlos Gesteira",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Miguel Rosenberg",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Cacau Melo",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    },
+    {
+      "name": "Isaac Bardavid",
+      "igdbSection": "Spanish (IGDB label)",
+      "matchingImdbIds": [],
+      "outcome": "no candidates"
+    }
+  ]
+}

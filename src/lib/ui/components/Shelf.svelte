@@ -7,7 +7,7 @@
   import {useDetailSection} from '#lib/ui/detail-section.svelte.js';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { combineFilterResets, type FilterGroup, type FilterReset } from '#lib/ui/controls/filters.js';
-  import { getContext, onDestroy, tick, untrack, type Snippet } from 'svelte';
+  import { getContext, setContext, onDestroy, tick, untrack, type Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { createShelfSource, type ShelfConfig } from '#lib/ui/shelves/index.js';
   import type { ShelfControl } from '#lib/ui/shelves/types.js';
@@ -16,7 +16,7 @@
   import { createShelfContinuation } from '#lib/ui/shelves/continuation.svelte.js';
   import { createShelfBulkSelection, shelfSelectionLimit, shelfSelectionTarget } from '#lib/ui/shelves/bulk-selection.svelte.js';
   import { anchorAfterShelf } from '#lib/ui/shelf-position.js';
-  import { reflectShelfArtwork, type ShelfReflectionLayer } from '#lib/ui/shelves/artwork-reflection.js';
+  import { reflectShelfArtwork, shelfArtworkReflection, type ShelfArtworkReflection, type ShelfReflectionLayer } from '#lib/ui/shelves/artwork-reflection.js';
   import { lazyContent } from '#lib/ui/lazy-content.js';
   import Pagination from './Pagination.svelte';
   import { createSequencePlayback } from '#lib/ui/controls/sequence.svelte.js';
@@ -49,7 +49,7 @@
   let {
     title = '', items = [], source, panels, journal, href, children, heading, before, size = 'poster', mixed = false, overlay = 'none', artworkOptions = true, shape, layout = 'row', artworkStyle, artworkPriority,
     mediaKind = 'screen', segments: customSegments, styleSegment, controls: customControls, filterGroups = [], filterReset, actions, error = '', retry, empty, details, captionAction, body, footer,
-    busy = false, hideEmpty = true, itemCount, preserveHeight, rows = 1, hasMore = false, onend, resetKey,
+    busy = false, hideEmpty = true, itemCount, preserveHeight, rows = 1, hasMore = false, onend, resetKey,reflectArtwork=false,
     url = page.url, pageNumber, pages, onpage, pageUrl, onsettled, feedLoad, onactivate, filterBy = 'none', enrichSocial = true, availability = true, availableOnly = $bindable(false),
   }: {
     filterBy?: 'none' | 'type' | 'watched';
@@ -91,6 +91,7 @@
     hideEmpty?: boolean;
     itemCount?: number;
     preserveHeight?: boolean;
+    reflectArtwork?:boolean;
     rows?: 1 | 2;
     hasMore?: boolean;
     onend?: () => void;
@@ -279,10 +280,13 @@
   let reflectionLayer = $state.raw<ShelfReflectionLayer>();
   let reflectionNear = $state(false);
   const reflectionEligible = $derived(page.data.capabilities?.rowReflections === true && displayLayout === 'row' &&
-    !displayMixed && !children && !journal && !panels && displaySize !== 'panel' &&
+    !displayMixed && (!children || inputItems.length > 0) && !journal && !panels && (displaySize !== 'panel'||reflectArtwork) &&
     (headerControls.segments.length > 0 || !!customSegments));
   const layeredGlass = $derived(reflectionEligible && reflectionNear);
-  const reflecting = $derived(layeredGlass && entries.length > 0 && !bulk.active);
+  const reflectionItems=$derived(children?inputItems:entries.map(entry=>entry.item));
+  const reflecting = $derived(layeredGlass && reflectionItems.length > 0 && !bulk.active);
+  const reflectionColumns=$derived(new Map(reflectionItems.flatMap((item,index)=>index%displayRows===0?[[item.entryId??item.id,Math.floor(index/displayRows)+1] as const]:[])));
+  setContext<ShelfArtworkReflection>(shelfArtworkReflection,{forItem(id){const column=reflectionColumns.get(id);return reflecting&&reflectionLayer&&column?{layer:reflectionLayer,column}:undefined;}});
   $effect(() => {
     if (!reflectionEligible || !headingNode) return;
     const stop = observeVisibility(headingNode, near => { reflectionNear = near; });
@@ -364,8 +368,6 @@
       {#snippet cardBody()}{@render body?.(item as T)}{/snippet}
       {#snippet cardFooter()}{@render footer?.(item as T)}{/snippet}
       <MediaCard {item} {...cardStyle}
-        reflection={reflecting && reflectionLayer && slot % displayRows === 0
-          ? {layer: reflectionLayer, column: Math.floor(slot / displayRows) + 1} : undefined}
         retain={()=>adapter?.retain?.(entry.key)??(()=>{})} social={social['workId' in item?item.workId??item.id:item.id]}
         shape={displayMixed ? cardStyle.shape : !journal && rail.overrideShape === null && shape === undefined && adapter?.shape === undefined && ['album', 'track', 'game'].includes(item.kind) ? 'square' : style.shape}
         onselectmultiple={target && !bulk.active ? () => bulk.start(target) : undefined}
@@ -572,8 +574,8 @@
     min-width: 0;
   }
   .rail {
-    --landscape-card-width: clamp(255px, 27vw, 380px);
-    --row-card-width: clamp(155px, 14vw, 210px);
+    --landscape-card-width: clamp(280px, 30vw, 420px);
+    --row-card-width: clamp(170px, 15vw, 230px);
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: min(100%, var(--row-card-width));
@@ -620,10 +622,10 @@
   .reflection-strip { position:absolute; inset:0; will-change:transform; }
   .shelf-reflection-layer :global(canvas) {
     position:absolute;
-    inset-inline-start:calc(var(--gutter) + var(--reflection-column) * (var(--reflection-column-width) + var(--shelf-reflection-gap)) - var(--shelf-reflection-spread) / 2);
+    inset-inline-start:calc(var(--gutter) + var(--reflection-column) * (var(--reflection-column-width) + var(--shelf-reflection-gap)) + var(--reflection-source-offset,0px) - var(--shelf-reflection-spread) / 2);
     bottom:0;
     display:block;
-    width:calc(var(--reflection-column-width) + var(--shelf-reflection-spread));
+    width:calc(var(--reflection-source-width,var(--reflection-column-width)) + var(--shelf-reflection-spread));
     max-width:none;
     height:auto;
     transform:scaleY(-1);
@@ -659,7 +661,7 @@
     min-height: calc((var(--row-card-width) * var(--row-art-ratio) + 108px) * 2 + var(--row-gap));
   }
   .preserve.panel-row {
-    min-height: 380px;
+    min-height: 260px;
   }
   .fanart {
     --row-card-width: var(--landscape-card-width);
@@ -694,7 +696,7 @@
       --row-gap: 14px;
     }
     .rail:not(.square):not(.fanart):not(.banner):not(.panel-row) {
-      --row-card-width: 145px;
+      --row-card-width: 160px;
     }
   }
 

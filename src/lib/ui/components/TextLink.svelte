@@ -1,15 +1,15 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  let {href,text,label,dialog=false,onclick}: {
-    href?:string;text:string;label?:string;dialog?:boolean;onclick?:(event:MouseEvent)=>void
+  let {href,text,label,dialog=false,external=false,expanded,onclick}: {
+    href?:string;text:string;label?:string;dialog?:boolean;external?:boolean;expanded?:boolean;onclick?:(event:MouseEvent)=>void
   }=$props();
 </script>
 
 {#snippet content()}<span>{text}</span><Icon name="right" size={12}/>{/snippet}
 {#if href !== undefined}
-  <a class="chevron-link" {href} {onclick} aria-label={label}>{@render content()}</a>
+  <a class="chevron-link" {href} {onclick} aria-label={label} target={external?'_blank':undefined} rel={external?'noreferrer':undefined}>{@render content()}</a>
 {:else}
-  <button type="button" class="chevron-link" {onclick} aria-label={label} aria-haspopup={dialog ? 'dialog' : undefined}>{@render content()}</button>
+  <button type="button" class="chevron-link" {onclick} aria-label={label} aria-haspopup={dialog ? 'dialog' : undefined} aria-expanded={expanded}>{@render content()}</button>
 {/if}
 
 <style>

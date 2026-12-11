@@ -16,6 +16,7 @@
   import WorkMenu from './WorkMenu.svelte';
   import Button from './Button.svelte';
   import TextLink from './TextLink.svelte';
+  import { genreLabel } from '#lib/ui/labels.js';
 
   const { heroPlayer, preview } = usePlayback();
   const heroFade = blackFadeGradient('bottom', 'var(--detail-background, black)');
@@ -187,9 +188,9 @@
           {#each parents as parent (parent.id)}<TextLink href={`/media/${parent.id}`} text={parent.title} />{/each}
           <span aria-current="page">{hero.active.title}</span>
         </nav>{:else if hero.active.genres?.length}<div class="genres">
-          {#each hero.active.genres.slice(0, 4) as genre}{#if screen}<TextLink
-                href={`/library?view=watch&scope=all&genre=${encodeURIComponent(genre)}`} text={genre} />
-              {:else}<span>{genre}</span>{/if}{/each}
+          {#each hero.active.genres.slice(0, 4) as genre}{#if screen || hero.active.kind === 'game'}<TextLink
+                href={`/library?view=${screen ? 'watch' : 'play'}&scope=all&genre=${encodeURIComponent(genre)}`} text={genreLabel(genre)} />
+              {:else}<span>{genreLabel(genre)}</span>{/if}{/each}
         </div>{/if}
       <div class="metadata">
         {#if hero.active.kind === 'episode'}<span
@@ -197,7 +198,7 @@
               hero.active.episodeNumber ?? 0
             ).padStart(2, '0')}</span
           >{/if}
-        {#if !screenItem(hero.active)}<span>{hero.active.captionSubtitle}</span>{/if}
+        {#if !screenItem(hero.active)&&hero.active.captionSubtitle}<span>{hero.active.captionSubtitle}</span>{/if}
         {#if hero.active.year}<span>{hero.active.year}</span>{/if}
         {#if hero.active.certification}
           {#if screen?.certificationHref}<TextLink href={screen.certificationHref} text={hero.active.certification} />
@@ -355,9 +356,9 @@
     align-items: baseline;
     flex-wrap: wrap;
     gap: var(--media-metadata-gap);
-    color: var(--muted);
+    color: color-mix(in srgb, var(--white) 80%, transparent);
     font-size: var(--text-md);
-    font-weight: var(--weight-regular);
+    font-weight: var(--weight-semibold);
     margin-top: 10px;
   }
   .title-artwork + h1:not(.sr-only), .title-field, .genres {
@@ -378,7 +379,8 @@
   .overview {
     font-size: var(--text-md);
     line-height: var(--leading-relaxed);
-    color: color-mix(in srgb, var(--white) 75%, transparent);
+    color: color-mix(in srgb, var(--white) 80%, transparent);
+    font-weight: var(--weight-medium);
     max-width: 672px;
     display: -webkit-box;
     line-clamp: 3;

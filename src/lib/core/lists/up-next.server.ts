@@ -1,4 +1,5 @@
 import { lockFeaturePolicyInTransaction, requireWorkFeature } from '#lib/server/features.js';
+import {sharedGameId} from '../games/groups.server';
 import { and, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb } from '../../server/db';
@@ -12,6 +13,7 @@ export async function setUpNext(userId: string, raw: unknown) {
     raw
   );
   return getDb().transaction(async db=>{
+  input.mediaId=await sharedGameId(db,input.mediaId);
   // Queue edits and tracking consumption share one order. A later enqueue must
   // not commit between Continue's snapshot and deletion, then disappear on Undo.
   await lockFeaturePolicyInTransaction(db,userId);

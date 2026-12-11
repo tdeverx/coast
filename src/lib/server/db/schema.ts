@@ -31,6 +31,7 @@ export type ProfileSettings = {
   bio?: string;
   avatar?: string | null;
   backgroundMediaId?: string | null;
+  backgroundImage?: string | null;
   backgroundMode?: 'fixed' | 'activity';
   backgroundPosition?: number;
   backgroundPositionX?: number;
@@ -473,8 +474,9 @@ export const metadataSnapshots = pgTable(
 export const metadataOverrides = pgTable('metadata_overrides', {
   mediaId: uuid('media_id')
     .primaryKey()
-    .references(() => media.id, { onDelete: 'cascade' }),
+    .references(() => works.id, { onDelete: 'cascade' }),
   ...metadataColumns(),
+  artwork:jsonb('artwork').$type<import('#lib/artwork.js').ArtworkImages>().notNull().default({}),
   updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
   updatedAt: updatedAt(),
 }, (t) => [index('metadata_overrides_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`)]);
@@ -493,7 +495,7 @@ export const metadataLocks = pgTable(
   {
     mediaId: uuid('media_id')
       .notNull()
-      .references(() => media.id, { onDelete: 'cascade' }),
+      .references(() => works.id, { onDelete: 'cascade' }),
     field: text('field').$type<MetadataField>().notNull(),
     createdAt: createdAt(),
   },
@@ -1085,6 +1087,7 @@ export const diagnosticSettingAudit = pgTable('diagnostic_setting_audit', {
 
 // Games have their own metadata, progress units and history; screen-provider queries stay scoped.
 export const games = pgTable('games', {
+  groupRootId:uuid('group_root_id').references(():AnyPgColumn=>games.id,{onDelete:'set null'}),
   id: uuid('id').primaryKey().defaultRandom(),
   title: text('title').notNull(),
   posterPath: text('poster_path'),
@@ -1098,7 +1101,7 @@ export const games = pgTable('games', {
   publishers: text('publishers').array().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-}, (t) => [index('games_title_idx').on(t.title), index('games_search_document_idx').using('gin', sql`coast_search_document(${t.title})`)]);
+}, (t) => [index('games_group_root_idx').on(t.groupRootId),index('games_title_idx').on(t.title), index('games_search_document_idx').using('gin', sql`coast_search_document(${t.title})`)]);
 
 export const gameExternalIds = pgTable('game_external_ids', {
   gameId: uuid('game_id').notNull().references(() => games.id, { onDelete: 'cascade' }),
@@ -1542,6 +1545,23 @@ export const gameAchievementProgress = pgTable('game_achievement_progress', {
   achievementId: uuid('achievement_id').notNull().references(()=>gameAchievements.id,{onDelete:'cascade'}),
   unlocked: boolean('unlocked').notNull(), unlockedAt: timestamp('unlocked_at',{withTimezone:true}), updatedAt: updatedAt(),
 },t=>[primaryKey({columns:[t.accountId,t.achievementId]})]);
+export const gameAchievementStates=pgTable('game_achievement_states',{
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ achievementId:uuid('achievement_id').notNull().references(()=>gameAchievements.id,{onDelete:'cascade'}),
+ unlocked:boolean('unlocked').notNull(),unlockedAt:timestamp('unlocked_at',{withTimezone:true}),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.userId,t.achievementId]})]);
+
+/** Shared sourced game credits, linked by stable IMDb identity. */
+export const gamePeople = pgTable('game_people', {
+ imdbId:text('imdb_id').primaryKey(),name:text('name').notNull(),tmdbId:integer('tmdb_id'),portrait:text('portrait'),
+ profile:jsonb('profile').$type<import('#lib/media/details.js').PersonDetails>(),
+ matchCheckedAt:timestamp('match_checked_at',{withTimezone:true}),updatedAt:updatedAt(),
+},t=>[index('game_people_tmdb_idx').on(t.tmdbId),check('game_people_imdb_id',sql`${t.imdbId} ~ '^nm[0-9]+$'`)]);
+export const gameCredits = pgTable('game_credits', {
+ gameId:uuid('game_id').notNull().references(()=>games.id,{onDelete:'cascade'}),
+ personImdbId:text('person_imdb_id').notNull().references(()=>gamePeople.imdbId,{onDelete:'cascade'}),
+ characters:jsonb('characters').$type<string[]>().notNull().default([]),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.gameId,t.personImdbId]}),index('game_credits_person_idx').on(t.personImdbId,t.gameId)]);
 
 /** Replay evidence and deliveries commit with their domain mutation. */
 export const apiIdempotency = pgTable('api_idempotency', {
@@ -1668,8 +1688,14 @@ export const workFeatures=pgTable('work_features',{
 /** A verified provider parent is presentation metadata, never full-game ownership. */
 export const gameVariants=pgTable('game_variants',{
  gameId:uuid('game_id').primaryKey().references(()=>games.id,{onDelete:'cascade'}),
- parentId:uuid('parent_id').notNull().references(()=>games.id,{onDelete:'cascade'}),provider:text('provider').notNull(),updatedAt:updatedAt(),
-},t=>[index('game_variants_parent_idx').on(t.parentId),check('game_variants_distinct_check',sql`${t.gameId}<>${t.parentId}`)]);
+ parentId:uuid('parent_id').notNull().references(()=>games.id,{onDelete:'cascade'}),provider:text('provider').notNull(),
+ kind:text('kind').$type<'edition'|'port'|'playtest'>(),updatedAt:updatedAt(),
+},t=>[index('game_variants_parent_idx').on(t.parentId),check('game_variants_kind_check',sql`${t.kind} in ('edition','port','playtest')`),check('game_variants_distinct_check',sql`${t.gameId}<>${t.parentId}`)]);
+/** Shared public appinfo, separate from account ownership and personal progress. */
+export const steamAppInfo=pgTable('steam_app_info',{
+ appId:text('app_id').primaryKey(),name:text('name'),type:text('type'),parentAppId:text('parent_app_id'),
+ observedAt:timestamp('observed_at',{withTimezone:true}).notNull().defaultNow(),
+});
 export const userTasteProfiles=pgTable('user_taste_profiles',{
  userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),medium:text('medium').notNull(),revision:text('revision').notNull(),
  profile:jsonb('profile').$type<import('#lib/social/taste-profile.js').SavedTasteProfile>().notNull(),

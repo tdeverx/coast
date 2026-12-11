@@ -47,6 +47,7 @@ const labels: Record<string, string> = {
   'trakt.air-schedule':'Refresh episode airtimes',
   'jellyfin.library': 'Scan shared Jellyfin library',
   'jellyfin.bootstrap': 'Import Jellyfin personal activity',
+  'steam.appinfo': 'Game versions & playtests',
   'igdb.steam-metadata': 'Match Steam game metadata',
   'jellyfin.sync': 'Sync Jellyfin user activity',
   'jellyfin.user-state': 'Update Jellyfin tracking',
@@ -68,6 +69,9 @@ const labels: Record<string, string> = {
   'history.remove': 'Remove matching history',
   'benchmark.run': 'Local performance benchmark',
 };
+export function genreLabel(value: string): string {
+  return value === 'Role-playing (RPG)' ? 'RPG' : value;
+}
 export function displayLabel(value: string): string {
   return (
     labels[value] ?? value.replace(/[._-]+/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase())

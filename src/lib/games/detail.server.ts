@@ -8,11 +8,12 @@ export async function gameProviderDetailData(userId:string,instanceId:string,id:
  return {item:await igdbDetails(instanceId,id),instanceId};
 }
 /** Commands retain the selected playthrough; route and overlay share authorization and data. */
-export async function gameDetailData(userId:string|null,id:string,selected:string|null=null){
- const item=await gameDetails(userId,id);
+export async function gameDetailData(userId:string|null,id:string,selected:string|null=null,version:string|null=null){
+ const explicit=selected&&userId?await playthroughSummary(userId,selected):null;
+ const item=await gameDetails(userId,id,version??explicit?.gameId);
  const playthroughId=selected??item.playthroughs[0]?.id;
- const playthrough=playthroughId&&userId?await playthroughSummary(userId,playthroughId):null;
- if(playthrough&&playthrough.gameId!==item.id)throw new DomainError('Playthrough not found.',404,'not_found');
+ const playthrough=explicit??(playthroughId&&userId?await playthroughSummary(userId,playthroughId):null);
+ if(playthrough&&playthrough.gameId!==item.selectedVersionId)throw new DomainError('Playthrough not found.',404,'not_found');
  const sources=(userId?await listProviders(userId):[]).filter(source=>source.provider==='igdb'&&source.configured);
  return {item,playthrough,sources};
 }

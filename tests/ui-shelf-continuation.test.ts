@@ -94,7 +94,7 @@ test('the Shelf script distinguishes loading, settled empty and failed shelves d
   import {createShelfContinuation} from '${continuationUrl}';import {createShelfSelection} from '${selectionUrl}';
   export function render(input,shelfControls){
    const page={data:{},state:{},url:new URL('http://fixture/for-you')};
-   const untrack=fn=>fn(),onDestroy=()=>{},getContext=()=>undefined,useDetailSection=()=>null,useClient=()=>({api:async()=>{},change:async()=>{},preview:true});
+   const untrack=fn=>fn(),onDestroy=()=>{},getContext=()=>undefined,setContext=()=>{},shelfArtworkReflection=Symbol(),useDetailSection=()=>null,useClient=()=>({api:async()=>{},change:async()=>{},preview:true});
    const createShelfSource=()=>input.fixtureSource,createSequencePlayback=()=>({}),createSocialEnrichment=()=>({cancel(){}}),contentRevisionKey=()=>'',createShelfLayout=()=>({}),createShelfBulkSelection=()=>({active:false}),reportFailure=()=>{};
    ${script}
    return {cards:displayItems.length,hasMore:displayHasMore,loading,emptyRow,emptyGrid,hidden,preserveHeight:displayPreserveHeight};

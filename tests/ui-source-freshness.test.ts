@@ -84,8 +84,9 @@ test('Credits caches selection returns but retries/revisions fetch fresh results
  try{
   page.data.contentRevision.tracking='two';page.data.user={id:'next-viewer'};await settle();expect(requests).toBe(0);expect(result.ready).toBe(false);
   await result.load();expect(requests).toBe(1);
-  result.controls[0].change('movie');await settle();expect(requests).toBe(2);
-  result.controls[0].change('all');await settle();expect(requests).toBe(2);
+  const mediaType=result.filters.find(control=>control.type==='segments'&&control.label==='Media type')!;
+  mediaType.change('movie');await settle();expect(requests).toBe(2);
+  result.filters.find(control=>control.type==='segments'&&control.label==='Media type')!.change('all');await settle();expect(requests).toBe(2);
   await result.load();expect(requests).toBe(3);
   page.data.contentRevision.tracking='three';await settle();expect(requests).toBe(4);
   expect(result.items[0].id).toBe('work-4');

@@ -82,8 +82,12 @@
       "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/backups/BackupSettings.svelte",
       "src/lib/benchmarks/BenchmarkSettings.svelte",
+      "src/lib/games/AchievementCard.svelte",
       "src/lib/games/Details.svelte",
+      "src/lib/games/Options.svelte",
       "src/lib/games/RemoteDetails.svelte",
+      "src/lib/games/Versions.svelte",
+      "src/lib/media/ArtworkMenu.svelte",
       "src/lib/media/Details.svelte",
       "src/lib/media/ManageHistory.svelte",
       "src/lib/planning/PlanAction.svelte",
@@ -117,6 +121,7 @@
       "src/lib/ui/components/CollectionProjectionSettings.svelte",
       "src/lib/ui/components/ConflictList.svelte",
       "src/lib/ui/components/ConnectionCard.svelte",
+      "src/lib/ui/components/DetailCard.svelte",
       "src/lib/ui/components/DetailOverlay.svelte",
       "src/lib/ui/components/Dialog.svelte",
       "src/lib/ui/components/FormActions.svelte",
@@ -232,11 +237,14 @@
   "DetailCard": {
     "path": "src/lib/ui/components/DetailCard.svelte",
     "elements": [
+      "Button",
       "FactList",
+      "Icon",
       "MetricGrid"
     ],
     "usedBy": [
       "src/lib/analytics/ReportView.svelte",
+      "src/lib/games/AchievementCard.svelte",
       "src/lib/games/Details.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/profile/TasteComparison.svelte",
@@ -275,6 +283,7 @@
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/sharing/ShareAction.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
+      "src/lib/ui/components/CardExpansion.svelte",
       "src/lib/ui/components/CollectionProjectionSettings.svelte",
       "src/lib/ui/components/ConflictList.svelte",
       "src/lib/ui/components/ConnectionCard.svelte",
@@ -311,7 +320,6 @@
     "usedBy": [
       "src/lib/auth/ui/MemberInvites.svelte",
       "src/lib/benchmarks/BenchmarkSettings.svelte",
-      "src/lib/games/Details.svelte",
       "src/lib/media/Details.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/reading/Details.svelte",
@@ -334,7 +342,9 @@
   },
   "FactList": {
     "path": "src/lib/ui/components/FactList.svelte",
-    "elements": [],
+    "elements": [
+      "TextLink"
+    ],
     "usedBy": [
       "src/lib/profile/TasteComparison.svelte",
       "src/lib/profile/TasteMatch.svelte",
@@ -480,6 +490,7 @@
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
       "src/lib/ui/components/Button.svelte",
       "src/lib/ui/components/ConnectionCard.svelte",
+      "src/lib/ui/components/DetailCard.svelte",
       "src/lib/ui/components/EmptyState.svelte",
       "src/lib/ui/components/Header.svelte",
       "src/lib/ui/components/Heading.svelte",
@@ -492,6 +503,7 @@
       "src/lib/ui/components/PlaybackTimeline.svelte",
       "src/lib/ui/components/Rating.svelte",
       "src/lib/ui/components/ReactionActions.svelte",
+      "src/lib/ui/components/ReviewCard.svelte",
       "src/lib/ui/components/RowFilter.svelte",
       "src/lib/ui/components/TextLink.svelte",
       "src/lib/ui/components/Toast.svelte",
@@ -594,6 +606,8 @@
     "usedBy": [
       "src/lib/auth/ui/ProfileArtworkPicker.svelte",
       "src/lib/auth/ui/ProfilePicker.svelte",
+      "src/lib/media/Gallery.svelte",
+      "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
@@ -614,6 +628,7 @@
       "Shelf"
     ],
     "usedBy": [
+      "src/lib/media/PersonDetails.svelte",
       "src/lib/ui/components/MediaDetails.svelte"
     ],
     "dynamicComposition": true
@@ -941,7 +956,9 @@
     "usedBy": [
       "src/lib/auth/ui/ProfileArtworkPicker.svelte",
       "src/lib/games/Details.svelte",
+      "src/lib/games/ExtraRows.svelte",
       "src/lib/media/Details.svelte",
+      "src/lib/media/Gallery.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
       "src/lib/ui/components/DetailOverlay.svelte",
@@ -973,7 +990,10 @@
       "TextLink"
     ],
     "usedBy": [
+      "src/lib/games/Details.svelte",
+      "src/lib/games/ExtraRows.svelte",
       "src/lib/media/Details.svelte",
+      "src/lib/media/Gallery.svelte",
       "src/lib/media/ManageHistory.svelte",
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
@@ -1042,10 +1062,13 @@
     ],
     "usedBy": [
       "src/lib/auth/ui/InviterField.svelte",
+      "src/lib/media/PersonDetails.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
       "src/lib/ui/components/ActivityHeader.svelte",
+      "src/lib/ui/components/FactList.svelte",
       "src/lib/ui/components/MediaCard.svelte",
       "src/lib/ui/components/MediaHero.svelte",
+      "src/lib/ui/components/ReviewCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/routes/media/[id]/+page.svelte"
     ],

@@ -59,6 +59,8 @@ Playback Stop semantics are selected and implemented: close immediately, wait fo
 
 ## Product and metadata follow-ups
 
+- Comprehensive game cast and crew — partial principal-cast enrichment is implemented in the current gaming work using exact IGDB → Wikidata → IMDb IDs and IMDb → TMDB person IDs. Full cast, crew and role/language provenance remain parked pending a dependable source. No name-only matching. See the [20-game evidence and limitations](audits/2026-12-11-game-credits-research.md).
+
 - Seasonal scheduling. Define the dates, regions and precedence for automatically applying the themes a profile enables in Appearance → Seasonal effects. Profiles can already save a custom mix there.
 - New-user Library experience: explain connected libraries versus personal Collection, guide users during initial imports, and make an empty Collection useful without hiding the server catalogue.
 - Dynamic For You: refine exact-next-item prioritisation and evaluate relevance, diversity and repetition with real user data. Extend the existing lazy rows and cached provider/taste ranking rather than rebuilding the feed.

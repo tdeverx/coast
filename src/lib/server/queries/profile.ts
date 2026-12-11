@@ -305,7 +305,7 @@ async function readProfile(
   }
   const [backgroundState]=presentation&&profile.backgroundMediaId?await db.select({id:s.works.id}).from(s.works)
     .where(and(eq(s.works.id,profile.backgroundMediaId),visibleWork('details'))):[];
-  if(!backgroundState)delete profile.backgroundMediaId;
+  if(!backgroundState){delete profile.backgroundMediaId;delete profile.backgroundImage;}
   const sharedIds = [
     ...new Set(
       [...favourites, ...ratedItems]
@@ -356,7 +356,7 @@ async function readProfile(
     profile,
     categories:[...new Set([...counts.categories,...rated.categories,...(historyCounts[0].total?['screen']:[])])],
     ratedTitles: ratedItems.flatMap((row) => (byId.has(row.id) ? [{...byId.get(row.id)!,id:row.id,rating:row.value}] : [])),
-    background: profile.backgroundMode==='activity'?activityBackground:profile.backgroundMediaId ? (byId.get(profile.backgroundMediaId) ?? null) : null,
+    background: profile.backgroundMode==='activity'?activityBackground:profile.backgroundMediaId ? selectedBackground(byId.get(profile.backgroundMediaId)??null,profile.backgroundImage) : null,
     totals: profileTotals(summary),
     history: Array.from(events).flatMap((row) =>
       historyById.has(row.id)
@@ -400,6 +400,9 @@ async function latestBackgroundWork(userId:string,viewerId:string|null,config:Aw
 }
 
 /** Focused rows only need the one visible work used by the profile background. */
+function selectedBackground<T extends {backdrop?:string|null;artwork?:import('#lib/artwork.js').ArtworkImages}>(item:T|null,image?:string|null):T|null{
+ return item&&image?{...item,backdrop:image,artwork:{...item.artwork,backdrop:image}}:item;
+}
 export async function profileBackground(
   userId:string, viewerId:string|null, profile:typeof s.users.$inferSelect.settings.profile, now=new Date()
 ) {
@@ -412,7 +415,7 @@ export async function profileBackground(
         and social_visible(${userId}::uuid,${viewerId}::uuid,'details',${s.works.category})`));
     workId=work?.id;
   }else workId=await latestBackgroundWork(userId,viewerId,config,now);
-  return workId ? (await workCards(userId,viewerId,[workId]))[0] ?? null : null;
+  return workId ? selectedBackground((await workCards(userId,viewerId,[workId]))[0]??null,profile?.backgroundMode!=='activity'?profile?.backgroundImage:undefined) : null;
 }
 /** Full page presentation retains its existing settings, featured and background reads. */
 export function profileData(userId: string, input: unknown = {}, now = new Date(), viewerId: string | null = userId, presentationOnly = false) {

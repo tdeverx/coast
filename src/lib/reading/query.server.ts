@@ -64,7 +64,7 @@ export async function readingDetails(userId:string,id:string){
     db.select({ value: ratings.value }).from(ratings).where(and(eq(ratings.userId, userId), eq(ratings.mediaId, id))),
   ]);
   const preference=(await presentationPreferences(userId,[id])).get(id);
-  const presented=preference?{...item,title:preference.title??item.title,coverUrl:preference.posterPath??item.coverUrl,
+  const presented=preference?{...item,artwork:preference.artwork,title:preference.title??item.title,coverUrl:preference.posterPath??item.coverUrl,
     ...(preference.backdropPath ? {backdropUrl:preference.backdropPath} : {})}:item;
   return { item:presented, progress: progress ?? null, relationships: relationships ?? { favourite: false, watchlist: false, collected: false }, rating: rating?.value ?? null };
 }

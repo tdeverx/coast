@@ -33,14 +33,7 @@
   }
   const text = $derived(kind === 'rating' ? `${value}/5` : shimmer ? 'For You' : `${value}%`);
   const label = $derived(kind === 'rating' ? `Rating for ${title}, ${value} out of 5` : `Taste match for ${title}, ${value}%`);
-  const colourSources = $derived.by(() => {
-    if (!animateShimmer || !artwork) return [];
-    if (!artwork.startsWith('https://image.tmdb.org/')) return [artwork];
-    // Give the CORS-enabled sampler its own cache key alongside the displayed poster.
-    const url = new URL(artwork);
-    url.searchParams.set('coast-colour', '1');
-    return [url.href];
-  });
+  const colourSources = $derived(animateShimmer && artwork ? [artwork] : []);
 </script>
 
 <svelte:element this={onclick ? 'button' : 'span'} type={onclick ? 'button' : undefined}

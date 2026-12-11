@@ -100,6 +100,6 @@ export async function libraryContent(userId: string, url: URL,signal?:AbortSigna
     selection
   );
   const scope = v.parse(v.picklist(['all', 'available']), url.searchParams.get('scope') ?? 'available');
-  const result = await listGames('', page, {userId,sort,segment,personal:false,availableOnly:scope==='available',...(state==='all'?{}:{status:state})}, PAGE_SIZE, interval?.firstPage);
+  const result = await listGames('', page, {userId,sort,segment,genre:url.searchParams.get('genre')??'',personal:false,availableOnly:scope==='available',...(state==='all'?{}:{status:state})}, PAGE_SIZE, interval?.firstPage);
   return {...result,items:result.items.map(item => gameCard(item))};
 }

@@ -173,7 +173,8 @@ async function acknowledgeRefresh(refresh: () => Promise<void>) {
 }
 export async function refreshAfterChange(path: string) {
   const domain = path.split('/')[0];
-  const dependencies = path === 'settings/card-layout' ? ['session']
+  const dependencies = /^media\/[0-9a-f-]{36}\/gallery$/.test(path) ? ['session','tracking','social']
+    : path === 'settings/card-layout' ? ['session']
     : domain === 'planning' ? ['planning'] : domain === 'social' ? ['social', 'notifications']
     : domain === 'notifications' ? ['notifications']
     : domain === 'sharing' ? ['sharing']

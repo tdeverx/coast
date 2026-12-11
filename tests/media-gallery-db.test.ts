@@ -1,0 +1,77 @@
+import {beforeAll,afterAll,describe,test,expect} from 'bun:test';
+import {eq,inArray,sql} from 'drizzle-orm';
+import {getDb,closeDb} from '../src/lib/server/db';
+import * as s from '../src/lib/server/db/schema';
+import {getConfig} from '../src/lib/server/config';
+import {createGame,gameDetails} from '../src/lib/core/games/service.server';
+import {linkGameVariant} from '../src/lib/core/games/groups.server';
+import {workGallery} from '../src/lib/media/gallery.server';
+import {saveGalleryArtwork} from '../src/lib/media/gallery-actions.server';
+import {galleryAsset} from '../src/lib/media/gallery';
+import {storeAvatar,streamAvatar,pruneAvatars,pruneUnusedAvatars,stopAvatarSweep} from '../src/lib/core/profile/avatar-storage.server';
+import {dataDirectory} from '../src/lib/server/security/credentials';
+import {join} from 'node:path';
+import {workCards} from '../src/lib/collection/query.server';
+const suite=process.env.COAST_DB_TEST==='1'?describe:describe.skip;
+suite('media artwork authorization and persistence',()=>{
+ const admin=crypto.randomUUID(),user=crypto.randomUUID(),ids:string[]=[];
+ let base:string,edition:string,unrelated:string,book:string;
+ const request=()=>new Request('http://localhost/api/v1/media/gallery',{method:'POST'});
+ beforeAll(async()=>{
+  await closeDb();process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
+  const config=await getConfig();await getDb().insert(s.systemSettings).values({key:'coast',value:{...config,experimentalGaming:true,experimentalBooks:true}}).onConflictDoUpdate({target:s.systemSettings.key,set:{value:{...config,experimentalGaming:true,experimentalBooks:true}}});
+  await getDb().insert(s.users).values([{id:admin,username:`gallery-admin-${admin}`,passwordHash:'fixture',role:'admin'},{id:user,username:`gallery-user-${user}`,passwordHash:'fixture'}]);
+  for(const title of ['Original','Edition','Unrelated'])ids.push((await createGame({title,platforms:['PC']})).id);
+  [base,edition,unrelated]=ids;
+  await getDb().update(s.games).set({catalogueFacts:{videos:[{id:'abcdefghij2',name:'Original trailer'}]}}).where(eq(s.games.id,base));
+  await getDb().transaction(tx=>linkGameVariant(tx,edition,base,'edition','igdb'));
+  await getDb().update(s.games).set({catalogueFacts:{screenshots:['https://example.com/shot.jpg'],videos:[{id:'abcdefghijk',name:'Trailer'}]}}).where(eq(s.games.id,edition));
+  book=crypto.randomUUID();ids.push(book);
+  await getDb().insert(s.works).values({id:book,category:'book',kind:'book'});
+  await getDb().insert(s.readingWorks).values({id:book,provider:'openlibrary',externalId:'OL12345W',title:'A book',kind:'book',sourceUrl:'https://openlibrary.org/works/OL12345W',coverUrl:'https://example.com/book.jpg'});
+ });
+ afterAll(async()=>{await stopAvatarSweep();await getDb().delete(s.users).where(inArray(s.users.id,[admin,user]));await getDb().delete(s.works).where(inArray(s.works.id,ids));await closeDb();});
+ test('only actual ancestors can receive shared artwork, and ordinary users cannot write it',async()=>{
+  const gallery=await workGallery(user,edition),asset=gallery.items.find(item=>item.artworkType==='screenshot')!;
+  expect(asset).toBeDefined();expect(gallery.targets.map(item=>item.id)).toContain(base);
+  expect(gallery.items.some(item=>item.url.endsWith('abcdefghij2'))).toBe(true);
+  const [before]=await getDb().execute<{version:string}>(sql`select xmin::text as version from games where id=${edition}::uuid`);
+  await workGallery(admin,edition);
+  const [after]=await getDb().execute<{version:string}>(sql`select xmin::text as version from games where id=${edition}::uuid`);
+  expect(after.version).toBe(before.version);
+  expect(gallery.targets.map(item=>item.id)).not.toContain(unrelated);
+  await expect(saveGalleryArtwork(user,edition,{action:'shared',assetId:asset.id,targetId:base,slot:'backdrop'},request())).rejects.toMatchObject({status:403});
+  await expect(saveGalleryArtwork(admin,edition,{action:'shared',assetId:asset.id,targetId:unrelated,slot:'backdrop'},request())).rejects.toMatchObject({status:400});
+  await expect(saveGalleryArtwork(admin,edition,{action:'shared',assetId:'https://arbitrary.invalid/',targetId:base,slot:'backdrop'},request())).rejects.toMatchObject({status:409});
+  await getDb().insert(s.metadataOverrides).values({mediaId:base,overview:'Keep this',artwork:{banner:'https://example.com/banner.jpg'}});
+  await saveGalleryArtwork(admin,edition,{action:'shared',assetId:asset.id,targetId:base,slot:'backdrop'},request());
+  const [override]=await getDb().select().from(s.metadataOverrides).where(eq(s.metadataOverrides.mediaId,base));
+  expect(override).toMatchObject({overview:'Keep this',artwork:{banner:'https://example.com/banner.jpg',backdrop:asset.image},updatedBy:admin});
+  expect((await gameDetails(user,base)).backdropPath).toBe(asset.image);
+ });
+ test('shared artwork applies to reading works through the same gallery and card presentation',async()=>{
+  const gallery=await workGallery(admin,book),asset=gallery.items[0];
+  expect(asset).toBeDefined();
+  await saveGalleryArtwork(admin,book,{action:'shared',assetId:asset.id,targetId:book,slot:'logo'},request());
+  const [card]=await workCards(user,user,[book]);expect(card.artwork?.logo).toBe(asset.image);
+ });
+ test('profile background images survive avatar pruning and are served only while referenced',async()=>{
+  const bytes=Buffer.from(await Bun.file('src/lib/ui/materials/grain.png').arrayBuffer());
+  const image=await storeAvatar(user,{bytes,format:'png'});
+  await getDb().update(s.users).set({settings:{profile:{backgroundImage:image,backgroundMediaId:base,backgroundMode:'fixed'}}}).where(eq(s.users.id,user));
+  const hash=image.split('/').at(-1)!,file=join(dataDirectory(),'avatars',`${user}-${hash}.png`);
+  await pruneAvatars(user,image);await pruneUnusedAvatars();
+  expect(await Bun.file(file).exists()).toBe(true);
+  expect((await streamAvatar(user,hash,user)).status).toBe(200);
+  await getDb().update(s.users).set({settings:{}}).where(eq(s.users.id,user));
+  await pruneAvatars(user,image);
+  expect(await Bun.file(file).exists()).toBe(false);
+  await expect(streamAvatar(user,hash,user)).rejects.toMatchObject({status:404});
+ });
+ test('persisted Steam hero and logo survive subsequent IGDB metadata presentation',async()=>{
+  const hero={...galleryAsset('https://example.com/textless.jpg','backdrop','Hero','Steam'),textless:true};
+  await getDb().update(s.games).set({catalogueFacts:{steamGallery:[hero]},backdropPath:'https://example.com/ordinary.jpg'}).where(eq(s.games.id,unrelated));
+  expect((await gameDetails(user,unrelated)).backdropPath).toBe(hero.image);
+  const [count]=await getDb().execute<{total:number}>(sql`select count(*)::int as total from metadata_overrides where media_id=${unrelated}::uuid`);expect(count.total).toBe(0);
+ });
+});

@@ -73,7 +73,14 @@ function artworkColourAction(property: string, sample: (pixels: Uint8ClampedArra
         finish(colour);
       };
       image.onerror = () => finish(null);
-      image.src = url;
+      // An opaque display-image cache entry cannot be read by a CORS canvas.
+      // Keep colour sampling on its own canonical TMDB CDN cache key.
+      if (/^https:\/\/(?:image\.tmdb\.org|media\.themoviedb\.org)\//.test(url)) {
+        const source = new URL(url);
+        source.hostname = 'image.tmdb.org';
+        source.searchParams.set('coast-colour', '1');
+        image.src = source.href;
+      } else image.src = url;
     }
     return () => {
       listeners.delete(listener);

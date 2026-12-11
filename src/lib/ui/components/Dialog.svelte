@@ -12,13 +12,13 @@
     open = $bindable(false),
     title,
     children, message, actions, alert = false,
-    wide = false, edgeToEdge = false, expanding = false, popover = false, popoverWidth = 560, anchor, heading, footer, floating,
+    wide = false, unframed = false, edgeToEdge = false, expanding = false, popover = false, popoverWidth = 560, anchor, heading, footer, floating,
     onclose, onrequestclose, contentKey,
   }: {
     open: boolean;
     title: string;
     children?: Snippet; message?: string; alert?: boolean; actions?: ComponentProps<typeof Button>[];
-    wide?: boolean; edgeToEdge?: boolean; expanding?:boolean; popover?: boolean; popoverWidth?:number; anchor?:string; heading?:Snippet; footer?:Snippet; floating?:Snippet;
+    wide?: boolean; unframed?: boolean; edgeToEdge?: boolean; expanding?:boolean; popover?: boolean; popoverWidth?:number; anchor?:string; heading?:Snippet; footer?:Snippet; floating?:Snippet;
     onclose?: () => void; onrequestclose?: () => void; contentKey?: string;
   } = $props();
   const {feedback, preview} = useClient();
@@ -219,7 +219,7 @@
     }
   }}
   class:detail-expanded={expanded}
-  class:wide class:edge-to-edge={edgeToEdge} class:expanding class:notification-popover={popover}
+  class:wide class:unframed class:edge-to-edge={edgeToEdge} class:expanding class:notification-popover={popover}
   onclick={(e: MouseEvent) => {
     if (e.target === dialog) {
       const r = dialog.getBoundingClientRect();
@@ -279,6 +279,7 @@
     width: min(864px, calc(100vw - 32px));
   }
   .dialog.edge-to-edge {padding:0;}
+  .dialog.unframed {padding:0;border:0;background:transparent;box-shadow:none;overflow:visible;border-radius:var(--media-card-corner-radius);width:min(560px,calc(100vw - 48px));}
   .dialog.expanding {--detail-expansion:0;--detail-inset:min(48px,6dvh);--detail-width:min(864px,calc(100vw - 32px));--detail-viewport-height:calc(100dvh - 2 * var(--detail-inset) * (1 - var(--detail-expansion)));position:fixed;inset:0;width:calc(var(--detail-width) + (100vw - var(--detail-width)) * var(--detail-expansion));max-width:none;height:var(--detail-viewport-height);max-height:none;margin:auto;padding:0;border:0;border-radius:calc(36px * (1 - var(--detail-expansion)));background:transparent;box-shadow:none;overflow:visible;}
   @media (prefers-reduced-motion:no-preference) {
     .dialog.expanding:global([open]) {animation:detail-sheet-arrival var(--motion) var(--ease);}

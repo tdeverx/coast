@@ -34,6 +34,36 @@ test('IGDB maps expanded metadata and derives artwork only from validated image 
   expect(supportsProviderField('igdb', 'game', 'history', 'write')).toBe(false);
 });
 
+test('editions carry explicit parent evidence while remakes and remasters remain separate',()=>{
+  const parent={id:1942,name:'Main game'};
+  expect(mapIgdbGame({id:20,name:'Gold edition',version_title:'Gold',version_parent:parent}).relationship).toBe('edition');
+  for(const type of ['Remake','Remaster','DLC','Expansion','Bundle'])
+    expect(mapIgdbGame({id:20,name:type,game_type:{type},version_parent:parent}).relationship).toBeUndefined();
+  expect(mapIgdbGame({id:20,name:'Unverified',parent_game:parent}).relationship).toBeUndefined();
+});
+
+test('rich metadata validates YouTube IDs and screenshots and preserves optional completion estimates',async()=>{
+  const rich={...fixture,screenshots:[{image_id:'shot123'}],videos:[{name:'Trailer',video_id:'abcdefghijk'},{video_id:'https://example.com/'}],age_ratings:[{rating_category:{rating:'18'},organization:{name:'PEGI'}}]};
+  const adapter=new IgdbAdapter(credentials(),async(path)=>path==='/v4/game_time_to_beats'?[{normally:3600,count:5}]:[rich],async()=>token);
+  expect((await adapter.details('1942')).catalogueFacts).toMatchObject({
+    screenshots:['https://images.igdb.com/igdb/image/upload/t_1080p/shot123.jpg'],
+    videos:[{id:'abcdefghijk',name:'Trailer'}],certificates:[{organization:'PEGI',rating:'18'}],timeToBeat:{normally:3600,count:5},detailsVersion:2,
+  });
+  const unavailable=new IgdbAdapter(credentials(),async(path)=>{if(path==='/v4/game_time_to_beats')throw new ProviderHttpError(503);return [rich];},async()=>token);
+  expect((await unavailable.details('1942')).title).toBe(fixture.name);
+});
+
+test('port parents resolve in one batch and ambiguous links remain ungrouped',async()=>{
+  let lookups=0;
+  const adapter=new IgdbAdapter(credentials(),async(_path,init)=>{
+    if(String(init?.body).includes('where ports =')){lookups++;return [{id:1,name:'Original',ports:[2,3]},{id:4,name:'Conflicting',ports:[3]}];}
+    return [{id:2,name:'Console port',game_type:{type:'Port'}},{id:3,name:'Ambiguous port',game_type:{type:'Port'}}];
+  },async()=>token);
+  const {items}=await adapter.search('Port');
+  expect(items[0].parent?.externalId).toBe('1');expect(items[0].relationship).toBe('port');
+  expect(items[1].relationship).toBeUndefined();expect(lookups).toBe(1);
+});
+
 test('app authentication keeps the secret in the POST body and reuses a token for concurrent searches', async () => {
   const creds = credentials();
   let authCalls = 0;
@@ -71,7 +101,7 @@ test('401 renews an app token once and rate limits never become uncontrolled ret
   }, async () => ({ ...token, access_token: `token${++authCalls}` }));
   expect((await adapter.details('1942')).title).toBe(fixture.name);
   expect(authCalls).toBe(2);
-  expect(apiCalls).toBe(2);
+  expect(apiCalls).toBe(5); // Initial retry, completion estimate, gallery and separate logos.
   let rateCalls = 0;
   const limited = new IgdbAdapter(credentials(), async () => {
     rateCalls++; throw new ProviderHttpError(429, 75);

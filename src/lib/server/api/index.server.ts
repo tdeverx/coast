@@ -50,6 +50,7 @@ import { listsData } from '#lib/server/queries/lists.js';
 import { profileSectionData, profileInsightsData } from '#lib/server/queries/profile.js';
 import { fallbackArtwork } from '#lib/providers/tmdb/fallback.server.js';
 import { streamTmdbArtwork } from '#lib/providers/tmdb/artwork.server.js';
+import {streamGameLogo} from '#lib/games/artwork.server.js';
 import { isHttpError, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { getDb, getSql } from '#lib/server/db/index.js';
@@ -110,6 +111,7 @@ export const handler: RequestHandler = async (event) => {
     }
     if(!locals.user && method==='GET' && isPublicReadPath(url.pathname,'public-read-only') && isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) {
       if(path[0]==='artwork'&&path[1]==='tmdb')return streamTmdbArtwork(path[2],path[3],request);
+      if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo')return streamGameLogo(request);
       if(path[0]==='profile' && ['section','activity'].includes(path[1]) && url.searchParams.has('username')) {
         const owner=await profileUser(url.searchParams.get('username')!);
         const section=path[1]==='activity'?'activity':v.parse(v.picklist(['favourites','insights']),url.searchParams.get('section'));
@@ -308,6 +310,7 @@ export const handler: RequestHandler = async (event) => {
       return await streamTrailer(uid, uuid(path[1]), request);
     if (path[0] === 'artwork' && path[1] === 'tmdb' && path.length === 4 && method === 'GET')
       return streamTmdbArtwork(text(path[2]), text(path[3]), request);
+    if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');
       return fallbackArtwork(uuid(path[2]), text(path[3]));

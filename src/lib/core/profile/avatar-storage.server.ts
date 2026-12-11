@@ -74,8 +74,8 @@ export async function pruneAvatars(userId:string,previousAvatar:string|null|unde
   if(!/^[0-9a-f]{64}$/.test(hash))return;
   await getDb().transaction(async tx => {
     if (!await canPruneAvatars(tx)) return;
-    const [user]=await tx.select({avatar:sql<string|null>`${users.settings}#>>'{profile,avatar}'`}).from(users).where(eq(users.id,userId)).for('update');
-    if(user?.avatar===previousAvatar)return;
+    const [user]=await tx.select({avatar:sql<string|null>`${users.settings}#>>'{profile,avatar}'`,background:sql<string|null>`${users.settings}#>>'{profile,backgroundImage}'`}).from(users).where(eq(users.id,userId)).for('update');
+    if(user?.avatar===previousAvatar||user?.background===previousAvatar)return;
     for(const format of formats){
       try{await unlink(join(directory(),`${userId}-${hash}.${format}`));}
       catch(cause){if((cause as NodeJS.ErrnoException).code!=='ENOENT')throw cause;}
@@ -86,7 +86,7 @@ export async function pruneAvatars(userId:string,previousAvatar:string|null|unde
 export async function streamAvatar(userId:string,hash:string,viewerId:string|null) {
   if(!/^[0-9a-f]{64}$/.test(hash))throw new AppError(404,'Avatar not found.');
   await requireVisible(userId,viewerId,'details');
-  const [user]=await getDb().select({id:users.id}).from(users).where(and(eq(users.id,userId),sql`${users.settings}#>>'{profile,avatar}'=${avatarUrl(userId,hash)}`));
+  const [user]=await getDb().select({id:users.id}).from(users).where(and(eq(users.id,userId),sql`(${users.settings}#>>'{profile,avatar}'=${avatarUrl(userId,hash)} or ${users.settings}#>>'{profile,backgroundImage}'=${avatarUrl(userId,hash)})`));
   if(!user)throw new AppError(404,'Avatar not found.');
   // The unchanged hash URL resolves at most four bounded format candidates.
   // Every existing GIF follows this same format loop; no legacy route/cache owner.
@@ -133,11 +133,11 @@ async function sweepAvatars():Promise<AvatarSweep>{
       // A skipped locked user is distinct from a missing user. Never delete an
       // asset while its writer holds the existing account row lock.
       const known=new Set((await tx.select({id:users.id}).from(users).where(inArray(users.id,ids))).map(row=>row.id));
-      const locked=await tx.select({id:users.id,avatar:sql<string|null>`${users.settings}#>>'{profile,avatar}'`}).from(users).where(inArray(users.id,ids)).orderBy(asc(users.id)).for('update',{skipLocked:true});
-      const current=new Map(locked.map(row=>[row.id,row.avatar]));
+      const locked=await tx.select({id:users.id,avatar:sql<string|null>`${users.settings}#>>'{profile,avatar}'`,background:sql<string|null>`${users.settings}#>>'{profile,backgroundImage}'`}).from(users).where(inArray(users.id,ids)).orderBy(asc(users.id)).for('update',{skipLocked:true});
+      const current=new Map(locked.map(row=>[row.id,[row.avatar,row.background]]));
       for(const file of files){
         if(known.has(file.userId)&&!current.has(file.userId)){result.skipped++;continue;}
-        if(!file.temporary&&current.get(file.userId)===avatarUrl(file.userId,file.hash))continue;
+        if(!file.temporary&&current.get(file.userId)?.includes(avatarUrl(file.userId,file.hash)))continue;
         try{await unlink(join(directory(),file.name));result.removed++;}catch(cause){if((cause as NodeJS.ErrnoException).code!=='ENOENT')throw cause;}
       }
     });

@@ -20,6 +20,7 @@ export const librarySortOptions = [
   {value:'added-asc',label:'Oldest added'},
 ];
 export const libraryGenres = ['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Music','Mystery','Romance','Science Fiction','Thriller','TV Movie','War','Western'];
+export const gameGenres = ['Point-and-click','Fighting','Shooter','Music','Platform','Puzzle','Racing','Real Time Strategy (RTS)','Role-playing (RPG)','Simulator','Sport','Strategy','Turn-based strategy (TBS)','Tactical',"Hack and slash/Beat 'em up",'Quiz/Trivia','Pinball','Adventure','Indie','Arcade','Visual Novel','Card & Board Game','MOBA'];
 export const librarySegmentValues=['all','unwatched','continue','next','finished','later','favourites','dropped'] as const;
 export type LibrarySegment=typeof librarySegmentValues[number];
 export const librarySegments=librarySegmentValues.map(value=>({value,label:({all:'All',unwatched:'Unwatched',continue:'Continue',next:'Next',finished:'Finished',later:'Later',favourites:'Favourites',dropped:'Dropped'})[value]}));

@@ -183,7 +183,6 @@
   .detail-content :global(.detail-presentation > .details > :nth-child(2)) {animation-delay:40ms;}
   .detail-content :global(.detail-presentation > .details > :nth-child(3)) {animation-delay:80ms;}
   .detail-content :global(.detail-presentation > .details > :nth-child(n+4)) {animation-delay:120ms;}
-  .detail-content :global(.detail-presentation > .details > :focus-within) {animation:none;}
  }
  @keyframes detail-row-arrival {from {opacity:0;translate:0 6px;}}
 </style>

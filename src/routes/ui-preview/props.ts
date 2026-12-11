@@ -1,3 +1,4 @@
+import {reviews as previewReviews} from './demo/fixtures';
 import {parsePreviewJson} from '#lib/ui/preview-input.js';
 import manifest from './prop-manifest.json';
 import {serviceTasks} from '#lib/providers/tasks.js';
@@ -43,7 +44,7 @@ const examples:Record<string,Record<string,unknown>>={
   Header:{user:{username:'preview',role:'admin'},unread:2,friendRequests:1,publicBrowse:false},Heading:{title:'Stories to explore',description:'A little more to discover.',variant:'row',level:2},
   Icon:{name:'play',size:32,filled:true},IdentityCard:{label:'Identity preview',background:movie.backdrop,progress:.42,wrapActions:false},
   IntegrationSettings:{providers:[provider],experimentalGaming:true,experimentalComics:true},JobSchedule:{provider,task:serviceTasks('jellyfin')[0],jobs:[job],local:false,showSource:true},JobsSettings:{providers:[provider],actions:[job],tasteJob:null},
-  MediaActivity:{mediaId:id,period:'month'},MediaCard:{item:movie,shape:'fanart',artworkStyle:'auto',overlay:'none',showCaption:true,showPrimaryAction:true},MediaDetailRows:{model:{insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:[{title:'About',content:{kind:'text',text:show.overview||'About this title'}}]}]}}},MediaDetails:{view:{item:movie},model:{insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:[{title:'About',content:{kind:'text',text:movie.overview||'About this title'}}]}]}}},
+  MediaActivity:{mediaId:id,period:'month'},MediaCard:{item:movie,shape:'fanart',artworkStyle:'auto',overlay:'none',showCaption:true,showPrimaryAction:true},MediaDetailRows:{model:{reviews:previewReviews,insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:[{title:'About',content:{kind:'text',text:show.overview||'About this title'}}]}]}}},MediaDetails:{view:{item:movie},model:{insights:{selection:'overview',tabs:[{value:'overview',label:'Overview',panels:[{title:'About',content:{kind:'text',text:movie.overview||'About this title'}}]}]}}},
   MediaHero:{item:movie,context:'details',alignment:'left',requestable:false},MediaPage:{item:movie,details:true,hero:true,sections:[{key:'related',title:'Related titles',items}]},
   MetadataEditor:{open:false,mediaId:id,admin:false},MetricGrid:{items:[{label:'Watches',value:12},{label:'Hours',value:34},{label:'Status',value:'Watching',text:true}]},
   NotificationInbox:{open:false,initialKind:'all',initialFilters:defaultNotificationFilters},NotificationToasts:{notifications:[{id,title:'Your title is ready',body:'Available from your connected library.',level:'persistent',readAt:null,toastHiddenAt:null,createdAt:today+'T18:00:00Z'}]},

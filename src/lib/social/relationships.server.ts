@@ -1,6 +1,7 @@
 import {sql} from 'drizzle-orm';
 /** Shared by card heads and item Activity. Callers provide descendants and ancestors. */
-export const relationshipEdges=sql`select parent_id,child_id from media_relationships where kind='contains'
+export const relationshipEdges=sql`select parent_id,game_id as child_id from game_variants where kind is not null
+ union select parent_id,child_id from media_relationships where kind='contains'
  union select show_id,media_id from episodes union select season_id,media_id from episodes union select show_id,media_id from seasons`;
 export const relationshipReasons=sql`
  select t.user_id,t.media_id as id,r.section,r.relationship from tracking_state t

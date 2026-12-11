@@ -15,6 +15,7 @@ const person = v.object({
 const names = v.optional(v.array(v.object({ name: v.string() })), []);
 type InsightSummary = Omit<MediaInsights, 'reviews' | 'page' | 'pages' | 'incomplete'>;
 const summaries = providerCache<InsightSummary>(100, 15 * 60_000);
+const genreLists=providerCache<{id:number;name:string}[]>(16,24*60*60_000);
 
 async function insightSummary(request: ProviderTransport, path: string, language: string): Promise<InsightSummary> {
   const query = new URLSearchParams({ language, append_to_response: 'credits' });
@@ -166,6 +167,7 @@ export async function tmdbPerson(
     job: text,
     department: text,
     popularity: num,
+    genre_ids:v.optional(v.array(v.number()),[]),
   });
   const data = v.parse(
     v.object({
@@ -177,12 +179,22 @@ export async function tmdbPerson(
       birthday: text,
       deathday: text,
       place_of_birth: text,
+      imdb_id: text,
+      homepage: text,
+      also_known_as: v.optional(v.array(v.string()), []),
+      external_ids: v.optional(v.object({imdb_id:text,wikidata_id:text,instagram_id:text,facebook_id:text,twitter_id:text,tiktok_id:text,youtube_id:text})),
       combined_credits: v.object({ cast: v.array(credit), crew: v.array(credit) }),
     }),
     await request(
-      `/3/person/${id}?${new URLSearchParams({ language, append_to_response: 'combined_credits' })}`
+      `/3/person/${id}?${new URLSearchParams({ language, append_to_response: 'combined_credits,external_ids' })}`
     )
   );
+  // Public genre dictionaries are shared; never fetch a detail per credited title.
+  const kinds=['movie','tv'] as const;
+  const genreResults=await Promise.allSettled(kinds.map(kind=>[...data.combined_credits.cast,...data.combined_credits.crew].some(entry=>entry.media_type===kind&&entry.genre_ids.length)
+    ?genreLists(`${language}:${kind}`,async()=>v.parse(v.object({genres:v.array(v.object({id:v.number(),name:v.string()}))}),await request(`/3/genre/${kind}/list?${new URLSearchParams({language})}`)).genres)
+    :Promise.resolve([])));
+  const genresByKind=new Map(kinds.map((kind,index)=>{const result=genreResults[index];return [kind,new Map(result.status==='fulfilled'?result.value.map(genre=>[genre.id,genre.name]):[])];}));
   const credits: PersonDetails['credits'] = [];
   for (const [department, entries] of [
     ['acting', data.combined_credits.cast],
@@ -205,10 +217,20 @@ export async function tmdbPerson(
           backdropPath: tmdbArtwork(entry.backdrop_path, 'original'),
           releaseDate: entry.release_date || entry.first_air_date || undefined,
           language,
+          genres:entry.genre_ids.flatMap(id=>{const name=genresByKind.get(entry.media_type as 'movie'|'tv')?.get(id);return name?[name]:[];}),
         },
       });
     }
+  const links:NonNullable<PersonDetails['links']>=[];
+  if(data.homepage)try{const url=new URL(data.homepage);if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password)links.push({label:'Website',href:url.href});}catch{/* Ignore malformed external links. */}
+  const external=data.external_ids;
+  if(external?.wikidata_id&&/^Q[1-9][0-9]*$/.test(external.wikidata_id))links.push({label:'Wikidata',href:`https://www.wikidata.org/wiki/${external.wikidata_id}`});
+  for(const [key,label,base]of [['instagram_id','Instagram','https://www.instagram.com/'],['facebook_id','Facebook','https://www.facebook.com/'],['twitter_id','X','https://x.com/'],['tiktok_id','TikTok','https://www.tiktok.com/@'],['youtube_id','YouTube','https://www.youtube.com/channel/']] as const){const handle=external?.[key];if(handle)links.push({label,href:base+encodeURIComponent(handle)});}
+  const imdbId=data.imdb_id??external?.imdb_id;
   return {
+    aliases:[...new Set(data.also_known_as.map(name=>name.trim()).filter(name=>name&&name!==data.name))],
+    imdbId:imdbId&&/^nm[0-9]+$/.test(imdbId)?imdbId:undefined,
+    links,
     id: data.id,
     name: data.name,
     biography: data.biography ?? '',

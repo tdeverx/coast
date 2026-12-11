@@ -1,3 +1,5 @@
+import { linkGameVariant } from './groups.server';
+import {gameArtwork,type GalleryAsset} from '#lib/media/gallery.js';
 import {librarySegmentCondition} from '#lib/server/queries/library-segments.js';
 import {librarySortValues,librarySegmentValues,type LibrarySort,type LibrarySegment} from '#lib/library.js';
 import {libraryOrder} from '#lib/server/queries/library-order.js';
@@ -14,7 +16,7 @@ import { PAGE_SIZE, pageNumberSchema, pagination, requestedPageInterval } from '
 import { DomainError } from '../errors';
 import { trackInTransaction } from '../tracking/service.server';
 import { enqueueCollectionProjectionInTransaction } from '../../sync/changes.server';
-import { gameInputSchema, playthroughInputSchema, playthroughUpdateSchema, gameSessionInputSchema } from '../../games/model';
+import { gameInputSchema, playthroughInputSchema, playthroughUpdateSchema, gameSessionInputSchema,markGamePlayedSchema,startGameReplaySchema } from '../../games/model';
 
 import { pageInterval } from '#lib/page-window.js';
 
@@ -48,10 +50,11 @@ export async function createGame(raw: unknown) {
 }
 
 /** A smaller projection hydrates only the head of the first unsearched 60-item page. */
-export async function listGames(search = '', requestedPage = 1, tracking?: { userId: string; status?: import('../../games/model').GameStatus; personal?:boolean; availableOnly?:boolean;sort?:LibrarySort;segment?:LibrarySegment }, projectionLimit = PAGE_SIZE, firstPage?: number) {
+export async function listGames(search = '', requestedPage = 1, tracking?: { userId: string; status?: import('../../games/model').GameStatus; personal?:boolean; availableOnly?:boolean;sort?:LibrarySort;segment?:LibrarySegment;genre?:string }, projectionLimit = PAGE_SIZE, firstPage?: number) {
   const sort=v.parse(v.picklist(librarySortValues),tracking?.sort??'default');
   const interval = requestedPageInterval(requestedPage, firstPage);
   const query = v.parse(v.pipe(v.string(), v.trim(), v.maxLength(250)), search);
+  const genre = v.parse(v.pipe(v.string(), v.trim(), v.maxLength(250)), tracking?.genre ?? '');
   const limit = v.parse(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(PAGE_SIZE)), projectionLimit);
   if (limit < PAGE_SIZE && (requestedPage !== 1 || query || interval))
     throw new DomainError('Reduced game projections require the first unsearched page.', 400, 'invalid_projection');
@@ -63,11 +66,13 @@ export async function listGames(search = '', requestedPage = 1, tracking?: { use
   const aliases = presentationSearch(tracking?.userId ?? null, sql`${games.id}`, query);
   const searchQuery = query ? searchSql(query, [searchDocument(sql`${games.title}`)], [sql`${games.title}`]) : null;
   const segment=await librarySegmentCondition(tracking?.userId??'',tracking?.userId??'',v.parse(v.picklist(librarySegmentValues),tracking?.segment??'all'),games.id,'game');
-  const buildWhere = (fallback = false) => and(segment,searchQuery ? sql`(${fallback ? searchQuery.fallback : searchQuery.matches} or ${aliases.matches(fallback)})` : undefined,
+  const variantSearch=query?searchSql(query,[searchDocument(sql`variant.title`)],[sql`variant.title`]):null;
+  const buildWhere = (fallback = false) => and(sql`${games.groupRootId} is null`,segment,searchQuery ? sql`(${fallback ? searchQuery.fallback : searchQuery.matches} or ${aliases.matches(fallback)} or exists(select 1 from games variant where (variant.group_root_id=${games.id} or variant.id=${games.id}) and ${fallback?variantSearch!.fallback:variantSearch!.matches}))` : undefined,
     tracking && (tracking.personal !== false || tracking.status) ? (tracking.status
-      ? sql`(select status from game_playthroughs where game_id = ${games.id} and user_id = ${tracking.userId} order by created_at desc, id desc limit 1) = ${tracking.status}`
-      : sql`(exists(select 1 from game_playthroughs where game_id = ${games.id} and user_id = ${tracking.userId}) or exists(select 1 from tracking_state where media_id=${games.id} and user_id=${tracking.userId} and (collected or watchlist or favourite)))`) : undefined,
-    tracking?.availableOnly ? ownedGameAvailable(tracking.userId) : undefined);
+      ? sql`(select status from game_playthroughs where coast_game_root(game_id) = ${games.id} and user_id = ${tracking.userId} order by created_at desc, id desc limit 1) = ${tracking.status}`
+      : sql`(exists(select 1 from game_playthroughs where coast_game_root(game_id) = ${games.id} and user_id = ${tracking.userId}) or exists(select 1 from tracking_state where media_id=${games.id} and user_id=${tracking.userId} and (collected or watchlist or favourite)))`) : undefined,
+    tracking?.availableOnly ? ownedGameAvailable(tracking.userId) : undefined,
+    genre ? sql`${genre} = any(${games.genres})` : undefined);
   const db = getDb();
   let where = buildWhere();
   let [totals] = await db.select({ total: count() }).from(games).where(where);
@@ -87,11 +92,20 @@ export async function listGames(search = '', requestedPage = 1, tracking?: { use
   return { items: presented, total: totals.total, page, pages, ...(interval ? { range: { ...bounds, counts } } : {}) };
 }
 
-export async function gameDetails(userId: string | null, gameId: string) {
+export async function gameDetails(userId: string | null, gameId: string, selectedVersion?:string|null) {
   if(userId)await requireFeature(userId,'game');
   if(userId)uuid(userId); uuid(gameId);
   const db = getDb();
-  const [game] = await db.select({...getTableColumns(games),available:userId?ownedGameAvailable(userId):sql<boolean>`false`}).from(games).where(eq(games.id, gameId));
+  const [group]=await db.execute<{id:string}>(sql`select coast_game_root(${gameId}::uuid) as id`);
+  const rootId=group.id;
+  if(selectedVersion)uuid(selectedVersion);
+  const versions=await db.select({...getTableColumns(games),catalogueFacts:sql<import('#lib/games/model.js').GameCatalogueFacts>`${games.catalogueFacts}-'reviews'`,available:userId?ownedGameAvailable(userId,sql`games.id`,false):sql<boolean>`false`,variantKind:gameVariants.kind}).from(games).leftJoin(gameVariants,eq(gameVariants.gameId,games.id)).where(sql`(${games.groupRootId}=${rootId}::uuid or ${games.id}=${rootId}::uuid)`).orderBy(games.title,games.id);
+  if(!versions.length)throw new DomainError('Game not found.',404,'not_found');
+  const requested=selectedVersion??(gameId!==rootId?gameId:null);
+  if(requested&&!versions.some(version=>version.id===requested))throw new DomainError('Game version not found.',404,'not_found');
+  const [recent]=userId&&!requested?await db.execute<{id:string}>(sql`select g.id from games g join game_account_state a on a.game_id=g.id join provider_connections c on c.sync_account_id=a.account_id join provider_instances i on i.id=c.instance_id where c.user_id=${userId} and c.status='connected' and i.enabled and a.owned and coast_game_root(g.id)=${rootId}::uuid order by a.last_played_at desc nulls last,g.id limit 1`):[];
+  gameId=requested??recent?.id??versions.find(version=>version.available)?.id??rootId;
+  const game=versions.find(version=>version.id===gameId);
   if (!game) throw new DomainError('Game not found.', 404, 'not_found');
   const identities = await db.select({ provider: gameExternalIds.provider, externalId: gameExternalIds.externalId })
     .from(gameExternalIds).where(eq(gameExternalIds.gameId, gameId));
@@ -110,8 +124,9 @@ export async function gameDetails(userId: string | null, gameId: string) {
       from game_account_state where game_id=${gameId} group by account_id,game_id) a
     join provider_connections c on c.sync_account_id=a.account_id join provider_instances i on i.id=c.instance_id
     where c.user_id=${userId} and c.status='connected' and i.provider='steam' and i.enabled and a.game_id=${gameId}`) : [];
-  const enriched=(await gamePresentationMetadata([gameId],[game],userId)).get(gameId)??game;
-  return { ...enriched, catalogueFacts:game.catalogueFacts, steam: Array.from(steam), category: 'game' as const, identities, playthroughs };
+  const root=versions.find(version=>version.id===rootId)!;
+  const enriched=(await gamePresentationMetadata([rootId],[root],userId)).get(rootId)??root;
+  return { ...enriched,groupId:rootId,versionCount:versions.length,playtestOnly:!versions.some(version=>version.available&&version.variantKind!=='playtest'), available:versions.some(version=>version.available),catalogueFacts:{...root.catalogueFacts,...game.catalogueFacts}, selectedVersionId:gameId,selectedVersion:game,versions,steam: Array.from(steam), category: 'game' as const, identities, playthroughs };
 }
 
 /** Menu choices load labels only; session totals and provider state stay out of this read. */
@@ -121,7 +136,7 @@ export async function playthroughChoices(userId: string, gameId: string, request
   const size=20;
   const rows=await getDb().select({id:gamePlaythroughs.id,platform:gamePlaythroughs.platform,
     status:gamePlaythroughs.status,progressPercent:gamePlaythroughs.progressPercent,createdAt:gamePlaythroughs.createdAt})
-    .from(gamePlaythroughs).where(and(eq(gamePlaythroughs.userId,userId),eq(gamePlaythroughs.gameId,gameId)))
+    .from(gamePlaythroughs).where(and(eq(gamePlaythroughs.userId,userId),sql`coast_game_root(${gamePlaythroughs.gameId})=coast_game_root(${gameId}::uuid)`))
     .orderBy(desc(gamePlaythroughs.createdAt),desc(gamePlaythroughs.id)).limit(size+1).offset((requestedPage-1)*size);
   return {items:rows.slice(0,size),hasMore:rows.length>size};
 }
@@ -133,7 +148,7 @@ export async function createPlaythrough(userId: string, gameId: string, raw: unk
     await requireFeatureInTransaction(tx,userId,'game');
     const [game] = await tx.select({ id: games.id }).from(games).where(eq(games.id, gameId));
     if (!game) throw new DomainError('Game not found.', 404, 'not_found');
-    const [row] = await tx.insert(gamePlaythroughs).values({ userId, gameId, ...input, startedAt: input.status === 'in-progress' ? new Date() : null }).returning();
+    const [row] = await tx.insert(gamePlaythroughs).values({ userId, gameId, ...input, startedAt: input.status === 'in-progress' ? input.startedAt?new Date(input.startedAt):new Date() : null }).returning();
     if(input.status==='planned')await trackInTransaction(tx,userId,{mediaId:gameId,action:'watchlist',value:true});
     await enqueueCollectionProjectionInTransaction(tx,userId);
     await (await import('#lib/server/public-api/webhooks.server.js')).emitWebhook(tx,userId,'game.changed',{workId:gameId,playthroughId:row.id,action:'created',status:row.status});
@@ -148,6 +163,36 @@ async function ownedPlaythrough(tx: Transaction, userId: string, id: string) {
     .where(and(eq(gamePlaythroughs.id, id), eq(gamePlaythroughs.userId, userId))).for('update');
   if (!row) throw new DomainError('Playthrough not found.', 404, 'not_found');
   return row;
+}
+
+/** Serialize each account/title command so a retry cannot manufacture a second play. */
+async function lockGameProgress(tx:Transaction,userId:string,gameId:string){
+  await requireFeatureInTransaction(tx,userId,'game');
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`game-progress:${userId}:${gameId}`},0))`);
+  const [game]=await tx.select({id:games.id}).from(games).where(eq(games.id,gameId));
+  if(!game)throw new DomainError('Game not found.',404,'not_found');
+}
+export async function markGamePlayed(userId:string,gameId:string,raw:unknown){
+  uuid(userId);uuid(gameId);const input=v.parse(markGamePlayedSchema,raw);
+  return getDb().transaction(async tx=>{
+    await lockGameProgress(tx,userId,gameId);
+    const [current]=await tx.select().from(gamePlaythroughs).where(and(eq(gamePlaythroughs.userId,userId),eq(gamePlaythroughs.gameId,gameId),input.playthroughId?eq(gamePlaythroughs.id,input.playthroughId):undefined)).orderBy(desc(gamePlaythroughs.createdAt),desc(gamePlaythroughs.id)).limit(1).for('update');
+    if(input.playthroughId&&!current)throw new DomainError('Playthrough not found.',404,'not_found');
+    if(current)return updatePlaythrough(userId,current.id,{status:'completed',progressPercent:100,...input.completedAt?{completedAt:input.completedAt}:{}},tx);
+    const [row]=await tx.insert(gamePlaythroughs).values({userId,gameId,platform:input.platform,status:'completed',progressPercent:100,completedAt:input.completedAt?new Date(input.completedAt):new Date()}).returning();
+    await enqueueCollectionProjectionInTransaction(tx,userId);
+    await (await import('#lib/server/public-api/webhooks.server.js')).emitWebhook(tx,userId,'game.changed',{workId:gameId,playthroughId:row.id,action:'created',status:row.status});
+    return row;
+  });
+}
+export async function startGameReplay(userId:string,gameId:string,raw:unknown){
+  uuid(userId);uuid(gameId);const input=v.parse(startGameReplaySchema,raw);
+  return getDb().transaction(async tx=>{
+    await lockGameProgress(tx,userId,gameId);
+    const [current]=await tx.select().from(gamePlaythroughs).where(and(eq(gamePlaythroughs.userId,userId),eq(gamePlaythroughs.gameId,gameId))).orderBy(desc(gamePlaythroughs.createdAt),desc(gamePlaythroughs.id)).limit(1).for('update');
+    if(current?.repeat&&['in-progress','paused'].includes(current.status))return current;
+    return createPlaythrough(userId,gameId,{...input,status:'in-progress',repeat:true},tx);
+  });
 }
 
 export async function updatePlaythrough(userId: string, id: string, raw: unknown, transaction?: Transaction) {
@@ -236,12 +281,13 @@ export async function removeGameSession(userId:string,id:string,sessionId:string
 
 /** Refresh provider-owned metadata while retaining the game's ID and all private playthroughs. */
 export async function importIgdbMetadata(metadata: import('../../providers/igdb/adapter.server').IgdbGame, parentKnown=true) {
-  const { category, provider, externalId, identities: linked = [], parent,tasteFeatures,catalogueFacts,...values } = metadata;
+  const { category, provider, externalId, identities: linked = [], parent,relationship,ports:_ports,tasteFeatures,catalogueFacts,...values } = metadata;
   // Embedded parent fields omit the parent's own parent relation. Only a full
   // root observation may revoke that work's previous verified relationship.
   const parentGame=parent?await importIgdbMetadata(parent,false):null;
   const identities=[{provider,externalId},...linked];
   return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(73001621)`);
     for(const key of identities.map(i=>`game:${i.provider}:${i.externalId}`).sort())
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
     const known = await tx.select().from(gameExternalIds).where(sql`(${sql.join(identities.map(i=>sql`(provider=${i.provider} and external_id=${i.externalId})`),sql` or `)})`);
@@ -249,7 +295,7 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
     const identity=known[0];
     let game: typeof games.$inferSelect;
     if (identity) {
-      [game] = await tx.update(games).set({ ...values, ...(catalogueFacts ? {catalogueFacts:sql`${games.catalogueFacts} || ${JSON.stringify(catalogueFacts)}::jsonb`} : {}), updatedAt: new Date() })
+      [game] = await tx.update(games).set({ ...values, ...(catalogueFacts ? {catalogueFacts:sql`${games.catalogueFacts} || ${catalogueFacts}::jsonb`} : {}), updatedAt: new Date() })
         .where(eq(games.id, identity.gameId)).returning();
     } else {
       [game] = await tx.insert(games).values({...values,catalogueFacts}).returning();
@@ -260,8 +306,8 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
       if(saved.gameId!==game.id)throw new DomainError('This game identity changed. Retry the import.',409,'identity_conflict');
     }
     await tx.insert(workFeatures).values({workId:game.id,provider,features:tasteFeatures}).onConflictDoUpdate({target:[workFeatures.workId,workFeatures.provider],set:{features:tasteFeatures,updatedAt:new Date()}});
-    if(parentGame&&parentGame.id!==game.id)await tx.insert(gameVariants).values({gameId:game.id,parentId:parentGame.id,provider}).onConflictDoUpdate({target:gameVariants.gameId,set:{parentId:parentGame.id,provider,updatedAt:new Date()},setWhere:sql`(${gameVariants.parentId},${gameVariants.provider}) is distinct from (excluded.parent_id,excluded.provider)`});
-    else if(parentKnown)await tx.delete(gameVariants).where(and(eq(gameVariants.gameId,game.id),eq(gameVariants.provider,provider)));
+    if(parentGame&&relationship&&!await linkGameVariant(tx,game.id,parentGame.id,relationship,provider))throw new DomainError('Game relationships conflict. Review the mapping.',409,'identity_conflict');
+    else if(parentKnown)await tx.delete(gameVariants).where(and(eq(gameVariants.gameId,game.id),eq(gameVariants.provider,provider),sql`${gameVariants.kind} is null`));
     return { ...game, category, identities };
   });
 }
@@ -271,8 +317,25 @@ export async function gamePresentationMetadata(ids:string[],records?:GameCardWor
   if(!ids.length)return new Map<string,typeof games.$inferSelect>();
   const db=getDb(),rows=records??await db.select(gameCardColumns).from(games).where(sql`${games.id} in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
   if(!rows.length)return new Map<string,typeof games.$inferSelect>();
-  const parents=await db.select({gameId:gameVariants.gameId,parent:games}).from(gameVariants).innerJoin(games,eq(games.id,gameVariants.parentId)).where(sql`${gameVariants.gameId} in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
-  const preferences=await presentationPreferences(viewerId,ids);
-  const byGame=new Map(parents.map(row=>[row.gameId,row.parent]));
-  return new Map(rows.map(game=>{const parent=byGame.get(game.id);const result=parent?{...game,posterPath:parent.posterPath??game.posterPath,backdropPath:parent.backdropPath??game.backdropPath,overview:parent.overview??game.overview,genres:parent.genres.length?parent.genres:game.genres,developers:parent.developers.length?parent.developers:game.developers,publishers:parent.publishers.length?parent.publishers:game.publishers}:game;const preference=preferences.get(game.id);return [game.id,preference?{...result,title:preference.title??result.title,posterPath:preference.posterPath??result.posterPath,backdropPath:preference.backdropPath??result.backdropPath}:result];}));
+  const roots=await db.execute<{id:string;root_id:string;platforms:string[];version_count:number;playtest_only:boolean;available:boolean;artwork:import('#lib/artwork.js').ArtworkImages|null;steam_gallery:GalleryAsset[]|null}>(sql`
+   select g.id,coalesce(g.group_root_id,g.id) as root_id,
+    (select catalogue_facts->'artwork' from games where id=coalesce(g.group_root_id,g.id)) as artwork,
+    (select catalogue_facts->'steamGallery' from games where id=coalesce(g.group_root_id,g.id)) as steam_gallery,
+    ${viewerId?ownedGameAvailable(viewerId,sql`g.id`):sql`false`} as available,
+    array(select distinct p from games m cross join unnest(m.platforms) p where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) order by p) as platforms,
+    (select count(*)::int from games m where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id))) as version_count,
+    ${viewerId?sql`not exists(select 1 from games m left join game_variants v on v.game_id=m.id where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) and v.kind is distinct from 'playtest' and ${ownedGameAvailable(viewerId,sql`m.id`,false)})`:sql`false`} as playtest_only
+   from games g where g.id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
+  const rootIds=[...new Set(Array.from(roots,row=>row.root_id))];
+  const rootRows=await db.select(gameCardColumns).from(games).where(sql`${games.id} in (${sql.join(rootIds.map(id=>sql`${id}::uuid`),sql`,`)})`);
+  const preferences=await presentationPreferences(viewerId,rootIds);
+  const byId=new Map(rootRows.map(row=>[row.id,row]));
+  const summary=new Map(Array.from(roots,row=>[row.id,row]));
+  return new Map(rows.map(game=>{
+   const group=summary.get(game.id)!,root=byId.get(group.root_id)??game,preference=preferences.get(root.id),steam=gameArtwork(group.steam_gallery??[]);
+   return [game.id,{...game,title:root.title,posterPath:root.posterPath??game.posterPath,backdropPath:steam.backdrop??root.backdropPath??game.backdropPath,
+    overview:root.overview??game.overview,genres:root.genres,developers:root.developers,publishers:root.publishers,
+    groupId:root.id,platforms:group.platforms,versionCount:group.version_count,playtestOnly:group.playtest_only,available:group.available,artwork:{...group.artwork,...steam.logo?{logo:steam.logo}:{},...preference?.artwork},
+    ...(preference?{title:preference.title??root.title,posterPath:preference.posterPath??root.posterPath,backdropPath:preference.backdropPath??steam.backdrop??root.backdropPath}:{})}];
+  }));
 }

@@ -11,9 +11,9 @@ import { pagination, PAGE_SIZE } from './pagination';
 const pausedCandidates=(userId:string,category?:string)=>sql`
   select media_id as id, updated_at from tracking_state where ${!category || category === 'screen'} and user_id = ${userId} and paused
   union all select games.game_id, games.updated_at from (
-    select distinct on (game_id) game_id, status, updated_at
+    select distinct on (coast_game_root(game_id)) coast_game_root(game_id) as game_id, status, updated_at
     from game_playthroughs where ${!category || category === 'game'} and user_id = ${userId}
-    order by game_id, created_at desc, id desc
+    order by coast_game_root(game_id), created_at desc, id desc
   ) games where games.status = 'paused'
   union all select work_id, updated_at from reading_progress where ${!category || category === 'reading'} and user_id = ${userId} and state = 'paused'
 `;

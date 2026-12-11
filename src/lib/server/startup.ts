@@ -1,3 +1,4 @@
+import {stopSteamAppInfo} from '#lib/providers/steam/pics.server.js';
 import {tastePreviewUser} from '../social/taste-preview-access.server';
 import { initializeReadingCache, stopReadingCache } from '#lib/reading/cache.server.js';
 import { mkdir } from 'node:fs/promises';
@@ -34,7 +35,7 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
   let stopBackups: (() => void) | undefined;
   const stop=()=>{
     stopBackups?.();
-    stopQueueWorker();stopProviderMaintenance();
+    stopQueueWorker();stopProviderMaintenance();stopSteamAppInfo();
     void stopReadingCache().catch(() => {});
     runtimeEvidence.stop();
     process.off('SIGTERM',onShutdown);process.off('SIGINT',onShutdown);

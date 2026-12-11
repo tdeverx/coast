@@ -31,8 +31,7 @@
     MediaCardOverlay,
   } from '#lib/ui/types.js';
   import { lazyImage } from '#lib/ui/lazy-image.js';
-  import { cardAspectRatio } from '#lib/ui/mixed-card.js';
-  import type { ShelfReflectionLayer } from '#lib/ui/shelves/artwork-reflection.js';
+  import {shelfArtworkReflection,paintShelfReflection,type ShelfArtworkReflection} from '#lib/ui/shelves/artwork-reflection.js';
   import { useClient } from '#lib/ui/client-context.js';
   import { contextGesture, type MenuPoint } from '#lib/ui/context-gesture.js';
   import { liquidGlass } from '#lib/ui/materials/glass.js';
@@ -55,7 +54,6 @@
     overlay: baseOverlay = 'none',
     artworkPriority: baseArtworkPriority,
     artworkOnly = false,
-    reflection,
     artworkSelection,
     selection,
     onselectmultiple,
@@ -82,6 +80,8 @@
     primaryMenu,
     primaryMenuLabel,
     primaryMenuIcon,
+    primaryActionIcon,
+    artworkContain = false,
     activityTrailing,
     activityProgress: baseActivityProgress,
     captionAction,
@@ -98,7 +98,6 @@
     overlay?: MediaCardOverlay;
     artworkPriority?: ArtworkPriority;
     artworkOnly?: boolean;
-    reflection?: { layer: ShelfReflectionLayer; column: number };
     artworkSelection?: { selected: boolean; select: () => void };
     selection?: { selected: boolean; disabled: boolean; select: () => void };
     onselectmultiple?: () => void;
@@ -123,6 +122,8 @@
     primaryMenu?:import('svelte').Snippet;
     primaryMenuLabel?: string;
     primaryMenuIcon?: import('./Icon.svelte').IconName;
+    primaryActionIcon?: import('./Icon.svelte').IconName;
+    artworkContain?: boolean;
     activityTrailing?:import('svelte').Snippet;
     activityProgress?:number|null;
     captionAction?: Snippet;
@@ -299,55 +300,34 @@
     return slotData(field).length > 0;
   }
   const hasBadges = $derived(!loading && Object.values(badgeSlots).some(hasBadge));
-  const contained = $derived(
+  const contained = $derived(artworkContain || (
     selectedType !== 'none' &&
       !!selectedImage &&
       artwork === selectedImage &&
       artworkTypes[selectedType].contain
-  );
+  ));
   const artworkHint = $derived(
     selectedType !== 'none' && artworkStyle !== 'auto' && artwork !== selectedImage
       ? `${artworkTypes[selectedType].label} unavailable; showing fallback artwork`
       : undefined
   );
+  const reflectionSource=getContext<ShelfArtworkReflection|undefined>(shelfArtworkReflection);
+  const reflection=$derived(reflectionSource?.forItem(item.entryId??item.id));
   function paintReflection(image: HTMLImageElement) {
     $effect(() => {
       const source = artwork;
       const target = reflection;
       if (!target || !source || loading || image.getAttribute('src') !== source || !image.naturalWidth) return;
       const art = image.closest<HTMLElement>('.art');
-      const width = image.clientWidth;
-      const height = image.clientHeight;
-      if (!art || !width || !height) return;
-      const padded = contained && !artworkOnly;
-      const padding = padded ? parseFloat(getComputedStyle(image).paddingTop) : 0;
-      const fit = (padded ? Math.min : Math.max)(
-        (width - 2 * padding) / image.naturalWidth,
-        (height - 2 * padding) / image.naturalHeight
-      );
-      if (fit <= 0) return;
-      const drawnWidth = image.naturalWidth * fit;
-      const drawnHeight = image.naturalHeight * fit;
-      const canvas = document.createElement('canvas');
-      canvas.width = 104;
-      canvas.height = Math.max(1, Math.round(canvas.width * height / width));
-      const context = canvas.getContext('2d');
-      if (!context) return;
-      context.imageSmoothingQuality = 'high';
-      context.scale(canvas.width / width, canvas.height / height);
-      if (shape === 'circle') {
-        context.beginPath();
-        context.arc(width / 2, height / 2, width / 2, 0, 2 * Math.PI);
-        context.clip();
-      }
-      context.drawImage(image, (width - drawnWidth) / 2, (height - drawnHeight) / 2, drawnWidth, drawnHeight);
-      canvas.style.setProperty('--reflection-column', String(target.column - 1));
-      canvas.style.aspectRatio = String(cardAspectRatio(shape));
+      if(!art)return;
+      const padded=contained&&!artworkOnly;
+      const canvas=paintShelfReflection(image,{circle:shape==='circle',contain:padded,padding:padded?parseFloat(getComputedStyle(image).paddingTop):0});
+      if(!canvas)return;
       const stop = target.layer.add(canvas, target.column);
 
-      function updateColour() {
-        canvas.classList.toggle('unavailable-reflection', unavailableArtwork && !art?.matches(':hover, :has(:focus-visible)'));
-      }
+      const updateColour = () => {
+        canvas.classList.toggle('unavailable-reflection', unavailableArtwork && !art.matches(':hover, :has(:focus-visible)'));
+      };
       updateColour();
       const triggers = ['pointerenter', 'pointerleave', 'focusin', 'focusout'];
       for (const event of triggers) art.addEventListener(event, updateColour);
@@ -373,7 +353,7 @@
     } finally {release();}
   }
   const primaryAction = $derived(
-    trackedItem?.playbackPending || page.data.capabilities?.playback===false && !['game','book','comic'].includes(item.kind) || page.data.capabilities?.reader===false && ['book','comic'].includes(item.kind) ? 'open' : trackedItem
+    item.kind==='game'||trackedItem?.playbackPending || page.data.capabilities?.playback===false && !['game','book','comic'].includes(item.kind) || page.data.capabilities?.reader===false && ['book','comic'].includes(item.kind) ? 'open' : trackedItem
       ? primaryMediaAction({
           category: trackedItem.category ?? 'screen',
           canOpen: trackedItem.canOpen ?? trackedItem.available,
@@ -480,7 +460,7 @@
 {#snippet artworkContents()}
   {#if artwork}{@render artworkImage()}
   {:else if artworkStyle !== 'none'}<div class="fallback">
-    <Icon name={item.kind === 'episode' ? 'film' : cardKindStyle[item.kind].icon} size={32} />
+    <Icon name={primaryActionIcon??(item.kind === 'episode' ? 'film' : cardKindStyle[item.kind].icon)} size={32} />
   </div>{/if}
 {/snippet}
 
@@ -532,7 +512,7 @@
       {#if screenCaption.detail}<span class="viewing-detail">{screenCaption.detail}</span>{/if}
       {#if screenNote}<span class="subtitle screen-note">{@render captionLink(screenNote)}</span>{/if}
     </div>
-  {:else if item.kind !== 'person' || captionSubtitle}
+  {:else if !['person','game'].includes(item.kind) || captionSubtitle}
     <div class="meta">{#if captionSubtitle}<span class="subtitle">
       {#if item.captionCredits?.length && item.captionCredits.map(credit=>credit.name).join(', ')===captionSubtitle}
         {#each item.captionCredits as credit,index}{#if index}{', '}{/if}{#if credit.href}<TextLink href={credit.href} text={credit.name}/>{:else}{credit.name}{/if}{/each}
@@ -543,6 +523,12 @@
 {/snippet}
 
 {#snippet primaryControl()}
+  {#if !primaryMenu && primaryAction === 'open' && (href?.startsWith('https://') || href?.startsWith('http://'))}
+    <a class="play glass icon-button" use:liquidGlass {href} aria-label={`${primaryLabel} ${item.title}`}
+      onclick={event => { if (preview) event.preventDefault(); else noteChoice(event, 'detail'); }}>
+      {@render primaryIcon()}
+    </a>
+  {:else}
   <button
     type="button"
     class="play glass icon-button"
@@ -551,10 +537,15 @@
     title={trackedItem?.playbackPending && !primaryMenu ? 'Stream pending · Open details' : undefined}
     aria-haspopup={primaryMenu ? 'menu' : undefined}
     onclick={activate}
-  ><Icon name={primaryMenu ? (primaryMenuIcon ?? 'more') : primaryAction === 'play'
-      ? 'play' : primaryAction === 'read' ? 'library' : primaryAction === 'request' ? 'request' : 'arrow'}
+  >{@render primaryIcon()}</button>
+  {/if}
+{/snippet}
+
+{#snippet primaryIcon()}
+  <Icon name={primaryMenu ? (primaryMenuIcon ?? 'more') : primaryActionIcon ?? (primaryAction === 'play'
+      ? 'play' : primaryAction === 'read' ? 'library' : primaryAction === 'request' ? 'request' : 'arrow')}
     size={28}
-  /></button>
+  />
 {/snippet}
 
 {#snippet menuControl()}
@@ -1005,28 +996,23 @@
     top: 6px;
     z-index: 2;
   }
-  .card-menu > button,
-  .card-menu > :global(.context > .icon-button) {
-    width: var(--control-compact-height);
-    height: var(--control-compact-height);
-  }
   .card-menu.sampled-menu {
     top: var(--media-card-badge-inset, 6px);
     right: var(--media-card-badge-inset, 6px);
     pointer-events: none;
   }
-  .card-menu.sampled-menu > button, .card-menu :global(.card-menu-pill) {
+  .card-menu.sampled-menu > button, .card-menu.sampled-menu :global(.card-menu-pill) {
     /* The visible 18 px icon is 9 px wider than it is tall. */
     width: calc(2 * var(--artwork-badge-radius, 14px) + 9px);
     height: calc(2 * var(--artwork-badge-radius, 14px));
     border-radius: var(--artwork-badge-radius, 14px);
     color: var(--white);
   }
-  :is(.sampled-primary, .sampled-menu) > :is(button, .artwork-sample, :global(.context)) {
+  :is(.sampled-primary, .sampled-menu) > :is(button, a, .artwork-sample, :global(.context)) {
     opacity: var(--card-controls-opacity, 0);
     transition: opacity var(--fast);
   }
-  :is(.sampled-primary, .sampled-menu) > :is(button, :global(.context)) {
+  :is(.sampled-primary, .sampled-menu) > :is(button, a, :global(.context)) {
     pointer-events: var(--card-controls-pointer-events, none);
   }
   .fallback {
@@ -1068,7 +1054,7 @@
     :is(.artwork-badge, .sampled-primary, .sampled-menu) {
       transition:--card-glass-scale var(--card-hover-duration) var(--card-elastic-easing);
     }
-    :is(.sampled-primary, .sampled-menu) > button, .sampled-menu :global(.card-menu-pill) {
+    :is(.sampled-primary, .sampled-menu) > :is(button, a), .sampled-menu :global(.card-menu-pill) {
       scale:var(--card-glass-scale, 1);
     }
     .artwork-badge:hover,
@@ -1087,7 +1073,7 @@
     .art::after,
     .selection-edge,
     .art.unavailable img,
-    :is(.sampled-primary, .sampled-menu) > :is(button, .artwork-sample, :global(.context)) {
+    :is(.sampled-primary, .sampled-menu) > :is(button, a, .artwork-sample, :global(.context)) {
       transition: none;
     }
     .art:is(:hover, :has(:focus-visible)) {transform:none;}

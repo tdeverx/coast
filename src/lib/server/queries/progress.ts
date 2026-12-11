@@ -59,7 +59,7 @@ function nativeProgressSeed(userId:string,category:'reading'|'game'|'music',view
   const queue=next?sql`union select media_id from up_next where user_id=${userId}`:sql``;
   const candidates=category==='reading' ? sql`select work_id as id from reading_progress where user_id=${userId}
     and state=${view==='watching'?'reading':view==='finished'?'completed':view==='dropped'?'dropped':'planned'}`
-    : category==='game' ? sql`select distinct game_id as id from game_playthroughs where user_id=${userId}
+    : category==='game' ? sql`select distinct coast_game_root(game_id) as id from game_playthroughs where user_id=${userId}
       and status=${view==='watching'?'in-progress':view==='finished'?'completed':view==='dropped'?'dropped':'planned'}`
     : next ? sql`select media_id as id from up_next where user_id=${userId}`
     : sql`select track_id as id from music_progress where user_id=${userId} and position_seconds>0`;
@@ -67,7 +67,7 @@ function nativeProgressSeed(userId:string,category:'reading'|'game'|'music',view
 }
 
 function currentGamePlaythrough(userId: string, workId: SQL, projection: SQL) {
-  return sql`(select ${projection} from game_playthroughs g where g.user_id=${userId} and g.game_id=${workId}
+  return sql`(select ${projection} from game_playthroughs g where g.user_id=${userId} and coast_game_root(g.game_id)=coast_game_root(${workId})
     order by g.created_at desc,g.id desc limit 1)`;
 }
 
@@ -465,11 +465,12 @@ async function mediumProgress(userId:string, viewerId:string, options:import('#l
     : continuing ? sql`(select p.updated_at from music_progress p where p.user_id=${userId} and p.track_id=w.id)` : sql`null`;
   const order=continuing||options.view==='finished'||options.view==='dropped' ? activity : sql`greatest(${activity},
     (select n.created_at from up_next n where n.user_id=${userId} and n.media_id=w.id))`;
-  const rows=await db.execute<{id:string;available:boolean}>(sql`select w.id,${available} as available from works w where ${where} order by ${order} desc nulls last,w.id
+  const rows=await db.execute<{id:string;available:boolean;version:string|null;playthrough:string|null}>(sql`select w.id,${options.category==='game'?currentGamePlaythrough(userId,sql`w.id`,sql`g.game_id`):sql`null`} as version,${options.category==='game'?currentGamePlaythrough(userId,sql`w.id`,sql`g.id`):sql`null`} as playthrough,${available} as available from works w where ${where} order by ${order} desc nulls last,w.id
     limit ${PAGE_SIZE} offset ${(page-1)*PAGE_SIZE}`);
   const availability=new Map(Array.from(rows).map(row=>[row.id,row.available]));
   const cards=await workCards(userId,viewerId,Array.from(rows).map(row=>row.id));
-  return {...options,page,pages,total:count.total,items:cards.map(card=>({...card,available:availability.get(('workId' in card ? card.workId : undefined)??card.id)??false}))};
+  const destinations=new Map(Array.from(rows,row=>[row.id,row]));
+  return {...options,page,pages,total:count.total,items:cards.map(card=>{const entry=destinations.get(('workId' in card?card.workId:undefined)??card.id);return {...card,...(options.category==='game'&&entry?.version?{href:`/games/${entry.id}?version=${entry.version}&playthrough=${entry.playthrough}`}:{}) ,available:availability.get(('workId' in card ? card.workId : undefined)??card.id)??false};})};
 }
 
 function mediumProgressSelection(userId:string,viewerId:string,options:import('#lib/progress.js').ProgressOptions) {
@@ -485,9 +486,9 @@ function mediumProgressSelection(userId:string,viewerId:string,options:import('#
     : sql`${queued} and not ${active}`;
   const available=sql`exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
     where a.user_id=${viewerId} and c.user_id=${viewerId} and c.status='connected' and i.enabled and a.state='available' and
-    (a.media_id=w.id or exists(select 1 from media_relationships r where r.parent_id=w.id and r.child_id=a.media_id and r.kind='contains')))`;
+    (coast_game_root(a.media_id)=w.id or exists(select 1 from media_relationships r where r.parent_id=w.id and r.child_id=a.media_id and r.kind='contains')))`;
   const seed=nativeProgressSeed(userId,game?'game':'music',options.view);
-  const where=sql`w.id in (select seed.id from ${seed}) and w.category=${options.category} and social_visible(${userId}::uuid,${viewerId}::uuid,'progress',${options.category})
+  const where=sql`w.id in (select seed.id from ${seed}) and w.category=${options.category} and w.id=coast_game_root(w.id) and social_visible(${userId}::uuid,${viewerId}::uuid,'progress',${options.category})
     ${next?sql`and social_visible(${userId}::uuid,${viewerId}::uuid,'collection',${options.category})`:sql``}
     and (${options.scope}='all' or ${available}) and (${selection})`;
   return {where,available};

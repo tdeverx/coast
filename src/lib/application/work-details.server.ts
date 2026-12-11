@@ -13,10 +13,10 @@ import {readingGroupDetail} from '#lib/reading/groups.server.js';
 import {personDetailData} from '#lib/catalogue/details.server.js';
 import {mediaActivity} from '#lib/server/queries/media-actions.js';
 /** Resolve canonical work identities before loading their medium-specific presentation. */
-export async function workDetailData(userId:string,id:string,options:{page?:number;playthrough?:string|null;section?:string|null;enhance?:boolean}={},signal?:AbortSignal){
+export async function workDetailData(userId:string,id:string,options:{page?:number;playthrough?:string|null;version?:string|null;section?:string|null;enhance?:boolean}={},signal?:AbortSignal){
  const [work]=await getDb().select({category:works.category}).from(works).where(eq(works.id,id)).limit(1);
  if(!work)throw new AppError(404,'This title was not found.','not_found');
- if(work.category==='game')return {kind:'game' as const,data:await gameDetailData(userId,id,options.playthrough)};
+ if(work.category==='game')return {kind:'game' as const,data:await gameDetailData(userId,id,options.playthrough,options.version)};
  if(work.category==='music')return {kind:'music' as const,data:await musicDetailData(userId,id,options.page)};
  if(work.category==='book'||work.category==='comic'){
   const detail=await readingDetails(userId,id);

@@ -1,6 +1,7 @@
 <script lang="ts">
  import Shelf from './Shelf.svelte';
  import DetailCard from './DetailCard.svelte';
+ import ReviewCard from './ReviewCard.svelte';
  import Button from './Button.svelte';
  import RowFilter from './RowFilter.svelte';
  import SegmentedControl from './SegmentedControl.svelte';
@@ -27,19 +28,16 @@
   hideEmpty={model.credits.hideEmpty??false} busy={credit?.busy}/>
 {/if}
 {#if model.reviews&&(!section||section==='reviews')}
- <Shelf segments={model.reviews.options.length>1?reviewSegments:undefined} title="Reviews" size="panel" artworkOptions={false} preserveHeight layout={section?'grid':'row'} href={!section?model.reviews.href:undefined} onactivate={model.reviews.activate} busy={model.reviews.busy} hasMore={!!section && !!model.reviews.more} onend={section?model.reviews.more:undefined} itemCount={model.reviews.items.length} error={failureText(model.reviews.errors)} retry={()=>retryFailures(model.reviews?.errors)} hideEmpty={model.reviews.selection==='all'}>
+ <Shelf styleSegment={model.reviews.selection} segments={model.reviews.options.length>1?reviewSegments:undefined} title="Reviews" size="panel" artworkOptions={false} preserveHeight layout={section?'grid':'row'} href={!section?model.reviews.href:undefined} onactivate={model.reviews.activate} busy={model.reviews.busy} hasMore={!!section && !!model.reviews.more} onend={section?model.reviews.more:undefined} itemCount={model.reviews.items.length} error={failureText(model.reviews.errors)} retry={()=>retryFailures(model.reviews?.errors)} hideEmpty={model.reviews.selection==='all'}>
   {#snippet children()}
-   {#each model.reviews!.items as review(`${review.source}:${review.id}`)}<DetailCard title={review.author} description={[review.source,review.date?.slice(0,10),review.rating===undefined?'':`${review.rating} / 10`].filter(Boolean).join(' · ')}>
-    <details class="review"><summary>{review.spoiler?'Reveal spoiler review':'Read review'}</summary><p>{review.text}</p></details>
-    {#snippet footer()}<a href={review.url} target="_blank" rel="noreferrer">View on {review.source} ↗</a>{/snippet}
-   </DetailCard>{/each}
+   {#each model.reviews!.items as review(`${review.source}:${review.id}`)}<ReviewCard {review}/>{/each}
 
    {#if !section&&model.reviews!.more}<Button emphasis="subtle" disabled={model.reviews!.busy} onclick={model.reviews!.more}>Load more reviews</Button>{/if}
   {/snippet}
  </Shelf>
 {/if}
 {#if model.insights&&(!section||section==='insights'||section==='activity'&&model.insights.tabs.some(tab=>tab.value==='activity'))}
- <Shelf segments={model.insights.tabs.length>1?insightSegments:undefined} title="Insights" size="panel" artworkOptions={false} preserveHeight layout={section?'grid':'row'} href={!section?model.insights.href:undefined} onactivate={model.insights.activate} busy={insight?.busy} error={failureText(insight?.errors)} retry={()=>retryFailures(insight?.errors)}>
+ <Shelf styleSegment={model.insights.selection} segments={model.insights.tabs.length>1?insightSegments:undefined} title="Insights" size="panel" artworkOptions={false} preserveHeight layout={section?'grid':'row'} href={!section?model.insights.href:undefined} onactivate={model.insights.activate} busy={insight?.busy} error={failureText(insight?.errors)} retry={()=>retryFailures(insight?.errors)}>
   {#snippet controls()}{#if insight?.filters?.length}<RowFilter groups={insight.filters} />{/if}{/snippet}
   {#snippet children()}
    {#each insight?.panels??[] as panel}<DetailCard {...panel} />{/each}
@@ -47,7 +45,3 @@
   {/snippet}
  </Shelf>
 {/if}
-<style>
- .review summary{cursor:pointer;font-size:var(--text-sm);font-weight:var(--weight-semibold);}
- .review p{font-size:var(--text-sm);line-height:var(--leading-relaxed);white-space:pre-line;overflow-wrap:anywhere;max-height:300px;overflow:auto;margin-top:12px;}
-</style>

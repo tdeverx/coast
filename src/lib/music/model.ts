@@ -34,6 +34,7 @@ export interface MusicItem {
   favourite?: boolean;
   primaryImageTag?: string;
   artworkUrl?: string;
+  artwork?:import('#lib/artwork.js').ArtworkImages;
   backdropUrl?: string;
   externalIds: Record<string, string>;
 }

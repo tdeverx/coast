@@ -1,0 +1,6933 @@
+{
+  "testedAt": "2026-12-11",
+  "scope": "Fixed convenience sample of 20 games: 14 mainstream voiced games, three voiced indies, the original Final Fantasy VII, Minecraft and Stardew Valley. Not a random catalogue-wide accuracy estimate. No production credits integration.",
+  "method": {
+    "gameIdentity": "Discover Wikidata items, then verify exact IGDB slug/numeric-ID statements and IMDb title IDs. An independent bounded SPARQL query verified all 20 chosen IGDB/Wikidata/IMDb chains. Verify IMDb title.basics type is videoGame. No title-only acceptance.",
+    "cast": "Read every row of the free title.principals dataset, keep this sample's actor/actress entries, deduplicate by (title ID, IMDb person ID), retain character roles, then join name.basics by person ID. No IMDb website/API cast extraction and no IGDB person-name matching.",
+    "tmdb": "Discover candidate TMDB IDs from exact IMDb-to-person Wikidata statements. Verify the exact IMDb person ID is linked on the public TMDB page. For unresolved people, inspect at most five candidates from the first public TMDB name-search page; names only discover candidates, never establish identity. Accept exactly one verified TMDB ID; retain zero/multiple as unresolved/ambiguous.",
+    "limitations": "Authenticated TMDB /find was not tested because no working API credential was used. Unresolved means no verified link in this bounded public-page test, not proof that TMDB has no entry. Wikidata cross-references can be missing/stale. IMDb principal cast is incomplete and credits were not individually ground-truthed. Source credit correctness and identity correctness are separate."
+  },
+  "datasets": {
+    "title.principals": {
+      "source": "https://datasets.imdbws.com/title.principals.tsv.gz",
+      "lastModified": "Fri, 11 Dec 2026 00:34:02 GMT",
+      "compressedBytes": "794739514",
+      "rowsScanned": 103346377,
+      "rowsRetained": 440,
+      "complete": true,
+      "elapsedSeconds": 31.99,
+      "missingIdentities": []
+    },
+    "name.basics": {
+      "source": "https://datasets.imdbws.com/name.basics.tsv.gz",
+      "lastModified": "Thu, 10 Dec 2026 00:48:28 GMT",
+      "compressedBytes": "314236353",
+      "rowsScanned": 15880527,
+      "rowsRetained": 170,
+      "complete": true,
+      "elapsedSeconds": 6.18,
+      "missingIdentities": []
+    },
+    "title.basics": {
+      "source": "https://datasets.imdbws.com/title.basics.tsv.gz",
+      "lastModified": "Fri, 11 Dec 2026 00:32:33 GMT",
+      "compressedBytes": "231973907",
+      "rowsScanned": 13058755,
+      "rowsRetained": 20,
+      "complete": true,
+      "elapsedSeconds": 5.01,
+      "missingIdentities": []
+    }
+  },
+  "summary": {
+    "games": 20,
+    "verifiedGameBridges": 20,
+    "gamesWithPrincipalCast": 18,
+    "gamesWithoutPrincipalCast": 2,
+    "rawCastRows": 252,
+    "titlePersonCredits": 171,
+    "verifiedTitlePersonLinks": 135,
+    "unresolvedTitlePersonLinks": 36,
+    "distinctPeople": 170,
+    "verifiedDistinctPeople": 134,
+    "unresolvedDistinctPeople": 36,
+    "ambiguousDistinctPeople": 0,
+    "finalLookupErrors": 0
+  },
+  "requestFailures": "Individual Wikidata search requests encountered 429 rate limits. A broad slug-only SPARQL attempt returned 502. All final game chains were checked with a bounded exact-identity SPARQL query; failed exploratory requests were not counted as missing game identities.",
+  "sourceConflicts": [
+    {
+      "name": "Carla Tassara",
+      "imdb": "nm1421973",
+      "rejectedTmdb": 1629940,
+      "pageImdbIds": [
+        "nm2478830"
+      ]
+    }
+  ],
+  "gamesResults": [
+    {
+      "title": "The Witcher 3: Wild Hunt",
+      "igdbSlug": "the-witcher-3-wild-hunt",
+      "igdbId": "1942",
+      "wikidata": "Q4267401",
+      "wikidataRevision": 2580770779,
+      "imdb": "tt2993508",
+      "imdbTitle": "The Witcher 3: Wild Hunt",
+      "imdbYear": "2015",
+      "imdbType": "videoGame",
+      "castCreditRows": 24,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 9,
+      "unresolvedPeople": 1,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0167399",
+          "name": "James Clyde",
+          "characters": [
+            "Baron"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm0168339",
+          "name": "Doug Cockle",
+          "characters": [
+            "Geralt of Rivia"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1047370
+          ]
+        },
+        {
+          "imdb": "nm0370343",
+          "name": "Richard Hawley",
+          "characters": [
+            "Caleb Menge",
+            "Dijkstra",
+            "Francis Bedlam"
+          ],
+          "rows": 6,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1233348
+          ]
+        },
+        {
+          "imdb": "nm0607916",
+          "name": "Alexander Morton",
+          "characters": [
+            "Zoltan Chivay"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            32808
+          ]
+        },
+        {
+          "imdb": "nm0943557",
+          "name": "Jo Wyatt",
+          "characters": [
+            "Ciri"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1237892
+          ]
+        },
+        {
+          "imdb": "nm1134945",
+          "name": "John Schwab",
+          "characters": [
+            "Dandelion"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            207304
+          ]
+        },
+        {
+          "imdb": "nm1595086",
+          "name": "Katie McGuinness",
+          "characters": [
+            "Keira"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2045734
+          ]
+        },
+        {
+          "imdb": "nm1740112",
+          "name": "Denise Gough",
+          "characters": [
+            "Yennefer"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1182597
+          ]
+        },
+        {
+          "imdb": "nm1881580",
+          "name": "Jaimi Barbakoff",
+          "characters": [
+            "Triss"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1625157
+          ]
+        },
+        {
+          "imdb": "nm2757852",
+          "name": "Christian Contreras",
+          "characters": [
+            "Lambert"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            989603
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Cyberpunk 2077",
+      "igdbSlug": "cyberpunk-2077",
+      "igdbId": "1877",
+      "wikidata": "Q3182559",
+      "wikidataRevision": 2573155707,
+      "imdb": "tt3810192",
+      "imdbTitle": "Cyberpunk 2077",
+      "imdbYear": "2020",
+      "imdbType": "videoGame",
+      "castCreditRows": 14,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 9,
+      "unresolvedPeople": 1,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0000206",
+          "name": "Keanu Reeves",
+          "characters": [
+            "Johnny Silverhand"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            6384
+          ]
+        },
+        {
+          "imdb": "nm0437172",
+          "name": "Rome Kanda",
+          "characters": [
+            "Goro Takemura"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            52715
+          ]
+        },
+        {
+          "imdb": "nm0455058",
+          "name": "Matthew Yang King",
+          "characters": [
+            "Harold Han",
+            "Kerry Eurodyne"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            157067
+          ]
+        },
+        {
+          "imdb": "nm0473873",
+          "name": "Cherami Leigh",
+          "characters": [
+            "V (Female Player)"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            83272
+          ]
+        },
+        {
+          "imdb": "nm0675110",
+          "name": "Jane Perry",
+          "characters": [
+            "Rogue Amendiares"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            158414
+          ]
+        },
+        {
+          "imdb": "nm1421973",
+          "name": "Carla Tassara",
+          "characters": [
+            "Journey Ruiz",
+            "Judy Alvarez",
+            "Rachel"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm2837894",
+          "name": "Robbie Daymond",
+          "characters": [
+            "River Ward"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            229434
+          ]
+        },
+        {
+          "imdb": "nm3741194",
+          "name": "Jason Hightower",
+          "characters": [
+            "Jackie Welles"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1720506
+          ]
+        },
+        {
+          "imdb": "nm4754308",
+          "name": "Gavin Drea",
+          "characters": [
+            "V (Male Player)"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1168928
+          ]
+        },
+        {
+          "imdb": "nm5287196",
+          "name": "Emily Woo Zeller",
+          "characters": [
+            "Panam Palmer",
+            "Yawen Packard"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            3071942
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Baldur's Gate 3",
+      "igdbSlug": "baldurs-gate-iii",
+      "igdbId": "119171",
+      "wikidata": "Q64441774",
+      "wikidataRevision": 2580816494,
+      "imdb": "tt13258344",
+      "imdbTitle": "Baldur's Gate III",
+      "imdbYear": "2023",
+      "imdbType": "videoGame",
+      "castCreditRows": 14,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 9,
+      "unresolvedPeople": 1,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0236071",
+          "name": "Tim Downie",
+          "characters": [
+            "Gale"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1010912
+          ]
+        },
+        {
+          "imdb": "nm0627667",
+          "name": "Neil Newbon",
+          "characters": [
+            "Astarion"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            16690
+          ]
+        },
+        {
+          "imdb": "nm10439801",
+          "name": "Dave Jones",
+          "characters": [
+            "Ghoul",
+            "Goblin Warrior",
+            "Halsin"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            4823499
+          ]
+        },
+        {
+          "imdb": "nm10804818",
+          "name": "Jennifer English",
+          "characters": [
+            "Shadowheart"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm1404374",
+          "name": "Samantha Béart",
+          "characters": [
+            "Karlach"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            4362892
+          ]
+        },
+        {
+          "imdb": "nm1518695",
+          "name": "Tracy Wiles",
+          "characters": [
+            "Jaheira"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1264495
+          ]
+        },
+        {
+          "imdb": "nm1624306",
+          "name": "Amelia Tyler",
+          "characters": [
+            "Narrator"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2025315
+          ]
+        },
+        {
+          "imdb": "nm2233310",
+          "name": "Matthew Mercer",
+          "characters": [
+            "Minsc"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            556275
+          ]
+        },
+        {
+          "imdb": "nm4959536",
+          "name": "Devora Wilde",
+          "characters": [
+            "Lae'zel"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1971392
+          ]
+        },
+        {
+          "imdb": "nm5156273",
+          "name": "Theo Solomon",
+          "characters": [
+            "Bernard",
+            "Scared Boar",
+            "Wyll"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2629564
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Red Dead Redemption 2",
+      "igdbSlug": "red-dead-redemption-2",
+      "igdbId": "25076",
+      "wikidata": "Q27438121",
+      "wikidataRevision": 2577140665,
+      "imdb": "tt6161168",
+      "imdbTitle": "Red Dead Redemption II",
+      "imdbYear": "2018",
+      "imdbType": "videoGame",
+      "castCreditRows": 10,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 9,
+      "unresolvedPeople": 1,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0229657",
+          "name": "Curzon Dobell",
+          "characters": [
+            "Hosea Matthews"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2175795
+          ]
+        },
+        {
+          "imdb": "nm1177880",
+          "name": "Benjamin Byron Davis",
+          "characters": [
+            "Dutch van der Linde"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1356013
+          ]
+        },
+        {
+          "imdb": "nm2147789",
+          "name": "Rob Wiethoff",
+          "characters": [
+            "John Marston"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1126404
+          ]
+        },
+        {
+          "imdb": "nm2341550",
+          "name": "Steve J. Palmer",
+          "characters": [
+            "Bill Williamson"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1126408
+          ]
+        },
+        {
+          "imdb": "nm2538760",
+          "name": "Roger Clark",
+          "characters": [
+            "Arthur Morgan"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1481229
+          ]
+        },
+        {
+          "imdb": "nm2768397",
+          "name": "Noshir Dalal",
+          "characters": [
+            "Charles Smith"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1703156
+          ]
+        },
+        {
+          "imdb": "nm2888668",
+          "name": "Cali Elizabeth Moore",
+          "characters": [
+            "Abigail Roberts"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            4188556
+          ]
+        },
+        {
+          "imdb": "nm3849102",
+          "name": "Gabriel Sloyer",
+          "characters": [
+            "Javier Escuella"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1745261
+          ]
+        },
+        {
+          "imdb": "nm4360792",
+          "name": "Ted Sutherland",
+          "characters": [
+            "Jack Marston"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1437571
+          ]
+        },
+        {
+          "imdb": "nm8681160",
+          "name": "Marissa Buccianti",
+          "characters": [
+            "Jack Marston"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Grand Theft Auto V",
+      "igdbSlug": "grand-theft-auto-v",
+      "igdbId": "1020",
+      "wikidata": "Q17452",
+      "wikidataRevision": 2580567884,
+      "imdb": "tt2103188",
+      "imdbTitle": "Grand Theft Auto V",
+      "imdbYear": "2013",
+      "imdbType": "videoGame",
+      "castCreditRows": 10,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 10,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0324036",
+          "name": "Traci Godfrey",
+          "characters": [
+            "Ashley Butler"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1532678
+          ]
+        },
+        {
+          "imdb": "nm0399494",
+          "name": "Janet Hubert",
+          "characters": [
+            "Aunt Denise"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            536346
+          ]
+        },
+        {
+          "imdb": "nm0902623",
+          "name": "Ned Luke",
+          "characters": [
+            "Michael De Santa"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1472129
+          ]
+        },
+        {
+          "imdb": "nm1062259",
+          "name": "Shawn Fonteno",
+          "characters": [
+            "Franklin Clinton"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1944153
+          ]
+        },
+        {
+          "imdb": "nm1476804",
+          "name": "Steven Ogg",
+          "characters": [
+            "Trevor Philips"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1336329
+          ]
+        },
+        {
+          "imdb": "nm1820954",
+          "name": "Oberon K.A. Adjepong",
+          "characters": [
+            "Anton Beaudelaire"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1473137
+          ]
+        },
+        {
+          "imdb": "nm2411962",
+          "name": "Ryan Woodle",
+          "characters": [
+            "Bradley Snider"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            210007
+          ]
+        },
+        {
+          "imdb": "nm3314858",
+          "name": "Abdel Gonzalez",
+          "characters": [
+            "Andreas Sanchez"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2041833
+          ]
+        },
+        {
+          "imdb": "nm3834526",
+          "name": "Gerald 'Slink' Johnson",
+          "characters": [
+            "Lamar Davis"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            108085
+          ]
+        },
+        {
+          "imdb": "nm4188384",
+          "name": "Vicki van Tassel",
+          "characters": [
+            "Amanda De Santa"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1944173
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The Last of Us (2013)",
+      "igdbSlug": "the-last-of-us",
+      "igdbId": "1009",
+      "wikidata": "Q1986744",
+      "wikidataRevision": 2578076011,
+      "imdb": "tt2140553",
+      "imdbTitle": "The Last of Us",
+      "imdbYear": "2013",
+      "imdbType": "videoGame",
+      "castCreditRows": 10,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 10,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0114868",
+          "name": "W. Earl Brown",
+          "characters": [
+            "Bill"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            6951
+          ]
+        },
+        {
+          "imdb": "nm0235960",
+          "name": "Robin Atkin Downes",
+          "characters": [
+            "Robert"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            130081
+          ]
+        },
+        {
+          "imdb": "nm0424534",
+          "name": "Ashley Johnson",
+          "characters": [
+            "Ellie"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            34486
+          ]
+        },
+        {
+          "imdb": "nm0682386",
+          "name": "Jeffrey Pierce",
+          "characters": [
+            "Tommy"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            82821
+          ]
+        },
+        {
+          "imdb": "nm1156709",
+          "name": "Annie Wersching",
+          "characters": [
+            "Tess"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            159431
+          ]
+        },
+        {
+          "imdb": "nm1617568",
+          "name": "Merle Dandridge",
+          "characters": [
+            "Marlene"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1253388
+          ]
+        },
+        {
+          "imdb": "nm1684869",
+          "name": "Troy Baker",
+          "characters": [
+            "Joel"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            963818
+          ]
+        },
+        {
+          "imdb": "nm1792900",
+          "name": "Brandon Scott",
+          "characters": [
+            "Henry"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1232689
+          ]
+        },
+        {
+          "imdb": "nm2684036",
+          "name": "Nadji Jeter",
+          "characters": [
+            "Sam"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            587035
+          ]
+        },
+        {
+          "imdb": "nm4153468",
+          "name": "Hana Hayes",
+          "characters": [
+            "Sarah"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            992374
+          ]
+        }
+      ],
+      "discoveryCorrection": "The_Last_of_Us points to franchise Q28062624; exact IGDB slug resolves the original game."
+    },
+    {
+      "title": "God of War (2018)",
+      "igdbSlug": "god-of-war--1",
+      "igdbId": "19560",
+      "wikidata": "Q18345138",
+      "wikidataRevision": 2566141272,
+      "imdb": "tt5838588",
+      "imdbTitle": "God of War",
+      "imdbYear": "2018",
+      "imdbType": "videoGame",
+      "castCreditRows": 11,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 10,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0001111",
+          "name": "Jeremy Davies",
+          "characters": [
+            "Baldur"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            4654
+          ]
+        },
+        {
+          "imdb": "nm0084426",
+          "name": "Danielle Bisutti",
+          "characters": [
+            "Freya"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            154839
+          ]
+        },
+        {
+          "imdb": "nm0123553",
+          "name": "Corey Burton",
+          "characters": [
+            "Zeus"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            35219
+          ]
+        },
+        {
+          "imdb": "nm0186060",
+          "name": "Robert Craighead",
+          "characters": [
+            "Brok"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            949345
+          ]
+        },
+        {
+          "imdb": "nm0241885",
+          "name": "Alastair Duncan",
+          "characters": [
+            "Mimir"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            110800
+          ]
+        },
+        {
+          "imdb": "nm0364227",
+          "name": "Adam J. Harrington",
+          "characters": [
+            "Sindri"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            106965
+          ]
+        },
+        {
+          "imdb": "nm0431895",
+          "name": "Christopher Judge",
+          "characters": [
+            "Kratos"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            26088
+          ]
+        },
+        {
+          "imdb": "nm0636046",
+          "name": "Nolan North",
+          "characters": [
+            "Additional Voices",
+            "Modi"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            19508
+          ]
+        },
+        {
+          "imdb": "nm0749442",
+          "name": "Carole Ruggier",
+          "characters": [
+            "Athena"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1089169
+          ]
+        },
+        {
+          "imdb": "nm6129779",
+          "name": "Sunny Suljic",
+          "characters": [
+            "Atreus"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1444880
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Horizon Zero Dawn",
+      "igdbSlug": "horizon-zero-dawn",
+      "igdbId": "11156",
+      "wikidata": "Q20155528",
+      "wikidataRevision": 2575509411,
+      "imdb": "tt4044024",
+      "imdbTitle": "Horizon Zero Dawn",
+      "imdbYear": "2017",
+      "imdbType": "videoGame",
+      "castCreditRows": 11,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 8,
+      "unresolvedPeople": 2,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0005079",
+          "name": "Josh Keaton",
+          "characters": [
+            "Avad"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            20903
+          ]
+        },
+        {
+          "imdb": "nm0293342",
+          "name": "Crispin Freeman",
+          "characters": [
+            "Helis"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            75039
+          ]
+        },
+        {
+          "imdb": "nm0394204",
+          "name": "John Hopkins",
+          "characters": [
+            "Erend"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1220121
+          ]
+        },
+        {
+          "imdb": "nm0571592",
+          "name": "Nicolette McKenzie",
+          "characters": [
+            "Teersa"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1515997
+          ]
+        },
+        {
+          "imdb": "nm0714698",
+          "name": "Lance Reddick",
+          "characters": [
+            "Sylens"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            129101
+          ]
+        },
+        {
+          "imdb": "nm0796322",
+          "name": "Joplin Sibtain",
+          "characters": [
+            "Olin"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            529302
+          ]
+        },
+        {
+          "imdb": "nm1072611",
+          "name": "JB Blanc",
+          "characters": [
+            "Rost"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            136152
+          ]
+        },
+        {
+          "imdb": "nm3925557",
+          "name": "Ava Potter",
+          "characters": [
+            "Aloy - 6 Years"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm3950075",
+          "name": "Ashly Burch",
+          "characters": [
+            "Aloy",
+            "Elizabet Sobeck"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1156183
+          ]
+        },
+        {
+          "imdb": "nm8816880",
+          "name": "Laura van Tol",
+          "characters": [
+            "Aloy - Infant"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Detroit: Become Human",
+      "igdbSlug": "detroit-become-human--1",
+      "igdbId": "14362",
+      "wikidata": "Q21246348",
+      "wikidataRevision": 2580064082,
+      "imdb": "tt5158314",
+      "imdbTitle": "Detroit: Become Human",
+      "imdbYear": "2018",
+      "imdbType": "videoGame",
+      "castCreditRows": 10,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 9,
+      "unresolvedPeople": 1,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0000317",
+          "name": "Clancy Brown",
+          "characters": [
+            "Hank Anderson"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            6574
+          ]
+        },
+        {
+          "imdb": "nm0000448",
+          "name": "Lance Henriksen",
+          "characters": [
+            "Carl Manfred"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2714
+          ]
+        },
+        {
+          "imdb": "nm0451078",
+          "name": "Simbi Kali",
+          "characters": [
+            "Amanda"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            172200
+          ]
+        },
+        {
+          "imdb": "nm0661992",
+          "name": "Evan Parke",
+          "characters": [
+            "Luther"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            3493
+          ]
+        },
+        {
+          "imdb": "nm0930898",
+          "name": "Jesse Williams",
+          "characters": [
+            "Markus"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            210695
+          ]
+        },
+        {
+          "imdb": "nm1310368",
+          "name": "Minka Kelly",
+          "characters": [
+            "North"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            96625
+          ]
+        },
+        {
+          "imdb": "nm2038170",
+          "name": "Valorie Curry",
+          "characters": [
+            "Kara"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1181426
+          ]
+        },
+        {
+          "imdb": "nm3260379",
+          "name": "Bryan Dechart",
+          "characters": [
+            "Connor"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1349554
+          ]
+        },
+        {
+          "imdb": "nm4554036",
+          "name": "Parker Sawyers",
+          "characters": [
+            "Josh"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1349720
+          ]
+        },
+        {
+          "imdb": "nm9861590",
+          "name": "Audrey Boustani",
+          "characters": [
+            "Alice"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Mass Effect (2007)",
+      "igdbSlug": "mass-effect",
+      "igdbId": "73",
+      "wikidata": "Q275960",
+      "wikidataRevision": 2569999716,
+      "imdb": "tt1073668",
+      "imdbTitle": "Mass Effect",
+      "imdbYear": "2007",
+      "imdbType": "videoGame",
+      "castCreditRows": 16,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 10,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0000448",
+          "name": "Lance Henriksen",
+          "characters": [
+            "Admiral Steven Hackett"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2714
+          ]
+        },
+        {
+          "imdb": "nm0000642",
+          "name": "Marina Sirtis",
+          "characters": [
+            "Matriarch Benezia"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2393
+          ]
+        },
+        {
+          "imdb": "nm0001293",
+          "name": "Seth Green",
+          "characters": [
+            "Flight Lieutenant Jeff 'Joker' Moreau"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            13922
+          ]
+        },
+        {
+          "imdb": "nm0056575",
+          "name": "Steven Barr",
+          "characters": [
+            "Refugee",
+            "Urdnot Wrex"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            26994
+          ]
+        },
+        {
+          "imdb": "nm0202966",
+          "name": "Keith David",
+          "characters": [
+            "Captain David Anderson"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            65827
+          ]
+        },
+        {
+          "imdb": "nm0354937",
+          "name": "Jennifer Hale",
+          "characters": [
+            "Commander Shepard (Female)",
+            "Destiny Ascension Navigator",
+            "May O'Connell"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            81667
+          ]
+        },
+        {
+          "imdb": "nm0385029",
+          "name": "Ali Hillis",
+          "characters": [
+            "Dr. Liara T'Soni"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            58114
+          ]
+        },
+        {
+          "imdb": "nm0444749",
+          "name": "Brandon Keener",
+          "characters": [
+            "Garrus Vakarian",
+            "Turian Merchant"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            149829
+          ]
+        },
+        {
+          "imdb": "nm1035752",
+          "name": "Mark Meer",
+          "characters": [
+            "Commander Shepard (Male)",
+            "Delanynder",
+            "Opold"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1076556
+          ]
+        },
+        {
+          "imdb": "nm1456471",
+          "name": "Kimberly Brooks",
+          "characters": [
+            "Gunnery Chief Ashley Williams"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            54427
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Dragon Age: Origins",
+      "igdbSlug": "dragon-age-origins",
+      "igdbId": "76",
+      "wikidata": "Q735926",
+      "wikidataRevision": 2569293226,
+      "imdb": "tt1541718",
+      "imdbTitle": "Dragon Age: Origins",
+      "imdbYear": "2009",
+      "imdbType": "videoGame",
+      "castCreditRows": 18,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 10,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0000347",
+          "name": "Tim Curry",
+          "characters": [
+            "Arl Rendon Howe"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            13472
+          ]
+        },
+        {
+          "imdb": "nm0000550",
+          "name": "Kate Mulgrew",
+          "characters": [
+            "Flemeth"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            35317
+          ]
+        },
+        {
+          "imdb": "nm0085227",
+          "name": "Claudia Black",
+          "characters": [
+            "Morrigan"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            26054
+          ]
+        },
+        {
+          "imdb": "nm0089707",
+          "name": "Steve Blum",
+          "characters": [
+            "First Enchanter Irving",
+            "Gorim",
+            "Oghren"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            571562
+          ]
+        },
+        {
+          "imdb": "nm0101928",
+          "name": "Susan Boyd",
+          "characters": [
+            "Fade Revered Mother",
+            "Ostagar Revered Mother",
+            "Wynne"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1052214
+          ]
+        },
+        {
+          "imdb": "nm0383926",
+          "name": "Mark Hildreth",
+          "characters": [
+            "Emissary Fellhammer",
+            "Sergeant Kylon",
+            "Sten"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            59311
+          ]
+        },
+        {
+          "imdb": "nm0719115",
+          "name": "Peter Renaday",
+          "characters": [
+            "Duncan"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            35132
+          ]
+        },
+        {
+          "imdb": "nm0854742",
+          "name": "Simon Templeman",
+          "characters": [
+            "Bann Ceorlic",
+            "Caladrius",
+            "Teyrn Loghain Mac Tir"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            95001
+          ]
+        },
+        {
+          "imdb": "nm0884313",
+          "name": "Steve Valentine",
+          "characters": [
+            "Alistair"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            78311
+          ]
+        },
+        {
+          "imdb": "nm1998212",
+          "name": "Corinne Kempa",
+          "characters": [
+            "Leliana"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1162832
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Final Fantasy VII (1997)",
+      "igdbSlug": "final-fantasy-vii",
+      "igdbId": "427",
+      "wikidata": "Q214232",
+      "wikidataRevision": 2571564130,
+      "imdb": "tt0208155",
+      "imdbTitle": "Final Fantasy VII",
+      "imdbYear": "1997",
+      "imdbType": "videoGame",
+      "castCreditRows": 0,
+      "distinctCastPeople": 0,
+      "verifiedTmdbPeople": 0,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": []
+    },
+    {
+      "title": "Final Fantasy X",
+      "igdbSlug": "final-fantasy-x",
+      "igdbId": "418",
+      "wikidata": "Q223381",
+      "wikidataRevision": 2569965454,
+      "imdb": "tt0284110",
+      "imdbTitle": "Final Fantasy X",
+      "imdbYear": "2001",
+      "imdbType": "videoGame",
+      "castCreditRows": 24,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 9,
+      "unresolvedPeople": 1,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0057314",
+          "name": "Andrew Philpot",
+          "characters": [
+            "Lord Braska"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            79049
+          ]
+        },
+        {
+          "imdb": "nm0074185",
+          "name": "Gregg Berger",
+          "characters": [
+            "Jecht"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            19547
+          ]
+        },
+        {
+          "imdb": "nm0123102",
+          "name": "Hedy Burress",
+          "characters": [
+            "Fayth (Anima)",
+            "Yuna"
+          ],
+          "rows": 4,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            41558
+          ]
+        },
+        {
+          "imdb": "nm0152839",
+          "name": "Tara Strong",
+          "characters": [
+            "Rikku"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            15762
+          ]
+        },
+        {
+          "imdb": "nm0224007",
+          "name": "John DiMaggio",
+          "characters": [
+            "Kimahri Ronso",
+            "Wakka"
+          ],
+          "rows": 4,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            31531
+          ]
+        },
+        {
+          "imdb": "nm0273371",
+          "name": "Alex Fernandez",
+          "characters": [
+            "Maester Seymour Guado"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            79054
+          ]
+        },
+        {
+          "imdb": "nm0571578",
+          "name": "Matt McKenzie",
+          "characters": [
+            "Auron"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            29797
+          ]
+        },
+        {
+          "imdb": "nm0574540",
+          "name": "Michael McShane",
+          "characters": [
+            "Cid"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            8316
+          ]
+        },
+        {
+          "imdb": "nm0852517",
+          "name": "James Arnold Taylor",
+          "characters": [
+            "Tidus"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            19506
+          ]
+        },
+        {
+          "imdb": "nm0862715",
+          "name": "Paula Tiso",
+          "characters": [
+            "Lulu"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Persona 5",
+      "igdbSlug": "persona-5",
+      "igdbId": "9927",
+      "wikidata": "Q15225985",
+      "wikidataRevision": 2565343860,
+      "imdb": "tt3944082",
+      "imdbTitle": "Persona 5",
+      "imdbYear": "2016",
+      "imdbType": "videoGame",
+      "castCreditRows": 10,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 10,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0395950",
+          "name": "Sôichirô Hoshi",
+          "characters": [
+            "Goro Akechi - Crow"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            89879
+          ]
+        },
+        {
+          "imdb": "nm0649026",
+          "name": "Ikue Otani",
+          "characters": [
+            "Morgana - Mona"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            73044
+          ]
+        },
+        {
+          "imdb": "nm0837523",
+          "name": "Tomokazu Sugita",
+          "characters": [
+            "Yusuke Kitagawa - Fox"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            144655
+          ]
+        },
+        {
+          "imdb": "nm1101677",
+          "name": "Jun Fukuyama",
+          "characters": [
+            "Protagonist - Joker"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            131563
+          ]
+        },
+        {
+          "imdb": "nm1465001",
+          "name": "Mamoru Miyano",
+          "characters": [
+            "Ryuji Sakamoto - Skull"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            93803
+          ]
+        },
+        {
+          "imdb": "nm1679934",
+          "name": "Nana Mizuki",
+          "characters": [
+            "Anne Takamaki - Panther"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            24651
+          ]
+        },
+        {
+          "imdb": "nm1919164",
+          "name": "Yûko Kaida",
+          "characters": [
+            "Sae Niijima"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            222340
+          ]
+        },
+        {
+          "imdb": "nm2051934",
+          "name": "Rina Satô",
+          "characters": [
+            "Makoto Niijima - Queen"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1241566
+          ]
+        },
+        {
+          "imdb": "nm2955927",
+          "name": "Haruka Tomatsu",
+          "characters": [
+            "Haru Okumura - Noir"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1248340
+          ]
+        },
+        {
+          "imdb": "nm2976492",
+          "name": "Aoi Yûki",
+          "characters": [
+            "Futaba Sakura - Navi"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            936275
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Elden Ring",
+      "igdbSlug": "elden-ring",
+      "igdbId": "119133",
+      "wikidata": "Q64826862",
+      "wikidataRevision": 2576278598,
+      "imdb": "tt10562854",
+      "imdbTitle": "Elden Ring",
+      "imdbYear": "2022",
+      "imdbType": "videoGame",
+      "castCreditRows": 15,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 8,
+      "unresolvedPeople": 2,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0339671",
+          "name": "Simon Gregor",
+          "characters": [
+            "Miners",
+            "Rykard"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            203112
+          ]
+        },
+        {
+          "imdb": "nm0397928",
+          "name": "Anthony Howell",
+          "characters": [
+            "Grafted Scion",
+            "Margit",
+            "Morgott"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            165427
+          ]
+        },
+        {
+          "imdb": "nm0533594",
+          "name": "Martha Mackintosh",
+          "characters": [
+            "Melina"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1483333
+          ]
+        },
+        {
+          "imdb": "nm0642126",
+          "name": "Con O'Neill",
+          "characters": [
+            "Mohg"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            96279
+          ]
+        },
+        {
+          "imdb": "nm0863130",
+          "name": "Ramon Tikaram",
+          "characters": [
+            "Godrick",
+            "Pumpkin Head Berserkers"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            178622
+          ]
+        },
+        {
+          "imdb": "nm1036545",
+          "name": "Mali Harries",
+          "characters": [
+            "Dominula Dancer",
+            "Rennala"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            192868
+          ]
+        },
+        {
+          "imdb": "nm13425426",
+          "name": "Ava Otten",
+          "characters": [
+            "Juvenile Scholar 1"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm1534733",
+          "name": "Pippa Bennett-Warner",
+          "characters": [
+            "Malenia"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1376880
+          ]
+        },
+        {
+          "imdb": "nm2929682",
+          "name": "Aimee-Ffion Edwards",
+          "characters": [
+            "Ranni"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1224269
+          ]
+        },
+        {
+          "imdb": "nm9726746",
+          "name": "Nerys Amber Stocks",
+          "characters": [
+            "Juvenile Scholar 2"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Hades",
+      "igdbSlug": "hades--1",
+      "igdbId": "113112",
+      "wikidata": "Q59756366",
+      "wikidataRevision": 2567426064,
+      "imdb": "tt9459718",
+      "imdbTitle": "Hades",
+      "imdbYear": "2018",
+      "imdbType": "videoGame",
+      "castCreditRows": 21,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 1,
+      "unresolvedPeople": 9,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm1349914",
+          "name": "Peter Canavese",
+          "characters": [
+            "Primordial Chaos",
+            "Zeus"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm2387229",
+          "name": "Darren Korb",
+          "characters": [
+            "Skelly",
+            "Zagreus"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm2909851",
+          "name": "Marin M. Miller",
+          "characters": [
+            "Alecto",
+            "Athena",
+            "Tisiphone"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm3079634",
+          "name": "Logan Cunningham",
+          "characters": [
+            "Achilles",
+            "Hades",
+            "Poseidon"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm4319265",
+          "name": "Christopher Saphire",
+          "characters": [
+            "Thanatos"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm5389637",
+          "name": "Laila Berzins",
+          "characters": [
+            "Demeter",
+            "Persephone"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2204537
+          ]
+        },
+        {
+          "imdb": "nm6489871",
+          "name": "Cyrus Nemati",
+          "characters": [
+            "Ares",
+            "Dionysus",
+            "Theseus"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm8749899",
+          "name": "Avalon Penrose",
+          "characters": [
+            "Megaera"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm9226402",
+          "name": "Jamie Landrum",
+          "characters": [
+            "Artemis",
+            "Nyx"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm9226404",
+          "name": "Courtney Vineys",
+          "characters": [
+            "Aphrodite",
+            "Dusa"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Disco Elysium",
+      "igdbSlug": "disco-elysium",
+      "igdbId": "26472",
+      "wikidata": "Q71693825",
+      "wikidataRevision": 2556265981,
+      "imdb": "tt11177022",
+      "imdbTitle": "Disco Elysium",
+      "imdbYear": "2019",
+      "imdbType": "videoGame",
+      "castCreditRows": 17,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 2,
+      "unresolvedPeople": 8,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm10151099",
+          "name": "Tariq Khan",
+          "characters": [
+            "Egg Head",
+            "Evrart Claire",
+            "Rosemary"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm10742359",
+          "name": "Jullian Champenois",
+          "characters": [
+            "Kim Kitsuragi"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm11347213",
+          "name": "Dot Major",
+          "characters": [
+            "Cuno",
+            "Jean Vicquemare"
+          ],
+          "rows": 2,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            2031738
+          ]
+        },
+        {
+          "imdb": "nm11814891",
+          "name": "Mikee W. Goodman",
+          "characters": [
+            "Ancient Reptilian Brain",
+            "Limbic System",
+            "Spinal Cord"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm11814893",
+          "name": "Dizzy Dros",
+          "characters": [
+            "Measurehead"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm11814894",
+          "name": "Adam Lawton Stanley",
+          "characters": [
+            "Garte"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm11814895",
+          "name": "Xiyah St. Ruth",
+          "characters": [
+            "Cindy the Skull"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm11814896",
+          "name": "Kyle Simmons",
+          "characters": [
+            "Morell the Cryptozoologist"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm6101702",
+          "name": "Tegen Hitchens",
+          "characters": [
+            "De Paule",
+            "Joyce Messier",
+            "Working Class Woman"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm6221606",
+          "name": "Dasha Nekrasova",
+          "characters": [
+            "Klaasje"
+          ],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1717627
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Hollow Knight",
+      "igdbSlug": "hollow-knight",
+      "igdbId": "14593",
+      "wikidata": "Q29300592",
+      "wikidataRevision": 2580595195,
+      "imdb": "tt7791150",
+      "imdbTitle": "Hollow Knight",
+      "imdbYear": "2017",
+      "imdbType": "videoGame",
+      "castCreditRows": 16,
+      "distinctCastPeople": 10,
+      "verifiedTmdbPeople": 1,
+      "unresolvedPeople": 9,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm14218586",
+          "name": "William Pellen",
+          "characters": [
+            "Grubs",
+            "Mr. Muhroom",
+            "Zote"
+          ],
+          "rows": 3,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm17636175",
+          "name": "Dave Kazi",
+          "characters": [
+            "Cornifer (speaking)"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm17636176",
+          "name": "Victoria Roberts",
+          "characters": [
+            "Additional"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm17636177",
+          "name": "Zara Pellen",
+          "characters": [
+            "Additional"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm17636178",
+          "name": "Matthew Griffin",
+          "characters": [
+            "Additional"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm17636179",
+          "name": "Hari Dimitriou",
+          "characters": [
+            "Additional"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm17636180",
+          "name": "Tyler Bartley",
+          "characters": [
+            "Additional",
+            "Quirrel"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm2309876",
+          "name": "Ari Gibson",
+          "characters": [
+            "Additional",
+            "Elder Bug",
+            "Last Stag"
+          ],
+          "rows": 3,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            938790
+          ]
+        },
+        {
+          "imdb": "nm3375526",
+          "name": "Makoto Koji",
+          "characters": [
+            "Additional Voices",
+            "Hornet"
+          ],
+          "rows": 2,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        },
+        {
+          "imdb": "nm3735551",
+          "name": "Hannah Murdoch",
+          "characters": [
+            "Additional"
+          ],
+          "rows": 1,
+          "status": "unresolved",
+          "verifiedTmdbIds": []
+        }
+      ]
+    },
+    {
+      "title": "Minecraft",
+      "igdbSlug": "minecraft-java-edition",
+      "igdbId": "121",
+      "wikidata": "Q49740",
+      "wikidataRevision": 2578968539,
+      "imdb": "tt2011970",
+      "imdbTitle": "Minecraft",
+      "imdbYear": "2009",
+      "imdbType": "videoGame",
+      "castCreditRows": 0,
+      "distinctCastPeople": 0,
+      "verifiedTmdbPeople": 0,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": []
+    },
+    {
+      "title": "Stardew Valley",
+      "igdbSlug": "stardew-valley",
+      "igdbId": "17000",
+      "wikidata": "Q23013817",
+      "wikidataRevision": 2569975509,
+      "imdb": "tt5580378",
+      "imdbTitle": "Stardew Valley",
+      "imdbYear": "2016",
+      "imdbType": "videoGame",
+      "castCreditRows": 1,
+      "distinctCastPeople": 1,
+      "verifiedTmdbPeople": 1,
+      "unresolvedPeople": 0,
+      "ambiguousPeople": 0,
+      "cast": [
+        {
+          "imdb": "nm0824800",
+          "name": "Suzie Steen",
+          "characters": [],
+          "rows": 1,
+          "status": "verified",
+          "verifiedTmdbIds": [
+            1213271
+          ]
+        }
+      ],
+      "reviewNote": "IMDb principals credits Suzie Steen as actress without a character. This title-specific credit has not been independently verified against game credits; identity verification is not verification of the underlying credit."
+    }
+  ],
+  "personVerification": [
+    {
+      "imdb": "nm0000206",
+      "name": "Keanu Reeves",
+      "wikidata": [
+        {
+          "wikidata": "Q43416",
+          "tmdb": "6384"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 6384,
+          "pageImdbIds": [
+            "nm0000206"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        6384
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0000317",
+      "name": "Clancy Brown",
+      "wikidata": [
+        {
+          "wikidata": "Q4488",
+          "tmdb": "6574"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 6574,
+          "pageImdbIds": [
+            "nm0000317"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        6574
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0000347",
+      "name": "Tim Curry",
+      "wikidata": [
+        {
+          "wikidata": "Q52392",
+          "tmdb": "13472"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 13472,
+          "pageImdbIds": [
+            "nm0000347"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        13472
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0000448",
+      "name": "Lance Henriksen",
+      "wikidata": [
+        {
+          "wikidata": "Q312077",
+          "tmdb": "2714"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2714,
+          "pageImdbIds": [
+            "nm0000448"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2714
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0000550",
+      "name": "Kate Mulgrew",
+      "wikidata": [
+        {
+          "wikidata": "Q230038",
+          "tmdb": "35317"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 35317,
+          "pageImdbIds": [
+            "nm0000550"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        35317
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0000642",
+      "name": "Marina Sirtis",
+      "wikidata": [
+        {
+          "wikidata": "Q232945",
+          "tmdb": "2393"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2393,
+          "pageImdbIds": [
+            "nm0000642"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2393
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0001111",
+      "name": "Jeremy Davies",
+      "wikidata": [
+        {
+          "wikidata": "Q312337",
+          "tmdb": "4654"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 4654,
+          "pageImdbIds": [
+            "nm0001111"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        4654
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0001293",
+      "name": "Seth Green",
+      "wikidata": [
+        {
+          "wikidata": "Q186757",
+          "tmdb": "13922"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 13922,
+          "pageImdbIds": [
+            "nm0001293"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        13922
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0005079",
+      "name": "Josh Keaton",
+      "wikidata": [
+        {
+          "wikidata": "Q2467799",
+          "tmdb": "20903"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 20903,
+          "pageImdbIds": [
+            "nm0005079"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        20903
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0056575",
+      "name": "Steven Barr",
+      "wikidata": [
+        {
+          "wikidata": "Q30557951",
+          "tmdb": "26994"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 26994,
+          "pageImdbIds": [
+            "nm0056575"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        26994
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0057314",
+      "name": "Andrew Philpot",
+      "wikidata": [
+        {
+          "wikidata": "Q4761167",
+          "tmdb": "79049"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 79049,
+          "pageImdbIds": [
+            "nm0057314"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        79049
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0074185",
+      "name": "Gregg Berger",
+      "wikidata": [
+        {
+          "wikidata": "Q3090109",
+          "tmdb": "19547"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 19547,
+          "pageImdbIds": [
+            "nm0074185"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        19547
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0084426",
+      "name": "Danielle Bisutti",
+      "wikidata": [
+        {
+          "wikidata": "Q457541",
+          "tmdb": "154839"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 154839,
+          "pageImdbIds": [
+            "nm0084426"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        154839
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0085227",
+      "name": "Claudia Black",
+      "wikidata": [
+        {
+          "wikidata": "Q229225",
+          "tmdb": "26054"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 26054,
+          "pageImdbIds": [
+            "nm0085227"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        26054
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0089707",
+      "name": "Steve Blum",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        571562
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 571562,
+          "name": "Steve Blum",
+          "pageImdbIds": [
+            "nm0089707"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 4095366,
+          "name": "Steve Blum",
+          "pageImdbIds": [
+            "nm8132904"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 5952385,
+          "name": "Steve Blum",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5861898,
+          "name": "Steve Blum",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4548347,
+          "name": "Steven Blum",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0101928",
+      "name": "Susan Boyd",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1052214
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1052214,
+          "name": "Susan Boyd",
+          "pageImdbIds": [
+            "nm0101928"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 1450252,
+          "name": "Susan Boyd",
+          "pageImdbIds": [
+            "nm5608704"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 1441271,
+          "name": "Susan Boyd",
+          "pageImdbIds": [
+            "nm0101927"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 1806795,
+          "name": "Susan Boyd",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2236623,
+          "name": "Susan Boyd",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0114868",
+      "name": "W. Earl Brown",
+      "wikidata": [
+        {
+          "wikidata": "Q2572165",
+          "tmdb": "6951"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 6951,
+          "pageImdbIds": [
+            "nm0114868"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        6951
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0123102",
+      "name": "Hedy Burress",
+      "wikidata": [
+        {
+          "wikidata": "Q469897",
+          "tmdb": "41558"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 41558,
+          "pageImdbIds": [
+            "nm0123102"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        41558
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0123553",
+      "name": "Corey Burton",
+      "wikidata": [
+        {
+          "wikidata": "Q965261",
+          "tmdb": "35219"
+        },
+        {
+          "wikidata": "Q127789657",
+          "tmdb": "35219"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 35219,
+          "pageImdbIds": [
+            "nm0123553"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        35219
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0152839",
+      "name": "Tara Strong",
+      "wikidata": [
+        {
+          "wikidata": "Q4029",
+          "tmdb": "15762"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 15762,
+          "pageImdbIds": [
+            "nm0152839"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        15762
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0167399",
+      "name": "James Clyde",
+      "wikidata": [
+        {
+          "wikidata": "Q15964561",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1663818,
+          "name": "James Clyde",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2548475,
+          "name": "James Mitchell-Clyde",
+          "pageImdbIds": [
+            "nm0167400"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 5642289,
+          "name": "Bonnie Ann Clyde",
+          "pageImdbIds": [
+            "nm17615836"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 1638528,
+          "name": "James Clyne",
+          "pageImdbIds": [
+            "nm0167432"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 1214717,
+          "name": "James Hyde",
+          "pageImdbIds": [
+            "nm0005037"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0168339",
+      "name": "Doug Cockle",
+      "wikidata": [
+        {
+          "wikidata": "Q18917792",
+          "tmdb": "1047370"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1047370,
+          "pageImdbIds": [
+            "nm0168339"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1047370
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0186060",
+      "name": "Robert Craighead",
+      "wikidata": [
+        {
+          "wikidata": "Q71985642",
+          "tmdb": "949345"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 949345,
+          "pageImdbIds": [
+            "nm0186060"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        949345
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0202966",
+      "name": "Keith David",
+      "wikidata": [
+        {
+          "wikidata": "Q370918",
+          "tmdb": "65827"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 65827,
+          "pageImdbIds": [
+            "nm0202966"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        65827
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0224007",
+      "name": "John DiMaggio",
+      "wikidata": [
+        {
+          "wikidata": "Q313266",
+          "tmdb": "31531"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 31531,
+          "pageImdbIds": [
+            "nm0224007"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        31531
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0229657",
+      "name": "Curzon Dobell",
+      "wikidata": [
+        {
+          "wikidata": "Q22677131",
+          "tmdb": "2175795"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2175795,
+          "pageImdbIds": [
+            "nm0229657"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2175795
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0235960",
+      "name": "Robin Atkin Downes",
+      "wikidata": [
+        {
+          "wikidata": "Q4346488",
+          "tmdb": "130081"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 130081,
+          "pageImdbIds": [
+            "nm0235960"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        130081
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0236071",
+      "name": "Tim Downie",
+      "wikidata": [
+        {
+          "wikidata": "Q7803442",
+          "tmdb": "1010912"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1010912,
+          "pageImdbIds": [
+            "nm0236071"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1010912
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0241885",
+      "name": "Alastair Duncan",
+      "wikidata": [
+        {
+          "wikidata": "Q4708707",
+          "tmdb": "110800"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 110800,
+          "pageImdbIds": [
+            "nm0241885"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        110800
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0273371",
+      "name": "Alex Fernandez",
+      "wikidata": [
+        {
+          "wikidata": "Q4716981",
+          "tmdb": "79054"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 79054,
+          "pageImdbIds": [
+            "nm0273371"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        79054
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0293342",
+      "name": "Crispin Freeman",
+      "wikidata": [
+        {
+          "wikidata": "Q1140193",
+          "tmdb": "75039"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 75039,
+          "pageImdbIds": [
+            "nm0293342"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        75039
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0324036",
+      "name": "Traci Godfrey",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1532678
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1532678,
+          "name": "Traci Godfrey",
+          "pageImdbIds": [
+            "nm0324036"
+          ],
+          "exact": true
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0339671",
+      "name": "Simon Gregor",
+      "wikidata": [
+        {
+          "wikidata": "Q97098951",
+          "tmdb": "203112"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 203112,
+          "pageImdbIds": [
+            "nm0339671"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        203112
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0354937",
+      "name": "Jennifer Hale",
+      "wikidata": [
+        {
+          "wikidata": "Q195041",
+          "tmdb": "81667"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 81667,
+          "pageImdbIds": [
+            "nm0354937"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        81667
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0364227",
+      "name": "Adam J. Harrington",
+      "wikidata": [
+        {
+          "wikidata": "Q13107293",
+          "tmdb": "106965"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 106965,
+          "pageImdbIds": [
+            "nm0364227"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        106965
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0370343",
+      "name": "Richard Hawley",
+      "wikidata": [
+        {
+          "wikidata": "Q27923052",
+          "tmdb": "1233348"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1233348,
+          "pageImdbIds": [
+            "nm0370343"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1233348
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0383926",
+      "name": "Mark Hildreth",
+      "wikidata": [
+        {
+          "wikidata": "Q1355985",
+          "tmdb": "59311"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 59311,
+          "pageImdbIds": [
+            "nm0383926"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        59311
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0385029",
+      "name": "Ali Hillis",
+      "wikidata": [
+        {
+          "wikidata": "Q299519",
+          "tmdb": "58114"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 58114,
+          "pageImdbIds": [
+            "nm0385029"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        58114
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0394204",
+      "name": "John Hopkins",
+      "wikidata": [
+        {
+          "wikidata": "Q651953",
+          "tmdb": "1220121"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1220121,
+          "pageImdbIds": [
+            "nm0394204"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1220121
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0395950",
+      "name": "Sôichirô Hoshi",
+      "wikidata": [
+        {
+          "wikidata": "Q556626",
+          "tmdb": "89879"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 89879,
+          "pageImdbIds": [
+            "nm0395950"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        89879
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0397928",
+      "name": "Anthony Howell",
+      "wikidata": [
+        {
+          "wikidata": "Q2656149",
+          "tmdb": "165427"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 165427,
+          "pageImdbIds": [
+            "nm0397928"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        165427
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0399494",
+      "name": "Janet Hubert",
+      "wikidata": [
+        {
+          "wikidata": "Q2303052",
+          "tmdb": "536346"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 536346,
+          "pageImdbIds": [
+            "nm0399494"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        536346
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0424534",
+      "name": "Ashley Johnson",
+      "wikidata": [
+        {
+          "wikidata": "Q267359",
+          "tmdb": "34486"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 34486,
+          "pageImdbIds": [
+            "nm0424534"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        34486
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0431895",
+      "name": "Christopher Judge",
+      "wikidata": [
+        {
+          "wikidata": "Q312294",
+          "tmdb": "26088"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 26088,
+          "pageImdbIds": [
+            "nm0431895"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        26088
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0437172",
+      "name": "Rome Kanda",
+      "wikidata": [
+        {
+          "wikidata": "Q3543789",
+          "tmdb": "52715"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 52715,
+          "pageImdbIds": [
+            "nm0437172"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        52715
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0444749",
+      "name": "Brandon Keener",
+      "wikidata": [
+        {
+          "wikidata": "Q4956928",
+          "tmdb": "149829"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 149829,
+          "pageImdbIds": [
+            "nm0444749"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        149829
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0451078",
+      "name": "Simbi Kali",
+      "wikidata": [
+        {
+          "wikidata": "Q2479111",
+          "tmdb": "172200"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 172200,
+          "pageImdbIds": [
+            "nm0451078"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        172200
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0455058",
+      "name": "Matthew Yang King",
+      "wikidata": [
+        {
+          "wikidata": "Q23072516",
+          "tmdb": "157067"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 157067,
+          "pageImdbIds": [
+            "nm0455058"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        157067
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0473873",
+      "name": "Cherami Leigh",
+      "wikidata": [
+        {
+          "wikidata": "Q138188",
+          "tmdb": "83272"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 83272,
+          "pageImdbIds": [
+            "nm0473873"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        83272
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0533594",
+      "name": "Martha Mackintosh",
+      "wikidata": [
+        {
+          "wikidata": "Q23751449",
+          "tmdb": "1483333"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1483333,
+          "pageImdbIds": [
+            "nm0533594"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1483333
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0571578",
+      "name": "Matt McKenzie",
+      "wikidata": [
+        {
+          "wikidata": "Q6789055",
+          "tmdb": "29797"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 29797,
+          "pageImdbIds": [
+            "nm0571578"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        29797
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0571592",
+      "name": "Nicolette McKenzie",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1515997
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1515997,
+          "name": "Nicolette McKenzie",
+          "pageImdbIds": [
+            "nm0571592"
+          ],
+          "exact": true
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0574540",
+      "name": "Michael McShane",
+      "wikidata": [
+        {
+          "wikidata": "Q1384407",
+          "tmdb": "8316"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 8316,
+          "pageImdbIds": [
+            "nm0574540"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        8316
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0607916",
+      "name": "Alexander Morton",
+      "wikidata": [
+        {
+          "wikidata": "Q2642707",
+          "tmdb": "32808"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 32808,
+          "pageImdbIds": [
+            "nm0607916"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        32808
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0627667",
+      "name": "Neil Newbon",
+      "wikidata": [
+        {
+          "wikidata": "Q5673372",
+          "tmdb": "16690"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 16690,
+          "pageImdbIds": [
+            "nm0627667"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        16690
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0636046",
+      "name": "Nolan North",
+      "wikidata": [
+        {
+          "wikidata": "Q1147104",
+          "tmdb": "19508"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 19508,
+          "pageImdbIds": [
+            "nm0636046"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        19508
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0642126",
+      "name": "Con O'Neill",
+      "wikidata": [
+        {
+          "wikidata": "Q5157993",
+          "tmdb": "96279"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 96279,
+          "pageImdbIds": [
+            "nm0642126"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        96279
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0649026",
+      "name": "Ikue Otani",
+      "wikidata": [
+        {
+          "wikidata": "Q233380",
+          "tmdb": "73044"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 73044,
+          "pageImdbIds": [
+            "nm0649026"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        73044
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0661992",
+      "name": "Evan Parke",
+      "wikidata": [
+        {
+          "wikidata": "Q1334819",
+          "tmdb": "3493"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 3493,
+          "pageImdbIds": [
+            "nm0661992"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        3493
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0675110",
+      "name": "Jane Perry",
+      "wikidata": [
+        {
+          "wikidata": "Q21209179",
+          "tmdb": "158414"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 158414,
+          "pageImdbIds": [
+            "nm0675110"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        158414
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0682386",
+      "name": "Jeffrey Pierce",
+      "wikidata": [
+        {
+          "wikidata": "Q3176720",
+          "tmdb": "82821"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 82821,
+          "pageImdbIds": [
+            "nm0682386"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        82821
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0714698",
+      "name": "Lance Reddick",
+      "wikidata": [
+        {
+          "wikidata": "Q322056",
+          "tmdb": "129101"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 129101,
+          "pageImdbIds": [
+            "nm0714698"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        129101
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0719115",
+      "name": "Peter Renaday",
+      "wikidata": [
+        {
+          "wikidata": "Q3376848",
+          "tmdb": "35132"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 35132,
+          "pageImdbIds": [
+            "nm0719115"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        35132
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0749442",
+      "name": "Carole Ruggier",
+      "wikidata": [
+        {
+          "wikidata": "Q16825706",
+          "tmdb": "1089169"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1089169,
+          "pageImdbIds": [
+            "nm0749442"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1089169
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0796322",
+      "name": "Joplin Sibtain",
+      "wikidata": [
+        {
+          "wikidata": "Q5104734",
+          "tmdb": "529302"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 529302,
+          "pageImdbIds": [
+            "nm0796322"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        529302
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0824800",
+      "name": "Suzie Steen",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1213271
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1213271,
+          "name": "Suzie Steen",
+          "pageImdbIds": [
+            "nm0824800"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 3030933,
+          "name": "Suzie Steele",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3728263,
+          "name": "Suzie Green",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 6720330,
+          "name": "Suzie Green",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 544931,
+          "name": "Angela Yu Chien",
+          "pageImdbIds": [
+            "nm1261068"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 5,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0837523",
+      "name": "Tomokazu Sugita",
+      "wikidata": [
+        {
+          "wikidata": "Q579296",
+          "tmdb": "144655"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 144655,
+          "pageImdbIds": [
+            "nm0837523"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        144655
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0852517",
+      "name": "James Arnold Taylor",
+      "wikidata": [
+        {
+          "wikidata": "Q2536187",
+          "tmdb": "19506"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 19506,
+          "pageImdbIds": [
+            "nm0852517"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        19506
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0854742",
+      "name": "Simon Templeman",
+      "wikidata": [
+        {
+          "wikidata": "Q15489367",
+          "tmdb": "95001"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 95001,
+          "pageImdbIds": [
+            "nm0854742"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        95001
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0862715",
+      "name": "Paula Tiso",
+      "wikidata": [
+        {
+          "wikidata": "Q4354245",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1654973,
+          "name": "Paula Tiso",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4781405,
+          "name": "Paulo Tito",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 1206642,
+          "name": "Paula Caso",
+          "pageImdbIds": [
+            "nm1873093"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 5244418,
+          "name": "Paula Eliso",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2028569,
+          "name": "Paula Kimo",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm0863130",
+      "name": "Ramon Tikaram",
+      "wikidata": [
+        {
+          "wikidata": "Q3929913",
+          "tmdb": "178622"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 178622,
+          "pageImdbIds": [
+            "nm0863130"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        178622
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0884313",
+      "name": "Steve Valentine",
+      "wikidata": [
+        {
+          "wikidata": "Q129160",
+          "tmdb": "78311"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 78311,
+          "pageImdbIds": [
+            "nm0884313"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        78311
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0902623",
+      "name": "Ned Luke",
+      "wikidata": [
+        {
+          "wikidata": "Q18361225",
+          "tmdb": "1472129"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1472129,
+          "pageImdbIds": [
+            "nm0902623"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1472129
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0930898",
+      "name": "Jesse Williams",
+      "wikidata": [
+        {
+          "wikidata": "Q40046",
+          "tmdb": "210695"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 210695,
+          "pageImdbIds": [
+            "nm0930898"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        210695
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm0943557",
+      "name": "Jo Wyatt",
+      "wikidata": [
+        {
+          "wikidata": "Q3179664",
+          "tmdb": "1237892"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1237892,
+          "pageImdbIds": [
+            "nm0943557"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1237892
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm10151099",
+      "name": "Tariq Khan",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 3971848,
+          "name": "Tariq Khan",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2888957,
+          "name": "Tariq Khan",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3364506,
+          "name": "Tariq Khan",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5105307,
+          "name": "Tariq Khan",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 994354,
+          "name": "Tariq Anam Khan",
+          "pageImdbIds": [
+            "nm2616518"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1035752",
+      "name": "Mark Meer",
+      "wikidata": [
+        {
+          "wikidata": "Q6768853",
+          "tmdb": "1076556"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1076556,
+          "pageImdbIds": [
+            "nm1035752"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1076556
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1036545",
+      "name": "Mali Harries",
+      "wikidata": [
+        {
+          "wikidata": "Q6743287",
+          "tmdb": "192868"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 192868,
+          "pageImdbIds": [
+            "nm1036545"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        192868
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm10439801",
+      "name": "Dave Jones",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        4823499
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1238579,
+          "name": "Dave Jones",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4823499,
+          "name": "Dave Jones",
+          "pageImdbIds": [
+            "nm10439801"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 2065497,
+          "name": "Dave Jones",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2353311,
+          "name": "Dave Jones",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3268169,
+          "name": "Dave Jones",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1062259",
+      "name": "Shawn Fonteno",
+      "wikidata": [
+        {
+          "wikidata": "Q17351932",
+          "tmdb": "1944153"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1944153,
+          "pageImdbIds": [
+            "nm1062259"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1944153
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1072611",
+      "name": "JB Blanc",
+      "wikidata": [
+        {
+          "wikidata": "Q5578715",
+          "tmdb": "136152"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 136152,
+          "pageImdbIds": [
+            "nm1072611"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        136152
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm10742359",
+      "name": "Jullian Champenois",
+      "wikidata": [
+        {
+          "wikidata": "Q124663244",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105303,
+          "name": "Jullian Champenois",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm10804818",
+      "name": "Jennifer English",
+      "wikidata": [
+        {
+          "wikidata": "Q123253089",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 3980829,
+          "name": "Jennifer English",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3943385,
+          "name": "Jennifer English",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5417561,
+          "name": "Jennifer English",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 3,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1101677",
+      "name": "Jun Fukuyama",
+      "wikidata": [
+        {
+          "wikidata": "Q441288",
+          "tmdb": "131563"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 131563,
+          "pageImdbIds": [
+            "nm1101677"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        131563
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm11347213",
+      "name": "Dot Major",
+      "wikidata": [
+        {
+          "wikidata": "Q99674978",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        2031738
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105329,
+          "name": "Dot Major",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2765653,
+          "name": "Dot Majors",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2031738,
+          "name": "Dominic Major",
+          "pageImdbIds": [
+            "nm11347213"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 1607075,
+          "name": "Don Manor",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3016329,
+          "name": "Doug Major",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 11,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1134945",
+      "name": "John Schwab",
+      "wikidata": [
+        {
+          "wikidata": "Q6257003",
+          "tmdb": "207304"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 207304,
+          "pageImdbIds": [
+            "nm1134945"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        207304
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1156709",
+      "name": "Annie Wersching",
+      "wikidata": [
+        {
+          "wikidata": "Q239093",
+          "tmdb": "159431"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 159431,
+          "pageImdbIds": [
+            "nm1156709"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        159431
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1177880",
+      "name": "Benjamin Byron Davis",
+      "wikidata": [
+        {
+          "wikidata": "Q4888357",
+          "tmdb": "1356013"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1356013,
+          "pageImdbIds": [
+            "nm1177880"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1356013
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm11814891",
+      "name": "Mikee W. Goodman",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105297,
+          "name": "Mikee W. Goodman",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm11814893",
+      "name": "Dizzy Dros",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105316,
+          "name": "Dizzy Dros",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm11814894",
+      "name": "Adam Lawton Stanley",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105317,
+          "name": "Adam Lawton Stanley",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm11814895",
+      "name": "Xiyah St. Ruth",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105318,
+          "name": "Xiyah St. Ruth",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm11814896",
+      "name": "Kyle Simmons",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1952001,
+          "name": "Kyle Simmons",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3015353,
+          "name": "Kyle Simmons",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5105328,
+          "name": "Kyle Simmons",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4686503,
+          "name": "Kyla Simmons",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5531224,
+          "name": "Kylie Simmons",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1310368",
+      "name": "Minka Kelly",
+      "wikidata": [
+        {
+          "wikidata": "Q232674",
+          "tmdb": "96625"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 96625,
+          "pageImdbIds": [
+            "nm1310368"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        96625
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm13425426",
+      "name": "Ava Otten",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 6134324,
+          "name": "Mara Otten",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4491521,
+          "name": "Ava Potter",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5853472,
+          "name": "Ava Owen",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5901702,
+          "name": "Ava Otto",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 4,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1349914",
+      "name": "Peter Canavese",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [],
+      "nameSearchFirstPageCount": 0,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1404374",
+      "name": "Samantha Béart",
+      "wikidata": [
+        {
+          "wikidata": "Q7408632",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        4362892
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4362892,
+          "name": "Samantha Béart",
+          "pageImdbIds": [
+            "nm1404374"
+          ],
+          "exact": true
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm14218586",
+      "name": "William Pellen",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1196184,
+          "name": "William Pullen",
+          "pageImdbIds": [
+            "nm0700422"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 2568456,
+          "name": "William Pullen",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 57122,
+          "name": "William Kelley",
+          "pageImdbIds": [
+            "nm0446015"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 2101920,
+          "name": "William Keller",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4450695,
+          "name": "William Mellon",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1421973",
+      "name": "Carla Tassara",
+      "wikidata": [
+        {
+          "wikidata": "Q104203452",
+          "tmdb": "1629940"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1629940,
+          "pageImdbIds": [
+            "nm2478830"
+          ],
+          "exact": false
+        }
+      ],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1629940,
+          "name": "Carla Tassara",
+          "pageImdbIds": [
+            "nm2478830"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 5808105,
+          "name": "Carl Cassara",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 2,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1456471",
+      "name": "Kimberly Brooks",
+      "wikidata": [
+        {
+          "wikidata": "Q4356268",
+          "tmdb": "54427"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 54427,
+          "pageImdbIds": [
+            "nm1456471"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        54427
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1465001",
+      "name": "Mamoru Miyano",
+      "wikidata": [
+        {
+          "wikidata": "Q519821",
+          "tmdb": "93803"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 93803,
+          "pageImdbIds": [
+            "nm1465001"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        93803
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1476804",
+      "name": "Steven Ogg",
+      "wikidata": [
+        {
+          "wikidata": "Q15737531",
+          "tmdb": "1336329"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1336329,
+          "pageImdbIds": [
+            "nm1476804"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1336329
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1518695",
+      "name": "Tracy Wiles",
+      "wikidata": [
+        {
+          "wikidata": "Q7831285",
+          "tmdb": "1264495"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1264495,
+          "pageImdbIds": [
+            "nm1518695"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1264495
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1534733",
+      "name": "Pippa Bennett-Warner",
+      "wikidata": [
+        {
+          "wikidata": "Q7197468",
+          "tmdb": "1376880"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1376880,
+          "pageImdbIds": [
+            "nm1534733"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1376880
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1595086",
+      "name": "Katie McGuinness",
+      "wikidata": [
+        {
+          "wikidata": "Q107602511",
+          "tmdb": "2045734"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2045734,
+          "pageImdbIds": [
+            "nm1595086"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2045734
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1617568",
+      "name": "Merle Dandridge",
+      "wikidata": [
+        {
+          "wikidata": "Q3306524",
+          "tmdb": "1253388"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1253388,
+          "pageImdbIds": [
+            "nm1617568"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1253388
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1624306",
+      "name": "Amelia Tyler",
+      "wikidata": [
+        {
+          "wikidata": "Q125134187",
+          "tmdb": "2025315"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2025315,
+          "pageImdbIds": [
+            "nm1624306"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2025315
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1679934",
+      "name": "Nana Mizuki",
+      "wikidata": [
+        {
+          "wikidata": "Q229347",
+          "tmdb": "24651"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 24651,
+          "pageImdbIds": [
+            "nm1679934"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        24651
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1684869",
+      "name": "Troy Baker",
+      "wikidata": [
+        {
+          "wikidata": "Q1147551",
+          "tmdb": "963818"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 963818,
+          "pageImdbIds": [
+            "nm1684869"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        963818
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1740112",
+      "name": "Denise Gough",
+      "wikidata": [
+        {
+          "wikidata": "Q5257674",
+          "tmdb": "1182597"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1182597,
+          "pageImdbIds": [
+            "nm1740112"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1182597
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm17636175",
+      "name": "Dave Kazi",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 184120,
+          "name": "Dave Koz",
+          "pageImdbIds": [
+            "nm0005103"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 55250,
+          "name": "Dave Kahn",
+          "pageImdbIds": [
+            "nm0434809"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 2263516,
+          "name": "Dave Kane",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3203483,
+          "name": "Dave Kary",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 6532588,
+          "name": "Dave Karr",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 11,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm17636176",
+      "name": "Victoria Roberts",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 3485413,
+          "name": "Victoria Roberts",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 1793884,
+          "name": "Rachel Victoria Roberts",
+          "pageImdbIds": [
+            "nm0731500"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 3681296,
+          "name": "Victoria Lynn Roberts",
+          "pageImdbIds": [
+            "nm3673901"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 10660,
+          "name": "Tanya Roberts",
+          "pageImdbIds": [
+            "nm0000617"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 141220,
+          "name": "Victoria Robertson",
+          "pageImdbIds": [
+            "nm3846417"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 16,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm17636177",
+      "name": "Zara Pellen",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 3224040,
+          "name": "Mara Peelen",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4599937,
+          "name": "Sara Ellen",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4497439,
+          "name": "Sara Ellen",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 3,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm17636178",
+      "name": "Matthew Griffin",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 6335395,
+          "name": "Matthew Griffin",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 1410561,
+          "name": "Matthew T. Griffin",
+          "pageImdbIds": [
+            "nm3210478"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 1449086,
+          "name": "Griffin Matthews",
+          "pageImdbIds": [
+            "nm2125078"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 5319858,
+          "name": "Matthew Griffith",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5475993,
+          "name": "Matthew Griffey",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 10,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm17636179",
+      "name": "Hari Dimitriou",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1333349,
+          "name": "Haris Demetriou",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm17636180",
+      "name": "Tyler Bartley",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 2255643,
+          "name": "Tyler Bartley",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 6467136,
+          "name": "Tyler Bartley",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 6467133,
+          "name": "tyler Bartley",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4703239,
+          "name": "Tyler Bantley",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5870559,
+          "name": "Tyler Brantley",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1792900",
+      "name": "Brandon Scott",
+      "wikidata": [
+        {
+          "wikidata": "Q28015821",
+          "tmdb": "1232689"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1232689,
+          "pageImdbIds": [
+            "nm1792900"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1232689
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1820954",
+      "name": "Oberon K.A. Adjepong",
+      "wikidata": [
+        {
+          "wikidata": "Q112659040",
+          "tmdb": "1473137"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1473137,
+          "pageImdbIds": [
+            "nm1820954"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1473137
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1881580",
+      "name": "Jaimi Barbakoff",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1625157
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1625157,
+          "name": "Jaimi Barbakoff",
+          "pageImdbIds": [
+            "nm1881580"
+          ],
+          "exact": true
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm1919164",
+      "name": "Yûko Kaida",
+      "wikidata": [
+        {
+          "wikidata": "Q2710143",
+          "tmdb": "222340"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 222340,
+          "pageImdbIds": [
+            "nm1919164"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        222340
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm1998212",
+      "name": "Corinne Kempa",
+      "wikidata": [
+        {
+          "wikidata": "Q107001391",
+          "tmdb": "1162832"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1162832,
+          "pageImdbIds": [
+            "nm1998212"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1162832
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2038170",
+      "name": "Valorie Curry",
+      "wikidata": [
+        {
+          "wikidata": "Q11833408",
+          "tmdb": "1181426"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1181426,
+          "pageImdbIds": [
+            "nm2038170"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1181426
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2051934",
+      "name": "Rina Satô",
+      "wikidata": [
+        {
+          "wikidata": "Q1371716",
+          "tmdb": "1241566"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1241566,
+          "pageImdbIds": [
+            "nm2051934"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1241566
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2147789",
+      "name": "Rob Wiethoff",
+      "wikidata": [
+        {
+          "wikidata": "Q3938169",
+          "tmdb": "1126404"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1126404,
+          "pageImdbIds": [
+            "nm2147789"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1126404
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2233310",
+      "name": "Matthew Mercer",
+      "wikidata": [
+        {
+          "wikidata": "Q6790967",
+          "tmdb": "556275"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 556275,
+          "pageImdbIds": [
+            "nm2233310"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        556275
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2309876",
+      "name": "Ari Gibson",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        938790
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 938790,
+          "name": "Ari Gibson",
+          "pageImdbIds": [
+            "nm2309876"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 1193467,
+          "name": "Ari Gibson",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2154473,
+          "name": "A.J. Gibson",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2436782,
+          "name": "Amy Gibson",
+          "pageImdbIds": [
+            "nm0316837"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 933123,
+          "name": "Mark Gibson",
+          "pageImdbIds": [
+            "nm4056899"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm2341550",
+      "name": "Steve J. Palmer",
+      "wikidata": [
+        {
+          "wikidata": "Q60048904",
+          "tmdb": "1126408"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1126408,
+          "pageImdbIds": [
+            "nm2341550"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1126408
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2387229",
+      "name": "Darren Korb",
+      "wikidata": [
+        {
+          "wikidata": "Q13423548",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 2602022,
+          "name": "Darren Mort",
+          "pageImdbIds": [
+            "nm1813307"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 2572729,
+          "name": "Darren Lord",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4030079,
+          "name": "Darren Koch",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4565816,
+          "name": "Darren Koch",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 6429854,
+          "name": "Darren Port",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 8,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm2411962",
+      "name": "Ryan Woodle",
+      "wikidata": [
+        {
+          "wikidata": "Q24953986",
+          "tmdb": "210007"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 210007,
+          "pageImdbIds": [
+            "nm2411962"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        210007
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2538760",
+      "name": "Roger Clark",
+      "wikidata": [
+        {
+          "wikidata": "Q64866064",
+          "tmdb": "1481229"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1481229,
+          "pageImdbIds": [
+            "nm2538760"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1481229
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2684036",
+      "name": "Nadji Jeter",
+      "wikidata": [
+        {
+          "wikidata": "Q17403382",
+          "tmdb": "587035"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 587035,
+          "pageImdbIds": [
+            "nm2684036"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        587035
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2757852",
+      "name": "Christian Contreras",
+      "wikidata": [
+        {
+          "wikidata": "Q56486822",
+          "tmdb": "989603"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 989603,
+          "pageImdbIds": [
+            "nm2757852"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        989603
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2768397",
+      "name": "Noshir Dalal",
+      "wikidata": [
+        {
+          "wikidata": "Q100333282",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1703156
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1703156,
+          "name": "Noshir Dalal",
+          "pageImdbIds": [
+            "nm2768397"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 2447724,
+          "name": "Roshin Dalal",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4204598,
+          "name": "Nosh Dalal",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 3,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm2837894",
+      "name": "Robbie Daymond",
+      "wikidata": [
+        {
+          "wikidata": "Q17581437",
+          "tmdb": "229434"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 229434,
+          "pageImdbIds": [
+            "nm2837894"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        229434
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2888668",
+      "name": "Cali Elizabeth Moore",
+      "wikidata": [
+        {
+          "wikidata": "Q100342658",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        4188556
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4188556,
+          "name": "Cali Elizabeth Moore",
+          "pageImdbIds": [
+            "nm2888668"
+          ],
+          "exact": true
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm2909851",
+      "name": "Marin M. Miller",
+      "wikidata": [
+        {
+          "wikidata": "Q6762255",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5811643,
+          "name": "Karen M. Miller",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 1364000,
+          "name": "Ruth Cherrington",
+          "pageImdbIds": [
+            "nm0156042"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 2,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm2929682",
+      "name": "Aimee-Ffion Edwards",
+      "wikidata": [
+        {
+          "wikidata": "Q272592",
+          "tmdb": "1224269"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1224269,
+          "pageImdbIds": [
+            "nm2929682"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1224269
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2955927",
+      "name": "Haruka Tomatsu",
+      "wikidata": [
+        {
+          "wikidata": "Q50025",
+          "tmdb": "1248340"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1248340,
+          "pageImdbIds": [
+            "nm2955927"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1248340
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm2976492",
+      "name": "Aoi Yûki",
+      "wikidata": [
+        {
+          "wikidata": "Q1347031",
+          "tmdb": "936275"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 936275,
+          "pageImdbIds": [
+            "nm2976492"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        936275
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm3079634",
+      "name": "Logan Cunningham",
+      "wikidata": [
+        {
+          "wikidata": "Q104821992",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 2406259,
+          "name": "Logan Cunningham",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5060089,
+          "name": "Logan Cunningham",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2099384,
+          "name": "Joan Cunningham",
+          "pageImdbIds": [
+            "nm0192343"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 4510598,
+          "name": "Eoghan Cunningham",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4728439,
+          "name": "Megan Cunningham",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 6,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm3260379",
+      "name": "Bryan Dechart",
+      "wikidata": [
+        {
+          "wikidata": "Q18379200",
+          "tmdb": "1349554"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1349554,
+          "pageImdbIds": [
+            "nm3260379"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1349554
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm3314858",
+      "name": "Abdel Gonzalez",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        2041833
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 2041833,
+          "name": "Abdel González",
+          "pageImdbIds": [
+            "nm3314858"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 5169508,
+          "name": "Mariano Abdel Gonzalez",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 6324417,
+          "name": "Abel González",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 1637203,
+          "name": "Abdiel González",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4767331,
+          "name": "Abdiel Gonzalez",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm3375526",
+      "name": "Makoto Koji",
+      "wikidata": [
+        {
+          "wikidata": "Q116532425",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4132079,
+          "name": "Makoto Kojima",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2363444,
+          "name": "Makoto Kojima",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2022153,
+          "name": "Makoto Hojo",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4560048,
+          "name": "Makoto Aoki",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2513211,
+          "name": "Makoto Fuji",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 15,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm3735551",
+      "name": "Hannah Murdoch",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 6224152,
+          "name": "Hannah Murdoch",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2057915,
+          "name": "Hannah Murdoch",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4783227,
+          "name": "Hannah Murdoch",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 3,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm3741194",
+      "name": "Jason Hightower",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1720506
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1720506,
+          "name": "Jason Hightower",
+          "pageImdbIds": [
+            "nm3741194"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 2164373,
+          "name": "Jason Hightower",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4097852,
+          "name": "Jason Hightower",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5441324,
+          "name": "Jason Hightower",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3317073,
+          "name": "Jacob Hightower",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 5,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm3834526",
+      "name": "Gerald 'Slink' Johnson",
+      "wikidata": [
+        {
+          "wikidata": "Q20800229",
+          "tmdb": "108085"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 108085,
+          "pageImdbIds": [
+            "nm3834526"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        108085
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm3849102",
+      "name": "Gabriel Sloyer",
+      "wikidata": [
+        {
+          "wikidata": "Q100977342",
+          "tmdb": "1745261"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1745261,
+          "pageImdbIds": [
+            "nm3849102"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1745261
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm3925557",
+      "name": "Ava Potter",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4491521,
+          "name": "Ava Potter",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3792136,
+          "name": "Ava Porter",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2374197,
+          "name": "Ana Porter",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 3052484,
+          "name": "Amy Potter",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 2222242,
+          "name": "Dave Potter",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 20,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm3950075",
+      "name": "Ashly Burch",
+      "wikidata": [
+        {
+          "wikidata": "Q16201392",
+          "tmdb": "1156183"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1156183,
+          "pageImdbIds": [
+            "nm3950075"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1156183
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm4153468",
+      "name": "Hana Hayes",
+      "wikidata": [
+        {
+          "wikidata": "Q17276568",
+          "tmdb": "992374"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 992374,
+          "pageImdbIds": [
+            "nm4153468"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        992374
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm4188384",
+      "name": "Vicki van Tassel",
+      "wikidata": [
+        {
+          "wikidata": "Q141902568",
+          "tmdb": "1944173"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1944173,
+          "pageImdbIds": [
+            "nm4188384"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1944173
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm4319265",
+      "name": "Christopher Saphire",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4682149,
+          "name": "Christopher Saphire",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm4360792",
+      "name": "Ted Sutherland",
+      "wikidata": [
+        {
+          "wikidata": "Q62029865",
+          "tmdb": "1437571"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1437571,
+          "pageImdbIds": [
+            "nm4360792"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1437571
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm4554036",
+      "name": "Parker Sawyers",
+      "wikidata": [
+        {
+          "wikidata": "Q26856929",
+          "tmdb": "1349720"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1349720,
+          "pageImdbIds": [
+            "nm4554036"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1349720
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm4754308",
+      "name": "Gavin Drea",
+      "wikidata": [
+        {
+          "wikidata": "Q27069875",
+          "tmdb": "1168928"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1168928,
+          "pageImdbIds": [
+            "nm4754308"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1168928
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm4959536",
+      "name": "Devora Wilde",
+      "wikidata": [
+        {
+          "wikidata": "Q125133053",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [
+        1971392
+      ],
+      "status": "verified",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 1971392,
+          "name": "Devora Wilde",
+          "pageImdbIds": [
+            "nm4959536"
+          ],
+          "exact": true
+        },
+        {
+          "tmdb": 3509835,
+          "name": "Deborah Wilde",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 2,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm5156273",
+      "name": "Theo Solomon",
+      "wikidata": [
+        {
+          "wikidata": "Q125133091",
+          "tmdb": "2629564"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2629564,
+          "pageImdbIds": [
+            "nm5156273"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2629564
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm5287196",
+      "name": "Emily Woo Zeller",
+      "wikidata": [
+        {
+          "wikidata": "Q101500110",
+          "tmdb": "3071942"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 3071942,
+          "pageImdbIds": [
+            "nm5287196"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        3071942
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm5389637",
+      "name": "Laila Berzins",
+      "wikidata": [
+        {
+          "wikidata": "Q102427087",
+          "tmdb": "2204537"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 2204537,
+          "pageImdbIds": [
+            "nm5389637"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        2204537
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm6101702",
+      "name": "Tegen Hitchens",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5105319,
+          "name": "Tegen Hitchens",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm6129779",
+      "name": "Sunny Suljic",
+      "wikidata": [
+        {
+          "wikidata": "Q47467684",
+          "tmdb": "1444880"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1444880,
+          "pageImdbIds": [
+            "nm6129779"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1444880
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm6221606",
+      "name": "Dasha Nekrasova",
+      "wikidata": [
+        {
+          "wikidata": "Q59172385",
+          "tmdb": "1717627"
+        }
+      ],
+      "candidatesChecked": [
+        {
+          "tmdb": 1717627,
+          "pageImdbIds": [
+            "nm6221606"
+          ],
+          "exact": true
+        }
+      ],
+      "verifiedTmdbIds": [
+        1717627
+      ],
+      "status": "verified"
+    },
+    {
+      "imdb": "nm6489871",
+      "name": "Cyrus Nemati",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4109427,
+          "name": "Cyrus Nemati",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 5919875,
+          "name": "Cyrus Nemani",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 574866,
+          "name": "Cryus Hemati",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 3,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm8681160",
+      "name": "Marissa Buccianti",
+      "wikidata": [
+        {
+          "wikidata": "Q104192607",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [],
+      "nameSearchFirstPageCount": 0,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm8749899",
+      "name": "Avalon Penrose",
+      "wikidata": [
+        {
+          "wikidata": "Q125857357",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 3045093,
+          "name": "Avalon Penrose",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm8816880",
+      "name": "Laura van Tol",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 4875098,
+          "name": "Laura van Kolk",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm9226402",
+      "name": "Jamie Landrum",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 2144852,
+          "name": "Jamie Landau",
+          "pageImdbIds": [
+            "nm0484456"
+          ],
+          "exact": false
+        },
+        {
+          "tmdb": 5409258,
+          "name": "Jamie Landau",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 2,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm9226404",
+      "name": "Courtney Vineys",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 84481,
+          "name": "Courtney Jines",
+          "pageImdbIds": [
+            "nm0423111"
+          ],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm9726746",
+      "name": "Nerys Amber Stocks",
+      "wikidata": [
+        {
+          "wikidata": "Q139819220",
+          "tmdb": null
+        }
+      ],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 6319825,
+          "name": "Nerys Amber Stocks",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 1,
+      "nameSearchCandidateLimit": 5
+    },
+    {
+      "imdb": "nm9861590",
+      "name": "Audrey Boustani",
+      "wikidata": [],
+      "candidatesChecked": [],
+      "verifiedTmdbIds": [],
+      "status": "unresolved",
+      "nameSearchCandidateChecks": [
+        {
+          "tmdb": 5661174,
+          "name": "Audrey Boustani",
+          "pageImdbIds": [],
+          "exact": false
+        },
+        {
+          "tmdb": 4346194,
+          "name": "Andrea Buttani",
+          "pageImdbIds": [],
+          "exact": false
+        }
+      ],
+      "nameSearchFirstPageCount": 2,
+      "nameSearchCandidateLimit": 5
+    }
+  ]
+}

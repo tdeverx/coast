@@ -1,12 +1,13 @@
 <script lang="ts">
-  let { items }: { items: { label: string; value: string | null; detail?: string }[] } = $props();
+  import TextLink from './TextLink.svelte';
+  let { items }: { items: { label: string; value: string | null; detail?: string;href?:string;external?:boolean }[] } = $props();
 </script>
 
 <dl>
   {#each items as item}<div>
       <dt>{item.label}</dt>
       <dd class="row-text-stack" class:missing={item.value === null}>
-        {item.value ?? 'No data'}
+        {#if item.href&&item.value}<TextLink href={item.href} text={item.value} external={item.external}/>{:else}{item.value ?? 'No data'}{/if}
         {#if item.detail}<small>{item.detail}</small>{/if}
       </dd>
     </div>{/each}

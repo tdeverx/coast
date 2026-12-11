@@ -4,7 +4,7 @@ const history=new RegExp(`^/media/(${uuid})/history/?$`,'i');
 const group=new RegExp(`^/media/reading-collection/(${uuid})/?$`,'i');
 const game=new RegExp(`^/games/igdb/(${uuid})/([1-9][0-9]{0,14})/?$`,'i');
 const music=new RegExp(`^/music/(${uuid})/([a-f0-9]{32}|${uuid})/?$`,'i');
-const queries=new Set(['section','view','insight','source','period','page','playthrough','edition','relationship','credits','rowKind','rowProgress','rowAvailable','type','department','available','specials']);
+const queries=new Set(['section','view','insight','source','period','page','playthrough','version','edition','relationship','credits','rowKind','rowProgress','rowAvailable','type','artworkType','department','available','specials']);
 const profileQueries=new Set(['section','view','scope','kind','period','q','type','repeats','rating','genre','from','to','page','category','mediaKind','activityType','list','medium','overlap']);
 
 /** Kit retains the loaded route's URL while shallow navigation updates the browser address. */
@@ -25,7 +25,7 @@ export function detailPanelUrl(url: Pick<URL, 'href'>, href?: string) {
  else next.searchParams.delete('detail');
  return next;
 }
-export type MediaDetailTarget={href:string;section:string|null;page:number;playthrough:string|null;edition:string|null}&(
+export type MediaDetailTarget={href:string;section:string|null;page:number;playthrough:string|null;version:string|null;edition:string|null}&(
  |{kind:'work';id:string}
  |{kind:'history';id:string}
  |{kind:'reading-group';id:string}
@@ -43,7 +43,8 @@ export function mediaDetailTarget(href:string,base:Pick<URL,'href'|'origin'>):Me
  if([...url.searchParams.keys()].some(key=>!(profile?profileQueries:queries).has(key)||url.searchParams.getAll(key).length!==1))return null;
  const page=Number(url.searchParams.get('page')??1),playthrough=url.searchParams.get('playthrough');
  if(!Number.isInteger(page)||page<1||page>42949673||playthrough&&!new RegExp(`^${uuid}$`,'i').test(playthrough))return null;
- const common={href:url.pathname+url.search,section:url.searchParams.get('section'),page,playthrough,edition:url.searchParams.get('edition')};
+ const version=url.searchParams.get('version');if(version&&!new RegExp(`^${uuid}$`,'i').test(version))return null;
+ const common={href:url.pathname+url.search,section:url.searchParams.get('section'),page,playthrough,version:url.searchParams.get('version'),edition:url.searchParams.get('edition')};
  if(profile&&(!common.section||['insights','lists','activity','progress','list','taste'].includes(common.section)))return {...common,kind:'profile',username:profile[1]};
  let match=url.pathname.match(history);
  if(match&&!url.search)return {...common,kind:'history',id:match[1]};
@@ -60,5 +61,5 @@ export function mediaDetailTarget(href:string,base:Pick<URL,'href'|'origin'>):Me
 
 /** Only these isolated sections omit child rows; overview and unknown scopes stay complete. */
 export function screenDetailChildren(section?:string|null){
- return section!=='reviews'&&section!=='credits'&&section!=='activity';
+ return section!=='reviews'&&section!=='credits'&&section!=='activity'&&section!=='media';
 }

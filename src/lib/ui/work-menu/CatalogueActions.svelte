@@ -11,6 +11,7 @@
   import MusicCommands from './MusicCommands.svelte';
   import {detailHref} from '../pages/detail-rows';
   import GameCommands from './GameCommands.svelte';
+  import GameOptions from '#lib/games/Options.svelte';
   import ReadingCommands from './ReadingCommands.svelte';
   import WorkActions from '../components/WorkActions.svelte';
   import WorkListActions from '../components/WorkListActions.svelte';
@@ -34,11 +35,12 @@
   import { createOperation } from '../operation.svelte';
   import type { Relationship } from '../relationships';
 
-  let { item, showTrigger = false, hero = false, gameState, readingState, selectedPlaythrough, ongamecreated, onchanged, refreshGame, primary = false, entryActions, tasteAction, onselectmultiple }: {
+  let { item, showTrigger = false, hero = false, gameState, readingState, selectedPlaythrough, ongamecreated, onchanged, refreshGame, primary = false, entryActions, tasteAction, onselectmultiple,manageActions }: {
     item: MediaCardPresentation; showTrigger?: boolean; hero?: boolean; primary?: boolean; gameState?: GameActionState;
     readingState?: ReadingActionState | null; selectedPlaythrough?: string; ongamecreated?: (id: string) => Promise<void>;
     onchanged?: () => void; refreshGame?: () => Promise<void>; entryActions?: Snippet; tasteAction?: Snippet<[workId?: string, rating?: number | null]>;
     onselectmultiple?: () => void;
+    manageActions?:Snippet;
   } = $props();
   const { preview, api, change } = useClient();
   const fixture = preview ? useMenuPreview() : undefined;
@@ -47,6 +49,7 @@
   const socialAllowed = $derived(allowed('social', page.data.capabilities?.social !== false));
   const planningAllowed = $derived(allowed('planning', !!page.data.experiments?.planning));
   const readerAllowed = $derived(allowed('reader', page.data.capabilities?.reader !== false));
+  const presenceAllowed=$derived(allowed('presence',page.data.capabilities?.presence!==false));
   let musicCommands = $state<MusicCommands>(), ratingActions=$state<WorkActions>();
   let menu = $state<Button>(), gameCommands = $state<GameCommands>(), readingCommands = $state<ReadingCommands>(), readingLaunch = $state<ReadingLaunch>();
   let editOpen = $state(false);
@@ -75,7 +78,10 @@
     signal => api(`games/${workId}/playthroughs?page=${playthroughPage}`,undefined,'GET',{signal}),retryMenuRead);
   $effect(()=>{const scope=workMenuScope([workId,playthroughPage]);untrack(()=>{playthroughs.sync(scope);if(playthroughs.active)void playthroughs.load();});});
   onDestroy(playthroughs.dispose);
-  const game = $derived(work.data.game ?? (chosenPlaythrough ? undefined : gameState));
+  let gamePlatform=$state<string>(),gameReleaseDate=$state<string|null>();
+  const baseGame = $derived(gameState && !chosenPlaythrough ? gameState : work.data.game);
+  const game = $derived(baseGame&&gamePlatform?{...baseGame,releaseDate:gameReleaseDate??baseGame.releaseDate,platforms:[gamePlatform,...baseGame.platforms.filter(platform=>platform!==gamePlatform)]}:baseGame);
+  $effect(()=>{workId;activePlaythrough;untrack(()=>{gamePlatform=undefined;gameReleaseDate=undefined;});});
   const progress = $derived(work.data.reading ?? readingState);
   const readingLabel = $derived(progress?.hasBookmark || !!progress?.page ? 'Continue reading' : 'Read');
   const relationships = $derived(work.relationships);
@@ -89,7 +95,8 @@
   $effect(() => { const key = workMenuScope([item.id, item.workId, item.connectionId]); untrack(() => { key; identity.sync(key); }); });
   onDestroy(identity.dispose);
   function open() { if (workId) void work.open(); }
-  function close() { work.close(); identity.close(); }
+  function close() { if(!(primary&&item.kind==='game'&&presenceAllowed))work.close(); identity.close(); }
+  $effect(()=>{if(primary&&item.kind==='game'&&presenceAllowed&&workId)untrack(()=>void work.open());});
   async function resolve() {
     if (!sourcePath) return;
     await identity.load();
@@ -115,6 +122,12 @@
   export function gameAction(action: 'start' | 'progress' | 'log') { return gameCommands?.open(action); }
   export function updateGame(status: GameStatus) { return gameCommands?.update(status); }
   export function isBusy() { return busy; }
+  export async function checkIn(){
+    const id=workId;if(!id||!presenceAllowed||preview||busy)return;
+    await work.load();if(id!==workId||work.error)return;
+    const current=work.data.activeCheckin;
+    await mutation.run(()=>current?change(`social/checkins/${current.id}`,{action:'cancel'}):change('social/checkins',{workId:id}),current?'Check-in cancelled.':'Checked in.');
+  }
   export function startReading() { if (item.available && readerAllowed) return readingLaunch?.show(); }
   export function editReading() { return readingCommands?.edit(); }
   export function setReading(state: ReadingState, restart = false) { return readingCommands?.setState(state, restart); }
@@ -145,7 +158,8 @@
   reportFailure(()=>playthroughs.error);
 </script>
 
-{#if primary && canPlay}<Button size="hero" class="analytics-primary-play" icon="play" disabled={busy || preview} onclick={() => start()}>Play</Button>{:else if primary}<Button size="hero" icon="arrow" href={item.href}>View {item.kind}</Button>{/if}
+{#if primary&&item.kind==='game'&&presenceAllowed}<Button size="hero" icon="userCheck" disabled={busy||preview||work.busy} onclick={checkIn}>{work.data.activeCheckin?'Cancel check-in':'Check in'}</Button>
+{:else if primary && canPlay}<Button size="hero" class="analytics-primary-play" icon="play" disabled={busy || preview} onclick={() => start()}>Play</Button>{:else if primary}<Button size="hero" icon="arrow" href={item.href}>View {item.kind}</Button>{/if}
 <Button menu panel bind:this={menu} label={`Actions for ${item.title}`} hideTrigger={!showTrigger} upward={hero}
   triggerClass={hero ? 'icon-button hero-icon-action' : 'icon-button'}
   onopen={entryActions ? undefined : open} onclose={entryActions ? undefined : close}>
@@ -183,16 +197,25 @@
   {/if}
   {#if !workId && sourcePath}<Button item icon="refresh" keepOpen disabled={identity.busy} onclick={resolve}>Prepare music actions</Button>{/if}
   {#if workId}
-    {#if allowed('presence', page.data.capabilities?.presence !== false)}
+    {#if presenceAllowed}
       <CheckInActions {workId} kind={item.kind} active={work.data.activeCheckin} disabled={busy || work.busy} />
     {/if}
-    {#if music || artist || reading}<div class="menu-divider" role="separator"></div>{/if}
+    <div class="menu-divider" role="separator"></div>
     <WorkActions bind:this={ratingActions} section="rating" {workId} rating={work.data.rating} onrated={value => work.rate(value)} />
     <div class="menu-divider" role="separator"></div>
-    {#if item.kind === 'game' && game?.playthrough}
-      <Button menu icon="check" panel label="Mark as finished" disabled={busy || work.busy} primaryAction={() => gameCommands?.finish()}>
+    {#if item.kind === 'game'}
+      <Button menu icon="check" panel label="Mark as played" disabled={busy || work.busy} primaryAction={() => gameCommands?.finish()}>
         <Button item icon="check" onclick={() => gameCommands?.finish()}>Now</Button>
+        {#if game?.releaseDate&&Date.parse(`${game.releaseDate}T00:00:00.000Z`)<=Date.now()}<Button item icon="clock" onclick={()=>gameCommands?.finish(true)}>On release date</Button>{/if}
         <Button item icon="calendar" onclick={() => gameCommands?.chooseFinishDate()}>Choose date…</Button>
+      </Button>
+      {@const replaying=!!game?.playthrough?.repeat&&['planned','in-progress','paused'].includes(game.playthrough.status)}
+      <Button menu icon="replay" panel label={replaying?'Replay':'Start replay'} disabled={busy||work.busy} primaryAction={replaying?undefined:()=>gameCommands?.replay()}>
+       {#if replaying}<Button item icon="close" onclick={()=>updateGame('dropped')}>Stop replay</Button>
+       {:else}
+        <Button item icon="replay" onclick={()=>gameCommands?.replay()}>Now</Button>
+        <Button item icon="calendar" onclick={()=>gameCommands?.chooseReplayDate()}>Choose date…</Button>
+       {/if}
       </Button>
     {:else if reading}
       <Button menu icon="check" panel label="Mark as read" disabled={busy || work.busy} primaryAction={() => readingCommands?.complete()}>
@@ -215,31 +238,13 @@
         <Button item icon="calendar" onclick={() => musicCommands?.showDate()}>Choose date…</Button>
       </Button>
     {/if}
-    {#if item.kind === 'game'}
-      <Button menu label="Playthrough" icon="play" panel disabled={busy} onopen={playthroughs.open} onclose={playthroughs.close}>
-        {#each playthroughs.data.items as choice (choice.id)}
-          <Button item selection="radio" checked={choice.id===(activePlaythrough??game?.playthrough?.id)} keepOpen
-            disabled={busy||work.busy} onclick={()=>{chosenPlaythrough=choice.id;}}>
-            <span class="menu-row-copy"><span>{choice.platform || 'Playthrough'}</span>
-              <small>{displayLabel(choice.status)} · {choice.progressPercent}% · {new Date(choice.createdAt).toLocaleDateString()}</small></span>
-          </Button>
-        {/each}
-        {#if playthroughs.busy}<div class="menu-label" role="status">Loading playthroughs…</div>{/if}
-        {#if playthroughPage>1||playthroughs.data.hasMore}
-          {#if playthroughPage>1}<Button item icon="left" keepOpen disabled={playthroughs.busy} onclick={()=>{playthroughPage-=1;}}>Previous playthroughs</Button>{/if}
-          {#if playthroughs.data.hasMore}<Button item icon="right" keepOpen disabled={playthroughs.busy} onclick={()=>{playthroughPage+=1;}}>More playthroughs</Button>{/if}
-        {/if}
-        <div class="menu-divider" role="separator"></div>
-        <Button item icon="plus" onclick={()=>gameAction('start')}>Start {game?.playthrough?'another ':''}playthrough…</Button>
-        {#if game?.playthrough && ['planned','in-progress'].includes(game.playthrough.status)}
-          <Button item icon="clock" onclick={()=>gameAction('log')}>Log a play session…</Button>
-        {/if}
-      </Button>
-    {/if}
     {#if socialAllowed}<WorkActions section="reaction" {workId} disabled={busy} />{/if}
     <Button menu label="Manage" icon="sliders" panel disabled={busy || work.busy}>
       {#if onselectmultiple}<Button item icon="checklist" onclick={onselectmultiple}>Select multiple</Button>{/if}
+      {@render manageActions?.()}
+      {#if !manageActions&&item.kind==='game'}<GameOptions {workId} gameId={game?.gameId} platform={gamePlatform} onplatform={(value,date)=>{gamePlatform=value;gameReleaseDate=date;}}/>{/if}
       <Button menu label="Tracking" icon="checklist" panel>
+        {#if item.kind==='game'}{@render playthroughAction()}{/if}
         {#if item.kind === 'game' && game?.playthrough}
           {@const state = game.playthrough.status}
           <Button item icon="clock" onclick={() => gameAction('progress')}>Update progress…</Button>
@@ -270,7 +275,9 @@
       <Button menu label="History" icon="history" panel>
         {#if music || artist}<Button item icon="history" onclick={()=>musicCommands?.showHistory()}>View history</Button>
         {:else if reading}<Button item icon="history" onclick={()=>readingCommands?.showHistory()}>View history</Button>
-        {:else if item.kind==='game'}<Button item icon="history" disabled={!game?.playthrough||work.busy} onclick={()=>gameCommands?.showHistory()}>View history</Button>
+        {:else if item.kind==='game'}
+         <Button item icon="history" href={activityHref}>View history</Button>
+         <Button item icon="clock" disabled={!game?.playthrough||work.busy} onclick={()=>gameCommands?.showHistory()}>View play sessions</Button>
         {:else}<Button item icon="history" href={activityHref}>View history</Button>{/if}
         {#if item.kind==='track'}
           <Button item icon="rewind" onclick={()=>musicCommands?.resetPosition()}>Reset playback position…</Button>
@@ -282,7 +289,7 @@
         {/if}
         {#if item.kind === 'game' && game?.playthrough?.status === 'completed'}
           <div class="menu-divider" role="separator"></div>
-          <Button item icon="refresh" onclick={() => updateGame('in-progress')}>Mark unfinished</Button>
+          <Button item icon="replay" onclick={() => gameCommands?.replay()}>Start replay</Button>
         {/if}
       </Button>
       <div class="menu-divider" role="separator"></div>
@@ -324,6 +331,27 @@
     {/if}
   {/if}
   {#if work.busy}<div class="menu-label" role="status">Loading actions…</div>{/if}
+{/snippet}
+
+{#snippet playthroughAction()}
+ <Button menu label="Playthrough" icon="play" panel disabled={busy||work.busy} onopen={playthroughs.open} onclose={playthroughs.close}
+  primaryAction={()=>game?.playthrough&&['planned','in-progress'].includes(game.playthrough.status)?gameAction('log'):game?.playthrough?.status==='paused'?updateGame('in-progress'):gameAction('start')}>
+  {#if game?.playthrough&&['planned','in-progress'].includes(game.playthrough.status)}
+   <Button item icon="clock" onclick={()=>gameAction('log')}>Log a play session…</Button>
+  {:else if game?.playthrough?.status==='paused'}
+   <Button item icon="play" onclick={()=>updateGame('in-progress')}>Resume playthrough</Button>
+  {/if}
+  <Button item icon="plus" onclick={()=>gameAction('start')}>Start {game?.playthrough?'another ':''}playthrough…</Button>
+  {#if playthroughs.data.items.length}<div class="menu-divider" role="separator"></div>{/if}
+  {#each playthroughs.data.items as choice(choice.id)}
+   <Button item selection="radio" checked={choice.id===(activePlaythrough??game?.playthrough?.id)} keepOpen disabled={busy||work.busy} onclick={()=>chosenPlaythrough=choice.id}>
+    <span class="menu-row-copy"><span>{choice.platform||'Playthrough'}</span><small>{displayLabel(choice.status)} · {choice.progressPercent}% · {new Date(choice.createdAt).toLocaleDateString()}</small></span>
+   </Button>
+  {/each}
+  {#if playthroughs.busy}<div class="menu-label" role="status">Loading playthroughs…</div>{/if}
+  {#if playthroughPage>1}<Button item icon="left" keepOpen disabled={playthroughs.busy} onclick={()=>playthroughPage-=1}>Previous playthroughs</Button>{/if}
+  {#if playthroughs.data.hasMore}<Button item icon="right" keepOpen disabled={playthroughs.busy} onclick={()=>playthroughPage+=1}>More playthroughs</Button>{/if}
+ </Button>
 {/snippet}
 
 {#if workId && item.kind === 'game'}<GameCommands bind:this={gameCommands} {workId} gameData={game} ensure={() => work.load()} {changed} created={async id=>{chosenPlaythrough=id;await ongamecreated?.(id);}} />{/if}

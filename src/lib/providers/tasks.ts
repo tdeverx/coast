@@ -19,7 +19,8 @@ export const maintenanceKinds = [
   'seerr.sync',
   'steam.sync',
   'steam.achievements',
-  'igdb.steam-metadata',
+  'steam.appinfo',
+  'igdb.steam-metadata','igdb.game-credits',
 ];
 // Cleanup/review traverse remote collections too, but retain per-preview/per-work
 // queue identities rather than maintenance's one-job-per-kind deduplication.
@@ -58,7 +59,7 @@ function groupedServiceTasks(provider: string): ServiceTask[] {
   };
   const catalogue: ServiceTask = { id: 'catalogue', title: 'User catalogue', description: 'Add missing shared TMDB titles directly referenced by connected accounts. No recommendations or personal tracking changes.', kinds: ['catalogue.user-scan'], scope: 'catalogue', interval: 'catalogueIntervalMinutes', enabled: 'catalogueEnabled' };
   const recommendations:ServiceTask={id:'recommendations',title:'Recommendations',description:'Cache provider suggestions for For You. Metadata only; no personal tracking changes.',kinds:[`${provider}.recommendations`],scope:provider==='trakt'?'tracking':'metadata',interval:'recommendationsIntervalMinutes',enabled:'recommendationsEnabled'};
-  if(provider==='igdb')return [recommendations,{id:'steam-metadata',title:'Steam game metadata',description:'Enrich imported Steam games after ownership is ready. Triggered by ownership imports.',kinds:['igdb.steam-metadata']}];
+  if(provider==='igdb')return [recommendations,{id:'steam-metadata',title:'Steam game metadata',description:'Enrich imported Steam games after ownership is ready. Also refreshes existing game editions and presentation data.',scope:'metadata',interval:'intervalMinutes',kinds:['igdb.steam-metadata']},{id:'game-credits',title:'Game credits',description:'Store principal game cast from the free IMDb datasets and link people to TMDB by stable IDs. Shared background data; no watch history changes.',scope:'metadata',interval:'intervalMinutes',kinds:['igdb.game-credits']}];
   if (provider === 'tmdb') return [recommendations,{ id: 'metadata', title: 'Shared metadata refresh', description: 'Refresh existing shared TMDB records in bounded batches. Each title retries independently.', kinds: ['tmdb.refresh'], scope: 'metadata', interval: 'intervalMinutes' }];
   if (provider === 'jellyfin')
     return [
@@ -120,6 +121,7 @@ function groupedServiceTasks(provider: string): ServiceTask[] {
       changes,
     ];
   if (provider === 'steam')return [
+    {id:'appinfo',title:'Game versions & playtests',description:'Retrieve shared Steam game relationships without changing ownership or play history.',kinds:['steam.appinfo'],scope:'metadata',interval:'intervalMinutes',enabled:'trackingEnabled'},
     {id:'live',title:'Live activity',description:'Read the current game when Steam account privacy permits it.',kinds:['steam.live'],scope:'live',interval:'liveIdleMinutes',enabled:'liveEnabled'},
     {id:'tracking',title:'Owned games & playtime',description:'Import owned Steam games and cumulative playtime. Ownership does not establish installation.',kinds:['steam.sync'],scope:'tracking',interval:'intervalMinutes',enabled:'trackingEnabled'},
     {id:'users',title:'Game achievements',description:'Refresh achievement progress for up to 20 owned games per run. Failed titles retain previous progress.',kinds:['steam.achievements'],scope:'users',interval:'userIntervalMinutes',enabled:'userSyncEnabled'},

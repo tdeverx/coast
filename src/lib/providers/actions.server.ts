@@ -47,7 +47,9 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
     catch(error){tagDiagnosticStage(error,'streams-module');throw error;}
     return scanner.scanServerStreams(action);
   });
+  register('igdb.game-credits',async action=>{v.parse(uuid,action.payload.instanceId);return (await import('#lib/providers/imdb/enrichment.server.js')).enrichGameCredits();});
   register('igdb.steam-metadata', async action => (await import('#lib/providers/steam/sync.server.js')).syncSteamMetadata(action));
+  register('steam.appinfo', async action => (await import('#lib/providers/steam/sync.server.js')).syncSteamAppInfo(action));
   register('steam.sync', async action => (await import('#lib/providers/steam/sync.server.js')).syncSteam(action));
   register('steam.achievements', async action => (await import('#lib/providers/steam/sync.server.js')).syncSteamAchievements(action));
   register('catalogue.user-scan', async action => (await import('#lib/catalogue/maintenance.server.js')).scanUserCatalogue(action));

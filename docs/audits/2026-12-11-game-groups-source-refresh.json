@@ -1,0 +1,547 @@
+{
+  "epoch": "2026-12-11-game-groups",
+  "baseline": "16fb0378088a40b0c65449693956ae2f1422b694",
+  "blanketAcceptance": false,
+  "scope": [
+    "Group verified IGDB editions and ports and explicit Steam playtest parents into one root presentation; preserve concrete game identities, private histories, Steam ownership and achievements.",
+    "Consolidate shared tracking flags, ratings, list references and queues under the root. Keep remakes, remasters, DLC, expansions, bundles and unverified/conflicting relationships separate.",
+    "Apply grouping before local paging and reuse root presentation in search, discovery, Collection, lists, progress and social relationships. Keep progress links version-specific.",
+    "Read public appinfo through the approved steam-user dependency with anonymous bounded batches, checkpointed cache refresh and connection-generation fences. Enrich existing IGDB metadata in bounded background batches.",
+    "Reuse the shared media gallery across detail compositions, with Videos selected by default and Images as the other tab. Preserve direct original-image/video links, native artwork filters, profile artwork copies and administrator parent-artwork actions. Expose Steam/IGDB logos and textless backdrops, use existing logo trimming, and move game version/platform choices into Manage. Match the screen-media context-menu action order and separators.",
+    "Implement partial principal cast using exact IGDB \u2192 Wikidata \u2192 IMDb game IDs, official filtered IMDb datasets, stored people/roles, and unique IMDb \u2192 TMDB person IDs. Shared background jobs own refreshes; detail/credit/review reads use the database. Never use names as identity. Keep comprehensive cast/crew coverage parked.",
+    "Promote the same review/insight card with stable shelf geometry, unchanged typography/padding and minimum height, a wider view and a transparent blurred modal backdrop. Animate bounds with top-anchored, available-height text reflow; isolate wheel/touch handoffs and reset panel heights across segments.",
+    "Store verified person profiles and filmographies for background enrichment; reuse the circular MediaCard portrait, portrait-sampled background and shared About/Details insight cards. Expose deduplicated medium/genre charts behind Overview/Statistics, cache TMDB genre dictionaries, and retain arrow-based game-card navigation. Review and insight expansion share the same copy resize observer and lifecycle; idle cards mount promotion only on first use.",
+    "Share artwork-reflection context across standard and custom MediaCards; enlarge shared row widths slightly. Remove Characters/Companies rows, retaining company roles in Details. Add per-user manual achievement states independent of Steam, public-definition reads, context menu actions and count-driven All/Unlocked/Locked/Hidden segments. Preserve the reviewed insight-card achievement layout after reverting square cards.",
+    "Keep shared detail row ordering consistent, with playable children first and Activity last. Retain compact inline achievement icon geometry, unblur locked copy on expansion, share icon reflections, and avoid treating fresh game resources as settled before their initial load."
+  ],
+  "files": {
+    "THIRD_PARTY_NOTICES.md": {
+      "previous": "1b6db8d39ccf70518a0e485a71bf0039d7ab58a432c0e4e01b2923b3c8706810",
+      "current": "3ad6d809f2f6eb46dd2e2c9cce9fdbdd44c1331a3fc64396180085bf31bfab8f"
+    },
+    "bun.lock": {
+      "previous": "fc7164647ca9e37fe87f611386cafb88bebc3ee4550c115762dd19b18e77c270",
+      "current": "3a8bd5aaee82c32701606af3c6db8f626b3be1e132d13c1712272f588c033a01"
+    },
+    "docs/games.md": {
+      "previous": "a217e2196b22820eb6f0223d37899c64497452dff7f33332c98faa004ceaf268",
+      "current": "aaf06a9990f5766dde2576f6cd976c4f0def79cb636e52d4e63e1ab35795ae31"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "a1721d4967e73264066945745dfb06b82b736c3232d9fdafbd3c4948c31b3338",
+      "current": "04add8eeea694c4b974fa5cfcc8f0d243b28424129e2a354efd7a5c39ff301c0"
+    },
+    "package.json": {
+      "previous": "7ad6c4d8607ea816985038d0c6daaba5c9c5422d81224e9a4910e7445ad4c10c",
+      "current": "6c937b244977a81a6f13a176acde4d6335fce2aeb8494331dda6503f3b9a8276"
+    },
+    "src/lib/application/feature-transition.server.ts": {
+      "previous": "3656100a18f1c269de5c651ab4f3f8f79b0fd7c5366bbc1834a54e76931d495f",
+      "current": "35bf984480698bf505aa02dae0fb982795e0e1f6bfe121b8eca5b969ab0d99b4"
+    },
+    "src/lib/application/work-details.server.ts": {
+      "previous": "98bebde9c1350c4f1139ab0a8d6e56cb2bc2294289860fe80d98215285955e6e",
+      "current": "187b65e64f42c2235297a9e1498fde5ec2738e3e313f18cae86feb44a0ea68dc"
+    },
+    "src/lib/collection/query.server.ts": {
+      "previous": "0bddfa404f0cb7e3a1a0f3fdc7f17e95198d2acb4c397b560fb38ca41465e471",
+      "current": "2ffd962d32503bfdc87332ff0a126d177589214d98ef22e26e2010c258c1a4a2"
+    },
+    "src/lib/core/games/service.server.ts": {
+      "previous": "c2107483abd906f389c3b52d45b1489c49284172723cf7530842aa8f0a86ce42",
+      "current": "07dc91e78312a40a757dc7943353cc92e2197dc3248023d801ede18e3ab2156c"
+    },
+    "src/lib/core/lists/service.server.ts": {
+      "previous": "891ce0a148b134f2bdc0dc0810fa2a57489ce36e52e74b4e131b741d2d4151f4",
+      "current": "77e71c90a72fc63d8509b78c811225c4717a29fe81165ec569f7b2090c5a143d"
+    },
+    "src/lib/core/lists/up-next.server.ts": {
+      "previous": "a87aa45ddae6d0fd8291779b284bf8b715e521433f3d66908d3a0082b2135cea",
+      "current": "45daeef659c496272ccd17ad29cf58e23465711e98f83e3a95e445319897da7d"
+    },
+    "src/lib/core/ratings/service.server.ts": {
+      "previous": "ca191024043265c19f9d00fcf50d9f9918263b96dced02b0782c400f015a18d6",
+      "current": "126c76c84542d74f9cdc3112c259c018b4739a77a36673925d5db7dc70efb1bf"
+    },
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "2d51ef7842ec4fd03eead31ded4466f956cdf3a650ebcb6abd848dcce00cb17d",
+      "current": "fcdf0249cfc381b6f421ef54e13015a3c6772ff398a668476f835af33a950cbe"
+    },
+    "src/lib/games/Details.svelte": {
+      "previous": "748ec0fbe8ae0e49a484ad1fdfaea90df08161f0bff002b3208c8bf66d782b15",
+      "current": "28f3a8962c1d3d8f4b8affffc1d92fae91841db134c5ab1a6dcde28d97947e11"
+    },
+    "src/lib/games/RemoteDetails.svelte": {
+      "previous": "19a8bcafda4b9ad3972c93d9efa989d697bf8244ed1b301ff0924ec8735c9d23",
+      "current": "423c8ebfb042e3e0ecdbef73528b57bab9c1809091c1f83721aa007a925f6cc1"
+    },
+    "src/lib/games/availability.server.ts": {
+      "previous": "bf02366e54bcda360e5dbe1bf5cdb4eaaac78dbe4906696b90aefc3da82a8260",
+      "current": "5f375f3e260edd76e5fe156ed1b804a36afa1b36f4b5bf346df0a3b965c4670a"
+    },
+    "src/lib/games/detail.server.ts": {
+      "previous": "e90910671bdf2e8a9578d85f46fa1c65e4a1ebe51c39b3359a93c5cfe6710247",
+      "current": "b93a2c282f1d396b51676dbbd268546575a3ccaedcb9dd38d289857a53726c69"
+    },
+    "src/lib/games/model.ts": {
+      "previous": "d3ecf4777343cb9eb9154013e48f6fc568d32f0edcfd384e9594d2ce1a2e0ed8",
+      "current": "f81bcfe93d34b211fd45ae7b04b7ba6db5e67ae23eb834026e69e84e756cfa48"
+    },
+    "src/lib/games/presentation.server.ts": {
+      "previous": "23518159271a2db7cc544d3cfe50e06f50f506954877d74e9668b3df2198c7de",
+      "current": "2f0b871df26bfd39fac04626bbda50653c4a9abb4aa5bf07541ead471132fce9"
+    },
+    "src/lib/games/presentation.ts": {
+      "previous": "b1d7b72c9e4985ec62820bc8b0cb1f15db15f20c7275034d680fe50d815f18a9",
+      "current": "d7fa523fc683e0830075518a32b0d73e6618644644b95b1060ee5b1d96ae9f47"
+    },
+    "src/lib/media/detail-target.ts": {
+      "previous": "36e7ae8c5c220370f6a9b4ab332b5bd43f0c7720436d412e3d9d85fe85731c6e",
+      "current": "c7e12210ecd47e33132fccd0416d68a7f90183ae952ccd66e451756d3aa60576"
+    },
+    "src/lib/media/work-actions.ts": {
+      "previous": "8f66503dfd4b1fb5dfb4d3fdcc833fad06dcdb6a325e5488362765ab4080126c",
+      "current": "7f2fbdbbcc51f44ac1f250569251bc6ef11cce4b1a5c8895e7e6fdc9fe84df1c"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "dd6da9b45495dd4c3ded333eae2e28b3bbb30b07891652aeca61799a6df30401",
+      "current": "7166144584936a8bceb420331def48b753fed2bda115aaa4c2438df919ddf095"
+    },
+    "src/lib/providers/igdb/adapter.server.ts": {
+      "previous": "3d680152c0fddb3dcd5731068f83b1fe73e2394278ae9960cc8dd2ece6c8d807",
+      "current": "0caab7c7254e72df6ccf92f739ac2f0c66cc36a5228532b2548e96a32f869899"
+    },
+    "src/lib/providers/igdb/service.server.ts": {
+      "previous": "22c914e055240a63ca616edc90ff15b0279c55451d6a2d569fefc0c8dd37e134",
+      "current": "4c9ecc99d49e28e3c91ce6f1ac5bfadbacf6ceb16365c86c276ef8d69439af31"
+    },
+    "src/lib/providers/steam/sync.server.ts": {
+      "previous": "11b467d57dc7c4cc23d111b5cdf4d9d7643c63cdc5b83ca09411059749375cce",
+      "current": "63b96c6de794acdb7abcd7d1cc09a4b0562cd53cf62a5060262355a40e3aff4f"
+    },
+    "src/lib/providers/tasks.ts": {
+      "previous": "ddaecef0e7e9b627742af158c534954e8982ef546396fefe36c545d275587de4",
+      "current": "02fd20653b9119cb139ed98de6bf2aa09a6c2cc6c9d14d9017872b496e13f951"
+    },
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "4d6af1198a87755f9f6588d1caf14c964fb583d78f1323a9934809cd2a291b0f",
+      "current": "f8a4a43c7ee176af6fe6f4e59f98772eb9394f6beff0ceafaa664ef740c33083"
+    },
+    "src/lib/server/api/games.server.ts": {
+      "previous": "11893451b4b79798fefbb614e8c5a562c8c66243afc97bece157b7fb304ab63c",
+      "current": "55637079b99c011581cc60f0262eb44f54a99ccc01a75443e4d235a15823876b"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "afda59a3ffc0063f37a03a601ece104d2137b04874a2e44a1104b43a10c2f1c6",
+      "current": "d8a8f2b58b16c2fb41195386f432292d4add22d0f4936ae2e572ecf02f7e5034"
+    },
+    "src/lib/server/public-api/progress.server.ts": {
+      "previous": "07ed92e4cecb01981067d40187bb6b28cd099395cc527168e01f0462e61ac972",
+      "current": "dc4693a5ec7d34f05ab8b54ca2bfd35a8a46941d55a125634122210bd04776f2"
+    },
+    "src/lib/server/queries/library-segments.ts": {
+      "previous": "6693211abc55c56d69eb786feda4ccc221f4617b597ededf0898e845e82a8efe",
+      "current": "ad6f7208993dd5a9ef998f6b4bcd7249866da41883c43a0e475008577508e887"
+    },
+    "src/lib/server/queries/lists.ts": {
+      "previous": "319e3934b08305b2ac306a9329068a219dd11845c3912fd2a3070517b33710ae",
+      "current": "fb69e04219e78a69effd5f8e1dfe3fcb56a9cdffe1c454fa1154f6d01907168f"
+    },
+    "src/lib/server/queries/media-rows.ts": {
+      "previous": "ea07e6b743f01983c4b2a7cc8381e9f56c29f6d8f33b5ad5519a3105ec06b54d",
+      "current": "5f12aa3bc210ae97be8cfcd5f076f140eee39d3b3f3e12e8825a1072a7deaa19"
+    },
+    "src/lib/server/queries/paused-progress.ts": {
+      "previous": "80bd6d49ddab4309c90f6e29cb232e8b27e0ca0ac0ae4f8d0eede5232874a8f8",
+      "current": "43a35b1ccbb9fa5558fd282b5ac7f2e6bc84ac5065a1e4c51e3eb3e4fa2a1064"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "226b0cbc937593864f9f74a2b9637a2417ec9f9adf2a03bf3ed379627000c1ac",
+      "current": "22ccc2d5992d0894d6147e7bbbe4238fd7e93859bba332d1970b06917ecd34b4"
+    },
+    "src/lib/server/queue/dependencies.ts": {
+      "previous": "2cbcd3ef1cd01d5591279531c7b9e1e429916d32101c851543a5e77b72437de7",
+      "current": "564fcc1d53cd9ba4d1c623ab81b59ce99881aa198cfc4f934829827f282a70e3"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "5375158c3475706a56492fb3770ae529de5f7dec6950bb0faec559f66b5ef5d9",
+      "current": "e45f8412b7596adf944530520877f8a0c23d99ffade6a7a782797d9c3e236407"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "dd10e44aba126a025391c48aa957d09e4fbb89fce7366cd8f92c4f9e3d24144e",
+      "current": "aba694d90a7d5c7a821d5eadcbd81626b799ae3bca6a9efef259f4a4580104d5"
+    },
+    "src/lib/social/insights.server.ts": {
+      "previous": "10f749e1c510e7802597103f6074c15f102328fef1b8e2b471c13f1dc22a0be0",
+      "current": "27da17cc6434ab5c9b20fa3741ca5126c8f087e39752ba44e1085f0c5db1de03"
+    },
+    "src/lib/social/relationships.server.ts": {
+      "previous": "8b76b279c008b034647c55330d04a88b5df788e0ae56b709b0dc80c5bcde2367",
+      "current": "ceb95c63f0ecfb5b154163b139a167d3eef2fabfda6e2b02c6b45220ab33be12"
+    },
+    "src/lib/social/work-features.server.ts": {
+      "previous": "6fff7aaee518675f4482bb72bda4c65bf9283068815222e72f14ad2d380e1100",
+      "current": "68d0c5cff7e55d84f1f390b6dfe14437d9607606b32600276d13c54f3a2e809f"
+    },
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": {
+      "previous": "39c5120459d574d820be793bd61ae0d4b7b96a5d53d6d43fddd9a733beac20b3",
+      "current": "e8914fb257217f4eda4361ab6b058bb9df8823446555b49a5f79794c19636e47"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "944ef93ad34e9a7381706e6110e49e339ee5add107a70451450f3a66a1d08d59",
+      "current": "5a000025ad204feb1037a549677657a232bd600df0b2d1c478535ebe6bc409eb"
+    },
+    "src/lib/ui/labels.ts": {
+      "previous": "0ed07d8618043c7a53b2afe4de92aac87695a788f7ac19db7e6b481b84385108",
+      "current": "1e2ad8c76464069dbbe159dd97492a9ed8aa559341fd2a52b8a6e4cd6da7b604"
+    },
+    "src/lib/ui/work-menu/CatalogueActions.svelte": {
+      "previous": "3e9b5a683a0019f8e714775b258deab04869cc728bcfc21b31365fbd9735e3a0",
+      "current": "f532c325bbec4f3e622bd499168b07a108f2087dc2a829024f0a7398859d2e9e"
+    },
+    "src/lib/ui/work-menu/GameCommands.svelte": {
+      "previous": "d58c0aa89120b864529da163aed79992a13211493c5e58e2da319e85246573a8",
+      "current": "ca2972b72f5180c1040afcffde814973fc578b595e9d578c18885abd868fa808"
+    },
+    "src/routes/games/[id]/+page.server.ts": {
+      "previous": "e47402747136f6a4555d22f5be4d80bac802658117873a7af78b5f0c420026a7",
+      "current": "4c61bd1c2176805956196f7e709adada02947ed60e4b355eff99b7093ef765f1"
+    },
+    "src/routes/ui-preview/CatalogueExamples.svelte": {
+      "previous": "84c7e1262f4ec2e50041390382d3abf777b8ec46e59c421ae76b777fcb1b1d87",
+      "current": "3cd4333879a47970ac982ac1c92eeb4b8aa3c0c5a4ae84229d4811d9e9e4064d"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "c56699787417cc1bf3c0c448e4cf6d76661ea428a0c3b749bfb77644b2bc160c",
+      "current": "c9faebecc7c32988653b2b8bc45f27f9050ab70d5aad3a9834957417d7115891"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "9fd519f484cb7568753620dc183389431e39fe619906b2ee86a7ca948a537704",
+      "current": "e7f85d06a318422ebf15dadf0feef773250d796933ccf7a718a37644bf33bc53"
+    },
+    "tests/igdb.test.ts": {
+      "previous": "2f9533dd5a324289abb2c3fb278be875c920ca8de7d7f3b18449a6275d4274ad",
+      "current": "f60cf0011ece9146860960d44669b3ca75ef0dca3ac328b54ca5816028712278"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "cd5121548640365b7eff30cc7863d48482f57c7176f2fdac8b621d58d212a2a7",
+      "current": "c1f59cdb806b3197507a6c4e565eea91f39481a2fce25d6c65f2eee078f9d32e"
+    },
+    "tests/steam-db.test.ts": {
+      "previous": "1f7ad40e604d1b5efb9f484df0920b2cb517e33803c73b8977594f2150361b9a",
+      "current": "4309ffac05eccd71136f93b3eea90d97c799d6c1605ad170f1bc7461f789362f"
+    },
+    "tests/taste-cache-db.test.ts": {
+      "previous": "e529dc75701d46ca7b9aec68ff7418da51c43c7134e4f6b170371c77b61aec3d",
+      "current": "f8356ec7965e2147f6fb1ae13aab8dc530c893d86fb7630de1453a281031d1b1"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "81c3dd6ed8334d9ddace0c8a7ecd40cd06002a38bca2c09c6ad5a1b8fa002a0b",
+      "current": "0ef126a79b94e81d9dcd36dd033a3cdab7d931eb45df715f72a9eacc01f01312"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "571e90e879a471fdd961a43f221be389dc04cdaa8b8b3511260984e77553a71b",
+      "current": "ea5d150fb96c7db2eb96a4373bdec56d3211e4f1ebf2385bf4538f29e37d0d9b"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "abadec3f1781a638b849afe7f233ef8b56544cc126e72887105f3af3a313157a",
+      "current": "cdae1f47f85916c5eba1784e51a995312e3cee642701b58a902b78838f4cff2b"
+    },
+    "src/lib/catalogue/overrides/presentation.server.ts": {
+      "previous": "655b4d071c5e189b14285b27eddf1c63ae6323effad50b29efa006adacf99895",
+      "current": "1eacec501a2e5aded1efe10989b6995b7615d89aaedc3d954169c34ed1523834"
+    },
+    "src/lib/core/profile/avatar-storage.server.ts": {
+      "previous": "3cc1d949a06c3330bf9ebb52e5d3bb79c1ae57f7fb99457751f40484c49c684c",
+      "current": "0fec4760ceda0a135ab43c1e6173971f0bcf196b3e1a1707efd026a4725770b0"
+    },
+    "src/lib/core/profile/service.server.ts": {
+      "previous": "58983360116d3245659af2573b0c38db083ca5665c3cb08a60b378521231b22f",
+      "current": "6466762fd17c467715fc2f053795969d442d2ce7988f8ed45da436dd0432bbc3"
+    },
+    "src/lib/music/model.ts": {
+      "previous": "d57c452dccf4530704e21e0e0d52180e69b02b2da72697e03b569634180ad212",
+      "current": "188d6a623c82216075e7b247833d1e9b1c9a955ed0f4fc182c66aff65d4456db"
+    },
+    "src/lib/music/presentation.ts": {
+      "previous": "240411f014ff9cc6073b6efee6bd21814d60e1478b2dedd80ff16cbbcf6d14b8",
+      "current": "1d0a8fffc151f25a3635443b9e615e1fc316a8d58da00af5b06f0844788b65e5"
+    },
+    "src/lib/music/service.server.ts": {
+      "previous": "9d5feb8f3de43209cbc002bc484fcf5102c692849bc747fc3f60f9f3bf627e59",
+      "current": "472183ce9c16ed79be59707b422ca73ef4ab91d9b4c0e169216a5fe971ac775c"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "9665458df3d33fb4fe4e2ed5ab3c707ab3dcfed3c3d963e1648c3021ec1d1acc",
+      "current": "678b3388c5933489b7c8f84c960adb9d6135bac7fa8c074560d2e47241a22a27"
+    },
+    "src/lib/reading/presentation.ts": {
+      "previous": "0e42332f88768024f25710baf13175fbb58e7bdadbddb8ab3ba95f1e656610e4",
+      "current": "73098a68083e5a12ec7f30f1c1a245940f34354bcd5390a4251b737aba74ab7a"
+    },
+    "src/lib/reading/query.server.ts": {
+      "previous": "4540a5e0b7c775cd4bb8d1b5d279597699765f63304fe6ab27a41027a0b1053f",
+      "current": "17dbf0f30a02a8f21cc8076fc59dcd843357e18499dd447c9c42a07f4bab4b0d"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "ff9015118b1e9126853f5f771b6a4ed476725c04dbf6daad6b9cd22a44b333bb",
+      "current": "a9036a496bb839e2ce997b11be8d4d985ea15e2132e14762189f641728747a11"
+    },
+    "src/lib/server/api/media.server.ts": {
+      "previous": "d84ff88494fd040044994263b767c225ad4bcb62c3087f5bcbc13ed49089330c",
+      "current": "965878c67dc440221ad13c42b878c3836523e1e3c574db8add5ad7c0c0a1c4bc"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "0cb75ea57dfbad2360cc02d41f159384b7cf1ad32099de1293801cfbd72bbe99",
+      "current": "6cb7d686eae1016225aba9b477392ab2632d2d13d8636601a133b441be3c8318"
+    },
+    "src/lib/server/queries/profile.ts": {
+      "previous": "3a59223ee4a4964035fab2b604dae06501465f03e86898603c1fc0d4415295ab",
+      "current": "f9acc3231ab544e12ce90b926f0e3f09b740ace6b9d16dd0c86b3a3a4ac6abc4"
+    },
+    "src/lib/social/public.server.ts": {
+      "previous": "4b459bd3d8d6bf744446da866ae1d15a56ac49d2318017c709692d87ea7b8076",
+      "current": "465f3dc8efa4cd4b3ba784d934c3c981e763c6a2a7e77141d17975ab77acb95d"
+    },
+    "src/lib/ui/client.ts": {
+      "previous": "719c4571b7d8dea8f4145744c836730fc7fcc3713ff6f7c6a5b08757d8956696",
+      "current": "c7b3b6037e8a2ee92ad198211675abc056a1593f6ccfe4b07da486a3c7146399"
+    },
+    "src/lib/ui/components/MediaDetails.svelte": {
+      "previous": "444582103b829a0bc3093a33b7dc0cb4296e5702d1795a0a01e489a090665333",
+      "current": "3efbfeaf1c0eeebfbb82f6932290e134140f1ceed42b5be648240f50872e5ca4"
+    },
+    "src/lib/ui/components/WorkMenu.svelte": {
+      "previous": "05a7ffadd74d936dfeb8aafbaa924b3d161559851c4156e6475ee045016372dc",
+      "current": "5a4a4c37a8d9cec2f165b56430608479a4d828b446d5aa2313011660a1ace2d7"
+    },
+    "src/lib/ui/context-gesture.ts": {
+      "previous": "2af634a542c8a52c8a889b6d8367067cf720c70f422ed16c4d81a3e2c23052b7",
+      "current": "380345a281c606e072a707e438bc9a997ccd4edfae74556cc30fcb51d4155c5f"
+    },
+    "tests/ui-context-gesture.test.ts": {
+      "previous": "9fc9bf85a52ac819c79319b55b5b11e67d5e7d541b8c132817bbb41197bfad7f",
+      "current": "117eaf2373b88c75d761672159dc8340a288e5cf727db6a5d803f4830e2d8167"
+    },
+    "src/app.css": {
+      "previous": "631694ab38197642bc617048b77babae2eff7ee70d990336c1efacfa959bb626",
+      "current": "5dd158ae55d16b42efd493b674d57e994d54529bc50c3229127ed33f064f3a70"
+    },
+    "src/lib/ui/components/Button.svelte": {
+      "previous": "b598c7bf58b9997a8fc0920e1d4e97c40e20447c6f6af3d6481afd88f3fd2479",
+      "current": "fcfbdafa95e017911d88799ec72a69eb578f90c64fd16db756cde832dcf402b5"
+    },
+    "tests/games-db.test.ts": {
+      "previous": "91f3114afc6084decb2777c24183f729c44544f9da8287adfdf648f9900055b4",
+      "current": "2df6a0b6cbcbcf8ee90b69cd2310a8aa64630f9b1de21164f3cd1318dbb43483"
+    },
+    "src/lib/ui/components/MediaHero.svelte": {
+      "previous": "ded5a70d6ef88a7d2132bbc7555b5688166088598c7eab4b9bc1787bdce96441",
+      "current": "919685ee6299a2dfc0f51294f2d8ff623d0ef72527e02ef1d2b1c6a458d3c4e3"
+    },
+    "tests/games.test.ts": {
+      "previous": "1143136b89caadcc495ab4d67323e9336a8c417abddec98139a856ec691d91af",
+      "current": "c9d895913b2cf1a668ccb3109cc16f20c5a7432a62f23e659685c83bffc9f32e"
+    },
+    "tests/ui-medium-completion.test.ts": {
+      "previous": "3cba50dfc169d35c7c205054d870405d20d72b355070da7e4f1eb921ed252010",
+      "current": "1ff37b8f78f41aff00fd0b0466178980669c6e9ce6b307a101a0a8c14438014d"
+    },
+    "src/lib/library.ts": {
+      "previous": "b31602967b67190946ab3ee4864e3a1374c464b9004f6d0aec6fc9b494bdff21",
+      "current": "7dcfa6142531a20bca7822f7c7d9566a64fb49f58c69b97b886cd1bec98ab462"
+    },
+    "src/lib/server/queries/library-content.ts": {
+      "previous": "70007dbf648300d1cb318df0738ecd0d2696dfc6321204ddf22dc49eb140a9f8",
+      "current": "683160158debca8cc6dec013338fdcb192c0a1a9076755b37f599064aabccbc3"
+    },
+    "src/lib/ui/shelves/library.svelte.ts": {
+      "previous": "841537a199ca09e4d482eac80a2ea1480ef90221250af71d7902e4b0e8492ee0",
+      "current": "c68eb963625d06518d08f3624ca91285d5f95c05ff9ac2aba62835ac77def0bb"
+    },
+    "tests/fixtures/library-window.ts": {
+      "previous": "f35f33d7b6d4b2753912d9fbf986bd1d1d638cb6ac0784f885836bfedf9f3ae1",
+      "current": "f1397ce25d1201bd1a27abbd00fb5f5bb16497da0afa1230b9129d4b48d2b2d9"
+    },
+    "src/lib/catalogue/details.server.ts": {
+      "previous": "97b8f3ec22e69d857219c12c5f5bc81b534d23eb2e2245230f0cf6052d8e3e4c",
+      "current": "a4a07f8f71d3b8a10b235d7635f86a6d3fb63458589d054b3512297b03c71d4b"
+    },
+    "src/lib/media/PersonDetails.svelte": {
+      "previous": "e76d07b52610d270770175da763e4608d3281164cc152dfaef66446aa5f838c4",
+      "current": "f375ae0251c89c38db7c648a3e9640873a15a317afbe079a69d56d099b271ef4"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "856ca028088c4a494d3093f9ead2c7e7d548f5299289ad5f205bf292d3276f8d",
+      "current": "63506f6a0d8ee5bc4e1a02b30a31bd065a4bfdfbf7ae3fe5417cb7f9cb24ed68"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "0da75fccbefe61153c78028dfe6b3d840d3188a934b36a14c8abbad9e95ec5eb",
+      "current": "503c166023b424dd80e3873dbb0849ffddf3453aab54ac760d72973f2510676e"
+    },
+    "src/lib/ui/components/FactList.svelte": {
+      "previous": "b4cea3021f3846d93c42f4935cfc712704e0039983007cdb293f6f9c4dc440fe",
+      "current": "28c6ca0774d4ba2db50e240e67ef1c34daf55e483f1614b2522bcab4d4093ab1"
+    },
+    "src/lib/ui/components/MediaDetailRows.svelte": {
+      "previous": "6972fd8e47fdfd2866e7c4d1659913ddca518d771fd7558bb05c6637f4bd9502",
+      "current": "1b53deb6eb507d891a76bd25c161eecc0c4c2dc183e4f5d17a85e154ae7d684e"
+    },
+    "src/lib/ui/components/TextLink.svelte": {
+      "previous": "a9062bba95b455885d1509ab8379e8ab229fa008b0099293b760cb421dd40cff",
+      "current": "b6b8a8129308cc177166acf035e752382c83dab889fd05b48e404d3761a3da86"
+    },
+    "src/lib/ui/shelves/credits.svelte.ts": {
+      "previous": "5e36426aafa85bf06abd2dc428dc689f03f91bdfa26fe9b59bdb541127acd109",
+      "current": "baedc3abd27e0bd20c63a6ae41a7f90b3991aceb5f2d8741864a7f3c48183f82"
+    },
+    "src/routes/api/v1/people/[id]/credits/+server.ts": {
+      "previous": "d28e4027825eb1a84671d0a824c19fc1de3cb78cdda441aa0af405a5bfba0edb",
+      "current": "0990585e69632c54e2b6e51b96f80cd8fc79947bf06ee60f6b6f8cac747c4b79"
+    },
+    "tests/feature-boundaries-db.test.ts": {
+      "previous": "1a9d24843ef915bea5e4d60265102c012977070132a430bc20e6228572aa08cb",
+      "current": "2218ce0fc8ac339a93c8394125fa4f34bc285f2caa02e90c9908b188daf1986f"
+    },
+    "tests/ui-source-freshness.test.ts": {
+      "previous": "d7d2680a0e8383306a0b67e67adda733073a463b1d1a4c0e4266f4314d269941",
+      "current": "894f04cf611ec9c0720e91d880b88cd23affc1749a5277d110ebbde466adab3a"
+    },
+    "docs/roadmap.md": {
+      "previous": "cfbd49530c40a23f56cf33e043feec6a0cdc07ef2417478fe8fba1e0312b236d",
+      "current": "fdaa8781667f35baf6e682abfc7228d74c5a5718a4d0d0a961b1f835e5e21006"
+    },
+    "src/lib/media/DetailPanel.svelte": {
+      "previous": "bb67315adf087dda7858842a59f484f001e2035a88aa5502b75b036f97f4822c",
+      "current": "783c17e55832c84e845546c4a9332b60e77d5df6d9cfecd5a07c9d6a8ef1beb4"
+    },
+    "src/lib/providers/job-policy.ts": {
+      "previous": "ca193ca269c65dfb2093106d669d5d981085af29f4a26547e247b9fce79627ff",
+      "current": "ca10e39f0f89d0a537fc68f3cf65bf388199ac10cd1546670c17ea2a13012535"
+    },
+    "src/lib/providers/job-timing.server.ts": {
+      "previous": "191c67453751f9ff6cfc6802070a3b2657bf4861882742a3847d6cd473810e25",
+      "current": "cea69c931b90d0eb29915975a33d3409e2e0d4ad6f8599acdaea0df253c5c3e9"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "c3e154fa6d1f8b413968c8b36dc0ec96e5fba9041e6856acf494953877b3f0d5",
+      "current": "7d8db982a764e828a62ebde7d4c546ea90fd789101862788e7b8b9eb8c7b2c18"
+    },
+    "src/lib/server/queue/task-controls.server.ts": {
+      "previous": "2b05a916a07718a66cd493142dde77d98a70f81128900dfb0113284032a8382d",
+      "current": "546b49ae1ab2441eda152b08e3503b808bf4eb9e125be5356c1722f0a652faff"
+    },
+    "src/lib/ui/components/DetailCard.svelte": {
+      "previous": "3773b9d274c8f1c06a798d9ffc0e676c18b4a02c150edfc275ffe08be719d4c4",
+      "current": "2e1f156dd848874cd46658012f0c463bdf541e75e08dfc9481606ca7ded02f0b"
+    },
+    "src/lib/ui/components/Dialog.svelte": {
+      "previous": "cc7fcd6e22bb82fbb615ec19082f8b52e2e6eb51f352d486187f5f935ae0e983",
+      "current": "96984061f6f58d355a18940b9f0d148d4bbb29462b77563897508d744f2eeebe"
+    },
+    "src/lib/ui/components/Shelf.svelte": {
+      "previous": "6899707182d370d4c35a55831218215f31eac2baf3dbf2ac0a2db43df48af77d",
+      "current": "91277ccdc1b21d688c9bf4eb6b3403183e42d5dfafc95b23b5a9ae20f971e3fe"
+    },
+    "src/lib/ui/materials/glass.ts": {
+      "previous": "85c7204f229edb5a3c19d64ebc5e57d58bedd6305cc95df19b752ecf0a02f168",
+      "current": "9e135a0aafc37d6d17e40133759298adb0ce21c3802a648f8017383b6cefa843"
+    },
+    "src/lib/ui/shelves/layout.svelte.ts": {
+      "previous": "0395268f496cb6f7f2c0f3b35a4c8a1cbe502ecbed792dd8a3d84d0f55d1b3e8",
+      "current": "87e42f28d36f09e9df7229d65377e096b542f880d8d2cf1a2ed5eab61dbf6a34"
+    },
+    "tests/glass-lifecycle.test.ts": {
+      "previous": "cf7e14db66dc7ac02d29b6202ba460f8cca442292d528ef1dcc5b7ab3041c4a5",
+      "current": "7852f6122c3b6ca66d7d39462d86729fbaf8dd8a0e5d177942627b1f1a3f773a"
+    },
+    "tests/ui-shelf-layout.test.ts": {
+      "previous": "c8a158cf8276c2762e40315714afaf22b3b515e4a98b2cfe6d7c1ce4f7f9896d",
+      "current": "ebc80516cfebd09821b36554c3b12875cf8fc1156995313768e59090ff393868"
+    },
+    "src/lib/media/DetailRows.svelte": {
+      "previous": "395eaef267a7d1cf7c3357ba237187bc872760d1795c625d923a446b1e850750",
+      "current": "658f79eaecfac6342a45fdd334053e5be53d28bf4465d769b2f57d887ceec8be"
+    },
+    "src/lib/ui/artwork-colour.ts": {
+      "previous": "8f68c410639270be321ba0ffa6bb18862297958d24b399a58cfb9303c66a4b85",
+      "current": "a2931d942ac75a0cac1a6078f696cdbb11cbd23abba9925cd9b628c5aa49a2db"
+    },
+    "src/lib/ui/cards/MediaCardMetric.svelte": {
+      "previous": "6d32ac6e8c0e7c1bfd801ab037ae9e4e6624642f5b094a1e24d138af0cdb7b26",
+      "current": "55ce6150d10eea69ff5e0c41ceb68d5cc23ffc5de3499352a17a313f3b346e54"
+    },
+    "src/routes/ui-preview/Demo.svelte": {
+      "previous": "76495e347b7b3045a2ec2cf8ed565f1d047101ad3eed6a3456f6799cd743c16f",
+      "current": "443aa343095a29f0716e8496cd6bb894f13abd92201a42eaffe5b03a3f501381"
+    },
+    "src/routes/ui-preview/demo/fixtures.ts": {
+      "previous": "d0c71993ab05524d456d6c6468ad7b86b83d2510d8175515abbe569daec2a9fe",
+      "current": "5b80af11b8b7d53009b99c3af7e11bdc7357c9a6033fe3dbdad0bb6a4fa55638"
+    },
+    "src/routes/ui-preview/props.ts": {
+      "previous": "24c7e0b8dd1218d591634a074f06212983825d3432752e6f0164d341c89f11e6",
+      "current": "abb90b8308b5346747063eda11833965419905fb296444276943999d44e9b813"
+    },
+    "tests/artwork-colour.test.ts": {
+      "previous": "d335e663676537f0838f0cc559b982b039b3b9042e0b7d36c78175a5d5707c64",
+      "current": "ed4ccabe573313d7cec2d9ebe66d970e1dcb4b6228c0de98962621d54fdf8d66"
+    },
+    "tests/credits.test.ts": {
+      "previous": "b2cf3b817a77e1967d4b04a6427abea3ab36ff3822781d05cb354aae89af561f",
+      "current": "18799bde63cf9bb41b5cc326369f6b3684584704788aa127a09ad1f3fbede91f"
+    },
+    "src/lib/ui/shelves/artwork-reflection.ts": {
+      "previous": "6653a4f3b514f69c1d05964fe5490fc8cc8ee76c10c0347ba07317f12dc24c9f",
+      "current": "c98e3651f98e176fee9228607085b5610d90b0f73a6d08bf96d03a540c5f9cb3"
+    },
+    "tests/ui-shelf-continuation.test.ts": {
+      "previous": "d4043b3471960cae576f188f509b7ce6edd81d81dfd43577c1e4f7d9c4e93c7d",
+      "current": "8624090982dd56c38c12911598c96e32cef58d84acb3c72b02df0528c31e881b"
+    }
+  },
+  "verification": {
+    "hosted": false,
+    "databaseEvidence": [
+      "81 affected database tests passed using uniquely named disposable databases in a separate container. No live history or credentials were modified.",
+      "Final game genre filtering: six game database tests passed, including matching and empty result counts and first-page preview filters; no live data was changed.",
+      "Historical checks before game credits were removed: five IGDB API cases, four grouping cases, two gallery cases and sixteen Steam cases passed. Four now-removed game-credit cases also passed at that stage; they do not validate the final scoped build. Earlier twelve feature-boundary cases passed against isolated disposable databases.",
+      "Current partial credits implementation: twelve feature-boundary and six stored-credit database cases passed in uniquely named disposable databases. Covers stored reviews, edition fallback, ID deduplication, cross-medium reads and shared job policy/scheduling. No live history was changed.",
+      "Housekeeping follow-up: twelve feature-boundary and eight stored-credit cases passed in isolated databases, including edition/genre deduplication, saved person metadata and six-statement publication for 500 titles. No live history was modified.",
+      "Final manual-achievement follow-up: nine stored-credit/achievement cases and twelve feature-boundary cases passed in isolated databases. Validates no-Steam manual tracking, privacy across users, hidden-state counts, source-state restoration and idempotent unlock timestamps.",
+      "Final game/grouping/Steam/gallery/IGDB/shared-taste regression run: 55 passing cases across 6 isolated database suites, in addition to the 21 stored-credit/achievement and permission-boundary cases. No live data was modified."
+    ],
+    "unitEvidence": [
+      "Full unit suite after the final genre and shared hero changes: 1405 passed, 1025 environment-dependent tests skipped, zero failures. Database suites were run separately against isolated disposable databases.",
+      "22 targeted game, Steam, PICS and IGDB unit tests passed. Production build and Svelte checks passed. Code/style/UI inventory checks passed.",
+      "Before game credits were removed, six enrichment adapter tests and nine resource freshness tests passed. Credit-specific tests were subsequently removed with the implementation; see the scoped-removal verification below.",
+      "Scoped removal: 34 targeted tests passed (217 assertions), including remaining IGDB enrichment/Steam review tests, screen credits, shelf freshness, gallery, games and IGDB. Svelte check found zero errors or warnings. UI inventory regenerated successfully; production build passed. Code inventory reports no unused modules. All 20 source/evidence audit checks passed after recording the roadmap-only scope change without altering prior receipts. Source style checked 57 adopted modules; git diff --check passed.",
+      "Steam review language follow-up: shared provider requests English reviews on every page and uses an English-specific cache key. Both enrichment/review unit tests passed (13 assertions); Svelte check reported zero errors/warnings. Two real Witcher 3 pages returned 40 English reviews with zero duplicate IDs and preserved first-page totals when later pages omit them.",
+      "Current review/credit follow-up: 23 targeted IMDb, glass lifecycle, game enrichment and shelf tests passed, including panel height reset on segment changes. Svelte checks reported zero errors/warnings. Production build passed before the final text-box and wheel-isolation refinements; those final source changes are checked separately below.",
+      "Final source check: Svelte reports zero errors and warnings. Code inventory has no unused or preview-only production modules; source style checks 57 adopted modules. UI inventory verifies 66 components, 49 reference recipes and 54 internal renderers. Scoped database tests include selected-edition review fallback and hero payload omission. The full source audit passes all twenty checks. git diff --check passes.",
+      "Housekeeping suite: 1423 passed, 1035 environment-dependent skips and zero failures. The latest caption follow-up is checked separately with the game, credit, expansion, design-system and source-audit regressions. Svelte has zero errors/warnings; code/style/UI inventory checks and production build passed. No dependencies were added during housekeeping.",
+      "Final complete suite: 1423 passed, 1036 environment-dependent skips, zero failures. Follow-up icon-only presentation uses the same checked layout and separate design/source inventory checks. Production build passed; Svelte check has zero errors/warnings. Manual achievement database regressions total nine passing cases; twelve feature-boundary cases also pass."
+    ],
+    "browserEvidence": [
+      "Synthetic two-version fixture in Chromium at desktop and 390-pixel mobile widths. One library card, correct edition navigation, edition-specific playthrough actions and platform display. Shared selector sizing repaired the mobile overlap.",
+      "Chromium preview verified the real public Witcher logo and textless Steam hero, Videos/Images tabs, full gallery, shared artwork labels, profile-image save, admin parent-artwork menus and shared-logo save. Manage contains Version and Platform; selecting the Complete Edition loads its existing playthrough action. The primary Playthrough action and rating separator match the screen menu order.",
+      "Synthetic game menu verified Check in first, the rating divider, Mark as played date choices including On release date, and Select multiple first in Manage. Dated completion and replay actions were submitted through the UI. Shared hero buttons retain 44px height, 20px icons, 8px icon/text gap and 20px trailing padding; final leading icon inset is 16px after user review.",
+      "Chromium verified shared hero metadata weight 650 and overview weight 500, both white at 80% opacity. RPG displays in the hero and Details, preserves its provider genre in the URL, and opens a one-game filtered library result. The hero remains open on dev.",
+      "Game detail-row pass: removed the empty playthrough-selector panel, moved multiple-playthrough selection to the shared Insights filter menu, and metadata-source selection to Manage. Verified original and Complete Edition views, populated progress panels, and Start playthrough opening its dialog in expanded Insights without submitting a change. Gallery loading uses the shared skeleton for the selected empty tab. Hero and Details share the selected platform/release metadata; Details playtime uses hours.",
+      "Chromium measured gallery landscape cards at 255 \u00d7 143.4375 px with the same shared Shelf width rules as Progress. Custom artwork menu pills measured 37 \u00d7 28 px with 14 px radius both before and while opened; the old context-button square override is removed at MediaCard root.",
+      "Before game credits were removed, real Steam reviews rendered and Load more reviews increased the rendered count from 20 to 40. Anonymous provider reads verified no duplicate IDs between those pages, and absent later-page totals are preserved from the first page. The earlier Wikidata person/filmography experiment is excluded from this build.",
+      "Review follow-up in Chromium: card expands to 560px, preserves its 212px minimum height, 20px padding and 16px gap. Text remains 56px from the card top through sampled return widths of 560, 536, 515, 497 and 484px; the temporary line clamp derives from available text height. The backdrop is transparent with 12px blur, card optics remain none, click-outside closes, and scrolling over the expanded card retained the underlying detail scrollTop at 815.5. Community panels returned to Overview height when switching back. Mobile expansion was checked at 390\u00d7844 before the final whole-line and wheel-bubbling refinements; those final refinements were checked on desktop.",
+      "Chromium person preview verified portrait/name/link header, shared About/Details cards, Overview/Statistics segment, two real-data medium/genre charts and Open-arrow game-card controls. About promoted to 560px with 20px radius, then restored its shelf slot. Public TMDB preview biographies and birth facts were read from public profile pages; the disposable API fixture still returns 401, so authenticated full-filmography enrichment remains unverified.",
+      "Chromium verified gallery reflection canvases and shared segment registration; empty achievement segments are disabled, real Witcher icons load at 64x64, and its original insight-style cards expose Mark unlocked/locked context actions. Arrival and Severance direct detail previews open with real public TMDB metadata and stored cast. Temporary QA tabs were closed.",
+      "Final compact achievement verification in Chromium: 128px card height, 112px icon and 8px inset. Locked header has blur(4px), promoted header has none, and expansion reaches approximately 560px without shrinking the original card. Fresh details retain unconfirmed resources until initial loading; stored credits and achievements render. Shared rows keep playable children first and Activity last."
+    ],
+    "performanceEvidence": [
+      "Final local synthetic catalogue: 6000 game records, 2000 groups. A 60-card searched page including count/hydration took 29.66\u201338.22 ms across ten warmed samples; cold 59.48 ms. Synthetic benchmark records were removed. These are local host-to-container measurements, not hosted production timings."
+    ],
+    "remaining": [
+      "Real authenticated IGDB catalogue responses have not been checked in this session.",
+      "Gallery and menu interactions were checked in Chromium; they have not been exercised in Firefox or WebKit in this pass.",
+      "Cast coverage is limited to IMDb principal actors with uniquely resolved stable identities; comprehensive cast/crew remains parked. Live authenticated TMDB matching/profile enrichment remains unverified in this session."
+    ]
+  }
+}

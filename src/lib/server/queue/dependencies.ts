@@ -3,7 +3,7 @@
 export const observationKinds = [
   'jellyfin.library', 'jellyfin.sync', 'jellyfin.bootstrap', 'jellyfin.delta',
   'catalogue.user-scan', 'trakt.import', 'trakt.lists-import', 'seerr.sync',
-  'steam.sync', 'steam.achievements', 'igdb.steam-metadata',
+  'steam.sync', 'steam.achievements', 'steam.appinfo', 'igdb.steam-metadata','igdb.game-credits',
   'tmdb.refresh', 'tmdb.recommendations', 'igdb.recommendations', 'trakt.recommendations', 'trakt.air-schedule',
 ];
 const kinds = (values: string[]) => `(${values.map(value => `'${value}'`).join(',')})`;

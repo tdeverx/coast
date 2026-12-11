@@ -43,6 +43,8 @@ export type LiquidGlassOptions = {
   enabled?: boolean;
   surface?: Partial<GlassSurface>;
   renderer?: 'auto' | 'css';
+  /** Preserve paint/lighting without sampling or filtering the backdrop. */
+  optics?: boolean;
   /** UI reference previews are independent of the user's Liquid glass preference. */
   preview?: boolean;
 };
@@ -237,7 +239,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
     node.dataset.coastGlassRenderer = state;
     applySurface(variant, surface);
     // Literal values also avoid Safari 18/Sonoma's backdrop CSS-variable bug (297620).
-    const filter = node.style.getPropertyValue('--coast-glass-filter');
+    const filter = typeof requested!=='boolean'&&requested.optics===false?'none':node.style.getPropertyValue('--coast-glass-filter');
     node.style.setProperty('-webkit-backdrop-filter', filter);
     node.style.setProperty('backdrop-filter', filter);
     definition?.remove();
@@ -254,7 +256,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
   function render() {
     const options = typeof requested === 'boolean' ? { enabled: requested } : requested;
     // CSS surfaces have no size-dependent map and follow accessibility settings in CSS.
-    const needsNative = nativeSupported && options.enabled !== false && options.renderer !== 'css' && options.surface?.refraction !== 0;
+    const needsNative = nativeSupported && options.optics !== false && options.enabled !== false && options.renderer !== 'css' && options.surface?.refraction !== 0;
     if (needsNative && !resize) {
       resize = new ResizeObserver(schedule);
       resize.observe(node);
@@ -286,6 +288,7 @@ export function liquidGlass(node: HTMLElement, requested: boolean | LiquidGlassO
     const material = options.surface ? { ...preset, ...options.surface } : preset;
     const enabled =
       nativeSupported &&
+      options.optics !== false &&
       !appearancePreferences?.matches &&
       options.renderer !== 'css' &&
       material.refraction > 0 &&

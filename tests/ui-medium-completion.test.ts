@@ -20,6 +20,7 @@ async function commands(path: string, props: Record<string, unknown>) {
       return {
         finish: typeof finish === 'function' ? finish : undefined,
         chooseFinishDate: typeof chooseFinishDate === 'function' ? chooseFinishDate : undefined,
+        chooseReplayDate: typeof chooseReplayDate === 'function' ? chooseReplayDate : undefined,
         complete: typeof complete === 'function' ? complete : undefined,
         chooseDate: typeof chooseDate === 'function' ? chooseDate : undefined,
         endReread: typeof endReread === 'function' ? endReread : undefined,
@@ -82,8 +83,16 @@ test('game date dialogs retain the selected playthrough while changing the surro
   owner.replaceWork(otherWork);
   await owner.save();
   expect(calls).toHaveLength(1);
-  expect(calls[0].path).toBe(`game-playthroughs/${playthroughId}`);
-  expect(calls[0].method).toBe('PATCH');
-  expect(calls[0].body).toMatchObject({ status: 'completed' });
+  expect(calls[0].path).toBe(`games/${userWork}/played`);
+  expect(calls[0].method).toBe('POST');
+  expect(calls[0].body).toMatchObject({playthroughId,platform:'PC'});
   expect(new Date((calls[0].body as { completedAt: string }).completedAt).getTime()).toBeLessThanOrEqual(Date.now());
+});
+
+test('dated game replay keeps its original title and platform through navigation',async()=>{
+ const {owner,calls}=await commands('src/lib/ui/work-menu/GameCommands.svelte',{workId:userWork,gameData:{platforms:['PC'],playthrough:null},ensure:async()=>({}),changed:async()=>{}});
+ await owner.chooseReplayDate();owner.replaceWork(otherWork);await owner.save();
+ expect(calls).toHaveLength(1);expect(calls[0].path).toBe(`games/${userWork}/replay`);expect(calls[0].method).toBe('POST');
+ expect(calls[0].body).toMatchObject({platform:'PC'});
+ expect(new Date((calls[0].body as {startedAt:string}).startedAt).getTime()).toBeLessThanOrEqual(Date.now());
 });

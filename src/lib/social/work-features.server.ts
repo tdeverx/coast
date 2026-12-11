@@ -57,7 +57,7 @@ export async function workTasteFeatures(ids:string[],policy?:MetadataPolicy,audi
  coalesce(nullif(g.developers,'{}'::text[]),pg.developers,'{}'::text[]) as developers,coalesce(nullif(g.publishers,'{}'::text[]),pg.publishers,'{}'::text[]) as publishers,
  coalesce(saved.features,'[]'::jsonb) as features
  from works w left join media m on m.id=w.id left join metadata_overrides o on o.media_id=m.id
- left join games g on g.id=w.id left join game_variants v on v.game_id=w.id left join games pg on pg.id=v.parent_id
+ left join games g on g.id=w.id left join game_variants v on v.game_id=w.id and v.kind is not null left join games pg on pg.id=v.parent_id
  left join lateral (
   select jsonb_agg(f.features order by (f.work_id=w.id) desc,f.updated_at desc,f.provider) as features,
    bool_or(f.provider='tmdb' and f.features->'cast'->0 is not null) as has_cast

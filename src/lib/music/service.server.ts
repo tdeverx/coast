@@ -53,6 +53,6 @@ export async function personaliseMusicItems(viewerId: string | null, items: Musi
   return items.map(item => {
     const preference = item.workId ? preferences.get(item.workId) : undefined;
     return preference ? { ...item, title: preference.title ?? item.title, artworkUrl: preference.posterPath ?? item.artworkUrl,
-      backdropUrl: preference.backdropPath ?? item.backdropUrl } : item;
+      backdropUrl: preference.backdropPath ?? item.backdropUrl,artwork:preference.artwork } : item;
   });
 }

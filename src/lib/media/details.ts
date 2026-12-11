@@ -5,6 +5,7 @@ export interface Review {
   text: string;
   date?: string;
   rating?: number;
+  recommendation?:boolean;
   spoiler: boolean;
   url: string;
 }
@@ -23,6 +24,9 @@ export interface MediaInsights {
   pages: number;
 }
 export interface PersonDetails {
+  aliases?: string[];
+  imdbId?: string;
+  links?: {label:string;href:string}[];
   id: number;
   name: string;
   biography: string;

@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { getDb, type Database } from '../../server/db';
 import { works, ratings } from '../../server/db/schema';
 import { DomainError } from '../errors';
+import { sharedGameId } from '../games/groups.server';
 
 export const ratingValueSchema = v.nullable(
   v.pipe(
@@ -29,6 +30,7 @@ export async function rateInTransaction(
 ) {
   v.parse(v.pipe(v.string(), v.uuid()), userId);
   const input = v.parse(ratingInputSchema, raw);
+  input.mediaId=await sharedGameId(tx,input.mediaId);
   await requireWorkFeature(tx,userId,input.mediaId);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
   const [item] = await tx.select({ id: works.id }).from(works).where(eq(works.id, input.mediaId));

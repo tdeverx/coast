@@ -15,7 +15,7 @@ import { createResource } from '#lib/ui/resource.svelte.js';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { ApiError } from '#lib/ui/client.js';
 import {
-  libraryBrowsePaths,librarySortOptions,libraryGenres,librarySegments,libraryEntityOptions,libraryCountTitle,
+  libraryBrowsePaths,librarySortOptions,libraryGenres,gameGenres,librarySegments,libraryEntityOptions,libraryCountTitle,
   type LibrarySort,type LibrarySegment,
   libraryTitles,
   librarySelections,
@@ -24,6 +24,7 @@ import {
 } from '#lib/library.js';
 import type { ShelfSource, ShelfControl } from './types';
 import { readingTypeOptions } from '#lib/ui/filter-options.js';
+import { genreLabel } from '#lib/ui/labels.js';
 
 export type LibrarySourceOptions = {
   title?:string;
@@ -559,7 +560,7 @@ export function createLibrarySource(getOptions: () => LibrarySourceOptions): She
         ]:[],
         ...layout==='grid'&&!preview?[
           {type:'select' as const,section:'order' as const,label:'Sort by',value:sort,options:librarySortOptions,change:(value:string)=>{sort=value as LibrarySort;void load(1);}},
-          ...surface==='watch'&&!collection&&kind!=='collection'?[{type:'select' as const,label:'Genre',value:selectedGenre,options:[{value:'',label:'All genres'},...[...new Set([...libraryGenres,...(selectedGenre?[selectedGenre]:[])])].sort().map(value=>({value,label:value}))],change:(value:string)=>{genreOverride=value;void load(1);}}]:[],
+          ...(surface==='watch'||surface==='play')&&!collection&&kind!=='collection'?[{type:'select' as const,label:'Genre',value:selectedGenre,options:[{value:'',label:'All genres'},...[...new Set([...(surface==='play'?gameGenres:libraryGenres),...(selectedGenre?[selectedGenre]:[])])].sort().map(value=>({value,label:genreLabel(value)}))],change:(value:string)=>{genreOverride=value;void load(1);}}]:[],
           ...surface==='listen'&&getOptions().segments&&!getOptions().entitySegments?[{type:'select' as const,label:'Music type',value:selection,options:selections.filter(option=>segment==='all'||option.value!=='artist'),change:(value:string)=>{selection=value;void load(1);}}]:[],
         ]:[],
         ...surface === 'watch'&&getOptions().kindControl!==false

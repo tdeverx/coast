@@ -1,3 +1,4 @@
+import { sharedGameId } from '../games/groups.server';
 import { lockFeaturePolicyInTransaction, requireWorkFeature } from '#lib/server/features.js';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -34,8 +35,9 @@ async function ownedList(tx: Transaction, userId: string, listId: string) {
 }
 export async function createList(userId: string, raw: v.InferInput<typeof createListInputSchema>) {
   v.parse(uuidSchema, userId);
-  const { mediaId, ...input } = v.parse(createListInputSchema, raw);
+  let { mediaId, ...input } = v.parse(createListInputSchema, raw);
   return getDb().transaction(async (tx) => {
+    if(mediaId)mediaId=await sharedGameId(tx,mediaId);
     if (mediaId) await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     if (mediaId) {
@@ -146,6 +148,7 @@ export async function addListItem(
   if (restorePosition !== undefined)
     v.parse(v.pipe(v.number(), v.integer(), v.minValue(0)), restorePosition);
   return getDb().transaction(async (tx) => {
+    mediaId=await sharedGameId(tx,mediaId);
     await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     const list = await ownedList(tx, userId, listId);

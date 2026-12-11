@@ -1,4 +1,5 @@
 import { awardArtwork } from './award-artwork.server';
+import {tmdbGallery} from './gallery.server';
 import { tmdbArtwork } from './artwork';
 import { tmdbCastFeatures, tmdbCrewFeatures } from './taste-credits';
 import * as v from 'valibot';
@@ -190,6 +191,12 @@ export class TmdbAdapter implements MetadataProvider {
     });
     return `${path}?${query}`;
   }
+  async findPersonByImdb(imdbId:string,signal?:AbortSignal) {
+    if(!/^nm[0-9]+$/.test(imdbId))throw new Error('Invalid IMDb person ID.');
+    const data=v.parse(v.object({person_results:v.array(v.object({id:v.pipe(v.number(),v.safeInteger(),v.minValue(1)),name:v.string(),profile_path:v.nullish(v.string())}))}),
+      await this.request(this.path(`/3/find/${imdbId}`,{external_source:'imdb_id'}),{signal}));
+    return data.person_results.map(person=>({id:person.id,name:person.name,portrait:tmdbArtwork(person.profile_path,'w342')}));
+  }
   async findExternalId(source: 'imdb' | 'tvdb', id: string, kind: DiscoverKind | 'episode') {
     const key = kind === 'movie' ? 'movie_results' : kind === 'show' ? 'tv_results' : 'tv_episode_results';
     const match = v.object({ ...item.entries, show_id: number });
@@ -209,6 +216,7 @@ export class TmdbAdapter implements MetadataProvider {
   awardArtwork(id: string, signal: AbortSignal) {
     return awardArtwork(this.request, id, signal);
   }
+  gallery(path:string,signal?:AbortSignal){return tmdbGallery(this.request,path,signal);}
   async awardDiscovery(signal: AbortSignal) {
     const movie = Math.random() < 0.5;
     const data = v.parse(result, await this.request(this.path('/3/discover/' + (movie ? 'movie' : 'tv'), {

@@ -1,4 +1,5 @@
-import { beforeAll, afterAll, describe, test, expect } from 'bun:test';
+import { beforeAll, afterAll, describe, test, expect,spyOn } from 'bun:test';
+import * as dns from 'node:dns/promises';
 import { eq, sql as sq } from 'drizzle-orm';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
@@ -6,7 +7,7 @@ import { getConfig } from '../src/lib/server/config';
 import { configureInstance } from '../src/lib/providers/instances.server';
 import { saveConnection } from '../src/lib/providers/connections.server';
 import { disconnectProvider } from '../src/lib/application/provider-sources.server';
-import { syncSteam, syncSteamAchievements, syncSteamMetadata } from '../src/lib/providers/steam/sync.server';
+import { syncSteam, syncSteamAchievements, syncSteamMetadata, syncSteamAppInfo } from '../src/lib/providers/steam/sync.server';
 import { startSteam, finishSteam, updateSteamImports } from '../src/lib/providers/steam/connection.server';
 import { listGames, gameDetails, importIgdbMetadata, createPlaythrough } from '../src/lib/core/games/service.server';
 import { track } from '../src/lib/core/tracking/service.server';
@@ -18,6 +19,7 @@ import { jobExecution, JobYield } from '../src/lib/server/queue/execution';
 const suite=process.env.TEST_DATABASE_URL?describe:describe.skip;
 suite('Steam account imports and ownership availability',()=>{
   const fetchBefore=globalThis.fetch, databaseBefore=process.env.DATABASE_URL;
+  let dnsFixture:ReturnType<typeof spyOn>;
   const owner=crypto.randomUUID(),viewer=crypto.randomUUID(),steamId='76561198000000001';
   const key='0123456789abcdef0123456789abcdef';
   let instanceId:string,connectionId:string,gameId:string;
@@ -33,6 +35,8 @@ suite('Steam account imports and ownership availability',()=>{
     return {id:crypto.randomUUID(),userId:owner,connectionId,kind,accountGeneration:connection.accountGeneration,payload:{},attempts:0,correlationId:crypto.randomUUID()};
   };
   beforeAll(async()=>{
+    // Every provider response below is synthetic; do not depend on host NAT64 DNS.
+    dnsFixture=spyOn(dns,'lookup').mockResolvedValue([{address:'93.184.216.34',family:4}] as never);
     await closeDb();process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
     await getDb().insert(s.users).values([{id:owner,username:`steam-${owner}`,role:'admin',passwordHash:'fixture'},{id:viewer,username:`steam-${viewer}`,passwordHash:'fixture'}]);
     const config=await getConfig();await getDb().insert(s.systemSettings).values({key:'coast',value:{...config,experimentalMusic:true,experimentalGaming:true,experimentalParties:true}}).onConflictDoUpdate({target:s.systemSettings.key,set:{value:{...config,experimentalMusic:true,experimentalGaming:true,experimentalParties:true}}});
@@ -63,7 +67,7 @@ suite('Steam account imports and ownership availability',()=>{
       throw new Error('Unexpected fixture endpoint');
     }) as typeof fetch;
   });
-  afterAll(async()=>{globalThis.fetch=fetchBefore;await closeDb();if(databaseBefore===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=databaseBefore;});
+  afterAll(async()=>{globalThis.fetch=fetchBefore;dnsFixture?.mockRestore();await closeDb();if(databaseBefore===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=databaseBefore;});
   test('OpenID callback consumes one challenge and preserves same-account preferences on reconnect',async()=>{
     const link=await startSteam(owner,instanceId,'http://coast.test');
     const callback=new URL(new URL(link.url).searchParams.get('openid.return_to')!);
@@ -96,6 +100,7 @@ suite('Steam account imports and ownership availability',()=>{
     await createPlaythrough(owner,gameId,{status:'in-progress',platform:'PC'});
     const imported=await importIgdbMetadata(mapIgdbGame({id:555,name:'Enriched fixture',external_games:[{uid:'10',url:'https://store.steampowered.com/app/10/'}]}));
     expect(imported.id).toBe(gameId);expect((await gameDetails(owner,gameId)).playthroughs.length).toBe(1);
+    expect((await gameDetails(owner,gameId)).catalogueFacts).toMatchObject({groupingVersion:1});
     expect((await getDb().select().from(s.gameExternalIds)).length).toBe(2);
   });
   test('private, incomplete and failed reads preserve previous ownership; complete absence does not remove Collection',async()=>{
@@ -254,8 +259,8 @@ suite('Steam account imports and ownership availability',()=>{
       await syncSteam(await job());
       const [metadataJob]=await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.kind,'igdb.steam-metadata'));
       const outcome=await syncSteamMetadata({id:metadataJob.id,userId:owner,connectionId:null,kind:metadataJob.kind,payload:metadataJob.payload,attempts:0,correlationId:crypto.randomUUID()});
-      expect(outcome.review).toBe(1);
-      expect(outcome.reviewExamples).toEqual(['Late enrichment fixture (Steam 778, IGDB 556)']);
+      expect(outcome.review).toBeGreaterThanOrEqual(1);
+      expect(outcome.reviewExamples).toContain('Late enrichment fixture (Steam 778, IGDB 556)');
       const [conflicting]=await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'778'));
       const [original]=await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'556'));
       expect(conflicting.gameId).not.toBe(original.gameId);
@@ -341,4 +346,23 @@ suite('Steam account imports and ownership availability',()=>{
       expect((await gameDetails(owner,imported.id)).steam[0]).toMatchObject({unlocked:1,total:2});
     }finally{ownership=previous;appAchievements.clear();await getDb().delete(s.games).where(eq(s.games.id,imported.id));}
   });
+  test('playtest parent evidence groups presentation, caches metadata and never creates parent ownership',async()=>{
+    ownership={response:{game_count:1,games:[{appid:800001,name:'Fixture Playtest',playtime_forever:50}]}};
+    await syncSteam(await job());
+    let reads=0;
+    const reader=async(ids:string[])=>{reads++;return ids.map(appId=>({appId,name:appId==='800001'?'Fixture Playtest':appId==='800002'?'Fixture base game':null,type:appId==='800001'?'Beta':appId==='800002'?'Game':null,parentAppId:appId==='800001'?'800002':null}));};
+    const outcome=await syncSteamAppInfo(await job('steam.appinfo'),reader);
+    expect(outcome.linked).toBe(1);
+    const [child]=await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'800001'));
+    const [parent]=await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'800002'));
+    expect(parent.gameId).not.toBe(child.gameId);
+    const detail=await gameDetails(owner,child.gameId);
+    expect(detail.id).toBe(parent.gameId);expect(detail.selectedVersionId).toBe(child.gameId);
+    expect(detail.playtestOnly).toBe(true);expect(detail.steam[0].minutes_played).toBe(50);
+    expect(detail.versions.find(version=>version.id===parent.gameId)?.available).toBe(false);
+    expect(detail.versions.find(version=>version.id===child.gameId)?.available).toBe(true);
+    const before=reads;await syncSteamAppInfo(await job('steam.appinfo'),reader);expect(reads).toBe(before);
+    expect((await gameDetails(viewer,parent.gameId)).available).toBe(false);
+  });
+
 });

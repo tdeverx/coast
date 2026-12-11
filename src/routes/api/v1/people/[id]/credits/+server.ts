@@ -11,7 +11,7 @@ export const GET = async ({ locals, params, url }) => {
     department = url.searchParams.get('department') ?? 'all',
     scope = url.searchParams.get('scope') ?? 'all';
   if (
-    !['all', 'movie', 'show'].includes(type) ||
+    !['all', 'movie', 'show', 'game'].includes(type) ||
     !department.trim() ||
     department.length > 80 ||
     !['all', 'library', 'known'].includes(scope)

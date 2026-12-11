@@ -403,24 +403,24 @@ run('concurrent changes retry promptly and large backlogs continue in bounded ba
  }
  await sql`delete from outbox_actions where kind='taste.refresh'`;
 });
-run('verified game parent supplies presentation, never transfers ownership or identities',async()=>{
- const parentId=801991,childId=801992,ancestorId=801990;
- const parent=await importIgdbMetadata(mapIgdbGame({id:parentId,name:'Fixture main game',parent_game:{id:ancestorId,name:'Earlier verified parent'}}));
- const child=await importIgdbMetadata(mapIgdbGame({id:childId,name:'Fixture Playtest',parent_game:{id:parentId,name:'Fixture main game',cover:{image_id:'parent_cover'},genres:[{name:'Adventure'}]},external_games:[{uid:'901992',url:'https://store.steampowered.com/app/901992/'}]}));
+run('verified editions share presentation and relationships without transferring provider ownership or identities',async()=>{
+ const parentId=801991,childId=801992;
+ const parent=await importIgdbMetadata(mapIgdbGame({id:parentId,name:'Fixture main game'}));
+ const child=await importIgdbMetadata(mapIgdbGame({id:childId,name:'Fixture Gold edition',version_parent:{id:parentId,name:'Fixture main game',cover:{image_id:'parent_cover'},genres:[{name:'Adventure'}]},external_games:[{uid:'901992',url:'https://store.steampowered.com/app/901992/'}]}));
  const sql=getSql();try{
-  expect(await sql`select * from game_variants where game_id=${parent.id}`).toHaveLength(1);
   await track(user,{mediaId:child.id,action:'collect',value:true});
-  const presentation=await gameDetails(user,child.id);expect(presentation.title).toBe('Fixture Playtest');expect(presentation.posterPath).toContain('parent_cover');
-  const [variant]=await sql`select parent_id from game_variants where game_id=${child.id}`;
-  expect((await sql`select * from tracking_state where user_id=${user} and media_id=${variant.parent_id}`)).toHaveLength(0);
+  const presentation=await gameDetails(user,child.id);
+  expect(presentation.id).toBe(parent.id);expect(presentation.title).toBe('Fixture main game');expect(presentation.posterPath).toContain('parent_cover');
+  expect(presentation.selectedVersionId).toBe(child.id);expect(presentation.available).toBe(false);
+  expect((await sql`select * from tracking_state where user_id=${user} and media_id=${parent.id} and collected`)).toHaveLength(1);
   expect((await sql`select game_id from game_external_ids where provider='steam' and external_id='901992'`)[0].game_id).toBe(child.id);
   expect((await workTasteFeatures([child.id])).get(child.id)?.genres?.[0].name).toBe('Adventure');
-  const refreshed=await importIgdbMetadata(mapIgdbGame({id:childId,name:'Fixture Playtest',genres:[{name:'Puzzle'}],external_games:[{uid:'901992',url:'https://store.steampowered.com/app/901992/'}]}));
+  const refreshed=await importIgdbMetadata(mapIgdbGame({id:childId,name:'Fixture Gold edition',genres:[{name:'Puzzle'}],external_games:[{uid:'901992',url:'https://store.steampowered.com/app/901992/'}]}));
   expect(refreshed.id).toBe(child.id);
-  expect(await sql`select * from game_variants where game_id=${child.id}`).toHaveLength(0);
-  expect((await gameDetails(user,child.id)).posterPath).toBeNull();
-  expect((await workTasteFeatures([child.id])).get(child.id)?.genres?.[0].name).toBe('Puzzle');
- }finally{await sql`delete from games where id in (select game_id from game_external_ids where provider='igdb' and external_id in ('801990','801991','801992'))`;}
+  // An omitted relationship cannot silently split previously consolidated personal state.
+  expect(await sql`select * from game_variants where game_id=${child.id} and kind='edition'`).toHaveLength(1);
+  expect((await gameDetails(user,child.id)).id).toBe(parent.id);
+ }finally{await sql`delete from games where id in (select game_id from game_external_ids where provider='igdb' and external_id in ('801991','801992'))`;}
 });
 
 run('taste jobs freeze ten users, commit the cursor with publication and resume without repeating completed users',async()=>{
