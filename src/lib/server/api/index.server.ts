@@ -31,7 +31,7 @@ import { requireVisible } from '#lib/social/privacy.server.js';
 import { previewProjection, approveProjection, reviewProjection } from '#lib/collection/projection.server.js';
 import { previewSourceChange } from '#lib/collection/source-changes.server.js';
 import { artistMusicQueue, musicQueue, savedMusicQueue, savedMusicQueuePage } from '#lib/music/queue.server.js';
-import { collectionData, collectionParameters, workActionData, workActionLists, workCards } from '#lib/collection/query.server.js';
+import { collectionData, collectionParameters, workActionData, workActionLists, workCards, workCardsById } from '#lib/collection/query.server.js';
 import { missingDemand, adminDemand } from '#lib/collection/demand.server.js';
 import { musicHistory, musicArtistTrackChoices, removeMusicListen, resetMusicPosition } from '#lib/music/history.server.js';
 import {musicChildren} from '#lib/music/details.server.js';
@@ -196,14 +196,14 @@ export const handler: RequestHandler = async (event) => {
       if(method==='GET') {
         if(action==='friends'){
           const roster=await social.friends(uid,page,v.parse(v.picklist(['all','accepted','pending']),url.searchParams.get('state')??'all'));
-          const cards=await workCards(uid,uid,[...new Set(roster.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]))]);
-          return Response.json(roster.map(friend=>{const card=cards.find(card=>('workId' in card?card.workId??card.id:card.id)===friend.backgroundWorkId);return {...friend,backgroundArtwork:card?.backdrop||card?.poster};}));
+          const cards=await workCardsById(uid,uid,[...new Set(roster.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]))]);
+          return Response.json(roster.map(friend=>{const card=friend.backgroundWorkId?cards.get(friend.backgroundWorkId):undefined;return {...friend,backgroundArtwork:card?.backdrop||card?.poster};}));
         }
         if(action==='feed')return Response.json(await activityFeed(uid,Object.fromEntries(url.searchParams)));
         if(action==='popular'){
           const category=v.parse(v.picklist(['all','screen','game','music','reading']),url.searchParams.get('category')??'screen');
-          const ranked=await friendDiscovery(uid,category),cards=await workCards(uid,uid,ranked.map(row=>row.workId));
-          return Response.json({items:ranked.flatMap(row=>{const item=cards.find(card=>card.id===row.workId);return item?[{...item,captionSubtitle:`${row.friends} ${row.friends===1?'friend':'friends'}`}]:[];}),hasMore:false,next:null});
+          const ranked=await friendDiscovery(uid,category),cards=await workCardsById(uid,uid,ranked.map(row=>row.workId));
+          return Response.json({items:ranked.flatMap(row=>{const item=cards.get(row.workId);return item?[{...item,captionSubtitle:`${row.friends} ${row.friends===1?'friend':'friends'}`}]:[];}),hasMore:false,next:null});
         }
         if(action==='reactions')return Response.json(await reactionSummary(uid,v.parse(v.picklist(['work','activity']),url.searchParams.get('targetKind')),(url.searchParams.get('ids')??'').split(',').filter(Boolean)));
         if(action==='works'&&path.length===2)return Response.json(await workSocial(uid,(url.searchParams.get('ids')??'').split(',').filter(Boolean),request.signal));
@@ -218,8 +218,8 @@ export const handler: RequestHandler = async (event) => {
           (await import('#lib/social/checkins-query.server.js')).checkinArtistTracks(uid,uuid(url.searchParams.get('workId')),page)));
         if(action==='checkins'){
           const live=await (await import('#lib/social/presence.server.js')).presence(uid);
-          const cards=await workCards(uid,uid,live.map((item:{workId:string})=>item.workId));
-          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.find(card=>('workId' in card?card.workId??card.id:card.id)===item.workId);return {...item,artwork:card?.backdrop||card?.poster};}));
+          const cards=await workCardsById(uid,uid,live.map((item:{workId:string})=>item.workId));
+          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:card?.backdrop||card?.poster};}));
         }
       } else if(method==='POST') {
         const input=await readBody(request);

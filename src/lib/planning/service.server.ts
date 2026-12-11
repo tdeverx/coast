@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { requireFriends } from '#lib/social/service.server.js';
-import { workCards } from '#lib/collection/query.server.js';
+import { workCards,workCardsById } from '#lib/collection/query.server.js';
 import { notify, notifyMany } from '#lib/server/notifications/index.js';
 import { pagination,PAGE_SIZE } from '#lib/server/queries/pagination.js';
 const uuid=v.pipe(v.string(),v.uuid());
@@ -40,8 +40,7 @@ export async function planningData(userId:string,url:URL){
   const [count]=await db`select count(*)::int as total from media_plans p join works w on w.id=p.work_id where p.user_id=${userId} and p.state='scheduled' and (w.category=${category} or ${category}='reading' and w.category in ('book','comic')) and (w.category='screen' and ${config.features.screen} or (w.category='music' and ${config.experimentalMusic}) or (w.category='game' and ${config.experimentalGaming}) or (w.category='book' and ${config.experimentalBooks}) or (w.category='comic' and ${config.experimentalComics}))`;
   const paging=pagination(count.total,requested);
   const rows=await db<{id:string;workId:string;startsAt:Date;party:boolean;friends:string[]}[]>`select p.id,p.work_id as "workId",p.starts_at as "startsAt",p.party,p.friends from media_plans p join works w on w.id=p.work_id where p.user_id=${userId} and p.state='scheduled' and (w.category=${category} or ${category}='reading' and w.category in ('book','comic')) and (w.category='screen' and ${config.features.screen} or (w.category='music' and ${config.experimentalMusic}) or (w.category='game' and ${config.experimentalGaming}) or (w.category='book' and ${config.experimentalBooks}) or (w.category='comic' and ${config.experimentalComics})) order by p.starts_at,p.id limit ${PAGE_SIZE} offset ${(paging.page-1)*PAGE_SIZE}`;
-  const cards=await workCards(userId,userId,[...new Set(rows.map(row=>row.workId as string))]);
-  const cardsById=new Map(cards.map(card=>[(('workId' in card?card.workId:undefined)??card.id),card]));
+  const cardsById=await workCardsById(userId,userId,[...new Set(rows.map(row=>row.workId as string))]);
   return {view,category,...paging,total:count.total,plans:rows,items:rows.flatMap(row=>{const card=cardsById.get(row.workId);return card?[{...card,captionSubtitle:new Date(row.startsAt).toLocaleString(),entryId:row.id}]:[];})};
  }
  if(!categoryEnabled(config,category))return {view,category,page:1,pages:1,total:0,plans:[],items:[]};

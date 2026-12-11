@@ -43,6 +43,22 @@ export async function linkGameVariant(tx:Tx,gameId:string,parentId:string,kind:G
   on conflict(user_id,media_id) do update set value=excluded.value,source=excluded.source,updated_at=excluded.updated_at`);
  await tx.execute(sql`delete from ratings where media_id in (${members}) and media_id<>${root}::uuid`);
  await tx.execute(sql`update list_items set media_id=${root}::uuid where media_id in (${members}) and media_id<>${root}::uuid`);
+ // Normal lists contain a title once; playlists deliberately retain repeated entries.
+ // Keep the first occurrence in the established list order, including its ID/date.
+ const removed=await tx.execute<{list_id:string}>(sql`with ranked as (
+  select li.id,row_number() over(partition by li.list_id order by li.position,li.added_at,li.id) as rank
+  from list_items li join lists l on l.id=li.list_id where li.media_id=${root}::uuid and not l.playlist
+ ) delete from list_items target using ranked where target.id=ranked.id and ranked.rank>1 returning target.list_id`);
+ const compact=[...new Set(Array.from(removed,row=>row.list_id))];
+ if(compact.length){
+  const affectedLists=sql.join(compact.map(id=>sql`${id}::uuid`),sql`,`);
+  await tx.execute(sql`with positions as (
+   select id,(row_number() over(partition by list_id order by position,added_at,id)-1)::int as position
+   from list_items where list_id in (${affectedLists})
+  ) update list_items target set position=positions.position from positions where target.id=positions.id and target.position is distinct from positions.position`);
+  await tx.execute(sql`update lists set updated_at=now() where id in (${affectedLists})`);
+ }
+
  await tx.execute(sql`insert into up_next(user_id,media_id,created_at) select user_id,${root}::uuid,min(created_at) from up_next where media_id in (${members}) group by user_id on conflict(user_id,media_id) do nothing`);
  await tx.execute(sql`delete from up_next where media_id in (${members}) and media_id<>${root}::uuid`);
  for(const user of affected)await enqueueCollectionProjectionInTransaction(tx,user.user_id);

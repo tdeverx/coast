@@ -339,20 +339,31 @@ export async function workSummaries(ownerId: string, viewerId: string | null, id
   return ids.flatMap(id=>summaries.has(id)?[summaries.get(id)!]:[]);
 }
 
-export async function workCards(ownerId: string, viewerId: string | null, ids: string[], airedProgress = false,
-  progressPresentation?: import('#lib/server/queries/progress-card-context.js').ProgressPresentation): Promise<(MediaView | MediaCardPresentation)[]> {
-  if(!ids.length)return [];
+/** Ordered cards for rendering; their identity stays canonical. */
+export async function workCards(...args:Parameters<typeof readWorkCards>):Promise<(MediaView|MediaCardPresentation)[]> {
+  const {ids,cards}=await readWorkCards(...args);
+  return ids.flatMap(id=>cards.has(id)?[cards.get(id)!]:[]);
+}
+/** Join persisted concrete IDs to canonical cards without losing version-specific events. */
+export async function workCardsById(...args:Parameters<typeof readWorkCards>) {
+  const {requested,ids,cards}=await readWorkCards(...args);
+  return new Map(requested.flatMap((id,index)=>{const card=cards.get(ids[index]);return card?[[id,card] as const]:[];}));
+}
+async function readWorkCards(ownerId: string, viewerId: string | null, ids: string[], airedProgress = false,
+  progressPresentation?: import('#lib/server/queries/progress-card-context.js').ProgressPresentation) {
+  const requested=ids;
+  const cards = new Map<string,MediaView|MediaCardPresentation>();
+  if(!ids.length)return {requested,ids,cards};
   v.parse(v.array(v.pipe(v.string(),v.uuid())),ids);
   const normalized=await getDb().execute<{id:string;root:string}>(sql`select w.id,coalesce(w.group_root_id,w.id) as root from games w where w.id in (${sql.join([...new Set(ids)].map(id=>sql`${id}::uuid`),sql`,`)})`);
   const roots=new Map(Array.from(normalized,row=>[row.id,row.root]));
   ids=ids.map(id=>roots.get(id)??id);
   const unique = [...new Set(ids)];
-  const cards = new Map<string,MediaView|MediaCardPresentation>();
   for (let offset=0;offset<unique.length;offset+=PAGE_SIZE) {
     for (const card of await workCardPage(ownerId,viewerId,unique.slice(offset,offset+PAGE_SIZE),airedProgress,progressPresentation))
       cards.set(('workId' in card ? card.workId : undefined)??card.id,card);
   }
-  return ids.flatMap(id => cards.has(id) ? [cards.get(id)!] : []);
+  return {requested,ids,cards};
 }
 async function workCardPage(ownerId: string, viewerId: string | null, ids: string[], airedProgress: boolean,
   progressPresentation?: import('#lib/server/queries/progress-card-context.js').ProgressPresentation): Promise<(MediaView | MediaCardPresentation)[]> {

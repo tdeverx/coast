@@ -3,6 +3,7 @@ import {gameLogoUrl} from './artwork';
 import {genreLabel} from '#lib/ui/labels.js';
 export type GameMetadata = {
   available?: boolean;
+  collected?: boolean;
   groupId?:string;
   versionCount?:number;
   playtestOnly?:boolean;
@@ -39,6 +40,7 @@ export function gameCard(
     logo:gameLogoUrl(item.artwork?.logo??item.catalogueFacts?.artwork?.logo),
     year: item.releaseDate ? Number(item.releaseDate.slice(0, 4)) : null,
     available: item.available ?? false,
+    collected: item.collected ?? false,
     captionSubtitle:series?.name,
   };
 }

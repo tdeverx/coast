@@ -15,7 +15,7 @@ import { profileProgress, profileProgressPresence } from './profile';
 import { listsData } from './lists';
 import { AppError } from '../security/errors';
 import { requireVisible } from '#lib/social/privacy.server.js';
-import { workAssessments, workCards } from '#lib/collection/query.server.js';
+import { workAssessments, workCards, workCardsById } from '#lib/collection/query.server.js';
 import { applySequenceEntry, hasPermittedMediaSource, mediaViewsForIds } from './media';
 import { regularProgressItem, viewingRecency } from './viewing-recency';
 import { pagination, PAGE_SIZE } from './pagination';
@@ -547,7 +547,7 @@ async function recommendationProgress(userId:string,viewerId:string,options:impo
     candidates=candidates.filter(r=>available.has(r.workId));
   }
   const {page,pages}=pagination(candidates.length,options.page),visible=candidates.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
-  const cards=new Map((await workCards(userId,viewerId,visible.map(r=>r.workId))).map(card=>['workId' in card?card.workId??card.id:card.id,card]));
+  const cards=await workCardsById(userId,viewerId,visible.map(r=>r.workId));
   const items=visible.flatMap(row=>{const card=cards.get(row.workId);return card?[{...card,recommendationIds:row.ids,captionSubtitle:`Recommended by ${[...new Set(row.names)].join(', ')}`}]:[];});
   return {...options,page,pages,total:candidates.length,items};
 }

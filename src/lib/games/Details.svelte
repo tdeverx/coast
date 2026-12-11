@@ -170,7 +170,6 @@
 
   function selectedUrl(id: string, page = 1) {
     return `/games/${data.item.id}?${new URLSearchParams({
-      version:data.item.selectedVersionId,
       playthrough: id,
       page: String(page),
       ...section ? { section } : {},

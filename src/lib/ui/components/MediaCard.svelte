@@ -242,7 +242,7 @@
   const screenMissingStream = $derived(!!trackedItem && (trackedItem.category ?? 'screen') === 'screen'
     && !(trackedItem.canOpen ?? trackedItem.available));
   const unavailableArtwork = $derived((monochromeMissing ?? (!!page.data.user && page.data.user.settings?.monochromeMissing !== false))
-    && (screenMissingStream || item.available === false));
+    && (screenMissingStream || item.available === false && !(item.kind==='game'&&item.collected)));
   const hideUnavailableGroupAction = $derived(screenMissingStream && ['show', 'season'].includes(item.kind)
     && trackedItem?.requestable !== true);
   const href = $derived('href' in item ? item.href??undefined : `/media/${item.id}`);

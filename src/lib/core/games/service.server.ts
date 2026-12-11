@@ -317,11 +317,12 @@ export async function gamePresentationMetadata(ids:string[],records?:GameCardWor
   if(!ids.length)return new Map<string,typeof games.$inferSelect>();
   const db=getDb(),rows=records??await db.select(gameCardColumns).from(games).where(sql`${games.id} in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
   if(!rows.length)return new Map<string,typeof games.$inferSelect>();
-  const roots=await db.execute<{id:string;root_id:string;platforms:string[];version_count:number;playtest_only:boolean;available:boolean;artwork:import('#lib/artwork.js').ArtworkImages|null;steam_gallery:GalleryAsset[]|null}>(sql`
+  const roots=await db.execute<{id:string;root_id:string;platforms:string[];version_count:number;playtest_only:boolean;available:boolean;collected:boolean;artwork:import('#lib/artwork.js').ArtworkImages|null;steam_gallery:GalleryAsset[]|null}>(sql`
    select g.id,coalesce(g.group_root_id,g.id) as root_id,
     (select catalogue_facts->'artwork' from games where id=coalesce(g.group_root_id,g.id)) as artwork,
     (select catalogue_facts->'steamGallery' from games where id=coalesce(g.group_root_id,g.id)) as steam_gallery,
     ${viewerId?ownedGameAvailable(viewerId,sql`g.id`):sql`false`} as available,
+    ${viewerId?sql`exists(select 1 from tracking_state t where t.user_id=${viewerId} and t.media_id=coalesce(g.group_root_id,g.id) and t.collected)`:sql`false`} as collected,
     array(select distinct p from games m cross join unnest(m.platforms) p where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) order by p) as platforms,
     (select count(*)::int from games m where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id))) as version_count,
     ${viewerId?sql`not exists(select 1 from games m left join game_variants v on v.game_id=m.id where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) and v.kind is distinct from 'playtest' and ${ownedGameAvailable(viewerId,sql`m.id`,false)})`:sql`false`} as playtest_only
@@ -335,7 +336,7 @@ export async function gamePresentationMetadata(ids:string[],records?:GameCardWor
    const group=summary.get(game.id)!,root=byId.get(group.root_id)??game,preference=preferences.get(root.id),steam=gameArtwork(group.steam_gallery??[]);
    return [game.id,{...game,title:root.title,posterPath:root.posterPath??game.posterPath,backdropPath:steam.backdrop??root.backdropPath??game.backdropPath,
     overview:root.overview??game.overview,genres:root.genres,developers:root.developers,publishers:root.publishers,
-    groupId:root.id,platforms:group.platforms,versionCount:group.version_count,playtestOnly:group.playtest_only,available:group.available,artwork:{...group.artwork,...steam.logo?{logo:steam.logo}:{},...preference?.artwork},
+    groupId:root.id,platforms:group.platforms,versionCount:group.version_count,playtestOnly:group.playtest_only,available:group.available,collected:group.collected,artwork:{...group.artwork,...steam.logo?{logo:steam.logo}:{},...preference?.artwork},
     ...(preference?{title:preference.title??root.title,posterPath:preference.posterPath??root.posterPath,backdropPath:preference.backdropPath??steam.backdrop??root.backdropPath}:{})}];
   }));
 }

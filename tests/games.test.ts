@@ -14,6 +14,7 @@ test('game heroes use compact year, certificate and hours without platform/versi
  const hero=gameHero(item);
  expect(hero.captionSubtitle).toBeUndefined();expect(hero.year).toBe(2015);expect(hero.certification).toBe('PEGI 18');expect(hero.durationLabel).toBe('51h');
  expect(gameCard(item).captionSubtitle).toBeUndefined();
+ expect(gameCard({...item,collected:true,available:false})).toMatchObject({collected:true,available:false});
  expect(gameHero({...item,catalogueFacts:{timeToBeat:{normally:360000}}}).durationLabel).toBe('100h');
  expect(gameHero({...item,catalogueFacts:{}}).durationLabel).toBeUndefined();
  expect(gameHero({...item,catalogueFacts:{}}).certification).toBeUndefined();

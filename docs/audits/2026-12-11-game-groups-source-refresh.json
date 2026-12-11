@@ -12,7 +12,9 @@
     "Promote the same review/insight card with stable shelf geometry, unchanged typography/padding and minimum height, a wider view and a transparent blurred modal backdrop. Animate bounds with top-anchored, available-height text reflow; isolate wheel/touch handoffs and reset panel heights across segments.",
     "Store verified person profiles and filmographies for background enrichment; reuse the circular MediaCard portrait, portrait-sampled background and shared About/Details insight cards. Expose deduplicated medium/genre charts behind Overview/Statistics, cache TMDB genre dictionaries, and retain arrow-based game-card navigation. Review and insight expansion share the same copy resize observer and lifecycle; idle cards mount promotion only on first use.",
     "Share artwork-reflection context across standard and custom MediaCards; enlarge shared row widths slightly. Remove Characters/Companies rows, retaining company roles in Details. Add per-user manual achievement states independent of Steam, public-definition reads, context menu actions and count-driven All/Unlocked/Locked/Hidden segments. Preserve the reviewed insight-card achievement layout after reverting square cards.",
-    "Keep shared detail row ordering consistent, with playable children first and Activity last. Retain compact inline achievement icon geometry, unblur locked copy on expansion, share icon reflections, and avoid treating fresh game resources as settled before their initial load."
+    "Keep shared detail row ordering consistent, with playable children first and Activity last. Retain compact inline achievement icon geometry, unblur locked copy on expansion, share icon reflections, and avoid treating fresh game resources as settled before their initial load.",
+    "Preserve original work-ID joins alongside canonical game cards across Activity, Planning, notifications and recommendations. Include edition events in grouped Activity and infer the version from a newly selected playthrough. Game Activity uses landscape backdrops consistently with screen activity.",
+    "Keep Collected games coloured independently of Steam source availability. Reproduce and repair normal-list duplicate consolidation during grouping, preserving the earliest ordered entry, unrelated order, intentional playlist repeats and concrete provider/private history."
   ],
   "files": {
     "THIRD_PARTY_NOTICES.md": {
@@ -25,7 +27,7 @@
     },
     "docs/games.md": {
       "previous": "a217e2196b22820eb6f0223d37899c64497452dff7f33332c98faa004ceaf268",
-      "current": "aaf06a9990f5766dde2576f6cd976c4f0def79cb636e52d4e63e1ab35795ae31"
+      "current": "6e6f9d91a8aaa3e4e4c6f0c31e40db918d98f13410282c133ae27998334f03c9"
     },
     "drizzle/meta/_journal.json": {
       "previous": "a1721d4967e73264066945745dfb06b82b736c3232d9fdafbd3c4948c31b3338",
@@ -45,11 +47,11 @@
     },
     "src/lib/collection/query.server.ts": {
       "previous": "0bddfa404f0cb7e3a1a0f3fdc7f17e95198d2acb4c397b560fb38ca41465e471",
-      "current": "2ffd962d32503bfdc87332ff0a126d177589214d98ef22e26e2010c258c1a4a2"
+      "current": "47797a72dda28bdcc5f3f6cd2d3b42317d4a4f0f60d06ee4bbee123322b624b9"
     },
     "src/lib/core/games/service.server.ts": {
       "previous": "c2107483abd906f389c3b52d45b1489c49284172723cf7530842aa8f0a86ce42",
-      "current": "07dc91e78312a40a757dc7943353cc92e2197dc3248023d801ede18e3ab2156c"
+      "current": "7163f836132cca9308cbef1b912c0f72dbf682a87b98a26055055b1f5e97511f"
     },
     "src/lib/core/lists/service.server.ts": {
       "previous": "891ce0a148b134f2bdc0dc0810fa2a57489ce36e52e74b4e131b741d2d4151f4",
@@ -69,7 +71,7 @@
     },
     "src/lib/games/Details.svelte": {
       "previous": "748ec0fbe8ae0e49a484ad1fdfaea90df08161f0bff002b3208c8bf66d782b15",
-      "current": "28f3a8962c1d3d8f4b8affffc1d92fae91841db134c5ab1a6dcde28d97947e11"
+      "current": "2055d28fab6e8d7dfee0ed2aa601d4449bb47e636c46b452e5922c589652580d"
     },
     "src/lib/games/RemoteDetails.svelte": {
       "previous": "19a8bcafda4b9ad3972c93d9efa989d697bf8244ed1b301ff0924ec8735c9d23",
@@ -93,7 +95,7 @@
     },
     "src/lib/games/presentation.ts": {
       "previous": "b1d7b72c9e4985ec62820bc8b0cb1f15db15f20c7275034d680fe50d815f18a9",
-      "current": "d7fa523fc683e0830075518a32b0d73e6618644644b95b1060ee5b1d96ae9f47"
+      "current": "1f7b14a9ae76fb2b2158bedf053a0d7513c5b337a703a28006544376498205d8"
     },
     "src/lib/media/detail-target.ts": {
       "previous": "36e7ae8c5c220370f6a9b4ab332b5bd43f0c7720436d412e3d9d85fe85731c6e",
@@ -157,7 +159,7 @@
     },
     "src/lib/server/queries/progress.ts": {
       "previous": "226b0cbc937593864f9f74a2b9637a2417ec9f9adf2a03bf3ed379627000c1ac",
-      "current": "22ccc2d5992d0894d6147e7bbbe4238fd7e93859bba332d1970b06917ecd34b4"
+      "current": "6ee3c2a5eda7b75589335ed10f52481226fbbfce61ac4b90f71e940dadc276c5"
     },
     "src/lib/server/queue/dependencies.ts": {
       "previous": "2cbcd3ef1cd01d5591279531c7b9e1e429916d32101c851543a5e77b72437de7",
@@ -237,7 +239,7 @@
     },
     "src/lib/ui/components/MediaCard.svelte": {
       "previous": "81c3dd6ed8334d9ddace0c8a7ecd40cd06002a38bca2c09c6ad5a1b8fa002a0b",
-      "current": "0ef126a79b94e81d9dcd36dd033a3cdab7d931eb45df715f72a9eacc01f01312"
+      "current": "2759b821d21880719013dc7a14ddec11d7c3523b7d580ad0d186683c492e35b4"
     },
     "src/routes/ui-preview/prop-manifest.json": {
       "previous": "571e90e879a471fdd961a43f221be389dc04cdaa8b8b3511260984e77553a71b",
@@ -285,7 +287,7 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "ff9015118b1e9126853f5f771b6a4ed476725c04dbf6daad6b9cd22a44b333bb",
-      "current": "a9036a496bb839e2ce997b11be8d4d985ea15e2132e14762189f641728747a11"
+      "current": "6b2dff04155a8f468a69ff61ae6b32c319c4370764bd868f1e5cee2f962053c6"
     },
     "src/lib/server/api/media.server.ts": {
       "previous": "d84ff88494fd040044994263b767c225ad4bcb62c3087f5bcbc13ed49089330c",
@@ -341,7 +343,7 @@
     },
     "tests/games.test.ts": {
       "previous": "1143136b89caadcc495ab4d67323e9336a8c417abddec98139a856ec691d91af",
-      "current": "c9d895913b2cf1a668ccb3109cc16f20c5a7432a62f23e659685c83bffc9f32e"
+      "current": "d21e025ea9625d3b188fd5947ed2d9b360f611da750ae219e5cd2d59779763be"
     },
     "tests/ui-medium-completion.test.ts": {
       "previous": "3cba50dfc169d35c7c205054d870405d20d72b355070da7e4f1eb921ed252010",
@@ -498,6 +500,30 @@
     "tests/ui-shelf-continuation.test.ts": {
       "previous": "d4043b3471960cae576f188f509b7ce6edd81d81dfd43577c1e4f7d9c4e93c7d",
       "current": "8624090982dd56c38c12911598c96e32cef58d84acb3c72b02df0528c31e881b"
+    },
+    "src/lib/planning/service.server.ts": {
+      "previous": "d7568696a72f304c823acfc0dd0032a46f96cfa4316638e069551f1517807484",
+      "current": "af5f29c3517dc9d308cdb142651ad623b764e8d80db44ec23b7bef052eb27679"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "e9af0f746d0a5f9a505fef1cea78ed530228cd1943719592d30e2e0ed8d11f46",
+      "current": "f2cc6808b41220f3ed9483f8abb7e9ba65ccb9b81c416932cdc639d6c3054054"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "3d3dec51dea90bab6b7c0db24791982581764e25bc1dfe20c9d6a404f38a0f4d",
+      "current": "77a99448a4ad69ef2fe4426a92d15758c3ec18c15314083987ce04140c853c22"
+    },
+    "src/lib/ui/shelves/social.svelte.ts": {
+      "previous": "ae69f85343882306c88365d4cfbde90d40fc6805252e55e8c73fdccb45e519aa",
+      "current": "2656ee3885b7025f315ce64155312125bd643d7efd7449043aa780140326bbee"
+    },
+    "tests/ui-social-source.test.ts": {
+      "previous": "4a2f5b6a1249f0dd78b75e1859cc4ffd0ad8b821e85971788429503a256245a2",
+      "current": "92e6e559fb2de5e4cf01a0994c07113893d07abdb60afe6787c53984f447ebd2"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "6a349dd62b28c78ca703bc16db92793409bac630106a8315beb4491cf4d5916f",
+      "current": "df75b9a4e989b7822af22021b150e651f2daa08553e6e008dae599c9b0136179"
     }
   },
   "verification": {
@@ -509,7 +535,9 @@
       "Current partial credits implementation: twelve feature-boundary and six stored-credit database cases passed in uniquely named disposable databases. Covers stored reviews, edition fallback, ID deduplication, cross-medium reads and shared job policy/scheduling. No live history was changed.",
       "Housekeeping follow-up: twelve feature-boundary and eight stored-credit cases passed in isolated databases, including edition/genre deduplication, saved person metadata and six-statement publication for 500 titles. No live history was modified.",
       "Final manual-achievement follow-up: nine stored-credit/achievement cases and twelve feature-boundary cases passed in isolated databases. Validates no-Steam manual tracking, privacy across users, hidden-state counts, source-state restoration and idempotent unlock timestamps.",
-      "Final game/grouping/Steam/gallery/IGDB/shared-taste regression run: 55 passing cases across 6 isolated database suites, in addition to the 21 stored-credit/achievement and permission-boundary cases. No live data was modified."
+      "Final game/grouping/Steam/gallery/IGDB/shared-taste regression run: 55 passing cases across 6 isolated database suites, in addition to the 21 stored-credit/achievement and permission-boundary cases. No live data was modified.",
+      "Review follow-up: 60 cases across 5 isolated suites passed, including concrete-edition plans/session Activity, root Activity filtering, and completion/replay route resolution.",
+      "Normal-list reproduction failed before the fix (three canonical occurrences, incomplete removal). After repair, two isolated regression tests passed with 39 assertions across multiple editions, users/lists, displayed counts, identity/order preservation, playlist repeats, removal/Undo/reorder and repeated grouping; concrete ownership, achievements and private history remain unchanged."
     ],
     "unitEvidence": [
       "Full unit suite after the final genre and shared hero changes: 1405 passed, 1025 environment-dependent tests skipped, zero failures. Database suites were run separately against isolated disposable databases.",
