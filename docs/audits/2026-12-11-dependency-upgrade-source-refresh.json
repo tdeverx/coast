@@ -101,7 +101,7 @@
     },
     "src/lib/playback/service.server.ts": {
       "previous": "85407bcc350ff10841366147f0058e378502ddea1e7a7c8469f0680c06a75662",
-      "current": "c711c44fa33515d91321a8cc04a933996c0d6c9212b5312ce5de8b44c7be1ca4"
+      "current": "bc6ee611751c94c729d16d31b976b706dd85822874f3e797ce698f06a3ed1a56"
     },
     "src/lib/providers/jellyfin/adapter.server.ts": {
       "previous": "3b9d3aba82506eba4ce9df8ce10a4c68fa6b43a48f32cc745cae9140d6de2628",
@@ -197,7 +197,7 @@
     },
     "tests/playback-generation-db.test.ts": {
       "previous": "e91e9417483e7924eedea6566a6d7e300fb14c812439d7a23923a4d16eccd356",
-      "current": "cfa81d770fea19ebdc85b311651c070694a7d6818b004161e920ca274eb2b2b7"
+      "current": "1b0b3fdde2df67c38af1d36d48503a049a03f394110202a42bc0dc349309bee5"
     },
     "tests/player-recovery.test.ts": {
       "previous": "90374511240da9841f153801b58fbb7a54abf637d44b2bd656dc42f95888e548",

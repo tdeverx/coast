@@ -512,3 +512,81 @@ run('credits qualification survives pause, rewind and same-viewing source handof
  await progressPlayback(user,next.id,{event:'stop',positionSeconds:20,playedSeconds:30});
  expect(await db`SELECT id FROM tracking_events WHERE user_id=${user} AND source_event_id=${'playback:'+first.id}`).toHaveLength(1);
 });
+
+async function abandonedVideo(played=30){
+ const db=getSql();markerSegments=[{type:'Outro',start:80,end:120}];
+ const first=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ await progressPlayback(user,first.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET updated_at=now()-interval '30 seconds' WHERE id=${first.id}`;
+ expect(await progressPlayback(user,first.id,{positionSeconds:80,playedSeconds:played})).toMatchObject({complete:false,qualified:played>=30});
+ return first.id;
+}
+const viewingWatches=(id:string)=>getSql()`SELECT id FROM tracking_events WHERE user_id=${user} AND source_event_id=${'playback:'+id} AND action='watch'`;
+run('fresh Play finalizes the abandoned viewing and exports history once despite a late Stop and retry',async()=>{
+ const db=getSql(),trakt=crypto.randomUUID();
+ await db`INSERT INTO provider_instances(id,provider,name,base_url) VALUES(${trakt},'trakt','Synthetic history','https://history-fixture.invalid')`;
+ try{
+  await db`INSERT INTO external_ids(media_id,media_kind,provider,external_id) VALUES(${movie},'movie','tmdb','990001')`;
+  await db`INSERT INTO provider_connections(user_id,instance_id,status,external_user_id,settings)
+   VALUES(${user},${trakt},'connected','history-fixture',${{sync:{history:true},traktAccess:{import:true,export:true}}}::jsonb)`;
+  const id=await abandonedVideo();
+  await progressPlayback(user,id,{event:'pause',positionSeconds:20,playedSeconds:30});
+  expect(await viewingWatches(id)).toHaveLength(0);
+  const play=()=>startPlayback(user,{mediaId:movie,browser,fromStart:true});
+  const next=await play();
+  expect(next.playedBeforeRefresh).toBe(0);
+  expect(await viewingWatches(id)).toHaveLength(1);
+  await play();
+  await progressPlayback(user,id,{event:'stop',positionSeconds:20,playedSeconds:30});
+  const watches=await viewingWatches(id);expect(watches).toHaveLength(1);
+  expect(await db`SELECT id FROM outbox_actions WHERE user_id=${user} AND kind='trakt.export'
+    AND payload->>'eventId'=${watches[0].id} AND payload->>'category'='history'`).toHaveLength(1);
+  expect((await db`SELECT watched,position_seconds FROM tracking_state WHERE user_id=${user} AND media_id=${movie}`)[0]).toMatchObject({watched:true,position_seconds:0});
+ }finally{await db`DELETE FROM external_ids WHERE media_id=${movie} AND provider='tmdb'`;await db`DELETE FROM provider_instances WHERE id=${trakt}`;}
+});
+run('concurrent Stop and fresh Play emit one watch and one terminal provider action',async()=>{
+ const db=getSql(),id=await abandonedVideo();
+ await Promise.all([
+  startPlayback(user,{mediaId:movie,browser,fromStart:true}),
+  progressPlayback(user,id,{event:'stop',positionSeconds:80,playedSeconds:30})
+ ]);
+ expect(await viewingWatches(id)).toHaveLength(1);
+ expect(await db`SELECT id FROM outbox_actions WHERE user_id=${user} AND kind='jellyfin.scrobble'
+   AND payload->>'sessionId'=${id} AND payload->>'event'='stop'`).toHaveLength(1);
+});
+run('resuming a saved position carries the qualified viewing until the resumed session stops',async()=>{
+ const db=getSql(),id=await abandonedVideo();
+ await progressPlayback(user,id,{event:'pause',positionSeconds:20,playedSeconds:30});
+ const resumed=await startPlayback(user,{mediaId:movie,browser});
+ expect(resumed).toMatchObject({startSeconds:20,playedBeforeRefresh:30});
+ expect((await db`SELECT viewing_id,listen_recorded FROM playback_sessions WHERE id=${resumed.id}`)[0]).toMatchObject({viewing_id:id,listen_recorded:true});
+ await progressPlayback(user,resumed.id,{event:'start',positionSeconds:20});
+ await progressPlayback(user,id,{event:'stop',positionSeconds:20});
+ expect(await viewingWatches(id)).toHaveLength(0);
+ await progressPlayback(user,resumed.id,{event:'stop',positionSeconds:21});
+ expect(await viewingWatches(id)).toHaveLength(1);
+});
+run('replacement cannot complete below the viewing minimum or after a provider account change',async()=>{
+ const early=await abandonedVideo(29);
+ const qualified=await abandonedVideo();
+ expect(await viewingWatches(early)).toHaveLength(0);
+ await replaceAccount();
+ await getSql()`UPDATE availability SET state='available' WHERE connection_id=${connection}`;
+ await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ expect(await viewingWatches(qualified)).toHaveLength(0);
+});
+run('another profile starting the same title cannot take over or finish a qualified viewing',async()=>{
+ const db=getSql(),id=await abandonedVideo(),other=crypto.randomUUID(),otherConnection=crypto.randomUUID();
+ await db`INSERT INTO users(id,username,role) VALUES(${other},${'other-'+other},'admin')`;
+ try{
+  await db`INSERT INTO provider_connections(id,user_id,instance_id,status,external_user_id,credentials)
+   VALUES(${otherConnection},${other},${instance},'connected','other-profile',${credential})`;
+  await db`INSERT INTO availability(user_id,connection_id,media_id,provider_item_id,source_id,duration_seconds)
+   SELECT ${other},${otherConnection},media_id,provider_item_id,source_id,duration_seconds FROM availability
+   WHERE user_id=${user} AND connection_id=${connection} AND media_id=${movie}`;
+  const next=await startPlayback(other,{mediaId:movie,browser});
+  expect(next.playedBeforeRefresh).toBe(0);
+  expect(await viewingWatches(id)).toHaveLength(0);
+  expect((await db`SELECT state,listen_recorded FROM playback_sessions WHERE id=${id}`)[0]).toMatchObject({state:'active',listen_recorded:true});
+ }finally{await db`DELETE FROM users WHERE id=${other}`;}
+});

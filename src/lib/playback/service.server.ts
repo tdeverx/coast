@@ -18,7 +18,7 @@ import { rewatchBoundary, rewatchFields } from '#lib/core/tracking/rewatch.serve
 import { mediaViews } from '#lib/server/queries/media.js';
 import * as v from 'valibot';
 import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { getDb } from '#lib/server/db/index.js';
+import { getDb, type Database } from '#lib/server/db/index.js';
 import {
   availability,
   episodes,
@@ -668,6 +668,7 @@ async function preparePlayback(
   await requireFeatureInTransaction(tx,userId,mediaType==='audio'?'music':'screen');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
   signal?.throwIfAborted();
+  let viewingId = replaced?.viewingId ?? replaced?.id;
   let playedSeconds = fallback?.playedSeconds ?? 0;
   let videoQualified = replaced?.mediaType==='video' && replaced.listenRecorded === true;
   if (fallback || previous) {
@@ -692,6 +693,34 @@ async function preparePlayback(
   if (previous) {
     await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(eq(playbackSessions.id,previous.id));
   } else if (!share) {
+    // Reload restores the existing session. A fresh personal Play can instead
+    // replace a qualified video whose tab disappeared without sending Stop.
+    if (!fallback) {
+      const [old] = await tx.select().from(playbackSessions).where(and(
+        eq(playbackSessions.userId, userId), isNull(playbackSessions.shareId),
+        eq(playbackSessions.mediaType, 'video'), eq(playbackSessions.listenRecorded, true),
+        inArray(playbackSessions.state, ['active', 'paused']), gt(playbackSessions.expiresAt, new Date())
+      )).limit(1).for('update');
+      if (old && old.playedSeconds >= videoPlaybackMinimum(old.durationSeconds)) {
+        // A fresh tab can also resume saved progress. Keep its original viewing
+        // even across a rewind, but never transfer it to a different entry.
+        const resume = position > 0 && old.mediaId === item.id && old.connectionId === best.row.availability.connectionId &&
+          old.accountGeneration === current.generation && old.sequence?.entryId === data.sequence?.entryId &&
+          old.sequence?.id === data.sequence?.id && old.sequence?.kind === data.sequence?.kind;
+        if (resume) {
+          viewingId = old.viewingId ?? old.id;
+          playedSeconds = old.playedSeconds;
+          videoQualified = true;
+          await enqueuePlaybackActionsInTransaction(tx, userId, {
+            sessionId:old.id, connectionId:old.connectionId, mediaId:old.mediaId,
+            jellyfinEvent:'stop', positionSeconds:old.positionSeconds, durationSeconds:old.durationSeconds ?? 0,
+            paused:true, operationalOnly:true,
+          });
+        } else {
+          await applyPlaybackReport(tx, old, 'superseded');
+        }
+      }
+    }
     await tx.execute(sql`update social_checkins set state='cancelled',updated_at=now() where user_id=${userId} and state='active'`);
     await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(and(eq(playbackSessions.userId,userId),sql`${playbackSessions.shareId} is null`,sql`${playbackSessions.state}<>'stopped'`));
   }
@@ -699,7 +728,7 @@ async function preparePlayback(
     .insert(playbackSessions)
     .values({
       id:sessionId,
-      viewingId: replaced?.viewingId ?? replaced?.id,
+      viewingId,
       userId,
       shareId: share?.id,
       shareViewerId: share?.viewerId,
@@ -778,17 +807,15 @@ async function preparePlayback(
     sources,
   };
 }
+const playbackReport = v.object({
+  positionSeconds: seconds,
+  playedSeconds: v.optional(seconds),
+  durationSeconds: v.optional(seconds),
+  event: v.optional(v.picklist(['start', 'progress', 'pause', 'stop', 'ended']), 'progress'),
+  paused: v.optional(v.boolean()),
+});
 export async function progressPlayback(userId: string, sessionId: string, input: unknown) {
-  const data = v.parse(
-    v.object({
-      positionSeconds: seconds,
-      playedSeconds: v.optional(seconds),
-      durationSeconds: v.optional(seconds),
-      event: v.optional(v.picklist(['start', 'progress', 'pause', 'stop', 'ended']), 'progress'),
-      paused: v.optional(v.boolean()),
-    }),
-    input
-  );
+  const data = v.parse(playbackReport, input);
   v.parse(uuid, sessionId);
   // Fetch optional evidence before taking feature/account/report locks. Recheck its identity below.
   const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,true).catch(()=>undefined);
@@ -806,10 +833,27 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         )
       );
     if (!session || session.shareId) throw new Error('This playback session has expired.');
+    return applyPlaybackReport(tx, session, {data, markers});
+  });
+}
+
+// Both callers hold the feature and user locks. Supersession uses only
+// previously accepted play time and qualification, never a fresh provider read.
+async function applyPlaybackReport(
+  tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+  session: typeof playbackSessions.$inferSelect,
+  report: 'superseded' | {data: v.InferOutput<typeof playbackReport>; markers?: Awaited<ReturnType<typeof trustedPlaybackMarkers>>}
+) {
+    const {id: sessionId, userId} = session;
+    const data: v.InferOutput<typeof playbackReport> = report === 'superseded'
+      ? {event:'stop', positionSeconds:session.positionSeconds}
+      : report.data;
+    const markers = report === 'superseded' ? undefined : report.markers;
     const [admission]=await tx.execute<{allowed:boolean}>(sql`select coast_feature_enabled(${userId}::uuid,'playback') and coast_feature_enabled(${userId}::uuid,${session.mediaType==='audio'?'music':'screen'})
       and (not coalesce((select access_defaults->>'libraryOnly'='true' from users where id=${userId}),false)
         or ${managedPlaybackFence(userId,session.mediaId,session.connectionId,session.providerItemId)}) as allowed`);
     if(!admission.allowed){
+      if (report === 'superseded') return {complete:false,state:null,disabled:true};
       if(session.state!=='stopped'){
         await enqueuePlaybackActionsInTransaction(tx,userId,{sessionId,connectionId:session.connectionId,mediaId:session.mediaId,jellyfinEvent:'stop',positionSeconds:session.positionSeconds,durationSeconds:session.durationSeconds??0,paused:true,operationalOnly:true,cleanupOnly:session.mediaType==='video'&&session.playedSeconds<videoPlaybackMinimum(session.durationSeconds)});
         await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(eq(playbackSessions.id,sessionId));
@@ -819,7 +863,10 @@ export async function progressPlayback(userId: string, sessionId: string, input:
     const [account]=await tx.select({generation:providerConnections.accountGeneration}).from(providerConnections)
       .innerJoin(providerInstances,eq(providerInstances.id,providerConnections.instanceId))
       .where(and(eq(providerConnections.id,session.connectionId),eq(providerConnections.userId,userId),eq(providerConnections.status,'connected'),eq(providerInstances.enabled,true))).for('update',{of:providerConnections});
-    if(!account||account.generation!==session.accountGeneration)throw new Error('The playback source account changed.');
+    if(!account||account.generation!==session.accountGeneration){
+      if (report === 'superseded') return {complete:false,state:null,disabled:true};
+      throw new Error('The playback source account changed.');
+    }
     const stop = data.event === 'stop' || data.event === 'ended';
     if(data.event==='start')await tx.execute(sql`update social_checkins set state='cancelled',updated_at=now() where user_id=${userId} and state='active'`);
     const firstStart = session.state === 'prepared' && data.event === 'start';
@@ -871,7 +918,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
     const credits=markers&&session.durationSeconds&&markers.durationSeconds===session.durationSeconds&&markers.connectionId===session.connectionId&&
       markers.itemId===session.providerItemId&&markers.accountGeneration===session.accountGeneration?classifyCredits(session.durationSeconds,markers.segments,markers.chapters):undefined;
     // The legacy audio flag is unused by video; persist qualification here without a new schema.
-    // A source handoff copies it, but only a true stop/ended finalizes this viewing.
+    // A handoff copies it. Only a terminal report or actual replacement finalizes this viewing.
     const completionQualified=session.listenRecorded||(data.event!=='start'&&videoCompletionReached(position,duration,playedSeconds,credits));
     const complete = stop && qualified && completionQualified;
     let state = null;
@@ -930,7 +977,6 @@ export async function progressPlayback(userId: string, sessionId: string, input:
       })
       .where(eq(playbackSessions.id, sessionId));
     return { complete: !!completed || complete, qualified:completionQualified, state };
-  });
 }
 /** Rewrite every HLS URI into an encrypted capability scoped to this authorised session. */
 export async function rewriteHlsManifest(
