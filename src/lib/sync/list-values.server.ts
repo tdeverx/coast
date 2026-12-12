@@ -1,7 +1,7 @@
 import { traktExportAllowed } from '#lib/providers/trakt/access.server.js';
 import { traktAllows, traktPreferences } from '#lib/providers/trakt/access.js';
 import { conflictPreference } from './preference.server';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { getDb, type Database } from '#lib/server/db/index.js';
 import {
   lists,
@@ -9,7 +9,6 @@ import {
   providerConnections,
   providerInstances,
   syncListValues,
-  systemSettings,
   media,
 } from '#lib/server/db/schema.js';
 import { decideSync, sameValue } from './values.server';
@@ -51,39 +50,43 @@ export async function localListValue(
   userId: string,
   listId: string
 ): Promise<ListValue> {
-  const [list] = await tx
-    .select()
-    .from(lists)
-    .where(and(eq(lists.id, listId), eq(lists.userId, userId)));
+  const [list] = await tx.select({
+    name: lists.name, description: lists.description,
+    items: sql<string[]>`coalesce((select jsonb_agg(media_id order by position,added_at,id) from list_items where list_id=lists.id),'[]'::jsonb)`,
+  }).from(lists).where(and(eq(lists.id, listId), eq(lists.userId, userId)));
   if (!list) throw new Error('List not found.');
-  const items = await tx
-    .select()
-    .from(listItems)
-    .where(eq(listItems.listId, listId))
-    .orderBy(asc(listItems.position));
-  return {
-    name: list.name,
-    description: list.description ?? '',
-    items: items.map((item) => item.mediaId),
-  };
+  return { ...list, description: list.description ?? '' };
 }
-async function applyListValue(tx: Transaction, listId: string, value: ListValue) {
-  const current = await tx.select({id:listItems.mediaId}).from(listItems)
-    .where(eq(listItems.listId,listId)).orderBy(asc(listItems.position));
-  const supported = await supportedListItems(tx,[...current.map(row=>row.id),...value.items]);
-  const merged = mergeProviderListItems(current.map(row=>row.id),value.items,supported);
-  await tx
-    .update(lists)
-    .set({ name: value.name, description: value.description, updatedAt: new Date() })
-    .where(eq(lists.id, listId));
-  await tx.delete(listItems).where(eq(listItems.listId, listId));
-  const unique = [...new Set(merged)];
-  // Keep one atomic replacement while bounding PostgreSQL statement size for
-  // large imported lists. Positions remain relative to the complete snapshot.
-  for(let start=0;start<unique.length;start+=1000)
-    await tx
-      .insert(listItems)
-      .values(unique.slice(start,start+1000).map((mediaId, position) => ({ listId, mediaId, position:start+position })));
+
+async function applyListValue(tx: Transaction, listId: string, value: ListValue,
+  snapshot?: { items: string[]; supported: ReadonlySet<string> }) {
+  const current = snapshot?.items ?? (await tx.select({id:listItems.mediaId}).from(listItems)
+    .where(eq(listItems.listId,listId)).orderBy(asc(listItems.position),asc(listItems.addedAt),asc(listItems.id))).map(row=>row.id);
+  const supported = snapshot?.supported ?? await supportedListItems(tx,[...current,...value.items]);
+  const merged = mergeProviderListItems(current,value.items,supported);
+  // Normal lists have one membership per title. Keep its identity and added
+  // date when moving it. Only touch the slots that differ from the new order.
+  const ordered = JSON.stringify([...new Set(merged)]);
+  await tx.execute(sql`
+    with renamed as (
+      update lists set name=${value.name},description=${value.description},updated_at=now() where id=${listId}
+    ), desired as (
+      select id::uuid as media_id,(ord - 1)::int as position
+      from jsonb_array_elements_text(${ordered}::text::jsonb) with ordinality as item(id,ord)
+    ), existing as (
+      select id,media_id,position,
+        row_number() over(partition by media_id order by position,added_at,id) as occurrence
+      from list_items where list_id=${listId}
+    ), removed as (
+      delete from list_items i using existing e
+      where i.id=e.id and (e.occurrence>1 or not exists(select 1 from desired d where d.media_id=e.media_id))
+    ), moved as (
+      update list_items i set position=d.position from desired d join existing e using(media_id)
+      where i.id=e.id and e.occurrence=1 and e.position<>d.position
+    )
+    insert into list_items(list_id,media_id,position)
+    select ${listId}::uuid,d.media_id,d.position from desired d
+    where not exists(select 1 from existing e where e.media_id=d.media_id)`);
 }
 async function exportLists(
   tx: Transaction,
@@ -92,8 +95,6 @@ async function exportLists(
   except?: string,
   deleted = false
 ) {
-  const [config] = await tx.select().from(systemSettings).where(eq(systemSettings.key, 'coast'));
-  if ((config?.value as { enableTrakt?: boolean } | undefined)?.enableTrakt === false) return;
   const connections = await tx
     .select({ connection: providerConnections })
     .from(providerConnections)
@@ -103,14 +104,16 @@ async function exportLists(
         eq(providerConnections.userId, userId),
         eq(providerConnections.status, 'connected'),
         eq(providerInstances.provider, 'trakt'), traktExportAllowed,
+        sql`(select value->'enableTrakt' from system_settings where key='coast') is distinct from 'false'::jsonb`,
         eq(providerInstances.enabled, true)
       )
     )
     .orderBy(asc(providerConnections.id)).for('share', { of: providerConnections });
+  const targets = connections.filter(({connection}) =>
+    connection.id !== except && traktPreferences(connection.settings).export.lists);
+  if (!targets.length) return;
   const [list] = await tx.select().from(lists).where(eq(lists.id, listId));
-  for (const { connection } of connections) {
-    if (connection.id === except || !traktPreferences(connection.settings).export.lists)
-      continue;
+  for (const { connection } of targets) {
     const externalId =
       list.sourceConnectionId === connection.id
         ? list.externalId
@@ -144,10 +147,12 @@ export async function reconcileProviderList(
     const importRemote = traktAllows(connection.settings, 'import', 'lists');
     if (!traktAllows(connection.settings, options.direction ?? 'import', 'lists')) throw new Error('This Trakt sync category is disabled.');
     const fullLocal = await localListValue(tx, userId, listId);
-    const [saved] = await tx
-      .select()
-      .from(syncListValues)
-      .where(and(eq(syncListValues.connectionId, connectionId), eq(syncListValues.listId, listId)));
+    const observations = await tx.select().from(syncListValues).where(and(
+      eq(syncListValues.listId, listId),
+      or(eq(syncListValues.connectionId, connectionId), eq(syncListValues.conflict, true))
+    ));
+    const saved = observations.find(row => row.connectionId === connectionId);
+    const pending = observations.some(row => row.conflict);
     const supported = await supportedListItems(tx,[...fullLocal.items,...remote.items,
       ...((saved?.remote as ListValue | undefined)?.items ?? []),...((saved?.agreed as ListValue | null)?.items ?? [])]);
     const local = projectProviderList(fullLocal,supported);
@@ -171,16 +176,12 @@ export async function reconcileProviderList(
         ? 'remote'
         : decideSync(local, remote, previous);
     if (!importRemote && decision === 'remote') decision = 'conflict';
-    const selected = await conflictPreference(tx, userId, connectionId);
+    const selected = !options.partial && (decision === 'conflict' || pending)
+      ? await conflictPreference(tx, userId, connectionId) : 'manual';
     const preference = !importRemote && selected === 'remote' ? 'manual' : selected;
-    const [pending] = await tx
-      .select({ id: syncListValues.id })
-      .from(syncListValues)
-      .where(and(eq(syncListValues.listId, listId), eq(syncListValues.conflict, true)))
-      .limit(1);
-    const automatic = !options.partial && (decision === 'conflict' || !!pending) && preference !== 'manual';
+    const automatic = preference !== 'manual';
     if (!automatic && decision === 'remote') {
-      await applyListValue(tx, listId, remote);
+      await applyListValue(tx, listId, remote, {items:fullLocal.items,supported});
       if (!options.partial) await exportLists(tx, userId, listId, connectionId);
     }
     const agreed =

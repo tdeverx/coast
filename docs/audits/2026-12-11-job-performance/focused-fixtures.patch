@@ -1,0 +1,106 @@
+--- a/tests/provisioning-db.test.ts
++++ b/tests/provisioning-db.test.ts
+@@ -32,7 +32,7 @@
+     if(mode==='lost')throw new Error('Lost response');
+     return {Id:remoteId};
+    },
+-   userForProvisioning:async()=>({Name:remoteName,Policy:{EnableAllFolders:true,IsAdministrator:mode==='promoted'}}),
++   userForProvisioning:async()=>({Name:remoteName,Policy:{EnableAllFolders:true,...policies.at(-1),IsAdministrator:mode==='promoted'}}),
+    setProvisionPolicy:async(_:string,policy:Record<string,unknown>)=>{
+     policies.push(policy);if(mode==='configure-failure')throw new Error('Policy unavailable');
+    },
+@@ -165,3 +165,19 @@
+     folders.mockRestore();
+   }
+ });
++
++run('benchmark real managed-policy disable and restore with the synthetic provider',async()=>{
++ const {executeMemberPolicy}=await import('../src/lib/server/auth/account-management.server');
++ mode='ok';policies=[];const id=await invited();await provisionOnboarding(id);
++ const database=getSql();
++ const samples:number[]=[];
++ for(let repeat=0;repeat<3;repeat++)for(const operation of ['disable','restore'] as const){
++  const [target]=await database`select xmin::text as version from onboarding_provisioning where user_id=${id}`;
++  const job=crypto.randomUUID();const payload={userId:id,version:target.version,operation,reason:'manual'};
++  await database`insert into outbox_actions(id,user_id,connection_id,kind,payload) values(${job},${admin},${source},'jellyfin.member-policy',${payload}::jsonb)`;
++  const started=performance.now();await executeMemberPolicy({id:job,userId:admin,connectionId:source,kind:'jellyfin.member-policy',payload,attempts:1,accountGeneration:generation});samples.push(performance.now()-started);
++  const [current]=await database`select lifecycle from onboarding_provisioning where user_id=${id}`;
++  expect(current.lifecycle).toBe(operation==='disable'?'disabled-manual':'active');
++ }
++ console.log('MEMBER_POLICY_BENCH '+JSON.stringify({samplesMs:samples}));
++});
+--- a/tests/game-credits-db.test.ts
++++ b/tests/game-credits-db.test.ts
+@@ -84,1 +84,24 @@
+ });
++
++test.skipIf(process.env.COAST_DB_TEST!=='1')('benchmark complete credits enrichment with synthetic dataset and TMDB adapters',async()=>{
++ const {mock}=await import('bun:test');
++ const originalSource=await import('../src/lib/providers/imdb/stream.server');
++ const originalTmdb=await import('../src/lib/providers/tmdb/connection.server');
++ mock.module('../src/lib/providers/imdb/stream.server',()=>({...originalSource,readImdbDataset:async(kind:string,wanted:Set<string>)=>({modified:null,rows:[...wanted].map(id=>kind==='title.principals'?`${id}\t1\tnm7777777\tactor\t\\N\t["Fixture role"]`:`${id}\tFixture Actor\t1980\t\\N\tactor\ttt7777777`)} )}));
++ mock.module('../src/lib/providers/tmdb/connection.server',()=>({...originalTmdb,getTmdb:async()=>({findPersonByImdb:async(id:string)=>id==='nm7777777'?[{id:812345679}]:[],person:async()=>({id:812345679,imdbId:'nm7777777',name:'Fixture Actor',credits:[]})})}));
++ const database=(await import('../src/lib/server/db')).getSql(),game=crypto.randomUUID();
++ await database`update games set catalogue_facts=catalogue_facts || jsonb_build_object('creditIdentity',coalesce(catalogue_facts->'creditIdentity','{}'::jsonb) || jsonb_build_object('checkedAt',now()::text))`;
++ await database`insert into games(id,title,catalogue_facts) values(${game},'Synthetic credits benchmark',${{creditIdentity:{imdbId:'tt7777777',checkedAt:new Date().toISOString()}}}::jsonb)`;
++ const {enrichGameCredits}=await import('../src/lib/providers/imdb/enrichment.server');
++ const samples:number[]=[];
++ try{for(let repeat=0;repeat<3;repeat++){
++  await database`delete from system_settings where key='imdb-game-credits'`;
++  await database`update game_people set match_checked_at=null where imdb_id='nm7777777'`;
++  const started=performance.now();await enrichGameCredits();samples.push(performance.now()-started);
++  const [result]=await database`select count(*)::int as total from game_credits where game_id=${game} and person_imdb_id='nm7777777'`;
++  expect(result.total).toBe(1);
++  const [person]=await database`select tmdb_id from game_people where imdb_id='nm7777777'`;expect(person.tmdb_id).toBe(812345679);
++ }
++ console.log('CREDITS_PIPELINE_BENCH '+JSON.stringify({samplesMs:samples,transport:'synthetic IMDb/TMDB; no provider calls'}));
++ }finally{mock.restore();}
++});
+--- a/tests/trakt-sync-db.test.ts
++++ b/tests/trakt-sync-db.test.ts
+@@ -797,3 +797,20 @@
+     tmdbConnection.mockRestore();
+   }
+ });
++
++run('benchmark registered list deletion only against the synthetic Trakt transport',async()=>{
++ const {registerProviderActions}=await import('../src/lib/providers/actions.server');
++ const {benchmarkRegisteredHandler}=await import('../src/lib/server/queue');
++ const calls:string[]=[];
++ const adapter=new TraktAdapter(async(path,init)=>{expect(init?.method).toBe('DELETE');expect(path).toBe('/users/me/lists/7777777');calls.push(path);return null;},'fixture');
++ const request=spyOn(trakt,'getTrakt').mockResolvedValue({adapter,sync:{...sync,lists:true},connection} as any);
++ registerProviderActions({maintenance:false});
++ const handler=benchmarkRegisteredHandler('trakt.list-delete');expect(handler).toBeTruthy();
++ const samples:number[]=[];
++ try{for(let repeat=0;repeat<3;repeat++){
++  const started=performance.now();await handler!({id:crypto.randomUUID(),kind:'trakt.list-delete',userId,connectionId:connection.id,accountGeneration:connection.accountGeneration,payload:{externalId:'7777777'},attempts:1});samples.push(performance.now()-started);
++ }
++ expect(calls).toHaveLength(3);
++ console.log('LIST_DELETE_BENCH '+JSON.stringify({samplesMs:samples,transport:'synthetic Trakt only'}));
++ }finally{request.mockRestore();}
++});
+--- a/tests/catalogue-maintenance-db.test.ts
++++ b/tests/catalogue-maintenance-db.test.ts
+@@ -358,3 +358,22 @@
+     await db.delete(s.providerInstances).where(eq(s.providerInstances.id,trakt));
+   }
+ });
++
++run('benchmark the user catalogue engine against the synthetic Jellyfin adapter',async()=>{
++ const {spyOn}=await import('bun:test');
++ const source=await import('../src/lib/providers/jellyfin/connection.server');
++ const {JellyfinAdapter}=await import('../src/lib/providers/jellyfin/adapter.server');
++ const {scanUserCatalogue}=await import('../src/lib/catalogue/maintenance.server');
++ const {getSql}=await import('../src/lib/server/db');
++ const [account]=await getSql()`select id from provider_connections where user_id=${member} and instance_id=${jellyfin}`;
++ let reads=0;
++ const items=[0,1].map(i=>({Id:String(i+1).repeat(32),Type:'Movie',Name:'Catalogue benchmark',ProviderIds:{Tmdb:String(1900000000+i)},UserData:{Played:true}}));
++ const adapter=new JellyfinAdapter(async()=>{reads++;return {Items:items,TotalRecordCount:items.length};},'fixture-client','fixture-token');
++ const stub=spyOn(source,'getJellyfin').mockResolvedValue({adapter,connection:{externalUserId:'fixture-user'}} as any);
++ const samples:number[]=[];
++ try{for(let repeat=0;repeat<3;repeat++){
++  const started=performance.now();const result=await scanUserCatalogue({id:crypto.randomUUID(),kind:'catalogue.user-scan',userId:member,connectionId:account.id,payload:{},attempts:1});samples.push(performance.now()-started);expect(result?.added).toBe(0);
++ }
++ expect(reads).toBe(12);console.log('CATALOGUE_SCAN_BENCH '+JSON.stringify({samplesMs:samples,providerReads:reads,transport:'synthetic Jellyfin; existing TMDB IDs'}));
++ }finally{stub.mockRestore();}
++});

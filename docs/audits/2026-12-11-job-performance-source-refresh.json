@@ -1,0 +1,398 @@
+{
+  "epoch": "job-throughput-2026-12-11",
+  "baseline": "a3bd90793e9888a6bdc5315d2160d0175b3f349c",
+  "blanketAcceptance": false,
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "48be11197c17fc651079677f33359a295c107b95217428e109aaa9efb7e5ec9f",
+      "current": "45c55b5b7cd97bfba0d07da31c7240c3c7a3d4d83b6c548d7b31bb50f014bb7a"
+    },
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "e24fbed5c90f2ec7c492311b67acab8567fac6fe551937ecd1baacb4cf765c11",
+      "current": "dd58da4c6a6cf7a95b1ba9c1b7d09f284c624f00b8b7812f9067bb43e4fe644e"
+    },
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "68571622db1d78bc18d96412e045de5d4d585642cce5d7e78bb47c8cf867f5aa",
+      "current": "a193f3ae1a39a037705f3af89a0875f5c6adfc8c4d2e8c6593aa0a0292de6da8"
+    },
+    "src/lib/catalogue/trakt-identity.server.ts": {
+      "previous": "bac1b0d97300ef78b4fe2225b4c91282cd4066cd86fd3c159c16d813115ebfbc",
+      "current": "fdd863188ddf9df2c8a528cdfd49978d055ec03361144eb594c4d2ffa944543c"
+    },
+    "src/lib/collection/projection.server.ts": {
+      "previous": "9dea187c1334361a1fff705c84dc0a57c01d5783df5d04a724c2965ddf0360ab",
+      "current": "ff98995b4c007ed532adfbf850ec04692ccb1fb1ca1c38d296de4e9cf3bbe455"
+    },
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "fcdf0249cfc381b6f421ef54e13015a3c6772ff398a668476f835af33a950cbe",
+      "current": "a969f818dd5fdf3184fc15ade5db275ddf626a92042da9d4038f980bf538e26b"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "e331d2f096626aa07fd02ede7445feb9fbbb2756c2c2788b4e21033ebdf97eb5",
+      "current": "885ef6c4938d27f27ea78a86f10618f44018b6663d398ba19adb32efffb578fa"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "e37f7ecb53e270113580b8fbba4076b7b6b829dba3e0a5261a10422c3cc9d141",
+      "current": "5eadcde2e2eb5fad627a2e49398dead4cad634925e77d9994fec43548b615760"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "d1eed8415a5f6b90c8086e3f1217509d4b3c5ef9f17d4ee09e32cdb4d198b363",
+      "current": "267e78635223eb0d1e10fab399410d41c1f611da00da94aff30dc061db7e7ce1"
+    },
+    "src/lib/providers/steam/sync.server.ts": {
+      "previous": "63b96c6de794acdb7abcd7d1cc09a4b0562cd53cf62a5060262355a40e3aff4f",
+      "current": "a7152c73ce7945a965eb68eda987c906ea76c3362b6dac81a37f891577ca96fa"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "678b3388c5933489b7c8f84c960adb9d6135bac7fa8c074560d2e47241a22a27",
+      "current": "f43d9a70f4dc8a8a62d1ee4d8d4f95a5367e4e8e81237fec4574f96538b8aa95"
+    },
+    "src/lib/providers/trakt/access.server.ts": {
+      "previous": "82e29d31b65e7e8a9d43ff0fa7a0439aa9853e0be8348ca8e4b1cc4617be5cd2",
+      "current": "04ff7951375f9254b7cbbad93aa9dcaa218d2546b27a9d998828ffed5e59a869"
+    },
+    "src/lib/providers/trakt/access.ts": {
+      "previous": "80c54d55e04ca0524c4658cec38e4babba3bc3f5aeab06d6f6463b05ebc7492c",
+      "current": "571f3209a9be3e3faba963415d70a2a55b836d34917cb670a35c580e6433a5f8"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "102af87950dd9bbd6dff4eeac0c6d65e7b2fef5b9c1720937239681a5081cb1d",
+      "current": "efa553fbe47491593686eecf392bcf6c0a87f766d0f855aa2595782551768bc2"
+    },
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "f8a4a43c7ee176af6fe6f4e59f98772eb9394f6beff0ceafaa664ef740c33083",
+      "current": "16284cc498c36a4886ca66ca1bee51d0805d6c7c40f7a74e6994340e0677ce6f"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "863c3ea9ca8bc7e412d3db159826426cae8a4f60d8f70b31a7e8bc74356cc205",
+      "current": "0277f68fef2b05bf1ec27086cd73c4c23a26c1b7b320a6836e3eb80c4b683e2f"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "c7c92d9bf69a92655974f15486ca6c9bd084c3706d02ae7e76bd1097d8e717ea",
+      "current": "d36ee0b679952caa4545a6f2431826303c31cca28aa0273ece46cde1322706eb"
+    },
+    "src/lib/server/queries/home.ts": {
+      "previous": "621e9757afa51b2d14ac28ad46be08375a42b6da460a0a1476f73b2085b20e12",
+      "current": "95848d3b1a9da75014c098d20889bc078c9b3df505a0d92cc80bd63582846603"
+    },
+    "src/lib/server/queries/progress-experiment.ts": {
+      "previous": "34236e41f359063fa4a42b51059f8f6554ff1f89d3a7ca1398b477a04d7be959",
+      "current": "6ebcdaacb44fa49606c56259081623ffacbe2c4182f8e03ac4ad04a13a827ead"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "4dcdaf5874178f30a9eb73fe7488debf2fc3dc2cdae1649e484dcf87da4014d3",
+      "current": "6f44b678e797610e31b3a85cec6558967293ba178c07a524213aaa3527cc6724"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "4077f3a8aca2c31d90df7225244c7249f6b4855c6b9a6fef0a6cba650d06fbe7",
+      "current": "b07788565427218d106fd39ba59dc241ce1babe267dc5df3584deefb267bb044"
+    },
+    "src/lib/server/security/request-priority.ts": {
+      "previous": "fd5aef78cfd19bec3a25e65900e1642704cd782995f4d7b8750b5caf37bb3a01",
+      "current": "085e54512bc2987585e9916e7cfb5c4ef621c78980620be1cae293ca7f13bcca"
+    },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "a156bedfced11875ce28e32532d693e878295d0dc7183ca0f67ba603da508d0e",
+      "current": "6ed53307296792517897c60ade838beddad9390c149a933b4461171f040998f9"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "17e2bebcee1106d0167960bb03fb098e1b1f332c14b025a4739028b0635e29d9",
+      "current": "c4097afd360faa36f639a9d4f5818a654bf0012cecba49034b44c1ff3e564877"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "e97423156ea1f1b4bb3fa4f0d21f24843d843c709711716d4499af2a9a98c55a",
+      "current": "a57e9249e9e458d12d4b15381ee794af44dfd5d6d7f383cfe5f817d431d3d3ab"
+    },
+    "src/lib/sync/trakt-history.ts": {
+      "previous": "713aa7cbf394f0147818cd4e9d177fe561d80c1fba226647e05ceaea0b6b6003",
+      "current": "841182767d5381b73f919f1ca9d0a1aa0a5f78d30e64a05271b4e14d8b4f657e"
+    },
+    "src/lib/sync/trakt-import-match.server.ts": {
+      "previous": "9f8064d1d29faf563d252ae5e87e14de3faee2b1c8237fba83a993532e0f4853",
+      "current": "4c38d98f4968753c305224efb7b4413ae20cb0f00d3630f58cb6fa6c7e26a458"
+    },
+    "src/lib/sync/trakt-import.server.ts": {
+      "previous": "a2eb04782c77575966e92daee7870b9990187f04a40d3d5474b1d60ff1987396",
+      "current": "5b429adfb437fcdaa3b518ef73d9ce9f73477e2041863effddd0a10275171df6"
+    },
+    "src/lib/sync/trakt-lists.server.ts": {
+      "previous": "d79b9f40da83f69565f8ddae7979899466bdf80c5b307292ec71e9d7ea36de09",
+      "current": "3f907570a7d717024af7203963ecb76a5a0b535c96ad2d44717ed0b2ca0bd5f1"
+    },
+    "src/lib/sync/trakt-staging.server.ts": {
+      "previous": "7d706c4aa39ee18c88cc6769b7c9264faaef3a04a571b4e492dbb64afa42b273",
+      "current": "b8bb58d049d4bed640aad2c1a550d42fe52ceb675991b0f5650529bc3115bc60"
+    },
+    "src/lib/sync/values.server.ts": {
+      "previous": "89e8f92154492b86c0dc1afdcec803bd2747fafbc71347a21ff11e86e3ce7a9b",
+      "current": "88252c48b64fd05cb61c69ff23570ed9308c84716ddf0ba1c646ab7088e5a7b6"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "44296b17819e05dfcb4fc38ae5d92ab279877dda2429761eef63abac9ed24b72",
+      "current": "450b36e85b336c99d4eb929e81695f70b355c2b88e155010b229efd63112b69e"
+    },
+    "tests/home-data-db.test.ts": {
+      "previous": "cc5f9f6815ad5acf374b6f29210350f775f9390e131afef403513bf222ac11e7",
+      "current": "49056b0c5f1e95c11b47929649138dce03580101e9b631b5d4b09ac6ddecc1ec"
+    },
+    "tests/media-details-db.test.ts": {
+      "previous": "9c5fe0dd773e014d2864cbb993982156ed1da7b9a04ba89a26eac8bd4163b33c",
+      "current": "673227e6cca0e4d1888092ec0a0b478912dcccf481a54d2ce923c17cb039f3d1"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7fb46b0420585724414ce920073362747ea8a9cef2b42f3fb97e639bf61cc281",
+      "current": "c83c26af285f7424d4d1c919b34b36204e18fbedf488e5e20affd2867efe8366"
+    },
+    "tests/request-priority.test.ts": {
+      "previous": "a3ad619c2ccde23a634e35dd9f9a49b9c4278e3f403f8ad3545e76ef2fd25328",
+      "current": "3979fb6461abf023a02326d612ca1dddbe1428c50f0b315630111d19745253b8"
+    },
+    "tests/tracking-ancestor-aggregate-db.test.ts": {
+      "previous": "eb22b5c8322ec6fb05650a826acfd2a1235ed0e6f9f3fa0a6c0bb27d9dc5aa85",
+      "current": "4427193407414021563f588466ce9703c79f83aeb58908718a08b4856f6eebfd"
+    },
+    "tests/trakt-history.test.ts": {
+      "previous": "1e5d63541bb8238a202b6a66ac1aadaf9a2507fd0c0e7ed044f177f65822ef1c",
+      "current": "81bf73d653ad6315694865ca704415585ea2dbecd693eb9ee0df01973f208015"
+    },
+    "tests/trakt-initial-import-db.test.ts": {
+      "previous": "4147ab09d57e7c84ca67e511f800582fc5424db836f6b38e530fae09b84859b2",
+      "current": "dd1eb8f906df94b315eb327db2f9e067744ad88bc0ad652f39614c7ecdca764d"
+    },
+    "tests/trakt-staging-db.test.ts": {
+      "previous": "5fcf27c86a46b244e6ee494749d0e3344c2b6988db6a9ffe05091147a56f7b38",
+      "current": "8d97891f23c9df9c2b3026f80c8214537a30b7d46e7e9fb56908386ce8bf0aba"
+    },
+    "tests/trakt-token-scope-db.test.ts": {
+      "previous": "d5f2a84b4126642d0bff268bd7819baba845e9e30090a8f37485bf62efd7b9e6",
+      "current": "7b135b7543346ae3f5864aedb5639c2b4f549b74af002e41b4cedd9a2640c81e"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "8b6ba8cb266cdf002e83a977ff51e3c493e9aed35f33d284fe2347ccb81b0173",
+      "current": "1a3aa22f4d016a77c02e8138390b078dc2b26905c6c2945a9e00b89ae5470fbb"
+    },
+    "src/lib/providers/trakt/connection.server.ts": {
+      "previous": "052c9fa48437542303881f2ad9bf0a9e3dbacbc20d595a0b7a74ad8f80aad39c",
+      "current": "a59ac5a5509e8fc9bf67ca819ccf39d6b24a1ffe9e6c9d6fa24cb229bb096646"
+    },
+    "src/lib/server/db/index.ts": {
+      "previous": "60600e4c14877d3d143962108c74a0c8b80edebb587713d29756cf86d563820d",
+      "current": "4d4ff55d50f9f68186f87a0a774aa05974e790145c425cb01322705dcd879f03"
+    },
+    "src/lib/server/queue/execution.ts": {
+      "previous": "711d9375d3675431649a68fdadef8eb2e2a7b38d97652e9906d60dd4b22bf2b2",
+      "current": "71e78b4aa6042a1243eb3599e79a03ccb9c861b4d1037b61e1479538ef498334"
+    },
+    "tests/job-lease.test.ts": {
+      "previous": "25558f4c8dba5d580a867a450b9cb1a15384939808aabc7e5a41bb2a9e7ced24",
+      "current": "6d6bd30902856dd85327f5c0594e61af7ab036bc2b6bb3de83b26a629560c5da"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "7d8db982a764e828a62ebde7d4c546ea90fd789101862788e7b8b9eb8c7b2c18",
+      "current": "71ea81c20faf0180766f517176fc935b9c7b3f084b0750504499b64d317eeb4d"
+    },
+    "src/lib/sync/jellyfin-playback.server.ts": {
+      "previous": "a219a84c22ca939e8ef069690cccbf5c0de1467b64279d4323f13a1a501fb382",
+      "current": "74623a43606a1b2982d896660e96b4d0f0791738e116978dd53456a100dc8b53"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "82f79f469f9290e799992ed5c3e9d6a44e7c3981804b83ec8c1061a3d05f472c",
+      "current": "b042c1a13a0ba5ed8e8e94e65dbbfce1b196feefafae935bed78d779babf26c7"
+    },
+    "src/lib/sync/list-values.server.ts": {
+      "previous": "be3b89d879a6beef9e431fc2eb60ae672f04c6baddffe97288233192281e7248",
+      "current": "b642eed039a06cdbd353592d4b9216e566e53053516150b57c1becd90669d0ac"
+    },
+    "src/lib/sync/history-removal.server.ts": {
+      "previous": "af95ba4cf3a7b69066ce4ef356deaa5baf07c83550011d03017cbffbc5736a01",
+      "current": "65e91418891ac4ae1c01a7f2e9b7dc5ae16cd96a8726d9c2d1d9d87a3f08fe79"
+    },
+    "tests/linked-watch-history-db.test.ts": {
+      "previous": "6a17bf434bb8288cf0424a5cb02980cf95b5b1eb7ab29ecde61de07838b94f35",
+      "current": "5490a1279b901549597bdbc02374e2d1d54d0b40ee550f4f7e488a39018524cc"
+    },
+    "src/lib/providers/connections.server.ts": {
+      "previous": "d2aa0f1ab5d9728acd9113776ebf319a905a739e225a5d1fbd65c4755ede5ae8",
+      "current": "0370ec228c4aea5b96624a5d25e5f1545877dafda9fe0b77416761a63c0ff86c"
+    },
+    "tests/trakt-collection-lists-staging-db.test.ts": {
+      "previous": "3fa643bae52cb62424d59b708c79d5b78822fc2ad94ac2e1dd4a8594e0ae25b3",
+      "current": "151af3cda300c2a3fb3533222f42bce03e877a648720969a5c9a3c426eeb4dcb"
+    },
+    "tests/sync-values.test.ts": {
+      "previous": "791d03a6208da85ac545131266882f7179677721123f5638034b7c53918a4004",
+      "current": "907f3973bd22339ef68fe272d47e483c804075b8d86a7f932391d7eb9b301c2d"
+    },
+    "src/lib/catalogue/maintenance.server.ts": {
+      "previous": "8a216001569311ee96dc49aa9ddbe38ea7aa735b460dce98125793016c28f474",
+      "current": "391030bf4b07e841b83710aed574da491f248bdc6580db10ae5f2cd6e041d246"
+    },
+    "src/lib/catalogue/reading-files.server.ts": {
+      "previous": "d003ea343b6cadc90f0986b7c4b8e9df8c54a6ed82a3892e8879f22d7d26b2e2",
+      "current": "926ff1235a06dff27f48bff75c5b6d1b5db835ff18534cb96c0a05b490959115"
+    },
+    "src/lib/core/games/service.server.ts": {
+      "previous": "7163f836132cca9308cbef1b912c0f72dbf682a87b98a26055055b1f5e97511f",
+      "current": "a294bb23882e06b6bb4236ad5cde657d28a99e649cb3b768993f112bda9e02b7"
+    },
+    "src/lib/music/persistence.server.ts": {
+      "previous": "19e555fe25d43732622632f10ee5ae2ae3ecba905431916a0d494a63e501e510",
+      "current": "58b47b9ba4a5a7c4355974903c84129817f252e4c76663222790b5c3b248a5e0"
+    },
+    "src/lib/server/public-api/webhooks.server.ts": {
+      "previous": "30fec4bb278c821ea3bc42c95d7a1ed3dac2b5c44772c468e8e5240e92f1c9fb",
+      "current": "8f3455b0fe2b62e6c132e615f60c090de0a263997f3860535e7a74e3c7ae7f55"
+    },
+    "src/lib/sync/jellyfin-finalization.server.ts": {
+      "previous": "17402a40edd1ded1ec41a3cd2874f79e8d25f3a6ed0c11c4c2f1e427ddc0a599",
+      "current": "098d5bd02b4b265313b80bf0be523a8e04b8273a2427a7853cd619486a12efc5"
+    },
+    "src/lib/sync/jellyfin-reading.server.ts": {
+      "previous": "da0ccdebb40efe4e1817129b323f2efc57e0d486b0b11896a80300343af53067",
+      "current": "ab8e170db8406d7b02878d4319af2611f2bc8a51e0058b826612545c36123ef3"
+    },
+    "tests/jellyfin-recovery-db.test.ts": {
+      "previous": "0d5dd76c4e406946a8050ebe43fc40c2ab7ff2f2551c6d6397ecf298a1839fc5",
+      "current": "95c84031aba729667926d2278b34c23de3a8ff5d40c08e01a5fed028025d06d0"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "c3e0c2abd92dfed920277d7846f8af73ab2813f0a453517dd911e0a8eee2bc30",
+      "current": "f2d9f9d8fe051952fc1a2ba988f8f116a14cf0ee0da383fd55875af4baa2a8a7"
+    },
+    "tests/seerr-refresh-db.test.ts": {
+      "previous": "f66e03bc142d52ecfe090fac2e3f38c9392771e2568b9b516efebd12fae798eb",
+      "current": "8612a3b35287fe2cb56994db9b0838a16c3c8059259a7deacc1f282e8bab67a7"
+    },
+    "tests/steam-db.test.ts": {
+      "previous": "4309ffac05eccd71136f93b3eea90d97c799d6c1605ad170f1bc7461f789362f",
+      "current": "a95485750b4263d54ac8b6653436cff7affffad3089277fbd21ab1752c265f3e"
+    },
+    "tests/fixtures/reading-request-context.ts": {
+      "previous": "c7c8bd75d47e1c04404c55b6ce00c6f77ca5457449e18e01754a1e42503fe1db",
+      "current": "3f0debf885d849bdcb06b85322b32bdb24fa73d83d43ea61af52b20550dc8451"
+    },
+    "tests/reading-request-context.test.ts": {
+      "previous": "95a7aeb11d88f89534aca4672808c5f5eb7109ff6a4d7870eca32d7e05d74144",
+      "current": "26afdc8912b7aa28806ee5dae97cedbbdaa6171e79d3a6ab3182bc46799f21c3"
+    },
+    "src/lib/server/db/jsonb.ts": {
+      "previous": "de3327d4ffa147b122667c9fcde34fde89fb33f62daa8a8068f0aee1d97a590b",
+      "current": "9982e7dc46f44162400f69dbfb75b472c07b912b9293ce7632a18ae1f9bd33d0"
+    },
+    "tests/public-api-db.test.ts": {
+      "previous": "fc50de1297784ff5f931be4f55d8335e352d589586737954ac31f0b7ac43b83a",
+      "current": "c44db8fe634c937dcb0facdc9c9909a34b1fa907e8940332281cebfb54c1e260"
+    }
+  },
+  "supportingFiles": {
+    "docs/audits/2026-12-11-job-performance/grouped-cold-benchmark.json": "d838663ac73620c41ff6f0b7f0b5ef9f6b37852d6dfbd03e56b98db1c88bdfbd",
+    "docs/audits/2026-12-11-job-performance/job-inventory.json": "6aa8f046d7fab2434c6964f4850d58e7ad5c50aa7e0c0a138560e96d713f75a2",
+    "docs/audits/2026-12-11-job-performance/parent-catalogue-staggered40.json": "a3452f77fced217e2cbfb90ab0efac780fadccce3cd71725da21536ac765209f",
+    "docs/audits/2026-12-11-job-performance/queue-matrix.jsonl": "7fcd335ead75ba038b3fb174f20b1347cbc68d5dabc3628382971d8236a97c08",
+    "docs/audits/2026-12-11-job-performance/real-tmdb-production-pacing.json": "e6d99d7dc53efeadff4795507a535f79d39e6d153c139f87a494566177ea917c",
+    "docs/audits/2026-12-11-job-performance/real-tmdb-season-appends.json": "f3ca209a2542a7d9b6b8a7a44dd6284cde8938120260b4a85e9b2874d1f125ed",
+    "docs/audits/2026-12-11-job-performance/real-trakt-cold-baseline.json": "4ca6f061da7d9a3134b4d955f0c87196d9d5f573b42b7bd3d4aab67764cb67c8",
+    "docs/audits/2026-12-11-job-performance/real-trakt-cold-staggered40.json": "0ba53f3dc2eeccfad41251877818810ed33967b557b33dee633eb6d9c671249d",
+    "docs/audits/2026-12-11-job-performance/real-trakt-cold-table-writes.json": "2a1b153ee00c5ac468a9dc188396c845876fe1e6db30c1e07952d89f65969c1d",
+    "docs/audits/2026-12-11-job-performance/real-trakt-grouped-plan.json": "784a8d3de97228977c1354eb4e4ef9a5de27905c1fc0d3aac9288404ab502c52",
+    "docs/audits/2026-12-11-job-performance/real-trakt-history-payloads.json": "5740edf52376c75b61e208da6862326d3ab1a398c9ff44bd75c737ce1cfca27b",
+    "docs/audits/2026-12-11-job-performance/request-matrix.jsonl": "5d8904ab1e7d85b352abd64d01d2abf505e4ba1fbaac16929f9171f4a215e5c4",
+    "docs/audits/2026-12-11-job-performance/sql-profile-staggered40.json": "ef11e0698613824626301740754789c18c820ebec8b9b331431f5bc7d7ee4fe2",
+    "docs/audits/2026-12-11-job-performance/synthetic-staggered40.json": "4cc45e2e76cc327675e1150022546c9304b3226880be1527ff443ccec82995e6",
+    "docs/audits/2026-12-11-job-performance/trakt-bootstrap-staggered40.json": "3ba01ad264855ca47f471178f5cdae0dcfa928ec32375b25f7e5df8ccd3922d8",
+    "docs/audits/2026-12-11-job-performance/trakt-full-benchmark-staggered40.json": "39bd2194471f203341ffb5972ad2078921b5eb35fb0611006efffbab7bc85266",
+    "docs/audits/2026-12-11-job-performance/trakt-nested-staggered40.json": "f3031c31d1033173f610b731a4a5c3970a04015e412be78bff2fbc5d505df970",
+    "docs/audits/2026-12-11-job-performance/trakt-pipeline-staggered40.json": "c335fd34c5348a5430a30895dde531a8a763d8c6c45c34486571228e0b237f29",
+    "docs/audits/2026-12-11-job-performance/trakt-provider-reads-staggered40.json": "fc7d8de16b4e263ade8f9ea0977aa5510715ca397763cc014a27951cebe23161",
+    "drizzle/0115_sync_hashes.sql": "b71e29a06ac1e4cf42fb9a0aab9c25cf526579f49f219e2af8810274621f1164",
+    "drizzle/meta/0115_snapshot.json": "e6cff62b8399423cd93e213d74cfd58688d2d48a03a796d56f5f37267c420d93",
+    "scripts/benchmarks/job-performance/cold-bulk-candidate.ts": "cf0f065ef398ccdbabbfcc397de07e51f65a096bf64ca31cb306984c54ccab35",
+    "scripts/benchmarks/job-performance/cold-bulk-catalogue-module.ts": "89dc44c0cba4c1e77e609ab61332b419e069d4593e16746abcd17d408ec87db7",
+    "scripts/benchmarks/job-performance/cold-bulk-catalogue.ts": "90274d7d42f57b505e5995136add78e4f59bf40b944f267f02cb6ac28a8eecc7",
+    "scripts/benchmarks/job-performance/cold-bulk-movies-module.ts": "5e196fdbff4dc089a30c86938461340ed040f88a3ac90bd706773dfc17e127aa",
+    "scripts/benchmarks/job-performance/cold-bulk-movies.ts": "101faef9666773e1448f2a655daf35fb63af8c939f9d391d6ff55b4df3675878",
+    "scripts/benchmarks/job-performance/cold-bulk-private.ts": "1e5d54a8c1dc5e2b84cd251a6db89b7cbf7c8605d8356e1443dc0d3f8a22014f",
+    "scripts/benchmarks/job-performance/cold-bulk-report.ts": "fa97ace85d2dcd7241a5ab2404466e5c88ab1c73e712662232457b76c1c401d6",
+    "scripts/benchmarks/job-performance/cold-bulk-seasons.ts": "da0b4d0c46d9570c08e00b5a58167fd6e337784699f725dfe31894cd404c0e00",
+    "scripts/benchmarks/job-performance/cold-case.ts": "db5e7e3772c466a92ee36c918d62468ce9d876169ad004baea9640718c19b332",
+    "scripts/benchmarks/job-performance/cold-grouped-candidate.ts": "fd9602da281e4104d14cb891d9eae11ad41396a4cf35a27725f109203d737f66",
+    "scripts/benchmarks/job-performance/cold-grouped-stage-module.ts": "49017595cb142e6471a479bfbc53d53d25c6163b72438d78dcc6e9636113e5ee",
+    "scripts/benchmarks/job-performance/cold-matrix.ts": "5182afcfdcdf81c239a99ac99f028944f222140abb7ef88394e9b016a3ba5963",
+    "scripts/benchmarks/job-performance/cold-normalized-prefetch-candidate.ts": "df57393b011e95683be66a92dff45db193d189efcd0875c5cda325721fe1fb32",
+    "scripts/benchmarks/job-performance/cold-public-prefetch-candidate.ts": "3b69369e35308e0a349149bbdd8789c6c7ed20dd965a639c9b811e99e8c45378",
+    "scripts/benchmarks/job-performance/real-cold-case.ts": "3a59da5fe4eef2cb8659f785fd96199ee56fa92c99523abb6a69ea6ac17dbec9",
+    "scripts/benchmarks/job-performance/real-cold-census.ts": "017aba85806fd265ba62e9159cb97dae023acaccedb4b82bfc0ed2f50523e8d5",
+    "scripts/benchmarks/job-performance/real-cold-plan.ts": "47f5d74152beea36fb6297d538d112e22f376d8c2032996e30caad526f67084b",
+    "scripts/benchmarks/job-performance/real-cold-replay.ts": "1e8c12d5b89252c1c9d96cebe2e1c18cb0e9d60938343bd770e29e7aa2d3897a",
+    "scripts/benchmarks/job-performance/trakt-grouped-generic-candidate.ts": "9db8d36ed2c581a4683f80fe405f61582c57b85fbb6fdf480ffa633c537340d5",
+    "scripts/benchmarks/job-performance/trakt-grouped-plan.ts": "4f6042e51463de3a573d139734f9738a9d64b0cb4cc3491169c2e472665109d9",
+    "scripts/benchmarks/job-performance/trakt-grouped-tracking-candidate.test.ts": "15e5989afa09017c9f3a3ae1b8feb6e542bf19cde0a917a3c7c03f06a738efdb",
+    "scripts/benchmarks/job-performance/trakt-grouped-tracking-candidate.ts": "ceab08b9d1e2c41509f5c9f6e1a57c8440981ba5a858d87a3136b0f8edc28759",
+    "src/lib/catalogue/trakt-batch.server.ts": "f8f17d334c0e104770714f93a7d800d0d1309d31455d5f7d45206cfc0dc43426",
+    "src/lib/catalogue/trakt-fallback.server.ts": "cbf650b3fec24723a79da23a2ec38e44c1a9a308cc5d3b2faa806afc95518950",
+    "src/lib/sync/trakt-batch.server.ts": "8adb9504c171e28c0c3e3ff9620fa7dc00d7635dc7fb43c65fa8200c7c40bcfa",
+    "src/lib/sync/trakt-read.server.ts": "593839ea6b081bcefb37538a8ca670ad1a62d3d58c444d4bb27a4fb01ec62d88",
+    "tests/catalogue-import-cost-db.test.ts": "48931e4ca2106b3882d9d265b7bb1c4f45e15f42474099485f66e82c82c04252",
+    "tests/catalogue-ingest-batch-db.test.ts": "ff89d2602956f9d2b2c7d17721653564bdde1e25cff53d59208ba61253ae22b0",
+    "tests/provider-cooldown-db.test.ts": "d2c41c9050fe533d1310c2c92f222d876fd54288f34cbb024c873f06f3b30a34",
+    "tests/provider-pacing.test.ts": "8046ace1bfbb5cc8c4d3acaf5d4a9c3d45d88d87adf89e1ab1e44b898c0f1913",
+    "tests/steam-appinfo-cost-db.test.ts": "6e6b1c1a0f40797344a7da20061a8536b4af389b185a5e99c6be7062e78b88ea",
+    "tests/sync-destination-cost-db.test.ts": "8627bc6b79b6385b828c8813430ccb09fb7579361ac9c5c00054e51502143d07",
+    "tests/sync-followup-deltas-db.test.ts": "2057ac3ca5c2006bfba4c94ffb0a1fc66729cc5594fbffc475d60a902329eaaa",
+    "tests/sync-hashes-db.test.ts": "799c3e982f8567b908169e4344ce2301530564d2af9acede625ceb2de25b1f27",
+    "tests/sync-value-cost-db.test.ts": "cf19397c42954b5bb400b50c30871d74ae86a9529d3a2e178e66e8e56db5975c",
+    "tests/trakt-activity-staging-db.test.ts": "2bce4456db3ff0d5e0139de20a2c7c0ed2e50afa7d22ff75425cc2d167f1c4a4",
+    "tests/trakt-activity.test.ts": "33e00e36f38729ba6d4cbb88f4cd5684dec761b13f5cdc37dc50cb6d9d25f89e",
+    "tests/trakt-batch-db.test.ts": "d50ccbce828891e7c35f97b5fec4e025257b1e2e4b72ec4303775f8edb8f08a5",
+    "tests/trakt-catalogue-batch-db.test.ts": "7ca354728c78d23840673cd1ba201bda0f111c28bfd56360b9d6c0629dbe71ea",
+    "tests/trakt-cold-match-db.test.ts": "a7e9db9d07bae574e0c14832a88323df2e390f8184d08c180e138d2df10ec421",
+    "tests/trakt-collection-followup-cost-db.test.ts": "93b4e7e980b45d20b0fa78168adcf522f7aaca5b3da0250a7fb3fa8e822cf744",
+    "tests/trakt-history-recheck-db.test.ts": "977b98193f7d3acf6daf04a5cd1f8a924fb36e8a209333435adf30a123aef315",
+    "tests/catalogue-workers.test.ts": "6c36cf291af704ea3bee8ba2f37c76a6fa41e4cccf9146f4d3723f32c10c0444",
+    "src/lib/server/utils/catalogue-workers.server.ts": "5fde095f2f6cd0f4e899ef491d7adbbc4ca5466d78131d77b39cd178a86715c7",
+    "docs/audits/2026-12-11-job-performance/bundled-import-scaling.json": "873ad82ce73469f739209e8d5bbd1eb7541d885b1104ef9016f08dbf3fe9d5e6",
+    "docs/audits/2026-12-11-job-performance/individual-edits.json": "4b7ffcc3877970b0af17e1348d418ab660dda6f578bae5d722d45403a6fe4c9f",
+    "docs/audits/2026-12-11-job-performance/grouped-edits.json": "77b11186df83d3d752d62e18409a41ea89afab469a32759236997fd0799e38eb",
+    "docs/audits/2026-12-11-job-performance/shared-batches.json": "7a61e043872d342bf3bae936761f019d74980c9c211536e7f7d593383e65e436",
+    "docs/audits/2026-12-11-job-performance/unified-batches.json": "ecfc61f0e3b0fbf44a09c862c8a21269995a94b918771427210c375ef930ccbe",
+    "docs/audits/2026-12-11-job-performance/episode-batches.json": "e2fc68633aedc1dfdacda70e38243cfb97ff7f89f802c09cc588b17b783d0a35",
+    "src/lib/sync/jellyfin-catalogue.server.ts": "f7658c2cd16772021e66c0a9efd1fb54053cfc3aa111da042f856ba4a642ccc4",
+    "tests/support/import-cost.ts": "3afbd7a27f40ed6622442139583c69d0317897167308487f6a662a15c596ebc2",
+    "scripts/benchmarks/job-performance/real-cold-prepare.ts": "23af1dbd2aa127aa2831c4b5edb4fea009b48bf7e212ab85036fddc567f79a17",
+    "docs/audits/2026-12-11-job-performance/focused-fixtures.patch": "16f3f16b0c4553dcf784ca31e4e447d1a2d1722b860b39a50eb749e02ab19919"
+  },
+  "report": "docs/audits/2026-12-11-job-performance/README.md",
+  "reportSha256": "2f56c103d02067710bf8ace53b10f99864da41694553ecf9222aea8e65c04de0",
+  "remaining": [
+    "Full fresh-source Trakt cold comparison completed. The timed build predates the parent rollup fix. The corrected rollup was tested on generated data. Strict frozen replay and whole-account follow-up benchmarks remain open.",
+    "Full Jellyfin benchmarking was cancelled by the user; do not claim a completed Jellyfin baseline.",
+    "No further export testing is requested. Latest Trakt export guards and resolver reuse are code-reviewed only.",
+    "Administrative intensity controls and adaptive admission are not implemented.",
+    "Remaining original UI/UX audit findings stay open."
+  ],
+  "reviewOnlyFiles": [
+    "src/lib/sync/trakt-export.server.ts",
+    "src/lib/sync/trakt-lists.server.ts",
+    "src/lib/collection/projection.server.ts"
+  ],
+  "validation": {
+    "mainCheck": "Full check passed before the final SQL round-trip changes. Scoped TypeScript check passed on 25 importer and test files after the provider and fallback changes.",
+    "productionBuild": "Passed before the final SQL round-trip changes, with existing large-chunk warning.",
+    "transportActivityDiagnostics": "48 tests / 521 assertions passed",
+    "codeInventory": "no unused modules",
+    "exportChanges": "latest Trakt guards and resolver reuse code-reviewed only; further export tests excluded at user request",
+    "groupedPipeline": "App candidate verified on 8 generated cold and follow-up cases. The five paired cases match baseline watch, provider link, sync value and identity fingerprints. Imported parent counts now preserve historical plays and count complete series passes rather than metadata chunks.",
+    "importChecks": "75 inbound database cases / 770 assertions, one filtered history follow-up / 39 assertions, 30 activity, inbound history and progress tests / 525 assertions, 57 benchmark controls / 319 assertions. No export cases run in this pass.",
+    "coldImport": "Fresh databases and read-only Trakt and TMDB access. 5,574.5 to 1,318.7 seconds. Checked 19,929 exact play links, 50,616 sync values (50,617 alias joins), 7,182 list positions relative to each captured source, and 125 matching issues.",
+    "serialReplay": "Recorded responses, three sequential runs on separate fresh databases. 1,380,704 to 512,344 SQL client calls. Checked projection and content parity, including 83,614 snapshot payloads excluding refresh timestamps. No provider traffic.",
+    "traktPipeline": "Serial frozen input replays verified per-item private state and ordered lists. Cold calls 512,348 to 339,154. Steady repeat calls 51,590 to 20,744. Both recorded payload versions reproduced for 27 differing TMDB snapshots.",
+    "scheduledReads": "Serial recorded GETs. Verified 20,002 exact plays including 73 under a Trakt fallback parent. Steady repeat 9 Trakt, zero TMDB and 182 SQL calls. One synthetic watch and rating change verified. All eight generated cases matched previous state and identity fingerprints in both phases.",
+    "nestedHashes": "Serial paced recorded imports. 339,416 to 49,311 SQL calls, history 124,674 to 8,871. 20,002 exact links, 15 unresolved episodes, no exports.",
+    "wholeSeries": "Nine complete-catalogue fixtures and their repeats had matching results with individual and grouped remaining season reads. One late episode and simulated failure, specials, untracked seasons, new season discovery and unchanged branch checks covered by the database suite. 46 tests passed, 389 assertions. Scoped TypeScript check passed on 28 files. Earlier full-account replays contain only the selected seasons.",
+    "packedPersonal": "At fixed catalogue coverage, 25,442 to 5,900 SQL calls for the initial personal import. Edited and repeat snapshots retained a single new watch and rating edit. Offline prototype only.",
+    "combinedBootstrap": "Worker compared against nine saved synthetic demos and two per-category controls, including ordered lists, edited and unchanged follow-ups. All 28 comparisons matched. 77 selected database cases / 868 assertions, 57 benchmark controls / 319 assertions. Scoped TypeScript check passed on 36 source and test files. No live or outbound testing.",
+    "bundledImport": "Offline serial runs with frozen Trakt and recorded TMDB, including derived movie feeds. Results and limitations in the linked investigation. This does not establish live performance or authorise removals.",
+    "integrationPort": "Serial disposable PostgreSQL fixtures for Jellyfin, Steam and Seerr. Drizzle counts, conditions and limits in linked report. No outbound or live validation.",
+    "runtimeUpgrade": "Bun 1.4.5 and PostgreSQL 19.0 on a3bd9079. Fresh and in-place migrations, recovery, JSON types and import regression results are documented in the report."
+  }
+}

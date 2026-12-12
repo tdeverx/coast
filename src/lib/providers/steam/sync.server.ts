@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb, type Database } from '#lib/server/db/index.js';
 import * as s from '#lib/server/db/schema.js';
@@ -7,14 +7,13 @@ import { steamOwnedGameSchema, type SteamOwnedGame } from './adapter.server';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { ProviderQueueBusyError } from '#lib/server/security/request-priority.js';
 import { PermanentActionError, enqueueAction, tagDiagnosticStage, type OutboxAction } from '#lib/server/queue/index.js';
-import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { DomainError } from '#lib/core/errors.js';
 import { logDiagnostic } from '#lib/server/diagnostics/index.js';
-import { lockFeaturePolicyInTransaction } from '#lib/server/features.js';
+import { requireFeatureInTransaction, lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import { importIgdbMetadata } from '#lib/core/games/service.server.js';
 import { linkGameVariant } from '#lib/core/games/groups.server.js';
-import { readSteamAppInfo } from './pics.server';
+import { readSteamAppInfo, type SteamAppMetadata } from './pics.server';
 import {gameArtwork} from '#lib/media/gallery.js';
 import { igdbDetails,igdbSteamMatches } from '../igdb/service.server';
 import { jobExecution, JobYield, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
@@ -35,15 +34,56 @@ async function assertAccount(tx:Tx, action:OutboxAction, accountId:string) {
   if(!instance?.enabled||!user||user.disabled)throw new PermanentActionError('This account or Steam integration is disabled.');
   return connection;
 }
-async function steamGame(tx:Tx, item:SteamOwnedGame) {
-  const externalId=String(item.appid);
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`game:steam:${externalId}`},0))`);
-  const [identity]=await tx.select().from(s.gameExternalIds).where(and(eq(s.gameExternalIds.provider,'steam'),eq(s.gameExternalIds.externalId,externalId)));
-  if(identity)return identity.gameId;
-  const [game]=await tx.insert(s.games).values({title:item.name,platforms:['PC (Steam)']}).returning();
-  await tx.insert(s.gameExternalIds).values({gameId:game.id,provider:'steam',externalId});
-  return game.id;
+// Lock identities in a stable order, then read in a fresh statement so a
+// competing IGDB import that committed while we waited is visible.
+async function steamGames(tx: Tx, items: SteamOwnedGame[]) {
+  const ids = items.map(item => String(item.appid));
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('game:steam:' || app_id,0))
+    from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) as apps(app_id) order by app_id`);
+  const existing = await tx.select().from(s.gameExternalIds)
+    .where(and(eq(s.gameExternalIds.provider, 'steam'), inArray(s.gameExternalIds.externalId, ids)));
+  const games = new Map(existing.map(row => [row.externalId, row.gameId]));
+  const missing = items.filter(item => !games.has(String(item.appid)));
+  if (missing.length) {
+    const fresh = missing.map(item => ({id: crypto.randomUUID(), title: item.name, platforms: ['PC (Steam)']}));
+    await tx.insert(s.games).values(fresh);
+    await tx.insert(s.gameExternalIds).values(missing.map((item, index) => ({
+      gameId: fresh[index].id, provider: 'steam', externalId: String(item.appid),
+    })));
+    missing.forEach((item, index) => games.set(String(item.appid), fresh[index].id));
+  }
+  return games;
 }
+
+// Match trackInTransaction's collection semantics: one receipt per original
+// AppID, one projection and notification per newly collected group root.
+async function collectNewGames(tx: Tx, userId: string, accountId: string, rows: {gameId:string;appId:string}[]) {
+  if (!rows.length) return 0;
+  await requireFeatureInTransaction(tx,userId,'game');
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
+  const incoming = rows.map(({gameId,appId}) => ({id:gameId, receipt:`${accountId}:${appId}:owned`}));
+  const eligible = await tx.execute<{id:string;receipt:string;collected:boolean}>(sql`
+    select coast_game_root(i.id) as id,i.receipt,coalesce(t.collected,false) as collected
+    from jsonb_to_recordset(${JSON.stringify(incoming)}::jsonb) i(id uuid,receipt text)
+    left join tracking_state t on t.user_id=${userId} and t.media_id=coast_game_root(i.id)
+    where not exists(select 1 from tracking_events e where e.user_id=${userId}
+      and e.source='steam' and e.source_event_id=i.receipt)
+    and not exists(select 1 from removed_tracking_sources r where r.user_id=${userId}
+      and r.source='steam' and r.source_event_id=i.receipt)`);
+  if (!eligible.length) return 0;
+  await tx.insert(s.trackingEvents).values(eligible.map(row=>({
+    userId,mediaId:row.id,source:'steam',sourceEventId:row.receipt,action:'collect' as const,value:true,occurredAtKnown:false,
+  })));
+  const changed = [...new Set(eligible.filter(row=>!row.collected).map(row=>row.id))];
+  if (changed.length) {
+    await tx.insert(s.trackingState).values(changed.map(mediaId=>({userId,mediaId,collected:true})))
+      .onConflictDoUpdate({target:[s.trackingState.userId,s.trackingState.mediaId],set:{collected:true,updatedAt:new Date()}});
+    const {emitWebhooks}=await import('#lib/server/public-api/webhooks.server.js');
+    await emitWebhooks(tx,userId,'relationship.changed',changed.map(workId=>({workId,action:'collect',value:true})));
+  }
+  return changed.length;
+}
+
 /** Complete ownership evidence is published only after every owned title was persisted. */
 export async function syncSteam(action:OutboxAction) {
   if(!action.connectionId)throw new PermanentActionError('Choose a Steam account.');
@@ -76,21 +116,52 @@ export async function syncSteam(action:OutboxAction) {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(73001621)`);
     await lockFeaturePolicyInTransaction(tx,action.userId);
     const current=await assertAccount(tx,action,accountId);
-    for(const item of owned.slice(start,start+100)){
-      const gameId=await steamGame(tx,item);
-      const [previous]=await tx.select().from(s.gameAccountState).where(and(eq(s.gameAccountState.accountId,accountId),eq(s.gameAccountState.gameId,gameId)));
-      const [previousAccess]=previous?[]:await tx.select({id:s.availability.id}).from(s.availability).where(and(eq(s.availability.connectionId,current.id),eq(s.availability.mediaId,gameId),eq(s.availability.sourceId,'steam-owned'))).limit(1);
-      const values={owned:true,hasStats:item.has_community_visible_stats,observedAt:now,
-        ...(current.settings.importPlaytime!==false?{minutesPlayed:item.playtime_forever,recentMinutes:item.playtime_2weeks,lastPlayedAt:item.rtime_last_played?new Date(item.rtime_last_played*1000):null}:{})};
-      await tx.insert(s.gameAccountState).values({accountId,gameId,appId:String(item.appid),...values}).onConflictDoUpdate({target:[s.gameAccountState.accountId,s.gameAccountState.appId],set:{...values,gameId}});
-      if(!previous&&!previousAccess&&current.settings.importOwned!==false){
-        const result=await trackInTransaction(tx,action.userId,{mediaId:gameId,action:'collect',value:true,source:'steam',sourceEventId:`${accountId}:${item.appid}:owned`,occurredAtKnown:false});
-        if(result.changed)added++;
-      }
-      const [mapping]=await tx.insert(s.providerItems).values({instanceId:instance.id,mediaId:gameId,externalId:String(item.appid),kind:'game',snapshot:{title:item.name},lastSeenAt:now}).onConflictDoUpdate({target:[s.providerItems.instanceId,s.providerItems.externalId],set:{mediaId:gameId,lastSeenAt:now}}).returning();
-      await tx.insert(s.availability).values({userId:action.userId,connectionId:current.id,providerItemId:mapping.id,mediaId:gameId,sourceId:'steam-owned',state:'available',source:{ownership:true,installed:null,authoritative:true},scanId,verifiedAt:now})
-        .onConflictDoUpdate({target:[s.availability.userId,s.availability.connectionId,s.availability.providerItemId,s.availability.sourceId],set:{state:'available',scanId,verifiedAt:now,source:{ownership:true,installed:null,authoritative:true}}});
+    const items = owned.slice(start, start + 100);
+    const games = await steamGames(tx, items);
+    const rows = items.map(item => {
+      const appId = String(item.appid);
+      return {accountId, appId, gameId: games.get(appId)!, owned: true, observedAt: now,
+        hasStats: item.has_community_visible_stats,
+        ...(current.settings.importPlaytime !== false ? {
+          minutesPlayed: item.playtime_forever, recentMinutes: item.playtime_2weeks,
+          lastPlayedAt: item.rtime_last_played ? new Date(item.rtime_last_played * 1000) : null,
+        } : {})};
+    });
+    // Collection is per game. Ownership, playtime and achievements are per AppID.
+    if (current.settings.importOwned !== false) {
+      const ids = [...new Set(games.values())];
+      const seen = new Set((await tx.select({id:s.gameAccountState.gameId}).from(s.gameAccountState)
+        .where(and(eq(s.gameAccountState.accountId,accountId),inArray(s.gameAccountState.gameId,ids)))
+        .unionAll(tx.select({id:s.availability.mediaId}).from(s.availability).where(and(
+          eq(s.availability.connectionId,current.id),eq(s.availability.sourceId,'steam-owned'),
+          inArray(s.availability.mediaId,ids))))).map(row=>row.id));
+      const fresh = rows.filter(({gameId}) => {
+        if (seen.has(gameId)) return false;
+        seen.add(gameId);
+        return true;
+      });
+      added += await collectNewGames(tx, action.userId, accountId, fresh);
     }
+    await tx.insert(s.gameAccountState).values(rows).onConflictDoUpdate({
+      target: [s.gameAccountState.accountId,s.gameAccountState.appId],
+      set: {gameId:sql`excluded.game_id`,owned:true,observedAt:now,hasStats:sql`excluded.has_stats`,
+        ...(current.settings.importPlaytime !== false ? {minutesPlayed:sql`excluded.minutes_played`,
+          recentMinutes:sql`excluded.recent_minutes`,lastPlayedAt:sql`excluded.last_played_at`} : {})},
+    });
+    const mappings = await tx.insert(s.providerItems).values(rows.map(({appId,gameId},i) => ({
+      instanceId:instance.id, mediaId:gameId, externalId:appId, kind:'game' as const,
+      snapshot:{title:items[i].name}, lastSeenAt:now,
+    }))).onConflictDoUpdate({target:[s.providerItems.instanceId,s.providerItems.externalId],
+      set:{mediaId:sql`excluded.media_id`,lastSeenAt:now}})
+      .returning({id:s.providerItems.id,mediaId:s.providerItems.mediaId});
+    const source = {ownership:true,installed:null,authoritative:true};
+    await tx.insert(s.availability).values(mappings.map(mapping => ({
+      userId:action.userId,connectionId:current.id,providerItemId:mapping.id,mediaId:mapping.mediaId,
+      sourceId:'steam-owned',state:'available' as const,source,scanId,verifiedAt:now,
+    }))).onConflictDoUpdate({
+      target:[s.availability.userId,s.availability.connectionId,s.availability.providerItemId,s.availability.sourceId],
+      set:{mediaId:sql`excluded.media_id`,state:'available',scanId,verifiedAt:now,source},
+    });
     // The complete census is immutable; advance only the small cursor in the
     // same fenced transaction as this chunk, preserving concurrent job intent.
     if(durable)await saveJobCheckpoint({task:'steam-ownership',scanId,next:Math.min(owned.length,start+100),added},tx);
@@ -100,8 +171,8 @@ export async function syncSteam(action:OutboxAction) {
   await getDb().transaction(async tx=>{
     await assertAccount(tx,action,accountId);
     await tx.update(s.availability).set({state:'unavailable',verifiedAt:now,scanId,source:{ownership:false,installed:null,authoritative:true}})
-      .where(and(eq(s.availability.connectionId,connection.id),eq(s.availability.sourceId,'steam-owned'),sql`${s.availability.scanId} is distinct from ${scanId}::uuid`));
-    await tx.update(s.gameAccountState).set({owned:false,observedAt:now}).where(and(eq(s.gameAccountState.accountId,accountId),sql`${s.gameAccountState.observedAt}<${now}`));
+      .where(and(eq(s.availability.connectionId,connection.id),eq(s.availability.sourceId,'steam-owned'),sql`${s.availability.state}<>'unavailable' and ${s.availability.scanId} is distinct from ${scanId}::uuid`));
+    await tx.update(s.gameAccountState).set({owned:false,observedAt:now}).where(and(eq(s.gameAccountState.accountId,accountId),eq(s.gameAccountState.owned,true),sql`${s.gameAccountState.observedAt}<${now}`));
     await tx.insert(s.syncCheckpoints).values({connectionId:connection.id,kind:'steam-user',completedAt:now}).onConflictDoUpdate({target:[s.syncCheckpoints.connectionId,s.syncCheckpoints.kind],set:{completedAt:now,updatedAt:now}});
   });
   // Ownership is usable before optional shared game metadata is fetched.
@@ -160,8 +231,7 @@ export async function syncSteamMetadata(action:OutboxAction){
     // Keep this shared metadata retry marker separate from personal ownership.
     await getDb().execute(sql`update provider_items pi set snapshot=pi.snapshot || jsonb_build_object('steamMetadataAttemptedAt',${new Date().toISOString()}::text)
       from provider_instances i where i.id=pi.instance_id and i.provider='steam' and pi.external_id in (${sql.join(batch.map(id=>sql`${id}`),sql`,`)})`);
-    await saveJobCheckpoint({task:'steam-metadata',ids,next:Math.min(ids.length,index+50),refreshed,deferred,review,reviewExamples});
-    await jobCheckpoint();
+    await jobCheckpoint({task:'steam-metadata',ids,next:Math.min(ids.length,index+50),refreshed,deferred,review,reviewExamples});
   }
   const catalogueIds=resume?.catalogueIds??(await getDb().execute<{id:string}>(sql`select e.external_id as id from game_external_ids e join games g on g.id=e.game_id
    where e.provider='igdb' and (g.catalogue_facts->>'groupingVersion' is distinct from '1' or g.catalogue_facts->>'detailsVersion' is distinct from '2'
@@ -179,8 +249,7 @@ export async function syncSteamMetadata(action:OutboxAction){
     if(error instanceof DomainError){review++;if(reviewExamples.length<maxReviewExamples)reviewExamples.push(`Game relationship or identity conflict (IGDB ${catalogueIds[next]})`);}
     await getDb().execute(sql`update games g set catalogue_facts=g.catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 day')::text) from game_external_ids e where e.game_id=g.id and e.provider='igdb' and e.external_id=${catalogueIds[next]}`);
    }
-   await saveJobCheckpoint({task:'steam-metadata',ids,next:ids.length,refreshed,deferred,review,reviewExamples,catalogueIds,catalogueNext:next+1,catalogueRefreshed,catalogueDeferred});
-   await jobCheckpoint();
+   await jobCheckpoint({task:'steam-metadata',ids,next:ids.length,refreshed,deferred,review,reviewExamples,catalogueIds,catalogueNext:next+1,catalogueRefreshed,catalogueDeferred});
   }
   return {checked:ids.length,refreshed,deferred,review,catalogueRefreshed,catalogueDeferred,...(reviewExamples.length?{reviewExamples}:{})};
 }
@@ -248,8 +317,7 @@ export async function syncSteamAchievements(action:OutboxAction) {
     }
     // Keep control flow outside the provider failure catch: ordinary yielding
     // must never count as a deferred/private achievement response.
-    await saveJobCheckpoint({task:'steam-achievements',titles,next:index+1,checked,deferred});
-    await jobCheckpoint();
+    await jobCheckpoint({task:'steam-achievements',titles,next:index+1,checked,deferred});
   }
   return {checked,refreshed:checked,deferred};
 }
@@ -271,13 +339,24 @@ export async function syncSteamAppInfo(action:OutboxAction,read=readSteamAppInfo
  for(let next=resume?.next??0;next<ids.length;next+=50){
   await getDb().transaction(tx=>assertAccount(tx,action,connection.syncAccountId!));
   const metadata=await read(ids.slice(next,next+50));
-  const missingParents=[...new Set(metadata.flatMap(item=>item.type?.toLowerCase()==='beta'&&item.parentAppId?[item.parentAppId]:[]))];
-  const parents=missingParents.length?await read(missingParents):[];
+  const parentIds=[...new Set(metadata.flatMap(item=>item.type?.toLowerCase()==='beta'&&item.parentAppId?[item.parentAppId]:[]))];
+  // A parent may already be in this response or the shared public cache.
+  // Reusing its evidence does not refresh its age or establish ownership.
+  const parents=new Map<string,SteamAppMetadata>(metadata.map(item=>[item.appId,item]));
+  const uncached=parentIds.filter(id=>!parents.has(id));
+  if(uncached.length){
+   const cached=await getDb().select().from(s.steamAppInfo).where(and(inArray(s.steamAppInfo.appId,uncached),
+    sql`${s.steamAppInfo.observedAt}>now()-case when ${s.steamAppInfo.name} is null then interval '1 day' else interval '7 days' end`));
+   for(const item of cached)parents.set(item.appId,item);
+  }
+  const missingParents=parentIds.filter(id=>!parents.has(id));
+  const fetchedParents=missingParents.length?await read(missingParents):[];
+  for(const item of fetchedParents)parents.set(item.appId,item);
   await getDb().transaction(async tx=>{
    // Match graph->account locks used by ownership relationship writes.
    await tx.execute(sql`select pg_advisory_xact_lock(73001621)`);
    await assertAccount(tx,action,connection.syncAccountId!);
-   for(const item of [...metadata,...parents]){
+   for(const item of [...metadata,...fetchedParents]){
     const {gallery,...values}=item;
     await tx.insert(s.steamAppInfo).values(values).onConflictDoUpdate({target:s.steamAppInfo.appId,set:{...values,observedAt:new Date()}});
     if(gallery?.length){const art=gameArtwork(gallery);
@@ -288,11 +367,11 @@ export async function syncSteamAppInfo(action:OutboxAction,read=readSteamAppInfo
    }
    for(const item of metadata){
     if(item.type?.toLowerCase()!=='beta'||!item.parentAppId)continue;
-    const parent=parents.find(parent=>parent.appId===item.parentAppId);
+    const parent=parents.get(item.parentAppId);
     if(!parent?.name||parent.type?.toLowerCase()!=='game')continue;
     const [child]=await tx.select().from(s.gameExternalIds).where(and(eq(s.gameExternalIds.provider,'steam'),eq(s.gameExternalIds.externalId,item.appId)));
     if(!child)continue;
-    const parentId=await steamGame(tx,{appid:Number(parent.appId),name:parent.name,playtime_forever:0,playtime_2weeks:0,rtime_last_played:0,has_community_visible_stats:false});
+    const parentId=(await steamGames(tx,[{appid:Number(parent.appId),name:parent.name,playtime_forever:0,playtime_2weeks:0,rtime_last_played:0,has_community_visible_stats:false}])).get(parent.appId)!;
     if(await linkGameVariant(tx,child.gameId,parentId,'playtest','steam'))linked++;else{review++;void logDiagnostic('warn','job.item-skipped',{actionId:action.id,jobKind:action.kind,errorCode:'catalogue.relationship-conflict',stage:'playtest-parent',retryable:false});}
    }
    await saveJobCheckpoint({task:'steam-appinfo',ids,next:Math.min(ids.length,next+50),linked,review},tx);

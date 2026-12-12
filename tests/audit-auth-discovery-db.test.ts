@@ -168,10 +168,11 @@ run('failed onboarding Trakt reconnect cancels stale evidence and completes only
     expect(await beginOnboardingImports(owner.id)).toMatchObject({ complete: false, reconnect: false, traktLinked: true });
     const [onboarding] = await db.select().from(s.userOnboarding).where(eq(s.userOnboarding.userId, owner.id));
     const selected = Object.values(onboarding.importJobs ?? {}) as string[];
-    expect(selected).toHaveLength(2);
+    expect(selected).toHaveLength(1);
     expect(selected.some(id => jobs.some(job => job.id === id))).toBe(false);
     const replacements = await db.select().from(s.outboxActions).where(inArray(s.outboxActions.id, selected));
-    expect(replacements.map(job => job.kind).sort()).toEqual(['trakt.import', 'trakt.lists-import']);
+    expect(replacements.map(job => job.kind)).toEqual(['trakt.import']);
+    expect(replacements[0].payload.includeLists).toBe(true);
     expect(replacements.every(job => job.accountGeneration === replaced.accountGeneration && job.state === 'pending' && job.payload.initialImport === true)).toBe(true);
     await db.update(s.outboxActions).set({ state: 'succeeded' }).where(inArray(s.outboxActions.id, selected));
     expect(await onboardingStatus(owner.id)).toMatchObject({ complete: true });

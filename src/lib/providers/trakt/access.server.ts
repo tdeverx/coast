@@ -22,20 +22,23 @@ export async function enqueueInitialTraktImports(tx:Tx,connection:typeof provide
  if(!current)throw new AppError(409,'The connected account changed. Reconnect Trakt before importing.');
  connection=current;
  const sync=traktPreferences(connection.settings),jobs:Record<string,string>={};
- const kinds=[...(trackingFeatures.some(feature=>sync.import[feature])?['trakt.import']:[]),...(sync.import.lists?['trakt.lists-import']:[])];
+ const tracking = trackingFeatures.some(feature => sync.import[feature]);
+ const includeLists = tracking && sync.import.lists;
+ const kinds = tracking ? ['trakt.import'] : sync.import.lists ? ['trakt.lists-import'] : [];
  for(const kind of kinds){
   const [policy]=await tx.execute<{allowed:boolean}>(sql`select coast_job_allowed(${connection.userId}::uuid,${kind},'{}'::jsonb) as allowed`);
   if(!policy.allowed)throw new AppError(403,'This import is disabled by Coast feature settings.','feature_disabled');
   const [existing]=await tx.select({id:outboxActions.id}).from(outboxActions).where(and(
    eq(outboxActions.userId,connection.userId),eq(outboxActions.connectionId,connection.id),eq(outboxActions.accountGeneration,connection.accountGeneration),eq(outboxActions.kind,kind),
-   sql`${outboxActions.payload}->>'initialImport'='true'`,inArray(outboxActions.state,['pending','running','failed']))).limit(1);
+   sql`${outboxActions.payload}->>'initialImport'='true'`,
+   sql`coalesce(${outboxActions.payload}->>'includeLists','false')=${String(includeLists)}`,inArray(outboxActions.state,['pending','running','failed']))).limit(1);
   if(existing){
    jobs[kind]=existing.id;
    await tx.execute(sql`update outbox_actions set payload=(payload-'_jobFailure')||'{"_manual":true,"_jobPurpose":"bootstrap"}'::jsonb,
     state=case when state='failed' then 'pending' else state end,next_attempt_at=now(),last_error=null,updated_at=now() where id=${existing.id}::uuid`);
   }else{
    const [job]=await tx.insert(outboxActions).values({userId:connection.userId,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind,
-    payload:{initialImport:true,_manual:true,_jobPurpose:'bootstrap'},compactionKey:kind,createdAt:sql`clock_timestamp()`}).returning({id:outboxActions.id});
+    payload:{initialImport:true,includeLists,_manual:true,_jobPurpose:'bootstrap'},compactionKey:kind,createdAt:sql`clock_timestamp()`}).returning({id:outboxActions.id});
    jobs[kind]=job.id;
   }
  }
@@ -70,11 +73,13 @@ export async function cancelDisabledTraktJobs(tx: Tx, connection: typeof provide
     return !features.some(feature => selected(direction, feature)) || features.some(feature => changed(direction, feature));
   }));
   const categories = trackingFeatures.filter(feature => !selected('export', feature) || changed('export', feature));
-  if (!kinds.length && !categories.length) return;
+  const cancelCombined = changed('import', 'lists');
+  if (!kinds.length && !categories.length && !cancelCombined) return;
   await tx.update(outboxActions).set({
     state: 'cancelled', lastError: 'Cancelled after Trakt connection permissions changed.', updatedAt: new Date(), lockedAt: null,
   }).where(and(eq(outboxActions.connectionId, connection.id), eq(outboxActions.accountGeneration, connection.accountGeneration),
     or(kinds.length ? inArray(outboxActions.kind, kinds) : undefined,
+      cancelCombined ? and(eq(outboxActions.kind, 'trakt.import'), sql`${outboxActions.payload}->>'includeLists'='true'`) : undefined,
       categories.length ? and(eq(outboxActions.kind, 'trakt.export'), inArray(sql<string>`${outboxActions.payload}->>'category'`, categories)) : undefined),
     inArray(outboxActions.state, ['pending', 'running', 'failed'])));
 }

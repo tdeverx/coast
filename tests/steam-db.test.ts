@@ -1,3 +1,4 @@
+import { importCost } from './support/import-cost';
 import { beforeAll, afterAll, describe, test, expect,spyOn } from 'bun:test';
 import * as dns from 'node:dns/promises';
 import { eq, sql as sq } from 'drizzle-orm';
@@ -289,7 +290,9 @@ suite('Steam account imports and ownership availability',()=>{
     failIgdb=true;
     try{
       await getDb().insert(s.outboxActions).values({...action,state:'running'});
-      await expect(jobExecution.run({id:action.id,attempts:1,purpose:'bootstrap',started:performance.now(),checkpoints:4},()=>syncSteam(action))).rejects.toBeInstanceOf(JobYield);
+      const cold=await importCost('Steam 100 new games',async()=>{
+        await expect(jobExecution.run({id:action.id,attempts:1,purpose:'bootstrap',started:performance.now(),checkpoints:4},()=>syncSteam(action))).rejects.toBeInstanceOf(JobYield);
+      });
       const [snapshot]=await getDb().select().from(s.providerJobSnapshots).where(eq(s.providerJobSnapshots.actionId,action.id));
       expect(snapshot.data.next).toBe(0);
       const [checkpoint]=await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.id,action.id));
@@ -313,6 +316,9 @@ suite('Steam account imports and ownership availability',()=>{
       expect(completed.payload).toMatchObject({_manual:true,_jobPurpose:'manual',_checkpoint:{task:'steam-ownership',scanId:snapshot.data.scanId,next:111,added:111}});
       const complete=await getDb().select().from(s.availability).where(eq(s.availability.connectionId,connectionId));
       expect(complete.filter(row=>row.state==='available')).toHaveLength(111);
+      ownership={response:{game_count:111,games:snapshot.data.items}};
+      const repeat=await importCost("Steam 111 ownership repeat",async()=>{expect((await syncSteam(await job())).added).toBe(0);});
+      expect(Math.max(cold,repeat)).toBeLessThan(80);
       await getDb().update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,action.id));
       expect(await getDb().select().from(s.providerJobSnapshots).where(eq(s.providerJobSnapshots.actionId,action.id))).toHaveLength(0);
     }finally{

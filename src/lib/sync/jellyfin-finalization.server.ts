@@ -1,7 +1,7 @@
 import { and, eq, asc, sql } from 'drizzle-orm';
 import type { Database } from '#lib/server/db/index.js';
 import { trackingState, musicProgress, reconciliationIntents, works } from '#lib/server/db/schema.js';
-import { enqueueInTransaction } from './changes.server';
+import { enqueueJellyfinIntents } from './changes.server';
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export const JELLYFIN_FINALIZATION_BATCH = 100;
 export type FinalizationCursor = {
@@ -81,8 +81,7 @@ export async function reconcileJellyfinBatch(tx: Transaction, userId: string, co
     }
     else {
         const intents = await tx.select().from(reconciliationIntents).where(and(eq(reconciliationIntents.connectionId, connectionId), sql `exists(select 1 from availability a where a.connection_id=${connectionId} and a.media_id=${reconciliationIntents.workId} and a.scan_id=${scanId} and a.state='available')`, cursor.workId ? sql `(${reconciliationIntents.workId},${reconciliationIntents.category})>(${cursor.workId}::uuid,${cursor.category}::text)` : sql `true`)).orderBy(asc(reconciliationIntents.workId), asc(reconciliationIntents.category)).limit(JELLYFIN_FINALIZATION_BATCH).for('update');
-        for (const intent of intents)
-            await enqueueInTransaction(tx, { userId, connectionId, kind: 'jellyfin.reconcile', payload: { mediaId: intent.workId, field: intent.category === 'history' ? 'watched' : intent.category, value: intent.category === 'progress' ? Number(intent.value.positionSeconds) : Boolean(intent.value.value), playCount: intent.value.playCount, durationSeconds: intent.value.durationSeconds, intentVersion: intent.version, backfill: true }, compactionKey: `jellyfin-reconcile:${intent.workId}:${intent.category}` });
+        await enqueueJellyfinIntents(tx,userId,connectionId,intents);
         cursor.processed += intents.length;
         if (intents.length) {
             cursor.workId = intents.at(-1)!.workId;

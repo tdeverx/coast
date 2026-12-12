@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { providerInstances, providerConnections, users } from '#lib/server/db/schema.js';
 import { encryptCredential, decryptCredential } from '#lib/server/security/credentials.js';
-import { getConfig } from '#lib/server/config.js';
+import { getConfig, parseConfig } from '#lib/server/config.js';
 import { TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
 import { getInstance, instanceTransport, instanceFetchConfig } from '#lib/providers/instances.server.js';
 import { createProviderTransport, ProviderHttpError } from '#lib/server/security/provider-fetch.js';
@@ -205,7 +205,11 @@ export async function getTrakt(userId: string, connectionId: string, direction: 
   const beforeDispatch = async () => {
     const job=jobExecution.getStore();
     const [active]=await getDb().select({
+      config: sql<unknown>`(select value from system_settings where key='coast')`,
       allowed: traktFeatureAllowed(direction, feature),
+      jobAllowed: job?.userId && job.kind
+        ? sql<boolean>`coast_job_allowed(${job.userId}::uuid,${job.kind},${job.payload ?? {}}::jsonb)`
+        : sql<boolean>`true`,
       leased: job ? sql<boolean>`exists(select 1 from outbox_actions where id=${job.id}
         and state='running' and attempts=${job.attempts})` : sql<boolean>`true`,
     }).from(providerConnections)
@@ -214,9 +218,10 @@ export async function getTrakt(userId: string, connectionId: string, direction: 
       .where(and(eq(providerConnections.id,connectionId),eq(providerConnections.userId,userId),
         eq(providerConnections.accountGeneration,context.connection.accountGeneration),eq(providerConnections.status,'connected'),
         eq(providerInstances.enabled,true),eq(users.disabled,false)));
-    if(!active||!(await getConfig()).enableTrakt)throw new PermanentActionError('The connected Trakt account changed or is disabled.');
-    if (!active.leased) throw new JobYield();
+    if(!active || !parseConfig(active.config).enableTrakt)throw new PermanentActionError('The connected Trakt account changed or is disabled.');
+    if (!active.leased || !active.jobAllowed) throw new JobYield();
     if (active.allowed !== true) throw disabled();
+    return 'job-policy-checked' as const;
   };
   const adapter=new TraktAdapter(async(path,init)=>{
     if (init?.method && !['GET','HEAD'].includes(init.method.toUpperCase()) && direction !== 'export')

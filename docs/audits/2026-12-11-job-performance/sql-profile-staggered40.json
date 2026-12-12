@@ -1,0 +1,473 @@
+{
+  "scope": "One local PostgreSQL 17.12 instance capped at 1024 MiB. Each replay used a separate fresh database. The importers ran sequentially with frozen responses, without live provider traffic or exports.",
+  "unit": "One call to the SQL client, including transaction starts. Stage and call-path totals are separate partitions of the same calls.",
+  "measurement": "One run per version. Memory samples every five seconds via ps RSS, memory_pressure -Q and sysctl vm.swapusage. The PostgreSQL VM is separate from importer RSS. Offline elapsed time excludes live HTTP latency, rate pacing and ordinary queue claim gaps.",
+  "runs": {
+    "prior": {
+      "status": "finished",
+      "calls": 1380704,
+      "client": {
+        "unsafe": 1272797,
+        "tag": 17229,
+        "begin": 90678
+      },
+      "byStage": {
+        "overhead": 1757,
+        "history": 773468,
+        "progress": 255,
+        "collection": 419422,
+        "ratings": 26369,
+        "watchlist": 2241,
+        "trackingStatus": 4434,
+        "rewatch": 245,
+        "lists": 152513
+      },
+      "byPath": {
+        "batchApply": 17974,
+        "bulkInserts": 63200,
+        "membership": 144875,
+        "metadata": 644022,
+        "otherCatalogue": 223435,
+        "reconciliation": 147700,
+        "remaining": 31677,
+        "rollups": 107821
+      },
+      "attempts": 423,
+      "elapsedSeconds": 235.3,
+      "appCpuSeconds": 74.7,
+      "peakSampledRssMiB": 312,
+      "minFreePercent": 54,
+      "swapGrowthMiB": 0.0,
+      "requests": 10679,
+      "networkRequests": 0,
+      "misses": 0,
+      "rebundledSeasons": 3,
+      "counts": {
+        "works": 50093,
+        "watches": 19929,
+        "availability": 0,
+        "trakt_issues": 125,
+        "jellyfin_issues": 0,
+        "outbound_jobs": 0
+      },
+      "blockedWrites": 0,
+      "fixtureReads": {
+        "trakt": 722,
+        "tmdb": 9957
+      },
+      "retries": 0,
+      "yields": 421,
+      "historyCatalogueCalls": 537415
+    },
+    "grouped": {
+      "status": "finished",
+      "calls": 601513,
+      "client": {
+        "unsafe": 540087,
+        "tag": 17219,
+        "begin": 44207
+      },
+      "byStage": {
+        "overhead": 1748,
+        "history": 229131,
+        "progress": 232,
+        "collection": 197775,
+        "ratings": 26366,
+        "watchlist": 2238,
+        "trackingStatus": 4434,
+        "rewatch": 245,
+        "lists": 139344
+      },
+      "byPath": {
+        "batchApply": 19212,
+        "bulkInserts": 127478,
+        "membership": 36568,
+        "metadata": 250540,
+        "otherCatalogue": 104097,
+        "reconciliation": 31532,
+        "remaining": 27988,
+        "rollups": 4098
+      },
+      "attempts": 423,
+      "elapsedSeconds": 150.0,
+      "appCpuSeconds": 48.6,
+      "peakSampledRssMiB": 343,
+      "minFreePercent": 54,
+      "swapGrowthMiB": 0.0,
+      "requests": 10678,
+      "networkRequests": 0,
+      "misses": 0,
+      "rebundledSeasons": 3,
+      "counts": {
+        "works": 50093,
+        "watches": 19929,
+        "availability": 0,
+        "trakt_issues": 125,
+        "jellyfin_issues": 0,
+        "outbound_jobs": 0
+      },
+      "blockedWrites": 0,
+      "fixtureReads": {
+        "trakt": 722,
+        "tmdb": 9956
+      },
+      "retries": 0,
+      "yields": 421,
+      "historyCatalogueCalls": 208220,
+      "changesFromPrior": {
+        "source": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "links": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "payloads": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "tracking": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "catalogue": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "snapshots": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "issues": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "members": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "values": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        }
+      }
+    },
+    "final": {
+      "status": "finished",
+      "calls": 512344,
+      "client": {
+        "unsafe": 450915,
+        "tag": 17221,
+        "begin": 44208
+      },
+      "byStage": {
+        "overhead": 1749,
+        "history": 195432,
+        "progress": 229,
+        "collection": 160933,
+        "ratings": 25880,
+        "watchlist": 2228,
+        "trackingStatus": 4294,
+        "rewatch": 238,
+        "lists": 121361
+      },
+      "byPath": {
+        "batchApply": 19212,
+        "bulkInserts": 99706,
+        "membership": 36568,
+        "metadata": 217695,
+        "otherCatalogue": 75544,
+        "reconciliation": 31532,
+        "remaining": 27989,
+        "rollups": 4098
+      },
+      "attempts": 423,
+      "elapsedSeconds": 151.9,
+      "appCpuSeconds": 51.6,
+      "peakSampledRssMiB": 346,
+      "minFreePercent": 49,
+      "swapGrowthMiB": 0.0,
+      "requests": 10679,
+      "networkRequests": 0,
+      "misses": 0,
+      "rebundledSeasons": 3,
+      "counts": {
+        "works": 50093,
+        "watches": 19929,
+        "availability": 0,
+        "trakt_issues": 125,
+        "jellyfin_issues": 0,
+        "outbound_jobs": 0
+      },
+      "blockedWrites": 0,
+      "fixtureReads": {
+        "trakt": 722,
+        "tmdb": 9957
+      },
+      "retries": 0,
+      "yields": 421,
+      "historyCatalogueCalls": 174536,
+      "changesFromPrior": {
+        "source": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "links": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "payloads": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "tracking": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "catalogue": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "snapshots": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "issues": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "members": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        },
+        "values": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 0
+        }
+      }
+    }
+  },
+  "checked": {
+    "source": 20017,
+    "links": 19929,
+    "payloads": 83614,
+    "tracking": 37420,
+    "catalogue": 103782,
+    "snapshots": 8,
+    "issues": 125,
+    "members": 7182,
+    "values": 50616,
+    "lists": 23
+  },
+  "checks": "Matched watches by Trakt reference, source identity and timestamp, issue reasons by provider ID, list identities by position, sync decisions by category and identity, and tracking state by ordered aliases. Snapshots compare counts per provider, locale and kind. Compared raw snapshot payloads by identity and locale after excluding detailsUpdatedAt and artworkUpdatedAt. Synthetic fixtures compare facts, aliases, dated links, sync values, states and counts to their pre-optimisation controls.",
+  "syntheticFollowups": [
+    {
+      "fixture": "movies",
+      "phase": "cold",
+      "previousCalls": 75,
+      "currentCalls": 75,
+      "changes": [],
+      "tmdb": 12,
+      "trakt": 6
+    },
+    {
+      "fixture": "movies",
+      "phase": "warm",
+      "previousCalls": 46,
+      "currentCalls": 46,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    },
+    {
+      "fixture": "show",
+      "phase": "cold",
+      "previousCalls": 246,
+      "currentCalls": 138,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 6
+    },
+    {
+      "fixture": "show",
+      "phase": "warm",
+      "previousCalls": 46,
+      "currentCalls": 46,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    },
+    {
+      "fixture": "repeated",
+      "phase": "cold",
+      "previousCalls": 465,
+      "currentCalls": 423,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 6
+    },
+    {
+      "fixture": "repeated",
+      "phase": "warm",
+      "previousCalls": 55,
+      "currentCalls": 55,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    },
+    {
+      "fixture": "large-show",
+      "phase": "cold",
+      "previousCalls": 3389,
+      "currentCalls": 1286,
+      "changes": [],
+      "tmdb": 31,
+      "trakt": 9
+    },
+    {
+      "fixture": "large-show",
+      "phase": "warm",
+      "previousCalls": 149,
+      "currentCalls": 149,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 9
+    },
+    {
+      "fixture": "show-activity",
+      "phase": "cold",
+      "previousCalls": 650,
+      "currentCalls": 497,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 22
+    },
+    {
+      "fixture": "show-activity",
+      "phase": "warm",
+      "previousCalls": 273,
+      "currentCalls": 259,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 22
+    },
+    {
+      "fixture": "mixed-show",
+      "phase": "cold",
+      "previousCalls": 255,
+      "currentCalls": 121,
+      "changes": [],
+      "tmdb": 2,
+      "trakt": 5
+    },
+    {
+      "fixture": "mixed-show",
+      "phase": "warm",
+      "previousCalls": 57,
+      "currentCalls": 56,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 5
+    },
+    {
+      "fixture": "missing-parent",
+      "phase": "cold",
+      "previousCalls": 188,
+      "currentCalls": 125,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 5
+    },
+    {
+      "fixture": "missing-parent",
+      "phase": "warm",
+      "previousCalls": 188,
+      "currentCalls": 125,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 5
+    },
+    {
+      "fixture": "activity-during-apply",
+      "phase": "cold",
+      "previousCalls": 145,
+      "currentCalls": 144,
+      "changes": [],
+      "tmdb": 12,
+      "trakt": 10
+    },
+    {
+      "fixture": "activity-during-apply",
+      "phase": "warm",
+      "previousCalls": 46,
+      "currentCalls": 46,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    }
+  ],
+  "syncByCategory": [
+    {
+      "category": "collection",
+      "n": 29532,
+      "conflicts": 0
+    },
+    {
+      "category": "history",
+      "n": 19929,
+      "conflicts": 0
+    },
+    {
+      "category": "progress",
+      "n": 5,
+      "conflicts": 0
+    },
+    {
+      "category": "ratings",
+      "n": 927,
+      "conflicts": 0
+    },
+    {
+      "category": "rewatch",
+      "n": 7,
+      "conflicts": 0
+    },
+    {
+      "category": "trackingStatus",
+      "n": 140,
+      "conflicts": 0
+    },
+    {
+      "category": "watchlist",
+      "n": 76,
+      "conflicts": 0
+    }
+  ],
+  "extraAliasJoins": [
+    {
+      "category": "ratings",
+      "kind": "show",
+      "rows": 1,
+      "extra": 1
+    }
+  ]
+}

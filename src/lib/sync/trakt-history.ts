@@ -31,3 +31,53 @@ export function compactTraktHistory(record: TraktRecord, titles: TraktHistoryTit
   }
   return compact;
 }
+
+// The durable ordinal breaks ties. Sort by stable provider identity before
+// date so episodes from one season and repeat plays share a bounded write.
+export function traktItemKey({ movie, show, season, episode }: TraktRecord) {
+  if (movie) return `m:${movie.ids.trakt}:`;
+  if (!show) return 'other:';
+  const root = `s:${show.ids.trakt}:`;
+  if (episode) return root + `${String(episode.season).padStart(6, '0')}:${episode.ids.trakt}:`;
+  return root + (season ? `season:${season.number}:` : 'show:');
+}
+
+export function historyGroupKey(record: TraktRecord) {
+  return traktItemKey(record) + (record.watched_at ?? '');
+}
+
+// Keep repeated titles, aliases and oversized episode runs out of parallel
+// slices. A resolver can refresh a whole series for just one missing episode.
+export function catalogueSlices<T extends {record: TraktRecord}>(
+  rows: readonly T[], offset: number, workers: number, recordLimit: number
+) {
+  const slices: T[][] = [];
+  const claimed = new Set<string>();
+  while (offset < rows.length && slices.length < workers) {
+    const roots = new Set<string>();
+    const keys = new Set<string>();
+    const start = offset;
+    let independent = true;
+    while (offset < rows.length && offset - start < recordLimit) {
+      const {movie, show} = rows[offset].record;
+      const ids = (movie ?? show)?.ids;
+      const kind = movie ? 'movie' : 'show';
+      roots.add(kind + ':' + ids?.trakt);
+      if (roots.size > 40) break;
+      if (!ids?.tmdb || !ids.trakt) independent = false;
+      for (const provider of ['trakt', 'tmdb', 'imdb', 'tvdb'] as const) {
+        const id = ids?.[provider];
+        if (id == null) continue;
+        const key = kind + ':' + provider + ':' + id;
+        if (claimed.has(key)) independent = false;
+        keys.add(key);
+      }
+      offset++;
+    }
+    if (!independent && slices.length) break;
+    slices.push(rows.slice(start, offset));
+    if (!independent) break;
+    for (const key of keys) claimed.add(key);
+  }
+  return slices;
+}

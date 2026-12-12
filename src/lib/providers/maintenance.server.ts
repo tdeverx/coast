@@ -211,7 +211,8 @@ export async function scheduleProviderMaintenance(
         from provider_connections c cross join unnest(array[${sql.join(maintenanceKinds.map(kind=>sql`${kind}`),sql`,`)}]::text[]) as requested(kind)
         where c.id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})
       `),
-      tx.select().from(syncCheckpoints).where(inArray(syncCheckpoints.connectionId, ids)),
+      tx.select({connectionId:syncCheckpoints.connectionId,kind:syncCheckpoints.kind,completedAt:syncCheckpoints.completedAt})
+        .from(syncCheckpoints).where(and(inArray(syncCheckpoints.connectionId, ids),sql`${syncCheckpoints.completedAt} is not null`)),
     ]);
     const jobsByKey = new Map(jobs.map((job) => [`${job.connectionId}:${job.kind}`, job]));
     const checkpointByKey = new Map(

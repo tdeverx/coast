@@ -1,0 +1,225 @@
+{
+  "scope": "Independent catalogue batches of 40 parents with frozen provider responses. PostgreSQL 17.12, 1536 MiB, automatic statement preparation disabled. One trial at a time. All 27 external ID digests identical.",
+  "movies": 640,
+  "shows": 640,
+  "seasons": 1321,
+  "episodes": 16275,
+  "cases": [
+    {
+      "postgresVcpus": 2,
+      "workers": 2,
+      "runs": [
+        {
+          "seconds": 5.383,
+          "postgresCpuSeconds": 8.335,
+          "appCpuSeconds": 2.413,
+          "sampledPeakMiB": 725
+        },
+        {
+          "seconds": 5.515,
+          "postgresCpuSeconds": 8.888,
+          "appCpuSeconds": 2.362,
+          "sampledPeakMiB": 774
+        },
+        {
+          "seconds": 5.93,
+          "postgresCpuSeconds": 8.369,
+          "appCpuSeconds": 2.467,
+          "sampledPeakMiB": 746
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 2,
+      "workers": 4,
+      "runs": [
+        {
+          "seconds": 5.049,
+          "postgresCpuSeconds": 9.062,
+          "appCpuSeconds": 2.502,
+          "sampledPeakMiB": 795
+        },
+        {
+          "seconds": 5.392,
+          "postgresCpuSeconds": 9.703,
+          "appCpuSeconds": 2.453,
+          "sampledPeakMiB": 778
+        },
+        {
+          "seconds": 6.503,
+          "postgresCpuSeconds": 11.971,
+          "appCpuSeconds": 2.735,
+          "sampledPeakMiB": 735
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 2,
+      "workers": 8,
+      "runs": [
+        {
+          "seconds": 6.047,
+          "postgresCpuSeconds": 10.896,
+          "appCpuSeconds": 2.681,
+          "sampledPeakMiB": 787
+        },
+        {
+          "seconds": 5.652,
+          "postgresCpuSeconds": 10.014,
+          "appCpuSeconds": 2.489,
+          "sampledPeakMiB": 768
+        },
+        {
+          "seconds": 5.987,
+          "postgresCpuSeconds": 10.724,
+          "appCpuSeconds": 2.523,
+          "sampledPeakMiB": 820
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 4,
+      "workers": 2,
+      "runs": [
+        {
+          "seconds": 5.171,
+          "postgresCpuSeconds": 7.863,
+          "appCpuSeconds": 2.366,
+          "sampledPeakMiB": 635
+        },
+        {
+          "seconds": 8.142,
+          "postgresCpuSeconds": 12.977,
+          "appCpuSeconds": 2.797,
+          "sampledPeakMiB": 749
+        },
+        {
+          "seconds": 4.916,
+          "postgresCpuSeconds": 8.328,
+          "appCpuSeconds": 2.26,
+          "sampledPeakMiB": 752
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 4,
+      "workers": 4,
+      "runs": [
+        {
+          "seconds": 4.658,
+          "postgresCpuSeconds": 11.756,
+          "appCpuSeconds": 2.487,
+          "sampledPeakMiB": 682
+        },
+        {
+          "seconds": 6.491,
+          "postgresCpuSeconds": 17.114,
+          "appCpuSeconds": 2.908,
+          "sampledPeakMiB": 675
+        },
+        {
+          "seconds": 5.004,
+          "postgresCpuSeconds": 13.164,
+          "appCpuSeconds": 2.683,
+          "sampledPeakMiB": 802
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 4,
+      "workers": 8,
+      "runs": [
+        {
+          "seconds": 4.37,
+          "postgresCpuSeconds": 13.341,
+          "appCpuSeconds": 2.628,
+          "sampledPeakMiB": 757
+        },
+        {
+          "seconds": 4.729,
+          "postgresCpuSeconds": 14.757,
+          "appCpuSeconds": 2.601,
+          "sampledPeakMiB": 728
+        },
+        {
+          "seconds": 4.609,
+          "postgresCpuSeconds": 14.729,
+          "appCpuSeconds": 2.687,
+          "sampledPeakMiB": 797
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 8,
+      "workers": 2,
+      "runs": [
+        {
+          "seconds": 4.941,
+          "postgresCpuSeconds": 7.451,
+          "appCpuSeconds": 2.32,
+          "sampledPeakMiB": 672
+        },
+        {
+          "seconds": 5.817,
+          "postgresCpuSeconds": 9.037,
+          "appCpuSeconds": 2.406,
+          "sampledPeakMiB": 701
+        },
+        {
+          "seconds": 5.14,
+          "postgresCpuSeconds": 8.898,
+          "appCpuSeconds": 2.313,
+          "sampledPeakMiB": 756
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 8,
+      "workers": 4,
+      "runs": [
+        {
+          "seconds": 4.243,
+          "postgresCpuSeconds": 10.404,
+          "appCpuSeconds": 2.442,
+          "sampledPeakMiB": 780
+        },
+        {
+          "seconds": 3.993,
+          "postgresCpuSeconds": 9.787,
+          "appCpuSeconds": 2.316,
+          "sampledPeakMiB": 771
+        },
+        {
+          "seconds": 4.518,
+          "postgresCpuSeconds": 11.46,
+          "appCpuSeconds": 2.492,
+          "sampledPeakMiB": 757
+        }
+      ]
+    },
+    {
+      "postgresVcpus": 8,
+      "workers": 8,
+      "runs": [
+        {
+          "seconds": 3.529,
+          "postgresCpuSeconds": 13.759,
+          "appCpuSeconds": 2.454,
+          "sampledPeakMiB": 818
+        },
+        {
+          "seconds": 4.185,
+          "postgresCpuSeconds": 16.424,
+          "appCpuSeconds": 2.661,
+          "sampledPeakMiB": 818
+        },
+        {
+          "seconds": 3.842,
+          "postgresCpuSeconds": 15.722,
+          "appCpuSeconds": 2.578,
+          "sampledPeakMiB": 802
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "source": "Offline planning only. Verified captured history, other categories and lists from the same frozen manifest. No import or provider latency included.",
+  "plannedMs": 188,
+  "observations": 50738,
+  "lists": 23,
+  "references": 57927,
+  "playIds": 20017,
+  "deferred": 0,
+  "movies": {
+    "roots": 4009,
+    "references": 5446,
+    "listOnly": 2007,
+    "trackingAndLists": 391,
+    "multipleCategories": 823,
+    "missingTmdb": 0,
+    "ambiguous": 0
+  },
+  "shows": {
+    "roots": 4095,
+    "references": 52481,
+    "listOnly": 2911,
+    "trackingAndLists": 1035,
+    "multipleCategories": 1047,
+    "missingTmdb": 4,
+    "ambiguous": 0
+  },
+  "episodeTargets": 33437,
+  "seasonTargets": 2712,
+  "firstNeedInPriorityOrder": {
+    "progress": {
+      "movies": 2,
+      "shows": 3,
+      "seasonTargets": 5,
+      "episodeTargets": 86
+    },
+    "history": {
+      "movies": 688,
+      "shows": 556,
+      "seasonTargets": 1600,
+      "episodeTargets": 21987
+    },
+    "collection": {
+      "movies": 1312,
+      "shows": 622,
+      "seasonTargets": 1078,
+      "episodeTargets": 11364
+    },
+    "ratings": {
+      "movies": 0,
+      "shows": 2,
+      "seasonTargets": 0,
+      "episodeTargets": 0
+    },
+    "watchlist": {
+      "movies": 0,
+      "shows": 1,
+      "seasonTargets": 0,
+      "episodeTargets": 0
+    },
+    "trackingStatus": {
+      "movies": 0,
+      "shows": 0,
+      "seasonTargets": 0,
+      "episodeTargets": 0
+    },
+    "rewatch": {
+      "movies": 0,
+      "shows": 0,
+      "seasonTargets": 0,
+      "episodeTargets": 0
+    },
+    "list": {
+      "movies": 2007,
+      "shows": 2911,
+      "seasonTargets": 29,
+      "episodeTargets": 0
+    }
+  },
+  "networkRequests": 0
+}

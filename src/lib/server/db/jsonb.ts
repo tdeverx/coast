@@ -8,9 +8,12 @@ import { sql } from 'drizzle-orm';
  */
 export const jsonb = customType<{ data: unknown; driverData: unknown }>({
   dataType: () => 'jsonb',
-  // Bun binds booleans/numbers as their native PostgreSQL scalar type, requiring
-  // an explicit JSON conversion; objects, arrays and strings use its JSON codec.
-  toDriver: (value) =>
-    typeof value === 'boolean' || typeof value === 'number' ? sql`to_jsonb(${value})` : value,
+  // Without prepared statements a string can be parsed as a JSON document.
+  // Give it an explicit text type so even JSON-looking strings stay strings.
+  toDriver: (value) => {
+    if (typeof value === 'string') return sql`to_jsonb(${value}::text)`;
+    if (typeof value === 'boolean' || typeof value === 'number') return sql`to_jsonb(${value})`;
+    return value;
+  },
   fromDriver: (value) => value,
 });

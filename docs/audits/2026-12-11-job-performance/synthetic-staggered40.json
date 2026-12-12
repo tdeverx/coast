@@ -1,0 +1,188 @@
+{
+  "boundary": "Synthetic Trakt records and TMDB responses with 80 ms simulated provider latency. Ordinary staged engines. Three separate fresh databases per variant and case, each followed by a warm repeat. Medians per field. Baseline and candidate ran at different times. No export actions.",
+  "verification": "All 30 paired measurements match occurrence, alias, dated link, sync value and count fingerprints. The only differences in projected states are the corrected show and season play counts.",
+  "cases": {
+    "movies": {
+      "cold": {
+        "baseline": {
+          "elapsedMs": 3923.25,
+          "queryCount": 933,
+          "providerCalls": 12,
+          "cpuMs": 666.27,
+          "transactionCount": 42
+        },
+        "app": {
+          "elapsedMs": 573.73,
+          "queryCount": 75,
+          "providerCalls": 12,
+          "cpuMs": 143.43,
+          "transactionCount": 9
+        }
+      },
+      "warm": {
+        "baseline": {
+          "elapsedMs": 251.22,
+          "queryCount": 282,
+          "providerCalls": 0,
+          "cpuMs": 113.55,
+          "transactionCount": 18
+        },
+        "app": {
+          "elapsedMs": 82.89,
+          "queryCount": 46,
+          "providerCalls": 0,
+          "cpuMs": 37.77,
+          "transactionCount": 7
+        }
+      }
+    },
+    "show": {
+      "cold": {
+        "baseline": {
+          "elapsedMs": 1566.63,
+          "queryCount": 2521,
+          "providerCalls": 3,
+          "cpuMs": 498.48,
+          "transactionCount": 130,
+          "showPlayCount": 24
+        },
+        "app": {
+          "elapsedMs": 317.62,
+          "queryCount": 246,
+          "providerCalls": 1,
+          "cpuMs": 101.81,
+          "transactionCount": 22,
+          "showPlayCount": 1
+        }
+      },
+      "warm": {
+        "baseline": {
+          "elapsedMs": 85.89,
+          "queryCount": 525,
+          "providerCalls": 0,
+          "cpuMs": 26.71,
+          "transactionCount": 30,
+          "showPlayCount": 24
+        },
+        "app": {
+          "elapsedMs": 43.99,
+          "queryCount": 46,
+          "providerCalls": 0,
+          "cpuMs": 5.78,
+          "transactionCount": 7,
+          "showPlayCount": 1
+        }
+      }
+    },
+    "large-show": {
+      "cold": {
+        "baseline": {
+          "elapsedMs": 12530.34,
+          "queryCount": 40967,
+          "providerCalls": 35,
+          "cpuMs": 2746.07,
+          "transactionCount": 2045,
+          "showPlayCount": 400
+        },
+        "app": {
+          "elapsedMs": 6300.66,
+          "queryCount": 3389,
+          "providerCalls": 31,
+          "cpuMs": 1401.28,
+          "transactionCount": 265,
+          "showPlayCount": 1
+        }
+      },
+      "warm": {
+        "baseline": {
+          "elapsedMs": 969.94,
+          "queryCount": 8131,
+          "providerCalls": 0,
+          "cpuMs": 327.44,
+          "transactionCount": 409,
+          "showPlayCount": 400
+        },
+        "app": {
+          "elapsedMs": 326.13,
+          "queryCount": 149,
+          "providerCalls": 0,
+          "cpuMs": 63.67,
+          "transactionCount": 19,
+          "showPlayCount": 1
+        }
+      }
+    },
+    "repeated": {
+      "cold": {
+        "baseline": {
+          "elapsedMs": 748.93,
+          "queryCount": 2287,
+          "providerCalls": 1,
+          "cpuMs": 306.86,
+          "transactionCount": 56
+        },
+        "app": {
+          "elapsedMs": 398.46,
+          "queryCount": 465,
+          "providerCalls": 1,
+          "cpuMs": 118.84,
+          "transactionCount": 19
+        }
+      },
+      "warm": {
+        "baseline": {
+          "elapsedMs": 115.38,
+          "queryCount": 1008,
+          "providerCalls": 0,
+          "cpuMs": 51.67,
+          "transactionCount": 54
+        },
+        "app": {
+          "elapsedMs": 60.09,
+          "queryCount": 55,
+          "providerCalls": 0,
+          "cpuMs": 11.92,
+          "transactionCount": 8
+        }
+      }
+    },
+    "show-activity": {
+      "cold": {
+        "baseline": {
+          "elapsedMs": 2367.6,
+          "queryCount": 3733,
+          "providerCalls": 3,
+          "cpuMs": 836.51,
+          "transactionCount": 178,
+          "showPlayCount": 24
+        },
+        "app": {
+          "elapsedMs": 465.87,
+          "queryCount": 650,
+          "providerCalls": 1,
+          "cpuMs": 149.88,
+          "transactionCount": 52,
+          "showPlayCount": 1
+        }
+      },
+      "warm": {
+        "baseline": {
+          "elapsedMs": 159.89,
+          "queryCount": 1199,
+          "providerCalls": 0,
+          "cpuMs": 114.87,
+          "transactionCount": 78,
+          "showPlayCount": 24
+        },
+        "app": {
+          "elapsedMs": 102.9,
+          "queryCount": 273,
+          "providerCalls": 0,
+          "cpuMs": 49.97,
+          "transactionCount": 34,
+          "showPlayCount": 1
+        }
+      }
+    }
+  }
+}

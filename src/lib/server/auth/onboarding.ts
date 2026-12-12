@@ -192,14 +192,16 @@ export async function beginOnboardingImports(userId:string) {
  await getSql()`update user_onboarding set imports_started_at=coalesce(imports_started_at,now()) where user_id=${userId} and completed_at is null`;
  return onboardingStatus(userId);
 }
-function selectedTraktImports(row: {trakt_tracking?: boolean; trakt_lists?: boolean}) {
+function selectedTraktImports(row: {trakt_tracking?: boolean; trakt_lists?: boolean; import_jobs?: Record<string,string>}) {
+ // An independently queued list import still owns its own completion fence.
+ if (row.trakt_tracking && !row.import_jobs?.['trakt.lists-import']) return ['trakt.import'];
  return [...(row.trakt_tracking ? ['trakt.import'] : []), ...(row.trakt_lists ? ['trakt.lists-import'] : [])];
 }
 async function ensureTraktImports(userId:string,row:any) {
  const db=getSql();
  for(const kind of selectedTraktImports(row)) {
   if(row.import_jobs?.[kind])continue;
-  const id=await enqueueAction({userId,connectionId:row.trakt_connection_id,kind,payload:{initialImport:true},compactionKey:kind,purpose:'bootstrap'});
+  const id=await enqueueAction({userId,connectionId:row.trakt_connection_id,kind,payload:{initialImport:true,includeLists:kind==='trakt.import' && row.trakt_lists===true},compactionKey:kind,purpose:'bootstrap'});
   // An integration-wide existing task may belong to another user. Never use its
   // outcome, or an ordinary import with unselected categories, as our evidence.
   const [job]=await db`select id,state,payload from outbox_actions where id=${id} and user_id=${userId} and connection_id=${row.trakt_connection_id} and account_generation=${row.trakt_account_generation}`;
@@ -243,7 +245,7 @@ export async function onboardingStatus(userId:string):Promise<OnboardingStatus> 
     const [job]=id?await getSql()`select state,last_error,payload from outbox_actions where id=${id} and user_id=${userId} and connection_id=${row.trakt_connection_id} and account_generation=${row.trakt_account_generation}`:[];
     traktAuthFailed||=job?.payload?._jobFailure?.code==='provider.authentication';reconnect||=traktAuthFailed;
     const done=trakt&&job?.state==='succeeded';ready&&=done;
-    imports.push({kind,label:kind==='trakt.import'?'Trakt tracking':'Trakt lists',state:trakt?job?.state??'pending':'failed',processed:0,total:null,stage:kind==='trakt.import'?'Importing history, progress and favourites':'Importing saved titles and lists',error:!trakt||job?.payload?._jobFailure?.code==='provider.authentication'?'Reconnect Trakt to continue.':job?.last_error??null});
+    imports.push({kind,label:kind==='trakt.import'?'Trakt tracking':'Trakt lists',state:trakt?job?.state??'pending':'failed',processed:0,total:null,stage:kind==='trakt.import'?(row.trakt_lists?'Importing tracking and lists':'Importing history, progress and favourites'):'Importing saved titles and lists',error:!trakt||job?.payload?._jobFailure?.code==='provider.authentication'?'Reconnect Trakt to continue.':job?.last_error??null});
    }
   }
   if(ready&&requiredConnection(row.required_provider,jf,trakt)){

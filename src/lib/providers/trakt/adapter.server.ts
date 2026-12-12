@@ -3,6 +3,7 @@ import { ProviderActionError } from '../contracts';
 import type { DiscoverKind, Metadata, ProviderTransport, SyncCategory } from '../contracts';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import {isTraktCallbackUri} from './callback';
+export const stagedHistoryLimit = 250;
 const ids = v.object({
   trakt: v.number(),
   slug: v.optional(v.string()),
@@ -89,9 +90,19 @@ export const traktRecordSchema = v.object({
   episode: v.nullish(episode),
 });
 export type TraktRecord = v.InferOutput<typeof traktRecordSchema>;
+export type TraktActivityCategory = Exclude<SyncCategory, 'scrobble'> | 'trackingStatus' | 'rewatch';
+const activityFields: Record<Exclude<TraktActivityCategory, 'rewatch'>, readonly (readonly [string, string])[]> = {
+  history: [['movies','watched_at'],['episodes','watched_at']],
+  collection: [['movies','collected_at'],['episodes','collected_at']],
+  ratings: [['movies','rated_at'],['shows','rated_at'],['seasons','rated_at'],['episodes','rated_at']],
+  progress: [['movies','paused_at'],['episodes','paused_at']],
+  watchlist: [['movies','watchlisted_at'],['shows','watchlisted_at'],['seasons','watchlisted_at'],['episodes','watchlisted_at'],['watchlist','updated_at']],
+  lists: [['lists','updated_at'],['collaborations','updated_at']],
+  trackingStatus: [['shows','dropped_at'],['shows','hidden_at']],
+};
 const collectionFields = { collected_at: traktRecordSchema.entries.collected_at, metadata: traktRecordSchema.entries.metadata };
-const collectedMovies = v.pipe(v.array(v.object({ ...collectionFields, movie: title })), v.maxLength(100));
-const collectedEpisodes = v.pipe(v.array(v.object({ ...collectionFields, show: title, episode })), v.maxLength(100));
+const collectedMovies = v.array(v.object({ ...collectionFields, movie: title }));
+const collectedEpisodes = v.array(v.object({ ...collectionFields, show: title, episode }));
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0));
 const mutationCounts = v.pipe(
@@ -213,7 +224,8 @@ export class TraktAdapter {
   }
   async read(
     category: Exclude<SyncCategory, 'lists' | 'scrobble'>,
-    page = 1
+    page = 1,
+    limit: 100 | typeof stagedHistoryLimit = 100
   ): Promise<TraktRecord[]> {
     const path =
       category === 'progress'
@@ -221,17 +233,40 @@ export class TraktAdapter {
         : category === 'collection'
           ? '/sync/collection/movies'
           : `/sync/${category}`;
-    const result = await this.call(`${path}?page=${page}&limit=100&extended=full`);
-    return v.parse(category === 'collection' ? collectedMovies : v.array(traktRecordSchema), result);
+    const result = await this.call(`${path}?page=${page}&limit=${limit}&extended=full`);
+    return v.parse(category === 'collection' ? v.pipe(collectedMovies, v.maxLength(limit)) : v.array(traktRecordSchema), result);
   }
+  async moviePage(category: 'history' | 'ratings', page: number) {
+    const limit = category === 'history' ? stagedHistoryLimit : 100;
+    const result = await this.call(`/sync/${category}/movies?page=${page}&limit=${limit}&extended=full`);
+    return v.parse(v.array(traktRecordSchema), result);
+  }
+
   /** Activity fence for a staged census; this is a change signal, not a snapshot. */
-  async lastActivity(category?: 'history'): Promise<string> {
-    const activity = v.object({ watched_at: v.optional(v.string()) });
-    const value = v.parse(v.object({ all: v.string(), movies: v.nullish(activity), episodes: v.nullish(activity) }),
-      await this.call('/sync/last_activities'));
-    if (category === 'history' && value.movies?.watched_at && value.episodes?.watched_at)
-      return JSON.stringify([value.movies.watched_at, value.episodes.watched_at]);
-    return value.all;
+  async lastActivity(category?: TraktActivityCategory): Promise<string> {
+    const value = v.parse(v.looseObject({ all: v.string() }), await this.call('/sync/last_activities'));
+    return this.activityStamp(value, category) ?? value.all;
+  }
+
+  /** One poll for scheduled read decisions only. Never reuse it as a closing fence. */
+  async activitySnapshot() {
+    const value = v.parse(v.looseObject({ all: v.string() }), await this.call('/sync/last_activities'));
+    return (category: TraktActivityCategory) => this.activityStamp(value, category, true);
+  }
+
+  private activityStamp(value: Record<string, unknown>, category?: TraktActivityCategory, strict = false) {
+    // No category clock for resets. A global fallback can fence a read but
+    // cannot establish that an individual category is safe to skip.
+    if (!category || category === 'rewatch') return;
+    const stamps: string[] = [];
+    for (const [section, field] of activityFields[category]) {
+      const fields = value[section];
+      const stamp = fields && typeof fields === 'object' && !Array.isArray(fields)
+        ? (fields as Record<string,unknown>)[field] : undefined;
+      if (typeof stamp !== 'string' || !stamp || (strict && !Number.isFinite(Date.parse(stamp)))) return;
+      stamps.push(stamp);
+    }
+    return JSON.stringify(stamps);
   }
   async droppedShowsPage(page: number) {
     return v.parse(v.array(v.object({ show: syncShow })), await this.call(`/users/hidden/dropped?page=${page}&limit=100`));
@@ -269,8 +304,8 @@ export class TraktAdapter {
       throw error;
     }
   }
-  async collectionEpisodesPage(page=1) {
-    return v.parse(collectedEpisodes,await this.call(`/sync/collection/episodes?extended=full&page=${page}&limit=100`));
+  async collectionEpisodesPage(page=1, limit: 100 | typeof stagedHistoryLimit = 100) {
+    return v.parse(v.pipe(collectedEpisodes, v.maxLength(limit)),await this.call(`/sync/collection/episodes?extended=full&page=${page}&limit=${limit}`));
   }
   async *collectionEpisodePages() {
     for (let page=1;page<=10000;page++) {
@@ -281,7 +316,8 @@ export class TraktAdapter {
     throw new Error('Trakt episode collection exceeded the supported page bound.');
   }
   async listsPage(page=1) {
-    return v.parse(v.array(v.object({name:v.string(),description:v.nullish(v.string()),ids:v.object({trakt:v.number(),slug:v.string()})})),await this.call(`/users/me/lists?page=${page}&limit=100`));
+    return v.parse(v.array(v.object({name:v.string(),description:v.nullish(v.string()),
+      updated_at:v.nullish(traktDate),item_count:v.nullish(count),ids:v.object({trakt:v.number(),slug:v.string()})})),await this.call(`/users/me/lists?page=${page}&limit=100`));
   }
   async listItemsPage(listId:string,page=1):Promise<TraktRecord[]> {
     return v.parse(v.array(traktRecordSchema),await this.call(`/users/me/lists/${encodeURIComponent(listId)}/items/movie,show,season,episode?extended=full&page=${page}&limit=100`));

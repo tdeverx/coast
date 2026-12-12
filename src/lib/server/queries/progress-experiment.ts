@@ -81,7 +81,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
       : sql`greatest(
         case ${s.works.category}
           when 'screen' then greatest(${rewatchBoundary(userId,sql`${s.works.id}`)},${viewingRecency(userId,sql`coalesce((select e.show_id from episodes e where e.media_id=${s.works.id}),${s.works.id})`)},
-            ${history?sql`(select t.updated_at from tracking_state t where t.user_id=${userId} and t.media_id=${s.works.id})`:sql`null::timestamptz`})
+            ${history?sql`(select ${options.view==='finished'?sql`coalesce(t.last_watched_at,t.updated_at)`:sql`t.updated_at`} from tracking_state t where t.user_id=${userId} and t.media_id=${s.works.id})`:sql`null::timestamptz`})
           when 'game' then ${gameProgressRecency(userId,sql`${s.works.id}`,options.view)}
           else ${readingProgressRecency(userId,sql`${s.works.id}`,options.view)}
         end,

@@ -87,3 +87,15 @@ run('Library hero retains its 100-root bound, metadata ordering and per-viewer a
   expect((await homeData(user)).heroes[0]?.id).toBe(ids[99]);
   expect(await homeData(other)).toEqual({ heroes: [], heroNext: null });
 });
+
+run('the watched fallback uses playback dates even when the older movie was imported last', async () => {
+  const db=getDb(),userId=await account();
+  const [recent,old]=await db.insert(s.media).values([
+    {kind:'movie',title:'Recently watched'}, {kind:'movie',title:'Watched earlier'},
+  ]).returning();
+  await db.insert(s.trackingState).values([
+    {userId,mediaId:recent.id,watched:true,lastWatchedAt:new Date('2025-04-20'),updatedAt:new Date('2025-05-01')},
+    {userId,mediaId:old.id,watched:true,lastWatchedAt:new Date('2025-01-01'),updatedAt:new Date('2025-05-02')},
+  ]);
+  expect((await homeData(userId)).heroes[0]?.id).toBe(recent.id);
+});

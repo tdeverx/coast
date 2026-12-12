@@ -32,10 +32,21 @@ export async function createWebhook(tx:Transaction,userId:string,tokenId:string,
  return {...row,secret};
 }
 export async function emitWebhook(tx:Transaction,userId:string,type:WebhookEvent,data:Record<string,unknown>){
+ return emitWebhooks(tx,userId,type,[data]);
+}
+
+/** Resolve subscriptions once per bounded import page, keeping one event ID per change. */
+export async function emitWebhooks(tx:Transaction,userId:string,type:WebhookEvent,changes:Record<string,unknown>[]){
+ if(!changes.length)return;
  const subscriptions=await tx.select({id:apiWebhooks.id}).from(apiWebhooks).innerJoin(apiTokens,eq(apiTokens.id,apiWebhooks.tokenId)).where(and(sql`coast_feature_enabled(${userId}::uuid,'api')`,eq(apiWebhooks.userId,userId),eq(apiWebhooks.enabled,true),sql`${apiWebhooks.events} ? ${type}`,sql`${apiTokens.revokedAt} is null and ${apiTokens.expiresAt}>now()`));
  if(!subscriptions.length)return;
- const event={id:crypto.randomUUID(),type,occurredAt:new Date().toISOString(),data};
- await tx.insert(outboxActions).values(subscriptions.map(subscription=>({userId,kind:'webhook.deliver',payload:{subscriptionId:subscription.id,event}})));
+ const events=changes.map(data=>({id:crypto.randomUUID(),type,occurredAt:new Date().toISOString(),data}));
+ const page:(typeof outboxActions.$inferInsert)[]=[];
+ for(const event of events)for(const subscription of subscriptions){
+  page.push({userId,kind:'webhook.deliver',payload:{subscriptionId:subscription.id,event}});
+  if(page.length===100){await tx.insert(outboxActions).values(page);page.length=0;}
+ }
+ if(page.length)await tx.insert(outboxActions).values(page);
 }
 export async function listWebhooks(userId:string,page=1){
  const db=getDb();

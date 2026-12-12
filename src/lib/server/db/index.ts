@@ -37,7 +37,9 @@ export function getSql(): SQL {
     // Job workers reserve sessions for advisory locks while provider calls wait.
     // Bun's idle timer also closes reserved sessions, losing those locks and
     // raising ERR_POSTGRES_IDLE_TIMEOUT. Keep this bounded pool open until closeDb.
-    pools[poolKey] = new Bun.SQL(url, { max: 10, idleTimeout: 0, connectionTimeout: 10, connection: { jit: 'off' },
+    // Variable-size imports produce thousands of distinct statement shapes.
+    // Bind parameters as usual without retaining every plan on each session.
+    pools[poolKey] = new Bun.SQL(url, { max: 10, prepare: false, idleTimeout: 0, connectionTimeout: 10, connection: { jit: 'off' },
       onconnect: error => evidence[evidenceKey]?.connection(error),
       onclose: error => {
         // Native close can report pending requests during an intentional shutdown.

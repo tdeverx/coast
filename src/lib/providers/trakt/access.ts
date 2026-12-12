@@ -112,6 +112,8 @@ export function traktJobFeatures(kind: string, payload: Record<string, unknown> 
 export function traktJobAllowed(settings: TraktSettings, kind: string, payload?: Record<string, unknown>) {
   const direction = traktJobDirection(kind);
   if (!direction) return true;
+  if (kind === 'trakt.import' && payload?.includeLists === true &&
+      (payload.initialImport !== true || !traktAllows(settings, 'import', 'lists'))) return false;
   if (kind === 'trakt.export' && isTraktShowTrackingFeature(payload?.category))
     return traktAllows(settings, direction, payload.category);
   if (settings.traktSync === undefined) return traktAccess(settings)[direction];

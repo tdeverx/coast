@@ -224,12 +224,30 @@ export async function scanUserCatalogue(action: OutboxAction) {
   const checkpoint = await readJobCheckpoint();
   const addedSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
   let added = checkpoint ? v.parse(addedSchema, checkpoint.added) : 0;
+  // Both imports collect distinct parent IDs, resolve a page in one read and
+  // only ask the catalogue matcher for missing titles before committing its cursor.
+  const pending = new Map<string,Parameters<typeof persistMissingTmdb>>();
   const save: typeof persistMissingTmdb = async (...args) => {
-    const created = await persistMissingTmdb(...args);
-    if (created) added++;
-    return created;
+    const [kind,id] = args;
+    if (/^[1-9]\d*$/.test(id)) pending.set(kind+':'+id,args);
+    return false;
   };
   const committed = async (cursor: TraktCatalogueCursor | JellyfinCatalogueCursor) => {
+    if (pending.size) {
+      const matches = await getDb().select({id:externalIds.externalId,kind:externalIds.mediaKind})
+        .from(externalIds).where(and(eq(externalIds.provider,'tmdb'),
+          inArray(externalIds.mediaKind,['movie','show']),
+          inArray(externalIds.externalId,[...pending.values()].map(([,id])=>id))));
+      for (const {id,kind} of matches) pending.delete(kind+':'+id);
+      const resolve = createTmdbCatalogueMatcher();
+      for (const [kind,id,reference] of pending.values()) {
+        const result = await resolve({kind,metadata:{
+          title:reference?.title??'Untitled',externalIds:{...reference?.externalIds,tmdb:id},
+        }});
+        if ('saved' in result) added++;
+      }
+      pending.clear();
+    }
     await saveJobCheckpoint({ task: 'user-catalogue', provider: instance?.provider, cursor, added });
     await jobCheckpoint();
   };

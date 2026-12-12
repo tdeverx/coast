@@ -288,9 +288,11 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
   const identities=[{provider,externalId},...linked];
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(73001621)`);
-    for(const key of identities.map(i=>`game:${i.provider}:${i.externalId}`).sort())
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
-    const known = await tx.select().from(gameExternalIds).where(sql`(${sql.join(identities.map(i=>sql`(provider=${i.provider} and external_id=${i.externalId})`),sql` or `)})`);
+    const keys = [...new Set(identities.map(i=>`game:${i.provider}:${i.externalId}`))].sort();
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(k,0))
+      from jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb) with ordinality as locks(k,n) order by n`);
+    const match = sql`(${sql.join(identities.map(i=>sql`(provider=${i.provider} and external_id=${i.externalId})`),sql` or `)})`;
+    const known = await tx.select().from(gameExternalIds).where(match);
     if(new Set(known.map(i=>i.gameId)).size>1)throw new DomainError('Verified game identities refer to different records. Review the mapping.',409,'identity_conflict');
     const identity=known[0];
     let game: typeof games.$inferSelect;
@@ -300,12 +302,17 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
     } else {
       [game] = await tx.insert(games).values({...values,catalogueFacts}).returning();
     }
-    for (const id of identities) {
-      await tx.insert(gameExternalIds).values({gameId:game.id,...id}).onConflictDoNothing();
-      const [saved]=await tx.select().from(gameExternalIds).where(and(eq(gameExternalIds.provider,id.provider),eq(gameExternalIds.externalId,id.externalId)));
-      if(saved.gameId!==game.id)throw new DomainError('This game identity changed. Retry the import.',409,'identity_conflict');
+    const missing = identities.filter(id=>!known.some(row=>row.provider===id.provider && row.externalId===id.externalId));
+    if (missing.length) {
+      await tx.insert(gameExternalIds).values(missing.map(id=>({gameId:game.id,...id}))).onConflictDoNothing();
+      const linked = await tx.select().from(gameExternalIds).where(match);
+      if (linked.length!==keys.length || linked.some(row=>row.gameId!==game.id))
+        throw new DomainError('This game identity changed. Retry the import.',409,'identity_conflict');
     }
-    await tx.insert(workFeatures).values({workId:game.id,provider,features:tasteFeatures}).onConflictDoUpdate({target:[workFeatures.workId,workFeatures.provider],set:{features:tasteFeatures,updatedAt:new Date()}});
+    await tx.insert(workFeatures).values({workId:game.id,provider,features:tasteFeatures}).onConflictDoUpdate({
+      target:[workFeatures.workId,workFeatures.provider],set:{features:tasteFeatures,updatedAt:new Date()},
+      setWhere:sql`${workFeatures.features} is distinct from excluded.features`,
+    });
     if(parentGame&&relationship&&!await linkGameVariant(tx,game.id,parentGame.id,relationship,provider))throw new DomainError('Game relationships conflict. Review the mapping.',409,'identity_conflict');
     else if(parentKnown)await tx.delete(gameVariants).where(and(eq(gameVariants.gameId,game.id),eq(gameVariants.provider,provider),sql`${gameVariants.kind} is null`));
     return { ...game, category, identities };

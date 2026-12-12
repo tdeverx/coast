@@ -20,13 +20,19 @@ let policies=0,releasedLeases=0;
 let downloadToken='controlled-token';
 let selects:Record<string,number>={},decryptions=0,metadata=0,downloads=0,cancelledBodies=0,featureChecks=0;
 const tables=new Map<unknown,string>([[users,'users'],[readingWorks,'reading_works'],[readingSessions,'reading_sessions'],[providerConnections,'provider_connections'],[providerInstances,'provider_instances']]);
-const db={select(){return {from(table:unknown){return {async where(){
+const db={select(){return {from(table:unknown){return {
+ leftJoin(joined:unknown){
+  if(table!==providerConnections||joined!==providerInstances)throw Error('Unexpected context join');
+  return {async where(){
+   selects.provider_connections=(selects.provider_connections??0)+1;
+   return state.connected?[{connection:source,instance:state.enabledInstance?instance:null}]:[];
+  }};
+ },
+ async where(){
  const name=tables.get(table);if(!name)throw Error('Unexpected context table');selects[name]=(selects[name]??0)+1;
  if(table===users)return state.enabledUser?[{id:userId}]:[];
  if(table===readingWorks)return state.hasWork?[{id:workId,kind:'comic',title:'Controlled title'}]:[];
  if(table===readingSessions)return state.hasSession?[session]:[];
- if(table===providerConnections)return state.connected?[source]:[];
- if(table===providerInstances)return state.enabledInstance?[instance]:[];
  throw Error('Unexpected context read');
  }};}};},transaction(){throw Error('File read attempted a transaction mutation');}};
 mock.module('../../src/lib/reading/cache.server',()=>({readingCache:async()=>({release:async()=>{releasedLeases++;}}),readingLease:(user:string,id:string)=>`${user}:${id}`}));
@@ -74,7 +80,7 @@ for(const method of ['GET','HEAD']){
  expect(response.headers.get('last-modified')).toBe('controlled-date');expect(response.headers.get('content-type')).toBe('application/octet-stream');
  expect(response.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");expect(response.headers.get('x-content-type-options')).toBe('nosniff');
  if(method==='HEAD'){expect(response.body).toBeNull();expect(cancelledBodies).toBe(1);}else{const reader=response.body!.getReader();expect(new TextDecoder().decode((await reader.read()).value)).toBe('DATA');await reader.cancel();}
- expect(selects).toEqual({reading_sessions:1,users:1,reading_works:1,provider_connections:expectedContexts,provider_instances:expectedContexts});
+ expect(selects).toEqual({reading_sessions:1,users:1,reading_works:1,provider_connections:expectedContexts});
  expect(decryptions).toBe(expectedContexts+1);expect(metadata).toBe(1);expect(downloads).toBe(1);expect(featureChecks).toBe(1);
  cases.push({name:method,...metrics()});
 }
@@ -89,7 +95,7 @@ reset();state.headStatus=405;state.probe=true;state.downloadStatus=200;
 try{const response=await streamReading(userId,sessionId,new Request('https://coast-reading-context.invalid/file',{method:'HEAD'}));expect(response.status).toBe(200);expect(response.headers.get('content-length')).toBe('10');expect(response.headers.has('content-range')).toBe(false);expect(response.body).toBeNull();expect(cancelledBodies).toBe(1);cases.push({name:'HEAD_fallback_cancels_ignored_range',...metrics()});}finally{state.headStatus=0;state.probe=false;state.downloadStatus=206;}
 reset();state.headStatus=405;state.probe=true;state.malformedSize=true;
 try{await expect(streamReading(userId,sessionId,new Request('https://coast-reading-context.invalid/file',{method:'HEAD'}))).rejects.toMatchObject({status:502});expect(cancelledBodies).toBe(1);cases.push({name:'HEAD_fallback_rejects_unknown_total',...metrics()});}finally{state.headStatus=0;state.probe=false;state.malformedSize=false;}
-reset();const owned=await ownedReadingSession(userId,sessionId);expect(owned).toBe(session);expect(Object.keys(owned)).not.toContain('jellyfin');expect(selects.provider_connections).toBe(1);expect(selects.provider_instances).toBe(1);expect(decryptions).toBe(1);expect(metadata).toBe(0);expect(downloads).toBe(0);cases.push({name:'owned_row_contract',...metrics()});
+reset();const owned=await ownedReadingSession(userId,sessionId);expect(owned).toBe(session);expect(Object.keys(owned)).not.toContain('jellyfin');expect(selects.provider_connections).toBe(1);expect(selects.provider_instances).toBeUndefined();expect(decryptions).toBe(1);expect(metadata).toBe(0);expect(downloads).toBe(0);cases.push({name:'owned_row_contract',...metrics()});
 reset();session.connectionId=null;session.externalId=null;
 try{
  expect(await ownedReadingSession(userId,sessionId)).toBe(session);expect(selects.provider_connections).toBeUndefined();expect(decryptions).toBe(0);cases.push({name:'local_owned_row_contract',...metrics()});

@@ -1,0 +1,182 @@
+{
+  "at": "2026-12-11T22:00:43.808Z",
+  "purpose": "Bounded actual public TMDB nested-season append verification after cold headline.",
+  "boundary": "Three GETs using approved isolated credentials and native provider transport; no import, canonical writes or source account mutations. One public two-season example; not proof for every show, append combination or future response. Dynamic metadata can change between calls. HTTP timing excludes native provider-queue wait. This sequential single sample is schema evidence, not a controlled production speedup claim.",
+  "requests": 3,
+  "blockedWrites": 0,
+  "appendSlots": 13,
+  "http": [
+    {
+      "status": 200,
+      "decodedBytes": 300921,
+      "elapsedMs": 196.05425000000002,
+      "contentType": "application/json"
+    },
+    {
+      "status": 200,
+      "decodedBytes": 44567,
+      "elapsedMs": 112.10445800000002,
+      "contentType": "application/json"
+    },
+    {
+      "status": 200,
+      "decodedBytes": 66350,
+      "elapsedMs": 187.93170799999996,
+      "contentType": "application/json"
+    }
+  ],
+  "seasons": [
+    {
+      "season": 1,
+      "creditsLocation": {
+        "insideSeason": false,
+        "separateRootKey": true
+      },
+      "rawCreditsEqual": true,
+      "adapterConsumedCreditsEqual": true,
+      "nestedKeyPresent": true,
+      "appendedEpisodes": 7,
+      "standaloneEpisodes": 7,
+      "seasonIdentityEqual": false,
+      "exactEpisodeIdentityAndOrderEqual": true,
+      "allMetadataEqual": false,
+      "fields": {
+        "_id": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "air_date": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "credits": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "episodes": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "id": {
+          "inAppended": false,
+          "inStandalone": true,
+          "equal": false
+        },
+        "name": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "networks": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "overview": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "poster_path": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "season_number": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "vote_average": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        }
+      },
+      "differingEpisodeFields": {},
+      "rootDescriptorIdentityMatchesStandalone": true,
+      "normalizedFromAuthoritativeRootDescriptor": true,
+      "normalizedAllMetadataEqual": true
+    },
+    {
+      "season": 2,
+      "creditsLocation": {
+        "insideSeason": false,
+        "separateRootKey": true
+      },
+      "rawCreditsEqual": true,
+      "adapterConsumedCreditsEqual": true,
+      "nestedKeyPresent": true,
+      "appendedEpisodes": 13,
+      "standaloneEpisodes": 13,
+      "seasonIdentityEqual": false,
+      "exactEpisodeIdentityAndOrderEqual": true,
+      "allMetadataEqual": false,
+      "fields": {
+        "_id": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "air_date": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "credits": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "episodes": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "id": {
+          "inAppended": false,
+          "inStandalone": true,
+          "equal": false
+        },
+        "name": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "networks": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "overview": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "poster_path": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "season_number": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        },
+        "vote_average": {
+          "inAppended": true,
+          "inStandalone": true,
+          "equal": true
+        }
+      },
+      "differingEpisodeFields": {},
+      "rootDescriptorIdentityMatchesStandalone": true,
+      "normalizedFromAuthoritativeRootDescriptor": true,
+      "normalizedAllMetadataEqual": true
+    }
+  ]
+}

@@ -1,14 +1,13 @@
 import { isTraktShowTrackingFeature, traktAllows, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
 import { conflictPreference } from './preference.server';
-import { lockFeaturePolicyInTransaction, requireWorkFeature } from '#lib/server/features.js';
-import { and, eq, sql, inArray } from 'drizzle-orm';
+import { requireWorkFeature } from '#lib/server/features.js';
+import { and, eq, sql, inArray, or } from 'drizzle-orm';
 import { getDb, type Database } from '#lib/server/db/index.js';
 import {
   providerConnections,
   syncValues,
   trackingState,
   ratings,
-  trackingEvents,
   outboxActions,
   rewatches,
   works, musicProgress,
@@ -22,6 +21,15 @@ import { assertJobLease } from '#lib/server/queue/execution.js';
 import { applyImportedMusicCount, clearMusicCount, musicRemovalState } from '#lib/music/sync-count.server.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+// Keep policy before user in the lock order for individual and batch writes.
+// Read permissions in the next statement, after both locks are held.
+export async function lockSyncUser(tx: Transaction, userId: string) {
+  await tx.execute(sql`
+    with policy as materialized (select coast_lock_feature_policy(${userId}::uuid))
+    select pg_advisory_xact_lock(hashtextextended(${userId}, 0)) from policy`);
+}
+
 export type ValueCategory =
   | 'history'
   | 'progress'
@@ -62,8 +70,14 @@ export async function localSyncValue(
       .where(and(eq(rewatches.userId, userId), eq(rewatches.mediaId, mediaId)));
     return { value: rewatch?.startedAt.toISOString() ?? null };
   }
-  const [work]=await tx.select().from(works).where(eq(works.id,mediaId));
-  if(work?.category==='music'&&(category==='history'||category==='progress')){
+  if (category === 'ratings') {
+    const [rating] = await tx.select().from(ratings).where(and(eq(ratings.userId,userId),eq(ratings.mediaId,mediaId)));
+    return { value: rating?.value ?? null };
+  }
+  const [snapshot]=await tx.select({category:works.category,state:trackingState}).from(works)
+    .leftJoin(trackingState,and(eq(trackingState.mediaId,works.id),eq(trackingState.userId,userId))).where(eq(works.id,mediaId));
+  const state=snapshot?.state;
+  if(snapshot?.category==='music'&&(category==='history'||category==='progress')){
     const [state]=await tx.select().from(musicProgress).where(and(eq(musicProgress.userId,userId),eq(musicProgress.trackId,mediaId)));
     if(category==='history'){
       // A local-only removal hides an occurrence, rather than requesting a provider count change.
@@ -74,17 +88,6 @@ export async function localSyncValue(
     }
     return {positionSeconds:Math.round((state?.positionSeconds??0)*1000)/1000,durationSeconds:Math.round(state?.durationSeconds??0)};
   }
-  if (category === 'ratings') {
-    const [rating] = await tx
-      .select()
-      .from(ratings)
-      .where(and(eq(ratings.userId, userId), eq(ratings.mediaId, mediaId)));
-    return { value: rating?.value ?? null };
-  }
-  const [state] = await tx
-    .select()
-    .from(trackingState)
-    .where(and(eq(trackingState.userId, userId), eq(trackingState.mediaId, mediaId)));
   if (category === 'trackingStatus') return { value: !!(state?.paused || state?.dropped) };
   if (category === 'progress')
     return {
@@ -182,6 +185,31 @@ export function decideSync(
   // An initial import can fill empty state; existing divergent user choices require review.
   return emptySyncValue(local) ? 'remote' : emptySyncValue(remote) ? 'local' : 'conflict';
 }
+/** Partition a bounded set after loading local values and provider receipts
+ * together. A pending edit only disqualifies its own key from bulk writes. */
+export function planSyncBatch<T>(items: readonly T[], read: (item: T) => {
+  local: JsonObject;
+  remote: JsonObject;
+  previous?: Parameters<typeof decideSync>[2];
+  blocked?: boolean;
+}) {
+  const unchanged: T[] = [], writes: T[] = [], reconcile: T[] = [];
+  for (const item of items) {
+    const { local, remote, previous, blocked } = read(item);
+    if (blocked || previous?.conflict) {
+      reconcile.push(item);
+    } else if (previous && sameValue(previous.remote, remote) && sameValue(previous.agreed, local)
+        && sameValue(local, remote)) {
+      unchanged.push(item);
+    } else if (decideSync(local, remote, previous) === 'remote') {
+      writes.push(item);
+    } else {
+      reconcile.push(item);
+    }
+  }
+  return { unchanged, writes, reconcile };
+}
+
 function emptySyncValue(value: JsonObject) {
   return Object.entries(value).every(([key, value]) => key === 'durationSeconds' || key === 'importedPlayCount' || key === 'ignoredRemovedPlayCount' || !value);
 }
@@ -203,8 +231,7 @@ export async function reconcileProviderValue(
   } = {}
 ) {
   return getDb().transaction(async (tx) => {
-    await lockFeaturePolicyInTransaction(tx,userId);
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+    await lockSyncUser(tx, userId);
     const [connection] = await tx
       .select()
       .from(providerConnections)
@@ -219,16 +246,23 @@ export async function reconcileProviderValue(
       throw new Error('This Trakt sync category is disabled.');
     const importRemote = options.importRemote !== false && (!isTrakt || traktAllows(connection.settings, 'import', feature)) &&
       (options.source !== 'jellyfin' || connection.settings.importPlayback !== false);
-    const [previous] = await tx
-      .select()
-      .from(syncValues)
-      .where(
-        and(
-          eq(syncValues.connectionId, connectionId),
-          eq(syncValues.mediaId, mediaId),
-          eq(syncValues.category, category)
-        )
-      );
+    const ownedConnections = tx
+      .select({ id: providerConnections.id })
+      .from(providerConnections)
+      .where(eq(providerConnections.userId, userId));
+    // One snapshot covers the last agreement here and conflicts on other
+    // destinations. An unresolved sibling can affect the decision even if
+    // this connection has no previous value.
+    const observations = await tx.select({
+      connectionId: syncValues.connectionId, remote: syncValues.remote,
+      agreed: syncValues.agreed, conflict: syncValues.conflict,
+    }).from(syncValues).where(and(
+      eq(syncValues.mediaId, mediaId), eq(syncValues.category, category),
+      or(eq(syncValues.connectionId, connectionId),
+        and(eq(syncValues.conflict, true), inArray(syncValues.connectionId, ownedConnections)))
+    ));
+    const previous = observations.find(row => row.connectionId === connectionId);
+    const pending = observations.some(row => row.conflict);
     const local = await localSyncValue(tx, userId, mediaId, category);
     const musicHistory=category==='history'&&'playCount' in local;
     if (options.source === 'jellyfin' && category === 'history' && !musicHistory &&
@@ -277,56 +311,19 @@ export async function reconcileProviderValue(
             ? ['collect']
             : category === 'trackingStatus' ? ['pause', 'resume', 'drop', 'restore']
               : [category];
-      const [edited] = await tx
-        .select({ id: trackingEvents.id })
-        .from(trackingEvents)
-        .where(
-          and(
-            eq(trackingEvents.userId, userId),
-            eq(trackingEvents.mediaId, mediaId),
-            sql`${trackingEvents.action} in (${sql.join(
-              actions.map((action) => sql`${action}`),
-              sql`,`
-            )})`,
-            eq(trackingEvents.applied, true),
-            sql`${trackingEvents.source} in ('coast','playback','coast-review')`
-          )
-        )
-        .limit(1);
-      const [queued] = await tx
-        .select({ id: outboxActions.id })
-        .from(outboxActions)
-        .where(
-          and(
-            eq(outboxActions.userId, userId),
-            sql`${outboxActions.payload}->>'mediaId' = ${mediaId}`,
-            sql`${outboxActions.payload}->>'category' = ${category}`,
-            sql`${outboxActions.state} in ('pending', 'running')`
-          )
-        )
-        .limit(1);
+      const [{edited, queued}] = await tx.execute<{edited: boolean; queued: boolean}>(sql`
+        select exists(select 1 from tracking_events where user_id=${userId} and media_id=${mediaId}
+          and action in (${sql.join(actions.map(action => sql`${action}`),sql`,`)})
+          and applied and source in ('coast','playback','coast-review')) as edited,
+        exists(select 1 from outbox_actions where user_id=${userId}
+          and payload->>'mediaId'=${mediaId} and payload->>'category'=${category}
+          and state in ('pending','running')) as queued`);
       if (queued && isTraktShowTrackingFeature(category) && options.traktDirection === 'export')
         decision = 'local';
       else if (edited || queued) decision = 'conflict';
     }
-    const selectedPreference = await conflictPreference(tx, userId, connectionId);
+    const selectedPreference = decision==='conflict'||pending ? await conflictPreference(tx,userId,connectionId) : 'manual';
     const preference=!importRemote&&selectedPreference==='remote'?'manual':selectedPreference;
-    const ownedConnections = tx
-      .select({ id: providerConnections.id })
-      .from(providerConnections)
-      .where(eq(providerConnections.userId, userId));
-    const [pending] = await tx
-      .select({ id: syncValues.id })
-      .from(syncValues)
-      .where(
-        and(
-          inArray(syncValues.connectionId, ownedConnections),
-          eq(syncValues.mediaId, mediaId),
-          eq(syncValues.category, category),
-          eq(syncValues.conflict, true)
-        )
-      )
-      .limit(1);
     // A preferred account can also settle conflicts first observed on another destination.
     const automatic = (decision === 'conflict' || !!pending) && preference !== 'manual';
     let duplicateObservation = false;

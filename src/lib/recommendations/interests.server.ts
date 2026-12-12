@@ -83,7 +83,9 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
   group by a.media_id
  ),${watchHabitsCtes(sql,userId!,metadataSource,independentHabits)}`:sql``}
  signals(user_id,id,updated,implicit,consumed,explicit,rating,experienced,repeated,minutes,completed,deliberate_return,chosen,known_at) as (
-  select t.user_id,t.media_id,t.updated_at,
+  select t.user_id,t.media_id,
+   case when t.watched and not (t.dropped or t.favourite or t.watchlist or t.position_seconds>0)
+    then coalesce(t.last_watched_at,t.updated_at) else t.updated_at end,
    case when t.dropped then -2 when ${playCount}>1 then 4 when t.watched or ${playCount}>0 then 3
     when t.position_seconds>0 then 2 when t.watchlist then 1 else 0 end,
    t.watched,case when t.favourite then 5 else 0 end,null::float8,t.watched or ${playCount}>0 or t.position_seconds>0,${playCount}>1,null::float8,null::boolean,false,

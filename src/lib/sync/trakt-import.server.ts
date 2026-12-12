@@ -17,23 +17,24 @@ import { isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { trackInTransaction } from '#lib/core/tracking/service.server.js';
 import type { SyncCategory } from '#lib/providers/contracts.js';
 import { isTraktShowTrackingFeature, type TraktShowTrackingFeature, type TraktTrackingPreferences } from '#lib/providers/trakt/access.js';
-import type { TraktRecord, TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
+import type { TraktActivityCategory, TraktRecord, TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
 import { resolveTraktShowTarget, traktEntry } from '#lib/sync/trakt-identity.server.js';
 import { compactTraktHistory, type TraktHistoryTitles } from '#lib/sync/trakt-history.js';
-import { jobCheckpoint, jobExecution, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
-import { stagedTraktCategory, stagedTraktLists, type StageCommit } from './trakt-staging.server';
+import { jobCheckpoint, jobExecution, readJobCheckpoint } from '#lib/server/queue/execution.js';
+import { freshCategories } from './trakt-batch.server';
+import { stageInitialImport, stagedTraktCategory, stagedTraktLists, unchangedRewatches, unchangedTraktFeeds, type StageCommit } from './trakt-staging.server';
 import { createTraktImportMatcher } from './trakt-import-match.server';
 import { linkWatch, traktPlayReference, nearbyUnlinkedWatch, watchLink } from './watch-links.server';
 
 export async function importTrakt(
   userId: string,
   connectionId: string,
-  scope: 'tracking' | 'lists'
+  scope: 'tracking' | 'lists' | 'initial'
 ) {
   const context = await getTrakt(userId, connectionId);
   const preferences=context.sync;
   const sync =
-    scope === 'tracking'
+    scope === 'initial' ? preferences : scope === 'tracking'
       ? { ...preferences, lists: false }
       : {
           ...preferences,
@@ -54,7 +55,8 @@ export async function importTraktFromAdapter(
   connectionId: string,
   { adapter, sync, accountGeneration }: { adapter: TraktAdapter; sync: TraktTrackingPreferences; accountGeneration?: string }
 ) {
-  const checkpoint = await readJobCheckpoint();
+  // A list-only worker resumes from its durable header and member stages.
+  const checkpoint = jobExecution.getStore()?.kind === 'trakt.lists-import' ? null : await readJobCheckpoint();
   const resume = checkpoint?.task === 'trakt-import' ? checkpoint : null;
   const completedCategories = new Set(Array.isArray(resume?.categories) ? resume.categories.filter((value): value is string => typeof value === 'string') : []);
   const completedLists = new Set(Array.isArray(resume?.lists) ? resume.lists.filter((value): value is string => typeof value === 'string') : []);
@@ -62,9 +64,12 @@ export async function importTraktFromAdapter(
     review = typeof resume?.review === 'number' ? resume.review : 0,
     unmatched = typeof resume?.unmatched === 'number' ? resume.unmatched : 0;
   const match = createTraktImportMatcher(userId, connectionId);
+  let snapshot: ReturnType<TraktAdapter['activitySnapshot']> | undefined;
+  const peek = jobExecution.getStore()?.purpose === 'scheduled'
+    ? () => snapshot ??= adapter.activitySnapshot() : undefined;
+  let grouped = resume?.grouped === true;
   const commitChunk = async () => {
-    await saveJobCheckpoint({ task: 'trakt-import', categories: [...completedCategories], lists: [...completedLists], imported, review, unmatched });
-    await jobCheckpoint();
+    await jobCheckpoint({ task: 'trakt-import', grouped, categories: [...completedCategories], lists: [...completedLists], imported, review, unmatched });
   };
   const seen = new Set<string>();
   const confirmedRewatch = async (mediaId: string) => {
@@ -79,7 +84,7 @@ export async function importTraktFromAdapter(
     staged?: StageCommit
   ) => {
     if (category === 'rewatch' && !record.reset_at) return;
-    const item = await match(record);
+    const item = staged?.matched ? staged.matched.item : await match(record);
     if (item === undefined) {
       if(category==='collection')throw new Error('Trakt returned a collection observation without an item identity.');
       return;
@@ -212,7 +217,18 @@ export async function importTraktFromAdapter(
     }
     return true;
   };
-  for (const category of [
+  // A cold job can share catalogue and first-write work across all selected
+  // feeds. Finalisation, removals and conflicts always use the ordinary fences.
+  if (jobExecution.getStore()?.purpose === 'bootstrap' && !grouped && !completedCategories.size) {
+    const feeds = [...freshCategories, 'lists' as const].filter(category => sync[category]);
+    if (feeds.length) {
+      await stageInitialImport(userId, connectionId, adapter, match, feeds);
+      grouped = true;
+      await commitChunk();
+    }
+  }
+  // Reconcile history before current resume positions.
+  const ordered = [
     'history',
     'progress',
     'collection',
@@ -220,12 +236,45 @@ export async function importTraktFromAdapter(
     'watchlist',
     'trackingStatus',
     'rewatch',
-  ] as const) {
-    if (!sync[category] || completedCategories.has(category)) continue;
+  ] as const;
+  const pending = ordered.filter(category => sync[category] && !completedCategories.has(category));
+  let firstChanged: typeof pending[number] | undefined;
+  for (const [index, category] of pending.entries()) {
+    if (completedCategories.has(category)) continue;
+    if (category === 'rewatch' && peek && await unchangedRewatches(userId,connectionId,adapter)) {
+      completedCategories.add(category);
+      continue;
+    }
+    if (peek && category !== 'rewatch' && category !== firstChanged) {
+      const changed = !grouped && !resume && index === 0 ? new Set<TraktActivityCategory>() : undefined;
+      const skipped = await unchangedTraktFeeds(userId,connectionId,pending.slice(index),await peek(),changed);
+      if (changed && changed.size > 1) {
+        // Share catalogue resolution and fresh private writes across feeds.
+        // A resume position must still be compared after history has settled.
+        const feeds = freshCategories.filter(key => changed.has(key) && key !== 'progress');
+        if (feeds.length > 1) {
+          const settled = await stageInitialImport(userId,connectionId,adapter,match,feeds,await peek());
+          grouped = true;
+          for (const stage of settled ?? []) {
+            imported += stage.imported;
+            review += stage.review;
+            unmatched += stage.unmatched;
+            completedCategories.add(stage.category);
+          }
+          if (settled?.length) await commitChunk();
+        }
+      }
+      for (const key of skipped) completedCategories.add(key);
+      // The first non-reusable category was just checked. No intervening
+      // writes occur while advancing past the clean prefix.
+      firstChanged = pending[index + skipped.length];
+      if (skipped.length || completedCategories.has(category)) continue;
+    }
     const readPage = (page: number) => category === 'trackingStatus' ? adapter.droppedShowsPage(page)
       : category === 'rewatch' ? adapter.rewatchingShowsPage(page) : adapter.read(category, page);
     if(jobExecution.getStore()) {
-      const result=await stagedTraktCategory({userId,connectionId,category,adapter,
+      const result=await stagedTraktCategory({userId,connectionId,category,adapter,match,
+        openingStamp:snapshot && (await snapshot)(category),
         readPage:isTraktShowTrackingFeature(category)?readPage:undefined,
         missingValue:category==='rewatch'?confirmedRewatch:undefined,apply:(record,commit)=>apply(category,record,commit)});
       imported+=result.imported;review+=result.review;unmatched+=result.unmatched;
@@ -292,9 +341,12 @@ export async function importTraktFromAdapter(
     await commitChunk();
   }
   if(sync.lists&&jobExecution.getStore()){
-    const result=await stagedTraktLists(userId,connectionId,adapter,match);
-    review+=result.review;
-    unmatched+=result.unmatched;
+    const skipped = peek && await unchangedTraktFeeds(userId,connectionId,['lists'],await peek());
+    if (!skipped?.length) {
+      const result=await stagedTraktLists(userId,connectionId,adapter,match,snapshot && (await snapshot)('lists'));
+      review+=result.review;
+      unmatched+=result.unmatched;
+    }
   }else if (sync.lists) {
     const [connection] = await getDb()
       .select()

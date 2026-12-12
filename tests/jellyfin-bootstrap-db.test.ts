@@ -1,3 +1,4 @@
+import { importCost } from './support/import-cost';
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll, expect, spyOn, test} from 'bun:test';
 import {and, eq, inArray} from 'drizzle-orm';
@@ -6,8 +7,8 @@ import * as s from '../src/lib/server/db/schema';
 import {encryptCredential} from '../src/lib/server/security/credentials';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import {connectJellyfin} from '../src/lib/providers/jellyfin/connection.server';
-import {bootstrapJellyfinUser, libraryScanProgress, syncJellyfinUser, type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
-import {unchangedJellyfinPlayback, seedEmptyJellyfinPlayback, type JellyfinPlaybackObservation} from '../src/lib/sync/jellyfin-playback.server';
+import {syncJellyfinChanges, bootstrapJellyfinUser, libraryScanProgress, syncJellyfinUser, type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
+import {applyJellyfinPlaybackBatch, seedEmptyJellyfinPlayback, type JellyfinPlaybackObservation} from '../src/lib/sync/jellyfin-playback.server';
 import {onboardingStatus,retryOnboarding} from '../src/lib/server/auth/onboarding';
 import {managedLibrary} from '../src/lib/server/auth/managed-library.server';
 import {enqueueAction, runQueueOnce, registerActionHandler} from '../src/lib/server/queue';
@@ -74,7 +75,9 @@ async function acknowledgeBootstrap(connectionId:string,generation:string) {
 }
 
 run('only a confirmed new Jellyfin account can enter without importing existing history', async () => {
-  const f=await fixture(), db=getSql(), at=new Date();
+  const f=await fixture(), db=getSql();
+  // Bootstrap job creation is dated by PostgreSQL, which may be in a VM.
+  const [{at}]=await db<{at:Date}[]>`select date_trunc('milliseconds',clock_timestamp()) as at`;
   const [invite]=await db`insert into registration_invites(token_hash,expires_at,defaults)
     values(${crypto.randomUUID()},now()+interval '1 day','{"account":"managed","access":{}}') returning id`;
   await db`insert into invite_claims(invite_id,user_id,username) values(${invite.id},${f.user.id},${f.user.username})`;
@@ -116,7 +119,9 @@ run('only a confirmed new Jellyfin account can enter without importing existing 
 });
 
 run('a fresh library-only account opens after one bounded page of its own accessible titles', async () => {
-  const f=await fixture(18), db=getSql(), at=new Date();
+  const f=await fixture(18), db=getSql();
+  // Bootstrap job creation is dated by PostgreSQL, which may be in a VM.
+  const [{at}]=await db<{at:Date}[]>`select date_trunc('milliseconds',clock_timestamp()) as at`;
   const remoteId=f.connection.externalUserId!;
   await db`insert into onboarding_provisioning(user_id,authority_instance_id,account_generation,remote_id,folders,state)
     values(${f.user.id},${f.instance.id},${crypto.randomUUID()},${remoteId},'[]','configuring')`;
@@ -259,12 +264,12 @@ run('unchanged batches skip only clean agreed values and retain local edits and 
   const f=await fixture(2);
   const observations=f.titles.map(title=>({id:title.id,kind:'movie' as const,played:false,favourite:false,position:0,playCount:0,lastPlayedAt:null,duration:1200}));
   await seedEmptyJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations);
-  expect(await unchangedJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).toEqual(new Set(f.titles.map(title=>title.id)));
+  expect((await applyJellyfinPlaybackBatch(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).handled).toEqual(new Set(f.titles.map(title=>title.id)));
   await track(f.user.id,{mediaId:f.titles[0].id,action:'favourite',value:true});
-  expect(await unchangedJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).toEqual(new Set([f.titles[1].id]));
+  expect(await applyJellyfinPlaybackBatch(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).toEqual({ handled:new Set([f.titles[1].id]), favouriteOnly:new Set([f.titles[0].id]) });
   observations[1].duration=1201;
-  expect((await unchangedJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).size).toBe(0);
-  await expect(unchangedJellyfinPlayback(f.user.id,f.connection.id,crypto.randomUUID(),observations)).rejects.toThrow('changed');
+  expect((await applyJellyfinPlaybackBatch(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).handled.size).toBe(0);
+  await expect(applyJellyfinPlaybackBatch(f.user.id,f.connection.id,crypto.randomUUID(),observations)).rejects.toThrow('changed');
 });
 
 run('onboarding waits for successful worker completion even after all personal scan checkpoints were committed',async()=>{
@@ -300,4 +305,79 @@ run('onboarding waits for successful worker completion even after all personal s
   expect((await onboardingStatus(f.user.id)).complete).toBe(true);
   expect(f.requests.length).toBe(requests);
   expect(await db`select id from tracking_events where user_id=${f.user.id} and action='watch'`).toHaveLength(1);
+});
+
+run('Jellyfin groups verified mappings and clean playback in targeted pages', async () => {
+  const f = await fixture(40);
+  expect(f.connection.syncAccountId).toBeTruthy();
+  const ids = { video: f.items.map(item => item.Id), music: [] };
+  const sync = (scope: 'user' | 'library') => syncJellyfinChanges(f.user.id, f.connection.id, scope, ids, f.context);
+  const cold=await importCost('Jellyfin 40 first library mappings',()=>sync('library'));
+  const library = await importCost('Jellyfin 40 library repeat', () => sync('library'));
+  const seed = await importCost('Jellyfin 40 empty playback', () => sync('user'));
+  const repeat = await importCost('Jellyfin 40 user repeat', () => sync('user'));
+  expect(await getDb().select().from(s.syncValues).where(eq(s.syncValues.connectionId, f.connection.id))).toHaveLength(120);
+  for (const item of f.items) Object.assign(item.UserData, {Played:true,PlayCount:1,LastPlayedDate:'2025-03-21T10:00:00Z'});
+  const watches = await importCost('Jellyfin 40 new watches', () => sync('user'));
+  for (const item of f.items) item.UserData.IsFavorite = true;
+  const favourites = await importCost('Jellyfin 40 favourites', () => sync('user'));
+  for (const item of f.items) item.UserData.IsFavorite = false;
+  const removed = await importCost('Jellyfin 40 removed favourites', () => sync('user'));
+  await sync('user');
+  const events = await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id));
+  expect(events.filter(e=>e.action==='watch')).toHaveLength(40);
+  expect(events.filter(e=>e.action==='favourite')).toHaveLength(80);
+  const links=await getDb().select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,f.connection.syncAccountId!));
+  expect(new Set(links.map(row=>row.watchId))).toEqual(new Set(events.filter(e=>e.action==='watch').map(e=>e.id)));
+  f.items[0].RunTimeTicks=18000000000;
+  const metadata=await importCost('Jellyfin 1 changed runtime',()=>sync('library'));
+  const changed=await getDb().select().from(s.metadataSnapshots).where(and(eq(s.metadataSnapshots.instanceId,f.instance.id),
+    eq(s.metadataSnapshots.mediaId,f.titles[0].id)));
+  expect(changed[0].runtimeMinutes).toBe(30);
+  expect(Math.max(cold, library, seed, repeat, watches, favourites, removed, metadata)).toBeLessThan(50);
+});
+
+run('Jellyfin resume changes preserve unrelated personal flags',async()=>{
+  const f=await fixture(40);
+  const sync=()=>syncJellyfinChanges(f.user.id,f.connection.id,'user',{video:f.items.map(t=>t.Id),music:[]},f.context);
+  await sync();
+  await track(f.user.id,{mediaId:f.titles[0].id,action:'collect',value:true});
+  for (const seconds of [121,242,0]) {
+    for(const item of f.items)item.UserData.PlaybackPositionTicks=seconds*10000000;
+    expect(await importCost('Jellyfin 40 resume '+seconds,sync)).toBeLessThan(50);
+    const states=await getDb().select().from(s.trackingState).where(eq(s.trackingState.userId,f.user.id));
+    expect(states.filter(t=>t.positionSeconds===seconds)).toHaveLength(40);
+    expect(states.filter(t=>t.collected).map(t=>t.mediaId)).toEqual([f.titles[0].id]);
+  }
+});
+
+
+run('a Jellyfin season links by placement, projects both ancestors once and skips repeated observations',async()=>{
+  const f=await fixture(),db=getDb();
+  const show={id:crypto.randomUUID(),kind:'show' as const,title:'Season fixture'};
+  const season={id:crypto.randomUUID(),kind:'season' as const,title:'Season 1'};
+  const episodes=Array.from({length:40},(_,i)=>({id:crypto.randomUUID(),title:'Episode '+(i+1),kind:'episode' as const}));
+  await db.insert(s.media).values([show,season,...episodes]);
+  await db.insert(s.shows).values({mediaId:show.id});
+  await db.insert(s.seasons).values({mediaId:season.id,showId:show.id,seasonNumber:1});
+  await db.insert(s.episodes).values(episodes.map((e,i)=>({
+    mediaId:e.id,showId:show.id,seasonId:season.id,seasonNumber:1,episodeNumber:i+1,
+  })));
+  const [root,...titles]=await seedTmdbCatalogue([show,...episodes]);
+  const parentId=crypto.randomUUID().replaceAll('-','');
+  await db.insert(s.providerItems).values({instanceId:f.instance.id,externalId:parentId,mediaId:show.id,kind:'show',
+    snapshot:{catalogueMatch:'matched',externalIds:{tmdb:root.tmdbId}}});
+  const page=titles.map((e,i)=>({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),Type:'Episode',
+    SeriesId:parentId,ParentIndexNumber:1,IndexNumber:i+1,Name:e.title,ProviderIds:{Tmdb:e.tmdbId},
+    UserData:{Played:true,PlayCount:1,IsFavorite:false,PlaybackPositionTicks:0,LastPlayedDate:'2025-01-01T00:00:00Z'}}));
+  f.visible(page);
+  const sync=()=>syncJellyfinChanges(f.user.id,f.connection.id,'user',{video:page.map(row=>row.Id),music:[]},f.context);
+  const first=await importCost('Jellyfin 40 first episode watches and mappings',sync);
+  const repeat=await importCost('Jellyfin 40 episode repeat',sync);
+  const parents=await db.select().from(s.trackingState).where(and(eq(s.trackingState.userId,f.user.id),
+    inArray(s.trackingState.mediaId,[show.id,season.id])));
+  expect(parents).toHaveLength(2);
+  for (const row of parents) expect(row).toMatchObject({playCount:1,completedEpisodes:40,totalEpisodes:40,watched:true});
+  expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(40);
+  expect(Math.max(first,repeat)).toBeLessThan(60);
 });

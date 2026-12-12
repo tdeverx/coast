@@ -5,7 +5,7 @@ import * as v from 'valibot';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { providerConnections, collectionProjectionEntries as ledger, collectionProjectionPreviews as previews } from '#lib/server/db/schema.js';
 import { getTrakt } from '#lib/providers/trakt/connection.server.js';
-import { resolveTrakt } from '#lib/catalogue/trakt-identity.server.js';
+import { createTraktResolver } from '#lib/catalogue/trakt-identity.server.js';
 import { exportTargets } from '#lib/sync/trakt-identity.server.js';
 import { anthologyTmdb } from '#lib/catalogue/anthology.server.js';
 import { PermanentActionError } from '#lib/server/queue/index.js';
@@ -38,6 +38,7 @@ async function verifiedContext(userId:string,connectionId:string,provided?:Proje
 }
 /** Fully read remote membership; episode payloads address exact numbers within a show. */
 export async function readProjectionRemote(adapter:TraktAdapter):Promise<Map<string,Entry>>{
+  const resolveTrakt=createTraktResolver();
   const result=new Map<string,Entry>();
   for(let page=1;page<=10000;page++){
     const items=await adapter.read('collection',page);

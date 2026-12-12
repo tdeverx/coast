@@ -59,7 +59,7 @@ run('missing catalogue matches preserve collection observations and allow later 
   const adapter = new TraktAdapter(async path => {
     const url = new URL(path, 'https://fixture.invalid');
     if (url.pathname === '/sync/last_activities') return { all: 'stable' };
-    if (url.pathname === '/sync/collection/movies') return [{ movie: missing }, { movie }];
+    if (url.pathname === '/sync/collection/movies') return url.searchParams.get('page') === '1' ? [{ movie: missing }, { movie }] : [];
     if (url.pathname === '/sync/collection/episodes') return [];
     throw new Error(`Unexpected fixture Trakt path: ${path}`);
   }, 'client');
@@ -80,7 +80,7 @@ run('TMDB metadata denial preserves staged observations and directs repair to TM
   const adapter=new TraktAdapter(async path=>{
     const url=new URL(path,'https://fixture.invalid');
     if(url.pathname==='/sync/last_activities')return {all:'metadata-denial-stable'};
-    if(url.pathname==='/sync/collection/movies')return [{movie:unknown}];
+    if(url.pathname==='/sync/collection/movies')return url.searchParams.get('page') === '1' ? [{movie:unknown}] : [];
     if(url.pathname==='/sync/collection/episodes')return [];
     throw Error('Unexpected fixture Trakt read.');
   },'client');
@@ -152,6 +152,7 @@ run('movie and episode pages resume; incomplete episode pages cannot publish abs
   expect(reads.filter(read=>read==='/sync/collection/episodes:1')).toHaveLength(1);
   expect(reads.filter(read=>read==='/sync/collection/episodes:2')).toHaveLength(2);
   expect(reads.filter(read=>read==='/sync/collection/episodes:3')).toHaveLength(1);
+  expect(reads.filter(read=>read==='/sync/collection/episodes:4')).toHaveLength(1);
   const events=await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,userId));
   await execute(id,adapter,preferences);expect(await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,userId))).toHaveLength(events.length);
   await getDb().update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,id));
