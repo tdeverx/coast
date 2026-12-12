@@ -597,7 +597,6 @@
       "ActivityHeader",
       "Button",
       "Icon",
-      "ProgressBar",
       "ReactionActions",
       "SocialControls",
       "TextLink",
@@ -839,7 +838,6 @@
     "usedBy": [
       "src/lib/reading/Reader.svelte",
       "src/lib/ui/components/IdentityCard.svelte",
-      "src/lib/ui/components/MediaCard.svelte",
       "src/lib/ui/components/PlaybackTimeline.svelte"
     ],
     "dynamicComposition": false

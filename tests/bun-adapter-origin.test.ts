@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
-import { checkBunAdapter } from '../scripts/check-bun-adapter';
 
 const root = resolve(import.meta.dir, '..');
 
@@ -12,10 +11,10 @@ const built = await Bun.build({
     build.onResolve({ filter: /^coast-origin-probe$/ }, () => ({ path: 'entry', namespace: 'probe' }));
     build.onResolve({ filter: /^#@sveltejs\/adapter-bun$/ }, () => ({ path: 'handoff', namespace: 'probe' }));
     build.onResolve({ filter: /^#coast-browser-assets$/ }, () => ({ path: resolve(root, 'scripts/browser-asset-retention.ts') }));
-    build.onResolve({ filter: /^\.\/routes\.js$/ }, args => args.importer.endsWith('/adapter-bun/src/handler.js')
+    build.onResolve({ filter: /^\.\/assets\.js$/ }, args => args.importer.endsWith('/adapter-bun/src/handler.js')
       ? { path: 'assets', namespace: 'probe' } : undefined);
     build.onLoad({ filter: /.*/, namespace: 'probe' }, args => ({ loader: 'js', contents:
-      args.path === 'assets' ? 'export const server_assets = new Map();' :
+      args.path === 'assets' ? 'export const server_assets = new Map(); export const serve_static = () => undefined;' :
       args.path === 'handoff' ? `
         import { assertSameOrigin } from ${JSON.stringify(resolve(root, 'src/lib/server/security/csrf.ts'))};
         import { setSessionCookie } from ${JSON.stringify(resolve(root, 'src/lib/server/auth/cookies.ts'))};
@@ -76,8 +75,4 @@ test('invalid configured origins fail startup instead of serving with a wrong or
   for (const origin of ['not-a-url', 'file:///tmp/coast', 'https://user:password@coast.example', 'https://coast.example/path', 'https://coast.example?query=yes', 'https://coast.example#fragment']) {
     expect((await probe({ORIGIN:origin})).code).not.toBe(0);
   }
-});
-
-test('installed adapter matches its reviewed pin and patch', async () => {
-  await checkBunAdapter();
 });

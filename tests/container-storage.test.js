@@ -94,8 +94,8 @@ exec /bin/chmod "$mode" "$path"`);
   };
 }
 
-/** @param {Awaited<ReturnType<typeof fixture>>} fixture @param {string} [databaseUrl] */
-function run(fixture, databaseUrl = '') {
+/** @param {Awaited<ReturnType<typeof fixture>>} setup @param {string} [databaseUrl] */
+function run(setup, databaseUrl = '') {
   const script = [
     'set -Eeuo pipefail',
     `source ${JSON.stringify(storageScript)}`,
@@ -105,7 +105,7 @@ function run(fixture, databaseUrl = '') {
   ].join('\n');
   return spawnSync('/bin/bash', ['-c', script], {
     cwd: root,
-    env: { ...fixture.env, DATABASE_URL: databaseUrl },
+    env: { ...setup.env, DATABASE_URL: databaseUrl },
     encoding: 'utf8',
   });
 }

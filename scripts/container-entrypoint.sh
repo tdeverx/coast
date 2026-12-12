@@ -52,17 +52,32 @@ command -v setsid >/dev/null
 unset COAST_BUNDLED_POSTGRES
 if [[ -z "${DATABASE_URL:-}" ]]; then
   lock_coast_storage "$data_dir"
-  pg_bin=/usr/lib/postgresql/17/bin
+  pg_bin=/usr/lib/postgresql/19/bin
   if [[ ! -x "$pg_bin/postgres" ]]; then echo 'Bundled PostgreSQL was not found.' >&2; exit 1; fi
   # Metadata only; audit failure must not interfere with startup.
   export COAST_POSTGRES_VERSION="$("$pg_bin/postgres" --version 2>/dev/null || true)"
   check_bundled_postgres_version "$data_dir"
   pg_data="$(bundled_postgres_directory "$data_dir")"
+  # Versioned clusters still need to traverse their volume root after a UID/GID
+  # change. With no root PG_VERSION this repairs only the parent, not rollback files.
+  if [[ "$pg_data" != "$data_dir/postgres" ]]; then prepare_postgres_storage "$data_dir/postgres"; fi
   prepare_postgres_storage "$pg_data"
   postgres_directory="$(readlink -f -- "$pg_data")"
   if [[ -f "$pg_data/PG_VERSION" && "$(cat "$pg_data/PG_VERSION")" == 15 ]]; then
     echo 'Existing PostgreSQL 15 data found; preparing a verified backup and automatic upgrade to 17 before starting Coast.'
     setsid /usr/local/lib/coast-container-postgres-upgrade.sh &
+    migration_pid=$!
+    track_child "$migration_pid"
+    completed_pid="$migration_pid"
+    if wait "$migration_pid"; then migration_pid=""; completed_pid=""; else exit "$?"; fi
+    check_bundled_postgres_version "$data_dir"
+    pg_data="$(bundled_postgres_directory "$data_dir")"
+    prepare_postgres_storage "$pg_data"
+    postgres_directory="$(readlink -f -- "$pg_data")"
+  fi
+  if [[ -f "$pg_data/PG_VERSION" && "$(cat "$pg_data/PG_VERSION")" == 17 ]]; then
+    echo 'Existing PostgreSQL 17 data found; preparing a verified backup and automatic upgrade to 19 before starting Coast.'
+    setsid /usr/local/lib/coast-container-postgres-upgrade-19.sh &
     migration_pid=$!
     track_child "$migration_pid"
     completed_pid="$migration_pid"

@@ -1,3 +1,5 @@
+import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from './credits';
+import {providerCache} from '#lib/server/utils/provider-cache.js';
 import { homePlaybackBudget } from '#lib/sharing/home-budget.server.js';
 import {providerVideoCrop} from './provider-crop.server';
 import {namedEdition} from '#lib/media/editions.js';
@@ -7,7 +9,7 @@ import { ProviderQueueBusyError, requestPriority } from '#lib/server/security/re
 import { playbackLimits, sharedResourcePath, minimumSharedBitrate } from '#lib/sharing/policy.js';
 import {h264Level,hevcLevel,vrchatMaximumBitrate,type VrchatVideoCodec} from '#lib/sharing/vrchat-profile.js';
 import {playbackArtwork} from '#lib/media/artwork.js';
-import { acceptedPlayedTime, listenReached, videoPlaybackMinimum } from './listening';
+import { acceptedPlayedTime, listenReached, videoPlaybackMinimum, videoCompletionReached } from './listening';
 import { recordMusicListen } from '#lib/music/persistence.server.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { sequenceContextSchema } from '#lib/media/sequence.js';
@@ -16,7 +18,7 @@ import { rewatchBoundary, rewatchFields } from '#lib/core/tracking/rewatch.serve
 import { mediaViews } from '#lib/server/queries/media.js';
 import * as v from 'valibot';
 import { and, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { getDb } from '#lib/server/db/index.js';
+import { getDb, type Database } from '#lib/server/db/index.js';
 import {
   availability,
   episodes,
@@ -245,6 +247,7 @@ export async function verifyPlaybackResume(userId: string, sessionId: string, fi
   const [session] = await getDb().select({
     mediaType: playbackSessions.mediaType, mediaId: playbackSessions.mediaId,
     connectionId: playbackSessions.connectionId, itemId: playbackSessions.providerItemId,
+    accountGeneration:playbackSessions.accountGeneration,durationSeconds:playbackSessions.durationSeconds,state:playbackSessions.state,
   }).from(playbackSessions)
     .innerJoin(providerConnections, eq(providerConnections.id, playbackSessions.connectionId))
     .innerJoin(providerInstances, eq(providerInstances.id, providerConnections.instanceId))
@@ -258,14 +261,34 @@ export async function verifyPlaybackResume(userId: string, sessionId: string, fi
     throw new AppError(404, 'This title is unavailable in your library.');
   return session;
 }
-export async function playbackSegments(userId:string,sessionId:string,signal?:AbortSignal) {
-  const session=await verifyPlaybackResume(userId,sessionId);
-  if(session.mediaType==='audio')return {segments:[]};
-  const [item]=await getDb().select({externalId:providerItems.externalId}).from(providerItems).where(eq(providerItems.id,session.itemId));
-  if(!item)return {segments:[]};
-  const {adapter}=await getJellyfin(userId,session.connectionId);
-  const segments=await adapter.mediaSegments(item.externalId,signal);
-  return {segments};
+type PlaybackMarkers={segments:PlaybackSegment[];chapters?:PlaybackChapter[]};
+// Only provider marker metadata is cached, never tracking or library admission.
+const markerCache=providerCache<PlaybackMarkers>(128,60_000);
+async function optionalMarkerRead<T>(read:()=>Promise<T>,signal:AbortSignal):Promise<T|undefined>{
+  return Promise.race([Promise.resolve().then(read).catch(()=>undefined),new Promise<undefined>(resolve=>signal.addEventListener('abort',()=>resolve(undefined),{once:true}))]);
+}
+async function trustedPlaybackMarkers(userId:string,sessionId:string,finished=false){
+  const session=await verifyPlaybackResume(userId,sessionId,finished);
+  if(session.mediaType==='audio'||session.state==='stopped')return {...session,segments:[],chapters:undefined};
+  const key=[userId,sessionId,session.connectionId,session.accountGeneration,session.itemId,session.durationSeconds].join(':');
+  const markers=await markerCache(key,async()=>{
+    const [item]=await getDb().select({externalId:providerItems.externalId}).from(providerItems).where(eq(providerItems.id,session.itemId));
+    if(!item)return {segments:[]};
+    try{
+      const {adapter,connection}=await getJellyfin(userId,session.connectionId);
+      const signal=AbortSignal.timeout(750);
+      const [segments,chapters]=await Promise.all([
+        optionalMarkerRead(()=>adapter.mediaSegments(item.externalId,signal),signal),
+        optionalMarkerRead(()=>adapter.playbackChapters(item.externalId,connection.externalUserId!,signal),signal),
+      ]);
+      return {segments:segments??[],chapters};
+    }catch{return {segments:[]};} // Optional provider evidence must never prevent a progress save.
+  });
+  return {...session,...markers};
+}
+export async function playbackSegments(userId:string,sessionId:string,_signal?:AbortSignal){
+  const {segments,chapters}=await trustedPlaybackMarkers(userId,sessionId);
+  return {segments,chapters};
 }
 async function preparePlayback(
   userId: string,
@@ -645,14 +668,16 @@ async function preparePlayback(
   await requireFeatureInTransaction(tx,userId,mediaType==='audio'?'music':'screen');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
   signal?.throwIfAborted();
+  let viewingId = replaced?.viewingId ?? replaced?.id;
   let playedSeconds = fallback?.playedSeconds ?? 0;
+  let videoQualified = replaced?.mediaType==='video' && replaced.listenRecorded === true;
   if (fallback || previous) {
-    const [active] = await tx.select({id:playbackSessions.id, state:playbackSessions.state, playedSeconds:playbackSessions.playedSeconds}).from(playbackSessions).where(and(
+    const [active] = await tx.select({id:playbackSessions.id, state:playbackSessions.state, playedSeconds:playbackSessions.playedSeconds,listenRecorded:playbackSessions.listenRecorded}).from(playbackSessions).where(and(
       eq(playbackSessions.userId, userId), isNull(playbackSessions.shareId), ne(playbackSessions.state, 'stopped'),
       gt(playbackSessions.expiresAt, new Date())
     )).limit(1);
     if (previous ? active?.id !== previous.id : !!active) throw new AppError(409, 'The active playback session changed.');
-    if (previous && active) playedSeconds = active.playedSeconds;
+    if (previous && active) {playedSeconds = active.playedSeconds;videoQualified=active.listenRecorded;}
     if (previous && (active?.state === 'active' || active?.state === 'paused')) {
       await enqueuePlaybackActionsInTransaction(tx, userId, {
         sessionId: previous.id, connectionId: previous.connectionId, mediaId: previous.mediaId,
@@ -668,6 +693,34 @@ async function preparePlayback(
   if (previous) {
     await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(eq(playbackSessions.id,previous.id));
   } else if (!share) {
+    // Reload restores the existing session. A fresh personal Play can instead
+    // replace a qualified video whose tab disappeared without sending Stop.
+    if (!fallback) {
+      const [old] = await tx.select().from(playbackSessions).where(and(
+        eq(playbackSessions.userId, userId), isNull(playbackSessions.shareId),
+        eq(playbackSessions.mediaType, 'video'), eq(playbackSessions.listenRecorded, true),
+        inArray(playbackSessions.state, ['active', 'paused']), gt(playbackSessions.expiresAt, new Date())
+      )).limit(1).for('update');
+      if (old && old.playedSeconds >= videoPlaybackMinimum(old.durationSeconds)) {
+        // A fresh tab can also resume saved progress. Keep its original viewing
+        // even across a rewind, but never transfer it to a different entry.
+        const resume = position > 0 && old.mediaId === item.id && old.connectionId === best.row.availability.connectionId &&
+          old.accountGeneration === current.generation && old.sequence?.entryId === data.sequence?.entryId &&
+          old.sequence?.id === data.sequence?.id && old.sequence?.kind === data.sequence?.kind;
+        if (resume) {
+          viewingId = old.viewingId ?? old.id;
+          playedSeconds = old.playedSeconds;
+          videoQualified = true;
+          await enqueuePlaybackActionsInTransaction(tx, userId, {
+            sessionId:old.id, connectionId:old.connectionId, mediaId:old.mediaId,
+            jellyfinEvent:'stop', positionSeconds:old.positionSeconds, durationSeconds:old.durationSeconds ?? 0,
+            paused:true, operationalOnly:true,
+          });
+        } else {
+          await applyPlaybackReport(tx, old, 'superseded');
+        }
+      }
+    }
     await tx.execute(sql`update social_checkins set state='cancelled',updated_at=now() where user_id=${userId} and state='active'`);
     await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(and(eq(playbackSessions.userId,userId),sql`${playbackSessions.shareId} is null`,sql`${playbackSessions.state}<>'stopped'`));
   }
@@ -675,13 +728,14 @@ async function preparePlayback(
     .insert(playbackSessions)
     .values({
       id:sessionId,
-      viewingId: replaced?.viewingId ?? replaced?.id,
+      viewingId,
       userId,
       shareId: share?.id,
       shareViewerId: share?.viewerId,
       mediaId: item.id,
       mediaType,
       playedSeconds,
+      listenRecorded:mediaType==='video'&&videoQualified,
       listenThreshold:Math.min(100,Math.max(1,Math.trunc(preferences.listenThreshold??50))),
       sequence: data.sequence,
       connectionId: best.row.availability.connectionId,
@@ -753,18 +807,18 @@ async function preparePlayback(
     sources,
   };
 }
+const playbackReport = v.object({
+  positionSeconds: seconds,
+  playedSeconds: v.optional(seconds),
+  durationSeconds: v.optional(seconds),
+  event: v.optional(v.picklist(['start', 'progress', 'pause', 'stop', 'ended']), 'progress'),
+  paused: v.optional(v.boolean()),
+});
 export async function progressPlayback(userId: string, sessionId: string, input: unknown) {
-  const data = v.parse(
-    v.object({
-      positionSeconds: seconds,
-      playedSeconds: v.optional(seconds),
-      durationSeconds: v.optional(seconds),
-      event: v.optional(v.picklist(['start', 'progress', 'pause', 'stop', 'ended']), 'progress'),
-      paused: v.optional(v.boolean()),
-    }),
-    input
-  );
+  const data = v.parse(playbackReport, input);
   v.parse(uuid, sessionId);
+  // Fetch optional evidence before taking feature/account/report locks. Recheck its identity below.
+  const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,true).catch(()=>undefined);
   return getDb().transaction(async (tx) => {
     await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
@@ -779,10 +833,27 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         )
       );
     if (!session || session.shareId) throw new Error('This playback session has expired.');
+    return applyPlaybackReport(tx, session, {data, markers});
+  });
+}
+
+// Both callers hold the feature and user locks. Supersession uses only
+// previously accepted play time and qualification, never a fresh provider read.
+async function applyPlaybackReport(
+  tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+  session: typeof playbackSessions.$inferSelect,
+  report: 'superseded' | {data: v.InferOutput<typeof playbackReport>; markers?: Awaited<ReturnType<typeof trustedPlaybackMarkers>>}
+) {
+    const {id: sessionId, userId} = session;
+    const data: v.InferOutput<typeof playbackReport> = report === 'superseded'
+      ? {event:'stop', positionSeconds:session.positionSeconds}
+      : report.data;
+    const markers = report === 'superseded' ? undefined : report.markers;
     const [admission]=await tx.execute<{allowed:boolean}>(sql`select coast_feature_enabled(${userId}::uuid,'playback') and coast_feature_enabled(${userId}::uuid,${session.mediaType==='audio'?'music':'screen'})
       and (not coalesce((select access_defaults->>'libraryOnly'='true' from users where id=${userId}),false)
         or ${managedPlaybackFence(userId,session.mediaId,session.connectionId,session.providerItemId)}) as allowed`);
     if(!admission.allowed){
+      if (report === 'superseded') return {complete:false,state:null,disabled:true};
       if(session.state!=='stopped'){
         await enqueuePlaybackActionsInTransaction(tx,userId,{sessionId,connectionId:session.connectionId,mediaId:session.mediaId,jellyfinEvent:'stop',positionSeconds:session.positionSeconds,durationSeconds:session.durationSeconds??0,paused:true,operationalOnly:true,cleanupOnly:session.mediaType==='video'&&session.playedSeconds<videoPlaybackMinimum(session.durationSeconds)});
         await tx.update(playbackSessions).set({state:'stopped',updatedAt:new Date()}).where(eq(playbackSessions.id,sessionId));
@@ -792,7 +863,10 @@ export async function progressPlayback(userId: string, sessionId: string, input:
     const [account]=await tx.select({generation:providerConnections.accountGeneration}).from(providerConnections)
       .innerJoin(providerInstances,eq(providerInstances.id,providerConnections.instanceId))
       .where(and(eq(providerConnections.id,session.connectionId),eq(providerConnections.userId,userId),eq(providerConnections.status,'connected'),eq(providerInstances.enabled,true))).for('update',{of:providerConnections});
-    if(!account||account.generation!==session.accountGeneration)throw new Error('The playback source account changed.');
+    if(!account||account.generation!==session.accountGeneration){
+      if (report === 'superseded') return {complete:false,state:null,disabled:true};
+      throw new Error('The playback source account changed.');
+    }
     const stop = data.event === 'stop' || data.event === 'ended';
     if(data.event==='start')await tx.execute(sql`update social_checkins set state='cancelled',updated_at=now() where user_id=${userId} and state='active'`);
     const firstStart = session.state === 'prepared' && data.event === 'start';
@@ -841,7 +915,12 @@ export async function progressPlayback(userId: string, sessionId: string, input:
     const [completed] = qualified ? await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(
       eq(trackingEvents.userId, userId), eq(trackingEvents.source, 'playback'), eq(trackingEvents.sourceEventId, sourceEventId)
     )).limit(1) : [];
-    const complete = qualified && data.event !== 'start' && duration > 0 && position / duration >= 0.9;
+    const credits=markers&&session.durationSeconds&&markers.durationSeconds===session.durationSeconds&&markers.connectionId===session.connectionId&&
+      markers.itemId===session.providerItemId&&markers.accountGeneration===session.accountGeneration?classifyCredits(session.durationSeconds,markers.segments,markers.chapters):undefined;
+    // The legacy audio flag is unused by video; persist qualification here without a new schema.
+    // A handoff copies it. Only a terminal report or actual replacement finalizes this viewing.
+    const completionQualified=session.listenRecorded||(data.event!=='start'&&videoCompletionReached(position,duration,playedSeconds,credits));
+    const complete = stop && qualified && completionQualified;
     let state = null;
     if (qualified && !completed && data.event !== 'start') {
       const updated = await trackInTransaction(tx, userId, {
@@ -891,13 +970,13 @@ export async function progressPlayback(userId: string, sessionId: string, input:
       .set({
         positionSeconds: position,
         playedSeconds,
+        listenRecorded:completionQualified,
         durationSeconds: duration || null,
         state: nextState,
         updatedAt: new Date(),
       })
       .where(eq(playbackSessions.id, sessionId));
-    return { complete: !!completed || complete, state };
-  });
+    return { complete: !!completed || complete, qualified:completionQualified, state };
 }
 /** Rewrite every HLS URI into an encrypted capability scoped to this authorised session. */
 export async function rewriteHlsManifest(

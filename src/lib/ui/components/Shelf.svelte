@@ -49,7 +49,7 @@
   let {
     title = '', items = [], source, panels, journal, href, children, heading, before, size = 'poster', mixed = false, overlay = 'none', artworkOptions = true, shape, layout = 'row', artworkStyle, artworkPriority,
     mediaKind = 'screen', segments: customSegments, styleSegment, controls: customControls, filterGroups = [], filterReset, actions, error = '', retry, empty, details, captionAction, body, footer,
-    busy = false, hideEmpty = true, itemCount, preserveHeight, rows = 1, hasMore = false, onend, resetKey,reflectArtwork=false,
+    busy = false, hideEmpty = true, itemCount, preserveHeight, rows = 1, hasMore = false, onend, resetKey,reflectArtwork=false,reflectionsVisible=true,
     url = page.url, pageNumber, pages, onpage, pageUrl, onsettled, feedLoad, onactivate, filterBy = 'none', enrichSocial = true, availability = true, availableOnly = $bindable(false),
   }: {
     filterBy?: 'none' | 'type' | 'watched';
@@ -92,6 +92,7 @@
     itemCount?: number;
     preserveHeight?: boolean;
     reflectArtwork?:boolean;
+    reflectionsVisible?:boolean;
     rows?: 1 | 2;
     hasMore?: boolean;
     onend?: () => void;
@@ -282,7 +283,9 @@
   const reflectionEligible = $derived(page.data.capabilities?.rowReflections === true && displayLayout === 'row' &&
     !displayMixed && (!children || inputItems.length > 0) && !journal && !panels && (displaySize !== 'panel'||reflectArtwork) &&
     (headerControls.segments.length > 0 || !!customSegments));
-  const layeredGlass = $derived(reflectionEligible && reflectionNear);
+  // Keep proximity known while the heading is hidden. A gesture can reveal it
+  // before the next intersection callback, but hidden canvases still unmount.
+  const layeredGlass = $derived(reflectionsVisible && reflectionEligible && reflectionNear);
   const reflectionItems=$derived(children?inputItems:entries.map(entry=>entry.item));
   const reflecting = $derived(layeredGlass && reflectionItems.length > 0 && !bulk.active);
   const reflectionColumns=$derived(new Map(reflectionItems.flatMap((item,index)=>index%displayRows===0?[[item.entryId??item.id,Math.floor(index/displayRows)+1] as const]:[])));

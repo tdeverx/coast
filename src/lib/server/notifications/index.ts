@@ -220,7 +220,7 @@ export async function systemHealth(actor: SessionUser | null) {
     await getSql()`SELECT status, count(*)::int AS count FROM provider_connections GROUP BY status`;
   return {
     database: { status: 'healthy', latencyMs },
-    actions,
+    actions: [...actions],
     connections,
     uptimeSeconds: Math.floor(process.uptime()),
     telemetry: false,

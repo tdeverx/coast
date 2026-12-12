@@ -4,12 +4,12 @@ import { resolve } from 'node:path';
 
 // Re-review runtime origin and retained asset serving before changing the adapter or patch.
 export const bunAdapter = {
-  version: '1.0.0',
-  patch: 'patches/sveltejs-adapter-bun-1.0.0.patch',
+  version: '1.0.3',
+  patch: 'patches/sveltejs-adapter-bun-1.0.3.patch',
   files: {
-    'patches/sveltejs-adapter-bun-1.0.0.patch': '626317bbad12f81b9480353c376b7c9b8a6694fe5342de48bc992a6644abe031',
-    'node_modules/@sveltejs/adapter-bun/src/env.js': '583a3702bd73aba8ec28aae7ebf1acb6f1c6c2048193612f5a0296a236e13807',
-    'node_modules/@sveltejs/adapter-bun/src/handler.js': '7aafd22054999fb2238e2051ca0efda4d2fe24f41328bd1dd9e3e5c88a53c6ee',
+    'patches/sveltejs-adapter-bun-1.0.3.patch': '18de3340d1952f8d1348cfa2c04f02cce161aa5b99caa7d36bccf5ee94a4ed47',
+    'node_modules/@sveltejs/adapter-bun/src/env.js': 'c34acc3e01ceaefb891007c3eca0a27895b36be2bb4ea1721b3619a47d0f594c',
+    'node_modules/@sveltejs/adapter-bun/src/handler.js': '95b841654b8040d3eb5bf81cd90dd07f01e5a5dd1e4f03a13788ac57a7b12a9a',
   },
 } as const;
 

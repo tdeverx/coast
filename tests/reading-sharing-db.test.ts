@@ -100,7 +100,7 @@ run('reading capabilities isolate sessions, bookmarks, progress and presence, wi
  await expect(moveReading(owner,shared.id,location)).rejects.toMatchObject({status:410});
  await expect(closeReading(owner,shared.id)).rejects.toMatchObject({status:410});
  await expect(streamReading(owner,shared.id,new Request('http://coast/file'))).rejects.toMatchObject({status:410});
- expect(await presence(owner)).toEqual([]);
+ expect([...(await presence(owner))]).toEqual([]);
  expect((await getDb().select().from(s.readingProgress).where(eq(s.readingProgress.userId,owner)))[0]).toEqual(before);
  expect((await workActionData(owner,book)).reading?.hasBookmark).toBe(true);
  await touchSharedReading(token,shared.id);

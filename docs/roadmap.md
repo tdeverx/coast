@@ -47,6 +47,10 @@ Playback Stop semantics are selected and implemented: close immediately, wait fo
 - Continue measured production performance work: investigate remaining CPU/RAM spikes and long-running heap behavior, browser rendering and decoding, cold-cache/network behavior and background contention. Use the existing benchmark history and [performance methods](performance.md); the local benchmark does not cover these workloads.
 - Revisit reviewed transitive dependency advisories when compatible parent upgrades are available; confirm current lockfile paths and reachability before changing dependencies.
 
+### Picture-in-picture detection — discovery
+
+Discovery only: verify reliable PiP enter/leave signals for browser-native Zen/Firefox PiP and standard web PiP in other supported browsers, recording browser/version and native versus API behavior. Show Coast-owned affordances only when an explicit reliable signal exists; keep the native notice and window browser-owned, with no focus/blur heuristics. Use [Mozilla issue 2065118](https://bugzilla.mozilla.org/show_bug.cgi?id=2065118) and [MDN’s exitPictureInPicture reference](https://developer.mozilla.org/en-US/docs/Web/API/Document/exitPictureInPicture) as investigation leads. Record unsupported or missing signals before choosing a design. This entry selects future discovery, with no implementation or new test added.
+
 ## Feature permission acceptance
 
 - Verify per-account grants and preferences on the intended deployment, including direct routes, in-flight provider jobs, active sessions and public/share access. Exercise Personalise with the granted, disabled and revoked states. See [Experimental features](experimental-features.md) for the implemented controls.

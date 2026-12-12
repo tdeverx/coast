@@ -1,0 +1,231 @@
+{
+  "epoch": "2026-12-12-runtime-and-postplay",
+  "baseline": "57cb0b2469d7f3d73d002174e565348ed866339c",
+  "blanketAcceptance": false,
+  "runtime": {
+    "bun": "1.4.5",
+    "bunRevision": "1.4.5+a7733435c",
+    "bunImage": "oven/bun:1.4.5-debian@sha256:3dddea58e1f8f2240eca906b023fedb944f9a8352515a35309fd0c879fe00aaa"
+  },
+  "retiredFiles": {
+    "patches/sveltejs-adapter-bun-1.0.0.patch": "626317bbad12f81b9480353c376b7c9b8a6694fe5342de48bc992a6644abe031",
+    "patches/sveltejs-kit-2.70.3.patch": "94c566a791131b766fe29e8e53ef9107f0ac49de92f9ab7441c629b1077bb78f",
+    "patches/sveltejs-kit-3.1.0.patch": "95f60540b8911c5c92e126ad455cbb01b41103889d7d28ef31db4a2f73e617d3"
+  },
+  "scope": [
+    "Upgrade the toolchain and retain copy-mode PostgreSQL recovery through 17 and 19.",
+    "Preserve provider responses and history through credits, reload and handoff.",
+    "Keep post-play video interactive and synchronize Progress glass, reflection and gesture state.",
+    "Consolidate redundant test assertions while preserving boundary cases."
+  ],
+  "files": {
+    ".github/workflows/verify-and-publish-preview.yml": {
+      "previous": "203c166db90acb0e2e007d62ad094046cc021bce5ee1f1c27c889a2d0c5af10c",
+      "current": "f42cbe2165fad2d5b59745c75dd6d9a90861cfb627c082a94712ee6af2029377"
+    },
+    "Dockerfile": {
+      "previous": "25322f50e1dd0df6cc058e9e88bc40d7752931b1761f4784ed1201b8a4f196d2",
+      "current": "e30bb8097cf875413983a3a5550f06d6615e5d2e7228f258fb403c90e99c971e"
+    },
+    "README.md": {
+      "previous": "05d330bf8d337c02fd57e3de2cad5407bbe65b31626de287f4a772c1233b3b7b",
+      "current": "73895ddc8dce332177afaeabc7302b05358c60426197f89a004ef256aa8920df"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "previous": "3ad6d809f2f6eb46dd2e2c9cce9fdbdd44c1331a3fc64396180085bf31bfab8f",
+      "current": "0dfbc444c5141b1a0d6dd96979f8340375462fd62576ea7e19d0ac89fd6ccbd6"
+    },
+    "bun.lock": {
+      "previous": "3a8bd5aaee82c32701606af3c6db8f626b3be1e132d13c1712272f588c033a01",
+      "current": "d63116a02d41ad7db1c99b50e96ebe240acb320ffe968adbbee0b25049122de3"
+    },
+    "docs/deployment.md": {
+      "previous": "bac08b5fa5f3594a069eadbf55136ce7b3e95f4c27827693983c2bbbec923ed8",
+      "current": "b8f07b5c62a07e0193c7d3f75a9b40cc72da0bf300616273031fdea570409b15"
+    },
+    "docs/postgresql-17.md": {
+      "previous": "ac3c8c3fed64ef77712fc20814103cdf8eaa51390ec5f512e731532d57b61cd3",
+      "current": "7dca98cce42a5a95557fbfa58e9d133374485a075ff7ee56423e03e75970db03"
+    },
+    "docs/roadmap.md": {
+      "previous": "fdaa8781667f35baf6e682abfc7228d74c5a5718a4d0d0a961b1f835e5e21006",
+      "current": "72fdbb736f4a5ee8badeafd147fc6e275aba4d04d0486a7c34d2bf8a9171c0b3"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "aba34f8b6ac1f113e3fd2af2075718c428137fc66201cb50059201db717dd5a9",
+      "current": "48be11197c17fc651079677f33359a295c107b95217428e109aaa9efb7e5ec9f"
+    },
+    "package.json": {
+      "previous": "6c937b244977a81a6f13a176acde4d6335fce2aeb8494331dda6503f3b9a8276",
+      "current": "f90dd058cf9488e8d226a68fb2da6b2ff12e020292d5cf494fed243e6f3b5639"
+    },
+    "scripts/check-bun-adapter.ts": {
+      "previous": "3322a385841efa001f19f7d16a6e2312afb747d811adcb010ad29bdeaa507fdf",
+      "current": "f982dcb6baf27080901a9031277a98a600b9b52375a4614d353afdc521b6dc74"
+    },
+    "scripts/check-navigation-runtime.ts": {
+      "previous": "41c4842281553c7371ef50a089ed2eef43cddaa909660ef9e9444076239faaf2",
+      "current": "37fcb21e8339308890b0d1b8a7b5b02e74b204d51a44ee7f5c8f71653f9959bb"
+    },
+    "scripts/container-entrypoint.sh": {
+      "previous": "8e380df43d08fb87875f46d6915e8c71799fae1eb6e0b3c29163c1be221d06f3",
+      "current": "b9b071d848a617be6ddcfdd10159c8b555332a55c9de76b4049f5adae7ee43c2"
+    },
+    "scripts/container-storage.sh": {
+      "previous": "1cb3ce4e67003a92c954653fb10b9e7af0b3500dcb51476fc8d55096c1acad1c",
+      "current": "4c744ee32ace2d770efb09138a16c64000f525f6ed2df4db290d5fb28f5013f6"
+    },
+    "scripts/fixtures/container-runtime.ts": {
+      "previous": "61ae2b47cff453dc1bc1a6184a528aca215784dabcecd50f007b4759c627ea1f",
+      "current": "9ef458f6e38f60d5b18b34c2910f35c7a5e24764f971f53a97c8e4f5b1e40a7a"
+    },
+    "scripts/fixtures/postgres-upgrade.ts": {
+      "previous": "96ded92ffced4e7019f464a60612eb73a593ec6d897cc6294e25aae235e76b44",
+      "current": "61dedead37d9d71ccee8c21a18e9b9c77fb9976c6753c917962281863125b22b"
+    },
+    "scripts/test-container-lifecycle.ts": {
+      "previous": "6c7938ec786436429401657e80d3205c277c0a947ed0df9234f9164993ff38c8",
+      "current": "3503ea5a37d9a07a093745a41a73d0a1afaaf5b7c46c109a7cf59df059b80950"
+    },
+    "scripts/test-postgres-upgrade.ts": {
+      "previous": "cf3b49b73a40aff1ebe5b80d9741c9f9e10e965c4e27e6aa05935ee5e876ea89",
+      "current": "475917a9eed00882e1cc17a74d380dbc2bf1ca66d74c76c0d6772fe2e5e2bd70"
+    },
+    "src/lib/playback/listening.ts": {
+      "previous": "9770bbc7ffb7f118861e1e6e1321f3807e3fec306d16cadbc0b689e345209d9d",
+      "current": "e040d30d021c9450203c99ec70eab0c42ba3bfd95a471422cb7bc08d281bc409"
+    },
+    "src/lib/playback/overview-gesture.ts": {
+      "previous": "8c8f1801641bdf588809b2df863a841ceb92cc1eb4a99ecb97216ab1f0a1846d",
+      "current": "0e662ee78d711417ff263d62434f6aa39b9cff57a59bcd5d0c7ccd2d24e36de9"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "85407bcc350ff10841366147f0058e378502ddea1e7a7c8469f0680c06a75662",
+      "current": "bc6ee611751c94c729d16d31b976b706dd85822874f3e797ce698f06a3ed1a56"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "3b9d3aba82506eba4ce9df8ce10a4c68fa6b43a48f32cc745cae9140d6de2628",
+      "current": "60f947a368fa9aa587d2ebbf4f0b954b1ab7c71b8bd7bc1726a3fd1b2925a8e1"
+    },
+    "src/lib/server/api/providers.server.ts": {
+      "previous": "a3c6a211db4292422df528e327f1af12d29b5d4398c7eaaec70411b69801679f",
+      "current": "2fa6c355be0ffc2b1d8dea715c5b21bc7a1e720943c259666ac1f58f44c57b72"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "4108e127f415447fe7d5c92394e2643c519649f2c1e9c9ef4c95cf73897e85df",
+      "current": "4288ce22f8ee8a78a5b518a60a642c7700c57ef720042bc0084a7ddc6784e9b5"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "b65708ed29bde0a10cae4234ef34a90c419bcbde4cd66f25cf8a6f2c109be026",
+      "current": "3f0fc49e4c28c6b1d12e04dd2be87e0b63ae2d09f6ad4f372a390fe7ada33d09"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "fedeed4381429af6d48def8accb130fa8f42503072aecb54b478bc9eac3eedb4",
+      "current": "b7fa576a9fe3911b1cfc78a35f5f187f8a8c9dda73ba02f501cf97eaf329b342"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "77a99448a4ad69ef2fe4426a92d15758c3ec18c15314083987ce04140c853c22",
+      "current": "9737292f999cdb82cbbaa069ac1418f9847d1791c1c958c108f2f58dc920b90a"
+    },
+    "src/lib/ui/cards/editor/CardLayoutEditor.svelte": {
+      "previous": "666af1097222ed7a3f3b38f1f5e17bc9bbb26a8303258a4a4a2697ea66ce6b06",
+      "current": "94c4434387cacc65179f0edb10434f818c52fcdc17d10d780c85178afe5f8673"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "bafdb388d0f578d7507c95f9affab468b7127a193fe1de3d9d0a8116826334b7",
+      "current": "5e2e63b251943272777e1b24782762e040b3a22c0fddd3fb11cd13e95b8bf4e2"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "ed6f8cabb4028a1429bb92805e8761de7244b98efd3e31315f95d2d4cd1f0b81",
+      "current": "e3644392ae1bcbde64f7182887c5f2322e2af7ace756b6c7bc334c48f8e4e19b"
+    },
+    "src/lib/ui/components/NextEpisodeScreen.svelte": {
+      "previous": "09096db060576b3c375e3b9d9ce75c8acd8480bece8ff60d031820072fbb8149",
+      "current": "ef0a4e942b57876ad5d361a9a3b855977fd0d1bfe037ab52ee57c17d3f07dc45"
+    },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "16cad7f208c79f4ff96b05ea9d6dbf484fdc2395dd653a1f881df932044a18d3",
+      "current": "ab44890c0c7b0a58949443b807d204f67df7c25e92df099f7cd4dcc323fd2b7e"
+    },
+    "src/lib/ui/components/Shelf.svelte": {
+      "previous": "91277ccdc1b21d688c9bf4eb6b3403183e42d5dfafc95b23b5a9ae20f971e3fe",
+      "current": "c7d13326fda03a4ebc184969e5e91f1e06f8eade293ed5041833c70133ae9ab9"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "ac3e278403b15d6936269e2a0303cbc920332207b05d0d670587c8884e17dc25",
+      "current": "d88b1adf0b2be4814d2d701ea343e0edf09cc637e8230539771c8b2f839dd57a"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "9e72cfb4d4afa6b590227e601c2326d784f8bfc67ce56ecb0d2be25dcece4a52",
+      "current": "339697a293ebe45fecaa1914bc195b5a0cde6e5a2dfe27dff773b62f2dd9841d"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "901f47baf18009c16f3380d5a93acdd0c30cadf788f680368b71f114864b5093",
+      "current": "d9e3c72a70ac9343f77391c26a10297dec95efdb7a5b96c407d0e48cedac451c"
+    },
+    "static/licenses/reading-server.txt": {
+      "previous": "0dd395b14058a265165c3c666c640abedfd958c65e859bb6b666702770d62b76",
+      "current": "9fc55d93c2d9c8d65478186936af7cd82dff4790c23e6acb724949653fd873d3"
+    },
+    "tests/bun-adapter-origin.test.ts": {
+      "previous": "d3dff7a7005701e961900960f167509662026b1bd9b8c07b1d91bcc16a98322d",
+      "current": "7e3959b19dc4ef718e689d0bf90fd1deeb5f2ee013c0b0825db1361d42bc634b"
+    },
+    "tests/container-postgres-layout.test.ts": {
+      "previous": "b769918f8c594fedd44c996496404e6a0b594ab8debfd61aee3e7d242c125383",
+      "current": "a196664af7ad7cfaddf3aa74857f971e2b9f197004cfa66f0b8ca8ceca31821d"
+    },
+    "tests/container-storage.test.js": {
+      "previous": "70617d5be18203803d522216409fe320e61b3e3e1c2e9b8d0dee7e138b86ebb5",
+      "current": "d1d4f16b93bc641d5bd88bc2287de96de94d19b70ea3eab13b6966dfda68f60e"
+    },
+    "tests/features.test.ts": {
+      "previous": "cb3476e10d6c6f7a0c406325c8167b640c61dfb68cc54d35cfd94af8754d0581",
+      "current": "9785c33d5b5d6bf8f482ca169912d7cebeb4026e94f0dc9f16d3f39a932d447a"
+    },
+    "tests/igdb-api-db.test.ts": {
+      "previous": "1abb88b2e8014e99ea7d06ddf3d51bc4029a4fad5387095983c0067266cb5077",
+      "current": "559381ae24346604c94d9e70e3e0a20b3d74c08c5e82849deab919afb4753d51"
+    },
+    "tests/listening.test.ts": {
+      "previous": "d06ebebd225b6a212e95feb0146c3e052bf6b08d28daaa8ff87940d6d8a3661f",
+      "current": "45859b01df724ccc7b43c969419b1bf3024b8256eeeab188a42f01d20e1bc9f4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2ba143e294e99268c893b81cf4d16e1de753ea493df3d331fac9ecc521dabd2a",
+      "current": "7fb46b0420585724414ce920073362747ea8a9cef2b42f3fb97e639bf61cc281"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "e91e9417483e7924eedea6566a6d7e300fb14c812439d7a23923a4d16eccd356",
+      "current": "1b0b3fdde2df67c38af1d36d48503a049a03f394110202a42bc0dc349309bee5"
+    },
+    "tests/player-recovery.test.ts": {
+      "previous": "90374511240da9841f153801b58fbb7a54abf637d44b2bd656dc42f95888e548",
+      "current": "1b65461abaf97d3cd3e3af9082d9bc6bcbb7a83a06562ab5a5d63c9bc64aca29"
+    },
+    "tests/preview-input.test.ts": {
+      "previous": "290dbbd6984ead172f957b69230f55c747f45ae7a27e50a065ea706718a7c8b0",
+      "current": "e0ef196f42e5dd65fb6b68cfe366d99c1480b22369cb3940aa20b5e86ea969b6"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "25bc213d40ed79c3e8cbf8f4e499672080d2087bfde6bddc5718bcdfd677227a",
+      "current": "d3eb30910b9bf6179285d4eb6a9d64f002bfae5df9d8c98df4f40f3e7996f739"
+    },
+    "tests/reading-sharing-db.test.ts": {
+      "previous": "e56088af379dce15570b392b8a11b1bbb45beb777c96ee9f5b48bc77e696dc7e",
+      "current": "3d68a5a4aeaefa08912b217a20a40214e0fe03e1f589e294473e1602a558db38"
+    },
+    "tests/segment-selection.test.ts": {
+      "previous": "123831f74edd010210381a12820bb0a339c65eb3e59e0b03ac8bd14c868ed9b5",
+      "current": "3d87e7b9091692ddd6d4d50190a2ab8333662878d1d08cea9eb448fd1d478f0d"
+    },
+    "tests/ui-insights.test.ts": {
+      "previous": "9571a2c836adc81e986aeb7e4e6be0e20125b999ed724d7e6877d2cfc74c63a2",
+      "current": "14db644fe6a2ae2dc8723b3b8de952fdb839a365c9597fd8ff17c1932def4896"
+    },
+    "tests/ui-journal-visible.test.ts": {
+      "previous": "521e8fa124162598b42a12e6fff4222777ac10b26ca770cf4867624c04ce0863",
+      "current": "bd0a786ccf625597f898dfb30e7d114d6c1bded82f77e2196eb456ec5d53d1ec"
+    }
+  }
+}

@@ -1,9 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test, spyOn } from 'bun:test';
 import { migrate } from 'drizzle-orm/bun-sql/migrator';
 import { eq, inArray } from 'drizzle-orm';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import * as dns from 'node:dns/promises';
+import type { LookupAddress, LookupAllOptions, LookupOneOptions, LookupOptions } from 'node:dns';
 import { closeDb, getDb } from '../src/lib/server/db';
 import { users, games, gameExternalIds, providerInstances } from '../src/lib/server/db/schema';
 import { getConfig, type CoastConfig } from '../src/lib/server/config';
@@ -23,6 +25,7 @@ suite('IGDB authenticated API and provider persistence', () => {
   const admin: SessionUser = { id: adminId, username: `igdb-${adminId}`, email: null, role: 'admin', settings: {} };
   const member: SessionUser = { ...admin, id: memberId, role: 'user', username: `igdb-${memberId}` };
   const clientId = crypto.randomUUID(), clientSecret = 'fixture-client-secret';
+  let dnsLookup: ReturnType<typeof spyOn>;
   let previousConfig: CoastConfig;
   let directory: string, instanceId: string, gameId: string;
   let apiCalls = 0, oauthCalls = 0, tokenDenied = false, outage = false, title = 'IGDB fixture';
@@ -38,6 +41,19 @@ suite('IGDB authenticated API and provider persistence', () => {
     } as Parameters<typeof GET>[0]);
   };
   beforeAll(async () => {
+    // Fetch is synthetic below; DNS must be synthetic too. Production still
+    // validates and pins this public address before the fail-closed fetch stub.
+    function lookup(hostname: string, family: number): Promise<LookupAddress>;
+    function lookup(hostname: string, options: LookupOneOptions): Promise<LookupAddress>;
+    function lookup(hostname: string, options: LookupAllOptions): Promise<LookupAddress[]>;
+    function lookup(hostname: string, options: LookupOptions): Promise<LookupAddress | LookupAddress[]>;
+    function lookup(hostname: string): Promise<LookupAddress>;
+    async function lookup(hostname: string, options?: number | LookupOptions) {
+      expect(['id.twitch.tv', 'api.igdb.com']).toContain(hostname);
+      const address = { address: '8.8.8.8', family: 4 };
+      return typeof options === 'object' && options.all ? [address] : address;
+    }
+    dnsLookup = spyOn(dns, 'lookup').mockImplementation(lookup);
     await closeDb(); process.env.DATABASE_URL = target!;
     directory = await mkdtemp(join(tmpdir(), 'coast-igdb-'));
     process.env.COAST_DATA_DIR = directory;
@@ -49,6 +65,8 @@ suite('IGDB authenticated API and provider persistence', () => {
     globalThis.fetch = (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       const headers = new Headers(init?.headers);
+      expect(url.hostname).toBe('8.8.8.8');
+      expect((init as RequestInit & {proxy?:boolean}).proxy).toBe(false);
       expect(init?.redirect).toBe('manual');
       if (headers.get('host') === 'id.twitch.tv' && url.pathname === '/oauth2/token') {
         oauthCalls++;
@@ -67,6 +85,7 @@ suite('IGDB authenticated API and provider persistence', () => {
   });
   afterAll(async () => {
     globalThis.fetch = originalFetch;
+    dnsLookup?.mockRestore();
     await updateConfig(admin, previousConfig);
     await getDb().delete(users).where(inArray(users.id, [adminId, memberId]));
     if (instanceId) await getDb().delete(providerInstances).where(eq(providerInstances.id, instanceId));

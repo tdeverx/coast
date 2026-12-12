@@ -4,7 +4,7 @@ if(docker)args.shift();
 const name=args[0];
 if(!name||!/^coast-(?:shutdown-fixture|lifecycle-test|pr-smoke)[a-zA-Z0-9_-]*$/.test(name))throw Error('Pass a dedicated disposable lifecycle container name.');
 const read=(file:string)=>Bun.file(new URL(file,import.meta.url)).text();
-const entrypoint=(await read('./container-entrypoint.sh')).replaceAll('/usr/local/lib/coast-container-', '$fixture_dir/container-').replaceAll('/app/scripts/', '$fixture_dir/scripts/').replaceAll('/app/build/index.js', '$fixture_dir/build/index.js').replace('pg_bin=/usr/lib/postgresql/17/bin', 'pg_bin="$fixture_dir/pg-search/version/bin"');
+const entrypoint=(await read('./container-entrypoint.sh')).replaceAll('/usr/local/lib/coast-container-', '$fixture_dir/container-').replaceAll('/app/scripts/', '$fixture_dir/scripts/').replaceAll('/app/build/index.js', '$fixture_dir/build/index.js').replace('pg_bin=/usr/lib/postgresql/19/bin', 'pg_bin="$fixture_dir/pg-search/version/bin"');
 let script=String.raw`
 set -Eeuo pipefail
 # Background fixtures must not inherit Bash async-list SIGINT suppression.
@@ -35,7 +35,7 @@ prepare_coast_storage(){ [[ "$FIXTURE_SCENARIO" != storage-failed ]] || return 4
 lock_coast_storage(){ :; }
 check_bundled_postgres_version(){ :; }
 bundled_postgres_directory(){ printf '%s/postgres\n' "$1"; }
-prepare_postgres_storage(){ mkdir -p "$1";printf '17\n' > "$1/PG_VERSION"; }
+prepare_postgres_storage(){ mkdir -p "$1";printf '19\n' > "$1/PG_VERSION"; }
 `);
 for(const name of ['container-application.ts','container-postgres.ts','container-stderr.ts','runtime-audit.ts','container-shutdown-event.ts'])file('scripts/'+name,await read('./'+name));
 file('scripts/container-child-exit.ts',(await read('./container-child-exit.ts')).replace("import { serverBuildIdentity } from '../src/lib/server/build-identity';",'const serverBuildIdentity=async (_path:string)=>"unknown";'));
@@ -70,7 +70,7 @@ if [[ "$FIXTURE_SCENARIO" == writer-stalled && "$1" == bun && ( "$2" == */contai
 exec "$@"
 `);
 file('bin/postgres',String.raw`#!/bin/bash
-if [[ "$1" == --version ]];then printf 'postgres (PostgreSQL) 17.11\n';else exec bun "$fixture_dir/child.ts" database;fi
+if [[ "$1" == --version ]];then printf 'postgres (PostgreSQL) 19.0\n';else exec bun "$fixture_dir/child.ts" database;fi
 `);
 file('bin/pg_isready',String.raw`#!/bin/bash
 [[ "$FIXTURE_SCENARIO" != database-startup && "$FIXTURE_SCENARIO" != startup-term && "$FIXTURE_SCENARIO" != readiness-timeout ]]

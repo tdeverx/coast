@@ -125,7 +125,8 @@ export interface MediaView {
   requestable?: boolean;
 }
 export interface PlaybackView {
-  segments?: {type:string;start:number;end:number}[];
+  segments?: import('#lib/playback/credits.js').PlaybackSegment[];
+  chapters?: import('#lib/playback/credits.js').PlaybackChapter[];
   initialCrop?: import('#lib/playback/crop.js').VideoCrop | null;
   shareId?: string;
   measureSharePlayback?: boolean;

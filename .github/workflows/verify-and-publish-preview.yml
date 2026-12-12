@@ -10,22 +10,23 @@ on:
 permissions:
   contents: read
 
-# Match the immutable Bun 1.4.4 canary in Dockerfile.
+# Pinned actions use Node 24 (Actions Runner >=2.327.1); use current hosted runners.
+# Match the immutable stable Bun 1.4.5 in Dockerfile.
 env:
-  BUN_IMAGE: oven/bun:canary-debian@sha256:8902bf25498a9ac3c75ce0d5c8f87771d113ea5a1bd75084bdaa82bf70ab7ab1
+  BUN_IMAGE: oven/bun:1.4.5-debian@sha256:3dddea58e1f8f2240eca906b023fedb944f9a8352515a35309fd0c879fe00aaa
 
 jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install pinned Bun runtime
         run: |
           mkdir -p "$RUNNER_TEMP/bun-runtime"
           docker run --rm --entrypoint cat "$BUN_IMAGE" /usr/local/bin/bun > "$RUNNER_TEMP/bun-runtime/bun"
           chmod +x "$RUNNER_TEMP/bun-runtime/bun"
-          test "$("$RUNNER_TEMP/bun-runtime/bun" --revision)" = "1.4.4-canary.1+6bb5dc195"
+          test "$("$RUNNER_TEMP/bun-runtime/bun" --revision)" = "1.4.5+a7733435c"
           echo "$RUNNER_TEMP/bun-runtime" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++ libarchive-dev
@@ -38,12 +39,12 @@ jobs:
       - run: bun run build
 
   database:
-    name: PostgreSQL 17
+    name: PostgreSQL 19
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17.11-bookworm
+        image: postgres:19.0-trixie
         env:
           POSTGRES_PASSWORD: coast_test
         ports:
@@ -54,22 +55,23 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install pinned Bun runtime
         run: |
           mkdir -p "$RUNNER_TEMP/bun-runtime"
           docker run --rm --entrypoint cat "$BUN_IMAGE" /usr/local/bin/bun > "$RUNNER_TEMP/bun-runtime/bun"
           chmod +x "$RUNNER_TEMP/bun-runtime/bun"
-          test "$("$RUNNER_TEMP/bun-runtime/bun" --revision)" = "1.4.4-canary.1+6bb5dc195"
+          test "$("$RUNNER_TEMP/bun-runtime/bun" --revision)" = "1.4.5+a7733435c"
           echo "$RUNNER_TEMP/bun-runtime" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
-      - name: Install matching PostgreSQL 17 backup tools
+      - name: Install matching PostgreSQL 19 backup tools
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           curl --fail --show-error --silent https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
           echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-client-17
+          sudo apt-get install -y --no-install-recommends postgresql-client-19
+          echo /usr/lib/postgresql/19/bin >> "$GITHUB_PATH"
       - run: bun --bun svelte-kit sync
       - run: bun run test:recovery
         env:
@@ -85,13 +87,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install pinned Bun runtime
         run: |
           mkdir -p "$RUNNER_TEMP/bun-runtime"
           docker run --rm --entrypoint cat "$BUN_IMAGE" /usr/local/bin/bun > "$RUNNER_TEMP/bun-runtime/bun"
           chmod +x "$RUNNER_TEMP/bun-runtime/bun"
-          test "$("$RUNNER_TEMP/bun-runtime/bun" --revision)" = "1.4.4-canary.1+6bb5dc195"
+          test "$("$RUNNER_TEMP/bun-runtime/bun" --revision)" = "1.4.5+a7733435c"
           echo "$RUNNER_TEMP/bun-runtime" >> "$GITHUB_PATH"
       - name: Build without publishing
         run: docker build --build-arg COAST_BUILD_ID=${{ github.sha }} -t coast-pr-smoke .
@@ -126,7 +128,7 @@ jobs:
             const read = name => Bun.file("/data/runtime/" + name + ".jsonl").text().then(text => text.trim().split("\n").map(JSON.parse));
             const migrations = await read("migrations"), database = await read("database-events");
             const revision = (await Bun.file("/app/build/.coast-build-id").text()).trim();
-            if (!/^[0-9a-f]{40}$/.test(revision) || !migrations.some(row => row.kind === "migration.complete" && row.detail.build === revision && row.detail.appliedMigrationCount > 0 && row.detail.postgresVersion.startsWith("17."))) process.exit(1);
+            if (!/^[0-9a-f]{40}$/.test(revision) || !migrations.some(row => row.kind === "migration.complete" && row.detail.build === revision && row.detail.appliedMigrationCount > 0 && row.detail.postgresVersion.startsWith("19."))) process.exit(1);
             if (!database.some(row => row.kind === "database.ready")) process.exit(1);
           '
           docker stop --time 30 coast-pr-smoke
@@ -153,15 +155,15 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push native image by digest
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
         with:
           context: .
@@ -208,7 +210,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/digests"
           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-${{ matrix.arch }}
           path: ${{ runner.temp }}/digests/*
@@ -228,13 +230,13 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/digests
           pattern: digest-*
@@ -251,7 +253,7 @@ jobs:
           else
             echo 'current=false' >> "$GITHUB_OUTPUT"
           fi
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
           images: ghcr.io/${{ github.repository }}

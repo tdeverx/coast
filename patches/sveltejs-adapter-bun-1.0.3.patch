@@ -1,43 +1,37 @@
-diff --git a/src/env.js b/src/env.js
-index 2dc88c6529f0cbaf47a68e3fcb1ceda704665574..599c332f07364fd3bc0b1f6b946ff5bb4bd3df43 100644
---- a/src/env.js
-+++ b/src/env.js
-@@ -4,6 +4,7 @@ import { env_prefix } from '#@sveltejs/adapter-bun';
- const expected = new Set([
- 	'SOCKET_PATH',
- 	'HOST',
-+	'ORIGIN',
- 	'PORT',
- 	'REUSE_PORT',
- 	'IPV6_ONLY',
-diff --git a/src/handler.js b/src/handler.js
-index a5cce744b7873975a161beb1deb02766e5635deb..d4d4fc28bb53d86e51c2f4c76ff0a98ca24f3bd6 100644
 --- a/src/handler.js
 +++ b/src/handler.js
-@@ -1,8 +1,21 @@
+@@ -1,17 +1,22 @@
  /** @import { Server as BunServer } from 'bun' */
++import { retainBrowserAssets } from '#coast-browser-assets';
+ import { forwardedAddress } from '@sveltejs/adapter-server/runtime';
 -import { env_prefix, origin, server } from '#@sveltejs/adapter-bun';
 +import { app_dir, base, dir, embed, env_prefix, origin, server } from '#@sveltejs/adapter-bun';
-+import { retainBrowserAssets } from '#coast-browser-assets';
- import { server_assets } from './routes.js';
- import { env, number_env } from './env.js';
+ import { serve_static, server_assets } from './assets.js';
+-import { env, number_env, origin_env } from './env.js';
++import { env, number_env } from './env.js';
  
-+// Preserve Coast's runtime-configured origin for reusable self-hosted images.
+-if (origin && env('ORIGIN') !== undefined) {
+-	console.warn(
+-		`${env_prefix}ORIGIN is ignored because the SvelteKit configuration \`paths.origin\` setting was set to ${origin}`
+-	);
++// Coast images keep their public origin configurable at startup.
 +const configured_origin = env('ORIGIN', origin);
-+let runtime_origin;
++let public_origin;
 +if (configured_origin) {
 +	const parsed = new URL(configured_origin);
 +	if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
 +		parsed.pathname !== '/' || parsed.search || parsed.hash) {
 +		throw new Error('ORIGIN must be an HTTP(S) origin without credentials, path, query or fragment');
 +	}
-+	runtime_origin = parsed.origin;
-+}
-+
++	public_origin = parsed.origin;
+ }
+ 
+-const public_origin = origin || origin_env('ORIGIN');
+-
  const address_header = env('ADDRESS_HEADER', '').toLowerCase();
  const protocol_header = env('PROTOCOL_HEADER', '').toLowerCase();
  const host_header = env('HOST_HEADER', '').toLowerCase();
-@@ -14,6 +27,10 @@ await server.init({
+@@ -23,6 +28,10 @@
  	read: (file) => server_assets.get(file)?.stream() ?? null
  });
  
@@ -48,11 +42,10 @@ index a5cce744b7873975a161beb1deb02766e5635deb..d4d4fc28bb53d86e51c2f4c76ff0a98c
  /**
   * The Bun-native SvelteKit request handler used by the generated server.
   * @param {Request} request
-@@ -24,6 +41,13 @@ export async function handler(request, bun_server) {
- 	const normalized_request = normalize_request(request);
+@@ -39,6 +48,12 @@
+ 	const normalized_request = normalize_request(request, url);
  	if (normalized_request instanceof Response) return normalized_request;
  
-+	// Bun's exact static routes handled current assets before falling back here.
 +	const retained = retained_asset?.(normalized_request);
 +	if (retained) {
 +		const response = await retained;
@@ -62,12 +55,3 @@ index a5cce744b7873975a161beb1deb02766e5635deb..d4d4fc28bb53d86e51c2f4c76ff0a98c
  	const response = await server.respond(normalized_request, {
  		platform: { server: bun_server },
  		getClientAddress: () => get_client_address(request, bun_server)
-@@ -46,7 +70,7 @@ function normalize_request(request) {
- 	try {
- 		// an empty Host header makes request.url relative, so parsing belongs in the try
- 		const url = new URL(request.url);
--		const request_origin = origin || get_origin(request, url);
-+		const request_origin = runtime_origin || get_origin(request, url);
- 		return request_origin === url.origin
- 			? request
- 			: new Request(request_origin + url.pathname + url.search, request);

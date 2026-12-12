@@ -70,7 +70,7 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
       else if (path[2] === 'disconnect' && method === 'POST')
         result = await disconnectProvider(uid, uuid(path[1]),typeof body.previewId==='string'?uuid(body.previewId):undefined);
       else if (path[2] === 'scan' && method === 'GET')
-        result = await libraryScanProgress(uid, uuid(path[1]));
+        return Response.json(await libraryScanProgress(uid, uuid(path[1])));
       else if (path[2] === 'schedule' && method === 'POST') {
         requireAdmin(user);
         result = await updateProviderSchedule(uid, uuid(path[1]), body);

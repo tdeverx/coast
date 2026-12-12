@@ -5,12 +5,11 @@
   import Button from './Button.svelte';
   import {fullscreenCard} from '#lib/playback/frame-transition.js';
   import { page } from '$app/state';
-  import ProgressBar from './ProgressBar.svelte';
   import { primaryMediaAction } from '#lib/media/model.js';
   import { canPlayMusicCard } from '#lib/music/presentation.js';
   import {navigateMedia} from '#lib/ui/media-navigation.js';
   import { cardArtwork, overlayArtwork } from '#lib/media/artwork.js';
-  import { artworkCardProgress, cardLibraryLink, screenCardCaption, usesScreenCardCaption } from '../card-caption';
+  import { cardLibraryLink, screenCardCaption, usesScreenCardCaption } from '../card-caption';
   import { cardBadgeCorners, cardSlotValue, type CardDataField, type CardSlotValue, type CardBadgeSlots, type CardMetadataLayer, type CardMetadataValues } from '../card-slots';
   import MediaCardMetric from '../cards/MediaCardMetric.svelte';
   import { cardKindStyle } from '../cards/kind-style';
@@ -69,7 +68,6 @@
     showPrimaryAction: baseShowPrimaryAction = true,
     showArtworkMenu: baseShowArtworkMenu = true,
     showTimeRemaining = true,
-    showProgressBar: baseShowProgressBar = true,
     metric = 'auto',
     badgeSlots: baseBadgeSlots,
     metadataLayers: baseMetadataLayers,
@@ -119,7 +117,6 @@
     showPrimaryAction?:boolean;
     showArtworkMenu?: boolean;
     showTimeRemaining?: boolean;
-    showProgressBar?: boolean;
     metric?: 'auto' | 'rating' | 'none';
     badgeSlots?: CardBadgeSlots;
     metadataLayers?: readonly CardMetadataLayer[];
@@ -169,7 +166,6 @@
   const showArtworkMenu = $derived(preferences?.artworkMenu ?? baseShowArtworkMenu);
   const showActivityContext = $derived(preferences?.secondaryAction ?? baseShowActivityContext);
   const showActivityHeader = $derived(preferences?.header ?? baseShowActivityHeader ?? baseShowActivityContext);
-  const showProgressBar = $derived(preferences?.progressBar ?? baseShowProgressBar);
   const metadataValues = $derived(layout?.metadataValues ?? baseMetadataValues);
   const metadataLayers = $derived(layout?.metadataLayers ?? baseMetadataLayers);
   const configuredBadges = $derived(layout?.badgeSlots ?? baseBadgeSlots);
@@ -382,7 +378,6 @@
   const hasPrimaryControl = $derived(!selection && showPrimaryAction && (primaryMenu || !hideUnavailableGroupAction)
     && (trackedItem?.seasonNumber !== 0 || primaryAction === 'play' || !!primaryMenu)
     && (!readOnly() || (preview && !!primaryMenu)));
-  const cardProgress = $derived(artworkCardProgress(item, showWorkMetadata && preferences?.progressBar !== true, activityProgress));
   const primaryLabel = $derived(
     {
       play: 'Play',
@@ -503,9 +498,11 @@
 {/snippet}
 
 {#snippet artworkSample(source: string)}
-  <div class="artwork-sample" aria-hidden="true">
-    <img src={source} alt="" decoding="async" draggable="false" />
-  </div>
+  {#if !artworkContent}
+    <div class="artwork-sample" aria-hidden="true">
+      <img src={source} alt="" decoding="async" draggable="false" />
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet scoreBadge(kind: 'rating' | 'match', value: number)}
@@ -661,6 +658,8 @@
         {@render artworkContents()}
       </button>
       {#if selection.selected && !loading}<span class="selection-edge" aria-hidden="true"></span>{/if}
+    {:else if artworkContent}
+      <div class="art-link">{@render artworkContents()}</div>
     {:else}<a class="art-link" {href} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : item.title}
       role={primaryMenu && !showPrimaryAction ? 'button' : undefined} aria-haspopup={primaryMenu && !showPrimaryAction ? 'menu' : undefined}
       onkeydown={event => { if (primaryMenu && !showPrimaryAction && event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
@@ -725,9 +724,6 @@
     {#if active && (hasCardMenu || (hasPrimaryControl && !primaryMenu && !preview)) && !('href' in item && item.href === null)}
       <WorkMenu bind:this={actions} {item} menuOnly onselectmultiple={onselectmultiple ? startSelection : undefined} />
     {/if}
-    {#if !loading && showProgressBar && cardProgress!==null}<div class="card-status">
-      <div class="card-progress"><ProgressBar progress={cardProgress} label={`${item.title}${item.captionActor?' playback':''} progress`} /></div>
-    </div>{/if}
   </div>
   {#if showCaption || visibleCaptionAction || captionStatus}
     <div class="caption-row">
@@ -814,7 +810,6 @@
   .activity-attribution .activity-detail { display:block; }
   .activity-attribution :is(.activity-detail, .activity-media) { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
   .activity-reactions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .card-status{position:absolute;bottom:8px;left:8px;right:8px;z-index:3;display:flex;align-items:flex-end;gap:8px;}
   .artwork-overlays {
     --card-bottom-overlay-inset: var(--media-card-badge-inset, 8px);
     position: absolute;
@@ -824,7 +819,6 @@
     /* Keep the fixed artwork sample aligned to the card as it scales. */
     contain: layout;
   }
-  .art:has(.card-status) .artwork-overlays { --card-bottom-overlay-inset: 18px; }
   .badge-corner {
     --corner-inset: var(--media-card-badge-inset, 8px);
     --menu-clearance: 0px;
@@ -884,13 +878,13 @@
     background: var(--surface);
   }
   .artwork-friends { margin: 1px; margin-inline-start: auto; }
-  .card-progress{flex:1;min-width:0;height:6px;pointer-events:none;}
 
   .media-card {
     --metric-spacing:6px;
     --artwork-badge-radius:calc(var(--leading-card-metric) / 2 + var(--metric-spacing));
     --media-card-badge-inset:calc(2 * var(--media-card-hover-edge-width));
     --card-control-hover-scale:1.08;
+    --menu-bridge:9px;
     --card-hover-duration:320ms;
     --card-elastic-easing:linear(0, 0.15 8%, 0.58 20%, 1.17 36%, 1.34 47%, 1.22 57%, 1.04 69%, 0.9 81%, 0.94 90%, 1);
     display:flex;
@@ -980,6 +974,30 @@
   .art.fullscreen-artwork {transform:none!important;}
   .art.fullscreen-artwork::before,.art.fullscreen-artwork::after,.art.fullscreen-artwork .artwork-overlays {display:none;}
   .art.dimmed::before {opacity:var(--media-card-hover-dim,.4);}
+  /* Live artwork has no second poster sample. Open the dimmer only inside its
+     glass, leaving the same one-pixel inset as .artwork-sample. */
+  @property --live-menu-scale {syntax:'<number>';inherits:false;initial-value:1;}
+  @property --live-menu-hover {syntax:'<number>';inherits:true;initial-value:0;}
+  .art.custom-artwork.dimmed::before, .art.custom-artwork.dimmed .sampled-menu > button {
+    --live-menu-hover:var(--card-controls-opacity,0);
+    --live-menu-alpha:calc(var(--live-menu-hover) * var(--overview-menu-opacity,1));
+  }
+  .art.custom-artwork.dimmed .sampled-menu > button {opacity:var(--live-menu-alpha);transition:none;}
+  .art.custom-artwork.dimmed::before {
+    /* The menu pill has two round ends and the same 9px bridge as its button. */
+    --primary-radius:calc(var(--card-primary-size) * var(--card-glass-scale) / 2 - 1px);
+    --cap:calc(var(--artwork-badge-radius) * var(--live-menu-scale) - 1px);
+    --center:calc(var(--media-card-badge-inset) + var(--artwork-badge-radius));
+    --span:calc(var(--menu-bridge) * var(--live-menu-scale));
+    --right-cap:calc(var(--center) + (var(--menu-bridge) - var(--span)) / 2);
+    --cutout:rgb(0 0 0 / var(--live-menu-alpha));
+    mask:
+      radial-gradient(circle at calc(50% - var(--card-primary-inset,0px) / 2) 50%,transparent var(--primary-radius),black calc(var(--primary-radius) + .5px)),
+      radial-gradient(circle at right var(--right-cap) top var(--center),var(--cutout) var(--cap),transparent calc(var(--cap) + .5px)),
+      radial-gradient(circle at right calc(var(--right-cap) + var(--span)) top var(--center),var(--cutout) var(--cap),transparent calc(var(--cap) + .5px)),
+      linear-gradient(var(--cutout) 0 0) right var(--right-cap) top calc(var(--center) - var(--cap))/var(--span) calc(2 * var(--cap)) no-repeat;
+    mask-composite:subtract,add,add,add;
+  }
   .art.border-emphasized::after {--card-edge-width:var(--media-card-hover-edge-width);opacity:1;}
   .art::before {
     content: '';
@@ -1037,7 +1055,7 @@
   }
   .card-menu.sampled-menu > button, .card-menu.sampled-menu :global(.card-menu-pill) {
     /* The visible 18 px icon is 9 px wider than it is tall. */
-    width: calc(2 * var(--artwork-badge-radius, 14px) + 9px);
+    width: calc(2 * var(--artwork-badge-radius, 14px) + var(--menu-bridge));
     height: calc(2 * var(--artwork-badge-radius, 14px));
     border-radius: var(--artwork-badge-radius, 14px);
     color: var(--white);
@@ -1085,6 +1103,14 @@
   .title:focus-within, .subtitle:focus-within { overflow:visible; }
   @media (prefers-reduced-motion: no-preference) {
     .art {transition:transform var(--card-hover-duration) ease-out;}
+    .art.custom-artwork.dimmed .sampled-menu > button {transition:--live-menu-hover var(--fast);}
+    .art.custom-artwork.dimmed::before {
+      transition:opacity var(--fast),--live-menu-hover var(--fast),
+        --card-glass-scale var(--card-hover-duration) var(--card-elastic-easing),
+        --live-menu-scale var(--card-hover-duration) var(--card-elastic-easing);
+    }
+    .art.custom-artwork:has(.play:is(:hover,:focus-visible))::before {--card-glass-scale:var(--card-control-hover-scale);}
+    .art.custom-artwork:has(.sampled-menu button:is(:hover,:focus-visible))::before {--live-menu-scale:var(--card-control-hover-scale);}
     :is(.artwork-badge, .sampled-primary, .sampled-menu) {
       transition:--card-glass-scale var(--card-hover-duration) var(--card-elastic-easing);
     }
