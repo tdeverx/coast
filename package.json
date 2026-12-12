@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "packageManager": "bun@1.4.4-canary.1+6bb5dc195",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "bun": ">=1.4.4-canary.1"
+    "bun": ">=1.4.5"
   },
   "scripts": {
     "dev": "bun run reading:native && bun --bun vite dev --host 0.0.0.0",
     "build": "bun run adapter:check && bun run navigation:check && bun --bun vite build && bun scripts/build-reading-extractor.ts build/reading-extractor",
     "start": "bun build/index.js",
-    "check": "bun --bun svelte-kit sync && bun --bun svelte-check --tsconfig ./tsconfig.json",
+    "check": "bun --bun svelte-kit sync && bun --bun svelte-check --tsgo --tsconfig ./tsconfig.json",
     "test": "bun test ./tests",
     "ui:inventory": "bun scripts/ui-inventory.ts",
     "ui:inventory:check": "bun scripts/ui-inventory.ts --check",
@@ -29,40 +29,41 @@
     "test:performance:finalization": "bun scripts/performance-finalization.ts"
   },
   "dependencies": {
-    "@hugeicons/core-free-icons": "^4.3.5",
-    "@hugeicons/svelte": "^1.1.5",
-    "@zip.js/zip.js": "^2.24.0",
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/svelte": "^1.1.6",
+    "@zip.js/zip.js": "^2.25.1",
     "drizzle-orm": "^0.45.4",
     "epubjs": "^0.3.93",
-    "hls.js": "^1.7.3",
+    "hls.js": "^1.7.5",
     "libarchive-wasm": "1.2.0",
-    "pdfjs-dist": "^6.4.299",
-    "sharp": "0.35.5",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "0.35.6",
     "steam-user": "5.3.0",
-    "three": "0.186.1",
-    "valibot": "^1.5.0"
+    "three": "0.187.0",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1",
-    "@sveltejs/adapter-bun": "1.0.0",
-    "@sveltejs/kit": "3.1.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/bun": "^1.4.3",
-    "@types/three": "^0.186.0",
+    "@playwright/test": "^1.66.0",
+    "@sveltejs/adapter-bun": "1.0.3",
+    "@sveltejs/kit": "3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "@types/three": "^0.187.0",
     "drizzle-kit": "^0.31.11",
-    "svelte": "^5.57.2",
-    "svelte-check": "^4.7.7",
-    "tailwindcss": "^4.3.3",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.3.5"
+    "vite": "^8.4.2",
+    "@typescript/native": "npm:typescript@7.0.2"
   },
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*"
   },
   "patchedDependencies": {
-    "@sveltejs/adapter-bun@1.0.0": "patches/sveltejs-adapter-bun-1.0.0.patch",
-    "@sveltejs/kit@3.1.0": "patches/sveltejs-kit-3.1.0.patch"
+    "@sveltejs/adapter-bun@1.0.3": "patches/sveltejs-adapter-bun-1.0.3.patch",
+    "@sveltejs/kit@3.5.2": "patches/sveltejs-kit-3.5.2.patch"
   }
 }

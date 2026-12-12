@@ -111,7 +111,7 @@ afterAll(async()=>{
  await db`DELETE FROM users WHERE id=${user}`;await db`DELETE FROM works WHERE id IN (${movie},${track})`;await db`DELETE FROM provider_instances WHERE id=${instance}`;
  await db`UPDATE system_settings SET value=${config}::jsonb WHERE key='coast'`;
 });
-const sessionRows=()=>getSql()<{id:string;state:string;account_generation:string|null}[]>`SELECT id,state,account_generation FROM playback_sessions WHERE user_id=${user}`;
+const sessionRows=async():Promise<{id:string;state:string;account_generation:string|null}[]>=>getSql()<{id:string;state:string;account_generation:string|null}[]>`SELECT id,state,account_generation FROM playback_sessions WHERE user_id=${user}`;
 async function replaceAccount(){await getSql()`UPDATE provider_connections SET external_user_id='account-b',credentials=${credential} WHERE id=${connection}`;}
 
 run('original audio is preferred with targeted negotiation and an explicit track or opt-out overrides it',async()=>{

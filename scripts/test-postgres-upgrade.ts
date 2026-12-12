@@ -15,7 +15,11 @@ COAST_CREDENTIAL_SOURCE
 cat > "$fixture_dir/fixture.ts" <<'COAST_UPGRADE_SOURCE'
 ${source}
 COAST_UPGRADE_SOURCE
-bun "$fixture_dir/fixture.ts"
+COAST_UPGRADE_SOURCE=15 bun "$fixture_dir/fixture.ts"
+# Run the complete failure, copy, restore and ordinary startup matrix for PG17 too.
+mkdir "$fixture_dir/pg17"
+cp "$fixture_dir/fixture.ts" "$fixture_dir/credentials.ts" "$fixture_dir/pg17/"
+COAST_UPGRADE_SOURCE=17 COAST_UPGRADE_TEST_DATA="$fixture_dir/pg17/data" bun "$fixture_dir/pg17/fixture.ts"
 `;
 const child = Bun.spawn([docker ? 'docker' : 'container', 'exec', name, '/bin/bash', '-c', script], {stdout: 'inherit', stderr: 'inherit'});
 process.exitCode = await child.exited;

@@ -149,15 +149,19 @@ postgres_recovery_mount() {
   [[ -d "$directory/lost+found" && ! -L "$directory/lost+found" ]] || return 1
   entries="$(find "$directory/lost+found" -mindepth 1 -print -quit)" || return 1
   [[ -z "$entries" ]] || return 1
-  entries="$(find "$directory" -mindepth 1 -maxdepth 1 ! -name lost+found ! -name 17 -print -quit)" || return 1
+  entries="$(find "$directory" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" || return 1
   [[ -z "$entries" ]]
 }
 
 bundled_postgres_directory() {
   # Upgraded installations keep both majors on the original database volume.
   # A legacy/fresh cluster may still occupy the volume root.
-  if [[ -f "$1/postgres/17/PG_VERSION" && ! -e "$1/postgres/PG_VERSION" ]] || postgres_recovery_mount "$1/postgres"; then
+  if [[ -f "$1/postgres/19/PG_VERSION" && ! -e "$1/postgres/PG_VERSION" ]]; then
+    printf '%s/postgres/19\n' "$1"
+  elif [[ -f "$1/postgres/17/PG_VERSION" && ! -e "$1/postgres/PG_VERSION" ]]; then
     printf '%s/postgres/17\n' "$1"
+  elif postgres_recovery_mount "$1/postgres"; then
+    printf '%s/postgres/19\n' "$1"
   else
     printf '%s/postgres\n' "$1"
   fi
@@ -166,20 +170,20 @@ bundled_postgres_directory() {
 check_bundled_postgres_version() {
   local data_dir="$1" version pg_data
   [[ ! -L "$data_dir/postgres" ]] || storage_error 'the PostgreSQL data directory must not be a symbolic link.'
-  if [[ -e "$data_dir/postgres-upgrade/in-progress" ]]; then
-    storage_error 'PostgreSQL upgrade is incomplete. See docs/postgresql-17.md for recovery; startup will not initialise or select a cluster.'
+  if [[ -e "$data_dir/postgres-upgrade/in-progress" || -e "$data_dir/postgres-upgrade-19/in-progress" ]]; then
+    storage_error 'PostgreSQL upgrade is incomplete. See docs/postgresql-19.md for recovery; startup will not initialise or select a cluster.'
   fi
   pg_data="$(bundled_postgres_directory "$data_dir")"
   [[ ! -L "$pg_data" ]] || storage_error 'the PostgreSQL data directory must not be a symbolic link.'
   if [[ -f "$pg_data/PG_VERSION" ]]; then
     version="$(cat "$pg_data/PG_VERSION")"
     case "$version" in
-      17) ;;
+      19 | 17) ;;
       15) ;; # The supervisor upgrades this stopped cluster before app startup.
-      *) storage_error "unsupported bundled PostgreSQL major $version; this image runs PostgreSQL 17. Restore the matching image or migrate explicitly.";;
+      *) storage_error "unsupported bundled PostgreSQL major $version; this image runs PostgreSQL 19. Restore the matching image or migrate explicitly.";;
     esac
-  elif [[ -e "$data_dir/postgres-15" || -e "$data_dir/postgres-upgrade" ]]; then
-    storage_error 'bundled PostgreSQL data is missing during an upgrade. See docs/postgresql-17.md; refusing to initialise an empty database.'
+  elif [[ -e "$data_dir/postgres-15" || -e "$data_dir/postgres-upgrade" || -e "$data_dir/postgres-upgrade-19" ]]; then
+    storage_error 'bundled PostgreSQL data is missing during an upgrade. See docs/postgresql-19.md; refusing to initialise an empty database.'
   elif [[ -d "$pg_data" && -n "$(find "$pg_data" -mindepth 1 -print -quit)" ]]; then
     storage_error 'existing PostgreSQL files have no PG_VERSION; restore the original cluster metadata. Refusing to initialise a replacement database.'
   fi

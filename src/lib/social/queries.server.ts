@@ -8,7 +8,9 @@ import {sql,type SQL} from 'drizzle-orm';
 import * as v from 'valibot';
 import {workCardsById} from '#lib/collection/query.server.js';
 const uuid=v.pipe(v.string(),v.uuid());
-export const feedOptionsSchema=v.object({...activityFiltersSchema.entries,category:v.optional(v.picklist(['all','screen','music','game','reading']),'all'),kind:v.optional(v.pipe(v.string(),v.maxLength(40)),'all'),friendId:v.optional(uuid),profileId:v.optional(uuid),workId:v.optional(uuid),artistId:v.optional(uuid),readingGroupId:v.optional(uuid),relationship:v.optional(v.picklist(workFriendFilters)),beforeRelationship:v.optional(v.picklist(['true','false'])),beforeKnown:v.optional(v.picklist(['true','false'])),before:v.optional(v.pipe(v.string(),v.isoTimestamp())),beforeId:v.optional(uuid)});
+// Relationship cursor IDs are PostgreSQL UUID values derived from MD5, with no RFC version/variant bits.
+const cursorId=v.pipe(v.string(),v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i));
+export const feedOptionsSchema=v.object({...activityFiltersSchema.entries,category:v.optional(v.picklist(['all','screen','music','game','reading']),'all'),kind:v.optional(v.pipe(v.string(),v.maxLength(40)),'all'),friendId:v.optional(uuid),profileId:v.optional(uuid),workId:v.optional(uuid),artistId:v.optional(uuid),readingGroupId:v.optional(uuid),relationship:v.optional(v.picklist(workFriendFilters)),beforeRelationship:v.optional(v.picklist(['true','false'])),beforeKnown:v.optional(v.picklist(['true','false'])),before:v.optional(v.pipe(v.string(),v.isoTimestamp())),beforeId:v.optional(cursorId)});
 export async function activityFeed(userId:string,raw:unknown={},activityIds?:string[]) {
  if(activityIds)v.parse(v.pipe(v.array(uuid),v.maxLength(60)),activityIds);
  const o=v.parse(feedOptionsSchema,raw);

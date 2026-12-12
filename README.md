@@ -233,7 +233,7 @@ Create scoped, expiring tokens in **Settings → API access** for catalogue, Col
 
 ## Develop Coast
 
-Development uses the **Bun 1.4.4 canary** pinned in `package.json` and CI, PostgreSQL 17, a C++17 compiler and libarchive headers (`g++ libarchive-dev` on Debian; libarchive with Homebrew on macOS). Create a development database, then run:
+Development uses the **Bun 1.4.5 stable** pinned in `package.json` and CI, PostgreSQL 19, a C++17 compiler and libarchive headers (`g++ libarchive-dev` on Debian; libarchive with Homebrew on macOS). Create a development database, then run:
 
 ```sh
 bun install --frozen-lockfile

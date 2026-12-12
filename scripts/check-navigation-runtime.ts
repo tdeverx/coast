@@ -5,10 +5,10 @@ import { resolve } from 'node:path';
 // Re-review this owner and its schedules before upgrading or removing the patch.
 export const navigationRuntime = {
   package: '@sveltejs/kit',
-  version: '3.1.0',
-  patch: 'patches/sveltejs-kit-3.1.0.patch',
-  patchSha256: '95f60540b8911c5c92e126ad455cbb01b41103889d7d28ef31db4a2f73e617d3',
-  clientSha256: 'ce883da014a5a6c424dd8bccc3e6ef3f4f30f3f409a32f06c1055654d0eeff5c',
+  version: '3.5.2',
+  patch: 'patches/sveltejs-kit-3.5.2.patch',
+  patchSha256: 'c2ac2e5ada6a97e78f7d5253bcc9ff31b9bd6799f1858c5a32165bb9fa049391',
+  clientSha256: '0b54b902f21f79acca32f895c544320153f2cb7ccf0cd49013b31b37f36f8471',
 } as const;
 
 const hash = (value: Buffer) => createHash('sha256').update(value).digest('hex');

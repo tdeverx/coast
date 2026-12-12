@@ -1,8 +1,10 @@
-# PostgreSQL 17 and automatic container upgrades
+# Legacy PostgreSQL 15→17 upgrade step
 
-Coast runs PostgreSQL 17 for new and existing bundled installations. Replace the stopped old container with the new image using the **same `/data` volume**, as for an ordinary update. No separate migration command is needed. Do not run two containers against one database volume. External databases selected by `DATABASE_URL` remain administrator-managed; Coast does not upgrade or start them.
+The current image runs PostgreSQL 19. This document preserves the legacy intermediate step; see [PostgreSQL 19 upgrade and recovery](postgresql-19.md) for the complete current route.
 
-The image includes PostgreSQL 15 binaries only to read and upgrade the existing format. Startup selects 17 explicitly rather than whichever major the distribution happens to install. CI tests 17 and a populated 15-to-17 container upgrade.
+This legacy step upgrades an existing bundled PostgreSQL 15 cluster to 17. The current image then continues to 19 before starting Coast. Replace the stopped old container with the new image using the **same `/data` volume**, as for an ordinary update. No separate migration command is needed. Do not run two containers against one database volume. External databases selected by `DATABASE_URL` remain administrator-managed; Coast does not upgrade or start them.
+
+This intermediate step selects retained PostgreSQL 15 and 17 binaries explicitly. The current image additionally selects 19 for the application; CI and disposable fixtures cover the complete route.
 
 ## What happens during the first update
 

@@ -59,7 +59,7 @@ function checked<T extends v.GenericSchema>(schema: T, input: unknown): v.InferO
   return result.output;
 }
 
-export async function listHomeProfiles(actor: SessionUser | null) {
+export async function listHomeProfiles(actor: SessionUser | null): Promise<HomeProfile[]> {
   const owner = requireUser(actor);
   await requireFeature(owner.id, 'homeProfiles');
   return getSql()<HomeProfile[]>`

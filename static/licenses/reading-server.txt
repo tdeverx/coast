@@ -3,10 +3,10 @@ Server reading extraction and image metadata
 Coast remains AGPL-3.0-only.
 
 libarchive: https://github.com/libarchive/libarchive
-Production uses Debian's dynamically linked libarchive13 (bookworm security updates), built with libarchive-dev; the installed Debian package includes its copyright/source-package notice. The Coast helper source is scripts/native/reading-extractor.cc; rebuild with scripts/build-reading-extractor.ts and the supplied Dockerfile. Development libarchive version is recorded in each audit receipt.
+Production uses Debian's dynamically linked libarchive13t64 (trixie security updates), built with libarchive-dev; the installed Debian package includes its copyright/source-package notice. The Coast helper source is scripts/native/reading-extractor.cc; rebuild with scripts/build-reading-extractor.ts and the supplied Dockerfile. Development libarchive version is recorded in each audit receipt.
 
-sharp 0.35.5: https://github.com/lovell/sharp/tree/v0.35.5
-sharp-libvips 1.3.4: https://github.com/lovell/sharp-libvips/tree/v1.3.4
+sharp 0.35.6: https://github.com/lovell/sharp/tree/v0.35.6
+sharp-libvips 1.3.5: https://github.com/lovell/sharp-libvips/tree/v1.3.5
 These public source/build repositories describe the prebuilt replaceable native modules. Runtime packages retain their READMEs and dependency/version lists. The libvips shared library remains replaceable; no image transcoding is performed by this feature. Consult the corresponding platform package README for its codec licences; where libraries offer dual licences, use the GPL-compatible LGPL option.
 
 --- sharp upstream Apache-2.0 licence ---
@@ -204,7 +204,7 @@ third-party archives.
    limitations under the License.
 
 
---- libarchive upstream notice (development 3.8.10; Debian notice ships in the runtime) ---
+--- libarchive upstream notice (retained from 3.8.10; Debian notice ships in the runtime) ---
 
 The libarchive distribution as a whole is Copyright by Tim Kientzle
 and is subject to the copyright notice reproduced at the bottom of

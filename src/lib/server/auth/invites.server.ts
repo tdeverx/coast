@@ -32,7 +32,7 @@ async function inviteAuthority(authorityId:string) {
   return {adapter:context.adapter,connection:null,instance:id,generation:context.generation};
 }
 
-function presetServers(serverId?: string) {
+async function presetServers(serverId?: string): Promise<InviteServer[]> {
   return getSql()<InviteServer[]>`
     select i.id, i.name, case when i.credentials is not null and i.settings->>'managementKeyGeneration' is not null
       then i.id else admin.id end as "authorityId"
@@ -93,7 +93,7 @@ export async function saveInvitePreset(actor: SessionUser | null, raw: unknown) 
   });
 }
 
-export async function listInvitePresets(actor: SessionUser | null) {
+export async function listInvitePresets(actor: SessionUser | null): Promise<{id:string; name:string; defaults:InviteDefaults; serverId:string|null}[]> {
   requireAdmin(actor);
   return getSql()<{id:string; name:string; defaults:InviteDefaults; serverId:string|null}[]>`
     select p.id,p.name,p.defaults,coalesce((p.defaults->>'serverId')::uuid,c.instance_id,i.id) as "serverId"
