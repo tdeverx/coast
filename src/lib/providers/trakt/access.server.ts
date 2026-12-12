@@ -84,6 +84,20 @@ export async function cancelDisabledTraktJobs(tx: Tx, connection: typeof provide
     inArray(outboxActions.state, ['pending', 'running', 'failed'])));
 }
 
+// A connection ID is reused across Trakt logins. Bind the backfill to an
+// independent source identity at consent time, even if export is enabled
+// later in Settings. Multiple possible sources need explicit review.
+export async function historyBackfillSource(db: Pick<Tx,'execute'>, userId: string, destination: string) {
+  const accounts = await db.execute<{id:string; same_service:boolean}>(sql`
+    select src.id,src.instance_id=dest.instance_id and src.server_identity=dest.server_identity
+      and src.external_user_id<>dest.external_user_id as same_service
+    from sync_accounts dest join sync_accounts src on src.user_id=dest.user_id and src.provider=dest.provider
+    where dest.id=${destination} and dest.user_id=${userId} and dest.provider='trakt' and src.id<>dest.id limit 2`);
+  if (accounts.length > 1 || (accounts.length && !accounts[0].same_service))
+    throw new AppError(409,'History backfill requires a single verified source on this Trakt connection.');
+  return accounts[0]?.id ?? null;
+}
+
 /** Seed existing native state once, in the same transaction as explicit export consent. */
 export async function enqueueExistingTraktShowTracking(
   tx: Tx, connection: typeof providerConnections.$inferSelect, previous?: Record<string, unknown>
@@ -92,8 +106,10 @@ export async function enqueueExistingTraktShowTracking(
   const selected = traktPreferences(connection.settings).export;
   const { userId, id: connectionId, accountGeneration } = connection;
   if (selected.history && !before.history && await canSeedHistory(tx,connectionId)) {
+    if (!connection.syncAccountId) throw new AppError(409,'Verify the Trakt account before enabling history export.');
+    const sourceAccountId = await historyBackfillSource(tx,userId,connection.syncAccountId);
     await tx.insert(outboxActions).values({ userId, connectionId, accountGeneration, kind:'trakt.export',
-      payload:{category:'history', backfill:true, before:new Date().toISOString(), _jobPurpose:'scheduled'},
+      payload:{category:'history', backfill:true, sourceAccountId, destinationAccountId:connection.syncAccountId, before:new Date().toISOString(), _jobPurpose:'scheduled'},
       compactionKey:'trakt-history-backfill' });
   }
   const seedStatus = selected.trackingStatus && !before.trackingStatus;

@@ -494,6 +494,24 @@ export class TraktAdapter {
     }
     return traktId;
   }
+  /** A short response alone cannot rule out a second matching play. */
+  async historyMinute(kind: 'movie' | 'episode', traktId: number, instant: number) {
+    const start = Math.floor(instant / 60_000) * 60_000;
+    const records: TraktRecord[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const query = new URLSearchParams({start_at:new Date(start).toISOString(), end_at:new Date(start+59_999).toISOString(),
+        page:String(page), limit:'100'});
+      const rows = v.parse(v.array(traktRecordSchema),await this.call(
+        `/sync/history/${kind === 'movie' ? 'movies' : 'episodes'}/${traktId}?${query}`));
+      if (!rows.length) return records;
+      if (rows.some(row => row[kind]?.ids.trakt !== traktId || !row.watched_at ||
+          Math.floor(Date.parse(row.watched_at)/60_000)*60_000 !== start ||
+          !Number.isSafeInteger(row.id) || row.id! <= 0))
+        throw new ProviderActionError('Trakt returned inconsistent history for this play.', 'identity');
+      records.push(...rows);
+    }
+    throw new ProviderActionError('Trakt history could not be verified within the page limit.', 'identity');
+  }
   async historyFor(kind: 'movie' | 'episode', traktId: number, at?: string) {
     const query = new URLSearchParams(at ? { start_at: at, end_at: at, limit: '100' } : { limit: '1' });
     const records = v.parse(

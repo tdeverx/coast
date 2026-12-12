@@ -458,6 +458,7 @@ run('an export-only account delivers native history and a private list without i
       if (route === `/search/trakt/${numericId}`) return [remoteItems[1]];
       if (route === `/sync/history/movies/${numericId}`) {
         historyReads.push(path);
+        if (path.includes('page=2')) return [];
         return writes.some(row=>row.path==='/sync/history') ? [{ id:729, watched_at:occurredAt, movie:remoteItems[1].movie }] : [];
       }
       if(route==='/users/me/lists')return [];
@@ -480,8 +481,8 @@ run('an export-only account delivers native history and a private list without i
     expect(writes.map(row=>row.path)).toEqual(['/sync/history','/users/me/lists','/users/me/lists/45/items','/users/me/lists/45/items/reorder']);
     expect(writes[0].body.movies).toEqual([{ids:{trakt:numericId},watched_at:occurredAt}]);
     const historyPath = `/sync/history/movies/${numericId}`;
-    const dates = new URLSearchParams({ start_at: occurredAt, end_at: occurredAt, limit: '100' });
-    expect(historyReads).toEqual([`${historyPath}?limit=1`, `${historyPath}?${dates}`, `${historyPath}?${dates}`]);
+    const dates = (page:string) => new URLSearchParams({ start_at: occurredAt, end_at: '2025-03-08T12:00:59.999Z', page, limit: '100' });
+    expect(historyReads).toEqual([`${historyPath}?limit=1`, ...['1','1','2'].map(page=>`${historyPath}?${dates(page)}`)]);
     expect(await db.select().from(watchProviderLinks).where(eq(watchProviderLinks.accountId,account.syncAccountId!)))
       .toEqual([expect.objectContaining({ mediaId:movieId, reference:'729' })]);
     expect(writes[1].body.privacy).toBe('private');

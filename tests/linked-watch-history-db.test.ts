@@ -213,7 +213,7 @@ run('removing the last Trakt play refreshes its baseline and the next Coast watc
     if (path.startsWith('/search/trakt/')) return [{movie:title}];
     if (path.startsWith('/sync/history?'))
       return new URL(path, 'https://trakt.fixture.invalid').searchParams.get('page') === '1' ? history : [];
-    if (path.startsWith('/sync/history/movies/77?')) return history;
+    if (path.startsWith('/sync/history/movies/77?')) return path.includes('page=2') ? [] : history;
     if (path === '/sync/history' && init?.method === 'POST') {
       const {movies:[play]} = JSON.parse(String(init.body));
       history = [{id:801,watched_at:play.watched_at,movie:title}];
@@ -263,7 +263,7 @@ run('enabling Trakt history export backfills dated movie and episode plays once'
     const type = url.pathname.endsWith('/77') ? 'movie' : 'episode';
     const identity = { title:type, ids:{trakt:type==='movie'?77:78}, ...(type==='episode'?{season:1,number:1}:{}) };
     if(url.pathname.startsWith('/search/trakt/'))return [{[type]:identity}];
-    if(url.pathname.startsWith('/sync/history/'))return remote.has(type)?[{...remote.get(type),[type]:identity}]:[];
+    if(url.pathname.startsWith('/sync/history/'))return url.searchParams.get('page')!=='2' && remote.has(type)?[{...remote.get(type),[type]:identity}]:[];
     if(url.pathname==='/sync/history' && init?.method==='POST') {
       const payload=JSON.parse(String(init.body));
       const mediaType = payload.movies ? 'movie' : 'episode';
@@ -281,4 +281,83 @@ run('enabling Trakt history export backfills dated movie and episode plays once'
     expect(remote.get('episode')?.watched_at).toBe(date(5));
     expect(await db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!))).toHaveLength(2);
   } finally { traktMock.mockRestore(); }
+});
+
+run('a switched destination backfills only verified source plays and checks a lost reply without another write', async () => {
+  const {db,user,trakt,traktSource,movie,episode} = await fixture();
+  const [source] = await db.insert(s.syncAccounts).values({userId:user.id,instanceId:traktSource.id,
+    provider:'trakt',serverIdentity:traktSource.id,externalUserId:crypto.randomUUID()}).returning();
+  const occurredAt = date(6,37);
+  const play = await track(user.id,{mediaId:movie.id,action:'watch',source:'trakt',
+    sourceEventId:`${trakt.id}:history:881:${occurredAt}`,occurredAt});
+  await db.insert(s.watchProviderLinks).values({accountId:source.id,mediaId:movie.id,watchId:play.eventId,reference:'881'});
+  await track(user.id,{mediaId:episode.id,action:'watch',occurredAt:date(7),acknowledged:true});
+  await track(user.id,{mediaId:movie.id,action:'watch',source:'jellyfin',rewatch:true,occurredAt:date(8)});
+  await db.transaction(tx=>enqueueExistingTraktShowTracking(tx,trakt));
+  const [job] = await db.update(s.outboxActions).set({state:'running',attempts:1}).where(and(
+    eq(s.outboxActions.connectionId,trakt.id),eq(s.outboxActions.compactionKey,'trakt-history-backfill'))).returning();
+  expect(job.payload).toMatchObject({sourceAccountId:source.id,destinationAccountId:trakt.syncAccountId});
+  const title={title:'Movie',ids:{trakt:77}};
+  let writes=0, visible=false;
+  const adapter=new TraktAdapter(async(path,init)=>{
+    const url=new URL(path,'https://fixture.invalid');
+    if(url.pathname==='/search/trakt/77') return [{movie:title}];
+    if(url.pathname==='/sync/history/movies/77')return visible && url.searchParams.get('page')==='1'
+      ? [{movie:title,id:882,watched_at:date(6)}] : [];
+    if(path==='/sync/history' && init?.method==='POST'){
+      writes++;
+      expect(JSON.parse(String(init.body)).movies[0].watched_at).toBe(occurredAt);
+      throw new Error('Lost reply');
+    }
+    throw new Error('Unexpected request');
+  },'fixture');
+  const mock=spyOn(traktConnection,'getTrakt').mockResolvedValue({adapter,connection:trakt,instance:traktSource,sync:preferences});
+  const runJob = () => jobExecution.run({id:job.id,attempts:1,purpose:'scheduled',started:performance.now(),checkpoints:0},
+    ()=>executeTraktExport(user.id,trakt.id,job.payload));
+  const checkpoint = async () => (await db.select().from(s.outboxActions).where(eq(s.outboxActions.id,job.id)))[0].payload._checkpoint;
+  try {
+    await expect(runJob()).rejects.toThrow('Lost reply');
+    await expect(runJob()).rejects.toThrow('Waiting for a confirmed');
+    expect(await checkpoint()).toBeUndefined();
+    visible=true;
+    await runJob();
+    expect(await checkpoint()).toMatchObject({after:play.eventId,source:source.id,destination:trakt.syncAccountId});
+    await runJob();
+    expect(writes).toBe(1);
+    expect(await db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!)))
+      .toEqual([expect.objectContaining({watchId:play.eventId,reference:'882'})]);
+    await db.insert(s.syncAccounts).values({userId:user.id,instanceId:traktSource.id,provider:'trakt',
+      serverIdentity:traktSource.id,externalUserId:crypto.randomUUID()});
+    await expect(runJob()).rejects.toThrow('single verified source');
+  } finally { mock.mockRestore(); }
+});
+
+run('unresolved titles and ambiguous minute or exact matches cannot advance backfill',async()=>{
+  const {db,user,trakt,traktSource,movie}=await fixture();
+  const occurredAt=date(9,37);
+  await track(user.id,{mediaId:movie.id,action:'watch',occurredAt,acknowledged:true});
+  await db.transaction(tx=>enqueueExistingTraktShowTracking(tx,trakt));
+  const [job]=await db.update(s.outboxActions).set({state:'running',attempts:1}).where(and(
+    eq(s.outboxActions.connectionId,trakt.id),eq(s.outboxActions.compactionKey,'trakt-history-backfill'))).returning();
+  const title={title:'Movie',ids:{trakt:77}};
+  let resolved=false, rounded=false;
+  const adapter=new TraktAdapter(async(path,init)=>{
+    if(init?.method==='POST')throw new Error('Unexpected write');
+    if(path.startsWith('/search/trakt/77')) return resolved?[{movie:title}]:[];
+    if(path.startsWith('/sync/history/movies/77?'))return path.includes('page=2')?[]:rounded
+      ? [{id:912,watched_at:date(9),movie:title}] : [912,913].map(id=>({id,watched_at:occurredAt,movie:title}));
+    throw new Error('Unexpected request');
+  },'fixture');
+  const mock=spyOn(traktConnection,'getTrakt').mockResolvedValue({adapter,connection:trakt,instance:traktSource,sync:preferences});
+  const runJob=()=>jobExecution.run({id:job.id,attempts:1,purpose:'scheduled',started:performance.now(),checkpoints:0},
+    ()=>executeTraktExport(user.id,trakt.id,job.payload));
+  try {
+    await expect(runJob()).rejects.toThrow('could not identify');
+    resolved=true;
+    await expect(runJob()).rejects.toThrow('ambiguous');
+    rounded=true;
+    await expect(runJob()).rejects.toThrow('ambiguous');
+    expect((await db.select().from(s.outboxActions).where(eq(s.outboxActions.id,job.id)))[0].payload._checkpoint).toBeUndefined();
+    expect(await db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!))).toHaveLength(0);
+  }finally{mock.mockRestore();}
 });

@@ -654,7 +654,8 @@ describe('Trakt list and nullable metadata contracts', () => {
     expect((await adapter.listItems('42')).map((record) => record.id)).toEqual(
       records.map((record) => record.id)
     );
-    expect(paths).toHaveLength(5);
+    expect(paths).toHaveLength(6);
+    expect(paths[2]).toContain('page=3&limit=100');
     expect(paths.at(-1)).toContain('page=3&limit=100');
   });
   test('retains season identity and accepts absent metadata allowed by Trakt', async () => {
