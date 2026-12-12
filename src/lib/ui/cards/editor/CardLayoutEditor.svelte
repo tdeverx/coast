@@ -153,9 +153,6 @@
       { key: 'artworkMenu', label: 'Card menu', icon: 'more' },
       { key: 'secondaryAction', label: 'Secondary action', icon: 'check' },
     ] },
-    { label: 'Playback progress', icon: 'clock', controls: [
-      { key: 'progressBar', label: 'Progress bar', icon: 'clock' },
-    ] },
     { label: 'Extra content', icon: 'list', controls: [
       { key: 'requestStatus', label: 'Request status icon', icon: 'request' },
       { key: 'body', label: 'Body text', icon: 'list' },
@@ -197,7 +194,6 @@
     caption: settings.caption ?? (!artworkOnly && example.props?.showCaption !== false),
     badges: settings.badges ?? !artworkOnly,
     header: settings.header ?? (!(previewState === 'activity' && journalLayout) && !!example.item.captionActor),
-    progressBar: settings.progressBar ?? (!artworkOnly && sampleProgress !== null),
     primaryAction: settings.primaryAction ?? (menu === 'avatar' || (!artworkOnly && example.props?.showPrimaryAction !== false && example.item.kind !== 'person')),
     artworkMenu: settings.artworkMenu ?? (menu === 'party' || (!artworkOnly && example.props?.showArtworkMenu !== false && example.item.kind !== 'person')),
     secondaryAction: settings.secondaryAction ?? (previewState === 'activity' && !journalLayout),
@@ -206,8 +202,8 @@
     footer: settings.footer ?? showSampleDetails,
   });
   const explicitProgress = $derived(numericValue(metadataValues.progress, 100));
-  const activityProgress = $derived(effectiveFeatures.progressBar
-    ? (explicitProgress === undefined ? sampleProgress ?? .35 : explicitProgress / 100) : example.props?.activityProgress);
+  const activityProgress = $derived(explicitProgress === undefined
+    ? example.props?.activityProgress ?? sampleProgress ?? undefined : explicitProgress / 100);
   const usesDefaultHeader = $derived(!!example.item.captionActor && settings.headerLeading === 'actor' &&
     settings.headerTrailing === 'activity-date' && !metadataValues.actor && !metadataValues['activity-date']);
   const shape = $derived(settings.shape === 'auto' ? exampleShape(example) : settings.shape);
@@ -536,7 +532,6 @@
             header={effectiveFeatures.header && !usesDefaultHeader ? cardHeader : undefined}
             showPrimaryAction={effectiveFeatures.primaryAction}
             showArtworkMenu={effectiveFeatures.artworkMenu}
-            showProgressBar={effectiveFeatures.progressBar}
             {activityProgress}
             previewTasteScore={numericValue(metadataValues.match, 100) ?? example.match}
             social={effectiveFeatures.badges ? social : undefined}
@@ -726,9 +721,9 @@
                           <PreviewToggle label={feature.label} icon={feature.icon} checked={effectiveFeatures[feature.key]}
                             onchange={value => settings[feature.key] = value}
                             onreset={settings[feature.key] !== defaultValue ? () => settings = { ...settings, [feature.key]: defaultValue } : undefined} />
-                          {#if feature.key === 'progressBar' || feature.key === 'body' || feature.key === 'footer'}
-                            <PreviewValueInput label={feature.key === 'progressBar' ? 'Playback progress percentage' : `${feature.label} value`} resettable
-                              {...valueEditor(feature.key === 'progressBar' ? 'progress' : feature.key)} />
+                          {#if feature.key === 'body' || feature.key === 'footer'}
+                            <PreviewValueInput label={`${feature.label} value`} resettable
+                              {...valueEditor(feature.key)} />
                           {/if}
                         {/each}
                       </AuthSurface>

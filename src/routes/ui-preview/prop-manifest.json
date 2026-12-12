@@ -2622,16 +2622,6 @@
         "defaultValue": true
       },
       {
-        "name": "showProgressBar",
-        "type": "boolean",
-        "optional": true,
-        "bindable": false,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "true",
-        "defaultValue": true
-      },
-      {
         "name": "metric",
         "type": "'auto' | 'rating' | 'none'",
         "optional": true,
@@ -5048,6 +5038,16 @@
         "nullable": false,
         "defaultSource": "false",
         "defaultValue": false
+      },
+      {
+        "name": "reflectionsVisible",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "true",
+        "defaultValue": true
       },
       {
         "name": "url",

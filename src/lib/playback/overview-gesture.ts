@@ -42,19 +42,28 @@ export function overviewGesture(node:HTMLElement,initial:Options){
     if((direction>0)!==(from==='next'))return;
     const scrolls=[node,...node.querySelectorAll<HTMLElement>('.continuation-cards,.progress-row,.rail')].map(element=>({node:element,top:element.scrollTop,left:element.scrollLeft}));
     const s:Scene={from,to,direction:from==='next'?1:-1,value:0,motions:[],scrolls,revision:0,ready:Promise.resolve()};scene=s;
+    if(node.contains(document.activeElement)&&document.activeElement!==node)node.focus({preventScroll:true});
+    // Reduced motion still uses the gesture threshold, but never paints a partial layout.
+    if(reduced.matches)return s;
     s.ready=(async()=>{
       // Prepare incoming content in its hidden source layout before capturing it.
       options.ontransition?.(from);await tick();if(scene!==s)return;
-      const geometry=[...node.querySelectorAll<HTMLElement>('.continuation-cards > section,.next-title img,.progress-row')].map(element=>({node:element,box:paintedBox(element),top:getComputedStyle(element).top,clip:getComputedStyle(element).clipPath,opacity:getComputedStyle(element).opacity}));
-      const fades=[...node.querySelectorAll<HTMLElement>('.caption-row,.badge-corner,.card-menu,.countdown,.next-episode .sampled-primary > *,.progress-row .rail > *,.progress-row .row-header .row-title,.progress-row .row-header .glass,.progress-row .row-header .picker-container:not(.glass) .segment-content,.progress-row .row-header .icon-button:not(.glass),.progress-row .row-header .availability-toggle')].map(element=>({node:element,opacity:getComputedStyle(element).opacity}));
+      const geometry=[...node.querySelectorAll<HTMLElement>('.continuation-cards > section,.continuation-cards .art,.next-title img,.progress-row')].map(element=>({node:element,box:paintedBox(element),height:getComputedStyle(element).height,top:getComputedStyle(element).top,clip:getComputedStyle(element).clipPath,opacity:getComputedStyle(element).opacity,headingOpacity:getComputedStyle(element).getPropertyValue('--overview-heading-opacity')}));
+      const fades=[...node.querySelectorAll<HTMLElement>('.caption-row,.badge-corner,.card-menu:not(.current .card-menu),.countdown,.next-episode .sampled-primary > *,.progress-row .rail > *')].map(element=>({node:element,opacity:getComputedStyle(element).opacity}));
+      // A single value fades the live menu and closes its cutout without isolating the video.
+      const currentCard=node.querySelector<HTMLElement>('.current');
+      const menuOpacity=currentCard&&getComputedStyle(currentCard).getPropertyValue('--overview-menu-opacity');
       const shadows=[...node.querySelectorAll<HTMLElement>('.continuation-cards .art')].map(element=>({node:element,shadow:getComputedStyle(element).boxShadow}));
       node.classList.add('gesture-navigation');options.onchange(to);
       await tick();if(scene!==s)return;
       for(const before of geometry){
         const box=paintedBox(before.node),style=getComputedStyle(before.node);
         if(!box.width||!box.height||!before.box.width||!before.box.height)continue;
+        if(before.node.classList.contains('art')){
+          if(style.position!=='fixed'&&style.getPropertyValue('--playback-card-height'))s.motions.push({node:before.node,from:{height:before.height},to:{height:style.height}});continue;
+        }
         if(before.node.classList.contains('progress-row')){
-          s.motions.push({node:before.node,from:{top:before.top},to:{top:style.top}});continue;
+          s.motions.push({node:before.node,from:{top:before.top,'--overview-heading-opacity':before.headingOpacity},to:{top:style.top,'--overview-heading-opacity':style.getPropertyValue('--overview-heading-opacity')}});continue;
         }
         if(before.node.tagName==='SECTION'){
           const element=before.node,properties=['position','left','top','width','margin','transform','transition-property'];
@@ -79,6 +88,10 @@ export function overviewGesture(node:HTMLElement,initial:Options){
         s.motions.push({node:before.node,from:{transform,transformOrigin:origin,clipPath:before.clip,opacity:before.opacity},to:{transform:'none',transformOrigin:origin,clipPath:style.clipPath,opacity:style.opacity}});
       }
       for(const before of fades)if(before.node.isConnected)s.motions.push({node:before.node,from:{opacity:before.opacity},to:{opacity:getComputedStyle(before.node).opacity}});
+      if(currentCard&&menuOpacity)s.motions.push({
+        node:currentCard,from:{'--overview-menu-opacity':menuOpacity},
+        to:{'--overview-menu-opacity':getComputedStyle(currentCard).getPropertyValue('--overview-menu-opacity')}
+      });
       for(const before of shadows)if(before.node.isConnected)s.motions.push({node:before.node,from:{boxShadow:before.shadow},to:{boxShadow:getComputedStyle(before.node).boxShadow}});
       scrub(s);
     })();
@@ -97,14 +110,23 @@ export function overviewGesture(node:HTMLElement,initial:Options){
     s.value=current(s);const end=destination??(s.value>=.35?1:0);
     if(reduced.matches||!s.motions.length){await finish(s,!!end);return;}
     const revision=++s.revision;s.tween={from:s.value,to:end};
-    const settling=s.motions.map(motion=>{
+    // Read every interrupted position before cancelling any animation. Cancelling a
+    // parent first would change the computed geometry of its children mid-sample.
+    const starts=s.motions.map(motion=>{
       const style=getComputedStyle(motion.node),from:Keyframe={};
       if(motion.from.transform!==undefined){from.transform=style.transform;from.transformOrigin=motion.from.transformOrigin;from.clipPath=style.clipPath;}
       if(motion.from.left!==undefined)from.left=style.left;
       if(motion.from.top!==undefined)from.top=style.top;
+      if(motion.from['--overview-heading-opacity']!==undefined)from['--overview-heading-opacity']=style.getPropertyValue('--overview-heading-opacity');
+      if(motion.from['--overview-menu-opacity']!==undefined)from['--overview-menu-opacity']=style.getPropertyValue('--overview-menu-opacity');
       if(motion.from.width!==undefined)from.width=style.width;
+      if(motion.from.height!==undefined)from.height=style.height;
       if(motion.from.boxShadow!==undefined)from.boxShadow=style.boxShadow;
-      if(motion.from.opacity!==undefined)from.opacity=style.opacity;motion.animation?.cancel();
+      if(motion.from.opacity!==undefined)from.opacity=style.opacity;
+      return from;
+    });
+    const settling=s.motions.map((motion,index)=>{
+      const from=starts[index];motion.animation?.cancel();
       motion.animation=motion.node.animate([from,end?motion.to:motion.from],{duration:Math.max(160,360*Math.abs(end-s.value)),easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
       return motion.animation.finished;
     });
@@ -140,9 +162,8 @@ export function overviewGesture(node:HTMLElement,initial:Options){
   function click(event:MouseEvent){if(performance.now()<suppressClickUntil){event.preventDefault();event.stopPropagation();}}
   function key(event:KeyboardEvent){
     if(!options.enabled()||event.defaultPrevented||blocked(event.target)||event.altKey||event.ctrlKey||event.metaKey)return;
-    if(event.target instanceof Element&&event.target!==node&&event.target.closest('button,a,[role="checkbox"],[role="radio"],[role="tab"]'))return;
     const direction=['ArrowDown','PageDown'].includes(event.key)?1:['ArrowUp','PageUp'].includes(event.key)?-1:0;
-    if(direction&&!canScroll(event.target,direction)){event.preventDefault();void begin(direction).then(s=>{if(s){seek(s,1);void finish(s,true);}});}
+    if(direction&&!canScroll(event.target,direction)){event.preventDefault();void begin(direction).then(s=>{if(s)void finish(s,direction===s.direction);});}
   }
   function cancel(notify=true){clearTimeout(wheelTimer);if(scene){scene.revision++;for(const motion of scene.motions){motion.animation?.cancel();motion.restore?.();}scene=undefined;}touch=undefined;node.classList.remove('gesture-navigation');if(notify)options.ontransition?.();}
   function resize(){
