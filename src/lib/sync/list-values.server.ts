@@ -133,7 +133,7 @@ export async function reconcileProviderList(
   listId: string,
   remote: ListValue,
   initial = false,
-  options: { direction?:'import'|'export'; accountGeneration?:string; partial?:boolean; initialSnapshot?:Pick<ListValue,'name'|'description'>; onReconciled?:(tx:Transaction,decision:'agree'|'local'|'remote'|'conflict')=>Promise<void> } = {}
+  options: { direction?:'import'|'export'; accountGeneration?:string; partial?:boolean; initialSnapshot?:Pick<ListValue,'name'|'description'>; onReconciled?:(tx:Transaction,decision:'agree'|'local'|'remote'|'conflict', membershipsAdded:number)=>Promise<void> } = {}
 ) {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
@@ -165,7 +165,7 @@ export async function reconcileProviderList(
       const agrees = previous?.agreed && !previous.conflict &&
         sameValue(local, previous.agreed) && sameValue(previous.remote, previous.agreed);
       if (!(untouchedInitial && !previous) && !agrees) {
-        await options.onReconciled?.(tx, 'local');
+        await options.onReconciled?.(tx, 'local', 0);
         return 'local';
       }
       remote = { ...(previous ? local : remote), items: [...new Set([...local.items, ...remote.items])] };
@@ -204,7 +204,10 @@ export async function reconcileProviderList(
       await resolveListConflict(tx, userId, entry, preference === 'remote');
       decision = preference;
     }
-    await options.onReconciled?.(tx,decision);
+    const before = new Set(local.items);
+    const membershipsAdded = decision === 'remote' && !remote.deleted
+      ? new Set(remote.items.filter(id => !before.has(id))).size : 0;
+    await options.onReconciled?.(tx,decision,membershipsAdded);
     return decision;
   });
 }

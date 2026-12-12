@@ -202,7 +202,8 @@ run('list header and member pages survive interruption without partial replaceme
   fail=true;await expect(execute(id,adapter,preferences)).rejects.toThrow('Interrupted list member page');fail=false;
   expect((await db.select().from(s.listItems).where(eq(s.listItems.listId,target.id))).map(row=>row.mediaId)).toEqual([absentId]);
   expect((await db.select().from(s.syncListValues).where(eq(s.syncListValues.listId,absent.id)))[0].remote.deleted).toBeUndefined();
-  await finish(id,adapter,preferences);
+  const result = await finish(id,adapter,preferences);
+  expect(result).toMatchObject({listsAdded:0,membershipsAdded:1005,imported:1006});
   const members=await db.select({externalId:s.externalIds.externalId}).from(s.listItems).innerJoin(s.externalIds,and(eq(s.externalIds.mediaId,s.listItems.mediaId),eq(s.externalIds.provider,'trakt'))).where(eq(s.listItems.listId,target.id)).orderBy(asc(s.listItems.position));
   expect(members.map(member=>member.externalId)).toEqual(records.map(record=>String(record.movie.ids.trakt)));
   expect((await db.select().from(s.syncListValues).where(eq(s.syncListValues.listId,absent.id)))[0].remote.deleted).toBe(true);

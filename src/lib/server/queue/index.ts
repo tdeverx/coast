@@ -36,7 +36,7 @@ export interface OutboxAction {
   priority?: RequestPriority;
   purpose?: JobPurpose;
 }
-export type JobOutcome = { checked?: number; added?: number; refreshed?: number; deferred?: number; applied?:number;review?:number;skipped?:number;reviewExamples?:string[] };
+export type JobOutcome = { checked?: number; added?: number; refreshed?: number; deferred?: number; applied?:number;review?:number;unmatched?:number;listsAdded?:number;membershipsAdded?:number;skipped?:number;reviewExamples?:string[] };
 export type ActionHandler = (action: OutboxAction) => Promise<void | JobOutcome>;
 
 const independentQueueKinds=['feature.reconcile','webhook.deliver','planning.reminder','benchmark.run','taste.refresh','jellyfin.streams','jellyfin.updates'];

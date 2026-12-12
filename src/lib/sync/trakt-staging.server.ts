@@ -1147,7 +1147,18 @@ async function matchWindows(userId: string, connectionId: string, feeds: Map<str
  * Personal list replacement remains one atomic conflict-aware reconciliation. */
 export async function stagedTraktLists(userId:string,connectionId:string,adapter:TraktAdapter,match:TraktImportMatcher,openingStamp?:string){
   const db=getDb();
-  return stagedTraktCategory({userId,connectionId,category:'lists',adapter,openingStamp,
+  const execution = jobExecution.getStore()!;
+  // Persist the two addition counts with their writes. Child stages are
+  // discarded at completion and a single job may span many worker slices.
+  async function countAdditions(tx: Tx, created: number, added: number) {
+    if (!created && !added) return;
+    const rows = await tx.execute(sql`update outbox_actions set payload=payload||jsonb_build_object(
+      '_listsAdded',coalesce((payload->>'_listsAdded')::int,0)+${created}::int,
+      '_membershipsAdded',coalesce((payload->>'_membershipsAdded')::int,0)+${added}::int)
+      where id=${execution.id} and state='running' and attempts=${execution.attempts} returning id`);
+    if (!rows.length) throw new JobYield();
+  }
+  const result = await stagedTraktCategory({userId,connectionId,category:'lists',adapter,openingStamp,
     readPage:readHeaders(adapter),
     apply:async(record,header)=>{
       const remote=record.metadata?.remoteList as RemoteList;
@@ -1158,7 +1169,10 @@ export async function stagedTraktLists(userId:string,connectionId:string,adapter
         const mapped=Object.entries((connection.settings.exportedLists as Record<string,string>)??{}).find(([,id])=>id===String(remote.ids.trakt))?.[0];
         let [local]=await tx.select().from(lists).where(and(eq(lists.userId,userId),mapped?eq(lists.id,mapped):and(eq(lists.sourceConnectionId,connectionId),eq(lists.sourceAccountId,connection.accountId!),eq(lists.externalId,String(remote.ids.trakt)))));
         const initial=typeof record.metadata?.initial==='boolean'?record.metadata.initial:!local;
-        if(!local)[local]=await tx.insert(lists).values({userId,name:remote.name,description:remote.description,source:'trakt',sourceAccountId:connection.accountId,sourceConnectionId:connectionId,externalId:String(remote.ids.trakt)}).returning();
+        if (!local) {
+          await countAdditions(tx,1,0);
+          [local]=await tx.insert(lists).values({userId,name:remote.name,description:remote.description,source:'trakt',sourceAccountId:connection.accountId,sourceConnectionId:connectionId,externalId:String(remote.ids.trakt)}).returning();
+        }
         await tx.update(records).set({record:{...record,metadata:{...record.metadata,initial}}}).where(and(eq(records.stageId,header.stageId),eq(records.ordinal,header.ordinal)));
         return [{...local,initial}];
       });
@@ -1177,8 +1191,17 @@ export async function stagedTraktLists(userId:string,connectionId:string,adapter
       const mapped=await db.select({id:records.observedMediaId}).from(records).where(and(eq(records.stageId,members.stageId),sql`${records.observedMediaId} is not null`)).orderBy(asc(records.ordinal));
       await reconcileProviderList(userId,connectionId,local.id,{name:remote.name,description:(remote.description??'').split('\n').filter(line=>!line.startsWith('Coast reference: ')).join('\n').trim(),items:mapped.map(row=>row.id!)},local.initial,
         {accountGeneration:header.generation,partial:members.unmatched>0,initialSnapshot:{name:remote.name,description:remote.description??''},
-          onReconciled:(tx,decision)=>header.commit(tx,local.id,decision==='conflict'?'conflict':'agree',members.unmatched)});
+          onReconciled:async(tx,decision,added)=>{
+            await header.commit(tx,local.id,decision,members.unmatched);
+            await countAdditions(tx,0,added);
+          }});
       return true;
     }
   });
+  const [counts] = await db.execute<{listsAdded:number; membershipsAdded:number}>(sql`
+    select coalesce((payload->>'_listsAdded')::int,0) as "listsAdded",
+      coalesce((payload->>'_membershipsAdded')::int,0) as "membershipsAdded"
+    from outbox_actions where id=${execution.id} and state='running' and attempts=${execution.attempts}`);
+  if (!counts) throw new JobYield();
+  return { ...result, listsAdded: counts.listsAdded, membershipsAdded: counts.membershipsAdded };
 }

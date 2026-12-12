@@ -142,6 +142,8 @@ run('one queued bootstrap resumes a failed list read without replaying tracking 
       expect(status.state).toBe('pending');
     }
     expect(done && interrupted).toBe(true);
+    const [completed] = await db`select payload->'_jobOutcome' as result from outbox_actions where id=${job}`;
+    expect(completed.result).toMatchObject({listsAdded:1,membershipsAdded:2,unmatched:0});
     expect(pages).toEqual([1,2,3]);
     const state = await db<{ media_id:string; play_count:number; position_seconds:number; collected:boolean; watchlist:boolean }[]>
       `select media_id,play_count,position_seconds,collected,watchlist from tracking_state where user_id=${f.user}`;

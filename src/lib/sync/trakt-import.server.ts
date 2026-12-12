@@ -339,10 +339,14 @@ export async function importTraktFromAdapter(
     completedCategories.add(category);
     await commitChunk();
   }
+  let listsAdded = 0, membershipsAdded = 0;
   if(sync.lists&&jobExecution.getStore()){
     const skipped = peek && await unchangedTraktFeeds(userId,connectionId,['lists'],await peek());
     if (!skipped?.length) {
       const result=await stagedTraktLists(userId,connectionId,adapter,match,snapshot && (await snapshot)('lists'));
+      listsAdded = result.listsAdded;
+      membershipsAdded = result.membershipsAdded;
+      imported += result.imported + membershipsAdded;
       review+=result.review;
       unmatched+=result.unmatched;
     }
@@ -413,6 +417,11 @@ export async function importTraktFromAdapter(
         },
         initial,
         { accountGeneration, partial: unmatched !== unmatchedBefore,
+          onReconciled: async (_tx, decision, added) => {
+            if (initial) listsAdded++;
+            membershipsAdded += added;
+            if (decision === 'remote') imported += 1 + added;
+          },
           initialSnapshot: { name: remote.name, description: remote.description ?? '' } }
       );
       if (decision === 'conflict') review++;
@@ -440,5 +449,5 @@ export async function importTraktFromAdapter(
     data:{actorId:userId,subjectId:connectionId,destination:review?'/settings/pending':'/settings/connections'},
     sourceKey: `trakt-import:${connectionId}`,
   });
-  return { imported, review, unmatched };
+  return { imported, review, unmatched, ...(sync.lists ? { listsAdded, membershipsAdded } : {}) };
 }
