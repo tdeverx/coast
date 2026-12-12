@@ -13,7 +13,7 @@ import { reconcileProviderList } from './list-values.server';
 import { applyFreshGroups, maxItems, maxObservations, type FreshCategory, type Observation } from './trakt-batch.server';
 import type { TraktImportMatcher } from './trakt-import-match.server';
 import { isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
-import { isTraktShowTrackingFeature, traktAllows, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
+import { traktAllows, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
 import { confirmListMembers, confirmSources, forgetReads, fullSourceScan, sourceScan, readReceipts, reusablePrefix, scheduledActivity } from './trakt-read.server';
 import { removeWatchEntries } from './history-removal.server';
 
@@ -604,10 +604,9 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
           throw new Error('Invalid Trakt movie observation. Incomplete coverage has not been published.');
         }
         page.push(...chunk);
-        // Trakt can clamp a requested limit. A short page cannot prove
-        // absence for either half of a collection, or for watch history.
-        const untilEmpty = movies || category === 'history' || category === 'collection' || isTraktShowTrackingFeature(category);
-        const end = untilEmpty ? !chunk.length : chunk.length < limit;
+        // Trakt can clamp the requested limit. Require a terminal page
+        // before inferring removals, including list headers and members.
+        const end = !chunk.length;
         const switchToEpisodes = category === 'collection' && !movies && !episodes && end;
         complete = end && !switchToEpisodes;
         nextPage = switchToEpisodes ? -1 : episodes ? nextPage - 1 : nextPage + 1;

@@ -51,6 +51,17 @@ run('imported episode history needs no order approval while manual out-of-order 
  expect(imported.reviewRequired).toBe(false);expect(imported.state.watched).toBe(true);
  expect((await track(userId,{mediaId:episodeIds[1],action:'watch',source:'trakt',sourceEventId:'order-fixture'})).duplicate).toBe(true);
 });
+run('a short Trakt page cannot hide a later watchlist entry or rating',async()=>{
+ for(const category of ['ratings','watchlist'] as const){
+  const pages:number[]=[];
+  const adapter=new TraktAdapter(async path=>{
+   const page=Number(new URL(path,'https://fixture.invalid').searchParams.get('page'));pages.push(page);
+   return page>2 ? [] : [{movie:{title:'Movie',ids:{trakt:page===1?numeric+1:numeric}},rating:8}];
+  },'fixture');
+  expect(await readTraktValue(adapter,movieId,category)).toEqual({value:category==='ratings'?4:true});
+  expect(pages).toEqual([1,2]);
+ }
+});
 run('Trakt collection lookups find existing entries beyond the first page',async()=>{
  const pages:number[]=[];
  const adapter=new TraktAdapter(async path=>{

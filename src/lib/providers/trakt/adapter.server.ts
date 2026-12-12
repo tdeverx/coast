@@ -188,7 +188,7 @@ export class TraktAdapter {
         await this.call(`${path}${path.includes('?') ? '&' : '?'}page=${page}&limit=100`)
       );
       result.push(...items);
-      if (items.length < 100) return result;
+      if (!items.length || (!path.startsWith('/users/me/lists') && items.length < 100)) return result;
     }
     throw new Error('Trakt list exceeded the supported page bound.');
   }
@@ -311,7 +311,7 @@ export class TraktAdapter {
     for (let page=1;page<=10000;page++) {
       const episodes=await this.collectionEpisodesPage(page);
       yield episodes;
-      if (episodes.length<100) return;
+      if (!episodes.length) return;
     }
     throw new Error('Trakt episode collection exceeded the supported page bound.');
   }

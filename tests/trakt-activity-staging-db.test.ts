@@ -48,7 +48,7 @@ run('unrelated watches do not restart collection or custom-list header censuses'
         },apply:async()=>{applied++;}}));
       const [stage]=await f.db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,f.job.id));
       expect(stage).toMatchObject({phase:'done',restarts:0});
-      expect(pages).toEqual(category==='collection' ? [1,2,-1] : [1]);
+      expect(pages).toEqual(category==='collection' ? [1,2,-1] : [1,2]);
       expect(applied).toBe(1);
     }finally{await f.close();}
   }
@@ -63,6 +63,7 @@ run('custom-list members ignore watchlist changes instead of using their interna
     const adapter=new TraktAdapter(async path=>{
       const url=new URL(path,'https://fixture.invalid');
       if(url.pathname==='/sync/last_activities')return structuredClone(f.activity);
+      if(url.searchParams.get('page')==='2')return [];
       if(url.pathname==='/users/me/lists')return [remote];
       if(url.pathname.includes('/lists/961002/items/')){
         memberReads++;
@@ -89,6 +90,7 @@ run('a changed custom-list membership stamp invalidates both member and header c
     const adapter=new TraktAdapter(async path=>{
       const url=new URL(path,'https://fixture.invalid');
       if(url.pathname==='/sync/last_activities')return structuredClone(f.activity);
+      if(url.searchParams.get('page')==='2')return [];
       if(url.pathname==='/users/me/lists')return [remote];
       if(url.pathname.includes('/lists/962002/items/')){
         memberReads++;
@@ -120,6 +122,7 @@ run('a scheduled list edit reads only the changed list and preserves untouched m
     const adapter=new TraktAdapter(async path=>{
       const url=new URL(path,'https://fixture.invalid');
       if (url.pathname==='/sync/last_activities') return {all:stamp,lists:{updated_at:stamp},collaborations:{updated_at:'2025-01-01T12:00:00Z'}};
+      if (url.searchParams.get('page')==='2') return [];
       if (url.pathname==='/users/me/lists') return [1,2].map(id=>({
         ids:{trakt:id,slug:'test-'+id}, name:'List '+id,
         updated_at:id===1?stamp:'2025-01-01T12:00:00Z',item_count:id===1?order.length:4,

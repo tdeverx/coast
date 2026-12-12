@@ -110,6 +110,7 @@ run('one queued bootstrap resumes a failed list read without replaying tracking 
   let interrupted = false;
   const adapter = new TraktAdapter(async path => {
     const url = new URL(path, 'https://fixture.invalid'), page = Number(url.searchParams.get('page'));
+    if (page > 1 && url.pathname !== '/sync/history') return [];
     switch (url.pathname) {
       case '/sync/last_activities': return {all:'stable'};
       case '/sync/history':
@@ -215,6 +216,7 @@ run('bootstrap defers show ratings until every catalogue window has resolved sea
   const season=await ingestMetadata({provider:'tmdb',kind:'season',title:'Story',externalId:'7896121:season:1',seasonNumber:1},{showId:parent.id});
   const adapter=new TraktAdapter(async path=>{
     if(path==='/sync/last_activities')return {all:'stable'};
+    if (path.includes('page=2')) return [];
     return [{show:{title:'Story',ids:{trakt:7896121,tmdb:7896121}},rating:8}];
   },'fixture');
   async function finish(work:()=>Promise<unknown>) {

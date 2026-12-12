@@ -42,7 +42,7 @@ async function fixture(category: 'collection' | 'ratings' | 'watchlist' | 'both'
       await duringRead?.();
       return [];
     }
-    if (url.pathname === '/sync/ratings' || url.pathname === '/sync/watchlist') return records;
+    if (url.pathname === '/sync/ratings' || url.pathname === '/sync/watchlist') return url.searchParams.get('page') === '1' ? records : [];
     if (url.pathname === '/sync/collection/movies') {
       const page = Number(url.searchParams.get('page'));
       const size = Math.min(pageCap, Number(url.searchParams.get('limit')));

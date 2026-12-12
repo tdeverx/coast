@@ -220,11 +220,13 @@ run('a local edit to a newly imported list between member pages remains on the c
   const adapter=new TraktAdapter(async(path)=>{
     const url=new URL(path,'https://fixture.invalid'),page=Number(url.searchParams.get('page')??1);
     if(url.pathname==='/sync/last_activities')return{all:'changed-list-stable'};
-    if(url.pathname==='/users/me/lists')return[{name:'Newly imported fixture',ids:{trakt:remoteId,slug:'fixture'}}];
+    if(url.pathname==='/users/me/lists')return page>1?[]:[{name:'Newly imported fixture',ids:{trakt:remoteId,slug:'fixture'}}];
     if(url.pathname.includes(`/lists/${remoteId}/items/`))return records.slice((page-1)*100,page*100);
     throw new Error(`Unexpected endpoint ${path}`);
   },'client');
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
+  await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
+  // The header census now includes the terminal empty page before members.
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
   const [target]=await db.select().from(s.lists).where(and(eq(s.lists.sourceConnectionId,connection.id),eq(s.lists.externalId,String(remoteId))));
   await db.insert(s.listItems).values({listId:target.id,mediaId:absentId,position:0});
@@ -251,6 +253,7 @@ run('Trakt lists continue after a missing season and clear its admin flag after 
   const adapter = new TraktAdapter(async path => {
     const url = new URL(path, 'https://fixture.invalid');
     if (url.pathname === '/sync/last_activities') return { all: 'partial-list-fixture' };
+    if (url.searchParams.get('page') === '2') return [];
     if (url.pathname === '/users/me/lists') return [{ name: target.name, ids: { trakt: listId, slug: 'partial-fixture' } }];
     if (url.pathname.includes(`/lists/${listId}/items/`)) return [{ show: missing, season }, { movie }];
     throw new Error(`Unexpected fixture Trakt path: ${path}`);

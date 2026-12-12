@@ -104,7 +104,9 @@ export async function readTraktValue(adapter: TraktAdapter, mediaId: string, cat
       }
       return { value: true };
     }
-    if (records.length < 100) {
+    // Trakt can cap page sizes. Only an empty page proves absence, which
+    // can otherwise be mistaken for agreement and suppress a removal.
+    if (!records.length) {
       return category === 'progress'
         ? { positionSeconds: 0, durationSeconds: (item.runtimeMinutes ?? 0) * 60 }
         : { value: category === 'ratings' ? null : false };
