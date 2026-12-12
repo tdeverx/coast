@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { asc, eq } from 'drizzle-orm';
+import { recordedWatches } from '../src/lib/core/tracking/recorded-watches.server';
+import { asc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
@@ -47,7 +48,7 @@ run('history applies oldest-first across pages, retains equal-date order and sup
   const events = await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId, userId)).orderBy(asc(s.trackingEvents.createdAt));
   const ordered = [...records].sort((a, b) => a.watched_at.localeCompare(b.watched_at)).filter((record) => record.id !== 7);
   expect(events.map((event) => event.sourceEventId)).toEqual([`${connectionId}:history:${numericId}:${fallback.listed_at}`, ...ordered.map((record) => source(record.id))]);
-  expect(events.every((event) => event.applied && event.rewatch && event.source === 'trakt' && event.occurredAtKnown)).toBe(true);
+  expect(events.every((event,index) => event.applied && event.rewatch === (index > 0) && event.source === 'trakt' && event.occurredAtKnown)).toBe(true);
   expect(events.map((event) => event.occurredAt.toISOString())).toEqual([fallback.listed_at, ...ordered.map((record) => record.watched_at)]);
   const [state] = await getDb().select().from(s.trackingState).where(eq(s.trackingState.userId, userId));
   expect(state).toMatchObject({ watched: true, playCount: 105 });
@@ -55,4 +56,15 @@ run('history applies oldest-first across pages, retains equal-date order and sup
   await importTraktFromAdapter(userId, connectionId, { adapter, sync });
   expect(await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId, userId))).toHaveLength(events.length);
   expect((await getDb().select().from(s.trackingState).where(eq(s.trackingState.userId, userId)))[0].playCount).toBe(105);
+  const earlier = {id:109, watched_at:'2023-01-01T00:00:00.000Z', movie};
+  all.push(earlier);
+  await importTraktFromAdapter(userId, connectionId, { adapter, sync });
+  await importTraktFromAdapter(userId, connectionId, { adapter, sync });
+  const plays = await getDb().execute<{event_id:string;rewatched:boolean}>(sql`
+    select event_id,rewatched from (${recordedWatches(userId)}) w order by occurred_at,event_id`);
+  expect(plays).toHaveLength(106);
+  expect(plays.filter(x=>!x.rewatched)).toEqual([plays[0]]);
+  expect(new Set(plays.slice(1).map(x=>x.event_id))).toEqual(new Set(events.map(e=>e.id)));
+  expect((await getDb().select().from(s.trackingState).where(eq(s.trackingState.userId, userId)))[0])
+    .toMatchObject({playCount:106,lastWatchedAt:new Date(date(105))});
 });

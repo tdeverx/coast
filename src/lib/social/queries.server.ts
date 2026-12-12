@@ -1,3 +1,4 @@
+import { eventRewatch } from '#lib/core/tracking/recorded-watches.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {statusesForUsers} from './status.server';
 import {activityAction,activityFiltersSchema,activityTypeEvents,workFriendFilters,workFriendOptions} from './model';
@@ -57,7 +58,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  ), visible_raw as (
   select a.*,w.category,w.kind,u.username,coalesce(e.show_id,se.show_id,r.parent_id,a.work_id) as root_id,
    case when e.media_id is not null then 'S'||lpad(e.season_number::text,greatest(2,length(e.season_number::text)),'0')||'E'||lpad(e.episode_number::text,greatest(2,length(e.episode_number::text)),'0') end as episode_code,
-   history.page as reading_page,history.total_pages as reading_total,rating.value as rating, session.minutes_played as minutes,coalesce(tracking.rewatch,false) as rewatch,music.title as track_title
+   history.page as reading_page,history.total_pages as reading_total,rating.value as rating, session.minutes_played as minutes,coalesce(${eventRewatch(sql`tracking`)},false) as rewatch,music.title as track_title
   from ${scoped?sql`admitted_activity`:sql`social_activity`} a join works w on w.id=a.work_id join users u on u.id=a.user_id and not u.disabled
   join activity_policy policy on policy.user_id=a.user_id and policy.section=a.section and policy.category=w.category
   left join reading_history history on history.id=substring(a.source_key from '^reading:([0-9a-f-]{36})$')::uuid

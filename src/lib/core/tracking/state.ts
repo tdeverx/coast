@@ -30,6 +30,8 @@ export interface TrackingChange {
   positionSeconds?: number;
   durationSeconds?: number;
   rewatch?: boolean;
+  /** An independently identified play counts even when it predates all known watches. */
+  distinctPlay?: boolean;
   occurredAt?: Date | null;
 }
 export const emptyTrackingState = (): TrackingProjection => ({
@@ -56,7 +58,7 @@ export function projectTracking(
   let progressChanged = false;
   switch (change.action) {
     case 'watch':
-      if (!state.watched || change.rewatch) {
+      if (!state.watched || change.rewatch || change.distinctPlay) {
         state.watched = true;
         state.playCount += 1;
         state.positionSeconds =

@@ -175,7 +175,7 @@ async function stageFresh(tx: WatchTransaction, userId: string, connectionId: st
     const change = v.safeParse(trackingInputSchema, {
       mediaId, source: 'trakt', occurredAt: time,
       ...(history
-        ? { action: 'watch', rewatch: true, sourceEventId: `${connectionId}:history:${reference}:${time}` }
+        ? { action: 'watch', sourceEventId: `${connectionId}:history:${reference}:${time}` }
         : progress ? { action: 'progress', positionSeconds, durationSeconds, acknowledged: true }
         : { action: watchlist ? 'watchlist' : 'collect', value: true, acknowledged: true }),
     });
@@ -220,11 +220,12 @@ async function stageFresh(tx: WatchTransaction, userId: string, connectionId: st
 
   // One event per occurrence, one final projection and sync value per title.
   const values = new Map<string, { value: boolean } | { positionSeconds: number; durationSeconds: number }>();
+  if (history) valid.sort((a,b) => a.occurredAt.getTime() - b.occurredAt.getTime());
   for (const { mediaId, change, occurredAt, reference, action } of valid) {
     const id = crypto.randomUUID();
-    batch.events.push({ ...change, userId, occurredAt, id });
     const previous = batch.states.get(mediaId);
-    const state = projectTracking({ ...emptyTrackingState(), ...previous }, { ...change, occurredAt }).state;
+    batch.events.push({ ...change, userId, occurredAt, id, rewatch: history && !!previous?.playCount });
+    const state = projectTracking({ ...emptyTrackingState(), ...previous }, { ...change, occurredAt, distinctPlay: history }).state;
     batch.states.set(mediaId, { ...state, userId, mediaId });
     if (history) batch.links.push({ accountId, mediaId, reference: reference!, watchId: id, traktAction: action });
     if (history || progress) batch.ancestors.add(mediaId);

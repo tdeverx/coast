@@ -24,14 +24,15 @@ export async function reconcileAnalyticsFacts(tx: TransactionSQL, enabled = true
   const actors = keys.map(k => String(k.user_id)), works = keys.map(k => String(k.work_id));
   // Re-read the complete history of each changed title before evaluating a date range. This matches recordedWatches.
   await tx`with keys(u,w) as (select * from unnest(${tx.array(actors, 'UUID')}::uuid[],${tx.array(works, 'UUID')}::uuid[])),
-    history as (select e.*,lag(action) over win prior, count(*) filter(where action='watch') over
+    history as (select e.*,(e.source='trakt' and coalesce(e.source_event_id like '%:history:%',false)) as trakt_play,
+      lag(action) over win prior, count(*) filter(where action='watch') over
       (partition by e.user_id,e.media_id order by e.occurred_at,e.created_at,e.id rows between unbounded preceding and 1 preceding) prior_watches
       from keys k join tracking_events e on e.user_id=k.u and e.media_id=k.w
       join media m on m.id=e.media_id and m.kind in ('movie','episode') where e.applied and e.action in ('watch','unwatch')
       window win as (partition by e.user_id,e.media_id order by e.occurred_at,e.created_at,e.id)),
     facts(kind,source_id,user_id,work_id,occurred_at,date_known,provenance,observed,seconds,repeated) as (
-      select 'watch',id,user_id,media_id,occurred_at,occurred_at_known,source,source='playback',null::int,rewatch or prior_watches>0
-      from history where action='watch' and (rewatch or prior is distinct from 'watch')
+      select 'watch',id,user_id,media_id,occurred_at,occurred_at_known,source,source='playback',null::int,(rewatch and not trakt_play) or prior_watches>0
+      from history where action='watch' and (trakt_play or rewatch or prior is distinct from 'watch')
       union all select 'save',e.id,e.user_id,e.media_id,e.occurred_at,e.occurred_at_known,e.source,false,null,false from keys k
       join tracking_events e on (e.user_id,e.media_id)=(k.u,k.w) where e.action='watchlist' and e.applied and coalesce(e.value,true)
       union all select 'video',coalesce(p.viewing_id,p.id),p.user_id,p.media_id,min(p.created_at),true,'playback',true,

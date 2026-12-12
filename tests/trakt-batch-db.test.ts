@@ -72,6 +72,7 @@ run('fresh plays retain exact dates, occurrence links and rollups, then collecti
       expect(link).toMatchObject({ mediaId, traktAction: 'watch' });
       expect(events.find(x => x.id === link?.watchId)).toMatchObject({
         mediaId, action: 'watch', applied: true, occurredAtKnown: true, occurredAt: new Date(record.watched_at),
+        rewatch: record.id === 203,
         sourceEventId: `${connection.id}:history:${record.id}:${record.watched_at}`,
       });
     }

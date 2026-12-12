@@ -201,7 +201,6 @@ export async function importTraktFromAdapter(
                   source: 'trakt',
                   sourceEventId,
                   occurredAt: timestamp,
-                  rewatch: true,
                 });
                 if (reference && connection?.id && result.eventId && !result.reviewRequired)
                   await linkWatch(tx,userId,connectionId,connection.generation,item.id,reference,result.eventId,evidence);

@@ -217,8 +217,20 @@ async function applyChange(
   }
   const imported = input.source !== 'coast' && input.source !== 'playback';
   const occurredAtKnown = input.occurredAtKnown ?? (!imported || !!input.occurredAt);
+  // A Trakt history ID establishes a separate occurrence after the duplicate
+  // and tombstone checks above. Its arrival order says nothing about repeats.
+  const distinctPlay = input.action === 'watch' && input.source === 'trakt' && !!input.sourceEventId?.includes(':history:');
+  if (distinctPlay) {
+    input.rewatch = false;
+    if (state.playCount && input.occurredAt) {
+      const [prior] = await tx.execute(sql`select 1 from tracking_events
+        where user_id=${userId} and media_id=${input.mediaId} and action='watch' and applied
+          and occurred_at<=${input.occurredAt}::timestamptz limit 1`);
+      input.rewatch = !!prior;
+    }
+  }
   const projected = projectTracking(state, {
-    ...input,
+    ...input, distinctPlay,
     occurredAt: occurredAtKnown
       ? input.occurredAt
         ? new Date(input.occurredAt)
@@ -857,6 +869,7 @@ export async function rebuildHistoryInTransaction(
               action: event.action,
               value: event.value ?? undefined,
               rewatch: event.rewatch,
+              distinctPlay: event.source === 'trakt' && !!event.sourceEventId?.includes(':history:'),
               positionSeconds: event.positionSeconds ?? undefined,
               durationSeconds: event.durationSeconds ?? undefined,
               occurredAt: event.occurredAtKnown ? event.occurredAt : null,
