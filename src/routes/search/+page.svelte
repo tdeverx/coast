@@ -2,7 +2,6 @@
   import { visibleSurface } from '#lib/analytics/client-visibility.js';
   import { prepareSearch,commitSearch,whenCollectionChanges } from '#lib/analytics/client.js';
   import { reportFailure } from '#lib/ui/client-context.js';
-  import { notifyAction } from '#lib/ui/action-feedback.svelte.js';
   import { rankSearch } from '#lib/search.js';
   import { page } from '$app/state';
   import Shelf from '#lib/ui/components/Shelf.svelte';
@@ -179,9 +178,6 @@
   reportFailure(()=>[watchResults.providerUnavailable ? 'Global screen search is temporarily unavailable. Showing your local catalogue.' : '',failures].filter(Boolean).join(' '));
   const searchNotice = $derived(readingResults.notice ||
     (watchResults.truncated || listen?.truncated || play?.truncated || readingResults.truncated ? 'Refine your search for more results.' : ''));
-  $effect(() => {
-    if (searchNotice) untrack(() => notifyAction(searchNotice));
-  });
 </script>
 
 <svelte:head><title>Search · Coast</title></svelte:head>
@@ -217,6 +213,7 @@
     >
     <Button  type="submit">Search</Button>
   </form>
+  {#if searchNotice}<p class="small muted" role="status">{searchNotice}</p>{/if}
   {#if !data.query}<EmptyState
       title="Find your next story"
       description={`Search ${data.view==='listen'?'music':data.view==='play'?'games':data.view==='read'?'books and comics':'movies and shows'} in your library and beyond.`}

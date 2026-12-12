@@ -11,7 +11,9 @@ import { activeShareExpiry } from '#lib/sharing/links.server.js';
 export const load = (async ({ locals, depends,params,url }) => {
   depends('coast:session', 'coast:notifications', 'coast:social', 'coast:tracking', 'coast:planning', 'coast:sharing', 'coast:home-profiles');
   const profilePicker=locals.home?.choosing===true;
-  const user=profilePicker ? null : locals.user;
+  // Setup owns its sign-out form. Keep the signed-in shell and its API clients
+  // inactive until the installation can accept ordinary authenticated requests.
+  const user=profilePicker || locals.needsTmdb ? null : locals.user;
   const [config,analyticsPeriod]=await Promise.all([getFeatureConfig(user?.id??null),activeAnalyticsPeriod()]);
   // Share only preference defaults and grant visibility with the signed-in UI.
   // getFeatureConfig already read this request's raw installation policies.

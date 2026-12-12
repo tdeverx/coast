@@ -355,6 +355,7 @@ export async function requestMemberInvite(actor:SessionUser|null, raw:unknown) {
     if(!request)throw new AppError(409,'You already have an open invite request.');
     await recordAccountEvent(tx,'member.requested',user.id,request.id);
   });
+  return { request: 'pending' as const };
 }
 
 export async function memberInviteGrant(actor:SessionUser|null, userId:string, raw:unknown) {

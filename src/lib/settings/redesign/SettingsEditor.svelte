@@ -922,7 +922,7 @@
                       error = '';
 
                       try {
-                        await change(`settings/tokens/${token.id}`, undefined, 'DELETE');
+                        await change(`settings/tokens/${token.id}`, {}, 'DELETE');
                       } catch(cause) {
                         error = message(cause);
                       } finally {
