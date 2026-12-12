@@ -152,7 +152,8 @@ run('PKCE linking queues the selected first imports even when recurring Trakt jo
   const linked=await finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId);
   const [connection]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,linked.connection.id));
   const jobs=await db.select().from(s.outboxActions).where(eq(s.outboxActions.connectionId,linked.connection.id));
-  expect(jobs.map(job=>job.kind).sort()).toEqual(['trakt.import','trakt.lists-import']);
+  expect(jobs.map(job=>job.kind)).toEqual(['trakt.import']);
+  expect(jobs[0].payload.includeLists).toBe(true);
   for(const job of jobs){expect(job.accountGeneration).toBe(connection.accountGeneration);expect(job.payload).toMatchObject({initialImport:true,_manual:true,_jobPurpose:'bootstrap'});}
   expect((await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,instanceId)))[0].settings).toMatchObject({trackingEnabled:false,listsEnabled:false});
  });}finally{await db.update(s.providerInstances).set({settings:instance.settings}).where(eq(s.providerInstances.id,instanceId));}

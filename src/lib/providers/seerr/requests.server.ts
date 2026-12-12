@@ -512,7 +512,8 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
           return observed?.mediaId === row.mediaId && observed.verifiedAt === row.verifiedAt;
         }).map(row => row.id));
         const readyIds = new Set<string>(), pendingSourceIds = new Set<string>(), probedSourceIds = new Set<string>();
-        const unchanged:string[]=[],insertions:typeof mediaRequests.$inferInsert[]=[],notices:{id:string;mediaId:string;remoteId:number;state:RequestState}[]=[];
+        const updates: {id:string; state:RequestState; sourceId:string|null; createdAt?:Date; changed:boolean}[]=[];
+        const insertions:typeof mediaRequests.$inferInsert[]=[],notices:{id:string;mediaId:string;remoteId:number;state:RequestState}[]=[];
         for(const entry of pending){
           const {remote,workId}=entry;
           const local=byId.get(String(remote.id));
@@ -528,12 +529,8 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
             // Repair old import timestamps while retaining an earlier Coast submission time.
             const createdAt = remoteCreatedAt && remoteCreatedAt < local.createdAt ? remoteCreatedAt : undefined;
             const statusChanged = local.state !== state || local.playbackVerifiedSourceId !== sourceId;
-            if (!statusChanged && !createdAt) unchanged.push(local.id);
-            else{
-              await tx.update(mediaRequests).set({state,playbackVerifiedSourceId:sourceId,observedScanId:point.scanId,
-                createdAt,updatedAt:statusChanged ? new Date() : undefined}).where(eq(mediaRequests.id,local.id));
-              if (local.state!==state) notices.push({id:local.id,mediaId:local.mediaId,remoteId:remote.id,state});
-            }
+            updates.push({id:local.id,state,sourceId,createdAt,changed:statusChanged});
+            if (local.state!==state) notices.push({id:local.id,mediaId:local.mediaId,remoteId:remote.id,state});
           }else if(workId)insertions.push({userId,instanceId,mediaId:workId,externalId:String(remote.id),serverId:remote.serverId,is4k:remote.is4k,seasons:entry.seasonNumbers,state,createdAt:remoteCreatedAt,observedScanId:point.scanId});
         }
         for (const [state, ids] of [['pending',[...pendingSourceIds].filter(id=>!readyIds.has(id))],['ready',[...readyIds]]] as const) {
@@ -544,7 +541,13 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
         if (probedSourceIds.size) await tx.update(availability)
           .set({source:sql`${availability.source} || jsonb_build_object('coastPlaybackProbedAt', ${new Date().toISOString()}::text)`})
           .where(and(eq(availability.userId,userId),eq(availability.connectionId,scope.linkedConnectionId),inArray(availability.id,[...probedSourceIds])));
-        if(unchanged.length)await tx.update(mediaRequests).set({observedScanId:point.scanId}).where(inArray(mediaRequests.id,unchanged));
+        if (updates.length) await tx.execute(sql`
+          update media_requests r set state=u.state, playback_verified_source_id=u."sourceId",
+            observed_scan_id=${point.scanId}::uuid, created_at=least(r.created_at,u."createdAt"),
+            updated_at=case when u.changed then now() else r.updated_at end
+          from jsonb_to_recordset(${JSON.stringify(updates)}::jsonb)
+            as u(id uuid,state text,"sourceId" uuid,"createdAt" timestamptz,changed boolean)
+          where r.id=u.id and r.user_id=${userId} and r.instance_id=${instanceId}`);
         if(insertions.length)await tx.insert(mediaRequests).values(insertions);
         // Notification persistence and the cursor are one commit: a resumed page
         // must never skip a status change whose notification was not stored.
@@ -558,6 +561,24 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
       });
       pending=[];
     }
+    const resolved = new Map<string,{id:string;season?:number}>();
+    // A request for a title already matched by another integration needs no
+    // new metadata download. Require a TMDB snapshot, not just a claimed ID.
+    const incoming=[...new Set(remaining.flatMap(remote=>!knownById.has(String(remote.id)) && remote.media?.tmdbId
+      ? [String(remote.media.tmdbId)] : []))];
+    if (incoming.length) {
+      const roots=await db.execute<{id:string;kind:string;external:string;season:number|null}>(sql`
+        select distinct coalesce(s.media_id,m.id) as id,m.kind,e.external_id as external,s.season_number as season
+        from external_ids e join media m on m.id=e.media_id and m.kind=e.media_kind
+        join metadata_snapshots snapshot on snapshot.media_id=m.id and snapshot.provider='tmdb'
+          and snapshot.raw->>'externalId'=e.external_id
+        left join external_ids alias on m.kind='show' and alias.provider=${anthologyTmdb}
+          and alias.media_kind='season' and alias.external_id=e.external_id
+        left join seasons s on s.media_id=alias.media_id
+        where e.provider='tmdb' and m.kind in ('movie','show') and not m.catalogue_excluded
+          and e.external_id in (${sql.join(incoming.map(id=>sql`${id}`),sql`,`)})`);
+      for(const root of roots) resolved.set(root.kind+':'+root.external,{id:root.id,season:root.season??undefined});
+    }
     for(let index=point.next;index<page.results.length;index++){
       const remote=page.results[index];
       const known=knownById.get(String(remote.id));
@@ -565,9 +586,16 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
       let seasonNumbers=remote.seasons.map(season=>season.seasonNumber);
       if(!workId&&remote.media?.tmdbId){
         const kind=remote.type==='tv'||remote.media.mediaType==='tv'?'show':'movie';
-        workId=(await importTmdb(kind,String(remote.media.tmdbId),{includeEpisodes:false})).id;
-        const story=kind==='show'?await anthologySeason(String(remote.media.tmdbId)):undefined;
-        if(story){workId=story.mediaId;seasonNumbers=seasonNumbers.filter(number=>number===1).map(()=>story.seasonNumber);}
+        const id=String(remote.media.tmdbId), key=kind+':'+id;
+        let match=resolved.get(key);
+        if (!match) {
+          const saved=await importTmdb(kind,id);
+          const story=kind==='show'?await anthologySeason(id):undefined;
+          match={id:story?.mediaId??saved.id,season:story?.seasonNumber};
+          resolved.set(key,match);
+        }
+        workId=match.id;
+        if(match.season!==undefined)seasonNumbers=seasonNumbers.includes(1)?[match.season]:[];
       }
       const state=seerrRequestState(remote);
       const proof=state==='available' ? await checkPlayback(candidates.get(remote.id) ?? [],known?.is4k ?? remote.is4k,known?.state==='available'?known.playbackVerifiedSourceId:undefined)

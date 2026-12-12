@@ -1,3 +1,4 @@
+import { importCost } from './support/import-cost';
 import {test,expect,spyOn} from 'bun:test';
 import {eq} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
@@ -127,6 +128,12 @@ run('Jellyfin comic permalinks populate Library without Collection and keep unsu
   expect(await importJellyfinReading({adapter,connection,instance},page,{access:true,checkpoint:async processed=>{checkpoints.push(processed);}})).toBe(5);
   expect(metadata.mock.calls.map(call=>call[1])).toEqual(['4000-987654321','4000-987654322','4000-987654324','4000-987654325','4000-987654326']);
   expect(checkpoints).toEqual([1,2,3,4,5,6]);
+  const scanId=crypto.randomUUID();
+  const repeat=await importCost('Reading 4 known files',async()=>{
+    expect(await importJellyfinReading({adapter,connection,instance},page.slice(0,4),{access:true,scanId})).toBe(4);
+  });
+  expect(await db.select().from(s.availability).where(eq(s.availability.scanId,scanId))).toHaveLength(4);
+  expect(repeat).toBeLessThan(15);
   const all=await libraryContent(user.id,new URL('http://coast/library?surface=read&kind=comic&scope=all'));
   expect(all.items.map(item=>item.title)).toEqual(['Fixture 4000-987654321','Fixture 4000-987654322','Fixture 4000-987654324','Fixture 4000-987654325','Fixture 4000-987654326']);
   const available=await libraryContent(user.id,new URL('http://coast/library?surface=read&kind=comic&scope=available'));

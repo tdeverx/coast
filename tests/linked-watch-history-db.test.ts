@@ -60,14 +60,16 @@ async function finish(id: string, purpose: 'manual'|'scheduled', runJob: () => P
 run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves the rewatch', async () => {
   const {db,user,trakt,jellyfin,traktSource,jellyfinSource,movie,observeJellyfin} = await fixture();
   await observeJellyfin(true,date(1));
-  let activity = 'initial history';
+  let activity = date(3);
   let historyReads = 0;
   const records = [
     { id:101, action:'watch', watched_at:date(1,2*3600+15*60), movie:{title:'Movie',ids:{trakt:77}} },
     { id:102, watched_at:date(2), movie:{title:'Movie',ids:{trakt:77}} },
   ];
   const adapter = new TraktAdapter(async path => {
-    if (path === '/sync/last_activities') return {all:activity};
+    if (path === '/sync/last_activities') return {
+      all: activity, movies: { watched_at: activity }, episodes: { watched_at: activity },
+    };
     const url = new URL(path, 'https://trakt.fixture.invalid');
     if (url.pathname === '/sync/history') {
       historyReads++;
@@ -92,7 +94,7 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
   await importHistory();
   expect(historyReads).toBe(2);
 
-  activity = 'removed play';
+  activity = date(4);
   const [removed] = records.splice(0,1);
   await importHistory();
   receipts = await links();
@@ -132,7 +134,7 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
   try { await executeHistoryRemoval(user.id,jellyfin.id,correction.payload); }
   finally { denied.mockRestore(); }
 
-  activity = 'stale play replay';
+  activity = date(5);
   records.unshift(removed);
   await importHistory();
   expect((await getTracking(user.id,movie.id)).playCount).toBe(1);

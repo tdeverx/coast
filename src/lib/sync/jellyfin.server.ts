@@ -1,3 +1,5 @@
+import { mapConcurrent } from '#lib/server/utils/async.js';
+import { episodePlacement, preparePresentation, linkCataloguePage } from './jellyfin-catalogue.server';
 import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
@@ -6,18 +8,17 @@ import {importJellyfinReading} from './jellyfin-reading.server';
 import { persistMusic, observeMusicPageAccess } from '#lib/music/persistence.server.js';
 import { applyImportedMusicCount } from '#lib/music/sync-count.server.js';
 import { reconcileJellyfinBatch } from './jellyfin-finalization.server';
-import { enqueueInTransaction } from '#lib/sync/changes.server.js';
+import { enqueueJellyfinIntents } from '#lib/sync/changes.server.js';
 import {
   reconcileProviderValue,
   acknowledgeProviderValue,
   localSyncValue,
   sameValue,
 } from '#lib/sync/values.server.js';
-import { importJellyfinPlayback, seedEmptyJellyfinPlayback, unchangedJellyfinPlayback, type JellyfinPlaybackObservation } from '#lib/sync/jellyfin-playback.server.js';
+import { prepareMusicPlayback, importJellyfinPlayback, seedEmptyJellyfinPlayback, applyJellyfinPlaybackBatch, type JellyfinPlaybackObservation } from '#lib/sync/jellyfin-playback.server.js';
 import { jellyfinScanProgressSchema, type JellyfinScanProgress } from './jellyfin-progress';
 import { jobCheckpoint, jobExecution, assertJobLease, JobYield, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 import { logDiagnostic } from '#lib/server/diagnostics/index.js';
-import { artworkKeys } from '#lib/artwork.js';
 import * as v from 'valibot';
 import { and, eq, isNull, ne, or, sql, inArray, lte } from 'drizzle-orm';
 import { getDb, getSql, type Database } from '#lib/server/db/index.js';
@@ -36,7 +37,7 @@ import {
 import { AppError } from '#lib/server/security/errors.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { PermanentActionError, tagDiagnosticStage } from '#lib/server/queue/index.js';
-import { notify } from '#lib/server/notifications/index.js';
+import { notifyMany } from '#lib/server/notifications/index.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
 import { linkWatch } from './watch-links.server';
@@ -285,22 +286,49 @@ async function runJellyfinScan(
   const hierarchyItems = new Map<string, AvailableItem | null>();
   const missingItems = new Set<string>();
   const listedItems = new Set<string>();
-  const episodePlacement = (id: ReturnType<typeof sql>) => sql<string | null>`(
-    select jsonb_build_array(e.show_id,e.season_number,e.episode_number,
-      (select title from metadata_snapshots tmdb where tmdb.media_id=e.media_id and tmdb.provider='tmdb'
-        order by tmdb.updated_at desc,tmdb.id limit 1))::text
-    from episodes e where e.media_id=${id}
-  )`;
   // Per-member scans verify shared mappings in batches. Their cast, plots and artwork stay in the catalogue.
   const addedDate = sql<string | null>`${providerItems.snapshot}->>'addedAt'`;
   const knownColumns = {
     providerItem:{id:providerItems.id,externalId:providerItems.externalId,addedAt:addedDate,
+      libraryHash: scope === 'library' ? sql<string | null>`case when exists (
+        select 1 from metadata_snapshots m where m.media_id=${media.id} and m.instance_id=${providerItems.instanceId}
+          and m.provider='jellyfin' and m.raw->>'externalId'=${providerItems.externalId}
+      ) and exists (
+        select 1 from external_ids e where e.media_id=${media.id} and e.provider=${'jellyfin:'+instance.id}
+          and e.external_id=${providerItems.externalId} and e.media_kind=${media.kind}
+      ) then ${providerItems.snapshot}->>'libraryHash' end` : sql<null>`null`,
       catalogueMatch:sql<string | null>`${providerItems.snapshot}->>'catalogueMatch'`,
       cataloguePlacement:sql<string | null>`${providerItems.snapshot}->>'cataloguePlacement'`},
     saved:{id:media.id,title:media.title,catalogueExcluded:media.catalogueExcluded},
     episodePlacement: sql<string | null>`case when ${media.kind}='episode' then ${episodePlacement(sql`${media.id}`)} end` };
   const sharedMappings = () => db.select(knownColumns).from(providerItems).innerJoin(media,eq(media.id,providerItems.mediaId));
   const knownItems = new Map<string,Awaited<ReturnType<typeof sharedMappings>>[number]>();
+  // Cache misses as well as hits. A page is already an authenticated list of IDs.
+  const lookedUp = new Set<string>();
+  async function loadMappings(items: AvailableItem[]) {
+    knownItems.clear();
+    lookedUp.clear();
+    for (const item of items) lookedUp.add(item.id);
+    if (!lookedUp.size) return;
+    const mapped = await sharedMappings().where(and(eq(providerItems.instanceId, instance.id),
+      inArray(providerItems.externalId, [...lookedUp])));
+    for (const row of mapped) knownItems.set(row.providerItem.externalId, row);
+    if (scope === 'library') await prepareMappings(items);
+  }
+  async function prepareMappings(items:AvailableItem[]) {
+    const eligible = items.filter(item => !knownItems.get(item.id)?.providerItem.catalogueMatch &&
+      item.kind!=='season' && /^\d+$/.test(item.metadata.externalIds?.tmdb??''));
+    if (eligible.length<2) return;
+    const linked = await db.transaction(async tx=>{
+      await ensureConnected(tx,true);
+      return linkCataloguePage(tx,instance.id,eligible,scope==='library');
+    });
+    if (!linked.length) return;
+    const saved = await sharedMappings().where(and(eq(providerItems.instanceId, instance.id),
+      inArray(providerItems.externalId,linked)));
+    for (const row of saved) knownItems.set(row.providerItem.externalId,row);
+  }
+  const libraryTouches = new Map<string, string>();
   const pendingAvailability = new Map<string, typeof availability.$inferInsert>();
   const pendingAddedDates = new Map<string, string>();
   const availableTitles = new Map<string, string>();
@@ -346,8 +374,8 @@ async function runJellyfinScan(
     if (visited.has(item.id)) return visited.get(item.id)!;
     if (ancestry.has(item.id)) throw new Error('Jellyfin returned a cyclic media hierarchy.');
     ancestry.add(item.id);
-    const [known] = knownItems.has(item.id)
-      ? [knownItems.get(item.id)!]
+    const [known] = lookedUp.has(item.id)
+      ? [knownItems.get(item.id)]
       : await sharedMappings()
         .where(and(eq(providerItems.instanceId, instance.id), eq(providerItems.externalId, item.id))).limit(1);
     if (userScope && !known) {
@@ -435,28 +463,20 @@ async function runJellyfinScan(
     const match = verified ? { saved: known.saved, tmdbTitle: undefined } : await matchCatalogue(item, catalogueParent);
     if ('reason' in match) return recordIssue(match.reason);
     const { saved } = match;
-    item.metadata.artwork = Object.fromEntries(
-      artworkKeys.flatMap((type) => {
-        const image = item.artwork?.[type];
-        return image
-          ? [
-              [
-                type,
-                `/api/v1/artwork/${instance.id}/${encodeURIComponent(item.id)}/${type}?tag=${encodeURIComponent(image.tag)}&index=${image.index}`,
-              ],
-            ]
-          : [];
-      })
-    );
-    item.metadata.posterPath = item.metadata.artwork.primary;
-    item.metadata.backdropPath = item.metadata.artwork.backdrop;
+    const libraryHash = preparePresentation(item,instance.id,scope==='library');
+    if (verified && libraryHash && known.providerItem.libraryHash === libraryHash) {
+      libraryTouches.set(known.providerItem.id, libraryHash);
+      if (item.expectedMembers !== undefined) expectedMembers.set(known.providerItem.id, item.expectedMembers);
+      visited.set(item.id, saved.id);
+      return saved.id;
+    }
     const providerItem = verified && scope !== 'library' ? known.providerItem : await db.transaction(async tx => {
       await ensureConnected(tx, true);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instance.id}:${item.id}`},0))`);
       const [placement] = item.kind === 'episode' && !verified
         ? await tx.execute<{ value: string | null }>(sql`select ${episodePlacement(sql`${saved.id}::uuid`)} as value`)
         : [];
-      const snapshot = { ...item.metadata, addedAt: item.addedAt, catalogueMatch: identity,
+      const snapshot = { ...item.metadata, addedAt: item.addedAt, catalogueMatch: identity, libraryHash,
         cataloguePlacement: verified ? known.episodePlacement : placement?.value };
       const [linked] = await tx.insert(providerItems).values({
         instanceId: instance.id, externalId: item.id, kind: item.kind, mediaId: saved.id, snapshot, lastSeenAt: new Date(),
@@ -554,6 +574,10 @@ async function runJellyfinScan(
     const virtualItems = [...new Set(rows.filter(row => row.state === 'unavailable').map(row => row.providerItemId))];
     await db.transaction(async tx => {
     await ensureConnected(tx, true);
+    if (libraryTouches.size) await tx.execute(sql`
+      update provider_items pi set last_seen_at=now()
+      from jsonb_each_text(${JSON.stringify(Object.fromEntries(libraryTouches))}::jsonb) t
+      where pi.id=t.key::uuid and pi.instance_id=${instance.id} and pi.snapshot->>'libraryHash'=t.value`);
     await saveJellyfinAddedDates(tx, pendingAddedDates);
     if (virtualItems.length) await tx.update(availability).set({ state: 'unavailable', verifiedAt: new Date() })
       .where(and(eq(availability.userId, userId), eq(availability.connectionId, connectionId),
@@ -588,12 +612,34 @@ async function runJellyfinScan(
         select 1 from media_requests request join provider_instances seerr on seerr.id = request.instance_id
         where request.user_id = ${userId} and request.media_id = ${trackingState.mediaId} and seerr.linked_media_instance_id = ${instance.id}
           and request.state in ('pending', 'approved', 'processing', 'available'))`)) : [];
-    for (const {id} of savedTitles) await notify({
+    await notifyMany(savedTitles.map(({id}) => ({
       userId, kind: 'availability', title: `${availableTitles.get(id)} was added to your library`,
       body: 'Jellyfin added a title from your watchlist.', sourceKey: `available:${id}`,
       data: {actorId: userId, subjectId: id, workId: id, destination: `/media/${id}`},
-    });
+    })));
+    libraryTouches.clear();
     pendingAvailability.clear(); pendingAddedDates.clear(); availableTitles.clear(); expectedMembers.clear();
+  }
+  // A targeted page has the same permissions, conflict handling and eligibility
+  // rules as a full scan. Only the full census can infer absent items.
+  async function applyPlaybackPage(observed: JellyfinPlaybackObservation[]) {
+    const { handled, favouriteOnly } = await applyJellyfinPlaybackBatch(userId, connectionId, connection.accountGeneration, observed);
+    const untouched = await seedEmptyJellyfinPlayback(userId, connectionId, connection.accountGeneration,
+      observed.filter(row => !handled.has(row.id) && !favouriteOnly.has(row.id)));
+    for(const row of observed) {
+      if (untouched.has(row.id) || handled.has(row.id)) continue;
+      if ((await ensureConnected()).settings.importPlayback === false) return false;
+      if (favouriteOnly.has(row.id)) {
+        await reconcileProviderValue(userId,connectionId,row.id,'favourite',{value:row.favourite},
+          {source:'jellyfin',accountGeneration:connection.accountGeneration});
+        continue;
+      }
+      await importJellyfinPlayback(userId,connectionId,row.id,{
+        kind:row.kind,metadata:{},sources:row.duration===null?[]:[{durationSeconds:row.duration}],
+        userData:{played:row.played,favourite:row.favourite??undefined,positionSeconds:row.position,playCount:row.playCount,lastPlayedAt:row.lastPlayedAt??undefined},
+      },connection.accountGeneration);
+    }
+    return true;
   }
   async function importMusic(saved:{workId:string},item:{id:string;kind:'album'|'track';favourite?:boolean;playCount:number;positionSeconds:number;durationSeconds:number}) {
     if(userScope && saved.workId && importPlayback){
@@ -626,7 +672,9 @@ async function runJellyfinScan(
         ${ids?sql`and a.media_id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`:sql`and (a.scan_id=${scanId}::uuid or a.verified_at>${startedAt}::timestamptz)`}
         ${after?sql`and a.media_id>${after}::uuid`:sql``}
       group by a.media_id,w.kind order by a.media_id limit 100`));
+    const handled = await prepareMusicPlayback(userId,connectionId,connection.accountGeneration,observed);
     for(const row of observed){
+      if(handled.has(row.id))continue;
       if((await ensureConnected()).settings.importPlayback===false)break;
       await importMusic({workId:row.id},{...row,id:row.id,favourite:row.favourite??undefined});
     }
@@ -651,6 +699,8 @@ async function runJellyfinScan(
   }
   if(changes){
     const items=featureConfig.features.screen?await adapter.items(connection.externalUserId!,changes.video):[];
+    await loadMappings(items);
+    if(userScope)await prepareMappings(items.filter(item=>!knownItems.has(item.id)));
     for(const item of items)hydratedItems.set(item.id,item);
     let review = 0;
     for (const item of items) if (!await importItem(item)) review++;
@@ -688,12 +738,9 @@ async function runJellyfinScan(
             max(a.source->'coastUserData'->>'lastPlayedAt') as "lastPlayedAt",max(a.duration_seconds) as duration
           from availability a join media m on m.id=a.media_id where a.connection_id=${connectionId} and a.state='available'
           and a.media_id in (${sql.join(touched.map(id=>sql`${id}::uuid`),sql`,`)})
-          and jsonb_typeof(a.source->'coastUserData')='object' group by a.media_id,m.kind`);
-        for(const row of observed){
-          if((await ensureConnected()).settings.importPlayback===false)break;
-          await importJellyfinPlayback(userId,connectionId,row.id,{kind:row.kind,metadata:{},sources:row.duration===null?[]:[{durationSeconds:row.duration}],
-            userData:{played:row.played,favourite:row.favourite??undefined,positionSeconds:row.position,playCount:row.playCount,lastPlayedAt:row.lastPlayedAt??undefined}},connection.accountGeneration);
-        }
+          and jsonb_typeof(a.source->'coastUserData')='object' group by a.media_id,m.kind`) as JellyfinPlaybackObservation[];
+        for (let offset=0;offset<observed.length;offset+=100)
+          if (!await applyPlaybackPage(observed.slice(offset,offset+100))) break;
       }
     }
     if(changes.music.length && featureConfig.experimentalMusic){
@@ -701,7 +748,9 @@ async function runJellyfinScan(
         sql`replace(lower(${providerItems.externalId}),'-','') in (${sql.join(changes.music.map(id=>sql`${jellyfinItemKey(id)}`),sql`,`)})`));
       const musicWorks=new Set(previous.map(row=>row.id));
       const remote=await adapter.musicItems(connection.externalUserId!,changes.music);
-      const saved=userScope?await observeMusicPageAccess(userId,connectionId,instance.id,connection.accountGeneration,remote,scanId):await Promise.all(remote.map(item=>persistMusic(instance.id,item)));
+      const saved=userScope
+        ? await observeMusicPageAccess(userId,connectionId,instance.id,connection.accountGeneration,remote,scanId)
+        : await mapConcurrent(remote,4,item=>persistMusic(instance.id,item));
       for(const item of saved)if(item.workId){changedWorks.add(item.workId);musicWorks.add(item.workId);}
       if(userScope){
         const present=new Set(remote.map(item=>jellyfinItemKey(item.id)));
@@ -720,8 +769,8 @@ async function runJellyfinScan(
     if(userScope)await db.transaction(async tx=>{
       const current=await ensureConnected(tx,true);
       if(current.settings.reconcileTracking===true && changedWorks.size){
-        const intents=await tx.select().from(reconciliationIntents).where(and(eq(reconciliationIntents.connectionId,connectionId),inArray(reconciliationIntents.workId,[...changedWorks])));
-        for(const intent of intents)await enqueueInTransaction(tx,{userId,connectionId,kind:'jellyfin.reconcile',payload:{mediaId:intent.workId,field:intent.category==='history'?'watched':intent.category,value:intent.category==='progress'?Number(intent.value.positionSeconds):Boolean(intent.value.value),playCount:intent.value.playCount,durationSeconds:intent.value.durationSeconds,intentVersion:intent.version,backfill:true},compactionKey:`jellyfin-reconcile:${intent.workId}:${intent.category}`});
+        const intents=await tx.select().from(reconciliationIntents).where(and(eq(reconciliationIntents.connectionId,connectionId),inArray(reconciliationIntents.workId,[...changedWorks]))).orderBy(reconciliationIntents.workId,reconciliationIntents.category).for('update');
+        await enqueueJellyfinIntents(tx,userId,connectionId,intents);
       }
       await (await import('#lib/sync/changes.server.js')).enqueueCollectionProjectionInTransaction(tx,userId);
     });
@@ -794,12 +843,10 @@ async function runJellyfinScan(
         },
         expectedResetId:scope==='user'?resetId??null:undefined,checkpoint:async count=>{
           access={...access,offset:start+count,total:page.total};
-          await saveJobCheckpoint(access);
-          await jobCheckpoint();
+          await jobCheckpoint(access);
         }});
       access={...access,offset:page.nextOffset??start+page.items.length,total:page.total,done:page.nextOffset===null};
-      await saveJobCheckpoint(access);
-      await jobCheckpoint();
+      await jobCheckpoint(access);
     }
   }
   let count = 0,
@@ -833,26 +880,16 @@ async function runJellyfinScan(
     listedItems.clear();
     for(const item of page.items)listedItems.add(item.id);
     visited.clear();
-    knownItems.clear();
     hydratedItems.clear();
     hierarchyItems.clear();
     missingItems.clear();
     if (featureConfig.features.screen && page.items.length) {
-      const mapped = await sharedMappings()
-        .where(
-          and(
-            eq(providerItems.instanceId, instance.id),
-            inArray(
-              providerItems.externalId,
-              page.items.map((item) => item.id)
-            )
-          )
-        );
-      for (const row of mapped) knownItems.set(row.providerItem.externalId, row);
+      await loadMappings(page.items);
       const missing = page.items.filter(item => !knownItems.has(item.id));
       if (userScope && missing.length) {
         const details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
         for (const item of details) hydratedItems.set(item.id,item);
+        await prepareMappings(details);
         for (const item of missing) if(!hydratedItems.has(item.id))missingItems.add(item.id);
         const ancestorIds = [...new Set(details.flatMap(item => [item.showId,item.parentId].filter((id):id is string=>!!id)))];
         if (ancestorIds.length) {
@@ -867,7 +904,7 @@ async function runJellyfinScan(
     if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
     onStage?.('item-import');
     for (const [index, item] of page.items.entries()) {
-      await importItem(item);
+      await importItem(hydratedItems.get(item.id)??item);
       count++;
       if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
         await report(offset + index + 1, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
@@ -953,16 +990,7 @@ async function runJellyfinScan(
         ${after === null ? sql`` : sql`and a.media_id > ${after}::uuid`}
       group by a.media_id,m.kind order by a.media_id limit 100`) as JellyfinPlaybackObservation[];
     if ((await ensureConnected()).settings.importPlayback === false) break observationPages;
-    const unchanged = await unchangedJellyfinPlayback(userId, connectionId, connection.accountGeneration, observed);
-    const untouched = await seedEmptyJellyfinPlayback(userId, connectionId, connection.accountGeneration, observed);
-    for(const row of observed) {
-      if (untouched.has(row.id) || unchanged.has(row.id)) continue;
-      if ((await ensureConnected()).settings.importPlayback === false) break observationPages;
-      await importJellyfinPlayback(userId,connectionId,row.id,{
-        kind:row.kind,metadata:{},sources:row.duration===null?[]:[{durationSeconds:row.duration}],
-        userData:{played:row.played,favourite:row.favourite??undefined,positionSeconds:row.position,playCount:row.playCount,lastPlayedAt:row.lastPlayedAt??undefined},
-      },connection.accountGeneration);
-    }
+    if (!await applyPlaybackPage(observed)) break observationPages;
     reconciled += observed.length;
     after = observed.at(-1)?.id ?? after;
     await report(processed, total, 'reconciling', {playbackCursor: after, stageProcessed: reconciled, stageTotal: size.total});
@@ -1179,9 +1207,12 @@ export async function executeJellyfinUserState(
       if (decision === 'conflict' || decision === 'remote') return;
     }
     try {
-      if (data.field === 'progress')
-        await adapter.setProgress(connection.externalUserId!, item.id, Number(data.value));
-      else if (music && data.field === 'watched')
+      if (data.field === 'progress') {
+        // Reconciliation uses millisecond precision; a retry after the remote
+        // write committed must acknowledge that position without writing again.
+        if (!remote || Math.round(remote.positionSeconds * 1000) !== Math.round(Number(data.value) * 1000))
+          await adapter.setProgress(connection.externalUserId!, item.id, Number(data.value));
+      } else if (music && data.field === 'watched')
         await adapter.setListeningSummary(connection.externalUserId!, item.id, Number(desired.playCount));
       else if (music && data.field === 'favourite')
         await adapter.setMusicFavourite(connection.externalUserId!, item.id, Boolean(data.value));

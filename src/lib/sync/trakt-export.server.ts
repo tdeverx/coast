@@ -30,7 +30,7 @@ import { linkWatch, traktPlayReference } from './watch-links.server';
 import { enqueueInTransaction } from './changes.server';
 import type { WatchTransaction } from './watch-links.server';
 import { recordedWatches } from '#lib/core/tracking/recorded-watches.server.js';
-import { assertJobLease, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
+import { assertJobLease, jobCheckpoint, readJobCheckpoint } from '#lib/server/queue/execution.js';
 
 type HistoryTarget = NonNullable<Awaited<ReturnType<typeof resolveTraktHistoryTarget>>>;
 type TraktConnection = Pick<typeof providerConnections.$inferSelect, 'id'|'syncAccountId'|'accountGeneration'|'settings'>;
@@ -165,6 +165,9 @@ export async function executeTraktExport(
   );
   if (decision === 'conflict') return {applied:0,review:1};
   if (decision === 'remote') return;
+  // Fresh reconciliation already acknowledged an identical value. History
+  // still needs its exact play receipt, even when both watched flags are true.
+  if (decision === 'agree' && category !== 'history') return;
   const result = await dispatchTraktExport(userId, input, context, history);
   if (result?.skipped) return result;
   await acknowledgeProviderValue(userId, connectionId, String(input.mediaId), category, {
@@ -195,8 +198,7 @@ async function backfillWatchHistory(userId: string, inputBefore: unknown, contex
       await assertJobLease(db);
       await dispatchTraktExport(userId, { category:'history', mediaId:event.mediaId, eventId:event.eventId }, context);
       after = event.eventId;
-      await saveJobCheckpoint({ task:'trakt-history-backfill', after });
-      await jobCheckpoint();
+      await jobCheckpoint({ task:'trakt-history-backfill', after });
     }
   }
 }
@@ -434,7 +436,7 @@ export async function executeProgressExport(
       { source: 'trakt', traktDirection: 'export', accountGeneration: connection.accountGeneration }
     );
     if (decision === 'conflict') return {applied:0,review:1};
-    if (decision === 'remote') return;
+    if (decision === 'remote' || decision === 'agree') return;
   } else {
     const [pending] = await getDb()
       .select({ id: syncValues.id })

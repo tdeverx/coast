@@ -116,7 +116,17 @@ export function queueSelectionSql(urgentOnly=false,lock=false) {
       (candidate.kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule') and candidate.kind like instance.provider||'.%' and instance.id::text=candidate.payload->>'instanceId')
     where candidate.state='pending' and (${!urgentOnly} or ${jobPrioritySql('candidate','connection')}<3)
       and ${pendingEligibleSql('candidate','connection','instance')}
-    order by ${agedPrioritySql('candidate','connection')},candidate.next_attempt_at,candidate.created_at,candidate.id
+    order by ${agedPrioritySql('candidate','connection')},
+      -- A yielded tracking import should finish history and resume positions
+      -- before a sibling list scan. A delayed retry must not block lists.
+      case when candidate.kind='trakt.lists-import' and exists (
+        select 1 from outbox_actions tracking
+        where tracking.connection_id=candidate.connection_id and tracking.user_id=candidate.user_id
+          and tracking.kind='trakt.import' and tracking.state='pending' and tracking.next_attempt_at<=now()
+          and tracking.account_generation is not distinct from candidate.account_generation
+          and not coalesce(tracking.payload->'_checkpoint'->'categories' ?| array['progress','collection','ratings','watchlist','trackingStatus','rewatch'],false)
+      ) then 1 else 0 end,
+      candidate.next_attempt_at,candidate.created_at,candidate.id
     ${lock?'for update of candidate skip locked':''} limit 1`;
 }
 
@@ -462,8 +472,17 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         await getSql().begin(async (sql) => {
           const completed =
             await sql`UPDATE outbox_actions SET state = 'succeeded', locked_at = NULL, last_error = NULL, payload = (payload - '_jobFailure') || ${outcome ? { _jobOutcome: outcome } : {}}::jsonb, updated_at = NOW() WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts} RETURNING id,payload`;
-          if (completed.length && action.purpose==='bootstrap' && action.connectionId && action.accountGeneration)
-            await sql`INSERT INTO sync_checkpoints(connection_id,kind,completed_at) VALUES(${action.connectionId},${'initial:'+action.kind+':'+action.accountGeneration},NOW()) ON CONFLICT(connection_id,kind) DO UPDATE SET completed_at=NOW(),updated_at=NOW()`;
+          if (completed.length && action.purpose==='bootstrap' && action.connectionId && action.accountGeneration) {
+            // Both schedules were covered by one initial census. A later list
+            // poll can reuse its read hint, just like a tracking poll.
+            const kinds = [action.kind];
+            if (action.kind === 'trakt.import' && action.payload.initialImport === true && action.payload.includeLists === true)
+              kinds.push('trakt.lists-import');
+            for (const kind of kinds)
+              await sql`insert into sync_checkpoints(connection_id,kind,completed_at)
+                values(${action.connectionId},${'initial:'+kind+':'+action.accountGeneration},now())
+                on conflict(connection_id,kind) do update set completed_at=now(),updated_at=now()`;
+          }
           if(completed.length&&action.payload.initialImport===true&&action.connectionId&&action.accountGeneration)
             await sql`update provider_connections c set settings=jsonb_set(c.settings,'{initialTraktImport,completedAt}',to_jsonb(now()::text),true)
               where c.id=${action.connectionId}::uuid and c.account_generation=${action.accountGeneration}::uuid and c.status='connected'
@@ -545,7 +564,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         // A refused local admission never attempted HTTP delivery. Keep the
         // claim generation monotonic while preserving the webhook's retry budget.
         const base=action.payload._webhookAttemptBase;
-        const capacityCredit=error instanceof ProviderQueueBusyError && action.kind==='webhook.deliver'
+        const capacityCredit=(error instanceof ProviderQueueBusyError || error instanceof ProviderHttpError&&error.localDeferred) && action.kind==='webhook.deliver'
           ? {_webhookAttemptBase:(typeof base==='number'&&Number.isInteger(base)&&base>=0&&base<action.attempts?base:0)+1}:{};
         await getSql().begin(async (sql) => {
           const failed =

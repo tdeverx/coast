@@ -1,0 +1,11 @@
+{
+  "boundary": "PostgreSQL container only, 2 CPUs/2 GiB; sampled during a subset of queue experiments, not colocated production app-plus-database resource demand. Cumulative I/O counters are not benchmark costs.",
+  "samples": 75,
+  "from": "2026-12-11T19:13:04.644Z",
+  "to": "2026-12-11T19:18:05.249Z",
+  "peakContainerMemoryBytes": 285687808,
+  "memoryLimitBytes": 2147483648,
+  "peakActiveDatabaseQueries": 5,
+  "peakReservedAdvisoryLockCount": 4,
+  "peakIdleTransactions": 1
+}

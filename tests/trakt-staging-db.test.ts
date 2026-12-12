@@ -144,7 +144,33 @@ run('history rechecks a legacy snapshot and keeps linked watches after a short p
   }
 }, 30_000);
 
-run('changed provider activity restarts incomplete census before applying observations',async()=>{
+run('scheduled history packs full pages but checkpoints a short page before reading further',async()=>{
+  const db=getDb(),id=await action(),reads:number[]=[];
+  const adapter=new TraktAdapter(async path=>{
+    if(path==='/sync/last_activities')return {all:'packed'};
+    const page=Number(new URL(path,'https://fixture.invalid').searchParams.get('page'));
+    reads.push(page);
+    if(page>3)throw new Error('Later page interrupted');
+    return Array.from({length:page===3?1:250},(_,i)=>({
+      id:page*250+i, watched_at:date(page*250+i), movie,
+    }));
+  },'client');
+  try {
+    await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
+    expect(reads).toEqual([1,2,3]);
+    await expect(execute(id,adapter)).rejects.toThrow('Later page interrupted');
+    expect(reads).toEqual([1,2,3,4]);
+    const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
+    expect(stage).toMatchObject({nextPage:4,phase:'fetching'});
+    const [count]=await db.select({n:sql<number>`count(*)::int`}).from(s.traktImportRecords)
+      .where(eq(s.traktImportRecords.stageId,stage.id));
+    expect(count.n).toBe(501);
+  } finally {
+    await db.update(s.outboxActions).set({state:'cancelled'}).where(eq(s.outboxActions.id,id));
+  }
+});
+
+run('changed provider activity preserves a complete positive census before its required recheck',async()=>{
   const db=getDb(),id=await action();let activity='first',pages=0;
   const adapter=new TraktAdapter(async(path)=>{
     if(path==='/sync/last_activities')return{all:activity};
@@ -155,8 +181,8 @@ run('changed provider activity restarts incomplete census before applying observ
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
   const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
-  expect(stage).toMatchObject({phase:'fetching',nextPage:1,restarts:1,activity:expect.stringMatching(/:second$/)});
-  expect(await db.select().from(s.traktImportRecords).where(eq(s.traktImportRecords.stageId,stage.id))).toHaveLength(0);
+  expect(stage).toMatchObject({phase:'applying',nextPage:3,restarts:0,activity:expect.stringMatching(/^history-through-empty-page:250:recheck:/)});
+  expect(await db.select().from(s.traktImportRecords).where(eq(s.traktImportRecords.stageId,stage.id))).toHaveLength(100);
   expect(pages).toBe(2);
   await db.update(s.outboxActions).set({state:'cancelled'}).where(eq(s.outboxActions.id,id));
   expect(await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id))).toHaveLength(0);
@@ -177,7 +203,9 @@ run('synthetic 2,000-event history completes in bounded chunks and retains every
     durations.push(performance.now()-start);maxPages=Math.max(maxPages,pages-before);
     if(complete)break;
   }
-  expect(complete).toBe(true);expect(pages).toBe(21);expect(maxPages).toBeLessThanOrEqual(5);expect(yields).toBeGreaterThan(20);
+  expect(complete).toBe(true);expect(pages).toBe(21);expect(maxPages).toBeLessThanOrEqual(5);
+  // Each worker slice checkpoints after at most five page reads or 100-record writes.
+  expect(yields).toBeGreaterThanOrEqual(Math.floor((pages+Math.ceil(count/100))/5));
   const [events]=await getDb().execute<{count:number}>(sql`select count(*)::int as count from tracking_events where user_id=${userId} and source='trakt' and source_event_id like ${`${connectionId}:history:1____:%`}`);
   expect(events.count).toBe(count);
   const sorted=[...durations].sort((a,b)=>a-b);
@@ -188,8 +216,12 @@ run('synthetic 2,000-event history completes in bounded chunks and retains every
 run('repeated activity changes back off with a fresh fence and a stable retry can converge',async()=>{
   const db=getDb(),id=await action();let version=0,changing=true;
   const adapter=new TraktAdapter(async(path)=>path==='/sync/last_activities'?{all:String(changing?++version:version)}:[],'client');
-  for(let restart=0;restart<3;restart++)await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
-  await expect(execute(id,adapter,4)).rejects.toThrow('changed repeatedly');
+  let backedOff=false;
+  for(let chunk=0;chunk<32&&!backedOff;chunk++){
+    try{await execute(id,adapter,4);}
+    catch(error){if(error instanceof JobYield)continue;expect(error).toMatchObject({message:expect.stringContaining('changed repeatedly')});backedOff=true;}
+  }
+  expect(backedOff).toBe(true);
   const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
   expect(stage).toMatchObject({phase:'fetching',nextPage:1,restarts:0,activity:expect.stringMatching(new RegExp(`:${version}$`))});
   expect((await db.select().from(s.trackingState).where(eq(s.trackingState.mediaId,mediaId)))[0].watched).toBe(true);

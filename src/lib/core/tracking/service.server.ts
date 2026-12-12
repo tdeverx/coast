@@ -328,14 +328,14 @@ async function applyChange(
   };
 }
 
-async function refreshAncestors(
+export async function refreshAncestors(
   tx: Transaction,
   userId: string,
   ids: string[],
-  rebuilding = false,
-  preserveTrackingStatus = rebuilding
+  { source = 'coast', rebuilding = false }: { source?: string; rebuilding?: boolean } = {}
 ) {
   if (!ids.length) return;
+  const preserveTrackingStatus = rebuilding || (source !== 'coast' && source !== 'playback');
   const changed = await tx.select().from(episodes).where(and(
     inArray(episodes.mediaId, ids), eq(episodes.isSpecial, false), sql`${episodes.seasonNumber}>0`,
   ));
@@ -347,10 +347,45 @@ async function refreshAncestors(
   const orderedParents = [...parents].sort(([leftId,leftKind],[rightId,rightKind]) =>
     (leftKind === 'show' ? 0 : 1) - (rightKind === 'show' ? 0 : 1) || leftId.localeCompare(rightId)
   );
-  for (const [parentId] of orderedParents) {
-    // This stable row also fences first-ever projections, which cannot be locked yet.
-    // SHARE allows other users' watches and FK checks, but fences membership import.
-    await tx.select({ id: media.id }).from(media).where(eq(media.id, parentId)).for('share');
+  if (orderedParents.length) {
+    // SHARE fences membership import, including first-ever projections.
+    // Acquire every show lock before season locks in the same stable order.
+    const parentIds = sql.join(orderedParents.map(([id]) => sql`${id}::uuid`), sql`,`);
+    await tx.execute(sql`select id from media where id in (${parentIds})
+      order by (kind='show') desc,id for share`);
+    if (source === 'trakt' || source === 'jellyfin' || rebuilding) {
+      // Provider imports preserve paused/dropped state. Aggregate each affected
+      // parent once without a separate projection round trip for every season.
+      await tx.execute(sql`
+        with children as (
+          select show_id as parent,media_id from episodes
+            where show_id in (${parentIds}) and not is_special and season_number>0
+          union all
+          select season_id,media_id from episodes
+            where season_id in (${parentIds}) and not is_special and season_number>0
+        ), totals as (
+          select p.id,count(m.id) as total,count(m.id) filter(where t.watched) as completed,
+            min(coalesce(t.play_count,0)) filter(where m.id is not null) as plays,max(t.last_watched_at) as latest
+          from media p left join children c on c.parent=p.id
+          left join media m on m.id=c.media_id and not m.catalogue_excluded
+          left join tracking_state t on t.user_id=${userId} and t.media_id=m.id
+          where p.id in (${parentIds}) group by p.id
+        )
+        insert into tracking_state(user_id,media_id,total_episodes,completed_episodes,watched,play_count,last_watched_at)
+          select ${userId}::uuid,id,total,completed,total>0 and completed=total,
+            ${rebuilding ? sql`coalesce(plays,0)` : source === 'jellyfin' ? sql`(total>0 and completed=total)::int`
+              : sql`case when total>0 and completed=total then plays else 0 end`},
+            latest from totals
+        on conflict(user_id,media_id) do update set
+          total_episodes=excluded.total_episodes, completed_episodes=excluded.completed_episodes,
+          watched=excluded.watched,
+          play_count=${rebuilding ? sql`excluded.play_count` : source === 'jellyfin'
+            ? sql`tracking_state.play_count+(excluded.watched and not tracking_state.watched)::int`
+            : sql`greatest(tracking_state.play_count,excluded.play_count)`},
+          last_watched_at=${rebuilding ? sql`excluded.last_watched_at` : sql`coalesce(excluded.last_watched_at,tracking_state.last_watched_at)`},
+          updated_at=now()`);
+      return refreshCollections(tx, userId, [...ids, ...parents.keys()], rebuilding, true);
+    }
   }
   const restoredParents: string[] = [];
   for (const [parentId, kind] of orderedParents) {
@@ -379,6 +414,9 @@ async function refreshAncestors(
     const completed = children.completed;
     const watched = total > 0 && completed === total;
     const dropped = preserveTrackingStatus && existing.dropped;
+    let playCount = existing.playCount;
+    if (rebuilding) playCount = children.minimumPlayCount;
+    else if (watched && !existing.watched) playCount++;
     const lastWatchedAt = children.lastWatchedAt ?? (rebuilding ? null : existing.lastWatchedAt);
     await tx
       .update(trackingState)
@@ -387,18 +425,14 @@ async function refreshAncestors(
         completedEpisodes: completed,
         watched,
         dropped,
-        playCount: rebuilding
-          ? children.minimumPlayCount
-          : !existing.watched && watched
-            ? existing.playCount + 1
-            : existing.playCount,
+        playCount,
         lastWatchedAt,
         updatedAt: new Date(),
       })
       .where(trackingKey(userId, parentId));
     if (existing.dropped && !dropped && !existing.paused) restoredParents.push(parentId);
   }
-  await refreshCollections(tx, userId, [...ids, ...parents.keys()], rebuilding);
+  await refreshCollections(tx, userId, [...ids, ...parents.keys()], rebuilding, source==='trakt'||source==='jellyfin');
   if (restoredParents.length) {
     const { enqueueTraktChangeInTransaction } = await import('#lib/sync/changes.server.js');
     for (const mediaId of restoredParents)
@@ -410,9 +444,11 @@ async function refreshCollections(
   tx: Transaction,
   userId: string,
   changedIds: string[],
-  rebuilding = false
+  rebuilding = false,
+  batch = false
 ) {
   let frontier = changedIds;
+  let nested = false;
   const ancestors = new Set<string>();
   while (frontier.length) {
     const relationships = await tx
@@ -424,12 +460,31 @@ async function refreshCollections(
           inArray(mediaRelationships.kind, ['collection', 'franchise'])
         )
       );
+    if (ancestors.size && relationships.length) nested = true;
     frontier = [];
     for (const { id } of relationships) {
       if (ancestors.has(id)) continue;
       ancestors.add(id);
       frontier.push(id);
     }
+  }
+  // A flat set of parent collections is independent. Nested franchises
+  // still need the ordered walk below to observe child changes first.
+  if (batch && !rebuilding && !nested && ancestors.size>0) {
+    const members = sql.join([...ancestors].map(id=>sql`${id}::uuid`),sql`,`);
+    await tx.execute(sql`
+      with totals as (
+        select r.parent_id, bool_and(coalesce(t.watched,false)) as watched, max(t.last_watched_at) as latest
+        from media_relationships r left join tracking_state t on t.user_id=${userId} and t.media_id=r.child_id
+        where r.parent_id in (${members}) and r.kind in ('collection','franchise')
+        group by r.parent_id
+      )
+      insert into tracking_state(user_id,media_id,watched,play_count,last_watched_at)
+        select ${userId}::uuid,parent_id,watched,watched::int,latest from totals order by parent_id
+      on conflict(user_id,media_id) do update set watched=excluded.watched,dropped=false,
+        play_count=tracking_state.play_count+(excluded.watched and not tracking_state.watched)::int,
+        last_watched_at=coalesce(excluded.last_watched_at,tracking_state.last_watched_at),updated_at=now()`);
+    return;
   }
   const visited = new Set<string>();
   const update = async (id: string): Promise<void> => {
@@ -522,7 +577,7 @@ export async function trackInTransaction(
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
   const result = await applyChange(tx, userId, input);
   if (result.progressChanged && !result.duplicate && !result.reviewRequired)
-    await refreshAncestors(tx, userId, [input.mediaId], false, input.source !== 'coast' && input.source !== 'playback');
+    await refreshAncestors(tx, userId, [input.mediaId], { source: input.source });
   if (result.changed && !result.reviewRequired && !result.duplicate) {
     const { emitWebhook } = await import('#lib/server/public-api/webhooks.server.js');
     await emitWebhook(
@@ -773,58 +828,66 @@ export async function rebuildHistoryInTransaction(
   clearPlayCount = false,
   preserveImportedCounts = false
 ) {
-  for (const mediaId of mediaIds) {
-    const previous = await ensureProjection(tx, userId, mediaId);
-    const events = await tx
-      .select()
-      .from(trackingEvents)
-      .where(
-        and(
-          eq(trackingEvents.userId, userId),
-          eq(trackingEvents.mediaId, mediaId),
-          eq(trackingEvents.applied, true)
-        )
-      )
-      .orderBy(asc(trackingEvents.createdAt), asc(trackingEvents.id));
-    const replay = (history: typeof events) =>
-      history.reduce(
-        (state, event) =>
-          projectTracking(state, {
-            action: event.action,
-            value: event.value ?? undefined,
-            rewatch: event.rewatch,
-            positionSeconds: event.positionSeconds ?? undefined,
-            durationSeconds: event.durationSeconds ?? undefined,
-            occurredAt: event.occurredAtKnown ? event.occurredAt : null,
-          }).state,
-        emptyTrackingState()
-      );
-    const state = replay(events);
-    const deleted = removed.filter((event) => event.mediaId === mediaId && event.applied);
-    const original = replay(
-      [...events, ...deleted].sort(
-        (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)
-      )
-    );
-    // Jellyfin supplies a cumulative count, not an event for each historical play.
-    // Keep that surplus unless its imported watch summary is explicitly removed.
-    if (!clearPlayCount && (preserveImportedCounts || !deleted.some((event) => event.action === 'watch' && event.source === 'jellyfin')))
-      state.playCount += Math.max(0, previous.playCount - original.playCount);
-    await tx
-      .update(trackingState)
-      .set({
-        watched: state.watched,
-        playCount: state.playCount,
-        positionSeconds: state.positionSeconds,
-        durationSeconds: state.durationSeconds ?? previous.durationSeconds,
-        lastWatchedAt: state.lastWatchedAt,
-        updatedAt: new Date(),
-      })
-      .where(trackingKey(userId, mediaId));
-    // Old edition-specific seeks must not override the rebuilt canonical position.
-    if (!preserveImportedCounts || clearPlayCount || state.positionSeconds !== previous.positionSeconds)
-      await tx.delete(editionProgress)
-        .where(and(eq(editionProgress.userId, userId), eq(editionProgress.mediaId, mediaId)));
+  // Bound the replay working set. Keep each title's event order and rebuild
+  // parents after all changed children have their final projections.
+  const ids = [...new Set(mediaIds)].sort();
+  const removedByTitle = Map.groupBy(removed.filter(event => event.applied), event => event.mediaId);
+  // A season removal often leaves few or no events. Process those titles
+  // together, falling back to smaller reads for heavily replayed titles.
+  const titleLimit = 1000;
+  const eventLimit = 1800;
+  for (let offset = 0; offset < ids.length; offset += titleLimit) {
+    const batch = ids.slice(offset, offset + titleLimit);
+    await tx.insert(trackingState).values(batch.map(mediaId => ({userId, mediaId}))).onConflictDoNothing();
+    const states = await tx.select().from(trackingState).where(and(eq(trackingState.userId,userId),
+      inArray(trackingState.mediaId,batch))).orderBy(asc(trackingState.mediaId)).for('update');
+    const read = (keys: string[]) => tx.select().from(trackingEvents).where(and(eq(trackingEvents.userId,userId),
+      inArray(trackingEvents.mediaId,keys),eq(trackingEvents.applied,true)))
+      .orderBy(asc(trackingEvents.createdAt),asc(trackingEvents.id));
+    const probe = batch.length > 100 ? await read(batch).limit(eventLimit + 1) : undefined;
+    const size = probe && probe.length <= eventLimit ? batch.length : 100;
+    for (let start = 0; start < states.length; start += size) {
+      const window = states.slice(start, start + size);
+      const history = probe && size === batch.length ? probe : await read(window.map(state => state.mediaId));
+      const eventsByTitle = Map.groupBy(history, event => event.mediaId);
+      const replay = (history: (typeof trackingEvents.$inferSelect)[]) =>
+        history.reduce(
+          (state, event) =>
+            projectTracking(state, {
+              action: event.action,
+              value: event.value ?? undefined,
+              rewatch: event.rewatch,
+              positionSeconds: event.positionSeconds ?? undefined,
+              durationSeconds: event.durationSeconds ?? undefined,
+              occurredAt: event.occurredAtKnown ? event.occurredAt : null,
+            }).state,
+          emptyTrackingState()
+        );
+      const reset: string[] = [];
+      const updates = window.map(previous => {
+        const {mediaId} = previous;
+        const events = eventsByTitle.get(mediaId) ?? [];
+        const state = replay(events);
+        const deleted = removedByTitle.get(mediaId) ?? [];
+        // Preserve the surplus from cumulative provider counts unless the
+        // imported summary itself was explicitly removed.
+        if (!clearPlayCount && (preserveImportedCounts || !deleted.some(event => event.action === 'watch' && event.source === 'jellyfin'))) {
+          const original = replay([...events, ...deleted].sort(
+            (a,b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)));
+          state.playCount += Math.max(0, previous.playCount - original.playCount);
+        }
+        if (!preserveImportedCounts || clearPlayCount || state.positionSeconds !== previous.positionSeconds) reset.push(mediaId);
+        return {mediaId, watched: state.watched, plays: state.playCount, position: state.positionSeconds,
+          duration: state.durationSeconds ?? previous.durationSeconds, latest: state.lastWatchedAt};
+      });
+      await tx.execute(sql`update tracking_state s set watched=b.watched,play_count=b.plays,
+        position_seconds=b.position,duration_seconds=b.duration,last_watched_at=b.latest,updated_at=now()
+        from jsonb_to_recordset(${JSON.stringify(updates)}::text::jsonb)
+          b("mediaId" uuid,watched boolean,plays integer,position real,duration real,latest timestamptz)
+        where s.user_id=${userId} and s.media_id=b."mediaId"`);
+      if (reset.length) await tx.delete(editionProgress)
+        .where(and(eq(editionProgress.userId,userId),inArray(editionProgress.mediaId,reset)));
+    }
   }
-  await refreshAncestors(tx, userId, mediaIds, true);
+  await refreshAncestors(tx, userId, mediaIds, { rebuilding: true });
 }

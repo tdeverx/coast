@@ -24,6 +24,72 @@ export async function readingFileReference(book:JellyfinBook,resolveEdition=true
  if(!resolveEdition||!edition||!/^(?:OL[1-9][0-9]{0,19}M|[0-9]{9}[0-9X]|[0-9]{13})$/.test(edition))return null;
  const externalId=await readingWorkForEdition(edition);return externalId?{provider:'openlibrary',externalId}:null;
 }
+type ReadingAccount = {userId:string;connectionId:string;instanceId:string;generation:string;expectedResetId?:string|null};
+type ReadingTx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
+async function lockReadingAccount(tx:ReadingTx, {userId,connectionId,instanceId,generation,expectedResetId}:ReadingAccount) {
+  const [account]=await tx.select({connection:providerConnections}).from(providerConnections).innerJoin(providerInstances,eq(providerInstances.id,providerConnections.instanceId)).innerJoin(users,eq(users.id,providerConnections.userId)).where(and(eq(providerConnections.id,connectionId),eq(providerConnections.userId,userId),eq(providerConnections.instanceId,instanceId),eq(providerConnections.accountGeneration,generation),eq(providerConnections.status,'connected'),eq(providerInstances.enabled,true),eq(users.disabled,false))).for('update',{of:providerConnections});
+  if(!account)throw new AppError(410,'This connected account changed.');
+  if(expectedResetId!==undefined&&(account.connection.settings.userSyncResetId??null)!==expectedResetId)throw new JobYield();
+  await assertJobLease(tx,true);
+}
+
+function openLibraryEdition(book:JellyfinBook) {
+ const id=jellyfinOpenLibraryId(Object.entries(book.ProviderIds).find(([key])=>key.toLowerCase()==='openlibrary')?.[1]);
+ return id?.endsWith('M')?id:undefined;
+}
+
+/** Only renew exact, unambiguous file links. Replacements and conflicting
+ * identifiers go through observeReadingFile, including its durable quarantine. */
+export async function renewReadingFiles(account:ReadingAccount, files:{book:JellyfinBook;version:string}[],
+  access:boolean, scanId:string|undefined, kinds:string[]) {
+ const {instanceId,userId,connectionId}=account;
+ const incoming:{key:string;version:string;format:string;title:string;added?:string;editionId?:string;provider:string;external:string}[]=[];
+ for (const {book,version} of files) {
+  const format=bookFormat(book);
+  if (!format) continue;
+  const reference=await readingFileReference(book,false);
+  if (!reference) continue;
+  incoming.push({key:jellyfinItemKey(book.Id),version,format,title:book.Name??'',added:jellyfinAddedDate(book.DateCreated),
+    editionId:openLibraryEdition(book),provider:reference.provider,external:reference.externalId});
+ }
+ if (!kinds.length || !incoming.length || new Set(incoming.map(row=>row.key)).size!==incoming.length) return new Set<string>();
+ return getDb().transaction(async tx=>{
+  const source=sql`jsonb_to_recordset(${JSON.stringify(incoming)}::jsonb)
+    as i(key text,version text,format text,title text,added text,"editionId" text,provider text,external text)`;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'reading-file:'+instanceId+':'}||i.key,0))
+    from ${source} order by i.key`);
+  await lockReadingAccount(tx,account);
+  const matches=await tx.execute<{key:string;id:string;work:string;version:string;format:string}>(sql`
+    select i.key,p.id,p.media_id as work,i.version,i.format from ${source}
+    join provider_items p on p.instance_id=${instanceId} and p.external_id=i.key
+    join reading_works w on w.id=p.media_id and w.kind=p.kind
+    join work_editions e on e.instance_id=p.instance_id and e.external_id=i.key and e.work_id=w.id
+    join work_identifiers x on x.work_id=w.id and x.kind=w.kind and x.provider=i.provider and x.external_id=i.external
+    where w.kind in (${sql.join(kinds.map(k=>sql`${k}`),sql`,`)})
+      and e.metadata->>'version'=i.version and e.metadata->>'identityConflict'='false' and e.format=i.format
+      and e.metadata->>'openLibraryEditionId' is not distinct from i."editionId"
+      and p.snapshot->>'version'=i.version and p.snapshot->>'title'=i.title and p.snapshot->>'format'=i.format
+      and (i.added is null or p.snapshot->>'addedAt'=i.added)
+      and not exists(select 1 from work_identifiers other where other.provider=i.provider and other.external_id=i.external
+        and other.kind in ('book','comic') and other.work_id<>w.id)
+      and not exists(select 1 from work_editions other where other.instance_id=p.instance_id
+        and replace(lower(other.external_id),'-','')=i.key and other.id<>e.id)
+      and not exists(select 1 from provider_items other where other.instance_id=p.instance_id
+        and replace(lower(other.external_id),'-','')=i.key and other.id<>p.id)`);
+  if(matches.length) {
+   await tx.update(providerItems).set({lastSeenAt:new Date()}).where(inArray(providerItems.id,matches.map(row=>row.id)));
+   if(access) {
+    const source={reading:true,identityConflict:false};
+    await tx.insert(availability).values(matches.map(row=>({userId,connectionId,mediaId:row.work,providerItemId:row.id,
+      sourceId:'default',container:row.format,edition:row.version,state:'available' as const,scanId,source,verifiedAt:new Date()})))
+      .onConflictDoUpdate({target:[availability.userId,availability.connectionId,availability.providerItemId,availability.sourceId],
+       set:{mediaId:sql`excluded.media_id`,container:sql`excluded.container`,edition:sql`excluded.edition`,state:'available',scanId,source,verifiedAt:new Date()}});
+   }
+  }
+  return new Set(matches.map(row=>row.key));
+ });
+}
+
 /** Shared metadata is an exact file link; access observations always belong to an authenticated user. */
 export async function observeReadingFile(input:{userId:string;connectionId:string;instanceId:string;generation:string;workId:string;book:JellyfinBook;edition:string;scanId?:string;access?:boolean;expectedResetId?:string|null;reference?:ReadingIdentity|null}){
  const {userId,connectionId,instanceId,generation,workId,book,edition,scanId}=input,format=bookFormat(book);
@@ -42,10 +108,7 @@ export async function observeReadingFile(input:{userId:string;connectionId:strin
  }
  const result=await getDb().transaction(async tx=>{
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`reading-file:${instanceId}:${key}`},0))`);
-  const [account]=await tx.select({connection:providerConnections}).from(providerConnections).innerJoin(providerInstances,eq(providerInstances.id,providerConnections.instanceId)).innerJoin(users,eq(users.id,providerConnections.userId)).where(and(eq(providerConnections.id,connectionId),eq(providerConnections.userId,userId),eq(providerConnections.instanceId,instanceId),eq(providerConnections.accountGeneration,generation),eq(providerConnections.status,'connected'),eq(providerInstances.enabled,true),eq(users.disabled,false))).for('update',{of:providerConnections});
-  if(!account)throw new AppError(410,'This connected account changed.');
-  if(input.expectedResetId!==undefined&&(account.connection.settings.userSyncResetId??null)!==input.expectedResetId)throw new JobYield();
-  await assertJobLease(tx,true);
+  await lockReadingAccount(tx,{userId,connectionId,instanceId,generation,expectedResetId:input.expectedResetId});
   const [work]=await tx.select({kind:readingWorks.kind}).from(readingWorks).where(eq(readingWorks.id,workId));if(!work)throw new AppError(404,'Reading work not found.');
   const editions=await tx.select().from(workEditions).where(and(eq(workEditions.instanceId,instanceId),sql`replace(lower(${workEditions.externalId}),'-','')=${key}`)).orderBy(workEditions.id);
   const mappings=await tx.select().from(providerItems).where(and(eq(providerItems.instanceId,instanceId),sql`replace(lower(${providerItems.externalId}),'-','')=${key}`)).orderBy(providerItems.id);
@@ -70,8 +133,8 @@ export async function observeReadingFile(input:{userId:string;connectionId:strin
    return {conflict:true as const,newlyHeld:!!needsHold.length||!!availabilityHeld.length||(!editions.length&&!mappings.length)};
   }
   const existing=editions[0],previous=mappings[0];
-  const libraryId=jellyfinOpenLibraryId(Object.entries(book.ProviderIds).find(([key])=>key.toLowerCase()==='openlibrary')?.[1]);
-  const editionMetadata={version:edition,identityConflict:false,...(libraryId?.endsWith('M')?{openLibraryEditionId:libraryId}:{})};
+  const libraryId=openLibraryEdition(book);
+  const editionMetadata={version:edition,identityConflict:false,...(libraryId?{openLibraryEditionId:libraryId}:{})};
   if(existing)await tx.update(workEditions).set({format,metadata:editionMetadata}).where(eq(workEditions.id,existing.id));
   else await tx.insert(workEditions).values({workId,instanceId,externalId:key,format,metadata:editionMetadata});
   const snapshot={format,title:book.Name??'',version:edition,addedAt:jellyfinAddedDate(book.DateCreated)??previous?.snapshot.addedAt};

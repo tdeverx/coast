@@ -449,6 +449,8 @@ const metadataColumns = () => ({
 export const metadataSnapshots = pgTable(
   'metadata_snapshots',
   {
+    contentHash: text('content_hash'),
+    branchHash: text('branch_hash'),
     id: uuid('id').primaryKey().defaultRandom(),
     mediaId: uuid('media_id')
       .notNull()
@@ -620,6 +622,7 @@ export const trackingState = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.mediaId] }),
+    index('tracking_state_media_idx').on(t.mediaId,t.userId),
     index('tracking_state_recent_idx').on(t.userId, t.updatedAt),
     index('tracking_state_paused_idx').on(t.userId, t.updatedAt).where(sql`${t.paused}`),
     check('tracking_nonnegative', sql`${t.playCount} >= 0 and ${t.positionSeconds} >= 0`),
@@ -1805,3 +1808,18 @@ export const analyticsOpenings = pgTable('analytics_openings', {
   day:date('day').notNull(), periodId:uuid('period_id').notNull().references(()=>analyticsPeriods.id),
   openedAt:analyticsTime('opened_at').notNull(), archivedObserved:boolean('archived_observed').notNull().default(false),
 },t=>[primaryKey({columns:[t.day,t.userId,t.workId,t.periodId]}),index('analytics_openings_work_idx').on(t.workId,t.openedAt)]);
+
+// Cached digests only. Source rows and provider receipts remain authoritative.
+export const trackingHashes = pgTable('tracking_hashes', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  category: text('category').notNull(),
+  level: text('level').notNull(),
+  node: uuid('node').notNull(),
+  parent: uuid('parent'),
+  digest: text('digest'),
+}, t => [
+  primaryKey({columns:[t.userId,t.category,t.level,t.node]}),
+  index('tracking_hash_children').on(t.userId,t.category,t.level,t.parent),
+  index('tracking_hash_leaf').on(t.node).where(sql`${t.level} = 'leaf'`),
+  index('tracking_hash_dirty').on(t.userId,t.category).where(sql`${t.digest} is null`),
+]);

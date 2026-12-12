@@ -1,0 +1,207 @@
+import { createHash } from 'node:crypto';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { artworkKeys } from '#lib/artwork.js';
+import {
+  lockCatalogueIdentities,
+  snapshotPatch,
+  type CatalogueTransaction
+} from '#lib/catalogue/service.server.js';
+import { conflictingIds, jellyfinCatalogueIdentity } from '#lib/catalogue/tmdb-match.server.js';
+import type { AvailableItem } from '#lib/providers/contracts.js';
+import {
+  externalIds,
+  jellyfinCatalogueIssues,
+  metadataSnapshots,
+  providerItems,
+  workFeatures
+} from '#lib/server/db/schema.js';
+
+export const episodePlacement = (id: ReturnType<typeof sql>) => sql<string | null>`(
+    select jsonb_build_array(e.show_id,e.season_number,e.episode_number,
+      (select title from metadata_snapshots tmdb where tmdb.media_id=e.media_id and tmdb.provider='tmdb'
+        order by tmdb.updated_at desc,tmdb.id limit 1))::text
+    from episodes e where e.media_id=${id}
+  )`;
+
+/** Fingerprint shared presentation only. Personal playback and access stay in
+ * the authenticated scan, even when this item is already linked. */
+export function preparePresentation(item: AvailableItem, instanceId: string, library: boolean) {
+  item.metadata.artwork = Object.fromEntries(
+    artworkKeys.flatMap((type) => {
+      const image = item.artwork?.[type];
+      return image
+        ? [
+            [
+              type,
+              `/api/v1/artwork/${instanceId}/${encodeURIComponent(item.id)}/${type}?tag=${encodeURIComponent(image.tag)}&index=${image.index}`
+            ]
+          ]
+        : [];
+    })
+  );
+  item.metadata.posterPath = item.metadata.artwork.primary;
+  item.metadata.backdropPath = item.metadata.artwork.backdrop;
+  if (library)
+    return createHash('sha256')
+      .update(JSON.stringify([item.metadata, item.addedAt, item.access?.locationType, item.access?.sourceType]))
+      .digest('hex');
+}
+
+/** First mapping only. A change of owner, edition, placement or title always
+ * stays with the full matcher, as does a missing parent or partial catalogue. */
+export async function linkCataloguePage(
+  tx: CatalogueTransaction,
+  instanceId: string,
+  items: AvailableItem[],
+  library: boolean
+) {
+  const provider = 'jellyfin:' + instanceId;
+  const inputs = items.map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    tmdb: item.metadata.externalIds!.tmdb,
+    parent: item.showId,
+    season: item.seasonNumber,
+    episode: item.episodeNumber
+  }));
+  if (new Set(inputs.map((item) => item.id)).size !== inputs.length) return [];
+  await lockCatalogueIdentities(
+    tx,
+    inputs.map((item) => 'jellyfin-match:' + instanceId + ':' + item.id)
+  );
+  const matches = await tx.execute<{
+    id: string;
+    work: string;
+    title: string;
+    ids: unknown;
+    placement: string | null;
+  }>(sql`
+    select i.id,m.id as work,coalesce(meta.title,m.title) as title,meta.raw->'externalIds' as ids,
+      case when i.kind='episode' then ${episodePlacement(sql`m.id`)} end as placement
+    from jsonb_to_recordset(${JSON.stringify(inputs)}::jsonb) i(id text,kind text,tmdb text,parent text,season int,episode int)
+    join external_ids x on x.provider='tmdb' and x.media_kind=i.kind and x.external_id=i.tmdb
+    join media m on m.id=x.media_id and m.kind=i.kind and not m.catalogue_excluded
+    join metadata_snapshots meta on meta.media_id=m.id and meta.provider='tmdb' and meta.raw->>'externalId'=i.tmdb
+    left join provider_items pi on pi.instance_id=${instanceId} and pi.external_id=i.id
+    where (pi.id is null or (${library} and pi.media_id=m.id and pi.kind=i.kind
+      and not (pi.snapshot ? 'catalogueMatch') and not (pi.snapshot ? 'screenAccess')))
+      and not exists(select 1 from external_ids o where o.provider=${provider} and o.media_kind=i.kind and o.external_id=i.id)
+      and (i.kind in ('movie','show') or (i.kind='episode' and i.episode>0 and i.season>0 and exists(
+        select 1 from episodes ep join provider_items parent on parent.media_id=ep.show_id
+          and parent.kind='show' and parent.instance_id=${instanceId} and parent.external_id=i.parent
+        join media parent_show on parent_show.id=ep.show_id and not parent_show.catalogue_excluded
+        join external_ids root on root.media_id=ep.show_id and root.provider='tmdb' and root.media_kind='show'
+          and root.external_id=parent.snapshot->'externalIds'->>'tmdb'
+        where ep.media_id=m.id and ep.season_number=i.season and ep.episode_number=i.episode
+          and parent.snapshot ? 'catalogueMatch'
+          and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
+            and story.external_id=root.external_id and story.media_kind='season')
+      )))`);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const seen = new Set<string>(),
+    ambiguous = new Set<string>();
+  for (const { work } of matches) {
+    if (seen.has(work)) ambiguous.add(work);
+    seen.add(work);
+  }
+  const verified = matches.filter((row) => {
+    const item = byId.get(row.id)!;
+    return (
+      !ambiguous.has(row.work) &&
+      !conflictingIds(item, row.ids) &&
+      (item.kind !== 'episode' || row.title.trim().normalize() === item.metadata.title.trim().normalize())
+    );
+  });
+  if (!verified.length) return [];
+  await lockCatalogueIdentities(
+    tx,
+    verified.map((row) => 'metadata:' + row.work)
+  );
+  const existing = await tx
+    .select({ id: metadataSnapshots.mediaId })
+    .from(metadataSnapshots)
+    .where(
+      and(
+        eq(metadataSnapshots.instanceId, instanceId),
+        eq(metadataSnapshots.provider, 'jellyfin'),
+        inArray(
+          metadataSnapshots.mediaId,
+          verified.map((row) => row.work)
+        )
+      )
+    );
+  const prior = new Set(existing.map((row) => row.id));
+  const fresh = verified
+    .filter((row) => !prior.has(row.work))
+    .map((row) => {
+      const item = byId.get(row.id)!;
+      const libraryHash = preparePresentation(item, instanceId, library);
+      return {
+        item,
+        mediaId: row.work,
+        snapshot: {
+          ...item.metadata,
+          addedAt: item.addedAt,
+          libraryHash,
+          catalogueMatch: jellyfinCatalogueIdentity(item),
+          cataloguePlacement: row.placement
+        }
+      };
+    });
+  if (!fresh.length) return [];
+  const written = await tx
+    .insert(providerItems)
+    .values(
+      fresh.map(({ item, mediaId, snapshot }) => ({
+        instanceId,
+        mediaId,
+        externalId: item.id,
+        kind: item.kind,
+        snapshot
+      }))
+    )
+    .onConflictDoUpdate({
+      target: [providerItems.instanceId, providerItems.externalId],
+      set: {
+        snapshot: sql`excluded.snapshot || case when not (excluded.snapshot ? 'addedAt') and provider_items.snapshot ? 'addedAt'
+      then jsonb_build_object('addedAt',provider_items.snapshot->'addedAt') else '{}'::jsonb end`,
+        lastSeenAt: new Date()
+      },
+      setWhere: sql`provider_items.media_id=excluded.media_id and provider_items.kind=excluded.kind`
+    })
+    .returning({ id: providerItems.id });
+  if (written.length !== fresh.length) throw new Error('A Jellyfin catalogue mapping changed. Retry the page.');
+  await tx
+    .insert(externalIds)
+    .values(fresh.map(({ item, mediaId }) => ({ mediaId, provider, externalId: item.id, mediaKind: item.kind })));
+  await tx.insert(metadataSnapshots).values(
+    fresh.map(({ item, mediaId }) => ({
+      mediaId,
+      provider: 'jellyfin',
+      instanceId,
+      language: item.metadata.language || 'en-US',
+      region: item.metadata.region || 'GB',
+      ...snapshotPatch({ ...item.metadata, externalIds: undefined })
+    }))
+  );
+  const features = fresh.flatMap(({ item, mediaId }) =>
+    item.metadata.tasteFeatures
+      ? [{ workId: mediaId, provider: 'jellyfin', features: item.metadata.tasteFeatures }]
+      : []
+  );
+  if (features.length)
+    await tx
+      .insert(workFeatures)
+      .values(features)
+      .onConflictDoUpdate({
+        target: [workFeatures.workId, workFeatures.provider],
+        set: { features: sql`excluded.features`, updatedAt: new Date() }
+      });
+  const ids = fresh.map(({ item }) => item.id);
+  await tx
+    .delete(jellyfinCatalogueIssues)
+    .where(
+      and(eq(jellyfinCatalogueIssues.instanceId, instanceId), inArray(jellyfinCatalogueIssues.externalId, ids))
+    );
+  return ids;
+}

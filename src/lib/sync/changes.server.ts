@@ -4,7 +4,7 @@ import type { MediaCategory } from '#lib/media/model.js';
 import { context } from '#lib/server/diagnostics/index.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { supportsProviderField } from '#lib/providers/capabilities.js';
-import { and, eq, inArray, asc, sql, isNull } from 'drizzle-orm';
+import { and, eq, ne, inArray, asc, sql, isNull } from 'drizzle-orm';
 import { getDb, type Database } from '#lib/server/db/index.js';
 import {
   providerConnections,
@@ -73,49 +73,49 @@ async function traktConnectionsForMedia(tx: Transaction, userId: string, mediaId
 }
 
 /** Shares the existing transaction so native state and outbound intent cannot diverge. */
-export async function enqueueInTransaction(
-  tx: Transaction,
-  action: {
-    userId: string;
-    connectionId?: string;
-    kind: string;
-    payload: Record<string, unknown>;
-    compactionKey?: string;
+type QueuedChange = {
+  userId: string;
+  connectionId?: string;
+  kind: string;
+  payload: Record<string, unknown>;
+  compactionKey?: string;
+};
+
+export async function enqueueInTransaction(tx: Transaction, action: QueuedChange) {
+  return enqueueChanges(tx, action.userId, action.connectionId, [action]);
+}
+
+/** Callers supply distinct keys for a single connection. Retain one independent
+ * job and version per intent, compacting pending work under one account lock. */
+async function enqueueChanges(tx:Transaction, userId:string, connectionId:string|undefined, changes:Omit<QueuedChange,'userId'|'connectionId'>[]) {
+  if (!changes.length) return;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${connectionId??'local'}`},0))`);
+  const keys = changes.flatMap(change => change.compactionKey ? [change.compactionKey] : []);
+  if (keys.length) {
+    const replaced = await tx.update(outboxActions).set({
+      state: 'cancelled', lastError: 'Replaced by a newer pending edit.', updatedAt: new Date(),
+    }).where(and(
+      eq(outboxActions.userId, userId),
+      connectionId ? eq(outboxActions.connectionId, connectionId) : isNull(outboxActions.connectionId),
+      eq(outboxActions.state, 'pending'), inArray(outboxActions.compactionKey, keys),
+    )).returning({ id: outboxActions.id });
+    if (replaced.length) await tx.delete(notifications).where(and(eq(notifications.userId,userId),
+      inArray(notifications.sourceKey,replaced.map(old => `outbox:${old.id}`))));
   }
-) {
-  const { userId, connectionId, compactionKey } = action;
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${connectionId??'local'}`},0))`
-  );
-  if (compactionKey) {
-    const replaced = await tx
-      .update(outboxActions)
-      .set({
-        state: 'cancelled',
-        lastError: 'Replaced by a newer pending edit.',
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(outboxActions.userId, userId),
-          connectionId ? eq(outboxActions.connectionId, connectionId) : isNull(outboxActions.connectionId),
-          eq(outboxActions.state, 'pending'),
-          eq(outboxActions.compactionKey, compactionKey)
-        )
-      )
-      .returning({ id: outboxActions.id });
-    if (replaced.length)
-      await tx.delete(notifications).where(
-        and(
-          eq(notifications.userId, userId),
-          inArray(
-            notifications.sourceKey,
-            replaced.map((old) => `outbox:${old.id}`)
-          )
-        )
-      );
-  }
-  await tx.insert(outboxActions).values({ correlationId: correlationId(context.getStore()), ...action, createdAt: sql`clock_timestamp()` });
+  await tx.insert(outboxActions).values(changes.map(change=>({
+    ...change,userId,connectionId,correlationId:correlationId(context.getStore()),createdAt:sql`clock_timestamp()`,
+  })));
+}
+
+export async function enqueueJellyfinIntents(tx:Transaction, userId:string, connectionId:string,
+  intents: (typeof reconciliationIntents.$inferSelect)[]) {
+  await enqueueChanges(tx,userId,connectionId,intents.map(intent=>({
+    kind:'jellyfin.reconcile',
+    payload:{mediaId:intent.workId,field:intent.category==='history'?'watched':intent.category,
+      value:intent.category==='progress'?Number(intent.value.positionSeconds):Boolean(intent.value.value),
+      playCount:intent.value.playCount,durationSeconds:intent.value.durationSeconds,intentVersion:intent.version,backfill:true},
+    compactionKey:`jellyfin-reconcile:${intent.workId}:${intent.category}`,
+  })));
 }
 
 /** List edits retain their delivery intent in the same canonical transaction. */
@@ -273,6 +273,16 @@ export async function enqueueSyncValueInTransaction(
   excludeConnectionId?: string,
   watchEventId?: string
 ) {
+  if(category==='progress'&&!Number(value.durationSeconds))return;
+  // A first-provider import has no other destination. Avoid its capability,
+  // identity and projection queries; actual recipients retain all checks below.
+  const providers:('jellyfin'|'trakt')[]=category==='favourite'?['jellyfin']:
+    category==='history'||category==='progress'?['jellyfin','trakt']:['trakt'];
+  const [destination]=await tx.select({id:providerConnections.id}).from(providerConnections)
+    .innerJoin(providerInstances,eq(providerInstances.id,providerConnections.instanceId))
+    .where(and(eq(providerConnections.userId,userId),eq(providerConnections.status,'connected'),eq(providerInstances.enabled,true),
+      inArray(providerInstances.provider,providers),excludeConnectionId?ne(providerConnections.id,excludeConnectionId):undefined)).limit(1);
+  if(!destination)return;
   if (category === 'history' || category === 'favourite')
     await enqueueJellyfinChange(
       tx,

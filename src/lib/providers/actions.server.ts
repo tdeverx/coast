@@ -178,7 +178,7 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
     if (!action.connectionId)
       throw new PermanentActionError('The Trakt connection is unavailable.');
     const { importTrakt } = await import('#lib/sync/trakt-import.server.js');
-    const result=await importTrakt(action.userId, action.connectionId, 'tracking');
+    const result=await importTrakt(action.userId, action.connectionId, action.payload.initialImport === true && action.payload.includeLists === true ? 'initial' : 'tracking');
     return {applied:result.imported,review:result.review};
   });
   register('trakt.lists-import', async (action) => {

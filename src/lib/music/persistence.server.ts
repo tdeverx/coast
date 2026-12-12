@@ -247,12 +247,12 @@ export async function recordImportedMusicListens(tx: Transaction,userId:string,t
     if(!events.length)continue;
     added+=events.length;
     await tx.insert(musicProgress).values({userId,trackId,playCount:events.length}).onConflictDoUpdate({target:[musicProgress.userId,musicProgress.trackId],set:{playCount:sql`${musicProgress.playCount}+${events.length}`,positionSeconds:0,updatedAt:new Date()}});
-    const {emitWebhook}=await import('#lib/server/public-api/webhooks.server.js');
+    const {emitWebhooks}=await import('#lib/server/public-api/webhooks.server.js');
     const byBatch=new Map(events.map(event=>[event.batchId,event]));
-    for(const row of rows){
+    await emitWebhooks(tx,userId,'music.listened',rows.flatMap(row=>{
       const event=byBatch.get(row.batchId);
-      if(event)await emitWebhook(tx,userId,'music.listened',{workId:trackId,listenId:event.id,occurredAt:event.occurredAt?.toISOString()??null,occurredAtKnown:false});
-    }
+      return event?[{workId:trackId,listenId:event.id,occurredAt:event.occurredAt?.toISOString()??null,occurredAtKnown:false}]:[];
+    }));
   }
   return added;
 }

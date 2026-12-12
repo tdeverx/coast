@@ -31,10 +31,11 @@ export async function homeData(userId: string, viewerConfig?: FeatureConfig) {
 
 async function trackedHeroId(userId: string, saved: boolean) {
   const watched = rewatchFields(userId, sql`m.id`, sql`t`).watched;
+  const recency = saved ? sql`updated_at` : sql`coalesce(last_watched_at,updated_at)`;
   const [row] = await getDb().execute<{ id: string }>(sql`
     with recent as (
       select media_id from tracking_state where user_id=${userId}
-      order by updated_at desc limit 300
+      order by ${recency} desc,media_id limit 300
     )
     select coalesce(e.show_id, se.show_id, m.id) as id
     from tracking_state t join media m on m.id=t.media_id
@@ -45,7 +46,7 @@ async function trackedHeroId(userId: string, saved: boolean) {
       and ${saved
         ? sql`t.watchlist and not ${watched} and not t.dropped and t.completed_episodes=0 and m.kind in ('movie','show','season','episode')`
         : sql`${watched} and m.kind in ('movie','episode')`}
-    order by t.updated_at desc limit 1
+    order by ${saved ? sql`t.updated_at` : sql`coalesce(t.last_watched_at,t.updated_at)`} desc,t.media_id limit 1
   `);
   return row?.id;
 }

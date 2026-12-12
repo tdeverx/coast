@@ -358,7 +358,6 @@ export function instanceServerUrl(instance: Pick<typeof providerInstances.$infer
 export async function instanceFetchConfig(
   instance: Pick<typeof providerInstances.$inferSelect, 'provider' | 'baseUrl' | 'settings'>
 ): Promise<ProviderFetchConfig> {
-  const config = await getConfig();
   const fixed = ['tmdb', 'trakt', 'igdb', 'steam', 'comic-vine'].includes(instance.provider);
   if (
     fixed &&
@@ -373,8 +372,11 @@ export async function instanceFetchConfig(
   const baseUrl = instanceServerUrl(instance);
   if (baseUrl !== instance.baseUrl && instance.settings.allowPrivateNetwork !== true)
     throw new Error('Approve private network access to use the Jellyfin LAN URL.');
+  // Fixed providers use the exact origin above and HTTPS port 443. Only
+  // configurable servers consult the administrator's host and port lists.
+  const config = fixed ? null : await getConfig();
   if (
-    !fixed &&
+    config &&
     config.serverAllowlist.length &&
     ![instance.baseUrl, baseUrl].every(url => config.serverAllowlist.some(entry => entry === new URL(url).hostname || entry === url))
   )
@@ -384,7 +386,7 @@ export async function instanceFetchConfig(
     provider: instance.provider,
     approved: instance.settings.approved === true,
     allowPrivateNetwork: instance.settings.allowPrivateNetwork === true,
-    allowedPorts: fixed ? [443] : config.allowedProviderPorts,
+    allowedPorts: config ? config.allowedProviderPorts : [443],
   };
 }
 

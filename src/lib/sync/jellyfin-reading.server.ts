@@ -6,7 +6,7 @@ import {getFeatureConfig,sharedProviderFeatures} from '#lib/server/features.js';
 import type {JellyfinBook} from '#lib/providers/jellyfin/reading.server.js';
 import {readingProviderDetails} from '#lib/providers/reading.server.js';
 import {importReading} from '#lib/catalogue/reading.server.js';
-import {observeReadingFile,ReadingFileIdentityConflict,readingFileReference} from '#lib/catalogue/reading-files.server.js';
+import {renewReadingFiles,observeReadingFile,ReadingFileIdentityConflict,readingFileReference} from '#lib/catalogue/reading-files.server.js';
 import {sourceEdition} from '#lib/reading/sessions.server.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
 import {AppError} from '#lib/server/security/errors.js';
@@ -55,7 +55,17 @@ export async function importJellyfinReading(context:Context,books:JellyfinBook[]
   if(work.kind==='book'&&!config.experimentalBooks||work.kind==='comic'&&!config.experimentalComics)return 0;
   await observeReadingFile({userId:context.connection.userId,connectionId:context.connection.id,instanceId:context.instance.id,generation:context.connection.accountGeneration,workId:work.id,book,reference,edition:version,access:options.access,scanId:options.scanId,expectedResetId:options.expectedResetId});return 1;
  }
+ const renewed=books.length>1 ? await renewReadingFiles({
+   userId:context.connection.userId,connectionId:context.connection.id,instanceId:context.instance.id,
+   generation:context.connection.accountGeneration,expectedResetId:options.expectedResetId,
+ },books.map(book=>({book,version:sourceEdition(context.instance.serverIdentity??context.instance.id,book)})),
+ options.access,options.scanId,[...(config.experimentalBooks?['book']:[]),...(config.experimentalComics?['comic']:[])]) : new Set<string>();
  for(const [index,book] of books.entries()){
+  if(renewed.has(jellyfinItemKey(book.Id))){
+   imported++;
+   if(index+1===books.length||!renewed.has(jellyfinItemKey(books[index+1].Id)))await options.checkpoint?.(index+1);
+   continue;
+  }
   try{imported+=await importBook(book);}
   catch(error){
    const cause=error instanceof ReadingMetadataFailure?error.cause:error;

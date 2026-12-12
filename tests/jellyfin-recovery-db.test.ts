@@ -1,3 +1,4 @@
+import { importCost } from './support/import-cost';
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {afterAll,beforeAll,expect,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
@@ -235,4 +236,27 @@ run('worker final return queues reset follow-up only while its completed marker 
  expect(await waiting()).toHaveLength(1);
  finishCurrent=true;const [next]=await waiting();await db.update(s.outboxActions).set({payload:{_manual:true,_jobPurpose:'manual',_followupFull:true}}).where(eq(s.outboxActions.id,next.id));
  expect(await runQueueOnce()).toBe(true);expect(await waiting()).toHaveLength(0);
+});
+
+run('clean music counts and positions skip per-track reconciliation across a page',async()=>{
+ const tracks=Array.from({length:20},(_,index)=>({Id:id(),Type:'Audio',Name:'Music '+index,
+  RunTimeTicks:900000000,UserData:{IsFavorite:false,PlayCount:0,PlaybackPositionTicks:0}}));
+ const f=await fixture(async path=>{
+  const q=new URL(path,'https://fixture.invalid').searchParams;
+  const requested=q.get('ids')?.split(',')??[];
+  const rows=tracks.filter(item=>requested.includes(item.Id));
+  return {Items:rows,TotalRecordCount:rows.length,StartIndex:0};
+ });
+ for(const track of tracks){
+  const saved=await persistMusic(f.instance.id,{id:track.Id,kind:'track',title:track.Name,artists:[],albumArtists:[],artistNames:[],genres:[],externalIds:{}});
+  workIds.push(saved.workId!);
+ }
+ const sync=async()=>syncJellyfinChanges(f.user.id,f.connection.id,'user',{video:[],music:tracks.map(t=>t.Id)},await f.context());
+ const empty=await importCost('Music 20 new baselines',sync);
+ const repeat=await importCost('Music 20 clean repeat',sync);
+ tracks[1].UserData.PlayCount=3;
+ const changed=await importCost('Music 1 changed count',sync);
+ await sync();
+ expect(await getDb().select().from(s.musicListens).where(eq(s.musicListens.userId,f.user.id))).toHaveLength(3);
+ expect(Math.max(empty,repeat,changed)).toBeLessThan(100);
 });

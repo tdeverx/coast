@@ -1,0 +1,472 @@
+{
+  "scope": "Serial, offline replay of two scheduled Trakt jobs per change on 2 vCPUs and 1536 MiB. 125006 works, 20006 linked plays. Aggregates only. Peak is sampled anonymous memory. Provider calls replay responses. No outbound jobs or live requests.",
+  "method": "The collection fixtures were repaginated from the same recording into pages of up to 250 items. Activity stamps and edits are simulated. The 40 and 800 episode cases change plays and ratings, then ratings, then remove both. Flag edits may change only provider details. Each case also runs an unchanged repeat and compares validation digests. The additional ratings-only and history-only series start with independent copies of the same database and use the same episode IDs. They are excluded from the 38-case total. The recording models empty terminal pages after the last short collection pages.",
+  "results": {
+    "movieRating": {
+      "rating": {
+        "sql": 59,
+        "seconds": 0.28,
+        "peakMiB": 218,
+        "trakt": 12,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "rerate": {
+        "sql": 59,
+        "seconds": 0.26,
+        "peakMiB": 219,
+        "trakt": 12,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undorating": {
+        "sql": 53,
+        "seconds": 0.26,
+        "peakMiB": 221,
+        "trakt": 12,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "movieCollection": {
+      "collect": {
+        "sql": 62,
+        "seconds": 0.6,
+        "peakMiB": 317,
+        "trakt": 15,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editcollect": {
+        "sql": 58,
+        "seconds": 0.54,
+        "peakMiB": 315,
+        "trakt": 15,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undocollect": {
+        "sql": 56,
+        "seconds": 0.53,
+        "peakMiB": 315,
+        "trakt": 15,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "episodeCollection": {
+      "episode": {
+        "sql": 182,
+        "seconds": 4.03,
+        "peakMiB": 347,
+        "trakt": 120,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editepisode": {
+        "sql": 176,
+        "seconds": 3.71,
+        "peakMiB": 359,
+        "trakt": 120,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "cleanepisode": {
+        "sql": 164,
+        "seconds": 4.18,
+        "peakMiB": 357,
+        "trakt": 118,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "droppedShow": {
+      "drop": {
+        "sql": 56,
+        "seconds": 0.32,
+        "peakMiB": 216,
+        "trakt": 9,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editdrop": {
+        "sql": 49,
+        "seconds": 0.28,
+        "peakMiB": 216,
+        "trakt": 9,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undodrop": {
+        "sql": 50,
+        "seconds": 0.22,
+        "peakMiB": 223,
+        "trakt": 9,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "watchlist": {
+      "watchlist": {
+        "sql": 53,
+        "seconds": 0.25,
+        "peakMiB": 218,
+        "trakt": 7,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editwatchlist": {
+        "sql": 46,
+        "seconds": 0.23,
+        "peakMiB": 221,
+        "trakt": 7,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undowatchlist": {
+        "sql": 47,
+        "seconds": 0.22,
+        "peakMiB": 222,
+        "trakt": 7,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "resume": {
+      "resume": {
+        "sql": 65,
+        "seconds": 0.4,
+        "peakMiB": 213,
+        "trakt": 8,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editresume": {
+        "sql": 84,
+        "seconds": 0.33,
+        "peakMiB": 217,
+        "trakt": 8,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undoresume": {
+        "sql": 75,
+        "seconds": 0.28,
+        "peakMiB": 217,
+        "trakt": 9,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "list44": {
+      "list44": {
+        "sql": 82,
+        "seconds": 0.29,
+        "peakMiB": 217,
+        "trakt": 11,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "reorder": {
+        "sql": 76,
+        "seconds": 0.25,
+        "peakMiB": 217,
+        "trakt": 11,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undolist44": {
+        "sql": 76,
+        "seconds": 0.24,
+        "peakMiB": 223,
+        "trakt": 11,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "fourFeeds": {
+      "combined": {
+        "sql": 141,
+        "seconds": 0.57,
+        "peakMiB": 323,
+        "trakt": 31,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editcombined": {
+        "sql": 132,
+        "seconds": 0.59,
+        "peakMiB": 325,
+        "trakt": 31,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undocombined": {
+        "sql": 127,
+        "seconds": 0.53,
+        "peakMiB": 336,
+        "trakt": 31,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "episodes40": {
+      "series": {
+        "sql": 184,
+        "seconds": 2.84,
+        "peakMiB": 353,
+        "trakt": 101,
+        "tmdb": 0,
+        "watches": 20046,
+        "repeatSql": 26
+      },
+      "editseries": {
+        "sql": 63,
+        "seconds": 0.34,
+        "peakMiB": 219,
+        "trakt": 16,
+        "tmdb": 0,
+        "watches": 20046,
+        "repeatSql": 26
+      },
+      "undoseries": {
+        "sql": 196,
+        "seconds": 3.75,
+        "peakMiB": 380,
+        "trakt": 103,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "episodes800": {
+      "large": {
+        "sql": 196,
+        "seconds": 3.84,
+        "peakMiB": 375,
+        "trakt": 112,
+        "tmdb": 0,
+        "watches": 20806,
+        "repeatSql": 26
+      },
+      "editlarge": {
+        "sql": 71,
+        "seconds": 0.61,
+        "peakMiB": 318,
+        "trakt": 24,
+        "tmdb": 0,
+        "watches": 20806,
+        "repeatSql": 26
+      },
+      "undolarge": {
+        "sql": 196,
+        "seconds": 8.6,
+        "peakMiB": 366,
+        "trakt": 103,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "firstMoviePlay": {
+      "watch": {
+        "sql": 69,
+        "seconds": 0.79,
+        "peakMiB": 297,
+        "trakt": 11,
+        "tmdb": 0,
+        "watches": 20007,
+        "repeatSql": 26
+      },
+      "editwatch": {
+        "sql": 73,
+        "seconds": 0.56,
+        "peakMiB": 306,
+        "trakt": 11,
+        "tmdb": 0,
+        "watches": 20007,
+        "repeatSql": 26
+      },
+      "undowatch": {
+        "sql": 190,
+        "seconds": 3.78,
+        "peakMiB": 370,
+        "trakt": 94,
+        "tmdb": 1,
+        "watches": 20007,
+        "repeatSql": 26
+      },
+      "cleanwatch": {
+        "sql": 183,
+        "seconds": 3.97,
+        "peakMiB": 361,
+        "trakt": 96,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "rewatchDate": {
+      "resetshow": {
+        "sql": 78,
+        "seconds": 0.37,
+        "peakMiB": 217,
+        "trakt": 10,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "editresetshow": {
+        "sql": 77,
+        "seconds": 0.36,
+        "peakMiB": 218,
+        "trakt": 10,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "undoresetshow": {
+        "sql": 75,
+        "seconds": 0.34,
+        "peakMiB": 218,
+        "trakt": 13,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    }
+  },
+  "withheldRemoval": {
+    "sql": 176,
+    "seconds": 4.0,
+    "peakMiB": 359,
+    "trakt": 120,
+    "tmdb": 0,
+    "watches": 20006,
+    "repeatSql": 26
+  },
+  "separateFeeds": {
+    "ratings40": {
+      "add": {
+        "sql": 63,
+        "seconds": 0.46,
+        "peakMiB": 215,
+        "trakt": 16,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "edit": {
+        "sql": 63,
+        "seconds": 0.34,
+        "peakMiB": 218,
+        "trakt": 16,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "remove": {
+        "sql": 56,
+        "seconds": 0.38,
+        "peakMiB": 218,
+        "trakt": 16,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "history40": {
+      "add": {
+        "sql": 158,
+        "seconds": 2.89,
+        "peakMiB": 365,
+        "trakt": 89,
+        "tmdb": 0,
+        "watches": 20046,
+        "repeatSql": 26
+      },
+      "remove": {
+        "sql": 168,
+        "seconds": 3.33,
+        "peakMiB": 362,
+        "trakt": 91,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "ratings800": {
+      "add": {
+        "sql": 71,
+        "seconds": 0.73,
+        "peakMiB": 323,
+        "trakt": 24,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "edit": {
+        "sql": 71,
+        "seconds": 0.56,
+        "peakMiB": 316,
+        "trakt": 24,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      },
+      "remove": {
+        "sql": 56,
+        "seconds": 2.18,
+        "peakMiB": 299,
+        "trakt": 16,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    },
+    "history800": {
+      "add": {
+        "sql": 161,
+        "seconds": 3.4,
+        "peakMiB": 371,
+        "trakt": 92,
+        "tmdb": 0,
+        "watches": 20806,
+        "repeatSql": 26
+      },
+      "remove": {
+        "sql": 168,
+        "seconds": 6.18,
+        "peakMiB": 375,
+        "trakt": 91,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 26
+      }
+    }
+  }
+}

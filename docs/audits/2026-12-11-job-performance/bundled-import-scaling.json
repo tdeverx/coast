@@ -1,0 +1,1423 @@
+{
+  "method": "One serial trial per CPU-MiB pair, app and PostgreSQL 17 share the allocation. Recorded provider replies, no network or provider wait. Stage timings exclude setup and verification. SQL includes transaction starts and SELECT 1 probes. Container CPU and peak working set include post-run checks. Samples every 500 ms, anon + shmem + kernel, file cache excluded.",
+  "workloads": {
+    "cold": "Empty catalogue and tracking, all selected feeds including lists.",
+    "refresh": "100 movies and 100 shows, stable external ID hash order, complete guides without recommendations.",
+    "repair": "Same set with 10 edited movie and 10 edited episode overviews. Verified snapshots.",
+    "repeat": "Scheduled tracking and lists, unchanged.",
+    "delta": "One movie rewatch and one edited movie rating. Movie pages derived by filtering the same recorded mixed feeds, preserving source order.",
+    "steady": "Repeat after edits.",
+    "remove": "One removed movie rating.",
+    "settled": "Unchanged after rating removal.",
+    "gap": "One previously linked watch missing from movie pages and full history. Unresolved observations must block removal."
+  },
+  "historicalBeforeAnthologyFix": {
+    "2-1536": {
+      "cold": {
+        "seconds": 109.985,
+        "sql": 23122,
+        "transactionStarts": 1392,
+        "probesIncluded": 13,
+        "trakt": 603,
+        "tmdb": 8315,
+        "appCpuSeconds": 25.262,
+        "containerCpuIncludingVerificationSeconds": 129.39,
+        "peakMiB": 828.6,
+        "workerYields": 45,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.24
+      },
+      "refresh": {
+        "seconds": 0.935,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.693,
+        "containerCpuIncludingVerificationSeconds": 1.55,
+        "peakMiB": 355.8,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repair": {
+        "seconds": 0.927,
+        "sql": 3807,
+        "transactionStarts": 376,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.716,
+        "containerCpuIncludingVerificationSeconds": 1.69,
+        "peakMiB": 354.0,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.299,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.114,
+        "containerCpuIncludingVerificationSeconds": 0.56,
+        "peakMiB": 208.3,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 2.874,
+        "sql": 803,
+        "transactionStarts": 60,
+        "probesIncluded": 4,
+        "trakt": 114,
+        "tmdb": 4,
+        "appCpuSeconds": 0.677,
+        "containerCpuIncludingVerificationSeconds": 3.17,
+        "peakMiB": 445.1,
+        "workerYields": 7,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 20,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.301,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.116,
+        "containerCpuIncludingVerificationSeconds": 0.55,
+        "peakMiB": 207.0,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20007
+      }
+    },
+    "4-1536": {
+      "cold": {
+        "seconds": 140.725,
+        "sql": 23137,
+        "transactionStarts": 1404,
+        "probesIncluded": 17,
+        "trakt": 603,
+        "tmdb": 8316,
+        "appCpuSeconds": 38.358,
+        "containerCpuIncludingVerificationSeconds": 168.96,
+        "peakMiB": 775.9,
+        "workerYields": 46,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.16
+      },
+      "refresh": {
+        "seconds": 1.336,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 1.205,
+        "containerCpuIncludingVerificationSeconds": 2.71,
+        "peakMiB": 382.8,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repair": {
+        "seconds": 1.59,
+        "sql": 3807,
+        "transactionStarts": 376,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 1.56,
+        "containerCpuIncludingVerificationSeconds": 5.58,
+        "peakMiB": 433.7,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.471,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.236,
+        "containerCpuIncludingVerificationSeconds": 1.34,
+        "peakMiB": 313.2,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 5.917,
+        "sql": 803,
+        "transactionStarts": 60,
+        "probesIncluded": 4,
+        "trakt": 114,
+        "tmdb": 4,
+        "appCpuSeconds": 1.931,
+        "containerCpuIncludingVerificationSeconds": 7.51,
+        "peakMiB": 462.0,
+        "workerYields": 7,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 20,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.679,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.366,
+        "containerCpuIncludingVerificationSeconds": 1.23,
+        "peakMiB": 283.3,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20007
+      }
+    },
+    "4-3072": {
+      "cold": {
+        "seconds": 129.543,
+        "sql": 23170,
+        "transactionStarts": 1399,
+        "probesIncluded": 15,
+        "trakt": 603,
+        "tmdb": 8318,
+        "appCpuSeconds": 32.494,
+        "containerCpuIncludingVerificationSeconds": 161.95,
+        "peakMiB": 832.0,
+        "workerYields": 45,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.16
+      },
+      "refresh": {
+        "seconds": 2.13,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 2.106,
+        "containerCpuIncludingVerificationSeconds": 4.6,
+        "peakMiB": 420.9,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repair": {
+        "seconds": 1.405,
+        "sql": 3807,
+        "transactionStarts": 376,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 1.327,
+        "containerCpuIncludingVerificationSeconds": 3.21,
+        "peakMiB": 422.1,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.42,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.198,
+        "containerCpuIncludingVerificationSeconds": 1.6,
+        "peakMiB": 247.3,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 4.298,
+        "sql": 803,
+        "transactionStarts": 60,
+        "probesIncluded": 4,
+        "trakt": 114,
+        "tmdb": 4,
+        "appCpuSeconds": 1.3,
+        "containerCpuIncludingVerificationSeconds": 5.31,
+        "peakMiB": 505.4,
+        "workerYields": 7,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 20,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.706,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.375,
+        "containerCpuIncludingVerificationSeconds": 1.42,
+        "peakMiB": 305.0,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20007
+      }
+    },
+    "8-3072": {
+      "cold": {
+        "seconds": 110.318,
+        "sql": 23322,
+        "transactionStarts": 1399,
+        "probesIncluded": 13,
+        "trakt": 603,
+        "tmdb": 8318,
+        "appCpuSeconds": 30.313,
+        "containerCpuIncludingVerificationSeconds": 135.91,
+        "peakMiB": 855.6,
+        "workerYields": 46,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.46
+      },
+      "refresh": {
+        "seconds": 0.743,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.89,
+        "containerCpuIncludingVerificationSeconds": 2.19,
+        "peakMiB": 381.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repair": {
+        "seconds": 0.704,
+        "sql": 3807,
+        "transactionStarts": 376,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.861,
+        "containerCpuIncludingVerificationSeconds": 2.2,
+        "peakMiB": 409.8,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.294,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.129,
+        "containerCpuIncludingVerificationSeconds": 0.6,
+        "peakMiB": 212.6,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 2.899,
+        "sql": 803,
+        "transactionStarts": 60,
+        "probesIncluded": 4,
+        "trakt": 114,
+        "tmdb": 4,
+        "appCpuSeconds": 0.922,
+        "containerCpuIncludingVerificationSeconds": 3.45,
+        "peakMiB": 467.9,
+        "workerYields": 7,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 20,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.337,
+        "sql": 97,
+        "transactionStarts": 9,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.152,
+        "containerCpuIncludingVerificationSeconds": 0.61,
+        "peakMiB": 214.6,
+        "workerYields": 1,
+        "works": 125006,
+        "watches": 20007
+      }
+    }
+  },
+  "historicalBeforeScheduledBatching": {
+    "2-2048": {
+      "cold": {
+        "seconds": 121.955,
+        "sql": 23098,
+        "transactionStarts": 1394,
+        "probesIncluded": 15,
+        "trakt": 603,
+        "tmdb": 8316,
+        "appCpuSeconds": 24.952,
+        "containerCpuIncludingVerificationSeconds": 145.85,
+        "peakMiB": 802.7,
+        "workerYields": 45,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.37
+      },
+      "refresh": {
+        "seconds": 0.892,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.671,
+        "containerCpuIncludingVerificationSeconds": 1.55,
+        "peakMiB": 357.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.273,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.124,
+        "containerCpuIncludingVerificationSeconds": 0.57,
+        "peakMiB": 214.7,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 4.598,
+        "sql": 1888,
+        "transactionStarts": 184,
+        "probesIncluded": 4,
+        "trakt": 109,
+        "tmdb": 9,
+        "appCpuSeconds": 1.033,
+        "containerCpuIncludingVerificationSeconds": 5.24,
+        "peakMiB": 535.3,
+        "workerYields": 31,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 15,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.316,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.145,
+        "containerCpuIncludingVerificationSeconds": 0.57,
+        "peakMiB": 216.3,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20007
+      }
+    },
+    "4-2048": {
+      "cold": {
+        "seconds": 134.088,
+        "sql": 23021,
+        "transactionStarts": 1392,
+        "probesIncluded": 16,
+        "trakt": 603,
+        "tmdb": 8316,
+        "appCpuSeconds": 34.875,
+        "containerCpuIncludingVerificationSeconds": 160.76,
+        "peakMiB": 834.8,
+        "workerYields": 47,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.37
+      },
+      "refresh": {
+        "seconds": 1.005,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.778,
+        "containerCpuIncludingVerificationSeconds": 1.59,
+        "peakMiB": 414.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.269,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.131,
+        "containerCpuIncludingVerificationSeconds": 0.65,
+        "peakMiB": 229.9,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 4.963,
+        "sql": 1888,
+        "transactionStarts": 184,
+        "probesIncluded": 4,
+        "trakt": 109,
+        "tmdb": 9,
+        "appCpuSeconds": 1.124,
+        "containerCpuIncludingVerificationSeconds": 5.67,
+        "peakMiB": 482.3,
+        "workerYields": 31,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 15,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.366,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.185,
+        "containerCpuIncludingVerificationSeconds": 0.66,
+        "peakMiB": 226.0,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20007
+      }
+    },
+    "4-3072": {
+      "cold": {
+        "seconds": 111.58,
+        "sql": 23208,
+        "transactionStarts": 1401,
+        "probesIncluded": 14,
+        "trakt": 603,
+        "tmdb": 8317,
+        "appCpuSeconds": 23.72,
+        "containerCpuIncludingVerificationSeconds": 132.59,
+        "peakMiB": 827.7,
+        "workerYields": 45,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.18
+      },
+      "refresh": {
+        "seconds": 2.238,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 2.108,
+        "containerCpuIncludingVerificationSeconds": 4.26,
+        "peakMiB": 362.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.404,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.222,
+        "containerCpuIncludingVerificationSeconds": 0.65,
+        "peakMiB": 209.7,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 6.371,
+        "sql": 1888,
+        "transactionStarts": 184,
+        "probesIncluded": 4,
+        "trakt": 109,
+        "tmdb": 9,
+        "appCpuSeconds": 1.737,
+        "containerCpuIncludingVerificationSeconds": 7.18,
+        "peakMiB": 479.2,
+        "workerYields": 31,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 15,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.38,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.207,
+        "containerCpuIncludingVerificationSeconds": 0.64,
+        "peakMiB": 203.8,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20007
+      }
+    },
+    "8-3072": {
+      "cold": {
+        "seconds": 133.18,
+        "sql": 23184,
+        "transactionStarts": 1391,
+        "probesIncluded": 16,
+        "trakt": 603,
+        "tmdb": 8316,
+        "appCpuSeconds": 41.399,
+        "containerCpuIncludingVerificationSeconds": 172.04,
+        "peakMiB": 861.2,
+        "workerYields": 46,
+        "works": 125006,
+        "watches": 20006,
+        "firstObservedWatchBySeconds": 10.17
+      },
+      "refresh": {
+        "seconds": 0.734,
+        "sql": 3577,
+        "transactionStarts": 346,
+        "probesIncluded": 2,
+        "trakt": 0,
+        "tmdb": 202,
+        "appCpuSeconds": 0.973,
+        "containerCpuIncludingVerificationSeconds": 2.32,
+        "peakMiB": 401.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20006
+      },
+      "repeat": {
+        "seconds": 0.308,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.156,
+        "containerCpuIncludingVerificationSeconds": 0.7,
+        "peakMiB": 231.5,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20006
+      },
+      "delta": {
+        "seconds": 4.732,
+        "sql": 1888,
+        "transactionStarts": 184,
+        "probesIncluded": 4,
+        "trakt": 109,
+        "tmdb": 9,
+        "appCpuSeconds": 1.32,
+        "containerCpuIncludingVerificationSeconds": 6.03,
+        "peakMiB": 524.6,
+        "workerYields": 31,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 15,
+          "history": 82,
+          "ratings": 10,
+          "watched": 2
+        }
+      },
+      "steady": {
+        "seconds": 0.331,
+        "sql": 144,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.17,
+        "containerCpuIncludingVerificationSeconds": 0.69,
+        "peakMiB": 237.3,
+        "workerYields": 2,
+        "works": 125006,
+        "watches": 20007
+      }
+    }
+  },
+  "historicalCaveat": "Earlier runs had an extra anthology rating on the first update. Keep them as cost observations only. The paired runs below use the corrected catalogue mappings.",
+  "currentSetup": {
+    "cold": {
+      "seconds": 133.687,
+      "sql": 22368,
+      "transactionStarts": 1371,
+      "probesIncluded": 16,
+      "trakt": 603,
+      "tmdb": 8315,
+      "appCpuSeconds": 34.137,
+      "containerCpuIncludingVerificationSeconds": 154.87,
+      "peakMiB": 792.2,
+      "workerYields": 44,
+      "works": 125006,
+      "watches": 20006,
+      "firstObservedWatchBySeconds": 10.25,
+      "tracking": {
+        "imported": 50694,
+        "review": 0,
+        "unmatched": 47
+      }
+    },
+    "refresh": {
+      "seconds": 1.869,
+      "sql": 3577,
+      "transactionStarts": 346,
+      "probesIncluded": 2,
+      "trakt": 0,
+      "tmdb": 202,
+      "appCpuSeconds": 1.494,
+      "containerCpuIncludingVerificationSeconds": 3.6,
+      "peakMiB": 369.8,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006
+    },
+    "repair": {
+      "seconds": 1.403,
+      "sql": 3807,
+      "transactionStarts": 376,
+      "probesIncluded": 2,
+      "trakt": 0,
+      "tmdb": 202,
+      "appCpuSeconds": 1.079,
+      "containerCpuIncludingVerificationSeconds": 2.47,
+      "peakMiB": 379.5,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006
+    },
+    "repeat": {
+      "seconds": 0.246,
+      "sql": 44,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.134,
+      "containerCpuIncludingVerificationSeconds": 0.59,
+      "peakMiB": 221.4,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    }
+  },
+  "fixture": {
+    "seasons": 8255,
+    "episodes": 108218,
+    "shows": 4089,
+    "movies": 4009,
+    "items": 7185,
+    "links": 20006,
+    "hashes": 63101,
+    "syncvalues": 50694
+  },
+  "pairs": {
+    "2-1536-paired-yes0": {
+      "delta": {
+        "seconds": 0.87,
+        "sql": 235,
+        "transactionStarts": 19,
+        "probesIncluded": 4,
+        "trakt": 21,
+        "tmdb": 0,
+        "appCpuSeconds": 0.275,
+        "containerCpuIncludingVerificationSeconds": 1.06,
+        "peakMiB": 311.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 9,
+          "movies": 6,
+          "watched": 2
+        },
+        "tracking": {
+          "imported": 2,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "steady": {
+        "seconds": 0.24,
+        "sql": 44,
+        "transactionStarts": 3,
+        "probesIncluded": 4,
+        "trakt": 4,
+        "tmdb": 0,
+        "appCpuSeconds": 0.136,
+        "containerCpuIncludingVerificationSeconds": 0.58,
+        "peakMiB": 227.3,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      }
+    },
+    "2-1536-paired-no1": {
+      "delta": {
+        "seconds": 0.616,
+        "sql": 231,
+        "transactionStarts": 19,
+        "probesIncluded": 4,
+        "trakt": 21,
+        "tmdb": 0,
+        "appCpuSeconds": 0.211,
+        "containerCpuIncludingVerificationSeconds": 0.54,
+        "peakMiB": 323.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 9,
+          "movies": 6,
+          "watched": 2
+        },
+        "tracking": {
+          "imported": 2,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "steady": {
+        "seconds": 0.264,
+        "sql": 44,
+        "transactionStarts": 3,
+        "probesIncluded": 4,
+        "trakt": 4,
+        "tmdb": 0,
+        "appCpuSeconds": 0.113,
+        "containerCpuIncludingVerificationSeconds": 0.51,
+        "peakMiB": 215.6,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      }
+    },
+    "2-1536-paired-no2": {
+      "delta": {
+        "seconds": 0.645,
+        "sql": 231,
+        "transactionStarts": 19,
+        "probesIncluded": 4,
+        "trakt": 21,
+        "tmdb": 0,
+        "appCpuSeconds": 0.196,
+        "containerCpuIncludingVerificationSeconds": 1.02,
+        "peakMiB": 314.5,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 9,
+          "movies": 6,
+          "watched": 2
+        },
+        "tracking": {
+          "imported": 2,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "steady": {
+        "seconds": 0.199,
+        "sql": 44,
+        "transactionStarts": 3,
+        "probesIncluded": 4,
+        "trakt": 4,
+        "tmdb": 0,
+        "appCpuSeconds": 0.108,
+        "containerCpuIncludingVerificationSeconds": 0.57,
+        "peakMiB": 213.8,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "remove": {
+        "seconds": 0.338,
+        "sql": 140,
+        "transactionStarts": 13,
+        "probesIncluded": 4,
+        "trakt": 15,
+        "tmdb": 0,
+        "appCpuSeconds": 0.157,
+        "containerCpuIncludingVerificationSeconds": 0.58,
+        "peakMiB": 211.7,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "settled": {
+        "seconds": 0.207,
+        "sql": 44,
+        "transactionStarts": 3,
+        "probesIncluded": 4,
+        "trakt": 4,
+        "tmdb": 0,
+        "appCpuSeconds": 0.111,
+        "containerCpuIncludingVerificationSeconds": 0.56,
+        "peakMiB": 213.9,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "gap": {
+        "seconds": 3.719,
+        "sql": 571,
+        "transactionStarts": 43,
+        "probesIncluded": 4,
+        "trakt": 100,
+        "tmdb": 4,
+        "appCpuSeconds": 0.813,
+        "containerCpuIncludingVerificationSeconds": 4.24,
+        "peakMiB": 443.3,
+        "workerYields": 5,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 11
+        }
+      }
+    },
+    "2-1536-paired-yes3": {
+      "delta": {
+        "seconds": 0.71,
+        "sql": 235,
+        "transactionStarts": 19,
+        "probesIncluded": 4,
+        "trakt": 21,
+        "tmdb": 0,
+        "appCpuSeconds": 0.238,
+        "containerCpuIncludingVerificationSeconds": 1.05,
+        "peakMiB": 305.2,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "readsByFeed": {
+          "last_activities": 9,
+          "movies": 6,
+          "watched": 2
+        },
+        "tracking": {
+          "imported": 2,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "steady": {
+        "seconds": 0.202,
+        "sql": 44,
+        "transactionStarts": 3,
+        "probesIncluded": 4,
+        "trakt": 4,
+        "tmdb": 0,
+        "appCpuSeconds": 0.108,
+        "containerCpuIncludingVerificationSeconds": 0.57,
+        "peakMiB": 215.9,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "remove": {
+        "seconds": 0.372,
+        "sql": 133,
+        "transactionStarts": 12,
+        "probesIncluded": 4,
+        "trakt": 15,
+        "tmdb": 0,
+        "appCpuSeconds": 0.193,
+        "containerCpuIncludingVerificationSeconds": 0.61,
+        "peakMiB": 211.4,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "settled": {
+        "seconds": 0.203,
+        "sql": 44,
+        "transactionStarts": 3,
+        "probesIncluded": 4,
+        "trakt": 4,
+        "tmdb": 0,
+        "appCpuSeconds": 0.126,
+        "containerCpuIncludingVerificationSeconds": 0.58,
+        "peakMiB": 215.8,
+        "workerYields": 0,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "gap": {
+        "seconds": 43.37,
+        "sql": 424,
+        "transactionStarts": 26,
+        "probesIncluded": 8,
+        "trakt": 98,
+        "tmdb": 4,
+        "appCpuSeconds": 0.734,
+        "containerCpuIncludingVerificationSeconds": 44.38,
+        "peakMiB": 415.7,
+        "workerYields": 3,
+        "works": 125006,
+        "watches": 20007,
+        "tracking": {
+          "imported": 0,
+          "review": 0,
+          "unmatched": 11
+        }
+      }
+    }
+  },
+  "comparison": "Second experiment. One offline 2 CPU / 1536 MiB container. Restore the same database after each trial. Vary only reading and saving the per-item source buckets. Both retain scoped reads, local hashes, rewatch comparison and queue scheduling. No provider exports.",
+  "validation": "Compared counts and digests of IDs, watch references and dates, list positions, tracked values and conflicts. No recording misses. No live requests. Simulated missing watch remained linked when full history contained unresolved observations.",
+  "combinedChecks": {
+    "cold": {
+      "seconds": 149.796,
+      "sql": 21826,
+      "transactionStarts": 1379,
+      "probesIncluded": 17,
+      "trakt": 603,
+      "tmdb": 8315,
+      "appCpuSeconds": 42.68,
+      "containerCpuIncludingVerificationSeconds": 180.93,
+      "peakMiB": 810.2,
+      "workerYields": 45,
+      "works": 125006,
+      "watches": 20006,
+      "firstObservedWatchBySeconds": 10.22,
+      "tracking": {
+        "imported": 50694,
+        "review": 0,
+        "unmatched": 47
+      }
+    },
+    "refresh": {
+      "seconds": 2.288,
+      "sql": 3577,
+      "transactionStarts": 346,
+      "probesIncluded": 2,
+      "trakt": 0,
+      "tmdb": 202,
+      "appCpuSeconds": 1.815,
+      "containerCpuIncludingVerificationSeconds": 4.06,
+      "peakMiB": 379.3,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006
+    },
+    "repair": {
+      "seconds": 2.345,
+      "sql": 3807,
+      "transactionStarts": 376,
+      "probesIncluded": 2,
+      "trakt": 0,
+      "tmdb": 202,
+      "appCpuSeconds": 1.964,
+      "containerCpuIncludingVerificationSeconds": 4.84,
+      "peakMiB": 387.6,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006
+    },
+    "repeat": {
+      "seconds": 0.518,
+      "sql": 40,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.347,
+      "containerCpuIncludingVerificationSeconds": 1.17,
+      "peakMiB": 266.2,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "delta": {
+      "seconds": 1.021,
+      "sql": 198,
+      "transactionStarts": 17,
+      "probesIncluded": 4,
+      "trakt": 21,
+      "tmdb": 0,
+      "appCpuSeconds": 0.352,
+      "containerCpuIncludingVerificationSeconds": 1.64,
+      "peakMiB": 305.1,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "readsByFeed": {
+        "last_activities": 9,
+        "movies": 6,
+        "watched": 2
+      },
+      "tracking": {
+        "imported": 2,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "steady": {
+      "seconds": 0.258,
+      "sql": 40,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.146,
+      "containerCpuIncludingVerificationSeconds": 0.57,
+      "peakMiB": 208.7,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "remove": {
+      "seconds": 0.768,
+      "sql": 117,
+      "transactionStarts": 12,
+      "probesIncluded": 4,
+      "trakt": 15,
+      "tmdb": 0,
+      "appCpuSeconds": 0.356,
+      "containerCpuIncludingVerificationSeconds": 1.16,
+      "peakMiB": 288.1,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "settled": {
+      "seconds": 0.272,
+      "sql": 40,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.173,
+      "containerCpuIncludingVerificationSeconds": 1.08,
+      "peakMiB": 208.4,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "gap": {
+      "seconds": 45.876,
+      "sql": 325,
+      "transactionStarts": 26,
+      "probesIncluded": 8,
+      "trakt": 98,
+      "tmdb": 4,
+      "appCpuSeconds": 1.587,
+      "containerCpuIncludingVerificationSeconds": 48.15,
+      "peakMiB": 396.5,
+      "workerYields": 3,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 11
+      }
+    }
+  },
+  "batchedRatings": {
+    "cold": {
+      "seconds": 134.455,
+      "sql": 21820,
+      "transactionStarts": 1377,
+      "probesIncluded": 16,
+      "trakt": 603,
+      "tmdb": 8315,
+      "appCpuSeconds": 38.272,
+      "containerCpuIncludingVerificationSeconds": 161.05,
+      "peakMiB": 772.1,
+      "workerYields": 45,
+      "works": 125006,
+      "watches": 20006,
+      "firstObservedWatchBySeconds": 10.37,
+      "tracking": {
+        "imported": 50694,
+        "review": 0,
+        "unmatched": 47
+      }
+    },
+    "refresh": {
+      "seconds": 1.169,
+      "sql": 3577,
+      "transactionStarts": 346,
+      "probesIncluded": 2,
+      "trakt": 0,
+      "tmdb": 202,
+      "appCpuSeconds": 0.873,
+      "containerCpuIncludingVerificationSeconds": 2.48,
+      "peakMiB": 411.4,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006
+    },
+    "repair": {
+      "seconds": 1.164,
+      "sql": 3807,
+      "transactionStarts": 376,
+      "probesIncluded": 2,
+      "trakt": 0,
+      "tmdb": 202,
+      "appCpuSeconds": 0.879,
+      "containerCpuIncludingVerificationSeconds": 2.28,
+      "peakMiB": 404.2,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006
+    },
+    "repeat": {
+      "seconds": 0.239,
+      "sql": 40,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.14,
+      "containerCpuIncludingVerificationSeconds": 0.59,
+      "peakMiB": 219.4,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20006,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "delta": {
+      "seconds": 0.667,
+      "sql": 165,
+      "transactionStarts": 14,
+      "probesIncluded": 4,
+      "trakt": 20,
+      "tmdb": 0,
+      "appCpuSeconds": 0.183,
+      "containerCpuIncludingVerificationSeconds": 1.14,
+      "peakMiB": 310.4,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "readsByFeed": {
+        "last_activities": 8,
+        "movies": 6,
+        "watched": 2
+      },
+      "tracking": {
+        "imported": 2,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "steady": {
+      "seconds": 0.252,
+      "sql": 40,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.122,
+      "containerCpuIncludingVerificationSeconds": 0.56,
+      "peakMiB": 232.3,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "remove": {
+      "seconds": 0.316,
+      "sql": 86,
+      "transactionStarts": 9,
+      "probesIncluded": 4,
+      "trakt": 13,
+      "tmdb": 0,
+      "appCpuSeconds": 0.145,
+      "containerCpuIncludingVerificationSeconds": 0.6,
+      "peakMiB": 233.0,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "settled": {
+      "seconds": 0.195,
+      "sql": 40,
+      "transactionStarts": 3,
+      "probesIncluded": 4,
+      "trakt": 4,
+      "tmdb": 0,
+      "appCpuSeconds": 0.105,
+      "containerCpuIncludingVerificationSeconds": 0.63,
+      "peakMiB": 227.4,
+      "workerYields": 0,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 0
+      }
+    },
+    "gap": {
+      "seconds": 2.429,
+      "sql": 319,
+      "transactionStarts": 26,
+      "probesIncluded": 4,
+      "trakt": 98,
+      "tmdb": 4,
+      "appCpuSeconds": 0.928,
+      "containerCpuIncludingVerificationSeconds": 2.87,
+      "peakMiB": 428.2,
+      "workerYields": 3,
+      "works": 125006,
+      "watches": 20007,
+      "tracking": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 11
+      }
+    }
+  },
+  "followup": "Two independent complete replays on 2 vCPUs and 1536 MiB. Combined checks includes account and job policy at dispatch. Batched ratings also combines clean movie rating changes, stage receipts and read checkpoints. Counts include transaction starts and foreground probes. Compare each phase with the same phase of the corrected reference run."
+}
