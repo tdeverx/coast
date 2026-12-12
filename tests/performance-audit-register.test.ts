@@ -95,16 +95,18 @@ import backendIntegrationRefresh from '../docs/audits/2026-12-11-backend-integra
 import providerDeadlinesRefresh from '../docs/audits/2026-12-11-provider-deadlines-source-refresh.json';
 import finalIntegrationRefresh from '../docs/audits/2026-12-11-final-integration-source-refresh.json';
 
+import dependencyUpgradeRefresh from '../docs/audits/2026-12-11-dependency-upgrade-source-refresh.json';
+
 type SourceRefresh = {previous: string; current: string};
 const sourceReceipts = [accountSourceRefresh, inviteFollowupSourceRefresh, housekeepingSourceRefresh, recommendationSourceRefresh, providerRowsSourceRefresh, viewportSourceRefresh, pausedTrackingSourceRefresh, progressFollowupSourceRefresh, menuReadRetrySourceRefresh, menuTrackingSourceRefresh, menuRolloutSourceRefresh, menuRolloutFollowupSourceRefresh, menuPlaybackEligibilitySourceRefresh, menuResolvedArtistSourceRefresh, menuStatusFeedbackSourceRefresh, subtitlePlaybackSourceRefresh, diagnosticsFollowupSourceRefresh, shelfSegmentsSourceRefresh, accessNotificationsSourceRefresh, legacyIntegritySourceRefresh, progressSegmentsSourceRefresh, unifiedProgressSourceRefresh, metadataPrioritySourceRefresh, tasteProfileEntrySourceRefresh, liveErrorSourceRefresh, clearGlassSourceRefresh, fullHistoryTasteSourceRefresh, providerDeliverySourceRefresh, traktFeatureSourceRefresh, tmdbOrderSetupSourceRefresh, playbackViewportCropSourceRefresh, playbackSystemMediaSourceRefresh, automaticAnthologiesSourceRefresh, anthologyReplaySourceRefresh, tasteWeightsSourceRefresh, tasteComparisonsSourceRefresh, tasteRatingClaritySourceRefresh, adminTasteBreakdownSourceRefresh, fixedTasteScaleSourceRefresh, tasteRatingInfluenceSourceRefresh, lightDarkGlassSourceRefresh];
-const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh].map(receipt => receipt.files);
+const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh].map(receipt => receipt.files);
 
 const movedSources: Readonly<Record<string, SourceRefresh & { path: string }>> = { ...appHousekeepingRefresh.movedFiles, ...traktCatalogueReviewRefresh.movedFiles, ...seasonalReferenceRefresh.movedFiles };
 
 async function expectCurrentSource(path: string, historicalHash: string, detail: string): Promise<void> {
   // Walk only exact predecessor pins. Dated hosted receipts keep their own epoch.
   const expected = sourceRefreshes.reduce((hash, files) => files[path]?.previous === hash ? files[path].current : hash, historicalHash);
-  const retired: Readonly<Record<string, string>> = {...tasteProfileEntrySourceRefresh.retiredFiles, ...personalMatchSourceRefresh.retiredFiles, ...inlineFieldRefresh.retiredFiles, ...settingsDefaultRefresh.retiredFiles, ...detailRouteRefresh.retiredFiles};
+  const retired: Readonly<Record<string, string>> = {...tasteProfileEntrySourceRefresh.retiredFiles, ...personalMatchSourceRefresh.retiredFiles, ...inlineFieldRefresh.retiredFiles, ...settingsDefaultRefresh.retiredFiles, ...detailRouteRefresh.retiredFiles, ...dependencyUpgradeRefresh.retiredFiles};
   if (retired[path] === expected) {
     expect(await Bun.file(path).exists(), `${path}: covered by a reviewed source retirement`).toBe(false);
     return;
@@ -268,12 +270,12 @@ test('audit register binds runtime pins and executable owners without promoting 
     const actual = createHash('sha256').update(await Bun.file(receipt.report).bytes()).digest('hex');
     expect(actual).toBe(receipt.reportSha256);
   }
-  expect(manifest.packageManager).toBe(`bun@${register.runtime.bun}`);
+  expect(manifest.packageManager).toBe(`bun@${dependencyUpgradeRefresh.runtime.bun}`);
   const docker = await Bun.file('Dockerfile').text();
   const workflow = await Bun.file('.github/workflows/verify-and-publish-preview.yml').text();
-  expect(docker).toContain(register.runtime.bunImage);
-  expect(workflow).toContain(register.runtime.bunImage);
-  expect(workflow).toContain(register.runtime.bun);
+  expect(docker).toContain(dependencyUpgradeRefresh.runtime.bunImage);
+  expect(workflow).toContain(dependencyUpgradeRefresh.runtime.bunImage);
+  expect(workflow).toContain(dependencyUpgradeRefresh.runtime.bunRevision);
   expect(new Set(register.findings.map(x => x.id)).size).toBe(10);
   expect(new Set(register.workstreams.map(x => x.id)).size).toBe(9);
   expect(new Set(register.historicalItems.map(x => x.id)).size).toBe(19);
