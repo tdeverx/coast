@@ -6,7 +6,8 @@
     "Setup keeps its own sign-out and TMDB form. The shared settings client now receives JSON for revocation. Existing ownership and invalidation checks remain in place. Token review was static only.",
     "The invite response follows transaction commit. Empty selections remain enabled. Search guidance stays inline. Chromium checked the isolated setup screen at desktop and compact widths.",
     "Occurrence projection is independent of the first-play label. Distinct history IDs, chronological labels, account-scoped receipts, terminal pages, list additions and unmatched counts were reviewed with disposable database tests.",
-    "The export checks use isolated model tests. Real provider timing, account switching, write reconciliation, unresolved catalogue identities and cross-device acceptance remain open."
+    "The export checks use isolated model tests. Real provider timing, account switching, write reconciliation, unresolved catalogue identities and cross-device acceptance remain open.",
+    "The concurrent list delivery test now verifies both the short first page and the empty terminal page. Its sent snapshot, pending edit and reconciliation checks remain intact."
   ],
   "files": {
     "docs/providers.md": {
@@ -124,6 +125,10 @@
     "tests/collection-projection-db.test.ts": {
       "previous": "ee57c550632e93f9d1ee12e3d2512c3d9dff999b505d434cde06a5e6cec2849e",
       "current": "9021907dc488a2690fd34356b153b3021a4710f4511ce80aafdaf4ba9c0bd273"
+    },
+    "tests/jobs-list-delivery-db.test.ts": {
+      "previous": "beb6eeae93ace95a6b6c6a08c27b48f5f75def6d632af56a9b851def817fd300",
+      "current": "411ad98b89145df4b74514fe2d4d66259592e0f7d45355b299238c22ff12a53a"
     },
     "tests/library-navigation.test.ts": {
       "previous": "13c0d11a2c1d9f48628d5267535f1d12aa944a7e2c89aa75c15e2b85607083cc",

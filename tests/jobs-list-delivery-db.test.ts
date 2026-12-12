@@ -52,18 +52,24 @@ run('export acknowledges the sent snapshot when another local edit commits durin
   await db.update(s.lists).set({source:'trakt',sourceConnectionId:connection.id,externalId:'123'}).where(eq(s.lists.id,list.id));
   let entered!:()=>void,release!:()=>void;
   const ready=new Promise<void>(r=>entered=r),gate=new Promise<void>(r=>release=r);
+  const pages:(string|null)[]=[];
   const adapter=new TraktAdapter(async(path,init)=>{
     if(init?.method==='PUT')return{};
     if(init?.method==='POST'){
       if(path.endsWith('/items')){entered();await gate;return {added:{movies:1},not_found:{}};}
       return {updated:1,skipped_ids:[]};
     }
-    return[{id:1,movie:movie(external[0])}];
+    const url=new URL(path,'https://fixture.invalid');
+    expect(url.pathname).toBe('/users/me/lists/123/items/movie,show,season,episode');
+    const page=url.searchParams.get('page');
+    pages.push(page);
+    return page==='1'?[{id:1,movie:movie(external[0])}]:[];
   },'fixture');
   const sending=exportTraktListToAdapter(userId,connection.id,{listId:list.id},{adapter,sync,connection});
   await ready;
   try{await addListItem(userId,list.id,second);}finally{release();}
   const sent=await sending;
+  expect(pages).toEqual(['1','2']);
   expect(sent?.items).toEqual([first]);
   await acknowledgeProviderList(connection.id,list.id,sent!,connection.accountGeneration);
   const [baseline]=await db.select().from(s.syncListValues).where(eq(s.syncListValues.listId,list.id));
