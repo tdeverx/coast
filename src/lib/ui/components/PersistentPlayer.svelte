@@ -18,7 +18,8 @@
   import PlaybackQualityMenu from './PlaybackQualityMenu.svelte';
   import type { PlaybackQuality } from '#lib/playback/quality.js';
   import { bufferedAhead, streamHasStopped, playbackFailureMessage } from '#lib/playback/failures.js';
-  import { actualPlayedDelta } from '#lib/playback/listening.js';
+  import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from '#lib/playback/credits.js';
+  import { actualPlayedDelta, videoAutoplayReached } from '#lib/playback/listening.js';
   import { noCrop, resolveFrameCrop, videoFitStyle } from '#lib/playback/crop.js';
   import { message, capturePlaybackApi } from '#lib/ui/client.js';
   import { createPlaybackReports } from '#lib/playback/reports.js';
@@ -94,10 +95,12 @@
   let dismissedOutros=$state<number[]>([]);
 
 
-  const outro=$derived(player.session?.segments?.find(segment=>segment.type==='Outro'&&current>=segment.start&&current<segment.end));
+  const credits=$derived(classifyCredits(player.session?.durationSeconds??duration,player.session?.segments,player.session?.chapters));
+  const outro=$derived(credits.reason==='terminal'&&current>=credits.autoplayAt&&current<(player.session?.durationSeconds??duration)
+    ?{start:credits.autoplayAt,end:player.session?.durationSeconds??duration}:undefined);
   const compact=$derived(overviewOpen&&!audioMode&&!sharedMode&&!partyRoom&&!player.browsing&&!error);
-  const currentCard=$derived<MediaView>(overviewItem??{id:player.session?.mediaId??'',kind:'movie',title:player.session?.title??'Now playing',overview:'',
-    available:true,progress:current,duration,watched:false,playCount:0,watchlist:false,favourite:false,collected:false,dropped:false,rating:null,backdrop:player.session?.artwork});
+  const currentCard=$derived<MediaView>({...overviewItem??{id:player.session?.mediaId??'',kind:'movie',title:player.session?.title??'Now playing',overview:'',
+    available:true,progress:current,duration,watched:false,playCount:0,watchlist:false,favourite:false,collected:false,dropped:false,rating:null,backdrop:player.session?.artwork},sequence:player.session?.sequence});
   reportFailure(()=>nextError);
   $effect(()=>{if(error&&nextHandoff)nextHandoff=null;});
   $effect(()=>{if(compact){player.controlsVisible=true;clearTimeout(idleTimer);}});
@@ -129,14 +132,15 @@
     const abort=new AbortController();
     untrack(()=>{
       void refreshContinuation(abort.signal);
-      if(session.segments===undefined)void api<{segments:{type:string;start:number;end:number}[]}>(`playback/${session.id}/segments`,undefined,'GET',{signal:abort.signal})
-        .then(result=>{if(!abort.signal.aborted&&player.session?.id===session.id)session.segments=result.segments.filter(segment=>segment.end<=session.durationSeconds+2);})
+      if(session.segments===undefined)void api<{segments:PlaybackSegment[];chapters?:PlaybackChapter[]}>(`playback/${session.id}/segments`,undefined,'GET',{signal:abort.signal})
+        .then(result=>{if(!abort.signal.aborted&&player.session?.id===session.id){session.segments=result.segments;session.chapters=result.chapters;}})
         .catch(()=>{/* Optional segment metadata never prevents playback. */});
     });
     return()=>abort.abort();
   });
   const media = $derived<HTMLMediaElement>(audioMode ? audio : video);
-  let playedSeconds = 0, playedBeforeRefresh = 0, playedPosition = 0, playedAt = 0, wasPlaying = false, seeking = false;
+  let playedSeconds = $state(0);
+  let playedBeforeRefresh = 0, playedPosition = 0, playedAt = 0, wasPlaying = false, seeking = false;
   function coveredPlayback() {
     const ranges = media?.played;
     let covered = 0;
@@ -628,6 +632,8 @@
     revealControls();
     video.pause();
     try {
+      // Persist elapsed time/qualification before retiring this same-viewing source.
+      if(!await report('pause'))throw new Error('Playback progress could not be saved. Try changing the source again.');
       await playMedia(session.mediaId, {
         ...options, reconfigureSessionId: session.id,
         subtitleIndex: options.edition === undefined || subtitle === -1 ? subtitle : undefined,
@@ -953,8 +959,10 @@
 <NextEpisodeScreen item={currentCard} {next} fullscreen={!compact&&!nextHandoff} visible={(active||!!nextHandoff) && !audioMode && !concealed} handoffItem={nextHandoff}
   busy={nextBusy} error={nextError} saving={saving || player.loading} playerContent={playbackVideo}
   autoplay={(page.data.user?.settings.autoplayNext??true)&&(player.role!=='postplay'||saved||saving)}
+  autoplayQualified={preview||videoAutoplayReached(current,player.session?.durationSeconds??duration,playedSeconds,credits)}
   countdownSeconds={page.data.user?.settings.autoplayCountdownSeconds??15} background={currentCard.backdrop || currentCard.poster || player.session?.artwork}
-  onexpand={expandCurrent} onplay={playContinuation} onretry={()=>void refreshContinuation()}/>
+  onexpand={expandCurrent} onplay={playContinuation} onretry={()=>void refreshContinuation()}
+  onskip={entry=>void loadSequenceNext(entry).catch(cause=>nextError=message(cause))}/>
 
 {#if active && !concealed}
   <div

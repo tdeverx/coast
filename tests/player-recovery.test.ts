@@ -1,4 +1,5 @@
 import {expect,test} from 'bun:test';
+import {compileRunes,moduleUrl} from './fixtures/ui-script';
 import {bufferedAhead,streamHasStopped} from '../src/lib/playback/failures';
 import {PlaybackSavePending} from '../src/lib/playback/stop';
 import {actualPlayedDelta,acceptedPlayedTime,listenReached} from '../src/lib/playback/listening';
@@ -49,9 +50,8 @@ test('refresh retains accrued music listening and adds the new element’s playe
  const lifecycle = source.slice(source.indexOf('  function rememberPlayback()'), source.indexOf('  onMount(() => {\n    if (preview) return;\n    const restoring'));
  const accounting = source.slice(source.indexOf('  let playedSeconds ='), source.indexOf('  function pause('));
  const initialise = source.slice(source.indexOf('      playedBeforeRefresh = session.'), source.indexOf('      if (!session.handoff) crop'));
- const transpiler = new Bun.Transpiler({ loader: 'ts' });
- const create = new Function('actualPlayedDelta', 'sessionStorage', transpiler.transformSync(`
-  ${persistence.replace(/^export /gm, '')}
+ const {create} = await import(moduleUrl(compileRunes(`export function create(actualPlayedDelta,sessionStorage) {
+  ${persistence.replace(/^import type .*;\n/gm, '').replace(/^export /gm, '')}
   const player = { role: 'playback', session: {
     id: 'music', url: '/api/v1/playback/music/stream', mediaType: 'audio', startSeconds: 0
   }, paused: false, audioQueue: [] };
@@ -70,7 +70,7 @@ test('refresh retains accrued music listening and adds the new element’s playe
       return playedSeconds;
     }
   };
- `));
+ }`)));
  const storage = new Map<string, string>();
  const fixture = () => create(actualPlayedDelta, {
   getItem: storage.get.bind(storage), setItem: storage.set.bind(storage), removeItem: storage.delete.bind(storage),

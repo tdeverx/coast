@@ -951,3 +951,10 @@ test('Jellyfin media segments retain typed intro/recap/outro times in seconds',a
  },'device','token');
  expect(await adapter.mediaSegments('item')).toEqual([{type:'Intro',start:10,end:20},{type:'Recap',start:0,end:9},{type:'Outro',start:90,end:100}]);
 });
+
+test('Jellyfin playback chapters verify requested item identity and retain only timing evidence',async()=>{
+ const adapter=new JellyfinAdapter(async(path)=>{expect(path).toBe('/Users/viewer/Items/item?Fields=Chapters');return {Id:'item',Chapters:[{StartPositionTicks:123000000,Name:'generic chapter'}]};},'device','token');
+ expect(await adapter.playbackChapters('item','viewer')).toEqual([{start:12.3}]);
+ const unrelated=new JellyfinAdapter(async()=>({Id:'other',Chapters:[]}),'device','token');
+ await expect(unrelated.playbackChapters('item','viewer')).rejects.toThrow('unexpected item');
+});

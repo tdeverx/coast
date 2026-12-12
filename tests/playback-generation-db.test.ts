@@ -1,3 +1,4 @@
+import type {PlaybackSegment,PlaybackChapter} from '../src/lib/playback/credits';
 import {beforeAll,beforeEach,afterAll,test,expect,spyOn} from 'bun:test';
 import {getDb,getSql} from '../src/lib/server/db';
 import {ProviderQueueBusyError,providerRequestLimits,queueProviderRequest,requestPriority} from '../src/lib/server/security/request-priority';
@@ -19,6 +20,7 @@ let config:CoastConfig,credential:string,onInfo:(signal?:AbortSignal)=>Promise<v
 let onIdentity:(signal?:AbortSignal)=>Promise<void>=async()=>{};
 let onCrop:(signal?:AbortSignal)=>Promise<void>=async()=>{};
 let infos=0,relays=0,scrobbles:string[]=[],editionSources:PlaybackSource[]=[];
+let markerSegments:PlaybackSegment[]=[],markerChapters:PlaybackChapter[]|undefined=[],onMarkers:()=>Promise<void>=async()=>{};
 let alternateAudio:MediaStream[]=[], subtitleStreams:MediaStream[]=[], requestedAudio:{source?:string;index:number}[]=[];
 let restore:()=>void=()=>{};
 beforeAll(async()=>{
@@ -40,6 +42,8 @@ beforeAll(async()=>{
  const account=spyOn(connections,'getJellyfin').mockImplementation(async(uid,id)=>{
   const context=await original(uid,id);
   context.adapter.identity=async(_expected,signal)=>{await onIdentity(signal);return {id:'synthetic-server',name:'Fixture',version:'fixture'};};
+  context.adapter.mediaSegments=async()=>{await onMarkers();return markerSegments;};
+  context.adapter.playbackChapters=async()=>{if(!markerChapters)throw Error('Synthetic chapter outage');return markerChapters;};
   context.adapter.mediaCrop=async(_itemId,signal)=>{await onCrop(signal);return null;};
   context.adapter.playbackInfo=async(itemId,_userId,_capabilities,_maxBitrate,options)=>{
    infos++;await onInfo(options?.signal);
@@ -60,7 +64,7 @@ beforeAll(async()=>{
 beforeEach(async()=>{
  if(process.env.COAST_DB_TEST!=='1')return;
  onIdentity=async()=>{};onInfo=async()=>{};onCrop=async()=>{};onPresentation=async()=>{};infos=0;relays=0;scrobbles=[];editionSources=[];
- alternateAudio=[];subtitleStreams=[];requestedAudio=[];
+ alternateAudio=[];subtitleStreams=[];requestedAudio=[];markerSegments=[];markerChapters=[];onMarkers=async()=>{};
  const db=getSql();
  await db`DELETE FROM synced_rooms WHERE host_id=${user}`;
  await db`DELETE FROM playback_sessions WHERE user_id=${user}`;
@@ -364,12 +368,35 @@ run('video grace period preserves the old resume point and completion clears eve
  expect(await readState()).toMatchObject({watched:false,position_seconds:269});
  await db`INSERT INTO edition_progress(user_id,media_id,edition_id,position_seconds,duration_seconds)
    VALUES(${user},${movie},'old-edition',44,300)`;
- expect(await progressPlayback(user,active.id,{positionSeconds:270,playedSeconds:75})).toMatchObject({complete:true});
+ expect(await progressPlayback(user,active.id,{positionSeconds:270,playedSeconds:75})).toMatchObject({complete:false,qualified:true});
+ expect(await readState()).toMatchObject({watched:false,position_seconds:270});
  await progressPlayback(user,active.id,{positionSeconds:70,playedSeconds:75});
  await progressPlayback(user,active.id,{event:'stop',positionSeconds:70,playedSeconds:75});
  expect(await readState()).toMatchObject({watched:true,play_count:watchStartCount+1,position_seconds:0});
  const positions: { position_seconds: number }[] = await db`SELECT position_seconds FROM edition_progress WHERE user_id=${user} AND media_id=${movie}`;
  expect(positions.map(row=>row.position_seconds)).toEqual([0]);
+});
+
+run('early outro cancellation saves partial progress and a qualifying handoff completes exactly once',async()=>{
+ const db=getSql();
+ await db`UPDATE tracking_state SET watched=false,position_seconds=0 WHERE user_id=${user} AND media_id=${movie}`;
+ const count=async()=>Number((await db`SELECT count(*) AS n FROM tracking_events WHERE user_id=${user} AND media_id=${movie} AND action='watch'`)[0].n);
+ const before=await count();
+ const early=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ await progressPlayback(user,early.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET duration_seconds=180,updated_at=now()-interval '135 seconds' WHERE id=${early.id}`;
+ expect(await progressPlayback(user,early.id,{positionSeconds:135,playedSeconds:135})).toMatchObject({complete:false});
+ expect(await progressPlayback(user,early.id,{event:'stop',positionSeconds:135,playedSeconds:135})).toMatchObject({complete:false});
+ expect((await db`SELECT watched,position_seconds FROM tracking_state WHERE user_id=${user} AND media_id=${movie}`)[0]).toMatchObject({watched:false,position_seconds:135});
+ expect(await count()).toBe(before);
+ const next=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+ await progressPlayback(user,next.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET duration_seconds=180,updated_at=now()-interval '44 seconds' WHERE id=${next.id}`;
+ expect(await progressPlayback(user,next.id,{positionSeconds:162,playedSeconds:44})).toMatchObject({complete:false});
+ await db`UPDATE playback_sessions SET updated_at=now()-interval '2 seconds' WHERE id=${next.id}`;
+ expect(await progressPlayback(user,next.id,{event:'stop',positionSeconds:162,playedSeconds:45})).toMatchObject({complete:true});
+ expect(await progressPlayback(user,next.id,{event:'stop',positionSeconds:162,playedSeconds:45})).toMatchObject({complete:true});
+ expect(await count()).toBe(before+1);
 });
 
 run('named edition selection retains quality policy and stores the exact selected source for sync',async()=>{
@@ -430,4 +457,58 @@ run('a one-minute video qualifies after fifteen real seconds and clears resume a
  expect(await progressPlayback(user,session.id,{event:'stop',positionSeconds:54,playedSeconds:16})).toMatchObject({complete:true});
  expect((await db`select watched,position_seconds,play_count from tracking_state where user_id=${user} and media_id=${movie}`)[0])
   .toMatchObject({watched:true,position_seconds:0,play_count:before.play_count+1});
+});
+
+run('trusted credits qualify before later content but only stop marks watched once, with queued history and lock-free metadata',async()=>{
+ const db=getSql(),trakt=crypto.randomUUID();
+ await db`UPDATE tracking_state SET watched=false,position_seconds=0 WHERE user_id=${user} AND media_id=${movie}`;
+ await db`INSERT INTO external_ids(media_id,media_kind,provider,external_id) VALUES(${movie},'movie','tmdb','990001') ON CONFLICT DO NOTHING`;
+ await db`INSERT INTO provider_instances(id,provider,name,base_url) VALUES(${trakt},'trakt','Synthetic credits','https://api.trakt.tv')`;
+ await db`INSERT INTO provider_connections(user_id,instance_id,status,external_user_id,settings) VALUES(${user},${trakt},'connected','credits-fixture',${{sync:{history:true},traktAccess:{import:true,export:true}}}::jsonb)`;
+ try{
+  markerSegments=[{type:'Outro',start:120,end:140},{type:'Outro',start:145,end:160},{type:'Preview',start:160,end:180}];
+  onMarkers=async()=>{
+   const reserved=await db.reserve();try{const [lock]=await reserved`select pg_try_advisory_lock(hashtextextended(${user},0)) as acquired`;expect(lock.acquired).toBe(true);await reserved`select pg_advisory_unlock(hashtextextended(${user},0))`;}finally{await reserved.release();}
+  };
+  const session=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+  await progressPlayback(user,session.id,{event:'start',positionSeconds:0});
+  await db`UPDATE playback_sessions SET duration_seconds=180,updated_at=now()-interval '44 seconds' WHERE id=${session.id}`;
+  expect(await progressPlayback(user,session.id,{positionSeconds:120,playedSeconds:44,creditsThreshold:0})).toMatchObject({complete:false});
+  await db`UPDATE playback_sessions SET updated_at=now()-interval '2 seconds' WHERE id=${session.id}`;
+  expect(await progressPlayback(user,session.id,{positionSeconds:120,playedSeconds:45})).toMatchObject({complete:false,qualified:true});
+  expect(await db`SELECT id FROM tracking_events WHERE user_id=${user} AND source_event_id=${'playback:'+session.id}`).toHaveLength(0);
+  const [pending]=await db`SELECT position_seconds FROM tracking_state WHERE user_id=${user} AND media_id=${movie}`;expect(pending.position_seconds).toBe(120);
+  expect((await db`SELECT watched FROM tracking_state WHERE user_id=${user} AND media_id=${movie}`)[0].watched).toBe(false);
+  expect(await progressPlayback(user,session.id,{event:'pause',positionSeconds:125,playedSeconds:45})).toMatchObject({complete:false,qualified:true});
+  await progressPlayback(user,session.id,{positionSeconds:162,playedSeconds:45});
+  await progressPlayback(user,session.id,{event:'stop',positionSeconds:180,playedSeconds:45});
+  await progressPlayback(user,session.id,{event:'stop',positionSeconds:180,playedSeconds:45});
+  const watches=await db`SELECT id FROM tracking_events WHERE user_id=${user} AND source_event_id=${'playback:'+session.id}`;
+  expect(watches).toHaveLength(1);
+  const exports=await db`SELECT id FROM outbox_actions WHERE user_id=${user} AND kind='trakt.export' AND payload->>'eventId'=${watches[0].id} AND payload->>'category'='history'`;expect(exports).toHaveLength(1);
+ }finally{await db`DELETE FROM external_ids WHERE media_id=${movie} AND provider='tmdb'`;await db`DELETE FROM provider_instances WHERE id=${trakt}`;}
+});
+run('unusable provider markers cannot accept a client threshold and marker failures preserve ordinary completion',async()=>{
+ const db=getSql();markerSegments=[{type:'Outro',start:170,end:160}];markerChapters=undefined;
+ const session=await startPlayback(user,{mediaId:movie,browser,fromStart:true});await progressPlayback(user,session.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET duration_seconds=180,updated_at=now()-interval '60 seconds' WHERE id=${session.id}`;
+ expect(await progressPlayback(user,session.id,{positionSeconds:120,playedSeconds:60,creditsThreshold:120})).toMatchObject({complete:false});
+ expect(await progressPlayback(user,session.id,{positionSeconds:162,playedSeconds:60})).toMatchObject({complete:false,qualified:true});
+ expect(await progressPlayback(user,session.id,{event:'stop',positionSeconds:5,playedSeconds:60})).toMatchObject({complete:true});
+});
+
+run('credits qualification survives pause, rewind and same-viewing source handoff without finalizing the old session',async()=>{
+ const db=getSql();markerSegments=[{type:'Outro',start:80,end:120}];
+ await db`UPDATE tracking_state SET watched=false,position_seconds=0 WHERE user_id=${user} AND media_id=${movie}`;
+ const first=await startPlayback(user,{mediaId:movie,browser,fromStart:true});await progressPlayback(user,first.id,{event:'start',positionSeconds:0});
+ await db`UPDATE playback_sessions SET updated_at=now()-interval '30 seconds' WHERE id=${first.id}`;
+ expect(await progressPlayback(user,first.id,{positionSeconds:80,playedSeconds:30})).toMatchObject({complete:false,qualified:true});
+ await progressPlayback(user,first.id,{event:'pause',positionSeconds:20,playedSeconds:30});
+ const next=await startPlayback(user,{mediaId:movie,browser,reconfigureSessionId:first.id,reconfigurePosition:20,quality:{maxHeight:720}});
+ expect(await db`SELECT id FROM tracking_events WHERE user_id=${user} AND source_event_id=${'playback:'+first.id}`).toHaveLength(0);
+ const [carried]=await db`SELECT listen_recorded,viewing_id FROM playback_sessions WHERE id=${next.id}`;expect(carried).toMatchObject({listen_recorded:true,viewing_id:first.id});
+ await progressPlayback(user,next.id,{event:'start',positionSeconds:20,playedSeconds:30});
+ expect(await progressPlayback(user,next.id,{event:'stop',positionSeconds:20,playedSeconds:30})).toMatchObject({complete:true});
+ await progressPlayback(user,next.id,{event:'stop',positionSeconds:20,playedSeconds:30});
+ expect(await db`SELECT id FROM tracking_events WHERE user_id=${user} AND source_event_id=${'playback:'+first.id}`).toHaveLength(1);
 });

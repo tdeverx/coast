@@ -28,8 +28,9 @@ export function fullscreenCard(node:HTMLElement,initial:boolean) {
     const before=!animation&&fullscreen?viewport():!animation&&pressed&&performance.now()-pressed.at<500?pressed.box:read(node);
     pressed=undefined;
     cancel();clear();
-    const natural=read(node),ratio=getComputedStyle(node).aspectRatio;
-    Object.assign(spacer.style,{aspectRatio:ratio,height:ratio==='auto'?`${natural.height}px`:'auto',borderRadius:natural.borderRadius,display:'block'});
+    const natural=read(node),surface=getComputedStyle(node),ratio=surface.aspectRatio;
+    const fallbackHeight=surface.getPropertyValue('--playback-card-height')?'auto':ratio==='auto'?`${natural.height}px`:'auto';
+    Object.assign(spacer.style,{aspectRatio:`var(--playback-card-ratio,${ratio})`,height:`var(--playback-card-height,${fallbackHeight})`,borderRadius:natural.borderRadius,display:'block'});
     fullscreen=value;
     let destination=target();place(destination);
     if(!first&&!reduced.matches){

@@ -247,10 +247,16 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
 export class JellyfinAdapter {
   async mediaSegments(itemId:string,signal?:AbortSignal) {
     const result = await this.call(`/MediaSegments/${encodeURIComponent(itemId)}`,{signal});
-    const parsed=v.parse(v.object({Items:v.array(v.object({Type:v.string(),StartTicks:v.number(),EndTicks:v.number()}))}),result);
+    const parsed=v.parse(v.object({Items:v.pipe(v.array(v.object({Type:v.string(),StartTicks:v.number(),EndTicks:v.number()})),v.maxLength(256))}),result);
     return parsed.Items.filter(segment=>Number.isFinite(segment.StartTicks)&&Number.isFinite(segment.EndTicks)
       &&segment.StartTicks>=0&&segment.EndTicks>segment.StartTicks)
       .map(segment=>({type:segment.Type,start:segment.StartTicks/10_000_000,end:segment.EndTicks/10_000_000}));
+  }
+  async playbackChapters(itemId:string,userId:string,signal?:AbortSignal){
+    const item=v.parse(v.object({Id:v.string(),Chapters:v.optional(v.pipe(v.array(v.object({StartPositionTicks:v.number()})),v.maxLength(512)),[])}),
+      await this.call(`/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(itemId)}?Fields=Chapters`,{signal}));
+    validateJellyfinItems([item],[itemId]);
+    return item.Chapters.map(chapter=>({start:chapter.StartPositionTicks/10_000_000}));
   }
   constructor(
     private request: ProviderTransport,
