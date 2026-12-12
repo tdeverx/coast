@@ -112,7 +112,7 @@ run('scheduled whole-show changes share writes and rebuild parents without clear
       episodes:{watched_at:day===3 ? '2025-01-02T00:00:00.000Z' : stamp(), rated_at:stamp()},
     };
     if (url.pathname === '/sync/history') return score && url.searchParams.get('page')==='1' ? series : [];
-    if (url.pathname === '/sync/ratings') return score ? series.map(({show,episode})=>({show,episode,rating:score,rated_at:stamp()})) : [];
+    if (url.pathname === '/sync/ratings') return score && url.searchParams.get('page')==='1' ? series.map(({show,episode})=>({show,episode,rating:score,rated_at:stamp()})) : [];
     throw new Error('Unexpected whole-show endpoint');
   }, 'fixture');
   const finish = async () => {
@@ -185,17 +185,17 @@ run('Trakt history delivery retries a lost response without adding a second remo
     }
     if (url.pathname === `/search/trakt/${f.base + 100}`) return [{ type: 'movie', movie: { title: f.movies[0].title, ids: { trakt: f.base + 100, tmdb: f.base } } }];
     reads.push(path);
-    if (url.pathname === `/sync/history/movies/${f.base + 100}`) return remote;
+    if (url.pathname === `/sync/history/movies/${f.base + 100}`) return url.searchParams.get('page') === '1' ? remote : [];
     throw new Error(`Unexpected delivery endpoint: ${path}`);
   }, 'fixture');
   const send = () => exportTraktToAdapter(f.user.id, { mediaId: f.movies[0].id, category: 'history', occurredAt: at }, { adapter, sync: historyOnly });
   try {
     await expect(send()).rejects.toThrow('Synthetic response lost');
     await send(); await send();
-    expect(writes).toHaveLength(1); expect(remote).toHaveLength(1); expect(reads).toHaveLength(3);
+    expect(writes).toHaveLength(1); expect(remote).toHaveLength(1); expect(reads.map(path => new URL(path, 'https://fixture.invalid').searchParams.get('page'))).toEqual(['1','1','2','1','2']);
     expect(writes[0]).toEqual({ movies: [{ ids: { trakt: f.base + 100 }, watched_at: at }] });
     expect(await f.db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId, f.user.id))).toHaveLength(0);
-    console.info('FOLLOWUP_COST trakt outbound history: lost-response+retry+repeat=3 exact-title history GETs plus identity verification,1 POST,1 remote play.');
+    console.info('FOLLOWUP_COST trakt outbound history: lost-response+retry+repeat=5 exact-title history GETs including terminal pages plus identity verification,1 POST,1 remote play.');
   } finally { await f.close(); }
 });
 
