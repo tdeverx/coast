@@ -15,7 +15,6 @@ test('member state determines completion, availability and season links without 
     media({id:'three',kind:'episode',releaseDate:'2020-01-01',runtimeMinutes:30}),
   ],[media({id:'season',kind:'season',completedEpisodes:1,totalEpisodes:3})]);
   const content=panels[0].content;
-  expect(content.kind).toBe('chart');
   if(content.kind!=='chart')throw Error('Expected completion chart');
   expect(content.model.rows.map(item=>item.value)).toEqual([1,1,1]);
   const metrics=panels[1].content;

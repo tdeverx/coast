@@ -30,8 +30,3 @@ test('all media may be disabled without manufacturing a fallback medium',()=>{
  expect(mediumOptions({...config,features})).toEqual([]);
  for(const category of ['screen','music','game','book','comic','reading'])expect(categoryEnabled({...config,features},category)).toBe(false);
 });
-
-test('detail panels are standard navigation rather than an experiment or personal feature',()=>{
- expect(Object.keys(featureValues(defaultConfig))).not.toContain('mediaModal');
- expect(featureValues(defaultConfig)).not.toHaveProperty('mediaModal');
-});

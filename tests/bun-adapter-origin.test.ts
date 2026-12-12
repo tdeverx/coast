@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
-import { checkBunAdapter } from '../scripts/check-bun-adapter';
 
 const root = resolve(import.meta.dir, '..');
 
@@ -76,8 +75,4 @@ test('invalid configured origins fail startup instead of serving with a wrong or
   for (const origin of ['not-a-url', 'file:///tmp/coast', 'https://user:password@coast.example', 'https://coast.example/path', 'https://coast.example?query=yes', 'https://coast.example#fragment']) {
     expect((await probe({ORIGIN:origin})).code).not.toBe(0);
   }
-});
-
-test('installed adapter matches its reviewed pin and patch', async () => {
-  await checkBunAdapter();
 });

@@ -15,11 +15,12 @@ test('unlimited journal history uses the original ordered items without filterin
 });
 
 test('finite journal day limits preserve unknown dates, rewatches and fractional boundary behavior', () => {
-  for (const limit of [-1, 0, 1, 1.5, 2, 12, NaN, -Infinity]) {
-    const expected = items.filter(item => days.indexOf(journalDay(item)) < limit);
-    expect(visibleJournalEntries(items, days, limit).map(item => item.eventId)).toEqual(expected.map(item => item.eventId));
-  }
-  expect(visibleJournalEntries(items, days, 1).map(item => item.eventId)).toEqual(['recent', 'rewatch']);
-  expect(visibleJournalEntries(items, days, 2).map(item => item.eventId)).toEqual(['recent', 'unknown', 'rewatch']);
+  const cases: [number, string[]][] = [
+    [-1, []], [0, []], [1, ['recent', 'rewatch']],
+    [1.5, ['recent', 'unknown', 'rewatch']], [2, ['recent', 'unknown', 'rewatch']],
+    [12, ['recent', 'unknown', 'rewatch', 'older']], [NaN, []], [-Infinity, []],
+  ];
+  for (const [limit, expected] of cases)
+    expect(visibleJournalEntries(items, days, limit).map(item => item.eventId)).toEqual(expected);
   expect(visibleJournalEntries([], [], 2)).toEqual([]);
 });

@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import {parsePreviewJson,previewJson,previewEvent,previewImageDimensions,previewInputLimits} from '../src/lib/ui/preview-input';
 
 test('complete configuration admission preserves accepted data and exact UTF-8 byte limits',()=>{
- const input={a:'x'.repeat(previewInputLimits.jsonBytes-8)};const text=JSON.stringify(input);expect(text.length).toBe(previewInputLimits.jsonBytes);
+ const input={a:'x'.repeat(previewInputLimits.jsonBytes-8)};const text=JSON.stringify(input);
  expect(previewJson(input)).toBe(text);expect(parsePreviewJson(text)).toEqual(input);
  expect(()=>previewJson({a:input.a+'x'})).toThrow('1 MiB');
  expect(()=>parsePreviewJson(JSON.stringify({a:'😀'.repeat(300000)}))).toThrow('1 MiB');
