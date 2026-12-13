@@ -63,11 +63,6 @@ Discovery only: verify reliable PiP enter/leave signals for browser-native Zen/F
 
 ## Product and metadata follow-ups
 
-### Inline trailers — parked
-
-Use one trailer slot for movies, TV and games. Resolve YouTube IDs through TMDB or IGDB, reusing Coast’s existing Steam App ID → IGDB match. Prefer a playable local trailer. Preserve the local player’s crop, muted autoplay, controls and transitions for sources Coast can play natively; use an uncropped official YouTube embed with a watch-on-YouTube fallback otherwise. Trailers must never create watch history or sync to Trakt.
-
-If revisited, evaluate an opt-in, independently updateable yt-dlp backend only for sources where extraction and serving are authorized. Target 1080p SDR, fall back to 720p, and compare silent video-only playback (no FFmpeg needed for a compatible stream) with sound-enabled playback (FFmpeg for merging when needed). Keep extractor failures off the details-view critical path. No implementation or release target selected.
 
 - Comprehensive game cast and crew — partial principal-cast enrichment is implemented in the current gaming work using exact IGDB → Wikidata → IMDb IDs and IMDb → TMDB person IDs. Full cast, crew and role/language provenance remain parked pending a dependable source. No name-only matching. See the [20-game evidence and limitations](audits/2026-12-11-game-credits-research.md).
 
@@ -82,6 +77,12 @@ If revisited, evaluate an opt-in, independently updateable yt-dlp backend only f
 - Reader/playback convergence: replace the reader's separate controls with the shared media controller and consistent Show UI behavior. Investigate a full-screen reading surface, background music while reading, a Reading/Music controller switch and explicit foreground ownership for party synchronization. Layering and concurrent sessions need design approval before implementation; keep this separate from the approved media-detail parity work.
 - External provider connector grants and protocol negotiation for the public API.
 - Profile comparison / versus view: parked after the rejected design exploration. Revisit identities, blended backgrounds and per-medium charts only when selected again, with privacy and design approval.
+
+### Inline trailers — parked
+
+Use one trailer slot for movies, TV and games. Resolve YouTube IDs through TMDB or IGDB, reusing Coast’s existing Steam App ID → IGDB match. Prefer a playable local trailer. Preserve the local player’s crop, muted autoplay, controls and transitions for sources Coast can play natively; use an uncropped official YouTube embed with a watch-on-YouTube fallback otherwise. Trailers must never create watch history or sync to Trakt.
+
+If revisited, evaluate an opt-in, independently updateable yt-dlp backend only for sources where extraction and serving are authorized. Target 1080p SDR, fall back to 720p, and compare silent video-only playback (no FFmpeg needed for a compatible stream) with sound-enabled playback (FFmpeg for merging when needed). Keep extractor failures off the details-view critical path. No implementation or release target selected.
 
 ## Small–medium quality-of-life audit — parked
 
