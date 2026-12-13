@@ -20,11 +20,15 @@ function issueDetails(record: TraktRecord, {kind,item}: NonNullable<ReturnType<t
   const seasonNumber = record.episode?.season ?? record.season?.number ?? null;
   const episodeNumber = record.episode?.number ?? null;
   const title = item.title || (episodeNumber !== null ? `Episode ${episodeNumber}` : `Season ${seasonNumber}`);
-  const showTitle = kind === 'season' || kind === 'episode' ? record.show?.title ?? null : null;
+  const parent = kind === 'season' || kind === 'episode' ? record.show : null;
+  const showTitle = parent?.title ?? null;
   const providerIds: Record<string, string> = {};
+  // A different parent must invalidate the scheduled episode miss even when
+  // its label and TMDB hint are unchanged. Never include the play ID.
+  if (kind === 'episode' && parent) providerIds['Show trakt'] = String(parent.ids.trakt);
   for (const provider of ['tmdb', 'imdb', 'tvdb'] as const) {
     if (item.ids[provider] != null) providerIds[provider] = String(item.ids[provider]);
-    if (showTitle && record.show?.ids[provider] != null) providerIds[`Show ${provider}`] = String(record.show.ids[provider]);
+    if (parent?.ids[provider] != null) providerIds[`Show ${provider}`] = String(parent.ids[provider]);
   }
   return {seasonNumber,episodeNumber,title,showTitle,providerIds};
 }

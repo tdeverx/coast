@@ -55,13 +55,20 @@ run('one import matcher shares a missing parent across different episodes and a 
         expect(await retry(record(1))).toBeNull();
         expect(await retry(record(2))).toBeNull(); // Only the parent carries a TMDB ID.
         expect(reads).toBe(1);
+        // A corrected Trakt parent can change the binding even when the TMDB hint stays the same.
+        const corrected = record(3);
+        corrected.show.ids.trakt += 2000;
+        expect(await retry(corrected)).toBeNull();
+        const [updated] = await getDb().select().from(s.traktCatalogueIssues).where(and(eq(s.traktCatalogueIssues.instanceId,instanceId),
+          eq(s.traktCatalogueIssues.externalId,String(root+3))));
+        expect(updated.providerIds['Show trakt']).toBe(String(corrected.show.ids.trakt));
         const changed = record(1);
         changed.show.ids.tmdb += 1000;
         expect(await retry(changed)).toBeNull();
-        expect(reads).toBe(2);
+        expect(reads).toBe(3);
       });
       expect(await createTraktImportMatcher(userId, connectionId)(record(1))).toBeNull();
-      expect(reads).toBe(3);
+      expect(reads).toBe(4);
     } finally { connection.mockRestore(); }
   }
 });
