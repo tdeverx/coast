@@ -1,4 +1,4 @@
-export type FeedbackRecord={id:string;text:string;kind:'info'|'error';pending:boolean};
+export type FeedbackRecord={id:string;text:string;kind:'info'|'error';pending:boolean;resolved?:true};
 type Ports={
   viewer:()=>string|undefined;
   save:(viewerId:string,notices:FeedbackRecord[],signal:AbortSignal)=>Promise<unknown>;

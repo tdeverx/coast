@@ -371,6 +371,7 @@
       {#snippet cardBody()}{@render body?.(item as T)}{/snippet}
       {#snippet cardFooter()}{@render footer?.(item as T)}{/snippet}
       <MediaCard {item} {...cardStyle}
+        showIdentity={adapter?.showIdentity}
         retain={()=>adapter?.retain?.(entry.key)??(()=>{})} social={social['workId' in item?item.workId??item.id:item.id]}
         shape={displayMixed ? cardStyle.shape : !journal && rail.overrideShape === null && shape === undefined && adapter?.shape === undefined && ['album', 'track', 'game'].includes(item.kind) ? 'square' : style.shape}
         onselectmultiple={target && !bulk.active ? () => bulk.start(target) : undefined}

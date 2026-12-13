@@ -1,0 +1,114 @@
+{
+  "epoch": "guest-invitations-2026-12-13",
+  "baseline": "c4fa35fb281d27babf5f20c270c0078aa81ae2a2",
+  "blanketAcceptance": false,
+  "review": [
+    "Changes are confined to the invitation flow, opt-in card and detail behavior, countdown glyphs shared with Next Up, guest diagnostics, component inventory and related tests. Existing hosted receipts, provider results and acceptance limits remain unchanged.",
+    "The local production build used a5275eb with this product patch. The patch applied byte-for-byte on the feedback-only successor. Signed-out movie and episode invitations matched ordinary hero artwork at 1280 by 720. Only the invitation presentation loaded on arrival. Direct Play streamed both items. The existing gallery offered the validated movie trailer on demand, with no external request before activation. The external video was not streamed.",
+    "Cross-item playback returned 403 in both directions. A mismatched trailer grant returned 404, an absent viewer 401 and expired or revoked invitations 410. Private review and recommendation reads stay unavailable. Local sharing and reading database suites passed, including admission limits, source ownership and revoked access. These checks do not establish live provider behavior."
+  ],
+  "files": {
+    "scripts/ui-inventory.ts": {
+      "previous": "0add7f1a2c2c2baa7468a4e0893ab851ac4ada0e858e2025bb0b8fbe9439fa26",
+      "current": "ebc76bdff32a5f6edc3a71c47dd3ad35cdc5acd4ab60b2d2a7d9f67c29d3bd00"
+    },
+    "src/app.d.ts": {
+      "previous": "5af987503fc877bf3836beb92f190cd960db5ce3f52f82a50afec67250382c6b",
+      "current": "19cf258a977d91c1af8767cc29cd8fe8c1b976d40fd363d2154fcf540a74f40f"
+    },
+    "src/lib/media/DetailRows.svelte": {
+      "previous": "658f79eaecfac6342a45fdd334053e5be53d28bf4465d769b2f57d887ceec8be",
+      "current": "eda84e82c1e3c0c31008f7cd64c62ff7a13d8a80a9415b9d5c65c652f3b2bb1c"
+    },
+    "src/lib/media/Details.svelte": {
+      "previous": "da20d781a9db2b7c9ebe6935a5f9fedbc16e95e6af3efdc26d8b39629fcd379d",
+      "current": "7a3c35500e73dde68d7d87cd9f16a96f6e76b8a4031dc5d630d554f8946245f7"
+    },
+    "src/lib/sharing/reading.server.ts": {
+      "previous": "88a86d6165709c45618663af86faf1f3b3b232de579021f4ad5e3b54fe9f3679",
+      "current": "b449cfc5cff9db8d5f6aa15661b2309b8b602f4fc0c94122b8cbbf06a70a44d8"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "b76f9e934306de322d135efd0699eeb37f0d81c03147be9ff0a4a85c919fe134",
+      "current": "beb5eeef5ff68d833745a6e74de2f6fb7836d0508bd05730f82df017b8283d9c"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "3503d5c55b9ed64c56c9b76dadaffd61f8b16af8e4bd3b0e87915e3ab7b20f6c",
+      "current": "81cce4ee30e0a142e530255d96b8ca222c7b11bf203754955028ae02d2c547c7"
+    },
+    "src/lib/ui/components/MediaDetails.svelte": {
+      "previous": "f6107608aa0929ed3df2d78f2753104312641128e1d708e6d10b31ab455f94d7",
+      "current": "423a154fde6d55def9e63435b423b89dbf75113953b661a6187e031f5ba62d35"
+    },
+    "src/lib/ui/components/MediaHero.svelte": {
+      "previous": "919685ee6299a2dfc0f51294f2d8ff623d0ef72527e02ef1d2b1c6a458d3c4e3",
+      "current": "fdc4688d439a7a253220712b224eb2b7818d58ef783f982c5a614967e80401b6"
+    },
+    "src/lib/ui/components/MediaPage.svelte": {
+      "previous": "8a3d7d8924ece06eceb9fecd4e317affd88d6ff53ba76ad408972c07918cc4f9",
+      "current": "91d5084092832610cefbfdea6ea58c38d53133cad4a8e72acdcfb6047acd4750"
+    },
+    "src/lib/ui/components/PlaybackCountdown.svelte": {
+      "previous": "380f7ac732601b01763fca588cd2356b6836701a08f950ddb58532fb83f05b21",
+      "current": "a2e1ca8f758718ee2004159d20bb32916ffa8ba998b2b1a5f01b96d206307354"
+    },
+    "src/lib/ui/diagnostics.ts": {
+      "previous": "42eb6e09d23be7c03c4925f8d51b886554e9ba8879d2489e568f5a77cff877a0",
+      "current": "150dd1a83ec0514d4de6058da6d6bc8f80d0f7c66590a91558c3f73441958fe5"
+    },
+    "src/routes/api/share/[...path]/+server.ts": {
+      "previous": "4e82957e14f7489a244e0e5172965f4b94199acf0ac830ba1e1faba0f3fc7fa6",
+      "current": "9185e0114de99c794fbc9e50d793c413641fce518e5d54676962c27b6e3341fb"
+    },
+    "src/routes/share/+page.server.ts": {
+      "previous": "9fd2d9084e44f28755a292e90e737887a30ce6805359a534d5640d0067bcc3a5",
+      "current": "2cf876c8f644b365f18df17653fd5d218668c8f34ec1e6b32c50479faa49f077"
+    },
+    "src/routes/share/+page.svelte": {
+      "previous": "18a7aca4c92472cd44bc7994a83b41275bfb10e89a0293dfc788d2aafcd03362",
+      "current": "c29fbc3ee9386167ac3b6a39695a618c323c6920808d26738fc9ffed10722587"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "a91f62f4388d7183568efa4fb9f18d35aa2390d87627174d80ac5931ed0b3acc",
+      "current": "df0ffc1e5e23e235bd122819fc9fe82c0ba3251f27cc0a3f068a5230d737ed7c"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "1d547ba53cd71bf2522244b51c13c38bd70650520797275db591076c39135322",
+      "current": "6f827a9c49530252e53ad1deefaa6527aa0d8b9a085fe96e10d5ab9c94222902"
+    },
+    "tests/browser-diagnostics-lifecycle.test.ts": {
+      "previous": "838235f3549fccc60dcf7950270fb7ac685a51ba483024fd7662e8585f02696a",
+      "current": "415e4b4f7f8701ade976bf5dc5631bbab898e22488484a5fdc8d490afadd9c57"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4a72c61a3986b8ada7c85b94f04c25b8bf55af30f10c6ca74adc899936de3cb9",
+      "current": "368c7dfd6d740b02c014853f2511f9b7a7e33708aeb797cf0a1b75c1e6f12580"
+    },
+    "tests/reading-sharing-db.test.ts": {
+      "previous": "3d68a5a4aeaefa08912b217a20a40214e0fe03e1f589e294473e1602a558db38",
+      "current": "2ce2eb62e9e507cd70842172aba256df8a15ece703b888710c04630bf678cf9a"
+    },
+    "tests/shared-playback-lifecycle.test.ts": {
+      "previous": "28ae653f08ae1596bb860c56e9b76184ec9f6aa37dc56818695e1b0decaee30c",
+      "current": "5f13687c4daf36d12b85f9e6ee6efa1437e4182a539830509c6141d48274adf2"
+    },
+    "tests/sharing-db.test.ts": {
+      "previous": "52630f8e82cfd627b480beb43280c25325e1df4d8de86182c1ca8ffd900235dd",
+      "current": "6a83a603dbe12cc103c50aff924c65246c666ab0c9ed2be476c961822d9bbba5"
+    }
+  },
+  "added": {
+    "src/lib/sharing/invitation-item.ts": {
+      "current": "4088d89c706c35f87b33013e1c91ff6a1b8e6f929d9913ffd7fabf8a9a21c42d"
+    },
+    "src/lib/sharing/presentation.server.ts": {
+      "current": "5b2d9dc15ec34a62c4aa44520d80119239e7b9d8144bfe4954a38f6de5c854a6"
+    },
+    "src/lib/ui/components/CountdownDigits.svelte": {
+      "current": "0bca830d392da6a023ded74980c52aef1adf302c371509a8254ff6c58fd3d655"
+    },
+    "tests/invitation-item.test.ts": {
+      "current": "aac2c15d68589a9b4dfd6eef881394a080ef7c0a8429a2581aae04f2cf4fe201"
+    }
+  }
+}

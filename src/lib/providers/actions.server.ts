@@ -146,7 +146,7 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
       );
       return { checked: result.checked };
     } catch (error) {
-      tagDiagnosticStage(error, stage);
+      tagDiagnosticStage(error, stage, {fallback:true});
       throw error;
     }
   });
@@ -163,7 +163,7 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
       if (!deferred) await enqueueAction({userId: action.userId, connectionId: action.connectionId, kind: 'jellyfin.sync', purpose: 'scheduled', payload: {}, compactionKey: 'jellyfin.sync'});
       return { checked: result.checked, deferred };
     }
-    catch (error) { tagDiagnosticStage(error, stage); throw error; }
+    catch (error) { tagDiagnosticStage(error, stage, {fallback:true}); throw error; }
   });
   register('jellyfin.sync', async action => {
     if (!action.connectionId) throw new PermanentActionError('The Jellyfin connection is unavailable.');
@@ -172,20 +172,22 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
     try {
       const result = await requestPriority.run(3, () => syncJellyfinUser(action.userId, action.connectionId!, next => {stage = next;}));
       return {checked: result.checked};
-    } catch (error) {tagDiagnosticStage(error, stage); throw error;}
+    } catch (error) {tagDiagnosticStage(error, stage, {fallback:true}); throw error;}
   });
   register('trakt.import', async (action) => {
     if (!action.connectionId)
       throw new PermanentActionError('The Trakt connection is unavailable.');
     const { importTrakt } = await import('#lib/sync/trakt-import.server.js');
-    const result=await importTrakt(action.userId, action.connectionId, 'tracking');
-    return {applied:result.imported,review:result.review};
+    const result=await importTrakt(action.userId, action.connectionId, action.payload.initialImport === true && action.payload.includeLists === true ? 'initial' : 'tracking');
+    const {imported, ...details} = result;
+    return {applied:imported, ...details};
   });
   register('trakt.lists-import', async (action) => {
     if (!action.connectionId) throw new PermanentActionError('The Trakt connection is unavailable.');
     const { importTrakt } = await import('#lib/sync/trakt-import.server.js');
     const result=await importTrakt(action.userId, action.connectionId, 'lists');
-    return {applied:result.imported,review:result.review};
+    const {imported, ...details} = result;
+    return {applied:imported, ...details};
   });
   register('trakt.list-export', async (action) => {
     if (!action.connectionId)

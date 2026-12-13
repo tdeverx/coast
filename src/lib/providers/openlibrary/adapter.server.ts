@@ -1,4 +1,7 @@
 import * as v from 'valibot';
+import { networkDiagnosticCodes } from '../../diagnostics';
+import { diagnosticErrorCode } from '../../server/diagnostics';
+import { JobYield } from '../../server/queue/execution';
 import type { ProviderTransport } from '../contracts';
 import { AppError } from '../../server/security/errors';
 import { ProviderHttpError } from '../../server/security/provider-fetch';
@@ -61,7 +64,7 @@ function cleanLabels(values: string[], limit = 100) {
 function mapDocument(document: v.InferOutput<typeof documentSchema>): ReadingMetadata {
   const externalId = canonicalWorkId(document.key);
   const title = readingPlainText(document.title).slice(0, 500);
-  if (!title) throw new AppError(502, 'Open Library returned an empty book title.', 'openlibrary_unavailable');
+  if (!title) throw new AppError(502, 'Open Library returned an empty book title.', 'openlibrary_invalid_data');
   return {
     provider: 'openlibrary', externalId, kind: openLibraryKind(document.subject, title), title,
     sourceUrl: `${OPEN_LIBRARY_BASE_URL}/works/${externalId}`,
@@ -73,8 +76,15 @@ function mapDocument(document: v.InferOutput<typeof documentSchema>): ReadingMet
   };
 }
 function providerError(error: unknown): never {
-  if (error instanceof ProviderHttpError || error instanceof AppError) throw error;
-  throw new AppError(502, 'Open Library could not return valid book metadata. Try again later.', 'openlibrary_unavailable');
+  if (error instanceof ProviderHttpError || error instanceof AppError || error instanceof JobYield) throw error;
+  if (error instanceof v.ValiError) throw new AppError(502, 'Open Library returned invalid book metadata.', 'openlibrary_invalid_data');
+  // Keep only a known transport signal. Native errors can carry URLs, headers or rejected values.
+  const failure = new AppError(502, 'Open Library could not return valid book metadata. Try again later.', 'openlibrary_unavailable');
+  const code = diagnosticErrorCode(error);
+  if (networkDiagnosticCodes.some(known => known === code))
+    Object.defineProperty(failure, 'cause', { value: { code } });
+  if (error instanceof Error && error.name === 'TimeoutError') failure.name = 'TimeoutError';
+  throw failure;
 }
 
 export class OpenLibraryAdapter {
@@ -105,7 +115,7 @@ export class OpenLibraryAdapter {
         broadened = true;
       }
       const count = result.numFound ?? result.num_found;
-      if (count === undefined) throw new AppError(502, 'Open Library returned invalid search pagination.', 'openlibrary_unavailable');
+      if (count === undefined) throw new AppError(502, 'Open Library returned invalid search pagination.', 'openlibrary_invalid_data');
       const items = rankSearch(result.docs.map(mapDocument), search).filter(item => !broadened || searchScore(search, item) >= 550);
       return { items, total: broadened ? items.length : count, page, nextPage: !broadened && page < READING_PROVIDER_PAGE_LIMIT && result.docs.length > 0 && page * OPEN_LIBRARY_PAGE_SIZE < count ? page + 1 : null };
     } catch (error) { providerError(error); }
@@ -118,7 +128,7 @@ export class OpenLibraryAdapter {
       const query = section === 'trending' ? 'trending_z_score:[1 TO *]' : `first_publish_year:[1 TO ${new Date().getUTCFullYear()}]`;
       const result = await this.searchRequest(query, page, OPEN_LIBRARY_PAGE_SIZE, section === 'trending' ? 'trending' : 'new', signal);
       const count = result.numFound ?? result.num_found;
-      if (count === undefined) throw new AppError(502, 'Open Library returned invalid discovery pagination.', 'openlibrary_unavailable');
+      if (count === undefined) throw new AppError(502, 'Open Library returned invalid discovery pagination.', 'openlibrary_invalid_data');
       return { items: result.docs.map(mapDocument), total: count, page, nextPage: page < READING_PROVIDER_PAGE_LIMIT && result.docs.length > 0 && page * OPEN_LIBRARY_PAGE_SIZE < count ? page + 1 : null };
     } catch (error) { signal?.throwIfAborted(); providerError(error); }
   }
@@ -126,7 +136,7 @@ export class OpenLibraryAdapter {
     const identifier=v.parse(v.pipe(v.string(),v.regex(/^(?:OL[1-9][0-9]{0,19}M|[0-9]{9}[0-9X]|[0-9]{13})$/)),id);
     try {
       const result=v.parse(v.object({key:editionKey,works:v.optional(v.pipe(v.array(v.object({key:workKey})),v.maxLength(10)),[])}),await this.request(`${identifier.startsWith('OL')?'/books/':'/isbn/'}${identifier}.json`,{headers:{accept:'application/json','User-Agent':this.userAgent}}));
-      if(identifier.startsWith('OL')&&result.key.replace(/^\/books\//,'')!==identifier)throw new AppError(502,'Open Library returned a different edition identity.','openlibrary_unavailable');
+      if(identifier.startsWith('OL')&&result.key.replace(/^\/books\//,'')!==identifier)throw new AppError(502,'Open Library returned a different edition identity.','openlibrary_invalid_data');
       const ids=[...new Set(result.works.map(work=>canonicalWorkId(work.key)))];return ids.length===1?ids[0]:null;
     }catch(cause){if(cause instanceof ProviderHttpError&&cause.status===404)return null;providerError(cause);}
   }
@@ -136,7 +146,7 @@ export class OpenLibraryAdapter {
       const work = v.parse(workSchema, await this.request(`/works/${id}.json`, {
         headers: { accept: 'application/json', 'User-Agent': this.userAgent },
       }));
-      if (canonicalWorkId(work.key) !== id) throw new AppError(502, 'Open Library returned a different work identity.', 'openlibrary_unavailable');
+      if (canonicalWorkId(work.key) !== id) throw new AppError(502, 'Open Library returned a different work identity.', 'openlibrary_invalid_data');
       // Work JSON contains author references. One exact indexed lookup supplies
       // names and edition references without requesting every author or edition.
       const result = await this.searchRequest(`key:/works/${id}`, 1, 1, undefined, undefined, `${fields},language,publisher,edition_count,editions,editions.key,editions.title,editions.language,editions.publisher`);
@@ -145,7 +155,7 @@ export class OpenLibraryAdapter {
       const overview = work.description ? readingPlainText(typeof work.description === 'string' ? work.description : work.description.value).slice(0, 5000) : undefined;
       const cover = work.covers.find(value => Number.isSafeInteger(value) && value > 0);
       const title = readingPlainText(work.title).slice(0, 500);
-      if (!title) throw new AppError(502, 'Open Library returned an empty book title.', 'openlibrary_unavailable');
+      if (!title) throw new AppError(502, 'Open Library returned an empty book title.', 'openlibrary_invalid_data');
       const subjects = cleanLabels([...(work.subjects.length?work.subjects:metadata.subjects),
         ...work.subject_places,...work.subject_people,...work.subject_times]);
       const kind = openLibraryKind(work.subjects.length ? work.subjects : indexed?.subject ?? metadata.subjects, title);
@@ -189,7 +199,7 @@ export class OpenLibraryAdapter {
       number_of_pages:v.optional(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(1000000))),
       covers:v.optional(v.array(v.number()),[]),works:v.array(v.object({key:workKey}))});
     const result=v.parse(v.object({size:total,entries:v.pipe(v.array(entry),v.maxLength(size))}),await this.request(`/works/${id}/editions.json?limit=${size}&offset=${(page-1)*size}`,{headers:{accept:'application/json','User-Agent':this.userAgent}}));
-    if(result.entries.some(item=>!item.works.some(work=>canonicalWorkId(work.key)===id)))throw new AppError(502,'Open Library returned an unrelated edition.','openlibrary_unavailable');
+    if(result.entries.some(item=>!item.works.some(work=>canonicalWorkId(work.key)===id)))throw new AppError(502,'Open Library returned an unrelated edition.','openlibrary_invalid_data');
     return {page,pages:Math.min(READING_PROVIDER_PAGE_LIMIT,Math.max(1,Math.ceil(result.size/size))),total:result.size,
       items:result.entries.map(item=>{const externalId=item.key.replace(/^\/books\//,''),cover=item.covers.find(value=>Number.isSafeInteger(value)&&value>0);return {
         externalId,title:readingPlainText(item.title).slice(0,500),sourceUrl:`${OPEN_LIBRARY_BASE_URL}/books/${externalId}`,

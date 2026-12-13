@@ -1,0 +1,39 @@
+{
+  "epoch": "order-history-2026-12-13",
+  "baseline": "840b78dad1fd589291637a25fcc7b760a819a48f",
+  "blanketAcceptance": false,
+  "review": [
+    "INTEREST-ORDER-01 preserves the capped recent root order after joins. Controlled checks cover personal and global reads, seeded feeds, the top 100 and provider refresh resumption.",
+    "An unresolved episode exposes the parent catalogue ID for inspection and retry. Unusable history rows prevent absence cleanup. Controlled checks do not classify any historical unmatched plays."
+  ],
+  "files": {
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "2b7265b769b9d0a1bff9ee6c497a8f870f7014c9e925822c5b3c3989fea66cb4",
+      "current": "29939b8d5429770ef4f1cd6f5e0af955ac83b5736d1439f3e58907c15c5b9133"
+    },
+    "src/lib/sync/trakt-import-match.server.ts": {
+      "previous": "4c38d98f4968753c305224efb7b4413ae20cb0f00d3630f58cb6fa6c7e26a458",
+      "current": "2d4a0f27adcbcf34fe3e6575df25711fb0d36f1b7f1d0611bfd0eb62d16c7d5b"
+    },
+    "src/lib/sync/trakt-import.server.ts": {
+      "previous": "c756e5c2dd98b4f1c0c81776badad13548bb9f18a87da5023eedf149ea87658d",
+      "current": "24fd2cb38736fe7ba523bb034eba2aad4cf61a7d2615f2413150dc12cbadb912"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a08955b1a9cb74a52af355e1a1ea753cb052bcda1ba93f107845a1864b7dae78",
+      "current": "156251a7f9657ffa5286d700b32d826b1ae3ae4c234991717c327d4705df3ace"
+    },
+    "tests/provider-recommendations-db.test.ts": {
+      "previous": "1a4e124f0e1abd3bd8d7acc37da2f3bfb5320259c63c82793ab63f7ed38e60d6",
+      "current": "860ebe2dcb9ace4a75a68d9677863cf597c9be571c3d35a4a922600741f6ec7d"
+    },
+    "tests/trakt-cold-match-db.test.ts": {
+      "previous": "a7e9db9d07bae574e0c14832a88323df2e390f8184d08c180e138d2df10ec421",
+      "current": "809b8d178de75e7238c184f452e53cfde0f46cf75efee04057ecd2b13855affe"
+    },
+    "tests/trakt-history-recheck-db.test.ts": {
+      "previous": "977b98193f7d3acf6daf04a5cd1f8a924fb36e8a209333435adf30a123aef315",
+      "current": "4b6ca0fe152222b1f66e009fda2e404c1ae7e22fe51a11fee40f397e08699410"
+    }
+  }
+}

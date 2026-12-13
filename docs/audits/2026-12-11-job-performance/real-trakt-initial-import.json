@@ -1,0 +1,49 @@
+{
+  "checkedAt": "2026-12-11T19:16:24.235Z",
+  "connected": true,
+  "identityVerified": true,
+  "allExportsOff": true,
+  "recurringTracking": false,
+  "recurringLists": false,
+  "outboundIntentCount": 0,
+  "accountGenerationMatches": true,
+  "initialJobs": [
+    {
+      "kind": "trakt.import",
+      "state": "succeeded",
+      "attempts": 4,
+      "outcome": {
+        "review": 0,
+        "applied": 44803
+      }
+    },
+    {
+      "kind": "trakt.lists-import",
+      "state": "succeeded",
+      "attempts": 3,
+      "outcome": {
+        "review": 0,
+        "applied": 0
+      }
+    }
+  ],
+  "initialCompletedAt": "2026-12-11 19:16:07.54553+00",
+  "allInitialImportsComplete": true,
+  "historySnapshotRecords": 20014,
+  "stages": [],
+  "verifiedCensusObservations": {
+    "history": 20014,
+    "collection": 29564
+  },
+  "completedTrackingCategories": [
+    "history",
+    "progress",
+    "collection",
+    "ratings",
+    "watchlist",
+    "trackingStatus",
+    "rewatch"
+  ],
+  "catalogueTitlesFlaggedForReview": 125,
+  "countEvidence": "Census counts were observed before successful staging cleanup; review count and completed categories were queried after completion."
+}

@@ -1,0 +1,457 @@
+{
+  "date": "2026-12-12",
+  "scope": "Serial PostgreSQL 17 synthetic fixtures, 80 ms simulated latency, one sample per configuration. Both imported the complete advertised catalogue. The first arm fetched additional seasons individually after the initial parent request. The second grouped up to ten more seasons with credits per parent GET and included subsequent matcher changes. SQL includes transaction starts. These are not live measurements.",
+  "comparison": "Compared watch facts, identities, provider links, sync values, aggregate state and row counts. Missing catalogue references may be retried.",
+  "results": [
+    {
+      "workload": "movies",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 12,
+        "sql": 78,
+        "ms": 553,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 12,
+        "sql": 78,
+        "ms": 597,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 12,
+        "media": 12,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 12,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "movies",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 66,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 67,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 12,
+        "media": 12,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 12,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "show",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 1,
+        "sql": 95,
+        "ms": 256,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 1,
+        "sql": 95,
+        "ms": 288,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 24,
+        "media": 27,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 24,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "show",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 50,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 59,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 24,
+        "media": 27,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 24,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "repeated",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 1,
+        "sql": 78,
+        "ms": 234,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 1,
+        "sql": 78,
+        "ms": 228,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 48,
+        "media": 1,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 48,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "repeated",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 63,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 70,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 48,
+        "media": 1,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 48,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "large-show",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 30,
+        "sql": 208,
+        "ms": 3437,
+        "trakt": 7
+      },
+      "bundled": {
+        "calls": 4,
+        "sql": 208,
+        "ms": 1556,
+        "trakt": 7
+      },
+      "changes": [],
+      "totals": {
+        "watches": 400,
+        "media": 443,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 400,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "large-show",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 83,
+        "ms": 361,
+        "trakt": 7
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 83,
+        "ms": 313,
+        "trakt": 7
+      },
+      "changes": [],
+      "totals": {
+        "watches": 400,
+        "media": 443,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 400,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "wide-show",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 26,
+        "sql": 95,
+        "ms": 2561,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 4,
+        "sql": 95,
+        "ms": 678,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 24,
+        "media": 391,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 24,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "wide-show",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 60,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 52,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 24,
+        "media": 391,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 24,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "show-activity",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 1,
+        "sql": 301,
+        "ms": 499,
+        "trakt": 22
+      },
+      "bundled": {
+        "calls": 1,
+        "sql": 301,
+        "ms": 476,
+        "trakt": 22
+      },
+      "changes": [],
+      "totals": {
+        "watches": 24,
+        "media": 27,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 24,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "show-activity",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 171,
+        "ms": 154,
+        "trakt": 22
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 171,
+        "ms": 145,
+        "trakt": 22
+      },
+      "changes": [],
+      "totals": {
+        "watches": 24,
+        "media": 27,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 24,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "mixed-show",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 4,
+        "sql": 95,
+        "ms": 613,
+        "trakt": 5
+      },
+      "bundled": {
+        "calls": 3,
+        "sql": 94,
+        "ms": 476,
+        "trakt": 5
+      },
+      "changes": [],
+      "totals": {
+        "watches": 2,
+        "media": 17,
+        "issues": 1,
+        "outbound": 0,
+        "linkedWatches": 2,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "mixed-show",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 59,
+        "ms": 59,
+        "trakt": 5
+      },
+      "bundled": {
+        "calls": 3,
+        "sql": 80,
+        "ms": 394,
+        "trakt": 5
+      },
+      "changes": [],
+      "totals": {
+        "watches": 2,
+        "media": 17,
+        "issues": 1,
+        "outbound": 0,
+        "linkedWatches": 2,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "missing-parent",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 2,
+        "sql": 130,
+        "ms": 382,
+        "trakt": 5
+      },
+      "bundled": {
+        "calls": 1,
+        "sql": 82,
+        "ms": 213,
+        "trakt": 5
+      },
+      "changes": [],
+      "totals": {
+        "watches": 0,
+        "media": 0,
+        "issues": 24,
+        "outbound": 0,
+        "linkedWatches": 0,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "missing-parent",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 2,
+        "sql": 130,
+        "ms": 265,
+        "trakt": 5
+      },
+      "bundled": {
+        "calls": 1,
+        "sql": 82,
+        "ms": 215,
+        "trakt": 5
+      },
+      "changes": [],
+      "totals": {
+        "watches": 0,
+        "media": 0,
+        "issues": 24,
+        "outbound": 0,
+        "linkedWatches": 0,
+        "censusRestarts": 0
+      }
+    },
+    {
+      "workload": "activity-during-apply",
+      "phase": "cold",
+      "individualRemainder": {
+        "calls": 12,
+        "sql": 147,
+        "ms": 702,
+        "trakt": 10
+      },
+      "bundled": {
+        "calls": 12,
+        "sql": 147,
+        "ms": 651,
+        "trakt": 10
+      },
+      "changes": [],
+      "totals": {
+        "watches": 13,
+        "media": 12,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 13,
+        "censusRestarts": 1
+      }
+    },
+    {
+      "workload": "activity-during-apply",
+      "phase": "warm",
+      "individualRemainder": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 81,
+        "trakt": 6
+      },
+      "bundled": {
+        "calls": 0,
+        "sql": 49,
+        "ms": 59,
+        "trakt": 6
+      },
+      "changes": [],
+      "totals": {
+        "watches": 13,
+        "media": 12,
+        "issues": 0,
+        "outbound": 0,
+        "linkedWatches": 13,
+        "censusRestarts": 1
+      }
+    }
+  ]
+}

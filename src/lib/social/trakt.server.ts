@@ -33,7 +33,7 @@ export async function pollLiveFromAdapter(userId:string,connectionId:string,{ada
   if(own)continue;
   const [playback]=await getSql()`select session_id from social_scrobble_deliveries where connection_id=${connectionId} and account_generation=${connection.accountGeneration} and work_id=${item.id} and remote_id=${String(record.id)}`;
   if(playback)continue;
-  await reconcileProviderValue(userId,connectionId,item.id,'history',{value:true},{source:'trakt',accountGeneration:connection.accountGeneration,occurredAt:record.watched_at,apply:tx=>trackInTransaction(tx,userId,{mediaId:item.id,action:'watch',source:'trakt',sourceEventId:`${connectionId}:history:${record.id}:${record.watched_at}`,occurredAt:record.watched_at,rewatch:true})});
+  await reconcileProviderValue(userId,connectionId,item.id,'history',{value:true},{source:'trakt',accountGeneration:connection.accountGeneration,occurredAt:record.watched_at,apply:tx=>trackInTransaction(tx,userId,{mediaId:item.id,action:'watch',source:'trakt',sourceEventId:`${connectionId}:history:${record.id}:${record.watched_at}`,occurredAt:record.watched_at})});
  }
  await db.transaction(async tx=>{
   await requireFeatureInTransaction(tx,userId,'presence');

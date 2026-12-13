@@ -2,7 +2,8 @@ import {expect,test} from 'bun:test';
 import {createPlaybackReports} from '../src/lib/playback/reports';
 import {createPlaybackStop} from '../src/lib/playback/stop';
 const source=await Bun.file(new URL('../src/lib/ui/components/PersistentPlayer.svelte',import.meta.url)).text();
-const handlers=source.slice(source.indexOf('  async function report('),source.indexOf('  function playing()'))+source.slice(source.indexOf('  async function close('),source.indexOf('  async function toggle()'))+source.slice(source.indexOf('  async function ended()'),source.indexOf('  async function switchEdition('));
+const resolverStart=source.indexOf('  let continuationRevision=');
+const handlers=source.slice(resolverStart,source.indexOf('  $effect(',resolverStart))+source.slice(source.indexOf('  async function report('),source.indexOf('  function playing()'))+source.slice(source.indexOf('  async function close('),source.indexOf('  async function toggle()'))+source.slice(source.indexOf('  async function ended()'),source.indexOf('  async function switchEdition('));
 const deferred=<T>()=>{let resolve!:(value:T)=>void;const promise=new Promise<T>(done=>resolve=done);return {promise,resolve};};
 const settle=async()=>{for(let n=0;n<30;n++)await Promise.resolve();};
 function fixture(deliver:(input:any)=>Promise<unknown>,party=false,audio=true,read=async()=>({next:null})){
@@ -10,7 +11,7 @@ function fixture(deliver:(input:any)=>Promise<unknown>,party=false,audio=true,re
  const create=new Function('createPlaybackReports','createPlaybackStop','capturePlaybackApi','states','leaves','refreshes','api',new Bun.Transpiler({loader:'ts'}).transformSync(`
  const page={data:{analyticsEnabled:false}}; let preview=false,closed=false,active=true,startedSessionId='a',acknowledgedSessionId='a',current=38,duration=100,audioMode=${audio},playedSeconds=24,trackingNotice='',error='';
  let stopFeedback,switchingVideo;const feedbackForViewer=()=>({}),savePlaybackSnapshot=()=>{};
- let saved=false,saving=false,next=null,advances=0,nextHandoff=null,handoffTimer;function sequencePath(){return 'sequence';}async function advanceMusic(){advances++;}
+ let saved=false,saving=false,next=null,advances=0,nextHandoff=null,handoffTimer;let nextBusy=false,nextError='',overviewItem;async function advanceMusic(){advances++;}
  const player={session:{id:'a',startSeconds:0,durationSeconds:100},role:'playback',paused:false,browsing:true,subtitlePrompt:false},media={paused:false};
  const reports=createPlaybackReports(),stopSave=createPlaybackStop(state=>states.push(state));
  const sharedMode=false,partyRoom=${party?"{id:'room'}":'null'},partyHost=false,syncedPlayer={changing:false,room:partyRoom};
@@ -18,7 +19,7 @@ function fixture(deliver:(input:any)=>Promise<unknown>,party=false,audio=true,re
  async function leaveSynced(keep:boolean){leaves.push(keep);if(!keep)await close(false);syncedPlayer.room=null;}
  async function syncedCommand(){}async function refreshAfterChange(domain:string){refreshes.push(domain);}
  ${handlers}
- return {player,close,report,ended,loadSequenceNext,readNext:()=>next,advances:()=>advances,wait:()=>stopSave.wait(),retry:()=>stopSave.retry(),clear:()=>stopSave.clear(),setPosition:(n:number)=>current=n};`));
+ return {player,close,report,ended,refreshContinuation,loadSequenceNext,readNext:()=>next,advances:()=>advances,wait:()=>stopSave.wait(),retry:()=>stopSave.retry(),clear:()=>stopSave.clear(),setPosition:(n:number)=>current=n};`));
  const controls=create(createPlaybackReports,createPlaybackStop,()=>async(_path:string,input:any)=>{calls.push(input);return deliver(input);},states,leaves,refreshes,read);
  return {...controls,states,calls,leaves,refreshes};
 }
@@ -52,4 +53,13 @@ test('a late sequence lookup cannot overwrite successor navigation state',async(
  const held=deferred<any>(),f=fixture(async()=>({}),false,false,()=>held.promise);
  f.player.session.sequence={entryId:'old-entry'};const pending=f.loadSequenceNext('old-entry');
  f.player.session={id:'successor',startSeconds:0,durationSeconds:100};held.resolve({next:{id:'old-next'}});await pending;expect(f.readNext()).toBeNull();
+});
+
+test('a slow prefetch cannot replace the selected successor in the same playback session',async()=>{
+ const held=deferred<any>();let reads=0;
+ const f=fixture(async()=>({}),false,false,async()=>++reads===1?held.promise:{next:{id:'three'}});
+ const early=f.refreshContinuation();
+ await f.refreshContinuation();
+ held.resolve({next:{id:'seven'}});await early;
+ expect(f.readNext()).toEqual({id:'three'});
 });

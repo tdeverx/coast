@@ -8,7 +8,7 @@ import { getConfig } from '#lib/server/config.js';
 import { requireEnabledCategory } from '#lib/server/experimental.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { emitWebhook } from '#lib/server/public-api/webhooks.server.js';
-import { initialReadingBookmarkCycle, readingStates, type ReadingKind } from '#lib/reading/model.js';
+import { initialReadingBookmarkCycle, openLibraryIdSchema, readingStates, type ReadingKind } from '#lib/reading/model.js';
 
 const uuid = v.pipe(v.string(), v.uuid());
 const pages = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1000000));
@@ -53,6 +53,32 @@ export async function updateReading(userId: string, id: string, raw: unknown, tx
 /** Import retries save a new work for later without resetting existing reading choices. */
 export async function ensureReadingSaved(userId:string,id:string){
   return writeReading(userId,id,{state:'planned'},true);
+}
+
+// A shelf is private filing, never a change to canonical metadata or file access.
+export const openLibraryShelfEligible = sql<boolean>`${readingWorks.provider}='openlibrary'
+  and exists(select 1 from work_identifiers wi where wi.work_id=${readingWorks.id}
+    and wi.provider='openlibrary' and wi.external_id=${readingWorks.externalId} and wi.kind=${readingWorks.kind})
+  and not exists(select 1 from work_identifiers wi where wi.work_id=${readingWorks.id} and wi.provider='comic-vine')`;
+
+export async function setReadingShelf(userId:string,id:string,raw:unknown){
+  const {kind,externalId}=v.parse(v.strictObject({kind:v.picklist(['book','comic']),externalId:openLibraryIdSchema}),raw);
+  v.parse(uuid,id);
+  return getDb().transaction(async tx=>{
+    await lockFeaturePolicyInTransaction(tx,userId);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'reading:openlibrary:'+externalId},0))`);
+    const [item]=await tx.select({kind:readingWorks.kind}).from(readingWorks)
+      .where(and(eq(readingWorks.id,id),eq(readingWorks.externalId,externalId),openLibraryShelfEligible));
+    if(!item)throw new DomainError('Reopen the Open Library work before changing its shelf.',409,'identity_conflict');
+    await requireReadingMedium(tx,userId,item.kind);
+    await requireReadingMedium(tx,userId,kind);
+    const current=await writeReadingInTransaction(tx,userId,id,{state:'planned'},true);
+    const shelfKind=kind===item.kind?null:kind;
+    if(current.shelfKind!==shelfKind)await tx.update(readingProgress).set({shelfKind})
+      .where(and(eq(readingProgress.workId,id),eq(readingProgress.userId,userId)));
+    return {id,kind};
+  });
 }
 
 /** Removing one local journal entry never rewinds current progress or edition bookmarks. */

@@ -17,7 +17,7 @@ function consumer(start:number,collection=false){
  const setStart=source.indexOf('      .set({',b)+'      .set('.length,setEnd=source.indexOf('\n      })',setStart)+8;
  if(a<0||b<a||setStart<0||setEnd<setStart)throw Error('Review ancestor projection consumer source before updating this contract.');
  const body='function project(){'+source.slice(a,b)+'return '+source.slice(setStart,setEnd)+';}';
- return new Function('children','existing','rebuilding','relationships','Date','preserveTrackingStatus = rebuilding',new Bun.Transpiler({loader:'ts'}).transformSync(body)+';return project();');
+ return new Function('children','existing','rebuilding','relationships','Date',"source = 'coast'","preserveTrackingStatus = rebuilding || (source !== 'coast' && source !== 'playback')",new Bun.Transpiler({loader:'ts'}).transformSync(body)+';return project();');
 }
 if(episodeStart<0||episodeEnd<episodeStart||collectionStart<0||collectionEnd<collectionStart||queryStart<10||queryEnd<queryStart||!episodeQuery.includes('.from(episodes)')||!collectionQuery.includes('.from(trackingState)')||!episodeQuery.includes('minimumPlayCount')||!collectionQuery.includes('minimumPlayCount'))throw Error('Review both real ancestor aggregate statements before updating this contract.');
 const episodeConsumer=consumer(episodeEnd),collectionConsumer=consumer(collectionEnd,true);

@@ -5,7 +5,7 @@ import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import type { AvailableItem, Metadata } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
-import { CatalogueIdentityConflict, ingestMetadata } from './service.server';
+import { CatalogueIdentityConflict, ingestMetadata, importTmdbTitle, catalogueDetails, loadSeries } from './service.server';
 
 type Tmdb = NonNullable<Awaited<ReturnType<typeof getTmdb>>>;
 type Parent = { showId: string; tmdbId: string; seasonNumber: number };
@@ -15,6 +15,11 @@ type Candidate = Pick<AvailableItem, 'kind' | 'seasonNumber' | 'episodeNumber'> 
 type VerifiedMatch = { saved: typeof media.$inferSelect; tmdbTitle?: string };
 type Match = VerifiedMatch | { reason: string };
 const remoteSeason = providerCache<Metadata | null>(80);
+export function loadCatalogueSeason(adapter: Tmdb, showId: string, number: number) {
+  const load = () => missingIsNull(adapter.season(showId, number));
+  return adapter.cacheScope ? remoteSeason(`${adapter.cacheScope}:${showId}:${number}`, load) : load();
+}
+
 const idSources = ['imdb', 'tvdb'] as const;
 const normalizedTitle = (title: string) => title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const exactTitle = (title: string) => title.trim().normalize('NFC');
@@ -35,12 +40,17 @@ async function missingIsNull<T>(load: Promise<T>) {
   }
 }
 
+// Several episodes can name the same parent with only IMDb and TVDB
+// identities. Share the public lookup across pages, never the private match.
+const externalLookup = providerCache<Awaited<ReturnType<Tmdb['findExternalId']>> | null>(256);
 async function findExternalIds(adapter: Tmdb, item: Candidate, kind: 'movie' | 'show' | 'episode', showId?: string) {
   const matches = new Set<string>();
   for (const source of idSources) {
     const id = item.metadata.externalIds?.[source];
     if (!id || !(source === 'imdb' ? /^tt\d+$/.test(id) : /^\d+$/.test(id))) continue;
-    const found = await missingIsNull(adapter.findExternalId(source, id, kind));
+    const load = () => missingIsNull(adapter.findExternalId(source, id, kind));
+    const found = await (adapter.cacheScope
+      ? externalLookup(JSON.stringify([adapter.cacheScope,kind,source,id]), load) : load());
     for (const result of found ?? []) if (!showId || result.showId === showId) matches.add(result.id);
   }
   return matches;
@@ -56,7 +66,7 @@ async function verifiedTitle(kind: AvailableItem['kind'], tmdbId: string) {
   return known;
 }
 
-function conflictingIds(item: Candidate, verifiedIds: unknown) {
+export function conflictingIds(item: Candidate, verifiedIds: unknown) {
   if (!verifiedIds || typeof verifiedIds !== 'object') return false;
   const expected = verifiedIds as Record<string, unknown>;
   return idSources.some(source => {
@@ -83,10 +93,13 @@ async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>): 
     if (ids.size !== 1) return { reason: ids.size ? 'conflicting-ids' : 'missing-tmdb-title' };
     [id] = ids;
   }
-  const verified = await missingIsNull(tmdb.details(kind, id, false));
+  const verified = await missingIsNull(catalogueDetails(tmdb,kind,id));
   if (!verified || verified.externalId !== id) return { reason: 'missing-tmdb-title' };
   if (conflictingIds(item, verified.externalIds)) return { reason: 'conflicting-ids' };
-  return { saved: await ingestMetadata(verified) };
+  // Catalogue scans skip existing identities. Resolve the entire inventory
+  // before reserving a new parent so a failed provider read remains retryable.
+  const guide = kind === 'show' ? await loadSeries(tmdb,verified) : undefined;
+  return { saved: await importTmdbTitle(tmdb, kind, id, {includeRecommendations:false}, verified, guide) };
 }
 
 async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>): Promise<Match> {
@@ -116,10 +129,7 @@ async function matchChild(item: Candidate, parent: Parent, adapter: () => Promis
   }
   const tmdb = await adapter();
   if (!tmdb) return { reason: 'tmdb-unconfigured' };
-  const loadSeason = () => missingIsNull(tmdb.season(parent.tmdbId, number));
-  const season = tmdb.cacheScope
-    ? await remoteSeason(`${tmdb.cacheScope}:${parent.tmdbId}:${number}`, loadSeason)
-    : await loadSeason();
+  const season = await loadCatalogueSeason(tmdb, parent.tmdbId, number);
   if (!season) return { reason: 'missing-tmdb-season' };
   const canonicalSeason = { ...season, children: undefined, seasonNumber: parent.seasonNumber };
   const slot = season.children?.find(child => child.episodeNumber === episodeNumber);
@@ -155,9 +165,9 @@ export async function tmdbShowIdentity(showId: string, hint: unknown) {
 }
 
 /** Each scan retains its adapter and verifies each new or changed Jellyfin identity. */
-export function createTmdbCatalogueMatcher() {
+export function createTmdbCatalogueMatcher(configured?: () => ReturnType<typeof getTmdb>) {
   let loading: ReturnType<typeof getTmdb> | undefined;
-  const adapter = () => loading ??= getTmdb();
+  const adapter = configured ?? (() => loading ??= getTmdb());
   return async (item: Candidate, parent?: Parent): Promise<Match> => {
     try {
       if (item.kind === 'movie' || item.kind === 'show') return await matchRoot(item, adapter);

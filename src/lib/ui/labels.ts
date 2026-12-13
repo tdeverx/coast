@@ -77,3 +77,11 @@ export function displayLabel(value: string): string {
     labels[value] ?? value.replace(/[._-]+/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase())
   );
 }
+
+/** The Details action names its episode even when a share has no resume history. */
+export function screenPlayLabel(item:{kind:string;seasonNumber?:number|null;episodeNumber?:number|null},resume=false) {
+  const verb=resume?'Resume':'Play';
+  return item.kind==='episode'
+    ? `${verb} S${String(item.seasonNumber ?? 0).padStart(2,'0')}E${String(item.episodeNumber ?? 0).padStart(2,'0')}`
+    : verb;
+}

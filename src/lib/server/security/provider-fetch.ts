@@ -1,9 +1,10 @@
 import { assertJobFeaturePolicy, JobYield } from '#lib/server/queue/execution.js';
 import { logDiagnostic, classifyFailure, context, diagnosticRequest, diagnosticErrorCode } from '../diagnostics';
+import { traktOAuthError } from '#lib/diagnostics.js';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { AppError } from './errors';
-import { queueProviderRequest, deferProviderRequests, retryAfterSeconds } from './request-priority';
+import { queueProviderRequest, deferProviderRequests, retryAfterSeconds, tmdbReadConcurrency, type DispatchGate } from './request-priority';
 
 export interface ProviderFetchConfig {
   baseUrl: string;
@@ -15,7 +16,7 @@ export interface ProviderFetchConfig {
   /** Queue admission has its own bound; provider pacing does not consume I/O time. */
   queueTimeoutMs?: number;
   /** Recheck account access after waiting for a provider slot and before sending a request. */
-  beforeDispatch?: () => Promise<void>;
+  beforeDispatch?: () => Promise<void | 'job-policy-checked'>;
   maxResponseBytes?: number;
 }
 
@@ -223,7 +224,8 @@ async function providerFetch(
   config: ProviderFetchConfig,
   path: string,
   init: RequestInit = {},
-  options: { stream?: boolean; maxBytes?: number } = {}
+  options: { stream?: boolean; maxBytes?: number } = {},
+  dispatch?: DispatchGate
 ): Promise<Response> {
   const original = validateProviderUrl(config, path);
   const host = original.hostname.replace(/^\[|\]$/g, '');
@@ -264,8 +266,9 @@ async function providerFetch(
         : {}),
     };
     // Bun supports proxy:false; bun-types currently omits that value. Never inherit a proxy.
-    const response = await providerRead(signal, () => fetch(pinned, fetchOptions as RequestInit),
+    const send = () => providerRead(signal, () => fetch(pinned, fetchOptions as RequestInit),
       late => late.body?.cancel());
+    const response = await (dispatch ? dispatch(signal, send) : send());
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
       await response.body?.cancel();
       throw new AppError(502, 'The service returned a redirect. Configure its final URL.');
@@ -306,7 +309,8 @@ export class ProviderHttpError extends Error {
   constructor(
     public status: number,
     public retryAfterSeconds: number | null = null,
-    responseBody?: unknown
+    responseBody?: unknown,
+    public localDeferred = false
   ) {
     super(`The connected service returned HTTP ${status}.`);
     this.name = 'ProviderHttpError';
@@ -319,11 +323,18 @@ export function createProviderTransport(config: ProviderFetchConfig) {
     const response = await secureProviderFetch(config, path, init);
     if (!response.ok) {
       let body: unknown;
-      if (response.status === 403 && response.headers.get('content-type')?.includes('application/json')) {
+      const token = config.provider === 'trakt' && path === '/oauth/token' && init.method === 'POST';
+      const denial = token ? [400, 401, 403].includes(response.status)
+        : config.provider !== 'trakt' && response.status === 403;
+      if (denial && response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
         // secureProviderFetch has already buffered and bounded this response.
         const bytes = await response.arrayBuffer();
         if (bytes.byteLength <= 16_384) {
-          try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* Keep the HTTP failure. */ }
+          try {
+            const parsed = JSON.parse(new TextDecoder().decode(bytes));
+            // Never attach the OAuth payload or description to an exception.
+            body = token ? traktOAuthError(parsed?.error) : parsed;
+          } catch { /* Keep the HTTP failure. */ }
         }
       } else await response.body?.cancel();
       throw new ProviderHttpError(
@@ -357,24 +368,29 @@ export async function secureProviderFetch(
     method: init.method || 'GET',
     stream: !!options.stream,
   });
+  const tmdbRead = config.provider === 'tmdb' && (init.method ?? 'GET').toUpperCase() === 'GET';
   try {
-    const perform = async () => {
+    const perform = async (dispatch?: DispatchGate) => {
       providerWaitMs = performance.now() - started;
       stage = 'provider-read';
-      await assertJobFeaturePolicy();
-      if (config.beforeDispatch) await config.beforeDispatch();
-      const response = await providerFetch(config, path, init, options);
+      // Trakt checks the live job policy in its account/lease query. Other
+      // transports still need the separate check immediately before dispatch.
+      const checked = await config.beforeDispatch?.();
+      if (config.provider !== 'trakt' || checked !== 'job-policy-checked') await assertJobFeaturePolicy(tmdbRead);
+      const response = await providerFetch(config, path, init, options, dispatch);
+      if (response.status === 429 && (!options.stream || tmdbRead))
+        deferProviderRequests(new URL(config.baseUrl).origin,(retryAfterSeconds(response.headers.get('retry-after'))??60)*1000);
       if (options.stream) return response;
-      // Buffer the bounded body before releasing the lane, not a multi-hour media stream.
+      // Buffer the bounded body before releasing the lane.
       stage = 'response-body';
       const bytes = await response.arrayBuffer();
-      if(response.status===429)deferProviderRequests(new URL(config.baseUrl).origin,(retryAfterSeconds(response.headers.get('retry-after'))??60)*1000);
       return new Response([204,205,304].includes(response.status) ? null : bytes, {status:response.status,statusText:response.statusText,headers:response.headers});
     };
     // Reading discovery is human-driven. Conservative Comic Vine pacing stays
     // below its 200-per-resource hourly budget without a second hidden queue.
-    const interval = config.provider === 'openlibrary' ? 1100 : config.provider === 'comic-vine' ? 18_100 : config.provider === 'igdb' ? 260 : ['trakt','steam','tmdb'].includes(config.provider ?? '') ? 250 : 0;
-    const response = options.stream ? await perform() : await queueProviderRequest(new URL(config.baseUrl).origin,interval,perform,init.signal ?? undefined,config.queueTimeoutMs);
+    const interval = tmdbRead ? 0 : config.provider === 'openlibrary' ? 1100 : config.provider === 'comic-vine' ? 18_100 : config.provider === 'igdb' ? 260 : ['trakt','steam','tmdb'].includes(config.provider ?? '') ? 250 : 0;
+    const response = options.stream && !tmdbRead ? await perform() : await queueProviderRequest(new URL(config.baseUrl).origin,interval,perform,init.signal ?? undefined,config.queueTimeoutMs,tmdbRead?'dispatch':'completion',tmdbRead?tmdbReadConcurrency:1,
+      remaining => new ProviderHttpError(429,Math.ceil(remaining/1000),undefined,true));
     const durationMs = performance.now() - started;
     const { status } = response;
     const success = response.ok || status === 304;
@@ -392,13 +408,18 @@ export async function secureProviderFetch(
   } catch (error) {
     // Policy withdrawal yields before any upstream request; it is worker control flow.
     if (error instanceof JobYield) throw error;
+    if(error instanceof ProviderHttpError && error.localDeferred){
+      void logDiagnostic('debug','provider.deferred',{provider:config.provider,method:init.method||'GET',
+        status:429,stage:'provider-cooldown',durationMs:performance.now()-started});
+      throw error;
+    }
     const failure = classifyFailure(init.signal?.aborted ? init.signal.reason : error);
     const durationMs = performance.now() - started;
     const status = error instanceof AppError ? error.status : undefined;
     void logDiagnostic(failure === 'aborted' ? 'debug' : 'warn', 'provider.failed', {
       provider: config.provider,
       failure, status, stage, errorCode: diagnosticErrorCode(error),
-      providerWaitMs: providerWaitMs ?? (failure === 'local-queue-timeout' ? durationMs : undefined),
+      providerWaitMs: providerWaitMs ?? (stage === 'provider-queue' ? durationMs : undefined),
       method: init.method || 'GET',
       stream: !!options.stream,
       durationMs,

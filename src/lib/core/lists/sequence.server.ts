@@ -38,11 +38,11 @@ function sequenceWatched(userId: string) {
     order by ev.occurred_at desc,ev.created_at desc,ev.id desc limit 1),false)
   else (case when not coalesce(t.watched,false) then 0 when n.boundary is null then greatest(t.play_count,1)
     else (select count(*)::int from (
-      select ev.action,ev.rewatch,ev.occurred_at,ev.occurred_at_known,
+      select ev.action,ev.rewatch,ev.source,ev.source_event_id,ev.occurred_at,ev.occurred_at_known,
         lag(ev.action) over(order by ev.occurred_at,ev.created_at,ev.id) prior
       from tracking_events ev where ev.user_id=${userId} and ev.media_id=n.media_id and ev.applied
         and ev.action in ('watch','unwatch')
-    ) watches where action='watch' and (rewatch or prior is distinct from 'watch')
+    ) watches where action='watch' and (rewatch or (source='trakt' and source_event_id like '%:history:%') or prior is distinct from 'watch')
       and occurred_at_known and occurred_at>=n.boundary) end)>0 end`;
 }
 

@@ -4,7 +4,6 @@
   import {page} from '$app/state';
   import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced} from '#lib/playback/synced/client.svelte.js';
   import { browserDiagnostic } from '#lib/ui/diagnostics.js';
-  import { sequencePath } from '#lib/media/sequence.js';
   import { onMount, untrack, tick } from 'svelte';
   import { refreshAfterChange } from '#lib/ui/client.js';
   import { advanceMusic, playSavedMusicQueue, playMedia, registerPlaybackController, setPlaybackMuted, cancelPlaybackPreparation } from '#lib/playback/client.svelte.js';
@@ -115,16 +114,20 @@
     try{await playMedia(item.id,{continuationId:player.continuationId||item.showId,sequence:item.sequence});if(player.session?.mediaId!==item.id)nextHandoff=null;}
     catch(cause){nextError=message(cause);nextHandoff=null;}
   }
+  let continuationRevision=0;
+  let skippedEntry:{sessionId:string;entryId:string}|undefined;
   async function refreshContinuation(signal?:AbortSignal){
     const session=player.session;if(!session||sharedMode||audioMode)return;
+    const revision=++continuationRevision;
+    const current=()=>!signal?.aborted&&player.session?.id===session.id&&revision===continuationRevision;
+    const cursor=skippedEntry?.sessionId===session.id?'?after='+encodeURIComponent(skippedEntry.entryId):'';
     nextBusy=true;nextError='';
     try{
-      const result=await api<{item:MediaView|null;next:MediaView|null}>(`playback/${session.id}/continuation`,undefined,'GET',{signal});
-      if(signal?.aborted||player.session?.id!==session.id)return;
+      const result=await api<{item:MediaView|null;next:MediaView|null}>(`playback/${session.id}/continuation${cursor}`,undefined,'GET',{signal});
+      if(!current())return;
       overviewItem=result.item;next=result.next;
-      if(session.sequence)await loadSequenceNext(session.sequence.entryId);
-    }catch(cause){if(!signal?.aborted&&player.session?.id===session.id)nextError=message(cause);}
-    finally{if(!signal?.aborted&&player.session?.id===session.id)nextBusy=false;}
+    }catch(cause){if(current()){next=null;nextError=message(cause);}}
+    finally{if(current())nextBusy=false;}
   }
   $effect(()=>{
     const session=player.session;
@@ -170,7 +173,8 @@
     player.paused = true;
     publishSystemPosition();
     tracePlayback('playback.pause');
-    if (active && !closed && player.role !== 'postplay') void report('pause');
+    // At natural end the browser fires pause before ended. Let ended own the final report.
+    if (active && !closed && player.role !== 'postplay' && !media?.ended) void report('pause');
   }
   const active = $derived(player.role === 'playback' || player.role === 'postplay');
   const src = $derived(player.subtitlePrompt ? undefined : player.session?.url);
@@ -502,7 +506,7 @@
     checkStreamFailure();
     current = media.currentTime;
     duration = Number.isFinite(media.duration) ? media.duration : player.session?.durationSeconds ?? 0;
-    if (active && Date.now() - lastReport > 10000) {
+    if (active && !media.ended && Date.now() - lastReport > 10000) {
       lastReport = Date.now();
       void report();
     }
@@ -588,16 +592,11 @@
   }
 
   async function loadSequenceNext(after: string) {
-    const sessionId = player.session?.id;
-    const source = player.session?.sequence;
-    if (!source) return;
-    const result = await api<{ next: MediaView | null }>(
-      sequencePath(source, { after }),
-      undefined,
-      'GET'
-    );
-    if(player.session?.id===sessionId)next = result.next;
+    if(!player.session?.sequence)return;
+    skippedEntry={sessionId:player.session.id,entryId:after};
+    await refreshContinuation();
   }
+
   async function switchEdition(edition?: string) {
     const session = player.session;
     if (!session) return;
@@ -962,7 +961,7 @@
   autoplayQualified={preview||videoAutoplayReached(current,player.session?.durationSeconds??duration,playedSeconds,credits)}
   countdownSeconds={page.data.user?.settings.autoplayCountdownSeconds??15} background={currentCard.backdrop || currentCard.poster || player.session?.artwork}
   onexpand={expandCurrent} onplay={playContinuation} onretry={()=>void refreshContinuation()}
-  onskip={entry=>void loadSequenceNext(entry).catch(cause=>nextError=message(cause))}/>
+  onskip={entry=>void loadSequenceNext(entry)}/>
 
 {#if active && !concealed}
   <div
@@ -986,7 +985,7 @@
 
             onclick={() =>
               next?.sequence &&
-              loadSequenceNext(next.sequence.entryId).catch((e) => (error = message(e)))}
+              loadSequenceNext(next.sequence.entryId)}
             >Skip this item</Button
           >{:else if next}<Button
             icon="play"

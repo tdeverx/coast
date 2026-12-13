@@ -6,6 +6,8 @@ import {decryptCredential,encryptCredential} from '../src/lib/server/security/cr
 import {finishTraktAuthorization,getTrakt,startTraktAuthorization,updateSyncPreferences} from '../src/lib/providers/trakt/connection.server';
 
 import * as instances from '../src/lib/providers/instances.server';
+import {GET as traktCallback} from '../src/routes/connections/trakt/callback/+server';
+import {context as diagnosticContext,diagnosticStore} from '../src/lib/server/diagnostics';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 import * as providerFetch from '../src/lib/server/security/provider-fetch';
 import {initialTraktSync, type TraktSync} from '../src/lib/providers/trakt/access';
@@ -152,7 +154,8 @@ run('PKCE linking queues the selected first imports even when recurring Trakt jo
   const linked=await finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId);
   const [connection]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,linked.connection.id));
   const jobs=await db.select().from(s.outboxActions).where(eq(s.outboxActions.connectionId,linked.connection.id));
-  expect(jobs.map(job=>job.kind).sort()).toEqual(['trakt.import','trakt.lists-import']);
+  expect(jobs.map(job=>job.kind)).toEqual(['trakt.import']);
+  expect(jobs[0].payload.includeLists).toBe(true);
   for(const job of jobs){expect(job.accountGeneration).toBe(connection.accountGeneration);expect(job.payload).toMatchObject({initialImport:true,_manual:true,_jobPurpose:'bootstrap'});}
   expect((await db.select().from(s.providerInstances).where(eq(s.providerInstances.id,instanceId)))[0].settings).toMatchObject({trackingEnabled:false,listsEnabled:false});
  });}finally{await db.update(s.providerInstances).set({settings:instance.settings}).where(eq(s.providerInstances.id,instanceId));}
@@ -265,6 +268,38 @@ run('loopback HTTP PKCE linking retains its exact callback through token resolut
  }
 });
 
+run('the Trakt callback exposes only known exchange errors and separates profile rejection',async()=>{
+ const [owner]=await getDb().insert(s.users).values({username:crypto.randomUUID()}).returning();
+ const send=providerFetch.createProviderTransport({provider:'trakt',baseUrl:'https://1.1.1.1:8905',approved:true,allowedPorts:[8905]});
+ const link=spyOn(instances,'instanceTransport').mockReturnValue(send);
+ let mode='invalid_grant';
+ const original=globalThis.fetch;
+ globalThis.fetch=Object.assign(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const token=new URL(String(input)).pathname==='/oauth/token';
+  if(token){
+   expect(init?.method).toBe('POST');
+   expect(new Headers(init?.headers).get('content-type')).toBe('application/json');
+   if(mode==='profile')return Response.json(fixtureTokens);
+  }
+  return Response.json({error:token?mode:'invalid_client',error_description:'private response',extra:'private response'},{status:token?400:403});
+ },{preconnect:original.preconnect});
+ try{
+  for(const reason of ['invalid_grant','private response','profile']){
+   mode=reason;
+   const url=callback(await startTraktAuthorization(owner.id,instanceId,authorizationContext));
+   const event={url,locals:{user:owner,home:{sessionId:authorizationContext.sessionId}},setHeaders:()=>{}} as unknown as Parameters<typeof traktCallback>[0];
+   const id=crypto.randomUUID();
+   const message=reason==='profile'?'Trakt rejected the profile request':'Trakt rejected the sign-in code exchange'+(reason==='invalid_grant'?' (invalid_grant)':'');
+   await expect(diagnosticContext.run(id,()=>traktCallback(event))).rejects.toMatchObject({status:400,body:{message:message+'. Return to Coast and start linking again.'}});
+   const rows=(await diagnosticStore.recent()).filter(row=>row.correlationId===id&&row.kind==='provider.failed');
+   expect(rows).toHaveLength(1);
+   expect(rows[0].detail.stage).toBe(reason==='profile'?'trakt-profile':'trakt-token-exchange');
+   if(reason==='invalid_grant')expect(rows[0].detail.errorCode).toBe(reason);
+   else expect(rows[0].detail.errorCode).toBeUndefined();
+   expect(JSON.stringify(rows)).not.toContain('private response');
+  }
+ }finally{globalThis.fetch=original;link.mockRestore();await getDb().delete(s.users).where(eq(s.users.id,owner.id));}
+});
 run('PKCE respects provider cooldowns and invalidates a rejected code without linking',async()=>{
  await withAuthorization(async(owner,upstream)=>{
   await expect(startTraktAuthorization(owner,instanceId,{...authorizationContext,origin:'http://coast.example'})).rejects.toThrow('HTTPS');

@@ -1,0 +1,65 @@
+{
+  "completedAt": "2026-12-11T21:59:32.836Z",
+  "elapsedMs": 5574514.2354999995,
+  "trackingMs": 3769967.8387920004,
+  "listsMs": 1804336.645709,
+  "appCpuMs": 572401.899,
+  "appPeakRssBytes": 137233464,
+  "sqlClientCalls": 4371020,
+  "sqlMethods": {
+    "unsafe": 4129000,
+    "tag": 24051,
+    "begin": 217969
+  },
+  "counts": {
+    "works": 50093,
+    "watches": 19929,
+    "availability": 0,
+    "trakt_issues": 125,
+    "jellyfin_issues": 0,
+    "outbound_jobs": 0
+  },
+  "http": {
+    "trakt": {
+      "requests": 926,
+      "decodedBytes": 218759963,
+      "statuses": {
+        "200": 925,
+        "429": 1
+      }
+    },
+    "tmdb": {
+      "requests": 11194,
+      "decodedBytes": 566521071,
+      "statuses": {
+        "200": 11188,
+        "404": 6
+      }
+    }
+  },
+  "foregroundSelect1Only": {
+    "samples": 565,
+    "medianMs": 0.3070000000298023,
+    "p95Ms": 0.8228749996051192
+  },
+  "additionalTraktPacingMs": 30957.745127993603,
+  "postgresResourceWindow": {
+    "from": "2026-12-11T20:41:10.727Z",
+    "to": "2026-12-11T21:59:37.876Z",
+    "wallSeconds": 4707.148999929428,
+    "cpuSeconds": 987.648815,
+    "meanOneCorePercent": 20.981889781156436,
+    "meanAllocatedTwoCorePercent": 10.490944890578218,
+    "peakMemoryBytes": 1306685440,
+    "samples": 389,
+    "boundary": "PG-only window begins midTrakt apply, ends shortly aftercompletion; cumulativecounter deltas, not wholejobCPU. Includes cheap control/read-only observationqueries."
+  },
+  "capture": {
+    "completed": 12113,
+    "pending": 0,
+    "failed": 0,
+    "bytes": 785272232,
+    "writeMs": 25758.19699599145
+  },
+  "boundary": "Actual source imports only, baseline57cb; no schedulerclaim gaps, one429 cause/headerunknown,3additional localqueue deadlines. Spanfailed counts include normalyields. Actualsource moved duringfetch; onehistorycensusrestart. GCpause/count unavailable; capturewriteMs is overlapping elapsedasyncI/O, not serialslowdown. All captures private; no outboundjobs/writes."
+}

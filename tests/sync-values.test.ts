@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { decideSync } from '../src/lib/sync/values.server';
+import { decideSync, planSyncBatch } from '../src/lib/sync/values.server';
 
 test('sync distinguishes remote edits, local edits, and simultaneous conflicts', () => {
   const baseline = { remote: { value: 2 }, agreed: { value: 2 }, conflict: false };
@@ -32,4 +32,23 @@ test('music occurrence watermarks are internal metadata rather than competing us
  expect(decideSync({value:true,playCount:3},{value:false,playCount:0,importedPlayCount:2})).toBe('local');
  expect(decideSync({value:false,playCount:0},{value:false,playCount:0,importedPlayCount:0,ignoredRemovedPlayCount:3})).toBe('agree');
  expect(decideSync({value:true,playCount:3},{value:true,playCount:3,importedPlayCount:3,activeImportedPlayCount:2})).toBe('agree');
+});
+
+test('batch planning isolates blocked and conflicting keys for adds, changes and removals', () => {
+  const baseline = (value: number | null) => ({remote:{value}, agreed:{value}, conflict:false});
+  const changes = {
+    add: {local:{value:null}, remote:{value:3}},
+    edit: {local:{value:3}, remote:{value:4}, previous:baseline(3)},
+    remove: {local:{value:4}, remote:{value:null}, previous:baseline(4)},
+    same: {local:{value:3}, remote:{value:3}, previous:baseline(3)},
+    pending: {local:{value:null}, remote:{value:3}, blocked:true},
+    local: {local:{value:4}, remote:{value:3}, previous:baseline(3)},
+    conflict: {local:{value:5}, remote:{value:null}, previous:baseline(3)},
+    missingReceipt: {local:{value:4}, remote:{value:4}},
+  };
+  expect(planSyncBatch(Object.keys(changes) as (keyof typeof changes)[], key => changes[key])).toEqual({
+    unchanged: ['same'],
+    writes: ['add','edit','remove'],
+    reconcile: ['pending','local','conflict','missingReceipt'],
+  });
 });

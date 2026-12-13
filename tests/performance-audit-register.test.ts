@@ -95,11 +95,29 @@ import backendIntegrationRefresh from '../docs/audits/2026-12-11-backend-integra
 import providerDeadlinesRefresh from '../docs/audits/2026-12-11-provider-deadlines-source-refresh.json';
 import finalIntegrationRefresh from '../docs/audits/2026-12-11-final-integration-source-refresh.json';
 
+import jobPerformanceRefresh from '../docs/audits/2026-12-11-job-performance-source-refresh.json';
 import dependencyUpgradeRefresh from '../docs/audits/2026-12-11-dependency-upgrade-source-refresh.json';
+
+import orderHistoryRefresh from '../docs/audits/2026-12-13-order-history-source-refresh.json';
+import fiveUiFixesRefresh from '../docs/audits/2026-12-13-five-ui-fixes-source-refresh.json';
+import adminSetupRefresh from '../docs/audits/2026-12-13-admin-setup-source-refresh.json';
+import socialArtworkRefresh from '../docs/audits/2026-12-13-social-artwork-source-refresh.json';
+import feedbackOccurrenceRefresh from '../docs/audits/2026-12-13-feedback-occurrence-source-refresh.json';
+import traktResumeRefresh from '../docs/audits/2026-12-13-trakt-resume-source-refresh.json';
+import invitationDetailsRefresh from '../docs/audits/2026-12-13-invitation-details-source-refresh.json';
+import guestInvitationsRefresh from '../docs/audits/2026-12-13-guest-invitations-source-refresh.json';
+import feedbackReceiptsRefresh from '../docs/audits/2026-12-13-feedback-receipts-source-refresh.json';
+import providerParityRefresh from '../docs/audits/2026-12-13-provider-parity-source-refresh.json';
+import terminalPauseRefresh from '../docs/audits/2026-12-13-terminal-pause-source-refresh.json';
+import providerAcceptanceRefresh from '../docs/audits/2026-12-13-provider-acceptance-source-refresh.json';
+import comicSetupRefresh from '../docs/audits/2026-12-13-comic-setup-source-refresh.json';
+import providerFollowupRefresh from '../docs/audits/2026-12-13-provider-followup-source-refresh.json';
+import followupRefresh from '../docs/audits/2026-12-13-mini-followup-source-refresh.json';
+import auditRepairsRefresh from '../docs/audits/2026-12-12-audit-repairs-source-refresh.json';
 
 type SourceRefresh = {previous: string; current: string};
 const sourceReceipts = [accountSourceRefresh, inviteFollowupSourceRefresh, housekeepingSourceRefresh, recommendationSourceRefresh, providerRowsSourceRefresh, viewportSourceRefresh, pausedTrackingSourceRefresh, progressFollowupSourceRefresh, menuReadRetrySourceRefresh, menuTrackingSourceRefresh, menuRolloutSourceRefresh, menuRolloutFollowupSourceRefresh, menuPlaybackEligibilitySourceRefresh, menuResolvedArtistSourceRefresh, menuStatusFeedbackSourceRefresh, subtitlePlaybackSourceRefresh, diagnosticsFollowupSourceRefresh, shelfSegmentsSourceRefresh, accessNotificationsSourceRefresh, legacyIntegritySourceRefresh, progressSegmentsSourceRefresh, unifiedProgressSourceRefresh, metadataPrioritySourceRefresh, tasteProfileEntrySourceRefresh, liveErrorSourceRefresh, clearGlassSourceRefresh, fullHistoryTasteSourceRefresh, providerDeliverySourceRefresh, traktFeatureSourceRefresh, tmdbOrderSetupSourceRefresh, playbackViewportCropSourceRefresh, playbackSystemMediaSourceRefresh, automaticAnthologiesSourceRefresh, anthologyReplaySourceRefresh, tasteWeightsSourceRefresh, tasteComparisonsSourceRefresh, tasteRatingClaritySourceRefresh, adminTasteBreakdownSourceRefresh, fixedTasteScaleSourceRefresh, tasteRatingInfluenceSourceRefresh, lightDarkGlassSourceRefresh];
-const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh].map(receipt => receipt.files);
+const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh, jobPerformanceRefresh, auditRepairsRefresh, followupRefresh, providerFollowupRefresh, comicSetupRefresh, providerAcceptanceRefresh, terminalPauseRefresh, providerParityRefresh, orderHistoryRefresh, fiveUiFixesRefresh, adminSetupRefresh, socialArtworkRefresh, feedbackOccurrenceRefresh, traktResumeRefresh, feedbackReceiptsRefresh, guestInvitationsRefresh, invitationDetailsRefresh].map(receipt => receipt.files);
 
 const movedSources: Readonly<Record<string, SourceRefresh & { path: string }>> = { ...appHousekeepingRefresh.movedFiles, ...traktCatalogueReviewRefresh.movedFiles, ...seasonalReferenceRefresh.movedFiles };
 
@@ -501,4 +519,99 @@ test('final integration retains lock-order and bounded performance evidence with
  expect(review.blanketAcceptance).toBe(false);
  for(const[path,pin]of Object.entries(review.files))await expectCurrentSource(path,pin.current,'Preserve instance-before-connection fencing and the original permission checks.');
  await expectCurrentSource(review.report,review.reportSha256,'Keep the bounded performance observations and remaining acceptance limits explicit.');
+});
+
+test('job throughput evidence retains the scoped TMDB scheduling change and experiment boundaries', async () => {
+  const review = jobPerformanceRefresh;
+  expect(review.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(review.files))
+    await expectCurrentSource(path, pin.current, 'Review staggered TMDB reads, batch safety and queue scheduling.');
+  for (const [path, hash] of Object.entries(review.supportingFiles))
+    await expectCurrentSource(path, hash, 'Review method selection and actual provider-read comparison.');
+  await expectCurrentSource(review.report, review.reportSha256, 'Separate synthetic fixtures from real provider throughput.');
+});
+
+test('audit repairs preserve historical receipts and keep provider acceptance open', async () => {
+  expect(orderHistoryRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(orderHistoryRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review stable interest order, episode evidence and incomplete history guards.');
+  expect(providerParityRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(providerParityRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review Jellyfin page issue writes and viewer-scoped Steam ownership.');
+  expect(terminalPauseRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(terminalPauseRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review terminal playback reports, scrobble dispatch and receipt boundaries.');
+  expect(providerAcceptanceRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(providerAcceptanceRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review OAuth error redaction, multi-folder progress and directly verified series.');
+  expect(comicSetupRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(comicSetupRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review Comic Vine setup handling and mixed Jellyfin census coverage.');
+  expect(providerFollowupRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(providerFollowupRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review the provider failure classification and delivery boundaries.');
+  expect(followupRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(followupRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review the scoped Mini audit follow-up.');
+  expect(auditRepairsRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(auditRepairsRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review account boundaries, occurrence identity and list accounting.');
+});
+
+test('five UI fixes retain consent, request lifetimes and scoped fixture evidence',async()=>{
+ const review=fiveUiFixesRefresh;
+ expect(review.blanketAcceptance).toBe(false);
+ expect(review.published).toBe('1b31f3b0289113e8508ebd78ea95a9b3a4afd5ec');
+ expect(review.uiEvidence.realProviderAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(review.files))
+  await expectCurrentSource(path,pin.current,'Review only the five UI changes and their lifecycle test repair.');
+ for(const[path,hash]of Object.entries(review.unchangedBoundaries))
+  await expectCurrentSource(path,hash,'Retain required connection, consent, menu lifetime and provider timing boundaries.');
+});
+
+test('admin-setup review covers the scoped changes only', async () => {
+  const review = adminSetupRefresh;
+  expect(review.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(review.files))
+    await expectCurrentSource(path, pin.current, 'Review the scoped admin-setup changes.');
+});
+
+test('social-artwork review covers the scoped changes only', async () => {
+  const review = socialArtworkRefresh;
+  expect(review.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(review.files))
+    await expectCurrentSource(path, pin.current, 'Review the scoped social-artwork changes.');
+  for (const [path, hash] of Object.entries(review.supportingFiles))
+    await expectCurrentSource(path, hash, 'Review the new decorative artwork renderer and regression coverage.');
+});
+
+test('feedback-occurrence review covers the scoped changes only', async () => {
+  const review = feedbackOccurrenceRefresh;
+  expect(review.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(review.files))
+    await expectCurrentSource(path, pin.current, 'Review the scoped feedback-occurrence changes.');
+});
+
+test('Trakt history preserves newer resume activity independently of play counts', async () => {
+  expect(traktResumeRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(traktResumeRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review history-only resume ordering, replay and provider receipts.');
+});
+
+test('coalesced feedback keeps scoped receipts for delayed retries', async () => {
+  expect(feedbackReceiptsRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(feedbackReceiptsRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review feedback ownership, replay bounds and late resolution.');
+});
+
+test('guest invitation changes retain scoped playback and gallery evidence', async () => {
+  expect(guestInvitationsRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries({ ...guestInvitationsRefresh.files, ...guestInvitationsRefresh.added }))
+    await expectCurrentSource(path, pin.current, 'Review guest presentation, playback and expiry boundaries.');
+});
+
+test('invitation details use ordinary presenters with read-only public inputs', async () => {
+  expect(invitationDetailsRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries({ ...invitationDetailsRefresh.files, ...invitationDetailsRefresh.added }))
+    await expectCurrentSource(path, pin.current, 'Review invitation credit, review and trailer boundaries.');
 });

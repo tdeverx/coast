@@ -1,5 +1,6 @@
 import {beforeAll,afterAll,expect,spyOn,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
+import {context as diagnosticContext,diagnosticStore} from '../src/lib/server/diagnostics';
 import {getDb,getSql} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
@@ -193,9 +194,10 @@ run('expired workers cannot publish a snapshot or acknowledge a feed cursor',asy
 });
 
 run('changed episodes use authenticated parents and a malformed episode does not block the batch', async () => {
- const show='4'.repeat(32), season='5'.repeat(32), first='6'.repeat(32), second='7'.repeat(32), orphan='8'.repeat(32);
+ const show='4'.repeat(32), season='5'.repeat(32), first='6'.repeat(32), second='7'.repeat(32), orphan='8'.repeat(32), movie='9'.repeat(32);
  const remaining=new Map([
   [first,{Id:first,Type:'Episode',Name:'First',ParentId:season,ParentIndexNumber:1,IndexNumber:1}],
+  [movie,{Id:movie,Type:'Movie',Name:'No catalogue ID'}],
   [orphan,{Id:orphan,Type:'Episode',Name:'Orphan',ParentIndexNumber:1,IndexNumber:3}],
   [second,{Id:second,Type:'Episode',Name:'Second',ParentId:season,ParentIndexNumber:1,IndexNumber:2}],
  ]);
@@ -222,13 +224,18 @@ run('changed episodes use authenticated parents and a malformed episode does not
   throw new Error(`Unexpected TMDB fixture request: ${path}`);
  }));
  try {
-  expect(await syncJellyfinChanges(ctx.connection.userId,ctx.connection.id,'library',{
-   video:[first,orphan,second],music:[],
-  },ctx)).toMatchObject({checked:3,review:1});
+  const correlation=crypto.randomUUID();
+  expect(await diagnosticContext.run(correlation,()=>syncJellyfinChanges(ctx.connection.userId,ctx.connection.id,'library',{
+   video:[first,orphan,movie,second],music:[],
+  },ctx))).toMatchObject({checked:4,review:2});
+  const skipped=(await diagnosticStore.recent()).filter(row=>row.correlationId===correlation&&row.kind==='job.item-skipped');
+  expect(skipped.map(row=>[row.detail.errorCode,row.detail.count]).sort()).toEqual([
+   ['jellyfin.catalogue-unmatched',1],['jellyfin.item-missing-show-identity',1],
+  ]);
  } finally { tmdb.mockRestore(); }
  expect(parents).toEqual([season,show]);
  const db=getDb();
- const mapped=await db.select().from(s.providerItems).where(and(eq(s.providerItems.instanceId,ctx.instance.id),inArray(s.providerItems.externalId,[show,season,first,second,orphan])));
+ const mapped=await db.select().from(s.providerItems).where(and(eq(s.providerItems.instanceId,ctx.instance.id),inArray(s.providerItems.externalId,[show,season,first,second,orphan,movie])));
  works.push(...mapped.map(item=>item.mediaId));
  expect(mapped.map(item=>item.externalId).sort()).toEqual([show,season,first,second]);
  const canonical=(id:string)=>mapped.find(item=>item.externalId===id)!.mediaId;
@@ -267,4 +274,35 @@ run('temporary companion outages preserve the cursor for the next probe; policy 
    expect((await context()).instance.settings.companion).toMatchObject({epoch,cursor});
   }
  }finally{read.mockRestore();}
+});
+
+run('a companion connection update and concurrent enqueue acquire the connection before the queue lock',async()=>{
+ const {enqueueAction}=await import('../src/lib/server/queue');
+ const {enqueueInTransaction}=await import('../src/lib/sync/changes.server');
+ const db=getDb(),{userId,id:connectionId,accountGeneration}=accounts[0];
+ const job={userId,connectionId,kind:'jellyfin.delta',payload:{scope:'user',video:[],music:[],reading:[]}};
+ for(const lane of ['direct','transaction']){
+  const keys=[crypto.randomUUID(),crypto.randomUUID()];
+  let pending!:Promise<unknown>;
+  try {
+   await db.transaction(async tx=>{
+    // Match the account lock held while a companion page schedules its deltas.
+    const [holder]=await tx.execute(sql`select pg_backend_pid() as pid from provider_connections where id=${connectionId} for update`);
+    const edit={...job,compactionKey:keys[0]};
+    pending=lane==='direct'?enqueueAction(edit):db.transaction(writer=>enqueueInTransaction(writer,edit));
+    void pending.catch(()=>{});
+    let blocked=false;
+    for(let i=0;i<200&&!blocked;i++){
+     const [row]=await getSql()`select exists(select from pg_stat_activity where datname=current_database() and ${holder.pid}::int=any(pg_blocking_pids(pid))) as blocked`;
+     blocked=row.blocked;
+     if(!blocked)await Bun.sleep(5);
+    }
+    expect(blocked).toBe(true);
+    await enqueueInTransaction(tx,{...job,compactionKey:keys[1]});
+   });
+  } finally {await pending;}
+  const jobs=await db.select().from(s.outboxActions).where(inArray(s.outboxActions.compactionKey,keys));
+  expect(jobs).toHaveLength(2);
+  expect(jobs.every(row=>row.accountGeneration===accountGeneration&&row.state==='pending')).toBe(true);
+ }
 });

@@ -2,7 +2,7 @@ import { managedReadingSource, requireManagedReadingSession } from '#lib/server/
 import { readingManifest, readingPage } from '#lib/reading/delivery.server.js';
 
 import { addReading } from '#lib/application/reading.server.js';
-import { updateReading, removeReadingHistory } from '#lib/core/reading/service.server.js';
+import { updateReading, removeReadingHistory, setReadingShelf } from '#lib/core/reading/service.server.js';
 import { readingDetails, readingHistoryData } from '#lib/reading/query.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
@@ -29,6 +29,8 @@ export async function handleReading({ uid, path, method, body, url, request,user
     return Response.json(await addReading(uid, body));
   }
   if (path.length === 2 && method === 'GET') return Response.json(await readingDetails(uid, uuid(path[1])));
+  if (path.length === 3 && path[2] === 'shelf' && method === 'POST')
+    return Response.json(await setReadingShelf(uid,uuid(path[1]),body));
   if (path.length === 3 && path[2] === 'progress' && method === 'POST')
     return Response.json(await updateReading(uid, uuid(path[1]), body));
   if(path.length===4&&path[2]==='history'&&method==='DELETE')

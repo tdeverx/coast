@@ -1,0 +1,711 @@
+{
+  "scope": "Offline serial replay of both scheduled import jobs, 2 vCPUs, 1536 MiB. SQL includes foreground probes and transaction starts. Memory is sampled anonymous, kernel and shared memory for the container. Synthetic source edits, no live requests or outbound jobs. Each repeat matched validation digests and target checks.",
+  "show": "Four seasons, 40 collected episodes. Add one play and one 4-star rating per selected episode, edit to 3 stars, remove both. Complete linked history subset. Check watch links, ratings, flags, season and show totals and unchanged collection.",
+  "previous40": {
+    "series": {
+      "sql": 1958,
+      "seconds": 16.14,
+      "peakMiB": 410,
+      "trakt": 109,
+      "tmdb": 0,
+      "watches": 20046,
+      "repeatSql": 40
+    },
+    "editseries": {
+      "sql": 1046,
+      "seconds": 1.57,
+      "peakMiB": 341,
+      "trakt": 19,
+      "tmdb": 0,
+      "watches": 20046,
+      "repeatSql": 40
+    },
+    "undoseries": {
+      "sql": 2649,
+      "seconds": 17.93,
+      "peakMiB": 411,
+      "trakt": 113,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    }
+  },
+  "episodes": {
+    "1": {
+      "series": {
+        "sql": 265,
+        "seconds": 4.84,
+        "peakMiB": 409,
+        "trakt": 104,
+        "tmdb": 0,
+        "watches": 20007,
+        "repeatSql": 40
+      },
+      "editseries": {
+        "sql": 90,
+        "seconds": 1.03,
+        "peakMiB": 307,
+        "trakt": 17,
+        "tmdb": 0,
+        "watches": 20007,
+        "repeatSql": 40
+      },
+      "undoseries": {
+        "sql": 281,
+        "seconds": 6.2,
+        "peakMiB": 398,
+        "trakt": 106,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 40
+      }
+    },
+    "10": {
+      "series": {
+        "sql": 287,
+        "seconds": 7.72,
+        "peakMiB": 406,
+        "trakt": 105,
+        "tmdb": 0,
+        "watches": 20016,
+        "repeatSql": 40
+      },
+      "editseries": {
+        "sql": 90,
+        "seconds": 0.52,
+        "peakMiB": 318,
+        "trakt": 17,
+        "tmdb": 0,
+        "watches": 20016,
+        "repeatSql": 40
+      },
+      "undoseries": {
+        "sql": 271,
+        "seconds": 7.98,
+        "peakMiB": 416,
+        "trakt": 105,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 40
+      }
+    },
+    "40": {
+      "series": {
+        "sql": 287,
+        "seconds": 6.44,
+        "peakMiB": 407,
+        "trakt": 105,
+        "tmdb": 0,
+        "watches": 20046,
+        "repeatSql": 40
+      },
+      "editseries": {
+        "sql": 90,
+        "seconds": 0.78,
+        "peakMiB": 292,
+        "trakt": 17,
+        "tmdb": 0,
+        "watches": 20046,
+        "repeatSql": 40
+      },
+      "undoseries": {
+        "sql": 274,
+        "seconds": 6.18,
+        "peakMiB": 401,
+        "trakt": 105,
+        "tmdb": 0,
+        "watches": 20006,
+        "repeatSql": 40
+      }
+    }
+  },
+  "latest40": {
+    "series": {
+      "sql": 287,
+      "seconds": 7.53,
+      "peakMiB": 409,
+      "trakt": 105,
+      "tmdb": 0,
+      "watches": 20046,
+      "repeatSql": 40
+    },
+    "editseries": {
+      "sql": 90,
+      "seconds": 0.84,
+      "peakMiB": 298,
+      "trakt": 17,
+      "tmdb": 0,
+      "watches": 20046,
+      "repeatSql": 40
+    },
+    "undoseries": {
+      "sql": 280,
+      "seconds": 5.49,
+      "peakMiB": 412,
+      "trakt": 106,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    }
+  },
+  "largeCase": "800 previously collected episodes across four shows. Same three phases. Compare before and after preparing all lookup pages for each tracking window.",
+  "largebatch": {
+    "large": {
+      "sql": 1337,
+      "seconds": 7.06,
+      "peakMiB": 430,
+      "trakt": 116,
+      "tmdb": 0,
+      "watches": 20806,
+      "repeatSql": 40,
+      "individualExternalIdSelects": 1000
+    },
+    "editlarge": {
+      "sql": 610,
+      "seconds": 0.88,
+      "peakMiB": 315,
+      "trakt": 25,
+      "tmdb": 0,
+      "watches": 20806,
+      "repeatSql": 40,
+      "individualExternalIdSelects": 500
+    },
+    "undolarge": {
+      "sql": 504,
+      "seconds": 9.52,
+      "peakMiB": 450,
+      "trakt": 114,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40,
+      "individualExternalIdSelects": 0
+    }
+  },
+  "chunked": {
+    "large": {
+      "sql": 346,
+      "seconds": 8.08,
+      "peakMiB": 428,
+      "trakt": 116,
+      "tmdb": 0,
+      "watches": 20806,
+      "repeatSql": 40,
+      "individualExternalIdSelects": 0
+    },
+    "editlarge": {
+      "sql": 112,
+      "seconds": 1.13,
+      "peakMiB": 309,
+      "trakt": 25,
+      "tmdb": 0,
+      "watches": 20806,
+      "repeatSql": 40,
+      "individualExternalIdSelects": 0
+    },
+    "undolarge": {
+      "sql": 508,
+      "seconds": 10.45,
+      "peakMiB": 418,
+      "trakt": 115,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40,
+      "individualExternalIdSelects": 0
+    }
+  },
+  "baseline": {
+    "cold": {
+      "sql": 21805,
+      "seconds": 163.26,
+      "peakMiB": 791,
+      "trakt": 603,
+      "tmdb": 8318,
+      "watches": 20006
+    },
+    "refresh": {
+      "sql": 3577,
+      "seconds": 2.35,
+      "peakMiB": 359,
+      "trakt": 0,
+      "tmdb": 202,
+      "watches": 20006
+    },
+    "repair": {
+      "sql": 3807,
+      "seconds": 1.73,
+      "peakMiB": 409,
+      "trakt": 0,
+      "tmdb": 202,
+      "watches": 20006
+    },
+    "repeat": {
+      "sql": 40,
+      "seconds": 0.25,
+      "peakMiB": 208,
+      "trakt": 4,
+      "tmdb": 0,
+      "watches": 20006
+    }
+  },
+  "operations": {
+    "cleanepisode": {
+      "sql": 414,
+      "seconds": 7.71,
+      "peakMiB": 423,
+      "trakt": 288,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "cleanlist2184": {
+      "sql": 171,
+      "seconds": 1.78,
+      "peakMiB": 321,
+      "trakt": 36,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "cleanorder": {
+      "sql": 171,
+      "seconds": 3.49,
+      "peakMiB": 329,
+      "trakt": 36,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "cleanrewatch": {
+      "sql": 254,
+      "seconds": 5.81,
+      "peakMiB": 407,
+      "trakt": 98,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "cleanwatch": {
+      "sql": 254,
+      "seconds": 4.03,
+      "peakMiB": 402,
+      "trakt": 98,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "collect": {
+      "sql": 104,
+      "seconds": 1.18,
+      "peakMiB": 310,
+      "trakt": 26,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "combined": {
+      "sql": 287,
+      "seconds": 2.71,
+      "peakMiB": 333,
+      "trakt": 53,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "drop": {
+      "sql": 84,
+      "seconds": 1.4,
+      "peakMiB": 286,
+      "trakt": 10,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editcollect": {
+      "sql": 100,
+      "seconds": 0.58,
+      "peakMiB": 322,
+      "trakt": 26,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editcombined": {
+      "sql": 260,
+      "seconds": 1.1,
+      "peakMiB": 334,
+      "trakt": 49,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editdrop": {
+      "sql": 76,
+      "seconds": 0.38,
+      "peakMiB": 217,
+      "trakt": 10,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editepisode": {
+      "sql": 494,
+      "seconds": 8.0,
+      "peakMiB": 435,
+      "trakt": 289,
+      "tmdb": 5,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editlist0": {
+      "sql": 112,
+      "seconds": 0.42,
+      "peakMiB": 218,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editlist2184": {
+      "sql": 168,
+      "seconds": 2.39,
+      "peakMiB": 315,
+      "trakt": 36,
+      "tmdb": 2,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editlist525": {
+      "sql": 130,
+      "seconds": 0.95,
+      "peakMiB": 284,
+      "trakt": 19,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editresetshow": {
+      "sql": 120,
+      "seconds": 0.82,
+      "peakMiB": 295,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editresume": {
+      "sql": 115,
+      "seconds": 0.61,
+      "peakMiB": 305,
+      "trakt": 9,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "editrewatch": {
+      "sql": 103,
+      "seconds": 0.51,
+      "peakMiB": 309,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "editwatch": {
+      "sql": 103,
+      "seconds": 0.95,
+      "peakMiB": 299,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "editwatchlist": {
+      "sql": 72,
+      "seconds": 0.94,
+      "peakMiB": 297,
+      "trakt": 8,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "episode": {
+      "sql": 503,
+      "seconds": 10.66,
+      "peakMiB": 432,
+      "trakt": 289,
+      "tmdb": 5,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "freshrewatch": {
+      "sql": 127,
+      "seconds": 0.62,
+      "peakMiB": 304,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "freshwatch": {
+      "sql": 98,
+      "seconds": 0.75,
+      "peakMiB": 301,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "list0": {
+      "sql": 122,
+      "seconds": 1.12,
+      "peakMiB": 284,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "list2184": {
+      "sql": 175,
+      "seconds": 2.7,
+      "peakMiB": 319,
+      "trakt": 36,
+      "tmdb": 2,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "list44": {
+      "sql": 122,
+      "seconds": 1.28,
+      "peakMiB": 271,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "list525": {
+      "sql": 131,
+      "seconds": 0.67,
+      "peakMiB": 302,
+      "trakt": 19,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "rating": {
+      "sql": 88,
+      "seconds": 0.5,
+      "peakMiB": 311,
+      "trakt": 13,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "reorder": {
+      "sql": 112,
+      "seconds": 0.53,
+      "peakMiB": 304,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "replacerewatch": {
+      "sql": 308,
+      "seconds": 4.37,
+      "peakMiB": 411,
+      "trakt": 98,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "replacewatch": {
+      "sql": 308,
+      "seconds": 5.1,
+      "peakMiB": 395,
+      "trakt": 98,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "rerate": {
+      "sql": 88,
+      "seconds": 0.39,
+      "peakMiB": 212,
+      "trakt": 13,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "resetshow": {
+      "sql": 122,
+      "seconds": 0.76,
+      "peakMiB": 276,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "resume": {
+      "sql": 95,
+      "seconds": 0.88,
+      "peakMiB": 276,
+      "trakt": 9,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "rewatch": {
+      "sql": 127,
+      "seconds": 1.15,
+      "peakMiB": 302,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "undocollect": {
+      "sql": 97,
+      "seconds": 1.22,
+      "peakMiB": 308,
+      "trakt": 26,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undocombined": {
+      "sql": 243,
+      "seconds": 0.89,
+      "peakMiB": 315,
+      "trakt": 49,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undodrop": {
+      "sql": 77,
+      "seconds": 0.39,
+      "peakMiB": 217,
+      "trakt": 10,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undoepisode": {
+      "sql": 482,
+      "seconds": 7.3,
+      "peakMiB": 447,
+      "trakt": 288,
+      "tmdb": 5,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undolist0": {
+      "sql": 112,
+      "seconds": 0.39,
+      "peakMiB": 218,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undolist2184": {
+      "sql": 168,
+      "seconds": 2.68,
+      "peakMiB": 311,
+      "trakt": 36,
+      "tmdb": 2,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undolist44": {
+      "sql": 112,
+      "seconds": 0.52,
+      "peakMiB": 305,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undolist525": {
+      "sql": 130,
+      "seconds": 1.11,
+      "peakMiB": 301,
+      "trakt": 19,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undorating": {
+      "sql": 81,
+      "seconds": 0.56,
+      "peakMiB": 304,
+      "trakt": 13,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undoresetshow": {
+      "sql": 119,
+      "seconds": 0.76,
+      "peakMiB": 300,
+      "trakt": 14,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undoresume": {
+      "sql": 101,
+      "seconds": 0.64,
+      "peakMiB": 297,
+      "trakt": 10,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "undorewatch": {
+      "sql": 274,
+      "seconds": 5.35,
+      "peakMiB": 402,
+      "trakt": 95,
+      "tmdb": 4,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "undowatch": {
+      "sql": 274,
+      "seconds": 5.05,
+      "peakMiB": 404,
+      "trakt": 95,
+      "tmdb": 4,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "undowatchlist": {
+      "sql": 73,
+      "seconds": 0.51,
+      "peakMiB": 304,
+      "trakt": 8,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    },
+    "watch": {
+      "sql": 98,
+      "seconds": 0.82,
+      "peakMiB": 297,
+      "trakt": 11,
+      "tmdb": 0,
+      "watches": 20007,
+      "repeatSql": 40
+    },
+    "watchlist": {
+      "sql": 80,
+      "seconds": 0.36,
+      "peakMiB": 216,
+      "trakt": 8,
+      "tmdb": 0,
+      "watches": 20006,
+      "repeatSql": 40
+    }
+  }
+}

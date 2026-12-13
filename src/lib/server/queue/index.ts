@@ -36,7 +36,7 @@ export interface OutboxAction {
   priority?: RequestPriority;
   purpose?: JobPurpose;
 }
-export type JobOutcome = { checked?: number; added?: number; refreshed?: number; deferred?: number; applied?:number;review?:number;skipped?:number;reviewExamples?:string[] };
+export type JobOutcome = { checked?: number; added?: number; refreshed?: number; deferred?: number; applied?:number;review?:number;unmatched?:number;listsAdded?:number;membershipsAdded?:number;skipped?:number;reviewExamples?:string[] };
 export type ActionHandler = (action: OutboxAction) => Promise<void | JobOutcome>;
 
 const independentQueueKinds=['feature.reconcile','webhook.deliver','planning.reminder','benchmark.run','taste.refresh','jellyfin.streams','jellyfin.updates'];
@@ -116,7 +116,17 @@ export function queueSelectionSql(urgentOnly=false,lock=false) {
       (candidate.kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule') and candidate.kind like instance.provider||'.%' and instance.id::text=candidate.payload->>'instanceId')
     where candidate.state='pending' and (${!urgentOnly} or ${jobPrioritySql('candidate','connection')}<3)
       and ${pendingEligibleSql('candidate','connection','instance')}
-    order by ${agedPrioritySql('candidate','connection')},candidate.next_attempt_at,candidate.created_at,candidate.id
+    order by ${agedPrioritySql('candidate','connection')},
+      -- A yielded tracking import should finish history and resume positions
+      -- before a sibling list scan. A delayed retry must not block lists.
+      case when candidate.kind='trakt.lists-import' and exists (
+        select 1 from outbox_actions tracking
+        where tracking.connection_id=candidate.connection_id and tracking.user_id=candidate.user_id
+          and tracking.kind='trakt.import' and tracking.state='pending' and tracking.next_attempt_at<=now()
+          and tracking.account_generation is not distinct from candidate.account_generation
+          and not coalesce(tracking.payload->'_checkpoint'->'categories' ?| array['progress','collection','ratings','watchlist','trackingStatus','rewatch'],false)
+      ) then 1 else 0 end,
+      candidate.next_attempt_at,candidate.created_at,candidate.id
     ${lock?'for update of candidate skip locked':''} limit 1`;
 }
 
@@ -152,7 +162,8 @@ export async function enqueueAction(input: {
         ? await sql`select c.id,case when c.settings ? 'traktSync' then jsonb_build_object('traktSync',c.settings->'traktSync')
               when c.settings ? 'traktAccess' then jsonb_build_object('traktAccess',c.settings->'traktAccess') else '{}'::jsonb end as trakt_scope,i.provider from provider_connections c join provider_instances i on i.id=c.instance_id
             where c.id=${input.connectionId} and c.user_id=${input.userId} for share of c`
-        : await sql`select id from provider_connections where id=${input.connectionId} and user_id=${input.userId}`;
+        // Pin the foreign key before taking the queue lock, as connection updates do.
+        : await sql`select id from provider_connections where id=${input.connectionId} and user_id=${input.userId} for key share`;
       if (!connection) throw new AppError(403, 'This connection does not belong to this account.');
       if (direction && connection.provider === 'trakt' && !traktJobAllowed(connection.trakt_scope, input.kind, input.payload))
         throw new AppError(403, `Trakt ${direction} is disabled for this connection.`, 'feature_disabled');
@@ -194,6 +205,8 @@ export async function enqueueAction(input: {
 
 /** Safe, actionable descriptions without leaking provider response bodies. */
 export function jobFailureMessage(error: unknown, permanent: boolean) {
+  if (error instanceof ProviderQueueTimeoutError)
+    return 'Coast timed out waiting in its request queue. This request was not sent. Coast will retry automatically.';
   const metadataProvider=metadataFailureProvider(error);
   if(metadataProvider==='tmdb'){
     if(error instanceof ProviderHttpError&&[401,403].includes(error.status))
@@ -203,7 +216,7 @@ export function jobFailureMessage(error: unknown, permanent: boolean) {
   }
   if(metadataProvider){
     const name=metadataProvider==='openlibrary'?'Open Library':'Comic Vine';
-    return permanent?`${name} metadata could not be accepted. Review this reading file and its metadata service; other Jellyfin imports can continue.`
+    return permanent?`${name} metadata could not be accepted. Review this reading file and its metadata service before retrying.`
       :`${name} metadata is temporarily unavailable. Coast will retry this reading file separately; other Jellyfin imports can continue.`;
   }
   if (error instanceof PermanentActionError && (error.reason === 'request-quota' || error.reason === 'request-covered'))
@@ -215,8 +228,11 @@ export function jobFailureMessage(error: unknown, permanent: boolean) {
   if (error instanceof ProviderQueueBusyError) return 'Coast is busy contacting connected services. This job will retry automatically.';
   if (classifyFailure(error) === 'timeout') return 'The service did not respond in time. Coast will retry automatically; completed import pages are retained.';
   if (error instanceof ProviderHttpError) {
-    if(error.status===422&&safeDiagnosticStage(error)?.startsWith('trakt-scrobble-'))
-      return 'Trakt rejected this playback update (HTTP 422). Coast history is retained. Review the title’s Trakt identity and Trakt history before retrying; an unconfirmed completion will not be sent twice.';
+    const stage=safeDiagnosticStage(error);
+    if(error.status===409&&stage==='trakt-scrobble-stop')
+      return 'Trakt reported a playback conflict (HTTP 409). Coast history is retained. This stop is unconfirmed. Check Trakt history for a matching play before retrying.';
+    if(error.status===422&&stage?.startsWith('trakt-scrobble-'))
+      return `Trakt rejected this playback ${stage==='trakt-scrobble-pause'?'pause':'update'} (HTTP 422). Coast history is retained. Review the title’s Trakt identity and Trakt history before retrying.`;
     if (error.status === 401) return 'Authentication failed. Reconnect this account in Connections before retrying.';
     if (error.status === 403) return 'Access denied. Check this account’s service permissions before retrying.';
     if ([404, 410].includes(error.status)) return 'The requested item or endpoint is unavailable. Check the source or metadata mapping.';
@@ -245,6 +261,8 @@ export function jobFailureDetail(error: unknown, permanent: boolean): JobFailure
   if (classifyFailure(error) === 'timeout') return { code: 'provider.timeout', remedy: 'retry', retryable: true };
   if(error instanceof AppError && error.code === 'steam_private')return {code:'provider.permission',remedy:'permissions',retryable:false};
   const status = error instanceof ProviderHttpError ? error.status : undefined;
+  if(status===409&&safeDiagnosticStage(error)==='trakt-scrobble-stop')
+    return {code:'trakt.scrobble-conflict',remedy:'metadata',retryable:false};
   if(status===422&&safeDiagnosticStage(error)?.startsWith('trakt-scrobble-'))
     return {code:'trakt.scrobble-rejected',remedy:'metadata',retryable:false};
   if (status === 401) return { code: 'provider.authentication', remedy: 'connection', retryable: false };
@@ -254,7 +272,7 @@ export function jobFailureDetail(error: unknown, permanent: boolean): JobFailure
   if (status && status >= 500) return { code: 'provider.unavailable', remedy: 'retry', retryable: true };
   if (error instanceof v.ValiError) return { code: 'provider.invalid-data', remedy: 'metadata', retryable: false };
   const code = safeDiagnosticErrorCode(error);
-  if (code === 'catalogue.identity-conflict' || code === 'local.database-cardinality') return { code, remedy: 'metadata', retryable: false };
+  if (code === 'catalogue.identity-conflict' || code === 'local.database-cardinality' || code === 'provider.invalid-data') return { code, remedy: 'metadata', retryable: false };
   if(error instanceof DomainError)return {code:'local.action-rejected',remedy:'metadata',retryable:false};
   if(error instanceof AppError&&error.code==='feature_disabled')return {code:'local.feature-disabled',remedy:'permissions',retryable:false};
   return { code: code ?? (permanent ? 'action.rejected' : 'provider.interrupted'), remedy: 'retry', retryable: !permanent };
@@ -324,6 +342,8 @@ export function validationDiagnostic(error: unknown) {
 
 /** Map known scan invariants to stable codes without exposing arbitrary error messages. */
 export function safeDiagnosticErrorCode(error: unknown) {
+  if (metadataFailureProvider(error) === 'openlibrary' && error instanceof AppError && error.status === 502
+    && (error.code === 'openlibrary_invalid_data' || error.code === 'request_failed')) return 'provider.invalid-data';
   const systemCode = diagnosticErrorCode(error);
   if (systemCode) return systemCode;
   if (!(error instanceof Error)) return undefined;
@@ -342,7 +362,8 @@ export function safeDiagnosticErrorCode(error: unknown) {
 }
 
 /** A short, controlled execution phase helps diagnose failures without storing error text. */
-export function tagDiagnosticStage(error: unknown, stage: string) {
+export function tagDiagnosticStage(error: unknown, stage: string, options?: { fallback: boolean }) {
+  if (options?.fallback && safeDiagnosticStage(error)) return error;
   if (error && typeof error === 'object') {
     try { Object.defineProperty(error, 'diagnosticStage', { value: stage, configurable: true }); }
     catch { /* A frozen error must reach its original owner. */ }
@@ -462,8 +483,17 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         await getSql().begin(async (sql) => {
           const completed =
             await sql`UPDATE outbox_actions SET state = 'succeeded', locked_at = NULL, last_error = NULL, payload = (payload - '_jobFailure') || ${outcome ? { _jobOutcome: outcome } : {}}::jsonb, updated_at = NOW() WHERE id = ${action.id} AND state = 'running' AND attempts = ${action.attempts} RETURNING id,payload`;
-          if (completed.length && action.purpose==='bootstrap' && action.connectionId && action.accountGeneration)
-            await sql`INSERT INTO sync_checkpoints(connection_id,kind,completed_at) VALUES(${action.connectionId},${'initial:'+action.kind+':'+action.accountGeneration},NOW()) ON CONFLICT(connection_id,kind) DO UPDATE SET completed_at=NOW(),updated_at=NOW()`;
+          if (completed.length && action.purpose==='bootstrap' && action.connectionId && action.accountGeneration) {
+            // Both schedules were covered by one initial census. A later list
+            // poll can reuse its read hint, just like a tracking poll.
+            const kinds = [action.kind];
+            if (action.kind === 'trakt.import' && action.payload.initialImport === true && action.payload.includeLists === true)
+              kinds.push('trakt.lists-import');
+            for (const kind of kinds)
+              await sql`insert into sync_checkpoints(connection_id,kind,completed_at)
+                values(${action.connectionId},${'initial:'+kind+':'+action.accountGeneration},now())
+                on conflict(connection_id,kind) do update set completed_at=now(),updated_at=now()`;
+          }
           if(completed.length&&action.payload.initialImport===true&&action.connectionId&&action.accountGeneration)
             await sql`update provider_connections c set settings=jsonb_set(c.settings,'{initialTraktImport,completedAt}',to_jsonb(now()::text),true)
               where c.id=${action.connectionId}::uuid and c.account_generation=${action.accountGeneration}::uuid and c.status='connected'
@@ -512,7 +542,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         }
         const errorCode = safeDiagnosticErrorCode(error);
         const permanent =
-          errorCode === 'catalogue.identity-conflict' || errorCode === 'local.database-cardinality' ||
+          errorCode === 'catalogue.identity-conflict' || errorCode === 'local.database-cardinality' || errorCode === 'provider.invalid-data' ||
           (error instanceof AppError && error.code === 'steam_private') ||
           error instanceof PermanentActionError ||
           error instanceof DomainError ||
@@ -545,7 +575,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         // A refused local admission never attempted HTTP delivery. Keep the
         // claim generation monotonic while preserving the webhook's retry budget.
         const base=action.payload._webhookAttemptBase;
-        const capacityCredit=error instanceof ProviderQueueBusyError && action.kind==='webhook.deliver'
+        const capacityCredit=(error instanceof ProviderQueueBusyError || error instanceof ProviderHttpError&&error.localDeferred) && action.kind==='webhook.deliver'
           ? {_webhookAttemptBase:(typeof base==='number'&&Number.isInteger(base)&&base>=0&&base<action.attempts?base:0)+1}:{};
         await getSql().begin(async (sql) => {
           const failed =

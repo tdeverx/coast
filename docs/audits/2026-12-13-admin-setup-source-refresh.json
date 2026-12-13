@@ -1,0 +1,40 @@
+{
+  "epoch": "admin-setup-2026-12-13",
+  "baseline": "156fe8b6a0bdbd3c14b888a2be437e9ae00d6552",
+  "blanketAcceptance": false,
+  "review": [
+    "U01 uses server state to constrain Admin, Catalogue and Start. Existing registration, session, rate and first-user transaction checks remain in place. A signed-in administrator returning to Admin sees their identity and cannot submit a second registration.",
+    "TMDB remains mandatory. The existing API key and access-token verification path gates Start. Non-admins cannot configure a provider. Invitations, integrations and backups link to existing Settings routes and add no optional provider requirement.",
+    "Updated setup redirect assertions and covered reload, deep links and role boundaries. UI inventory regenerated from this checkout."
+  ],
+  "files": {
+    "src/lib/ui/component-manifest.json": {
+      "previous": "5e2e63b251943272777e1b24782762e040b3a22c0fddd3fb11cd13e95b8bf4e2",
+      "current": "b76f9e934306de322d135efd0699eeb37f0d81c03147be9ff0a4a85c919fe134"
+    },
+    "src/routes/setup/+page.server.ts": {
+      "previous": "0386cc7de56fe99d4fc19fab860780e4f88ce9198499d2672afed4d2bb0cc7d4",
+      "current": "ac4eeb7b95cf04cb35190f4648d71e14e59d73555c0c2d1163c062725f4c7de8"
+    },
+    "src/routes/setup/+page.svelte": {
+      "previous": "b9f22055050d4d323ead47ed5c1c34e57a379c45f1633a425a0c22feceadfbd5",
+      "current": "26b52f7177f6227a74fce44f62d09da885696fed255d37583e92492f59e6b4fe"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "dd4ca36e2f276728d237a7b028b0d1417cd49fbfa20355977b8cc7769fe2a45f",
+      "current": "3f1b4d0cfae7e174a7139ba28953f75f75f6e08b5b6e5c41ec2253668881f01b"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "450b36e85b336c99d4eb929e81695f70b355c2b88e155010b229efd63112b69e",
+      "current": "9a5b7ae51c6154193f6acabe0a8824551ebf14e165a58db7137c2487630ef8b3"
+    },
+    "tests/http-journeys.test.ts": {
+      "previous": "c8796440d8148653b85ecf59aab0ec28e7ec2b5b0132e994ef30f9294dceb52d",
+      "current": "61fa5f8208546bf34356185e3804913fa337fb91116c234cd6a0f43789606634"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "b251d4b18160aecf049c93dd7fad0e75829f9d4350e678f6191d1795b9750df1",
+      "current": "d8ed477a452367265cd147093f88aa1295268a9c111e9b4d3950078e07fff49c"
+    }
+  }
+}

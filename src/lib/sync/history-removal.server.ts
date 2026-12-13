@@ -103,10 +103,6 @@ export async function removeWatchEntries(tx: WatchTransaction, userId: string, e
       inArray(s.trackingEvents.mergedInto, entries.map((entry) => entry.id))
     ));
   const removed = [...entries, ...aliases];
-  const previous = await tx
-    .select()
-    .from(s.trackingState)
-    .where(and(eq(s.trackingState.userId, userId), inArray(s.trackingState.mediaId, mediaIds)));
   const connections = await tx
     .select({ connection: s.providerConnections, provider: s.providerInstances.provider })
     .from(s.providerConnections)
@@ -138,7 +134,12 @@ export async function removeWatchEntries(tx: WatchTransaction, userId: string, e
       409
     );
   const removedWatches = new Set(entries.filter(entry=>entry.action==='watch').map(entry=>entry.id));
-  const links = await tx.select().from(s.watchProviderLinks).where(automation
+  const destinations = connections.filter(({connection}) => connection.id !== automation?.originConnectionId);
+  const previous = !destinations.length ? [] : await tx
+    .select()
+    .from(s.trackingState)
+    .where(and(eq(s.trackingState.userId, userId), inArray(s.trackingState.mediaId, mediaIds)));
+  const links = !destinations.length ? [] : await tx.select().from(s.watchProviderLinks).where(automation
     ? and(inArray(s.watchProviderLinks.mediaId,mediaIds),isNotNull(s.watchProviderLinks.watchId),
       inArray(s.watchProviderLinks.accountId,connections.flatMap(({connection})=>connection.syncAccountId?[connection.syncAccountId]:[])))
     : inArray(s.watchProviderLinks.watchId,[...removedWatches]));
@@ -175,15 +176,14 @@ export async function removeWatchEntries(tx: WatchTransaction, userId: string, e
   await rebuildHistoryInTransaction(tx, userId, mediaIds, entries, automation?.clearTitle === true, !!automation);
   const aliasByWatch = new Map(aliases.map((alias) => [alias.mergedInto, alias]));
   let queued = 0;
-  for (const id of mediaIds) {
-    const [state] = await tx
-      .select()
-      .from(s.trackingState)
-      .where(and(eq(s.trackingState.userId, userId), eq(s.trackingState.mediaId, id)));
-    const old = previous.find((row) => row.mediaId === id);
-    if (!state || !old) continue;
-    for (const { connection, provider } of connections) {
-      if (connection.id === automation?.originConnectionId) continue;
+  if (!destinations.length) return {removed: entries.length, queued};
+  const current = await tx.select().from(s.trackingState)
+    .where(and(eq(s.trackingState.userId,userId),inArray(s.trackingState.mediaId,mediaIds)));
+  const byId = new Map(current.map(row => [row.mediaId,row]));
+  for (const old of previous) {
+    const id = old.mediaId, state = byId.get(id);
+    if (!state) continue;
+    for (const { connection, provider } of destinations) {
       const events = entries.filter((entry) => entry.mediaId === id);
       const titleLinks = links.filter(link => link.mediaId === id && link.accountId === connection.syncAccountId);
       const accountLinks = titleLinks.filter(link=>link.watchId && removedWatches.has(link.watchId));

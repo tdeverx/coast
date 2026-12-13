@@ -4,13 +4,15 @@ import {closeDb,getDb,getSql} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {mediaViewsForIds} from '../src/lib/server/queries/media';
 import {continuationIds} from '../src/lib/server/queries/continuations';
+import {handler} from '../src/lib/server/api/index.server';
+import {progressExperimentData} from '../src/lib/server/queries/progress-experiment';
 import {playbackContinuation} from '../src/lib/playback/continuation.server';
 import {setRewatch} from '../src/lib/core/tracking/rewatch.server';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
 afterAll(async()=>{if(process.env.COAST_DB_TEST==='1')await closeDb();});
-async function fixture(body:(f:{user:string;show:string;ids:string[];season:string;followingSeason:string;available:(id:string)=>Promise<void>;item:(id:string)=>ReturnType<typeof mediaViewsForIds>})=>Promise<void>){
+async function fixture(body:(f:{user:string;show:string;ids:string[];season:string;followingSeason:string;available:(id:string)=>Promise<void>;item:(id:string)=>ReturnType<typeof mediaViewsForIds>})=>Promise<void>,extraEpisodes=0){
  const db=getDb(),user=crypto.randomUUID(),instance=crypto.randomUUID(),connection=crypto.randomUUID();
- const [show,season,followingSeason,specialSeason,...ids]=Array.from({length:9},()=>crypto.randomUUID());
+ const [show,season,followingSeason,specialSeason,...ids]=Array.from({length:9+extraEpisodes},()=>crypto.randomUUID());
  const all=[show,season,followingSeason,specialSeason,...ids];
  await db.insert(s.users).values({id:user,username:`postplay-${user}`});
  await db.insert(s.providerInstances).values({id:instance,provider:'jellyfin',name:'Post-play fixture',baseUrl:'https://fixture.invalid'});
@@ -21,7 +23,7 @@ async function fixture(body:(f:{user:string;show:string;ids:string[];season:stri
  await db.insert(s.shows).values({mediaId:show});
  await db.insert(s.seasons).values([{mediaId:season,showId:show,seasonNumber:1},{mediaId:followingSeason,showId:show,seasonNumber:2},{mediaId:specialSeason,showId:show,seasonNumber:0}]);
  await db.insert(s.episodes).values(ids.map((mediaId,index)=>({mediaId,showId:show,seasonId:index===3?followingSeason:index===4?specialSeason:season,
-  seasonNumber:index===3?2:index===4?0:1,episodeNumber:index<3?index+1:1,isSpecial:index===4})));
+  seasonNumber:index===3?2:index===4?0:1,episodeNumber:index<3?index+1:index>=5?index-1:1,isSpecial:index===4})));
  const available=async(id:string)=>{const [item]=await db.insert(s.providerItems).values({instanceId:instance,externalId:id,mediaId:id,kind:'episode'}).returning();
   await db.insert(s.availability).values({userId:user,connectionId:connection,mediaId:id,providerItemId:item.id,state:'available'});};
  try{await body({user,show,ids,season,followingSeason,available,item:id=>mediaViewsForIds(user,[id])});}
@@ -39,6 +41,28 @@ run('post-play projects only the finishing episode and does not save watches or 
  expect(await playbackContinuation(f.user,item)).toMatchObject({id:next,kind:'episode',available:true});
  expect(await snapshot(f.user)).toEqual(before);
 }));
+run('rewatching E2 offers watched E3 at the playback endpoint while Progress stays on E7',async()=>fixture(async f=>{
+ const db=getDb(),[first,current,next,,,four,five,six,seven]=f.ids;
+ await db.insert(s.trackingState).values([first,current,next,four,five,six].map(mediaId=>({
+  userId:f.user,mediaId,watched:true,lastWatchedAt:new Date('2020-01-01'),
+ })));
+ for(const id of [current,next,seven])await f.available(id);
+ const [access]=await db.select().from(s.availability).where(eq(s.availability.mediaId,current));
+ const [connection]=await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,access.connectionId));
+ const [session]=await db.insert(s.playbackSessions).values({
+  userId:f.user,mediaId:current,connectionId:connection.id,accountGeneration:connection.accountGeneration,
+  providerItemId:access.providerItemId,sourceId:'original',delivery:'direct',streamPath:'/',state:'stopped',expiresAt:new Date(Date.now()+60000),
+ }).returning();
+ const progress=async()=> (await progressExperimentData(f.user,{category:'screen',view:'continue'},{preview:true})).items.map(item=>item.id);
+ const before=await snapshot(f.user);
+ expect(await progress()).toEqual([seven]);
+ const path=`playback/${session.id}/continuation`,url=new URL('/api/v1/'+path,'https://fixture.invalid');
+ const response=await handler({url,request:new Request(url),params:{path},locals:{user:{id:f.user,username:'viewer',role:'user',settings:{}}}} as Parameters<typeof handler>[0]);
+ expect(response.status).toBe(200);
+ expect(await response.json()).toMatchObject({item:{id:current},next:{id:next,available:true}});
+ expect(await progress()).toEqual([seven]);
+ expect(await snapshot(f.user)).toEqual(before);
+},4));
 run('post-play never skips an unavailable next episode for a later playable episode',async()=>fixture(async f=>{
  const [current,missing,later]=f.ids;await f.available(later);
  const [item]=await f.item(current),before=await snapshot(f.user);

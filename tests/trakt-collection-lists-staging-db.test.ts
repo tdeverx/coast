@@ -59,7 +59,7 @@ run('missing catalogue matches preserve collection observations and allow later 
   const adapter = new TraktAdapter(async path => {
     const url = new URL(path, 'https://fixture.invalid');
     if (url.pathname === '/sync/last_activities') return { all: 'stable' };
-    if (url.pathname === '/sync/collection/movies') return [{ movie: missing }, { movie }];
+    if (url.pathname === '/sync/collection/movies') return url.searchParams.get('page') === '1' ? [{ movie: missing }, { movie }] : [];
     if (url.pathname === '/sync/collection/episodes') return [];
     throw new Error(`Unexpected fixture Trakt path: ${path}`);
   }, 'client');
@@ -80,7 +80,7 @@ run('TMDB metadata denial preserves staged observations and directs repair to TM
   const adapter=new TraktAdapter(async path=>{
     const url=new URL(path,'https://fixture.invalid');
     if(url.pathname==='/sync/last_activities')return {all:'metadata-denial-stable'};
-    if(url.pathname==='/sync/collection/movies')return [{movie:unknown}];
+    if(url.pathname==='/sync/collection/movies')return url.searchParams.get('page') === '1' ? [{movie:unknown}] : [];
     if(url.pathname==='/sync/collection/episodes')return [];
     throw Error('Unexpected fixture Trakt read.');
   },'client');
@@ -152,6 +152,7 @@ run('movie and episode pages resume; incomplete episode pages cannot publish abs
   expect(reads.filter(read=>read==='/sync/collection/episodes:1')).toHaveLength(1);
   expect(reads.filter(read=>read==='/sync/collection/episodes:2')).toHaveLength(2);
   expect(reads.filter(read=>read==='/sync/collection/episodes:3')).toHaveLength(1);
+  expect(reads.filter(read=>read==='/sync/collection/episodes:4')).toHaveLength(1);
   const events=await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,userId));
   await execute(id,adapter,preferences);expect(await getDb().select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,userId))).toHaveLength(events.length);
   await getDb().update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,id));
@@ -201,7 +202,8 @@ run('list header and member pages survive interruption without partial replaceme
   fail=true;await expect(execute(id,adapter,preferences)).rejects.toThrow('Interrupted list member page');fail=false;
   expect((await db.select().from(s.listItems).where(eq(s.listItems.listId,target.id))).map(row=>row.mediaId)).toEqual([absentId]);
   expect((await db.select().from(s.syncListValues).where(eq(s.syncListValues.listId,absent.id)))[0].remote.deleted).toBeUndefined();
-  await finish(id,adapter,preferences);
+  const result = await finish(id,adapter,preferences);
+  expect(result).toMatchObject({listsAdded:0,membershipsAdded:1005,imported:1006});
   const members=await db.select({externalId:s.externalIds.externalId}).from(s.listItems).innerJoin(s.externalIds,and(eq(s.externalIds.mediaId,s.listItems.mediaId),eq(s.externalIds.provider,'trakt'))).where(eq(s.listItems.listId,target.id)).orderBy(asc(s.listItems.position));
   expect(members.map(member=>member.externalId)).toEqual(records.map(record=>String(record.movie.ids.trakt)));
   expect((await db.select().from(s.syncListValues).where(eq(s.syncListValues.listId,absent.id)))[0].remote.deleted).toBe(true);
@@ -218,11 +220,13 @@ run('a local edit to a newly imported list between member pages remains on the c
   const adapter=new TraktAdapter(async(path)=>{
     const url=new URL(path,'https://fixture.invalid'),page=Number(url.searchParams.get('page')??1);
     if(url.pathname==='/sync/last_activities')return{all:'changed-list-stable'};
-    if(url.pathname==='/users/me/lists')return[{name:'Newly imported fixture',ids:{trakt:remoteId,slug:'fixture'}}];
+    if(url.pathname==='/users/me/lists')return page>1?[]:[{name:'Newly imported fixture',ids:{trakt:remoteId,slug:'fixture'}}];
     if(url.pathname.includes(`/lists/${remoteId}/items/`))return records.slice((page-1)*100,page*100);
     throw new Error(`Unexpected endpoint ${path}`);
   },'client');
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
+  await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
+  // The header census now includes the terminal empty page before members.
   await expect(execute(id,adapter,preferences,4)).rejects.toBeInstanceOf(JobYield);
   const [target]=await db.select().from(s.lists).where(and(eq(s.lists.sourceConnectionId,connection.id),eq(s.lists.externalId,String(remoteId))));
   await db.insert(s.listItems).values({listId:target.id,mediaId:absentId,position:0});
@@ -249,6 +253,7 @@ run('Trakt lists continue after a missing season and clear its admin flag after 
   const adapter = new TraktAdapter(async path => {
     const url = new URL(path, 'https://fixture.invalid');
     if (url.pathname === '/sync/last_activities') return { all: 'partial-list-fixture' };
+    if (url.searchParams.get('page') === '2') return [];
     if (url.pathname === '/users/me/lists') return [{ name: target.name, ids: { trakt: listId, slug: 'partial-fixture' } }];
     if (url.pathname.includes(`/lists/${listId}/items/`)) return [{ show: missing, season }, { movie }];
     throw new Error(`Unexpected fixture Trakt path: ${path}`);

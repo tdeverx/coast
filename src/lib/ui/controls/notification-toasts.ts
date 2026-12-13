@@ -6,7 +6,15 @@ export function raiseToastStack(node: HTMLElement) {
   function raise() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (!node.isConnected || !node.hasAttribute('popover')) return;
+      if (!node.isConnected) return;
+      // Context menus own the top layer until they close. Keep feedback in its
+      // existing host instead of raising it over their controls.
+      if (document.querySelector('[role="menu"][popover]:popover-open, .select-anchor.expanded')) {
+        if (node.matches(':popover-open')) node.hidePopover();
+        node.removeAttribute('popover');
+        return;
+      }
+      node.setAttribute('popover','manual');
       const focus = document.activeElement;
       const restore = focus instanceof HTMLElement && node.contains(focus);
       if (node.matches(':popover-open')) node.hidePopover();
@@ -15,17 +23,19 @@ export function raiseToastStack(node: HTMLElement) {
     });
   }
   function onToggle(event: Event) {
-    if ((event as ToggleEvent).newState !== 'open') return;
     const target = event.target;
     if (target instanceof HTMLElement && !target.classList.contains('toasts') &&
-      (target.matches(':popover-open') || target.matches('dialog:modal'))) raise();
+      (target.matches('[role="menu"][popover]') || (event as ToggleEvent).newState === 'open' &&
+        (target.matches(':popover-open') || target.matches('dialog:modal')))) raise();
   }
   document.addEventListener('toggle', onToggle, true);
+  document.addEventListener('coast:select-toggle', raise);
   document.addEventListener('fullscreenchange', raise);
   raise();
   return {destroy() {
     cancelAnimationFrame(frame);
     document.removeEventListener('toggle', onToggle, true);
+    document.removeEventListener('coast:select-toggle', raise);
     document.removeEventListener('fullscreenchange', raise);
   }};
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { compactTraktHistory, type TraktHistoryTitles } from '../src/lib/sync/trakt-history';
+import { compactTraktHistory, historyGroupKey, type TraktHistoryTitles } from '../src/lib/sync/trakt-history';
 import { TraktAdapter, type TraktRecord } from '../src/lib/providers/trakt/adapter.server';
 
 test('compact history preserves chronological ties, source IDs and timestamp fallbacks', () => {
@@ -79,4 +79,14 @@ test('history export skips absent, conflicting and ambiguous identities', async 
   expect(await adapter.resolveExactId('movie', { trakt: 7, tmdb: 11 })).toBeUndefined();
   expect(await adapter.resolveExactId('movie', { tmdb: 11, imdb: 'tt30' })).toBeUndefined();
   expect(await adapter.resolveExactId('movie', { tmdb: 12 })).toBeUndefined();
+});
+
+test('interleaved history groups by show, season and episode while preserving dated plays and ties',()=>{
+  const play=(id:number,show:number,season:number,episode:number,day:number):TraktRecord=>({
+    id,watched_at:new Date(Date.UTC(2025,0,day)).toISOString(),
+    show:{title:'Series',ids:{trakt:show}}, episode:{season,number:episode,ids:{trakt:episode}},
+  });
+  const records=[play(1,5,2,3,3),play(2,6,1,4,1),play(3,5,1,1,7),play(4,5,2,3,1),play(5,5,2,3,1)];
+  records.sort((a,b)=>historyGroupKey(a).localeCompare(historyGroupKey(b)));
+  expect(records.map(row=>row.id)).toEqual([3,4,5,1,2]);
 });

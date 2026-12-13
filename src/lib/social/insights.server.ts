@@ -67,7 +67,7 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
  union select user_id,work_id from reading_progress where user_id in (${viewerId},${friendId})
  ), verified_returns as (
   select user_id,media_id from tracking_events where user_id in (${viewerId},${friendId}) and action='watch'
-    and applied and value is distinct from false and rewatch
+    and applied and value is distinct from false and (rewatch or (source='trakt' and source_event_id like '%:history:%'))
   group by user_id,media_id having bool_or(source='coast') or count(distinct occurred_at) filter(where occurred_at_known)>=2
  ), access as materialized (
   select u.id, c.category,

@@ -1,0 +1,40 @@
+{
+  "epoch": "provider-parity-2026-12-13",
+  "baseline": "2f40db5ff9f629e18738d0a739fac04f7b2464fa",
+  "blanketAcceptance": false,
+  "review": [
+    "Jellyfin batches first-time mapping issues under ordered locks and checks for concurrent matches. Existing mapping failures retain their invalidation logic. Folder census and access proof are unchanged.",
+    "Steam group and version ownership use viewer-scoped availability sets, with the same enabled connection and instance checks.",
+    "Controlled local costs and regression checks only. Provider acceptance remains separate."
+  ],
+  "files": {
+    "src/lib/core/games/service.server.ts": {
+      "previous": "a294bb23882e06b6bb4236ad5cde657d28a99e649cb3b768993f112bda9e02b7",
+      "current": "873ef37521430958b7504d29df731c10827acb7c0e4380aa91891c9548057f21"
+    },
+    "src/lib/games/availability.server.ts": {
+      "previous": "3255196aa3d5d5a2da1952702ef8e552aab51d8543037e676b954a02e31b88e0",
+      "current": "faad7a058b17856844d22ced0ace5d11f541cb711cb99cd830ad929ed7f485af"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "f7658c2cd16772021e66c0a9efd1fb54053cfc3aa111da042f856ba4a642ccc4",
+      "current": "6c1e00a0c578aeb8dd068eec8135e9e1c1945be60640749c048be4d7da9c51ea"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "3aba2ef71bfaf5e1a1858fddcaa505260ac12a5f3d302d9b84290eb5c8954513",
+      "current": "74c576ec287771999c82b0fb2be0579bb860e30d85773b2e818d968f84a0c4ef"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "b042c1a13a0ba5ed8e8e94e65dbbfce1b196feefafae935bed78d779babf26c7",
+      "current": "406236b6839f21ae06274ee9cd1e0ff768515376f668ced2c630ad22b4051f5e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c959095c4140ef9cfb29510813946e2295e39f153236a5aa5c43e04b2b7321ee",
+      "current": "a08955b1a9cb74a52af355e1a1ea753cb052bcda1ba93f107845a1864b7dae78"
+    },
+    "tests/steam-db.test.ts": {
+      "previous": "9bedcf42c12c6b4d4b182ae89c6fab66673bd39f094e656ae9827619fefc4c58",
+      "current": "97d9cd55f31df309e9717a3832af4447df340e195beb8332f24e902705d309b8"
+    }
+  }
+}

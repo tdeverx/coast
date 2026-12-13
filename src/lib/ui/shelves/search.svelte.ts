@@ -31,6 +31,7 @@ export function createSearchSource(getOptions: () => SearchOptions): ShelfSource
     else localKind = value;
   }
   return {
+    showIdentity: true,
     pagination: { kind: 'local' },
     get title() { return options.bucket === 'available' ? 'Available' : options.bucket === 'unavailable' ? 'Unavailable' : libraryTitles[options.surface ?? 'watch']; },
     get items() {

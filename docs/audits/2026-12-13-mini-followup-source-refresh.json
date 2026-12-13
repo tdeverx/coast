@@ -1,0 +1,108 @@
+{
+  "epoch": "mini-followup-2026-12-13",
+  "baseline": "c2c49dffdc4462208b96c8bd119680b78a918a5e",
+  "blanketAcceptance": false,
+  "review": [
+    "Inbox visibility, paging, error ownership and transient feedback checked with isolated PostgreSQL and browser workloads. No provider acceptance is implied.",
+    "Direct and transactional queues reproduced the same connection/advisory lock cycle in isolation. Both now take the outbox key-share lock before the advisory lock. Three repeated companion runs passed.",
+    "Reading classification is personal to the owner, requires exact Open Library evidence and keeps the original medium for access. Verified with isolated model tests, not live provider imports."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "160c44e79911cca0a8405c527e67103ebb7693089d9c7c2a8f111216269a8746",
+      "current": "cf4fa4c1bdb576f9b3161fcac1a36c3afdbb3d3bc9c14fbe143cba53a0c6c80b"
+    },
+    "docs/reading.md": {
+      "previous": "9a8673e6dfdf0afdbbe38ed2082b382a7323fc86dfe2fcd075701985b82d0dd9",
+      "current": "326ea26f99704dbc94afec7a5ca568c9048a842f9094df2186e891fde29a55a0"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "45c55b5b7cd97bfba0d07da31c7240c3c7a3d4d83b6c548d7b31bb50f014bb7a",
+      "current": "e8f3324c9932a429d9497f4d5217a7df91b58c012f55dd68f3940645a7725756"
+    },
+    "src/lib/application/reading.server.ts": {
+      "previous": "41077655aec1903ca50c427957a14a32704a8546b7569946e165d54ef82e2773",
+      "current": "d94356d240fe861e8283d87eb3da556561a0909ccf472f03b8a169b86e5a9175"
+    },
+    "src/lib/core/reading/service.server.ts": {
+      "previous": "305bbd183c36f7e112d80addf222085032884abfb41d28501abea68878e7859e",
+      "current": "97b8a0c67f393883acdff3782d2b217ffcaa596dbd0da929be7579aa2d7ee994"
+    },
+    "src/lib/reading/Details.svelte": {
+      "previous": "278a95c902d22a0ec1f2d970d6d6c30c2c3c83e66b43ede6ada1b1059c30635f",
+      "current": "4d640f9efe20ebf43b26984bc1dd7bbb50cf92b61f4d50bc0731e48f4ba82eb4"
+    },
+    "src/lib/reading/presentation.ts": {
+      "previous": "73098a68083e5a12ec7f30f1c1a245940f34354bcd5390a4251b737aba74ab7a",
+      "current": "58fef658b7808b45eac0053ba055d86ca0aa86b85cf9faa5edc2da0a17447145"
+    },
+    "src/lib/reading/query.server.ts": {
+      "previous": "17dbf0f30a02a8f21cc8076fc59dcd843357e18499dd447c9c42a07f4bab4b0d",
+      "current": "2921ab8709890ec633979de4cc5d7ba6a712bd808728cc1ffefc41e55825161c"
+    },
+    "src/lib/server/api/reading.server.ts": {
+      "previous": "1d8f87dc8a45d92e5a2e5cd20d657d2cb39e38d30ffaa2dcd1bb02fd9413602e",
+      "current": "780362ddf9383e4b984c0beecb7a47a1b071b1c9c17f61dda2735144d35b21b2"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "d36ee0b679952caa4545a6f2431826303c31cca28aa0273ece46cde1322706eb",
+      "current": "1c76ce86aafd2d39581d63bf3246a78fc746ae5adee9f4d0b69730876f5bc0f3"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "f2cc6808b41220f3ed9483f8abb7e9ba65ccb9b81c416932cdc639d6c3054054",
+      "current": "10c063578f376c78a4dcf2c2d7ace4336390647dd2c32acc4e8206ef52c6b313"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "b7fa576a9fe3911b1cfc78a35f5f187f8a8c9dda73ba02f501cf97eaf329b342",
+      "current": "14df5e761d206f5b2722eefc35c331994b4bd86b73763be9259c5762af16e746"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "92f38b7769eae6b699d4ab5cd5cfa38c5dafcf07e0f8b23b4e0f83a375b718ae",
+      "current": "9b21583679bbe35c5f43098afadaa9484c277ec5ef184678fe3c65d39297c4f6"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "aec85daec3668094bd7bb1d255ab4e2317e9a8016fd3872dddc19b3796975b3c",
+      "current": "d3e751d29b576651bd2e1a64bc3627711af1b4a2d54e3745b50b370c26bf4579"
+    },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "6ed53307296792517897c60ade838beddad9390c149a933b4461171f040998f9",
+      "current": "97372b82da6ebcb65cbf4f345bdd9d49face46e9246015249f58a77f71351f67"
+    },
+    "src/lib/ui/action-feedback.svelte.ts": {
+      "previous": "b99e63a8d8cc4b0e098feaca335e35f4c833c8372f3b4e32fbb939f006bcadf6",
+      "current": "872ff691fd751c35dec165f49689c51c69d4be9778fe910e0e36c269c560a64d"
+    },
+    "src/lib/ui/components/JobSchedule.svelte": {
+      "previous": "a8c109e2bbfc0f7c32c8fd1b965edb210a5bb10c706d95ed68fac626d618a41c",
+      "current": "bba49d5e6eaf4069a4319b85cde027e3ec3840f4a54c3d6c2b3b15161c03d652"
+    },
+    "src/lib/ui/controls/feedback-notifications.ts": {
+      "previous": "ddefd0f4d4bf3e975ecaa2d036eb57b2a19760065a6c4dde7f7c8514171873b8",
+      "current": "943aff187703c16c380c8b353552c6342a238c4723425fe2e0f8e56eeafdfc25"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "d9e3c72a70ac9343f77391c26a10297dec95efdb7a5b96c407d0e48cedac451c",
+      "current": "968585699d08f560c5df2e6aff775dbcfaf3e9295710388517c0ac376715c833"
+    },
+    "tests/jellyfin-companion-db.test.ts": {
+      "previous": "d7d4ba3a08411242b4207ea1000862171a94d1c008c1e7f0484dcc8378413bf3",
+      "current": "1105530ead7ed35b7fcb69222bea7abd9ff5f7145dbbf6dd13990b1b6855dc62"
+    },
+    "tests/notifications-db.test.ts": {
+      "previous": "accdc0d40e9154d6b5f0edf4399e4323c1b329016e62151aa189cec690be263a",
+      "current": "8ebc4d5788a462ecc647a44969f8f8058afdd5794668d77f3c9858851d0f4805"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a8671b475232545cb5209ded8b00729674cb7960dc4f3eed5f0c95d00c404c2d",
+      "current": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360"
+    },
+    "tests/reading-db.test.ts": {
+      "previous": "3c1b308ded41aad55a2f9623f0514580733a939c0323b2cd23853d977f4fbbf6",
+      "current": "0f200e279d8ddb8357e25e7f7101c278e6dd9f085531fd54d43cd8a2eac7f122"
+    },
+    "tests/ui-feedback.test.ts": {
+      "previous": "3157d256d664f88f81027dee68f36c333b997580674ada668b239c2428dace88",
+      "current": "a61bdbc5bed4140cca2e9d4fde70dbdc374e4aff2cbc478ec775540b2fa0188b"
+    }
+  }
+}

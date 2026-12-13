@@ -264,7 +264,8 @@
       "SegmentedControl"
     ],
     "usedBy": [
-      "src/lib/media/DetailPanel.svelte"
+      "src/lib/media/DetailPanel.svelte",
+      "src/routes/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -456,7 +457,6 @@
       "src/routes/music/+page.svelte",
       "src/routes/planning/+page.svelte",
       "src/routes/search/+page.svelte",
-      "src/routes/share/+page.svelte",
       "src/routes/synced/[id]/+page.svelte"
     ],
     "dynamicComposition": true
@@ -511,7 +511,8 @@
       "src/lib/ui/panels/BrowseSidebar.svelte",
       "src/lib/ui/work-menu/ScreenActions.svelte",
       "src/routes/onboarding/Services.svelte",
-      "src/routes/search/+page.svelte"
+      "src/routes/search/+page.svelte",
+      "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -543,7 +544,8 @@
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
       "src/lib/ui/components/AccountFields.svelte",
-      "src/routes/onboarding/Services.svelte"
+      "src/routes/onboarding/Services.svelte",
+      "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -614,7 +616,8 @@
       "src/lib/ui/components/PartyCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
-      "src/routes/library/+page.svelte"
+      "src/routes/library/+page.svelte",
+      "src/routes/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -648,7 +651,8 @@
       "src/lib/profile/Details.svelte",
       "src/lib/reading/Details.svelte",
       "src/lib/reading/GroupDetails.svelte",
-      "src/lib/ui/cards/editor/CardLayoutEditor.svelte"
+      "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
+      "src/routes/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -971,7 +975,8 @@
       "src/lib/ui/components/StreamsPanel.svelte",
       "src/routes/games/+page.svelte",
       "src/routes/music/+page.svelte",
-      "src/routes/onboarding/+page.svelte"
+      "src/routes/onboarding/+page.svelte",
+      "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },

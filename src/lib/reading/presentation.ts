@@ -9,6 +9,7 @@ export type ReadingDisplay = {
   available?: boolean;
   artwork?:import('#lib/artwork.js').ArtworkImages;
   hasEditions?: boolean;
+  shelfEligible?: boolean;
   pageCount?: number | null; seriesTitle?: string | null; issueNumber?: string | null;
 };
 export type ReadingCardMetadata = Pick<ReadingDisplay, 'id' | 'kind' | 'title' | 'authors'> & Partial<Pick<ReadingDisplay, 'artwork' | 'available' | 'provider' | 'backdropUrl' | 'coverUrl' | 'publishedYear' | 'seriesTitle' | 'issueNumber' | 'sourceUrl'>>;
@@ -17,7 +18,7 @@ export type ReadingProgressView = {
   startedAt: Date | string | null; completedAt: Date | string | null;
 };
 export type ReadingDetailData = {
-  kind: ReadingKind; item: ReadingDisplay; remote: boolean;
+  kind: ReadingKind; item: ReadingDisplay; remote: boolean; shelfKind?: ReadingKind | null;
   progress: ReadingProgressView | null;
   relationships: { favourite: boolean; watchlist: boolean; collected: boolean };
   rating: number | null;

@@ -21,14 +21,19 @@ export const load: PageServerLoad = async ({locals,depends,url}) => {
   if (status.complete && !background) redirect(303,'/library');
   const libraryOnly = !!user.access?.libraryOnly;
   const canContinue = !status.reconnect && (status.requiredProvider === 'none' || status.requiredProvider !== 'trakt' && status.linked || status.requiredProvider !== 'jellyfin' && status.traktLinked);
-  const skipServices = libraryOnly && status.linked && !status.reconnect;
+  const setup = !background && (status.phase === 'connections' || status.reconnect && requested === 'services')
+    ? await loadServiceSetup(user.id,libraryOnly) : null;
+  const noServices = setup && status.requiredProvider === 'none' && !status.linked && !status.traktLinked
+    && !setup.provisioning && !setup.services.length && !setup.traktServices.length;
+  const skipServices = !status.reconnect && (libraryOnly && status.linked || !!noServices);
   let step: 'imports'|'services'|'profile' = 'services';
   if (background || status.phase === 'importing' && !(status.reconnect && requested === 'services')) step = 'imports';
   else if (canContinue && (skipServices || requested === 'profile' || requested === 'picture')) step = 'profile';
   if (step === 'imports' && requested !== 'imports') redirect(303,'/onboarding?step=imports');
+  if (step === 'profile' && skipServices && requested !== 'profile' && requested !== 'picture') redirect(303,'/onboarding?step=profile');
   const [imports,serviceSetup] = await Promise.all([
     background ? backgroundOnboardingImports(user.id) : status.imports,
-    step === 'services' ? loadServiceSetup(user.id,libraryOnly) : null,
+    step === 'services' ? setup : null,
   ]);
   const {displayName,bio} = user.settings.profile ?? {};
   return {

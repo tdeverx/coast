@@ -1,0 +1,272 @@
+{
+  "countingNote": "The original rawValues and totals.values include one extra alias join for a rated show with two Trakt IDs. The category counts total 50,616 distinct sync values. The serial SQL replay verified this by grouping aliases by Coast media ID.",
+  "completedAt": "2026-12-11T23:41:20.226Z",
+  "baseCommit": "57cb0b2469d7f3d73d002174e565348ed866339c",
+  "elapsedMs": 1318737.2070829999,
+  "trackingMs": 1031206.762208,
+  "listsMs": 287150.09245800006,
+  "appCpuMs": 170314.664,
+  "appPeakRssBytes": 155714616,
+  "sqlClientCalls": 1377852,
+  "sqlMethods": {
+    "unsafe": 1269922,
+    "tag": 17338,
+    "begin": 90592
+  },
+  "counts": {
+    "works": 50093,
+    "watches": 19929,
+    "availability": 0,
+    "trakt_issues": 125,
+    "jellyfin_issues": 0,
+    "outbound_jobs": 0
+  },
+  "http": {
+    "trakt": {
+      "requests": 722,
+      "decodedBytes": 160721994,
+      "statuses": {
+        "200": 722
+      }
+    },
+    "tmdb": {
+      "requests": 9956,
+      "decodedBytes": 566567195,
+      "statuses": {
+        "200": 9950,
+        "404": 6
+      }
+    }
+  },
+  "foregroundSelect1Only": {
+    "samples": 135,
+    "medianMs": 0.28925000003073364,
+    "p95Ms": 1.1581670000159647
+  },
+  "additionalTraktPacingMs": 34286.5391700005,
+  "providerTiming": {
+    "trakt": {
+      "count": 722,
+      "statuses": {
+        "200": 722
+      },
+      "durationMedianMs": 680.626500000013,
+      "durationP95Ms": 877.5675000000047,
+      "waitMedianMs": 224.1040000000503,
+      "waitP95Ms": 242.61825000005774
+    },
+    "tmdb": {
+      "count": 9956,
+      "statuses": {
+        "200": 9950,
+        "404": 6
+      },
+      "durationMedianMs": 95.1543749999255,
+      "durationP95Ms": 189.36320900009014,
+      "waitMedianMs": 18.20891699998174,
+      "waitP95Ms": 66.26195800001733
+    }
+  },
+  "blockedWrites": 0,
+  "blockedOrigins": 0,
+  "capture": {
+    "completed": 10678,
+    "pending": 0,
+    "failed": 0,
+    "bytes": 727289189,
+    "writeMs": 80180.59179400961
+  },
+  "retries": 0,
+  "jobs": [
+    {
+      "kind": "trakt.import",
+      "chunks": 363,
+      "elapsedMs": 1031206.762208,
+      "value": {
+        "imported": 50616,
+        "review": 0,
+        "unmatched": 121
+      }
+    },
+    {
+      "kind": "trakt.lists-import",
+      "chunks": 61,
+      "elapsedMs": 287150.09245800006,
+      "value": {
+        "imported": 0,
+        "review": 0,
+        "unmatched": 7
+      }
+    }
+  ],
+  "verification": {
+    "baseline": {
+      "census": 20017,
+      "stats": {
+        "lists": 23,
+        "members": 7182,
+        "plays": 19929,
+        "linked": 19929,
+        "parentmulti": 1853
+      },
+      "missing": 88,
+      "linkedWithoutExactSource": 0,
+      "totals": {
+        "source": 20017,
+        "links": 19929,
+        "issues": 125,
+        "members": 7182,
+        "values": 50617
+      },
+      "rawValues": 50617,
+      "categories": [
+        {
+          "category": "collection",
+          "n": 29532,
+          "conflicts": 0
+        },
+        {
+          "category": "history",
+          "n": 19929,
+          "conflicts": 0
+        },
+        {
+          "category": "progress",
+          "n": 5,
+          "conflicts": 0
+        },
+        {
+          "category": "ratings",
+          "n": 927,
+          "conflicts": 0
+        },
+        {
+          "category": "rewatch",
+          "n": 7,
+          "conflicts": 0
+        },
+        {
+          "category": "trackingStatus",
+          "n": 140,
+          "conflicts": 0
+        },
+        {
+          "category": "watchlist",
+          "n": 76,
+          "conflicts": 0
+        }
+      ],
+      "firstObservedMs": {
+        "firstWatch": 610220.796958,
+        "history": 2020295.297208,
+        "progress": 2020295.297208,
+        "collection": 3740457.2307499996
+      }
+    },
+    "candidate": {
+      "census": 20017,
+      "stats": {
+        "lists": 23,
+        "members": 7182,
+        "plays": 19929,
+        "linked": 19929,
+        "parentmulti": 1576
+      },
+      "missing": 88,
+      "linkedWithoutExactSource": 0,
+      "totals": {
+        "source": 20017,
+        "links": 19929,
+        "issues": 125,
+        "members": 7182,
+        "values": 50617
+      },
+      "rawValues": 50617,
+      "categories": [
+        {
+          "category": "collection",
+          "n": 29532,
+          "conflicts": 0
+        },
+        {
+          "category": "history",
+          "n": 19929,
+          "conflicts": 0
+        },
+        {
+          "category": "progress",
+          "n": 5,
+          "conflicts": 0
+        },
+        {
+          "category": "ratings",
+          "n": 927,
+          "conflicts": 0
+        },
+        {
+          "category": "rewatch",
+          "n": 7,
+          "conflicts": 0
+        },
+        {
+          "category": "trackingStatus",
+          "n": 140,
+          "conflicts": 0
+        },
+        {
+          "category": "watchlist",
+          "n": 76,
+          "conflicts": 0
+        }
+      ],
+      "firstObservedMs": {
+        "firstWatch": 160337.35112500002,
+        "history": 530380.333125,
+        "progress": 530380.333125,
+        "collection": 1010391.48
+      }
+    },
+    "delta": {
+      "source": {
+        "missing": 0,
+        "extra": 0,
+        "changed": 0
+      },
+      "links": {
+        "missing": 0,
+        "extra": 0,
+        "changed": 0
+      },
+      "issues": {
+        "missing": 0,
+        "extra": 0,
+        "changed": 0
+      },
+      "members": {
+        "missing": 0,
+        "extra": 0,
+        "changed": 4
+      },
+      "values": {
+        "missing": 0,
+        "extra": 0,
+        "changed": 0
+      }
+    },
+    "listOrder": {
+      "lists": 23,
+      "importedPositions": 7182,
+      "differentSourceLists": 1,
+      "differentPositions": 4,
+      "orderErrorsRelativeToOwnSource": 0,
+      "method": "Compared each output sequence to its own captured source using typed Trakt, TMDB and anthology aliases in returned order. The same two pairs exchanged adjacent positions in the source and the result."
+    }
+  },
+  "boundary": [
+    "Read-only provider requests, separate empty PostgreSQL database, full Trakt tracking and list engines, immediate yield resumption. The code under test includes uncommitted runtime changes over the base commit.",
+    "The provider account was read again. The original run included an extra history sweep and upstream cooldown. Timings include those differences and local test activity. The queues and UI were not timed.",
+    "Milestones give first positive observations sampled at about 10 second intervals. SQL counts include probes and transaction entry points, excluding trigger internals.",
+    "Comparison uses exact Trakt occurrence references, timestamps and title IDs, canonical Trakt aliases for list positions and sync values, and issue keys with reasons. Only aggregate comparisons are included.",
+    "The timed snapshot predates the correction for repeated parent completion as new episodes arrive. parentmulti counts shows and seasons with play_count > 1 in that snapshot, including legitimate rewatches. The subsequent fix was validated separately against synthetic imports."
+  ]
+}

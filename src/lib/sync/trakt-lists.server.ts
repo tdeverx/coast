@@ -26,7 +26,7 @@ import {
   traktPlurals,
   exportTargets,
 } from '#lib/sync/trakt-identity.server.js';
-import { resolveTrakt } from '#lib/catalogue/trakt-identity.server.js';
+import { createTraktResolver } from '#lib/catalogue/trakt-identity.server.js';
 import { matchTraktList } from './trakt-list-matching';
 
 export async function executeTraktListExport(
@@ -57,6 +57,7 @@ export async function executeTraktListExport(
     (list.sourceConnectionId === connectionId ? list.externalId : null) ||
     (context.connection.settings.exportedLists as Record<string, string>)?.[listId];
   if (remoteId) {
+    const resolveTrakt = createTraktResolver();
     const remote = (await context.adapter.lists()).find(
       (entry) => String(entry.ids.trakt) === remoteId
     );

@@ -1,4 +1,7 @@
 import * as v from 'valibot';
+import { networkDiagnosticCodes } from '../../diagnostics';
+import { diagnosticErrorCode } from '../../server/diagnostics';
+import { JobYield } from '../../server/queue/execution';
 import type { ProviderTransport } from '../contracts';
 import { AppError } from '../../server/security/errors';
 import { ProviderHttpError } from '../../server/security/provider-fetch';
@@ -6,6 +9,7 @@ import { comicVineIdSchema, READING_PROVIDER_PAGE_LIMIT, readingPlainText, type 
 import { providerCache } from '../../server/utils/provider-cache';
 import { rankSearch, searchScore, searchFallback } from '../../search';
 
+export const comicSetupNotice = 'admin-attention:comic-vine:reading';
 export const COMIC_VINE_BASE_URL = 'https://comicvine.gamespot.com';
 // The official search resource caps its page size at ten, independently of lists.
 export const COMIC_VINE_PAGE_SIZE = 10;
@@ -98,8 +102,14 @@ function mapIssue(issue: v.InferOutput<typeof issueSchema>): ReadingMetadata {
   };
 }
 function providerError(error: unknown): never {
-  if (error instanceof ProviderHttpError || error instanceof AppError) throw error;
-  throw new AppError(502, 'Comic Vine could not return valid comic metadata. Try again later.', 'comic_vine_unavailable');
+  if (error instanceof ProviderHttpError || error instanceof AppError || error instanceof JobYield) throw error;
+  // Preserve only known transport signals. A rejected request may include the key in its URL.
+  const failure = new AppError(502, 'Comic Vine could not return valid comic metadata. Try again later.', 'comic_vine_unavailable');
+  const code = diagnosticErrorCode(error);
+  if (networkDiagnosticCodes.some(known => known === code))
+    Object.defineProperty(failure, 'cause', { value: { code } });
+  if (error instanceof Error && error.name === 'TimeoutError') failure.name = 'TimeoutError';
+  throw failure;
 }
 
 export class ComicVineAdapter {

@@ -1,0 +1,32 @@
+{
+  "epoch": "trakt-resume-2026-12-13",
+  "baseline": "de3e08f0afdc9d1bc1b37e0734221581b9771d6f",
+  "blanketAcceptance": false,
+  "review": [
+    "Distinct Trakt history IDs count independently of whether they can advance viewing progress. Earlier and equal timestamps cannot displace later activity. Explicit local rewatches and restore remain independent.",
+    "A completion between the last watch and a later seek advances the watch date while retaining the resume position. The existing per-title first-play lookup also reads the applied progress time when needed. History reconstruction tracks that time in event order. Counts still refresh ancestors, and a historical observation cannot consume the queue as new playback.",
+    "Reproduced 600 seconds becoming 6000 through the history-only staged importer. Offline database regression checks the stored position after retry and replay, distinct linked receipts and a genuinely later completion. No change to provider traffic, receipt matching or import selection."
+  ],
+  "files": {
+    "src/lib/core/tracking/state.ts": {
+      "previous": "22fa0f8a6ca389a34c56829197586df74ea4b0431b19a0f5c248da5be3cf7872",
+      "current": "78610ab222379f8cf6a76dc98bafedc33eccdc7e2199d00eff7dce1f1194f0a5"
+    },
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "c774318bfb63402b24b392379035ad810e2c01d04deae62008c3d5cba6bd4452",
+      "current": "6daefff7cde303d8eed53c314d80cfa26092ef484af775fbd5c645367b26d8a8"
+    },
+    "tests/domain.test.ts": {
+      "previous": "f19654a47251ce7bb33a0b187adef0116f34b7b5656e6c107179d7295c21b153",
+      "current": "e06980c15f85b46522849bc4d01553184fa9e46cbb3bb48124b9ea4e92dcb932"
+    },
+    "tests/trakt-history-recheck-db.test.ts": {
+      "previous": "4b6ca0fe152222b1f66e009fda2e404c1ae7e22fe51a11fee40f397e08699410",
+      "current": "2dec9e4a46f18a7920823cb1de172976a7dd2ab3c46d2c172cbe746b90528b3b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "495587d8d1682dd3cbb3bd20078d3472df3e5d69f7e4517796b3d9d209d346a3",
+      "current": "46c04e2a4233666831256d9d27775d58a834c07156fc0faa34a600bd58c094e8"
+    }
+  }
+}

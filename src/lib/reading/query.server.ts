@@ -1,6 +1,7 @@
 import {librarySegmentCondition} from '#lib/server/queries/library-segments.js';
 import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from '#lib/server/queries/library-order.js';
+import { openLibraryShelfEligible } from '#lib/core/reading/service.server.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { presentationPreferences, personaliseWorkCards, presentationSearch } from '#lib/catalogue/overrides/presentation.server.js';
@@ -49,11 +50,13 @@ export async function readingWork(userId: string, id: string) {
   const db = getDb();
   const [item] = await db.select({...readingCardColumns,
     available:sql<boolean>`exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${id}::uuid and a.user_id=${userId}::uuid and a.state='available' and c.status='connected' and i.enabled)`,
+    shelfEligible:openLibraryShelfEligible,
     hasEditions:sql<boolean>`exists(select 1 from work_identifiers wi where wi.work_id=${id}::uuid and wi.provider='openlibrary')`,
   }).from(readingWorks).where(eq(readingWorks.id,id));
   if (!item) throw new DomainError('Reading work not found.', 404, 'not_found');
-  requireEnabledCategory(await getFeatureConfig(userId), item.kind);
-  return item;
+  const config=await getFeatureConfig(userId);
+  requireEnabledCategory(config,item.kind);
+  return {...item,shelfEligible:item.shelfEligible&&categoryEnabled(config,'book')&&categoryEnabled(config,'comic')};
 }
 
 export async function readingDetails(userId:string,id:string){
@@ -66,7 +69,7 @@ export async function readingDetails(userId:string,id:string){
   const preference=(await presentationPreferences(userId,[id])).get(id);
   const presented=preference?{...item,artwork:preference.artwork,title:preference.title??item.title,coverUrl:preference.posterPath??item.coverUrl,
     ...(preference.backdropPath ? {backdropUrl:preference.backdropPath} : {})}:item;
-  return { item:presented, progress: progress ?? null, relationships: relationships ?? { favourite: false, watchlist: false, collected: false }, rating: rating?.value ?? null };
+  return { item:presented, shelfKind:item.shelfEligible ? progress?.shelfKind ?? null : null, progress: progress ?? null, relationships: relationships ?? { favourite: false, watchlist: false, collected: false }, rating: rating?.value ?? null };
 }
 
 /** Personal membership and state filters precede both counts and the bounded page read. */
@@ -85,11 +88,17 @@ export async function readingCatalogue(userId: string, raw: unknown = {}, firstP
     or exists(select 1 from list_items li join lists l on l.id=li.list_id where li.media_id=${readingWorks.id} and l.user_id=${userId})
     or exists(select 1 from up_next n where n.media_id=${readingWorks.id} and n.user_id=${userId})`;
   const segment=await librarySegmentCondition(userId,userId,input.segment,readingWorks.id,'reading');
+  // Keep the canonical access predicate even when the viewer files the work elsewhere.
+  const shelf=categoryEnabled(config,'book')&&categoryEnabled(config,'comic')
+    ? sql<ReadingKind>`coalesce((select p.shelf_kind from reading_progress p
+      where p.user_id=${userId} and p.work_id=${readingWorks.id} and p.shelf_kind is not null
+        and ${openLibraryShelfEligible}),${readingWorks.kind})`
+    : readingWorks.kind;
   const buildWhere = (fallback = false) => and(
     segment,
     enabledCategories(sql`${readingWorks.kind}`, config),
     input.available?sql`exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${readingWorks.id} and a.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled)`:undefined,
-    input.kind === 'all' ? undefined : eq(readingWorks.kind, input.kind),
+    input.kind === 'all' ? undefined : sql`${shelf}=${input.kind}`,
     search ? sql`(${fallback ? search.fallback : search.matches} or ${aliases.matches(fallback)})` : undefined,
     input.personal ? sql`(${personal})` : undefined,
     input.state === 'all' ? undefined : sql`exists(select 1 from reading_progress p where p.work_id=${readingWorks.id} and p.user_id=${userId} and p.state=${input.state})`,
@@ -100,7 +109,7 @@ export async function readingCatalogue(userId: string, raw: unknown = {}, firstP
   if (!totals.total && search) { where = buildWhere(true); [totals] = await db.select({ total: count() }).from(readingWorks).where(where); }
   const { page, pages } = pagination(totals.total, input.page);
   const bounds = pageInterval(pages, page, interval?.firstPage);
-  const items = await db.select(readingCardColumns).from(readingWorks).where(where).orderBy(...(search ? [desc(sql`greatest(${search.rank},${aliases.rank})`)] : []), libraryOrder(input.sort,{title:readingWorks.title,added:readingWorks.createdAt,id:readingWorks.id},sql`${readingWorks.title} asc, ${readingWorks.id} asc`)).limit((page - bounds.firstPage + 1) * PAGE_SIZE).offset((bounds.firstPage - 1) * PAGE_SIZE);
+  const items = await db.select({...readingCardColumns,kind:shelf}).from(readingWorks).where(where).orderBy(...(search ? [desc(sql`greatest(${search.rank},${aliases.rank})`)] : []), libraryOrder(input.sort,{title:readingWorks.title,added:readingWorks.createdAt,id:readingWorks.id},sql`${readingWorks.title} asc, ${readingWorks.id} asc`)).limit((page - bounds.firstPage + 1) * PAGE_SIZE).offset((bounds.firstPage - 1) * PAGE_SIZE);
   // SQL has ranked both canonical metadata and the viewer's private aliases
   // before paging. Rescoring raw titles here would demote alias-only matches.
   return { items, total: totals.total, page, pages, ...(interval ? { range: { ...bounds, counts: Array.from({length:page-bounds.firstPage+1}, (_,index)=>items.slice(index*PAGE_SIZE,(index+1)*PAGE_SIZE).length) } } : {}) };
@@ -109,15 +118,22 @@ export async function readingCatalogue(userId: string, raw: unknown = {}, firstP
 /** Hydrate private page progress for only the selected card page, respecting the actual category. */
 export async function readingCards(ownerId: string, viewerId: string | null, items: ReadingCardWork[]) {
   if (!items.length) return [];
-  const progress = await getDb().select({ progress: readingProgress }).from(readingProgress)
+  const progress = await getDb().select({ progress: readingProgress,
+    shelf:sql<ReadingKind|null>`case when ${ownerId===viewerId} and ${readingProgress.shelfKind} is not null
+      and ${openLibraryShelfEligible} and coast_category_enabled(${ownerId}::uuid,${readingProgress.shelfKind})
+      then ${readingProgress.shelfKind} end`,
+  }).from(readingProgress)
     .innerJoin(readingWorks, eq(readingWorks.id, readingProgress.workId))
     .where(sql`${readingProgress.userId}=${ownerId} and ${readingProgress.workId} in (${sql.join(items.map(item => sql`${item.id}::uuid`), sql`,`)})
       and social_visible(${ownerId}::uuid,${viewerId}::uuid,'progress',${readingWorks.kind})`)
     .limit(PAGE_SIZE);
   const available=await getDb().execute<{id:string}>(sql`select distinct a.media_id as id from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id in (${sql.join(items.map(item=>sql`${item.id}::uuid`),sql`,`)}) and a.user_id=${viewerId} and a.state='available' and c.status='connected' and i.enabled`);
   const accessible=new Set(Array.from(available).map(row=>row.id));
-  const byId = new Map(progress.map(row => [row.progress.workId, row.progress]));
-  return personaliseWorkCards(viewerId,items.map(item => ({...readingCard(item, undefined, byId.get(item.id)),available:accessible.has(item.id)})));
+  const byId = new Map(progress.map(row => [row.progress.workId,row]));
+  return personaliseWorkCards(viewerId,items.map(item => {
+    const state=byId.get(item.id);
+    return {...readingCard(state?.shelf?{...item,kind:state.shelf}:item,undefined,state?.progress),available:accessible.has(item.id)};
+  }));
 }
 
 /** Resolve a bounded provider page in one query, then hydrate only its canonical matches. */
@@ -167,5 +183,5 @@ export async function readingRemoteDetail(userId:string,kind:ReadingKind,id:stri
  if(storedId){const detail=await readingDetails(userId,storedId);return {...detail,kind:detail.item.kind,remote:false};}
  const item=await readingProviderDetails(kind,id);
  requireEnabledCategory(await getFeatureConfig(userId),item.kind);
- return {kind:item.kind,remote:true,item:{...item,id:item.externalId},progress:null,relationships:{favourite:false,watchlist:false,collected:false},rating:null};
+ return {kind:item.kind,remote:true,item:{...item,id:item.externalId,shelfEligible:item.provider==='openlibrary'&&!item.identities?.some(identity=>identity.provider==='comic-vine')},progress:null,relationships:{favourite:false,watchlist:false,collected:false},rating:null};
 }

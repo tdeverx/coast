@@ -293,7 +293,7 @@
     if (preferences.notificationLevel === 'silent') preferences.notificationLevel = null;
     const { notifications, ...visibility } = preferences.social;
     return {
-      ...preferences, social: visibility,
+      ...preferences, social: { ...visibility, audience: visibility.audience ?? defaults.social.audience },
       socialNotifications: Object.fromEntries(
         socialNotificationOptions.map(([kind]) => [kind, notifications?.[kind] !== false]),
       ) as NonNullable<typeof notifications>,
@@ -922,7 +922,7 @@
                       error = '';
 
                       try {
-                        await change(`settings/tokens/${token.id}`, undefined, 'DELETE');
+                        await change(`settings/tokens/${token.id}`, {}, 'DELETE');
                       } catch(cause) {
                         error = message(cause);
                       } finally {

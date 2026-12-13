@@ -30,6 +30,10 @@ export interface TrackingChange {
   positionSeconds?: number;
   durationSeconds?: number;
   rewatch?: boolean;
+  /** An independently identified play counts even when it predates all known watches. */
+  distinctPlay?: boolean;
+  /** Time of the applied progress event behind a saved resume position. */
+  resumeAt?: Date | null;
   occurredAt?: Date | null;
 }
 export const emptyTrackingState = (): TrackingProjection => ({
@@ -56,17 +60,18 @@ export function projectTracking(
   let progressChanged = false;
   switch (change.action) {
     case 'watch':
-      if (!state.watched || change.rewatch) {
-        state.watched = true;
+      if (!state.watched || change.rewatch || change.distinctPlay) {
+        const occurredAt = change.occurredAt === undefined ? new Date() : change.occurredAt;
         state.playCount += 1;
+        // A distinct history ID counts once. Only a strictly later completion
+        // can supersede the last watch or a subsequent rewatch position.
+        if (change.distinctPlay && state.lastWatchedAt && (!occurredAt || occurredAt <= state.lastWatchedAt)) break;
+        state.watched = true;
+        if (occurredAt && (!state.lastWatchedAt || occurredAt > state.lastWatchedAt)) state.lastWatchedAt = occurredAt;
+        if (change.distinctPlay && change.resumeAt && (!occurredAt || occurredAt <= change.resumeAt)) break;
         state.positionSeconds =
           change.positionSeconds ?? change.durationSeconds ?? state.durationSeconds ?? state.positionSeconds;
         state.durationSeconds = change.durationSeconds ?? state.durationSeconds;
-        const occurredAt = change.occurredAt === undefined ? new Date() : change.occurredAt;
-        state.lastWatchedAt =
-          !occurredAt || (state.lastWatchedAt && state.lastWatchedAt > occurredAt)
-            ? state.lastWatchedAt
-            : occurredAt;
         progressChanged = true;
       }
       break;

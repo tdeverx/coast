@@ -1,0 +1,268 @@
+{
+  "date": "2026-12-12",
+  "scope": "Local PostgreSQL 17. One generated replay at a time with 80 ms simulated TMDB reads and synthetic Trakt responses. The harness resumes the worker at each yield. No remote calls or exports.",
+  "controls": "Nine saved complete-parent demos plus two mixed fixtures using the ordinary per-category path (COAST_COLD_MANUAL=1). The mixed fixtures also assert list order, rating and resume position at every phase. Timings exclude queue wait and are single observations.",
+  "compared": [
+    "factFingerprint",
+    "identityFingerprint",
+    "linkFingerprint",
+    "valueFingerprint",
+    "stateFingerprint",
+    "counts",
+    "outcome"
+  ],
+  "cases": [
+    {
+      "workload": "movies",
+      "phase": "cold",
+      "differences": [],
+      "plays": 12,
+      "tmdbReads": 12,
+      "sqlCalls": 65,
+      "imported": 12
+    },
+    {
+      "workload": "movies",
+      "phase": "warm",
+      "differences": [],
+      "plays": 12,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "show",
+      "phase": "cold",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 1,
+      "sqlCalls": 82,
+      "imported": 24
+    },
+    {
+      "workload": "show",
+      "phase": "warm",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "repeated",
+      "phase": "cold",
+      "differences": [],
+      "plays": 48,
+      "tmdbReads": 1,
+      "sqlCalls": 65,
+      "imported": 48
+    },
+    {
+      "workload": "repeated",
+      "phase": "warm",
+      "differences": [],
+      "plays": 48,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "large-show",
+      "phase": "cold",
+      "differences": [],
+      "plays": 400,
+      "tmdbReads": 4,
+      "sqlCalls": 93,
+      "imported": 400
+    },
+    {
+      "workload": "large-show",
+      "phase": "warm",
+      "differences": [],
+      "plays": 400,
+      "tmdbReads": 0,
+      "sqlCalls": 76,
+      "imported": 0
+    },
+    {
+      "workload": "wide-show",
+      "phase": "cold",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 4,
+      "sqlCalls": 82,
+      "imported": 24
+    },
+    {
+      "workload": "wide-show",
+      "phase": "warm",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "show-activity",
+      "phase": "cold",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 1,
+      "sqlCalls": 165,
+      "imported": 56
+    },
+    {
+      "workload": "show-activity",
+      "phase": "warm",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 0,
+      "sqlCalls": 151,
+      "imported": 0
+    },
+    {
+      "workload": "mixed-show",
+      "phase": "cold",
+      "differences": [],
+      "plays": 2,
+      "tmdbReads": 3,
+      "sqlCalls": 81,
+      "imported": 2
+    },
+    {
+      "workload": "mixed-show",
+      "phase": "warm",
+      "differences": [],
+      "plays": 2,
+      "tmdbReads": 0,
+      "sqlCalls": 51,
+      "imported": 0
+    },
+    {
+      "workload": "missing-parent",
+      "phase": "cold",
+      "differences": [],
+      "plays": 0,
+      "tmdbReads": 1,
+      "sqlCalls": 67,
+      "imported": 0
+    },
+    {
+      "workload": "missing-parent",
+      "phase": "warm",
+      "differences": [],
+      "plays": 0,
+      "tmdbReads": 1,
+      "sqlCalls": 73,
+      "imported": 0
+    },
+    {
+      "workload": "activity-during-apply",
+      "phase": "cold",
+      "differences": [],
+      "plays": 13,
+      "tmdbReads": 12,
+      "sqlCalls": 129,
+      "imported": 13
+    },
+    {
+      "workload": "activity-during-apply",
+      "phase": "warm",
+      "differences": [],
+      "plays": 13,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "combined",
+      "phase": "cold",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 1,
+      "sqlCalls": 305,
+      "imported": 57
+    },
+    {
+      "workload": "combined",
+      "phase": "warm",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 0,
+      "sqlCalls": 313,
+      "imported": 0
+    },
+    {
+      "workload": "combined",
+      "phase": "unchanged",
+      "differences": [],
+      "plays": 24,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "combined",
+      "phase": "edited",
+      "differences": [],
+      "plays": 25,
+      "tmdbReads": 0,
+      "sqlCalls": 178,
+      "imported": 2
+    },
+    {
+      "workload": "combined",
+      "phase": "steady",
+      "differences": [],
+      "plays": 25,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "combined-large",
+      "phase": "cold",
+      "differences": [],
+      "plays": 1200,
+      "tmdbReads": 11,
+      "sqlCalls": 475,
+      "imported": 2409
+    },
+    {
+      "workload": "combined-large",
+      "phase": "warm",
+      "differences": [],
+      "plays": 1200,
+      "tmdbReads": 0,
+      "sqlCalls": 791,
+      "imported": 0
+    },
+    {
+      "workload": "combined-large",
+      "phase": "unchanged",
+      "differences": [],
+      "plays": 1200,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    },
+    {
+      "workload": "combined-large",
+      "phase": "edited",
+      "differences": [],
+      "plays": 1201,
+      "tmdbReads": 0,
+      "sqlCalls": 219,
+      "imported": 2
+    },
+    {
+      "workload": "combined-large",
+      "phase": "steady",
+      "differences": [],
+      "plays": 1201,
+      "tmdbReads": 0,
+      "sqlCalls": 43,
+      "imported": 0
+    }
+  ]
+}

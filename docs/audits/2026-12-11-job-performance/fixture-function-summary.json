@@ -1,0 +1,1377 @@
+{
+  "boundary": "Synthetic regression fixtures, nested overlapping function spans. Timing samples exclude thrown/yielded calls. Do not add nested timings, rank unrelated fixture sizes, or treat this as live-provider throughput.",
+  "functions": {
+    "src/lib/server/config.ts#readConfig": {
+      "calls": 5125,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5125,
+      "medianMs": 0.20808399999998528,
+      "maxMs": 78.25087500000001
+    },
+    "src/lib/server/features.ts#getFeatureConfig": {
+      "calls": 4970,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 4970,
+      "medianMs": 0.5186249999999646,
+      "maxMs": 9.56679199999985
+    },
+    "src/lib/server/features.ts#lockFeaturePolicyInTransaction": {
+      "calls": 9509,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 9509,
+      "medianMs": 0.09658399999989342,
+      "maxMs": 9.024332999999999
+    },
+    "src/lib/server/features.ts#requireWorkFeature": {
+      "calls": 3850,
+      "rejectedOrYielded": 9,
+      "successfulSamples": 3841,
+      "medianMs": 0.5768749999988358,
+      "maxMs": 13.832625000000007
+    },
+    "src/lib/server/public-api/webhooks.server.ts#emitWebhook": {
+      "calls": 3674,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3674,
+      "medianMs": 0.4723334999995359,
+      "maxMs": 7.377125000000092
+    },
+    "src/lib/server/features.ts#requireFeatureInTransaction": {
+      "calls": 741,
+      "rejectedOrYielded": 13,
+      "successfulSamples": 728,
+      "medianMs": 0.7643335000000206,
+      "maxMs": 19.845542000000023
+    },
+    "src/lib/server/features.ts#requireFeature": {
+      "calls": 2001,
+      "rejectedOrYielded": 34,
+      "successfulSamples": 1967,
+      "medianMs": 0.42354199999999764,
+      "maxMs": 7.934541000000024
+    },
+    "src/lib/providers/trakt/connection.server.ts#verifyTraktIdentity": {
+      "calls": 2,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 1,
+      "medianMs": 3.608666999999997,
+      "maxMs": 3.608666999999997
+    },
+    "src/lib/providers/connections.server.ts#upgradeTraktIdentity": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 1.6809999999999832,
+      "maxMs": 1.6809999999999832
+    },
+    "src/lib/analytics/maintenance.server.ts#projectObservations": {
+      "calls": 13,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 13,
+      "medianMs": 1.4117499999999836,
+      "maxMs": 4.431416000000013
+    },
+    "src/lib/analytics/maintenance.server.ts#maintainAnalytics": {
+      "calls": 13,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 13,
+      "medianMs": 14.751042000000012,
+      "maxMs": 31.743125000000006
+    },
+    "src/lib/providers/connections.server.ts#connectionFor": {
+      "calls": 481,
+      "rejectedOrYielded": 4,
+      "successfulSamples": 477,
+      "medianMs": 0.41516699999999673,
+      "maxMs": 7.776750000000021
+    },
+    "src/lib/providers/trakt/connection.server.ts#traktApp": {
+      "calls": 81,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 81,
+      "medianMs": 0.203583999999978,
+      "maxMs": 0.9404579999999214
+    },
+    "src/lib/providers/trakt/connection.server.ts#startTraktAuthorization": {
+      "calls": 26,
+      "rejectedOrYielded": 11,
+      "successfulSamples": 15,
+      "medianMs": 2.2365420000000995,
+      "maxMs": 9.770166000000017
+    },
+    "src/lib/providers/connections.server.ts#saveConnection": {
+      "calls": 38,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 38,
+      "medianMs": 8.991833499999984,
+      "maxMs": 46.989374999999995
+    },
+    "src/lib/providers/trakt/connection.server.ts#finishTraktAuthorization": {
+      "calls": 29,
+      "rejectedOrYielded": 18,
+      "successfulSamples": 11,
+      "medianMs": 15.789999999999964,
+      "maxMs": 56.050959000000034
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#pruneAvatars": {
+      "calls": 11,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 11,
+      "medianMs": 1.1207500000000152,
+      "maxMs": 4.6313340000000025
+    },
+    "src/lib/social/taste-cache.server.ts#personalTaste": {
+      "calls": 8,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 8,
+      "medianMs": 2.7392289999999093,
+      "maxMs": 5.228750000000218
+    },
+    "src/lib/server/public-api/webhooks.server.ts#createWebhook": {
+      "calls": 5,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 4,
+      "medianMs": 4.726687499999954,
+      "maxMs": 7.424625000000006
+    },
+    "src/lib/server/queue/index.ts#claimNextAction": {
+      "calls": 124,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 124,
+      "medianMs": 4.318541500000009,
+      "maxMs": 23.72958399999999
+    },
+    "src/lib/server/public-api/webhooks.server.ts#deliverWebhook": {
+      "calls": 9,
+      "rejectedOrYielded": 4,
+      "successfulSamples": 5,
+      "medianMs": 1.2054580000000072,
+      "maxMs": 6.860750000000053
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#canPruneAvatars": {
+      "calls": 8,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 8,
+      "medianMs": 0.313666500000096,
+      "maxMs": 0.9516249999999999
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#closeSweepCursor": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 0.04099999999999682,
+      "maxMs": 0.04612499999998931
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#sweepAvatars": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 1.9064790000000045,
+      "maxMs": 2.4395000000000095
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#stopAvatarSweep": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 0.02629100000000051,
+      "maxMs": 0.15816599999999426
+    },
+    "src/lib/benchmarks/service.server.ts#startBenchmark": {
+      "calls": 28,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 25,
+      "medianMs": 3.3673329999999737,
+      "maxMs": 23.115708999999995
+    },
+    "src/lib/benchmarks/service.server.ts#currentAdmin": {
+      "calls": 42,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 39,
+      "medianMs": 0.2227500000000191,
+      "maxMs": 7.193624999999997
+    },
+    "src/lib/benchmarks/service.server.ts#listBenchmarks": {
+      "calls": 16,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 14,
+      "medianMs": 2.089063000000152,
+      "maxMs": 9.880832999999996
+    },
+    "src/lib/benchmarks/service.server.ts#reconcile": {
+      "calls": 39,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 39,
+      "medianMs": 0.425666000000092,
+      "maxMs": 2.342957999999996
+    },
+    "src/lib/benchmarks/service.server.ts#executeBenchmark": {
+      "calls": 11,
+      "rejectedOrYielded": 5,
+      "successfulSamples": 6,
+      "medianMs": 223.56133350000005,
+      "maxMs": 235.6998749999998
+    },
+    "src/lib/server/config.ts#refreshDiagnosticConfig": {
+      "calls": 50,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 50,
+      "medianMs": 0.2337500000000574,
+      "maxMs": 1.2787500000000023
+    },
+    "src/lib/benchmarks/service.server.ts#dataset": {
+      "calls": 13,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 13,
+      "medianMs": 1.029667000000245,
+      "maxMs": 3.162583999999981
+    },
+    "src/lib/benchmarks/service.server.ts#readOptional": {
+      "calls": 14,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 14,
+      "medianMs": 0.03502099999991515,
+      "maxMs": 0.06337499999972351
+    },
+    "src/lib/benchmarks/service.server.ts#environment": {
+      "calls": 7,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 7,
+      "medianMs": 0.6632079999999405,
+      "maxMs": 2.137833999999998
+    },
+    "src/lib/server/queue/index.ts#runQueueOnce": {
+      "calls": 52,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 52,
+      "medianMs": 12.480812,
+      "maxMs": 249.0830420000002
+    },
+    "src/lib/catalogue/maintenance.server.ts#persistMissingTmdb": {
+      "calls": 113,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 113,
+      "medianMs": 3.8423329999999964,
+      "maxMs": 18.162166
+    },
+    "src/lib/catalogue/maintenance.server.ts#scanTraktCatalogue": {
+      "calls": 2,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 1,
+      "medianMs": 3.5487920000000486,
+      "maxMs": 3.5487920000000486
+    },
+    "src/lib/sync/values.server.ts#localSyncValue": {
+      "calls": 7891,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 7891,
+      "medianMs": 0.19312499999978172,
+      "maxMs": 3.344208000000009
+    },
+    "src/lib/sync/values.server.ts#reconcileProviderValue": {
+      "calls": 3864,
+      "rejectedOrYielded": 4,
+      "successfulSamples": 3860,
+      "medianMs": 5.4926874999998745,
+      "maxMs": 52.243124999999964
+    },
+    "src/lib/server/features.ts#sharedProviderFeatures": {
+      "calls": 146,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 146,
+      "medianMs": 3.2534994999999824,
+      "maxMs": 9.063458999999966
+    },
+    "src/lib/catalogue/maintenance.server.ts#scheduleMetadataRefresh": {
+      "calls": 55,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 55,
+      "medianMs": 2.1784999999999854,
+      "maxMs": 5.967333999999994
+    },
+    "src/lib/catalogue/air-schedule.server.ts#scheduleTraktAirSchedule": {
+      "calls": 55,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 55,
+      "medianMs": 0.002958999999975731,
+      "maxMs": 3.0134579999999573
+    },
+    "src/lib/recommendations/providers.server.ts#scheduleRecommendationRefresh": {
+      "calls": 55,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 55,
+      "medianMs": 4.77170799999999,
+      "maxMs": 14.331416999999988
+    },
+    "src/lib/providers/maintenance.server.ts#scheduleProviderMaintenance": {
+      "calls": 58,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 58,
+      "medianMs": 24.12222950000003,
+      "maxMs": 59.99087500000002
+    },
+    "src/lib/providers/maintenance.server.ts#runProviderJob": {
+      "calls": 41,
+      "rejectedOrYielded": 5,
+      "successfulSamples": 36,
+      "medianMs": 23.406874999999218,
+      "maxMs": 53.18674999999996
+    },
+    "src/lib/catalogue/maintenance.server.ts#metadataCandidates": {
+      "calls": 8,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 8,
+      "medianMs": 0.8839789999999823,
+      "maxMs": 1.51808299999999
+    },
+    "src/lib/server/queue/index.ts#actionDetails": {
+      "calls": 15,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 15,
+      "medianMs": 7.6847909999999615,
+      "maxMs": 19.10791599999999
+    },
+    "src/lib/server/queue/index.ts#listActions": {
+      "calls": 13,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 12,
+      "medianMs": 9.932916000000006,
+      "maxMs": 14.423041999999981
+    },
+    "src/lib/providers/maintenance.server.ts#updateProviderSchedule": {
+      "calls": 19,
+      "rejectedOrYielded": 6,
+      "successfulSamples": 13,
+      "medianMs": 2.935958000000028,
+      "maxMs": 4.212541999999999
+    },
+    "src/lib/catalogue/maintenance.server.ts#metadataFailure": {
+      "calls": 6,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 6,
+      "medianMs": 1.8963959999999815,
+      "maxMs": 3.1422079999999823
+    },
+    "src/lib/catalogue/maintenance.server.ts#refreshSharedMetadata": {
+      "calls": 6,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 4,
+      "medianMs": 14.84133349999999,
+      "maxMs": 26.913249999999948
+    },
+    "src/lib/providers/trakt/connection.server.ts#getTraktCommunity": {
+      "calls": 9,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 9,
+      "medianMs": 1.1494590000000358,
+      "maxMs": 3.2496659999999906
+    },
+    "src/lib/catalogue/air-schedule.server.ts#saveTraktAirSchedule": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 1.1830420000000004,
+      "maxMs": 1.3960419999999658
+    },
+    "src/lib/catalogue/air-schedule.server.ts#refreshTraktAirSchedule": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 6.275270500000005,
+      "maxMs": 6.693666000000007
+    },
+    "src/lib/catalogue/maintenance.server.ts#resolvedJellyfinCatalogueRoots": {
+      "calls": 6,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 6,
+      "medianMs": 0.3079999999999643,
+      "maxMs": 1.2233339999999941
+    },
+    "src/lib/sync/trakt-export.server.ts#readTraktValue": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 2.4414999999999907,
+      "maxMs": 3.711833000000297
+    },
+    "src/lib/catalogue/trakt-identity.server.ts#resolveTrakt": {
+      "calls": 4986,
+      "rejectedOrYielded": 13,
+      "successfulSamples": 4973,
+      "medianMs": 0.29591700000037235,
+      "maxMs": 29.179499999999962
+    },
+    "src/lib/catalogue/trakt-identity.server.ts#bindTraktEpisodeByTmdb": {
+      "calls": 354,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 354,
+      "medianMs": 0.8758125000001655,
+      "maxMs": 3.675583000000188
+    },
+    "src/lib/collection/projection.server.ts#readProjectionRemote": {
+      "calls": 38,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 38,
+      "medianMs": 0.9243750000000546,
+      "maxMs": 365.247167
+    },
+    "src/lib/collection/projection.server.ts#isGeneratedProjection": {
+      "calls": 555,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 555,
+      "medianMs": 0.13591599999995196,
+      "maxMs": 4.038500000000113
+    },
+    "src/lib/sync/values.server.ts#applySyncValue": {
+      "calls": 531,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 531,
+      "medianMs": 3.1688750000002983,
+      "maxMs": 26.726000000000113
+    },
+    "src/lib/sync/trakt-import.server.ts#importTraktFromAdapter": {
+      "calls": 222,
+      "rejectedOrYielded": 157,
+      "successfulSamples": 65,
+      "medianMs": 8.758124999999978,
+      "maxMs": 2363.1209590000003
+    },
+    "src/lib/collection/projection.server.ts#verifiedContext": {
+      "calls": 37,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 36,
+      "medianMs": 0.3226665000001958,
+      "maxMs": 0.922708999999486
+    },
+    "src/lib/collection/projection.server.ts#desiredProjection": {
+      "calls": 31,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 31,
+      "medianMs": 25.245457999999417,
+      "maxMs": 55.06825000000026
+    },
+    "src/lib/collection/projection.server.ts#executeProjection": {
+      "calls": 15,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 13,
+      "medianMs": 27.83141700000033,
+      "maxMs": 58.50170799999978
+    },
+    "src/lib/collection/projection.server.ts#previewProjection": {
+      "calls": 10,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 10,
+      "medianMs": 15.359479000000192,
+      "maxMs": 44.12595799999963
+    },
+    "src/lib/collection/projection.server.ts#reviewProjection": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 2.3010624999997162,
+      "maxMs": 2.522374999999556
+    },
+    "src/lib/collection/projection.server.ts#executeProjectionReview": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 28.073791500000425,
+      "maxMs": 30.04308300000048
+    },
+    "src/lib/collection/projection.server.ts#approveProjection": {
+      "calls": 8,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 5,
+      "medianMs": 6.048291000000063,
+      "maxMs": 6.488542000000052
+    },
+    "src/lib/server/queue/index.ts#enqueueAction": {
+      "calls": 140,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 138,
+      "medianMs": 4.117792000000009,
+      "maxMs": 28.363749999999982
+    },
+    "src/lib/server/queue/index.ts#notifyAdmins": {
+      "calls": 6,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 6,
+      "medianMs": 4.442458500000015,
+      "maxMs": 5.169542000000035
+    },
+    "src/lib/server/queue/index.ts#notifyJobAttention": {
+      "calls": 11,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 11,
+      "medianMs": 4.5049999999999955,
+      "maxMs": 5.663457999999991
+    },
+    "src/lib/social/presence.server.ts#presence": {
+      "calls": 12,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 12,
+      "medianMs": 12.7398124999998,
+      "maxMs": 31.337167000000022
+    },
+    "src/lib/providers/jellyfin/stream-history.server.ts#recordServerStreams": {
+      "calls": 27,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 27,
+      "medianMs": 2.146500000000003,
+      "maxMs": 4.685125000000028
+    },
+    "src/lib/application/feature-transition.server.ts#queueFeatureTransition": {
+      "calls": 20,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 20,
+      "medianMs": 1.1583750000000066,
+      "maxMs": 5.2378340000004755
+    },
+    "src/lib/providers/seerr/requests.server.ts#requestOptions": {
+      "calls": 6,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 6,
+      "medianMs": 18.870125000000144,
+      "maxMs": 30.53129200000012
+    },
+    "src/lib/providers/seerr/requests.server.ts#requestMedia": {
+      "calls": 2,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 1,
+      "medianMs": 51.77175000000011,
+      "maxMs": 51.77175000000011
+    },
+    "src/lib/planning/service.server.ts#enabled": {
+      "calls": 21,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 21,
+      "medianMs": 0.5562500000000341,
+      "maxMs": 2.383209000000008
+    },
+    "src/lib/planning/service.server.ts#createPlan": {
+      "calls": 8,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 7,
+      "medianMs": 5.2447500000000105,
+      "maxMs": 6.524749999999983
+    },
+    "src/lib/planning/service.server.ts#remindPlan": {
+      "calls": 4,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 4,
+      "medianMs": 2.7985834999999994,
+      "maxMs": 12.39141699999999
+    },
+    "src/lib/sync/trakt-export.server.ts#executeLiveScrobbleToAdapter": {
+      "calls": 22,
+      "rejectedOrYielded": 13,
+      "successfulSamples": 9,
+      "medianMs": 2.789166999999992,
+      "maxMs": 5.0589999999999975
+    },
+    "src/lib/application/feature-transition.server.ts#reconcileFeatures": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 6.561041999999986,
+      "maxMs": 12.556958000000009
+    },
+    "src/lib/reading/cache.server.ts#readingCache": {
+      "calls": 16,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 16,
+      "medianMs": 0.008562500000010687,
+      "maxMs": 0.3813329999999837
+    },
+    "src/lib/providers/imdb/enrichment.server.ts#publishGameCast": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 2.1590419999999995,
+      "maxMs": 22.723124999999982
+    },
+    "src/lib/planning/service.server.ts#planningData": {
+      "calls": 10,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 10,
+      "medianMs": 3.151229000000029,
+      "maxMs": 11.940332999999953
+    },
+    "src/lib/sync/jellyfin.server.ts#executeJellyfinScrobble": {
+      "calls": 10,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 10,
+      "medianMs": 1.9055625000000873,
+      "maxMs": 4.834458000000041
+    },
+    "src/lib/providers/seerr/requests.server.ts#managedRequestVisible": {
+      "calls": 8,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 8,
+      "medianMs": 9.199041999999963,
+      "maxMs": 17.310249999999996
+    },
+    "src/lib/providers/seerr/requests.server.ts#requestIdentity": {
+      "calls": 17,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 17,
+      "medianMs": 0.5174589999999739,
+      "maxMs": 1.2956250000000011
+    },
+    "src/lib/providers/seerr/requests.server.ts#executeSeerrRequest": {
+      "calls": 13,
+      "rejectedOrYielded": 10,
+      "successfulSamples": 3,
+      "medianMs": 4.165999999999997,
+      "maxMs": 22.991291999999703
+    },
+    "src/lib/sharing/leases.server.ts#releaseViewer": {
+      "calls": 20,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 19,
+      "medianMs": 1.6160830000000033,
+      "maxMs": 4.269041999999899
+    },
+    "src/lib/planning/service.server.ts#finishPlan": {
+      "calls": 7,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 5,
+      "medianMs": 2.880875000000003,
+      "maxMs": 3.733125000000001
+    },
+    "src/lib/planning/service.server.ts#cancelPlan": {
+      "calls": 4,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 2,
+      "medianMs": 3.3324585000000013,
+      "maxMs": 3.777708000000004
+    },
+    "src/lib/planning/service.server.ts#completePlan": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 2.827166000000034,
+      "maxMs": 5.435583000000008
+    },
+    "src/lib/providers/trakt/connection.server.ts#getTrakt": {
+      "calls": 42,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 39,
+      "medianMs": 0.8373340000000553,
+      "maxMs": 3.1776250000000346
+    },
+    "src/lib/recommendations/providers.server.ts#saveSet": {
+      "calls": 19,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 16,
+      "medianMs": 6.21789600000001,
+      "maxMs": 11.911749999999984
+    },
+    "src/lib/recommendations/providers.server.ts#refreshProviderRecommendations": {
+      "calls": 10,
+      "rejectedOrYielded": 4,
+      "successfulSamples": 6,
+      "medianMs": 16.773562499999997,
+      "maxMs": 21.636458000000005
+    },
+    "src/lib/sync/jellyfin.server.ts#jellyfinContext": {
+      "calls": 147,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 147,
+      "medianMs": 0.37904200000002675,
+      "maxMs": 1.5503750000000025
+    },
+    "src/lib/sync/jellyfin.server.ts#runJellyfinScan": {
+      "calls": 121,
+      "rejectedOrYielded": 18,
+      "successfulSamples": 103,
+      "medianMs": 56.92774999999983,
+      "maxMs": 1606.7682089999998
+    },
+    "src/lib/sync/jellyfin.server.ts#syncJellyfinUser": {
+      "calls": 91,
+      "rejectedOrYielded": 16,
+      "successfulSamples": 75,
+      "medianMs": 62.57279199999999,
+      "maxMs": 1606.772917
+    },
+    "src/lib/sync/jellyfin.server.ts#bootstrapJellyfinUser": {
+      "calls": 14,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 12,
+      "medianMs": 52.27933349999989,
+      "maxMs": 1357.8426250000002
+    },
+    "src/lib/sync/jellyfin.server.ts#scanJellyfinLibrary": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 50.513332999999875,
+      "maxMs": 50.513332999999875
+    },
+    "src/lib/sync/jellyfin.server.ts#libraryScanProgress": {
+      "calls": 30,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 30,
+      "medianMs": 0.36052100000003406,
+      "maxMs": 2.05658399999993
+    },
+    "src/lib/sync/jellyfin.server.ts#syncJellyfinChanges": {
+      "calls": 18,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 18,
+      "medianMs": 22.347270500000008,
+      "maxMs": 93.31345799999997
+    },
+    "src/lib/providers/jellyfin/updates.server.ts#lockSource": {
+      "calls": 15,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 13,
+      "medianMs": 0.7324999999999591,
+      "maxMs": 2.6364580000000046
+    },
+    "src/lib/providers/jellyfin/updates.server.ts#applyCompanionPage": {
+      "calls": 11,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 8,
+      "medianMs": 15.314353999999966,
+      "maxMs": 22.343041
+    },
+    "src/lib/providers/jellyfin/updates.server.ts#applyCompanionDelta": {
+      "calls": 2,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 1,
+      "medianMs": 14.456249999999955,
+      "maxMs": 14.456249999999955
+    },
+    "src/lib/providers/jellyfin/updates.server.ts#pollCompanion": {
+      "calls": 9,
+      "rejectedOrYielded": 5,
+      "successfulSamples": 4,
+      "medianMs": 2.7308750000000828,
+      "maxMs": 10.649249999999938
+    },
+    "src/lib/sync/values.server.ts#acknowledgeProviderValue": {
+      "calls": 47,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 47,
+      "medianMs": 1.409750000000031,
+      "maxMs": 3.3006670000000042
+    },
+    "src/lib/sync/jellyfin.server.ts#executeJellyfinUserState": {
+      "calls": 15,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 15,
+      "medianMs": 7.4061249999999745,
+      "maxMs": 12.853874999999988
+    },
+    "src/lib/sync/history-removal.server.ts#clearPlaysOnUnwatch": {
+      "calls": 4,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 4,
+      "medianMs": 0.24370849999999677,
+      "maxMs": 8.766999999999996
+    },
+    "src/lib/server/queue/index.ts#listTaskActions": {
+      "calls": 4,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 3,
+      "medianMs": 14.176124999999956,
+      "maxMs": 27.339833
+    },
+    "src/lib/sync/trakt-lists.server.ts#exportTraktListToAdapter": {
+      "calls": 10,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 7,
+      "medianMs": 4.522167000000081,
+      "maxMs": 14.301792000000006
+    },
+    "src/lib/sync/list-values.server.ts#localListValue": {
+      "calls": 45,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 45,
+      "medianMs": 0.46262500000000273,
+      "maxMs": 1.0047500000000582
+    },
+    "src/lib/sync/list-values.server.ts#supportedListItems": {
+      "calls": 57,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 57,
+      "medianMs": 0.22375000000010914,
+      "maxMs": 2.7108330000000933
+    },
+    "src/lib/sync/list-values.server.ts#acknowledgeProviderList": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 2.6544999999999845,
+      "maxMs": 4.223667000000006
+    },
+    "src/lib/sync/list-values.server.ts#reconcileProviderList": {
+      "calls": 38,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 37,
+      "medianMs": 3.1887920000000065,
+      "maxMs": 22.773541000000023
+    },
+    "src/lib/sync/list-values.server.ts#applyListValue": {
+      "calls": 12,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 12,
+      "medianMs": 2.3351880000000165,
+      "maxMs": 15.12454200000002
+    },
+    "src/lib/sync/list-values.server.ts#exportLists": {
+      "calls": 12,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 12,
+      "medianMs": 0.9239785000001461,
+      "maxMs": 5.100540999999993
+    },
+    "src/lib/sync/list-values.server.ts#resolveListConflict": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 7.1010829999999885,
+      "maxMs": 7.619250000000022
+    },
+    "src/lib/sync/trakt-staging.server.ts#assertLease": {
+      "calls": 4430,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 4429,
+      "medianMs": 0.09375,
+      "maxMs": 2.553957999999966
+    },
+    "src/lib/sync/trakt-staging.server.ts#stagedTraktCategory": {
+      "calls": 231,
+      "rejectedOrYielded": 170,
+      "successfulSamples": 61,
+      "medianMs": 0.4088329999999587,
+      "maxMs": 126.38570900000013
+    },
+    "src/lib/sync/history-removal.server.ts#removeWatchEntries": {
+      "calls": 7,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 7,
+      "medianMs": 6.703750000000014,
+      "maxMs": 8.155417
+    },
+    "src/lib/sync/history-removal.server.ts#executeHistoryRemoval": {
+      "calls": 4,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 3,
+      "medianMs": 2.3797500000000014,
+      "maxMs": 3.8472500000000025
+    },
+    "src/lib/sync/history-removal.server.ts#removeTraktHistory": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 0.31295900000003485,
+      "maxMs": 0.31295900000003485
+    },
+    "src/lib/sync/trakt-export.server.ts#saveHistoryReceipt": {
+      "calls": 6,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 6,
+      "medianMs": 0.7602500000000418,
+      "maxMs": 1.1211249999998927
+    },
+    "src/lib/sync/trakt-export.server.ts#dispatchTraktExport": {
+      "calls": 27,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 24,
+      "medianMs": 0.6321040000000835,
+      "maxMs": 3.7886669999999185
+    },
+    "src/lib/sync/trakt-export.server.ts#executeTraktExport": {
+      "calls": 9,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 9,
+      "medianMs": 5.144542000000001,
+      "maxMs": 13.514291999999955
+    },
+    "src/lib/sync/trakt-export.server.ts#backfillWatchHistory": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 2.7116874999999823,
+      "maxMs": 5.085249999999974
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#storeAvatar": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 0.8271665000001036,
+      "maxMs": 1.1121670000002268
+    },
+    "src/lib/core/profile/avatar-storage.server.ts#streamAvatar": {
+      "calls": 6,
+      "rejectedOrYielded": 4,
+      "successfulSamples": 2,
+      "medianMs": 2.0931875000002265,
+      "maxMs": 2.122750000000451
+    },
+    "src/lib/social/provider-live.server.ts#pollProviderLiveFromContext": {
+      "calls": 5,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 3,
+      "medianMs": 5.0163340000000005,
+      "maxMs": 8.466124999999991
+    },
+    "src/lib/server/auth/account-management.server.ts#accountDetails": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 2.59216600000002,
+      "maxMs": 3.531915999999967
+    },
+    "src/lib/server/public-api/webhooks.server.ts#listWebhooks": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 0.5326250000000528,
+      "maxMs": 1.0566669999999476
+    },
+    "src/lib/server/storage/retention.server.ts#pruneTransientRecords": {
+      "calls": 9,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 9,
+      "medianMs": 3.089624999998705,
+      "maxMs": 9.607000000000006
+    },
+    "src/lib/sharing/leases.server.ts#reserveViewer": {
+      "calls": 161,
+      "rejectedOrYielded": 9,
+      "successfulSamples": 152,
+      "medianMs": 1.5172710000000507,
+      "maxMs": 6.475916000000012
+    },
+    "src/lib/reading/cache.server.ts#initializeReadingCache": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 0.2650830000000042,
+      "maxMs": 0.3068750000000193
+    },
+    "src/lib/reading/cache.server.ts#stopReadingCache": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 0.11887500000000273,
+      "maxMs": 0.11887500000000273
+    },
+    "src/lib/providers/seerr/requests.server.ts#executeSeerrManagement": {
+      "calls": 18,
+      "rejectedOrYielded": 17,
+      "successfulSamples": 1,
+      "medianMs": 4.17145899999997,
+      "maxMs": 4.17145899999997
+    },
+    "src/lib/providers/seerr/requests.server.ts#refreshRequests": {
+      "calls": 17,
+      "rejectedOrYielded": 6,
+      "successfulSamples": 11,
+      "medianMs": 14.938207999999975,
+      "maxMs": 22.52524999999997
+    },
+    "src/lib/sync/trakt-lists.server.ts#deleteListWithExports": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 2.242520499999955,
+      "maxMs": 2.5004579999999805
+    },
+    "src/lib/providers/jellyfin/stream-history.server.ts#scanServerStreams": {
+      "calls": 3,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 1,
+      "medianMs": 3.9142500000000098,
+      "maxMs": 3.9142500000000098
+    },
+    "src/lib/sharing/leases.server.ts#stopViewerPlayback": {
+      "calls": 65,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 63,
+      "medianMs": 0.4489169999999376,
+      "maxMs": 53.387833
+    },
+    "src/lib/sharing/leases.server.ts#ensureSharedEncoding": {
+      "calls": 61,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 60,
+      "medianMs": 0.22864599999994084,
+      "maxMs": 53.18545900000004
+    },
+    "src/lib/sharing/leases.server.ts#stopSharedLinkPlayback": {
+      "calls": 3,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 2,
+      "medianMs": 3.0472910000000297,
+      "maxMs": 4.0912910000000124
+    },
+    "src/lib/sharing/leases.server.ts#stopReleasedSession": {
+      "calls": 33,
+      "rejectedOrYielded": 5,
+      "successfulSamples": 28,
+      "medianMs": 1.3252704999999878,
+      "maxMs": 52.940166999999974
+    },
+    "src/lib/sharing/leases.server.ts#revokeInactiveShares": {
+      "calls": 11,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 11,
+      "medianMs": 0.7292919999999867,
+      "maxMs": 1.1081669999998667
+    },
+    "src/lib/sharing/leases.server.ts#expireSharedViewers": {
+      "calls": 11,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 11,
+      "medianMs": 3.019332999999733,
+      "maxMs": 6.37558399999989
+    },
+    "src/lib/social/trakt.server.ts#pollLiveFromAdapter": {
+      "calls": 16,
+      "rejectedOrYielded": 4,
+      "successfulSamples": 12,
+      "medianMs": 4.602417000000003,
+      "maxMs": 13.528790999999998
+    },
+    "src/lib/social/trakt.server.ts#deliverCheckinToAdapter": {
+      "calls": 15,
+      "rejectedOrYielded": 5,
+      "successfulSamples": 10,
+      "medianMs": 3.3145834999999977,
+      "maxMs": 6.818958000000009
+    },
+    "src/lib/providers/trakt/connection.server.ts#updateSyncPreferences": {
+      "calls": 17,
+      "rejectedOrYielded": 1,
+      "successfulSamples": 16,
+      "medianMs": 4.356270999999971,
+      "maxMs": 11.872333000000026
+    },
+    "src/lib/providers/steam/sync.server.ts#assertAccount": {
+      "calls": 98,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 96,
+      "medianMs": 1.7202084999996714,
+      "maxMs": 4.667333000000326
+    },
+    "src/lib/providers/steam/sync.server.ts#steamGame": {
+      "calls": 134,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 134,
+      "medianMs": 0.734208500000932,
+      "maxMs": 10.87591699999939
+    },
+    "src/lib/providers/steam/sync.server.ts#syncSteam": {
+      "calls": 27,
+      "rejectedOrYielded": 8,
+      "successfulSamples": 19,
+      "medianMs": 236.51166600000033,
+      "maxMs": 314.52691699999923
+    },
+    "src/lib/providers/steam/sync.server.ts#syncSteamAchievements": {
+      "calls": 14,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 12,
+      "medianMs": 249.29983400000037,
+      "maxMs": 971.6657919999998
+    },
+    "src/lib/providers/steam/sync.server.ts#syncSteamMetadata": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 1199.7860625000003,
+      "maxMs": 2118.9480000000003
+    },
+    "src/lib/providers/steam/sync.server.ts#syncSteamAppInfo": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 26.311916499998915,
+      "maxMs": 48.09720799999923
+    },
+    "src/lib/social/taste-cache.server.ts#buildLifetimeProfiles": {
+      "calls": 28,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 28,
+      "medianMs": 10.753770499999973,
+      "maxMs": 57.26741700000002
+    },
+    "src/lib/social/taste-cache.server.ts#refreshTasteCaches": {
+      "calls": 22,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 19,
+      "medianMs": 38.43625000000003,
+      "maxMs": 240.41754200000014
+    },
+    "src/lib/social/taste-cache.server.ts#loadPublishedProfiles": {
+      "calls": 9,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 9,
+      "medianMs": 0.2492499999999609,
+      "maxMs": 0.3938330000000292
+    },
+    "src/lib/social/taste-cache.server.ts#updateTasteSchedule": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 0.868959000000018,
+      "maxMs": 0.9293339999999262
+    },
+    "src/lib/social/taste-cache.server.ts#tasteJob": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 1.3663329999999405,
+      "maxMs": 1.3663329999999405
+    },
+    "src/lib/social/taste-cache.server.ts#scheduleTasteRefresh": {
+      "calls": 7,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 7,
+      "medianMs": 3.114375000000109,
+      "maxMs": 4.048667000000023
+    },
+    "src/lib/social/taste-cache.server.ts#runTasteRefresh": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 4.774666499999967,
+      "maxMs": 5.32879099999991
+    },
+    "src/lib/social/taste-cache.server.ts#cardTastePublication": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 1.9347499999998945,
+      "maxMs": 2.3236249999999927
+    },
+    "src/lib/sync/trakt-staging.server.ts#stagedTraktLists": {
+      "calls": 60,
+      "rejectedOrYielded": 48,
+      "successfulSamples": 12,
+      "medianMs": 0.1433954999998832,
+      "maxMs": 12.666917000000012
+    },
+    "src/lib/sync/history-removal.server.ts#removeHistory": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 7.925874999999962,
+      "maxMs": 8.738958000000025
+    },
+    "src/lib/sync/trakt-export.server.ts#exportShowTracking": {
+      "calls": 30,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 30,
+      "medianMs": 3.693895999999995,
+      "maxMs": 6.256124999999997
+    },
+    "src/lib/sync/trakt-lists.server.ts#executeTraktListExport": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 8.366415999999958,
+      "maxMs": 8.636250000000018
+    },
+    "src/lib/sync/trakt-export.server.ts#executeLiveScrobble": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 2.9056249999999864,
+      "maxMs": 3.7834580000001097
+    },
+    "src/lib/sync/trakt-export.server.ts#executeProgressExport": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 0.8367079999998168,
+      "maxMs": 2.285708999999997
+    },
+    "src/lib/social/trakt.server.ts#deliverCheckin": {
+      "calls": 3,
+      "rejectedOrYielded": 3,
+      "successfulSamples": 0,
+      "medianMs": null,
+      "maxMs": null
+    },
+    "src/lib/catalogue/trakt-identity.server.ts#groupedTraktItem": {
+      "calls": 30,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 30,
+      "medianMs": 0.769478999999933,
+      "maxMs": 11.825624999999945
+    },
+    "src/lib/server/auth/account-management.server.ts#expireMemberships": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 4.39975000000004,
+      "maxMs": 5.547374999999988
+    },
+    "src/lib/server/auth/account-management.server.ts#stopLocalSessions": {
+      "calls": 2,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 2,
+      "medianMs": 1.403917000000007,
+      "maxMs": 1.4884589999999776
+    },
+    "src/lib/server/auth/account-management.server.ts#manageAccount": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 4.561916999999994,
+      "maxMs": 4.561916999999994
+    },
+    "src/lib/server/auth/account-management.server.ts#changeMemberAccess": {
+      "calls": 9,
+      "rejectedOrYielded": 2,
+      "successfulSamples": 7,
+      "medianMs": 1.3850419999999986,
+      "maxMs": 2.9523329999999532
+    },
+    "src/lib/server/public-api/webhooks.server.ts#removeWebhook": {
+      "calls": 1,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 1,
+      "medianMs": 0.8225829999999945,
+      "maxMs": 0.8225829999999945
+    },
+    "src/lib/server/auth/account-management.server.ts#stampDisableOwnership": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 0.3427920000000313,
+      "maxMs": 1.0054169999999658
+    },
+    "src/lib/server/auth/account-management.server.ts#executeMemberPolicy": {
+      "calls": 6,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 6,
+      "medianMs": 3.1048749999999927,
+      "maxMs": 6.1401670000000195
+    },
+    "src/lib/providers/imdb/enrichment.server.ts#gameIdentities": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 0.7444999999999027,
+      "maxMs": 2.3850830000000087
+    },
+    "src/lib/providers/imdb/enrichment.server.ts#importCast": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 7.414749999999913,
+      "maxMs": 7.9845000000000255
+    },
+    "src/lib/providers/imdb/enrichment.server.ts#matchPeople": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 1.5691249999999854,
+      "maxMs": 1.7976670000000468
+    },
+    "src/lib/providers/imdb/enrichment.server.ts#enrichGameCredits": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 10.498459000000025,
+      "maxMs": 11.546083000000067
+    },
+    "src/lib/social/checkins.server.ts#lockCheckins": {
+      "calls": 79,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 79,
+      "medianMs": 0.17637500000000728,
+      "maxMs": 13.243333000000007
+    },
+    "src/lib/social/checkins.server.ts#startCheckin": {
+      "calls": 36,
+      "rejectedOrYielded": 8,
+      "successfulSamples": 28,
+      "medianMs": 4.940042000000005,
+      "maxMs": 14.582791000000043
+    },
+    "src/lib/social/checkins.server.ts#findOwned": {
+      "calls": 43,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 43,
+      "medianMs": 0.31966699999998127,
+      "maxMs": 1.2562090000000126
+    },
+    "src/lib/social/checkins.server.ts#setCheckinState": {
+      "calls": 21,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 21,
+      "medianMs": 0.7395420000000286,
+      "maxMs": 6.144292000000007
+    },
+    "src/lib/social/checkins.server.ts#cancelCheckin": {
+      "calls": 15,
+      "rejectedOrYielded": 6,
+      "successfulSamples": 9,
+      "medianMs": 3.0080420000000174,
+      "maxMs": 12.418833000000006
+    },
+    "src/lib/social/checkins.server.ts#checkinAllowed": {
+      "calls": 11,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 11,
+      "medianMs": 1.3707919999999945,
+      "maxMs": 2.219167000000027
+    },
+    "src/lib/social/checkins.server.ts#finishCheckin": {
+      "calls": 23,
+      "rejectedOrYielded": 7,
+      "successfulSamples": 16,
+      "medianMs": 4.728541999999976,
+      "maxMs": 6.318707999999958
+    },
+    "src/lib/social/checkins.server.ts#expireCheckin": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 12.261041999999975,
+      "maxMs": 16.569208000000003
+    },
+    "src/lib/social/checkins.server.ts#completeCheckin": {
+      "calls": 5,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 5,
+      "medianMs": 13.880375000000015,
+      "maxMs": 18.503749999999997
+    },
+    "src/lib/social/checkins.server.ts#queueTimedCheckin": {
+      "calls": 9,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 9,
+      "medianMs": 0.6528749999999945,
+      "maxMs": 0.9361249999999472
+    },
+    "src/lib/catalogue/maintenance.server.ts#scanJellyfinCatalogue": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 0.7377910000000156,
+      "maxMs": 2.4452079999999796
+    },
+    "src/lib/catalogue/maintenance.server.ts#scanUserCatalogue": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 1.1915410000000293,
+      "maxMs": 3.318457999999964
+    },
+    "job:trakt.list-delete": {
+      "calls": 3,
+      "rejectedOrYielded": 0,
+      "successfulSamples": 3,
+      "medianMs": 0.0051249999999072315,
+      "maxMs": 0.11237500000015643
+    }
+  }
+}

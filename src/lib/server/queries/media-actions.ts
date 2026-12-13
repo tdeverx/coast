@@ -1,3 +1,4 @@
+import { eventRewatch } from '#lib/core/tracking/recorded-watches.server.js';
 import { effectiveReleaseDate } from '#lib/catalogue/metadata/release-date.server.js';
 import { anthologySource, isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { activeCheckinSql } from '#lib/social/checkins-query.server.js';
@@ -230,7 +231,7 @@ export async function mediaHistory(
       select ${s.trackingEvents.id} as id, ${s.media.id} as "mediaId", ${s.media.title} as title,
         ${s.trackingEvents.action} as action, ${s.trackingEvents.source} as source,
         ${s.trackingEvents.occurredAt} as "occurredAt", ${s.trackingEvents.occurredAtKnown} as "occurredAtKnown",
-        ${s.trackingEvents.rewatch} as rewatch, ${s.trackingEvents.positionSeconds} as "positionSeconds",
+        ${eventRewatch(sql`tracking_events`)} as rewatch, ${s.trackingEvents.positionSeconds} as "positionSeconds",
         ${s.trackingEvents.applied} as applied
       from ${s.trackingEvents} inner join ${s.media} on ${s.media.id}=${s.trackingEvents.mediaId}
       where ${scopedWhere} order by ${s.trackingEvents.occurredAt} desc, ${s.trackingEvents.id} desc

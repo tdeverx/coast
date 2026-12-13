@@ -1,0 +1,62 @@
+[
+  {
+    "variant": "baseline",
+    "repeat": 0,
+    "requests": 8,
+    "successful": 8,
+    "elapsedMs": 2785.628416,
+    "transport": "actual secure TMDB GET; no local metadata cache and no provider writes",
+    "intervalMs": 250,
+    "concurrency": 1
+  },
+  {
+    "variant": "candidate",
+    "repeat": 1,
+    "requests": 8,
+    "successful": 8,
+    "elapsedMs": 1788.0282080000002,
+    "transport": "actual secure TMDB GET; no local metadata cache and no provider writes",
+    "intervalMs": 250,
+    "concurrency": 1
+  },
+  {
+    "variant": "candidate",
+    "repeat": 2,
+    "requests": 8,
+    "successful": 8,
+    "elapsedMs": 1779.567833,
+    "transport": "actual secure TMDB GET; no local metadata cache and no provider writes",
+    "intervalMs": 250,
+    "concurrency": 1
+  },
+  {
+    "variant": "baseline",
+    "repeat": 3,
+    "requests": 8,
+    "successful": 8,
+    "elapsedMs": 1998.6515410000002,
+    "transport": "actual secure TMDB GET; no local metadata cache and no provider writes",
+    "intervalMs": 250,
+    "concurrency": 1
+  },
+  {
+    "variant": "baseline",
+    "repeat": 4,
+    "requests": 8,
+    "successful": 8,
+    "elapsedMs": 1946.6656669999993,
+    "transport": "actual secure TMDB GET; no local metadata cache and no provider writes",
+    "intervalMs": 250,
+    "concurrency": 1
+  },
+  {
+    "variant": "candidate",
+    "repeat": 5,
+    "requests": 8,
+    "successful": 8,
+    "elapsedMs": 1778.6392919999998,
+    "transport": "actual secure TMDB GET; no local metadata cache and no provider writes",
+    "intervalMs": 250,
+    "concurrency": 1
+  }
+]

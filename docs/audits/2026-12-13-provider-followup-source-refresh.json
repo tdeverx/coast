@@ -1,0 +1,116 @@
+{
+  "epoch": "provider-followup-2026-12-13",
+  "baseline": "cefe06ae89ba01c81bca7889f538d66a04407cfb",
+  "blanketAcceptance": false,
+  "review": [
+    "The shared Jellyfin worker checkpoints an Open Library transport failure separately and retries only the observed file. Invalid metadata stops for review. Controlled database coverage only.",
+    "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance.",
+    "Diagnostic and job messages distinguish a queue deadline from service I/O. Request and retry limits are unchanged.",
+    "Jellyfin deltas count missing show matches separately from other catalogue issues without changing match or access decisions.",
+    "Steam review skips carry bounded cause and stage. Worker yields propagate. No historical failure reason or account behavior is inferred.",
+    "Post-play resolves the session occurrence independently of Progress. The handler and player checks cover watched successors and response ordering, without provider playback acceptance.",
+    "Grouped Steam ownership is correlated to the outer game. The isolated Library filter returned four instead of one before the alias repair. Verify account and edition boundaries after refresh and disconnect."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "cf4fa4c1bdb576f9b3161fcac1a36c3afdbb3d3bc9c14fbe143cba53a0c6c80b",
+      "current": "7ebb3f758250d364e4ff177f3e25856ad8709420739f97cba1986907104022f0"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "885ef6c4938d27f27ea78a86f10618f44018b6663d398ba19adb32efffb578fa",
+      "current": "5ba1d978d704f621a15b7321e50c23434be82119c4850f1af03f11df81f7b52b"
+    },
+    "src/lib/games/availability.server.ts": {
+      "previous": "5f375f3e260edd76e5fe156ed1b804a36afa1b36f4b5bf346df0a3b965c4670a",
+      "current": "3255196aa3d5d5a2da1952702ef8e552aab51d8543037e676b954a02e31b88e0"
+    },
+    "src/lib/playback/continuation.server.ts": {
+      "previous": "d378cf27d1d8aaa865da65e2835114f3f8a1c3c6321a602659df6f15b60c1092",
+      "current": "ed252d479e62d0ee0f66577c83e5abf02f49fb8b4a0f391488f6cab44cca058e"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "bc6ee611751c94c729d16d31b976b706dd85822874f3e797ce698f06a3ed1a56",
+      "current": "a2d7fbf4df5dca1f0b2a87f8ce53710652ddc6e6e8d2299cc651bf7ad3eccdd3"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "f280be09804b75cdd711df52588f7c32143f6731ce034a43e7c422b14b16d792",
+      "current": "60a5f0034307b1b68d8cb7c2be7574c5bf13c8c4e6983bddf1677f69bd8f8770"
+    },
+    "src/lib/providers/openlibrary/adapter.server.ts": {
+      "previous": "3609457cab69c06db802c12ae15e909fefefb4b888df627403de38970a20abed",
+      "current": "92211172b3d83dab31dcb6b425e7b7079d62ad456963c1ae666cc6ad4686e5d8"
+    },
+    "src/lib/providers/steam/sync.server.ts": {
+      "previous": "a7152c73ce7945a965eb68eda987c906ea76c3362b6dac81a37f891577ca96fa",
+      "current": "97cc90ccf2b92caf586bf8e4c7d895d3a8c6c55d6671a19dea32a941f8a8cfcf"
+    },
+    "src/lib/server/api/playback.server.ts": {
+      "previous": "1a8216b4fbde21c1d10ab50a4f1cfb40736ed5e82235de1e184bc032886fce65",
+      "current": "3fc0a832487401dac7feca2bdedba2357250d427273d1256117ead8aa5b840ef"
+    },
+    "src/lib/server/diagnostics/index.ts": {
+      "previous": "cb6c0b0a8ac26a004a91ca668d9b4ae9cd0c2189b854174c1fd98b5058ef86a1",
+      "current": "30842d0b539f48a97126a1ba6d0a345c62f4ed7e8250e99a2feeecbe23c455ba"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "9b21583679bbe35c5f43098afadaa9484c277ec5ef184678fe3c65d39297c4f6",
+      "current": "4b73d98447c39ea16de81f2f0842f67f596d80990b151e2b66234848e377fce9"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "b07788565427218d106fd39ba59dc241ce1babe267dc5df3584deefb267bb044",
+      "current": "fe59279a19d657a694d0baf4f7e016810eae7ace2aec722d97d29c487a241ea6"
+    },
+    "src/lib/sync/jellyfin-reading.server.ts": {
+      "previous": "ab8e170db8406d7b02878d4319af2611f2bc8a51e0058b826612545c36123ef3",
+      "current": "5fc0070c5c48226069423faf32daea53d2652e4116f7f4bc15256cca340a02e0"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "c4097afd360faa36f639a9d4f5818a654bf0012cecba49034b44c1ff3e564877",
+      "current": "251325090f52a9c51748dcbe6ae671fd1492519a89be2b6f6cdde9f832cd1c0f"
+    },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "ab44890c0c7b0a58949443b807d204f67df7c25e92df099f7cd4dcc323fd2b7e",
+      "current": "0522ef54565b9e87723ae01caaaec94f20a0d83ed67767e0c3a0f8bfbfe4b249"
+    },
+    "tests/diagnostic-logging.test.ts": {
+      "previous": "ce72ff49533597234f78af9b5810be8de4172c4ffddddedcb7e78df4c47ac2ca",
+      "current": "5d0f6d41fd7e162ce4a2addc739f9f3b3d2fcb60878fd1365f557d097cbf4b82"
+    },
+    "tests/jellyfin-companion-db.test.ts": {
+      "previous": "1105530ead7ed35b7fcb69222bea7abd9ff5f7145dbbf6dd13990b1b6855dc62",
+      "current": "b13faf553ef39a1fe2ec297a692d318376327f832621417d8e64714f1e7bbd9e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360",
+      "current": "e5a900dbd8c9ed8801c25ed1461912e27ff2471331796239a2fed2ff5d25a7ca"
+    },
+    "tests/playback-continuation-db.test.ts": {
+      "previous": "cbc7df04a2fa47f3ecfb7f090973921fab1fe6ed099dbfc4455805a8ca127635",
+      "current": "e443d2579fcbf5d86a65ac67fff503721d645a348821d56408b532795560e30b"
+    },
+    "tests/player-stop-lifecycle.test.ts": {
+      "previous": "b7b8ca5b8a282d0ee8aabefd3c86f3ea3aa8483c609efff1c17d28ead264c8c2",
+      "current": "43dbfec59d30daf9aa18f4b65604c7da10675a516f98dd0ae11c55a071f263fa"
+    },
+    "tests/queue-diagnostics.test.ts": {
+      "previous": "b062c9dd781d53b8c51e18fca7aa316c4dacd4e4eb80b86b936c850fef6ffa9c",
+      "current": "bde5a5ff154c51a5370b51a039a064f7b9a04ff6add8ae3091e14bd32b892fa6"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "f2d9f9d8fe051952fc1a2ba988f8f116a14cf0ee0da383fd55875af4baa2a8a7",
+      "current": "8986538d7096138429ab4a91ddac454cbd78dfddc18b482c50c9da16c8ec11ad"
+    },
+    "tests/sequence-db.test.ts": {
+      "previous": "79025f49d8e82b65848215b27dbc79b5c692f1c34c71683aa94e3a62a5d24c65",
+      "current": "9e3b6943638da5d25f98be9b9661f83966dd8783e94764f4ed17885de5c3129f"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "4427b8f514801ca161c74cbd3ff4c0abceb793b82da80e957a0ce593567ccc57",
+      "current": "22cf1cc8ce3998d9edf6f92bb7cf9c3bca89b69bfb5cedfe0dad9e6e54a230b4"
+    },
+    "tests/steam-db.test.ts": {
+      "previous": "a95485750b4263d54ac8b6653436cff7affffad3089277fbd21ab1752c265f3e",
+      "current": "9bedcf42c12c6b4d4b182ae89c6fab66673bd39f094e656ae9827619fefc4c58"
+    }
+  }
+}

@@ -15,18 +15,35 @@
   import type {MediaView} from '#lib/ui/types.js';
   import {createResource} from '#lib/ui/resource.svelte.js';
   import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
-  let { data,modal=false,editionName,detailHref }: {data:Awaited<ReturnType<typeof import('#lib/application/media-details.server.js').loadMediaDetails>>;modal?:boolean;editionName?:string;detailHref?:string} = $props();
+  import type { Snippet } from 'svelte';
+  import type { ScreenDetailData, ScreenDetailView } from '#lib/application/media-details.server.js';
+  import {galleryAsset} from '#lib/media/gallery.js';
+  type Invitation = { item: MediaView; invitation: Snippet; trailerGrant?:string; cast: Omit<import('#lib/providers/contracts.js').CastMember, 'id'>[] };
+  let { data,modal=false,editionName,detailHref }: {data:ScreenDetailData | Invitation;modal?:boolean;editionName?:string;detailHref?:string} = $props();
   const detailUrl=$derived(modal?new URL(detailHref??`/media/${data.item.id}`,page.url.href):page.url);
-  setContext('profile-read-only',()=>!page.data.user);
-  let enriched = $state<Awaited<typeof data.enhancement> | null>(null);
-  const view = $derived(enriched ?? data);
+  const invitation = $derived('invitation' in data ? data.invitation : undefined);
+  const invitationGallery = $derived.by(()=>{
+    if (!('invitation' in data) || !data.trailerGrant) return [];
+    // Use only the shared art. Fetch no third-party thumbnail before deliberate activation.
+    const image=data.item.backdrop || data.item.poster;
+    return image ? [galleryAsset(image,'thumb','Trailer','TMDB',
+      '/api/share/trailer/'+encodeURIComponent(data.trailerGrant),'video')] : [];
+  });
+  setContext('profile-read-only',()=>!!invitation || !page.data.user);
+  let enriched = $state<ScreenDetailView | null>(null);
+  // An invitation supplies one projected item. Never resolve it as a catalogue identifier.
+  const view = $derived('invitation' in data ? {
+    item:data.item, parents:data.item.kind==='episode' && data.item.showTitle
+      ? [{...data.item,id:'invitation-show',title:data.item.showTitle,kind:'show' as const}] : [], cast:data.cast.map((person,id)=>({...person,id})), seasons:[], episodes:[], members:[], collections:[],
+    availability:[], related:[], requestable:false, next:null
+  } : enriched ?? data);
   const client=useClient();
   const edition=createResource<MediaView|null>(null);
   const item=$derived(edition.data??view.item);
   reportFailure(()=>edition.error);
   onDestroy(edition.dispose);
   $effect(()=>{
-    const id=view.item.id,cut=editionName;
+    const id=view.item.id,cut=invitation ? undefined : editionName;
     untrack(()=>{
       edition.replace(null);
       if(cut!==undefined&&!client.preview)void edition.load(signal=>client.api<MediaView>(`media/${id}/edition?name=${encodeURIComponent(cut)}`,undefined,'GET',{signal}));
@@ -44,6 +61,7 @@
       : view.availability.filter((source) => (source.edition ?? '') === selectedEdition)
   );
   $effect(() => {
+    if ('invitation' in data) return;
     const pending = data.enhancement;
     enriched = null;
     let current = true;
@@ -76,11 +94,12 @@
   <Button item checked={showSpecials} onclick={()=>showSpecials=!showSpecials}>Show specials</Button>
 {/snippet}
 
-<svelte:head><title>{item.title} · Coast</title></svelte:head><MediaDetailRows detailHref={modal?detailUrl.href:undefined} {section} {item} cast={view.cast}
+<svelte:head><title>{item.title} · Coast</title></svelte:head><MediaDetailRows invitation={!!invitation}
+ detailHref={modal?detailUrl.href:undefined} {section} {item} cast={view.cast}
  seasons={view.seasons.flatMap(season=>season.item?[season.item]:[])}
  members={view.item.kind==='season'?view.episodes:view.item.kind==='collection'?view.members:[]}>
  {#snippet children(model)}
-<MediaDetails {detailHref} {model} {section} view={{hero:!section,item,parents:view.parents,next:view.next,requestable:view.requestable,page:!!section,editionName}}>
+<MediaDetails gallery={invitationGallery} {detailHref} {model} {section} heroActions={invitation} view={{invitation:!!invitation,hero:!section,item,parents:view.parents,next:view.next,requestable:view.requestable,page:!!section,editionName}}>
   {#if section&&!modal}<Button emphasis="subtle" href={`/media/${view.item.id}`} icon="left"
       >{view.item.title}</Button
     >{/if}
@@ -153,6 +172,7 @@
     {/if}
   </section>
   {/snippet}
+  {#if !invitation}
   {#each view.collections.filter((c) => !section || section === c.id) as collection (collection.id)}
     <Shelf url={detailUrl}
       layout={section ? 'grid' : 'row'}
@@ -173,9 +193,11 @@
         ? view.members
         : view.related.filter((item) => item.kind !== 'collection')}
     />{/if}
+  {/if}
 </MediaDetails>
  {/snippet}
 </MediaDetailRows>
+{#if !invitation}
 <Dialog bind:open={episodeTracking.confirm} title="Review episode change">
   <div class="stack">
     <p>{episodeTracking.warning}</p>
@@ -211,6 +233,7 @@
   </form></Dialog
 >
 
+{/if}
 <style>
   .edition-details {
     padding: 24px 0;

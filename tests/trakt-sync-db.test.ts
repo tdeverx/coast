@@ -325,6 +325,7 @@ run('Trakt show tracking preserves Coast pauses and viewing history through drop
 run('season ratings, watchlist and mixed-list imports preserve season identity and Coast ratings',async()=>{
   const paths:string[]=[];
   const adapter=new TraktAdapter(async(path)=>{
+    if (path.includes('page=2')) return [];
     paths.push(path);const route=path.split('?')[0];
     if(route==='/sync/ratings')return[{...remoteItems[0],rating:2,rated_at:'2026-01-01T00:00:00.000Z'},{type:'season',season:{number:2,ids:{trakt:numericId+2}},show,rating:5,rated_at:'2026-01-02T00:00:00.000Z'}];
     if(route==='/sync/watchlist')return[{...remoteItems[0],listed_at:'2026-01-03T00:00:00.000Z'}];
@@ -380,6 +381,7 @@ run('committed Trakt categories and lists resume without replaying or revoking t
   const adapter=new TraktAdapter(async(path)=>{
     const route=path.split('?')[0];
     if(route==='/sync/last_activities')return{all:'2026-01-01T00:00:00.000Z'};
+    if (path.includes('page=2')) return [];
     reads.push(route);
     if(route==='/sync/ratings')return[{...remoteItems[0],rating:2,rated_at:'2026-01-01T00:00:00.000Z'},{type:'season',season:{number:2,ids:{trakt:numericId+2}},show,rating:5,rated_at:'2026-01-02T00:00:00.000Z'}];
     if(route==='/sync/watchlist')return[{...remoteItems[0],listed_at:'2026-01-03T00:00:00.000Z'}];
@@ -419,6 +421,7 @@ run('mixed-list reconciliation scopes matching and rank to media kind, including
       if(path.endsWith('/reorder'))return {updated:4,skipped_ids:[]};
       return path.endsWith('/remove')?{deleted:{shows:1},not_found:{}}:{added:{movies:2,shows:1,seasons:1},not_found:{}};
     }
+    if (path.includes('page=2')) return [];
     if(path.split('?')[0]===`/users/me/lists/${remoteListId}/items/movie,show,season,episode`)return[
       remoteItems[2],remoteItems[1],remoteItems[0],
       {id:400,type:'show',show:{title:'Unwanted show sharing a wanted movie ID',ids:{trakt:numericId+9}}},
@@ -455,10 +458,11 @@ run('an export-only account delivers native history and a private list without i
       if (route === `/search/trakt/${numericId}`) return [remoteItems[1]];
       if (route === `/sync/history/movies/${numericId}`) {
         historyReads.push(path);
+        if (path.includes('page=2')) return [];
         return writes.some(row=>row.path==='/sync/history') ? [{ id:729, watched_at:occurredAt, movie:remoteItems[1].movie }] : [];
       }
       if(route==='/users/me/lists')return [];
-      if(route==='/users/me/lists/45/items/movie,show,season,episode')return [remoteItems[1]];
+      if(route==='/users/me/lists/45/items/movie,show,season,episode')return path.includes('page=2') ? [] : [remoteItems[1]];
     }else if(init.method==='POST'){
       writes.push({path:route,body:JSON.parse(String(init.body))});
       if(route==='/users/me/lists')return {ids:{trakt:45,slug:'fixture-list'}};
@@ -477,8 +481,8 @@ run('an export-only account delivers native history and a private list without i
     expect(writes.map(row=>row.path)).toEqual(['/sync/history','/users/me/lists','/users/me/lists/45/items','/users/me/lists/45/items/reorder']);
     expect(writes[0].body.movies).toEqual([{ids:{trakt:numericId},watched_at:occurredAt}]);
     const historyPath = `/sync/history/movies/${numericId}`;
-    const dates = new URLSearchParams({ start_at: occurredAt, end_at: occurredAt, limit: '100' });
-    expect(historyReads).toEqual([`${historyPath}?limit=1`, `${historyPath}?${dates}`, `${historyPath}?${dates}`]);
+    const dates = (page:string) => new URLSearchParams({ start_at: occurredAt, end_at: '2025-03-08T12:00:59.999Z', page, limit: '100' });
+    expect(historyReads).toEqual([`${historyPath}?limit=1`, ...['1','1','2'].map(page=>`${historyPath}?${dates(page)}`)]);
     expect(await db.select().from(watchProviderLinks).where(eq(watchProviderLinks.accountId,account.syncAccountId!)))
       .toEqual([expect.objectContaining({ mediaId:movieId, reference:'729' })]);
     expect(writes[1].body.privacy).toBe('private');
@@ -585,6 +589,7 @@ run('anthology source IDs keep seasons and Trakt ratings distinct even when the 
 
     const writes: { path: string; body: unknown }[] = [];
     const adapter = new TraktAdapter(async (path, init) => {
+      if (path.includes('page=2')) return [];
       if (!init?.body) return [
         { show: fixture.showRecord(1), rating: 8, rated_at: '2026-01-11T00:00:00.000Z' },
         { show: fixture.showRecord(2), rating: 3, rated_at: '2026-01-11T00:00:00.000Z' },

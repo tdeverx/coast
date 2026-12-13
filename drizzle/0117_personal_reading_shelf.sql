@@ -1,0 +1,2 @@
+ALTER TABLE "reading_progress" ADD COLUMN "shelf_kind" text;--> statement-breakpoint
+ALTER TABLE "reading_progress" ADD CONSTRAINT "reading_progress_shelf_kind_check" CHECK ("reading_progress"."shelf_kind" in ('book','comic'));

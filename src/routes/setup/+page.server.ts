@@ -1,3 +1,4 @@
+import { authArtwork } from '#lib/auth/artwork.server.js';
 import { registrationSchema } from '#lib/auth/registration.js';
 import * as v from 'valibot';
 import type { PageServerLoad, Actions } from './$types';
@@ -9,10 +10,16 @@ import { tmdbCredential } from '#lib/providers/tmdb/credentials.js';
 import { configureInstance } from '#lib/providers/instances.server.js';
 import { setInstanceEnabled } from '#lib/application/provider-sources.server.js';
 import { getSql } from '#lib/server/db/index.js';
-export const load = (({ locals }) => {
+export const load = (async ({ locals, url }) => {
   if (!locals.setup && !locals.user) redirect(303, '/login');
-  if (!locals.setup && !locals.needsTmdb) redirect(303, '/for-you');
-  return { accountRequired: locals.setup, canConfigureTmdb: locals.user?.role === 'admin' };
+  const admin = locals.user?.role === 'admin';
+  const complete = !locals.setup && !locals.needsTmdb;
+  const requested = url.searchParams.get('step');
+  if (complete && (!admin || !['admin', 'catalogue', 'start'].includes(requested ?? ''))) redirect(303, '/for-you');
+  const step = locals.setup ? 'admin' : !admin ? 'blocked' : requested === 'admin' ? 'admin'
+    : locals.needsTmdb || requested === 'catalogue' ? 'catalogue' : 'start';
+  return { accountRequired: locals.setup, catalogueRequired: locals.needsTmdb,
+    adminName: admin ? locals.user?.username : undefined, step, authArtwork: await authArtwork() };
 }) satisfies PageServerLoad;
 export const actions = {
   account: async ({ request, cookies, url, locals, getClientAddress }) => {
@@ -26,7 +33,7 @@ export const actions = {
       return fail(e instanceof AppError ? e.status : 400, { error: v.isValiError(e) ? e.issues[0].message : e instanceof Error ? e.message : 'Setup could not be completed.' });
     }
     setSessionCookie(cookies, session.token, session.expiresAt, url);
-    redirect(303, '/setup');
+    redirect(303, locals.needsTmdb === false ? '/setup?step=start' : '/setup');
   },
   tmdb: async ({ request, locals }) => {
     try {
@@ -46,6 +53,6 @@ export const actions = {
         error:cause instanceof AppError ? cause.message : 'Coast could not connect to TMDB.',
       });
     }
-    redirect(303,'/for-you');
+    redirect(303,'/setup?step=start');
   },
 } satisfies Actions;

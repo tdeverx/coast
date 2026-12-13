@@ -3,8 +3,9 @@ import {beforeAll,expect,test} from 'bun:test';
 import {and,eq,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
+import {jobExecution,JobYield,jobCheckpointLimit} from '../src/lib/server/queue/execution';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
-import {bootstrapJellyfinUser,syncJellyfinUser,scanJellyfinLibrary,type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
+import {bootstrapJellyfinUser,syncJellyfinUser,libraryScanProgress,scanJellyfinLibrary,type JellyfinSyncContext} from '../src/lib/sync/jellyfin.server';
 import {captureScreenAccessProof,tryReuseScreenAccess,screenCensusMaxAgeMs,verifiedScreenLibraries} from '../src/lib/providers/jellyfin/access-proof.server';
 import {providerSchedule} from '../src/lib/providers/schedule';
 import {workAssessments} from '../src/lib/collection/query.server';
@@ -31,6 +32,7 @@ async function fixture(count=104,version='10.11.0') {
   const catalogue = await seedTmdbCatalogue(titles);
   const remote:Remote[]=mappings.map((item,index)=>({Id:item.externalId,Type:'Movie',Name:titles[index].title,ProviderIds:{Tmdb:catalogue[index].tmdbId},LocationType:'FileSystem',
     UserData:{Played:index===0,IsFavorite:index===0,PlayCount:index===0?7:0,PlaybackPositionTicks:index===0?90000000:0}}));
+  const direct:Remote[]=[];
   const accounts:JellyfinSyncContext[]=[];
   async function account(folders=[movies,shows],policy:Record<string,unknown>=unrestricted()) {
     const [user]=await db.insert(s.users).values({username:`access-${crypto.randomUUID()}`}).returning();
@@ -44,7 +46,8 @@ async function fixture(count=104,version='10.11.0') {
       if(url.pathname!=='/Items')throw new Error(`Unexpected fixture request ${url.pathname}`);
       const q=url.searchParams,parent=q.get('parentId'),filter=q.get('filters'),offset=Number(q.get('startIndex')??0);
       if(failOffset===offset&&!filter)throw new Error('Census interruption');
-      let items=parent===movies?remote.slice(0,count):parent===shows?remote.slice(count):remote;
+      const ids=q.get('ids')?.split(',');
+      let items=ids?[...remote,...direct].filter(item=>ids.includes(item.Id)):parent===movies?remote.slice(0,count):parent===shows?remote.slice(count):remote;
       if(connection.id!==accounts[0]?.connection.id)items=items.map(item=>({...item,UserData:{Played:false,IsFavorite:false,PlayCount:0,PlaybackPositionTicks:0}}));
       if(filter)items=items.filter(item=>filter==='IsPlayed'?item.UserData.Played:filter==='IsFavorite'?item.UserData.IsFavorite:item.UserData.PlaybackPositionTicks>0);
       return {Items:items.slice(offset,offset+100),StartIndex:offset,TotalRecordCount:items.length};
@@ -53,8 +56,44 @@ async function fixture(count=104,version='10.11.0') {
     return {context,user,requests,policy:(next:Record<string,unknown>)=>{currentPolicy=next;},folders:(next:string[])=>{currentFolders=next;},fail:(offset:number|null)=>{failOffset=offset;}};
   }
   const a=await account();
-  return {a,account,instance,titles,mappings,remote};
+  return {a,account,instance,titles,mappings,remote,direct};
 }
+
+run('a yield at the last folder retains the whole screen count through reconciliation',async()=>{
+  const {a}=await fixture(3,'12.4.0'),db=getDb(),c=a.context.connection;
+  const [job]=await db.insert(s.outboxActions).values({userId:c.userId,connectionId:c.id,accountGeneration:c.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,payload:{}}).returning();
+  const scan=()=>syncJellyfinUser(c.userId,c.id,undefined,a.context);
+  const progress=()=>libraryScanProgress(c.userId,c.id);
+  await expect(jobExecution.run({id:job.id,attempts:1,purpose:'manual',started:performance.now(),checkpoints:jobCheckpointLimit-2},scan)).rejects.toBeInstanceOf(JobYield);
+  expect(await progress()).toMatchObject({phase:'reconciling',processed:5,total:5});
+  await jobExecution.run({id:job.id,attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},scan);
+  expect(await progress()).toMatchObject({phase:'complete',processed:5,total:5});
+  expect(a.requests.filter(url=>url.pathname==='/Items')).toHaveLength(2);
+});
+
+run('a second series found through an episode requires fresh viewer evidence on repeat',async()=>{
+  const f=await fixture(1,'12.4.0'),db=getDb(),c=f.a.context.connection;
+  const show={id:crypto.randomUUID(),kind:'show' as const,title:'Series'};
+  const episode={id:crypto.randomUUID(),kind:'episode' as const,title:'Pilot'};
+  await db.insert(s.media).values([show,episode]);
+  await db.insert(s.shows).values({mediaId:show.id});
+  await db.insert(s.episodes).values({mediaId:episode.id,showId:show.id,seasonNumber:1,episodeNumber:1});
+  const [root,leaf]=await seedTmdbCatalogue([show,episode]);
+  const key=()=>crypto.randomUUID().replaceAll('-','');
+  const series={...f.remote[1],Id:key(),Name:show.title,Type:'Series',ProviderIds:{Tmdb:root.tmdbId}};
+  const parent={...series,Id:key()};
+  f.remote.push(series,{...series,Id:key(),Type:'Episode',Name:episode.title,ProviderIds:{Tmdb:leaf.tmdbId},SeriesId:parent.Id,IndexNumber:1,ParentIndexNumber:1});
+  f.direct.push(parent);
+  const scan=()=>syncJellyfinUser(c.userId,c.id,undefined,f.a.context);
+  const sources=()=>db.execute(sql`select pi.external_id,a.state,a.source->'coastListed' listed,pi.snapshot ? 'screenAccess' census
+    from availability a join provider_items pi on pi.id=a.provider_item_id where a.connection_id=${c.id} and a.media_id=${show.id} order by listed`);
+  await scan();
+  const cold=await sources();
+  expect([...cold]).toEqual([{external_id:parent.Id,state:'available',listed:false,census:false},{external_id:series.Id,state:'available',listed:true,census:true}]);
+  await scan();expect([...await sources()]).toEqual([...cold]);
+  f.direct.length=0;await scan();
+  expect((await sources()).map(row=>row.state)).toEqual(['unavailable','available']);
+});
 
 run('12.4 full inventory establishes grantable libraries and independent-account access with the same fences',async()=>{
   const f=await fixture(2,'12.4.0');

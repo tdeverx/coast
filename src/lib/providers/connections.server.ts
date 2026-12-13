@@ -12,7 +12,6 @@ import {
   syncAccounts,
 } from '#lib/server/db/schema.js';
 import { encryptCredential } from '#lib/server/security/credentials.js';
-import { getInstance } from '#lib/providers/instances.server.js';
 import { jellyfinItemKey } from './jellyfin/paging';
 import { maintenanceKinds } from '#lib/providers/tasks.js';
 import type { TraktSync } from './trakt/access';
@@ -36,9 +35,10 @@ export async function upgradeTraktIdentity(tx: Tx, current: Connection, external
 }
 
 export async function connectionFor(userId: string, connectionId: string, provider?: string) {
-  const [connection] = await getDb()
-    .select()
+  const [context] = await getDb()
+    .select({ connection: providerConnections, instance: providerInstances })
     .from(providerConnections)
+    .leftJoin(providerInstances, and(eq(providerInstances.id, providerConnections.instanceId), eq(providerInstances.enabled, true)))
     .where(
       and(
         eq(providerConnections.id, connectionId),
@@ -46,8 +46,10 @@ export async function connectionFor(userId: string, connectionId: string, provid
         eq(providerConnections.status, 'connected')
       )
     );
-  if (!connection) throw new AppError(404, 'Connect your account in Settings to continue.', 'not_found');
-  return { connection, instance: await getInstance(connection.instanceId, provider) };
+  if (!context) throw new AppError(404, 'Connect your account in Settings to continue.', 'not_found');
+  const { connection, instance } = context;
+  if (!instance || (provider && instance.provider !== provider)) throw new Error('This integration is unavailable.');
+  return { connection, instance };
 }
 
 export async function saveConnection(

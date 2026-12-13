@@ -245,7 +245,7 @@ export async function startPlayback(userId: string,input: unknown,
 export async function verifyPlaybackResume(userId: string, sessionId: string, finished=false) {
   const policy = await requireFeature(userId, 'playback');
   const [session] = await getDb().select({
-    mediaType: playbackSessions.mediaType, mediaId: playbackSessions.mediaId,
+    mediaType: playbackSessions.mediaType, mediaId: playbackSessions.mediaId, sequence: playbackSessions.sequence,
     connectionId: playbackSessions.connectionId, itemId: playbackSessions.providerItemId,
     accountGeneration:playbackSessions.accountGeneration,durationSeconds:playbackSessions.durationSeconds,state:playbackSessions.state,
   }).from(playbackSessions)
@@ -1138,8 +1138,9 @@ export async function streamPlayback(
   return new Response(body, { status: response.status, headers: outgoing });
 }
 
+type TrailerViewer = { connectionId:string; viewerId:string; shareId:string; expiresAt:number };
 /** Local trailers use the persistent native video element without creating tracking events. */
-export async function getTrailer(userId: string, mediaId: string,signal?:AbortSignal): Promise<{url:string|null;crop:import('./crop').VideoCrop|null}> {
+export async function getTrailer(userId: string, mediaId: string,signal?:AbortSignal, viewer?:TrailerViewer): Promise<{url:string|null;crop:import('./crop').VideoCrop|null}> {
   signal?.throwIfAborted();
   await requireFeature(userId,'playback');
   await requireFeature(userId,'screen');
@@ -1150,6 +1151,7 @@ export async function getTrailer(userId: string, mediaId: string,signal?:AbortSi
     .where(
       and(
         eq(availability.userId, userId),
+        viewer ? eq(availability.connectionId, viewer.connectionId) : undefined,
         eq(availability.mediaId, mediaId),
         eq(availability.state, 'available')
       )
@@ -1189,12 +1191,15 @@ export async function getTrailer(userId: string, mediaId: string,signal?:AbortSi
               connectionId: connection.id,
               trailerId: trailer.id,
               sourceId: source.id,
-              expiresAt: Date.now() + 24 * 3600000,
+              viewerId: viewer?.viewerId,
+              shareId: viewer?.shareId,
+              expiresAt: Math.min(viewer?.expiresAt ?? Infinity, Date.now() + 24 * 3600000),
             })
           );
           const crop=await providerVideoCrop(adapter,trailer.id,source,signal);
           signal?.throwIfAborted();
-          return {url:`/api/v1/trailer/${mediaId}?resource=${encodeURIComponent(token)}`,crop};
+          const route=viewer ? `/api/share/hero-stream/${viewer.shareId}` : `/api/v1/trailer/${mediaId}`;
+          return {url:`${route}?resource=${encodeURIComponent(token)}`,crop};
         }
       }
     } catch {
@@ -1206,7 +1211,8 @@ export async function getTrailer(userId: string, mediaId: string,signal?:AbortSi
 export async function streamTrailer(
   userId: string,
   mediaId: string,
-  request: Request
+  request: Request,
+  viewer?: TrailerViewer
 ): Promise<Response> {
   await requireFeature(userId,'playback');
   await requireFeature(userId,'screen');
@@ -1219,6 +1225,8 @@ export async function streamTrailer(
         userId: uuid,
         mediaId: uuid,
         connectionId: uuid,
+        viewerId: v.optional(uuid),
+        shareId: v.optional(uuid),
         trailerId: v.pipe(v.string(), v.regex(/^[\w-]+$/)),
         sourceId: v.string(),
         expiresAt: v.number(),
@@ -1228,7 +1236,9 @@ export async function streamTrailer(
   } catch {
     return new Response('Trailer unavailable.', { status: 403 });
   }
-  if (payload.userId !== userId || payload.mediaId !== mediaId || payload.expiresAt < Date.now())
+  if (payload.userId !== userId || payload.mediaId !== mediaId || payload.expiresAt <= Date.now() ||
+      payload.viewerId !== viewer?.viewerId || payload.shareId !== viewer?.shareId ||
+      (viewer && payload.connectionId !== viewer.connectionId))
     return new Response('Trailer unavailable.', { status: 403 });
   const [access] = await getDb()
     .select({ id: availability.id })

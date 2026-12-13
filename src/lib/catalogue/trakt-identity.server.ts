@@ -1,14 +1,24 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
-import { media, externalIds, episodes } from '#lib/server/db/schema.js';
+import { media, externalIds, episodes, metadataSnapshots } from '#lib/server/db/schema.js';
 import { traktEntry } from '#lib/sync/trakt-identity.server.js';
 import type { TraktRecord } from '#lib/providers/trakt/adapter.server.js';
-import { CatalogueIdentityConflict, ingestMetadata, importTmdb, refreshMedia } from './service.server';
+import { CatalogueIdentityConflict, ingestMetadata, importTmdbTitle, refreshMedia, catalogueDetails, loadSeries } from './service.server';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import { anthologySource, anthologyTmdb, anthologyTrakt, isAnthologyRoot } from './anthology.server.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
+import { attachTmdbShow, importTraktChild, importTraktShow } from './trakt-fallback.server';
+import { prepareTraktCatalogue } from './trakt-batch.server';
+import type { Metadata } from '#lib/providers/contracts.js';
 import { createTmdbCatalogueMatcher, tmdbShowIdentity } from './tmdb-match.server';
+
+// Only suppress a redundant guide refresh for an exact public identity.
+// Local bindings are checked first, so a catalogue repair takes effect immediately.
+const absentEpisodes = providerCache<boolean>(512, 5 * 60_000);
+const gapKey = (showId: string, tmdb: string, episodeId: number) => [showId, tmdb, episodeId].join(':');
+const recentlyMissing = (showId: string, tmdb: string, episodeId: number) =>
+  absentEpisodes.peek(gapKey(showId, tmdb, episodeId)) === true;
 
 const checkedAnthologies = providerCache<boolean>(128, 5 * 60_000);
 const refreshedStories = providerCache<boolean>(128, 5 * 60_000);
@@ -107,30 +117,156 @@ async function bindTraktEpisodeByTmdb(
   });
 }
 
+/** Import binds identities. Updating stale descriptions, artwork or language
+ * belongs to metadata maintenance, even for a discovery-only snapshot. */
+async function existingRoot(kind: 'movie' | 'show', ids: Record<string,string>) {
+  const [known] = await getDb().select({ saved: media })
+    .from(externalIds).innerJoin(media, eq(media.id, externalIds.mediaId))
+    .where(and(eq(externalIds.provider, 'tmdb'), eq(externalIds.mediaKind, kind),
+      eq(externalIds.externalId, ids.tmdb), eq(media.kind, kind), eq(media.catalogueExcluded, false),
+      kind === 'show' ? sql`not ${isAnthologyRoot(media.id)}` : undefined,
+      sql`exists (select 1 from ${metadataSnapshots} s where s.media_id=${media.id}
+        and s.provider='tmdb' and s.raw->>'externalId'=${ids.tmdb})`,
+      ...['imdb','tvdb'].filter(provider => ids[provider]).map(provider =>
+        sql`not exists (select 1 from external_ids x where x.media_kind=${kind} and x.provider=${provider}
+          and ((x.media_id=${media.id} and x.external_id<>${ids[provider]})
+            or (x.external_id=${ids[provider]} and x.media_id<>${media.id})))`)))
+    .limit(1);
+  return known?.saved;
+}
+
+/** Share catalogue setup and definitive missing roots within one import chunk.
+ * Transient provider failures are retried; no watch/account state is cached. */
+function resolutionContext() {
+  let configuration: ReturnType<typeof getTmdb> | undefined;
+  const configured = () => configuration ??= getTmdb();
+  const matchTmdb = createTmdbCatalogueMatcher(configured);
+  const roots = new Map<string, ReturnType<typeof importTmdbTitle>>();
+  const guides = new Map<string, Metadata[]>();
+  const checkedShows = new Set<string>();
+  const loadedShows = new Map<string, Metadata>();
+  const loadedMovies = new Map<string, Metadata>();
+  const importRoot = (kind: 'movie' | 'show', id: string, traktTvdbId?: number) => {
+    const key = JSON.stringify([kind, id, traktTvdbId]);
+    const existing = roots.get(key);
+    if (existing) return existing;
+    const result = configured().then(async adapter => {
+      if (!adapter) throw new Error('Configure TMDB in Settings to add global catalogue titles.');
+      const loaded = kind === 'movie' ? loadedMovies.get(id) : loadedShows.get(id);
+      const snapshot = loaded ?? await catalogueDetails(adapter,kind,id);
+      const item = await importTmdbTitle(adapter, kind, id, { includeRecommendations: false, traktTvdbId }, snapshot,
+        kind==='show' ? guides.get(id) : undefined);
+      if (kind==='show') checkedShows.add(id);
+      return item;
+    });
+    roots.set(key, result);
+    while (roots.size > 128) roots.delete(roots.keys().next().value!);
+    const release = () => { if (roots.get(key) === result) roots.delete(key); };
+    void result.then(release, error => {
+      if (!(error instanceof ProviderHttpError) || ![404,410].includes(error.status)) release();
+    });
+    return result;
+  };
+  const refreshShow = async (id:string, showId:string) => {
+    if (checkedShows.has(id)) return null;
+    const [verified] = await getDb().execute(sql`select 1 from external_ids x where x.media_id=${showId}
+      and x.provider='tmdb' and x.media_kind='show' and x.external_id=${id}
+      and not ${isAnthologyRoot(showId)}
+      and not exists(select 1 from external_ids other where other.media_id=x.media_id and other.provider='tmdb'
+        and other.media_kind='show' and other.external_id<>x.external_id)`);
+    if (!verified || !(await configured())) return null;
+    return importRoot('show',id);
+  };
+  return { configured, matchTmdb, importRoot, loadedMovies, loadedShows, guides, checkedShows, refreshShow, recentlyMissing };
+}
+
+export function createTraktResolver() {
+  const context = resolutionContext();
+  const resolve = (record: TraktRecord) => resolveTrakt(record, context);
+  const prepared = new WeakMap<TraktRecord, () => Promise<typeof media.$inferSelect | null>>();
+  return Object.assign((record: TraktRecord) => {
+    const ready = prepared.get(record);
+    if (!ready) return resolve(record);
+    prepared.delete(record);
+    return ready();
+  }, {
+    async prepare(records: readonly TraktRecord[], parallel = 1) {
+      context.loadedMovies.clear();
+      context.loadedShows.clear();
+      context.guides.clear();
+      context.checkedShows.clear();
+      for (const record of records) prepared.delete(record);
+      // Rewatches share a catalogue lookup, never a watch receipt. Keep
+      // conflicting aliases and differing provider metadata independent.
+      const distinct = new Map<string, TraktRecord>();
+      const repeats = new Map<TraktRecord, TraktRecord>();
+      for (const record of records) {
+        const key = JSON.stringify([record.movie, record.show, record.season, record.episode]);
+        const first = distinct.get(key);
+        if (first) repeats.set(record, first);
+        else distinct.set(key, record);
+      }
+      const results = await prepareTraktCatalogue([...distinct.values()], resolve, context, parallel);
+      for (const [record, result] of results) prepared.set(record, result);
+      for (const [record, first] of repeats) {
+        const result = results.get(first);
+        if (result) prepared.set(record, result);
+      }
+    },
+  });
+}
+
 export async function resolveTrakt(
-  record: TraktRecord
+  record: TraktRecord, context = resolutionContext()
 ): Promise<typeof media.$inferSelect | null> {
+  const { configured, matchTmdb, importRoot } = context;
   const entry = traktEntry(record);
   if (!entry) return null;
   const { item: primary, kind } = entry;
   const sourceId = record.show?.ids.tmdb ? String(record.show.ids.tmdb) : null;
   const traktTvdbId = record.show?.ids.tvdb ?? undefined;
   const storyTraktId = record.show ? String(record.show.ids.trakt) : null;
-  const [binding] = await getDb().execute<{ native: string | null; season: string | null; traktSeason: string | null; legacy: string | null }>(sql`
+  // Resolve the stored parent from the leaf itself before accepting a new
+  // TMDB claim. The incoming show ID alone cannot establish ownership.
+  const parentId = kind === 'episode' ? sql`(select show_id from episodes where media_id=binding.native)`
+    : kind === 'season' ? sql`(select show_id from seasons where media_id=binding.native)`
+    : sql`binding.native`;
+  // Read a normal Trakt binding and its media in one snapshot. Anthology
+  // resolution takes priority and can change the mapping during a refresh.
+  const [binding] = await getDb().select({
+    native: sql<string | null>`binding.native`,
+    fallback: record.show ? sql<{id:string; trakt:string} | null>`case when binding.native is not null then (
+      select jsonb_build_object('id',x.media_id,'trakt',x.external_id) from external_ids x
+      where x.media_id=${parentId} and x.provider='trakt' and x.media_kind='show'
+        and not exists(select 1 from external_ids t where t.media_id=x.media_id and t.provider='tmdb')
+        and exists(select 1 from metadata_snapshots s where s.media_id=x.media_id and s.provider='trakt')
+      order by x.external_id limit 1
+    ) end` : sql<null>`null`,
+    canonical: sql<boolean>`binding.canonical`,
+    season: sql<string | null>`binding.season`,
+    traktSeason: sql<string | null>`binding."traktSeason"`,
+    legacy: sql<string | null>`binding.legacy`,
+    item: media,
+  }).from(sql`(
     select
+      ${(kind === 'show' || kind === 'movie') && primary.ids.tmdb
+        ? sql`exists(select 1 from external_ids x where (x.provider,x.external_id,x.media_kind)=('tmdb',${String(primary.ids.tmdb)},${kind}))`
+        : sql`false`} as canonical,
       (select x.media_id from external_ids x
         where (x.provider,x.external_id,x.media_kind)=('trakt',${String(primary.ids.trakt)},${kind})) as native,
       (select x.media_id from external_ids x where (x.provider,x.external_id,x.media_kind)=(${anthologyTmdb},${sourceId},'season')) as season,
       (select x.media_id from external_ids x where (x.provider,x.external_id,x.media_kind)=(${anthologyTrakt},${storyTraktId},'season')) as "traktSeason",
       (select root.media_id from external_ids root where (root.provider,root.external_id,root.media_kind)=('tmdb',${sourceId},'show')
         and exists (select 1 from external_ids sibling where sibling.media_id=root.media_id
-          and sibling.provider='tmdb' and sibling.media_kind='show' and sibling.external_id<>root.external_id)) as legacy`);
+          and sibling.provider='tmdb' and sibling.media_kind='show' and sibling.external_id<>root.external_id)) as legacy
+    ) binding`).leftJoin(media, and(eq(media.id, sql`binding.native`), eq(media.catalogueExcluded, false),
+      kind === 'show' ? sql`not ${isAnthologyRoot(media.id)}` : undefined));
   const grouped = binding.season ?? binding.traktSeason;
   if (grouped) return groupedTraktItem(record, grouped, binding.traktSeason, binding.native);
   if (binding.legacy && sourceId)
     await checkedAnthologies(`${binding.legacy}:${sourceId}:${traktTvdbId ?? ''}`, async () => {
-      if (!(await getTmdb())) return false;
-      await importTmdb('show', sourceId, { includeEpisodes: false, includeRecommendations: false, traktTvdbId });
+      if (!(await configured())) return false;
+      await importRoot('show', sourceId, traktTvdbId);
       return true;
     });
   if (binding.legacy && sourceId) {
@@ -142,7 +278,21 @@ export async function resolveTrakt(
     if (record.episode || record.season) throw new CatalogueIdentityConflict();
     if ((await getDb().execute(sql`select 1 where ${isAnthologyRoot(binding.legacy)}`)).length) return null;
   }
-  if (binding.native) {
+  if (!binding.legacy && binding.item?.id) {
+    if (binding.fallback && binding.fallback.trakt !== storyTraktId) throw new CatalogueIdentityConflict();
+    if (binding.fallback && sourceId && record.show) {
+      const adapter = await configured();
+      if (adapter) {
+        const snapshot = await catalogueDetails(adapter,'show',sourceId);
+        const guide = await loadSeries(adapter,snapshot);
+        await attachTmdbShow(binding.fallback.id,record.show,snapshot);
+        await importTmdbTitle(adapter,'show',sourceId,{includeRecommendations:false},snapshot,guide);
+        context.checkedShows.add(sourceId);
+      }
+    }
+    return binding.item;
+  }
+  if (binding.legacy && binding.native) {
     const [item] = await getDb().select().from(media).where(and(eq(media.id, binding.native), eq(media.catalogueExcluded, false),
       kind === 'show' ? sql`not ${isAnthologyRoot(media.id)}` : undefined));
     if (item) return item;
@@ -153,10 +303,9 @@ export async function resolveTrakt(
       .map(([key, val]) => [key, String(val)])
   );
   if (kind === 'movie' || kind === 'show') {
-    if (primary.ids.tmdb && (await getTmdb())) {
-      const item = await importTmdb(kind, String(primary.ids.tmdb), {
-        includeEpisodes: false, includeRecommendations: false, traktTvdbId,
-      });
+    if (primary.ids.tmdb && (await configured())) {
+      const known = binding.canonical && !binding.legacy ? await existingRoot(kind, ids) : null;
+      const item = known ?? await importRoot(kind, String(primary.ids.tmdb), traktTvdbId);
       if (kind === 'show') {
         const [story] = await getDb().select({ id: externalIds.mediaId }).from(externalIds).where(and(
           eq(externalIds.provider, anthologyTmdb), eq(externalIds.externalId, String(primary.ids.tmdb)), eq(externalIds.mediaKind, 'season')
@@ -175,30 +324,54 @@ export async function resolveTrakt(
         .onConflictDoNothing();
       return item;
     }
-    const verified = await createTmdbCatalogueMatcher()({
+    const verified = await matchTmdb({
       kind, metadata: { title: primary.title || 'Untitled', externalIds: ids },
     });
-    if ('reason' in verified) return null;
+    if ('reason' in verified) {
+      if (kind === 'show' && record.show && !binding.native && !binding.legacy &&
+          (verified.reason === 'missing-tmdb-title' || verified.reason === 'missing-id'))
+        return importTraktShow(record.show);
+      return null;
+    }
     return ingestMetadata({
       provider: 'trakt', externalId: String(primary.ids.trakt), kind, title: primary.title || verified.saved.title,
       runtimeMinutes: 'runtime' in primary ? (primary.runtime ?? undefined) : undefined,
     }, { mediaId: verified.saved.id });
   }
   if (!record.show) return null;
-  const show = await resolveTrakt({ show: record.show });
+  const show = await resolveTrakt({ show: record.show }, context);
   if (!show) return null;
   if (show.kind === 'season') return groupedTraktItem(record, show.id);
   const tmdbId = await tmdbShowIdentity(show.id, sourceId);
   if (sourceId && !tmdbId) throw new CatalogueIdentityConflict();
   const seasonNumber = record.episode?.season ?? record.season?.number;
-  if (!tmdbId || seasonNumber === undefined) return null;
+  if (seasonNumber === undefined) return null;
+  if (!tmdbId) return importTraktChild(show.id,record);
   if (record.episode) {
     const existing = await bindTraktEpisodeByTmdb(show.id, record.show, record.episode);
     if (existing) return existing;
   }
+  // Single-record imports can bypass prepare(). Repair an absent slot once
+  // through its verified parent, never by guessing an episode from its number.
+  if (sourceId && (record.season || record.episode?.ids.tmdb)) {
+    const episodeId = record.episode?.ids.tmdb;
+    if (episodeId && recentlyMissing(show.id, sourceId, episodeId)) return null;
+    if (!context.checkedShows.has(sourceId)) {
+      const [known] = await getDb().execute(sql`select 1 from external_ids where provider='tmdb' and media_kind=${kind}
+        and external_id=${record.episode ? String(record.episode.ids.tmdb) : sourceId+':season:'+seasonNumber}`);
+      if (!known && await context.refreshShow(sourceId,show.id) && record.episode) {
+        const refreshed = await bindTraktEpisodeByTmdb(show.id,record.show,record.episode);
+        if (refreshed) return refreshed;
+      }
+    }
+    if (episodeId && context.checkedShows.has(sourceId)) {
+      absentEpisodes.store(gapKey(show.id, sourceId, episodeId), true);
+      return null;
+    }
+  }
   const title = primary.title || (kind === 'episode' ? `Episode ${record.episode?.number}`
     : seasonNumber === 0 ? 'Specials' : `Season ${seasonNumber}`);
-  const verified = await createTmdbCatalogueMatcher()({
+  const verified = await matchTmdb({
     kind, seasonNumber, episodeNumber: record.episode?.number, metadata: { title, externalIds: ids },
   }, { showId: show.id, tmdbId, seasonNumber });
   if ('reason' in verified) return null;

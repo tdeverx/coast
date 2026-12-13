@@ -30,6 +30,8 @@ export function receiveDiagnosticLevel(response: Response) {
 }
 export function browserDiagnostic(event: DiagnosticEvent, fields: Record<string, unknown> = {}) {
   try {
+    // The invitation surface has no account diagnostics endpoint.
+    if (typeof location !== 'undefined' && /^\/share\/?$/.test(location.pathname)) return;
     if (!Object.hasOwn(browserDiagnosticLevels, event)) return;
     const severity = browserDiagnosticLevels[event as keyof typeof browserDiagnosticLevels];
     if (!enabled(severity, level)) return;

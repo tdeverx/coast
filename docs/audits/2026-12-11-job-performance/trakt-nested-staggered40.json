@@ -1,0 +1,1959 @@
+{
+  "date": "2026-12-12",
+  "scope": "Trakt tracking and lists. Serial replay of recorded GETs against disposable PostgreSQL 17. No production writes, provider network traffic or export tests. Each scheduled run cloned the preceding database. The changed run injects one movie watch and a rating edit, advancing the two category clocks. The paced recording predates full season coverage. It measures the earlier selected-season catalogue only.",
+  "measurement": "One run per configuration with Coast dispatch pacing retained. Excludes network latency and worker queue waits. SQL client calls include transaction starts, exclude trigger work. CPU and memory refer to the importer. RSS uses the higher of process and periodic samples. Host free memory and swap sampled every five seconds. First-observed milestones sampled about every ten seconds.",
+  "history": "20,017 watches repaged to 250 using the original IDs, order and dates. A final empty page is mandatory. Changed TMDB request groupings are composed from the recorded responses for the same season IDs and language. An absent season with recorded 404 is left absent in a composed bundle.",
+  "previous": {
+    "cold": {
+      "seconds": 549.321,
+      "sqlClientCalls": 339416,
+      "trakt": 723,
+      "tmdb": 9756,
+      "appCpuSeconds": 72.973,
+      "sampledAppPeakMiB": 311,
+      "callsByStage": {
+        "overhead": 1232,
+        "history": 124674,
+        "progress": 230,
+        "collection": 104248,
+        "ratings": 1887,
+        "watchlist": 2243,
+        "trackingStatus": 4225,
+        "rewatch": 231,
+        "lists": 100446
+      }
+    },
+    "firstRepeat": {
+      "seconds": 7.27,
+      "sqlClientCalls": 624,
+      "trakt": 23,
+      "tmdb": 0,
+      "appCpuSeconds": 0.559,
+      "sampledAppPeakMiB": 148,
+      "callsByStage": {
+        "overhead": 71,
+        "history": 10,
+        "progress": 6,
+        "collection": 6,
+        "ratings": 337,
+        "watchlist": 10,
+        "trackingStatus": 6,
+        "rewatch": 168,
+        "lists": 10
+      }
+    },
+    "steady": {
+      "seconds": 2.357,
+      "sqlClientCalls": 274,
+      "trakt": 9,
+      "tmdb": 0,
+      "appCpuSeconds": 0.304,
+      "sampledAppPeakMiB": 73,
+      "callsByStage": {
+        "overhead": 52,
+        "history": 10,
+        "progress": 6,
+        "collection": 6,
+        "ratings": 6,
+        "watchlist": 6,
+        "trackingStatus": 10,
+        "rewatch": 168,
+        "lists": 10
+      }
+    },
+    "changed": {
+      "seconds": 69.61,
+      "sqlClientCalls": 7641,
+      "trakt": 229,
+      "tmdb": 8,
+      "appCpuSeconds": 3.639,
+      "sampledAppPeakMiB": 177,
+      "callsByStage": {
+        "overhead": 401,
+        "history": 6680,
+        "progress": 10,
+        "collection": 6,
+        "ratings": 350,
+        "watchlist": 10,
+        "trackingStatus": 6,
+        "rewatch": 168,
+        "lists": 10
+      }
+    },
+    "afterChange": {
+      "seconds": 2.438,
+      "sqlClientCalls": 274,
+      "trakt": 9,
+      "tmdb": 0,
+      "appCpuSeconds": 0.296,
+      "sampledAppPeakMiB": 81,
+      "callsByStage": {
+        "overhead": 52,
+        "history": 10,
+        "progress": 6,
+        "collection": 6,
+        "ratings": 6,
+        "watchlist": 6,
+        "trackingStatus": 10,
+        "rewatch": 168,
+        "lists": 10
+      }
+    }
+  },
+  "intermediate": {
+    "nestedBeforeGrouping": {
+      "seconds": 560.847,
+      "sqlClientCalls": 260044,
+      "trakt": 603,
+      "tmdb": 9757,
+      "appCpuSeconds": 59.199,
+      "sampledAppPeakMiB": 283,
+      "minimumHostFreePercent": 49,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 60,
+        "medianMs": 0.336,
+        "p95Ms": 1.1
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 200,
+          "seconds": 371.698,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 47
+        },
+        "trakt.lists-import": {
+          "chunks": 60,
+          "seconds": 188.924,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 4
+        }
+      },
+      "firstObservedSeconds": {
+        "firstWatch": 30.16,
+        "historyDone": 130.17,
+        "progressDone": 130.17,
+        "collectionDone": 360.24
+      },
+      "callsByStage": {
+        "overhead": 1138,
+        "history": 123220,
+        "progress": 230,
+        "collection": 104269,
+        "ratings": 1870,
+        "watchlist": 2225,
+        "trackingStatus": 4225,
+        "rewatch": 240,
+        "lists": 22627
+      },
+      "callsByPath": {
+        "remaining": 17418,
+        "otherCatalogue": 43575,
+        "metadata": 90348,
+        "bulkInserts": 65239,
+        "membership": 23454,
+        "batchApply": 9553,
+        "rollups": 2872,
+        "reconciliation": 7585
+      },
+      "getCounts": {
+        "tmdb:/:id/find/:id": 4,
+        "tmdb:/:id/find/:imdb": 3,
+        "tmdb:/:id/movie/:id": 4009,
+        "tmdb:/:id/tv/:id": 4092,
+        "tmdb:/:id/tv/:id/season/:id": 1649,
+        "trakt:/search/tmdb/:id": 1,
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "composedSeasonRequests": 32
+    },
+    "grouped100HistoryOnly": {
+      "sqlClientCalls": 28005,
+      "note": "History completed. Discarded total and wall time after database became unresponsive during lists. Earlier runs used a 1 GiB VM, the final run a fresh 1.5 GiB VM with the same two CPUs and PostgreSQL version."
+    }
+  },
+  "dispatchPaced": {
+    "cold": {
+      "seconds": 501.864,
+      "sqlClientCalls": 49311,
+      "trakt": 603,
+      "tmdb": 9119,
+      "appCpuSeconds": 46.461,
+      "sampledAppPeakMiB": 345,
+      "minimumHostFreePercent": 38,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 54,
+        "medianMs": 0.44,
+        "p95Ms": 1.652
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 149,
+          "seconds": 312.498,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 47
+        },
+        "trakt.lists-import": {
+          "chunks": 60,
+          "seconds": 189.153,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 4
+        }
+      },
+      "firstObservedSeconds": {
+        "firstWatch": 30.17,
+        "historyDone": 110.18,
+        "progressDone": 120.19,
+        "collectionDone": 300.22
+      },
+      "callsByStage": {
+        "overhead": 928,
+        "history": 8871,
+        "progress": 230,
+        "collection": 15158,
+        "ratings": 1868,
+        "watchlist": 2225,
+        "trackingStatus": 4223,
+        "rewatch": 240,
+        "lists": 15568
+      },
+      "callsByPath": {
+        "remaining": 11917,
+        "otherCatalogue": 17001,
+        "bulkInserts": 3166,
+        "batchApply": 5877,
+        "rollups": 398,
+        "metadata": 2513,
+        "membership": 854,
+        "reconciliation": 7585
+      },
+      "getCounts": {
+        "tmdb:/:id/find/:id": 4,
+        "tmdb:/:id/find/:imdb": 3,
+        "tmdb:/:id/movie/:id": 4009,
+        "tmdb:/:id/tv/:id": 4092,
+        "tmdb:/:id/tv/:id/season/:id": 1011,
+        "trakt:/search/tmdb/:id": 1,
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "composedSeasonRequests": 264
+    },
+    "firstRepeat": {
+      "seconds": 16.477,
+      "sqlClientCalls": 533,
+      "trakt": 23,
+      "tmdb": 0,
+      "appCpuSeconds": 0.631,
+      "sampledAppPeakMiB": 110,
+      "minimumHostFreePercent": 42,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 5,
+        "medianMs": 0.299,
+        "p95Ms": 1.078
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 7,
+          "seconds": 16.168,
+          "imported": 1,
+          "review": 0,
+          "unmatched": 0
+        },
+        "trakt.lists-import": {
+          "chunks": 1,
+          "seconds": 0.017,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "firstObservedSeconds": {},
+      "callsByStage": {
+        "overhead": 72,
+        "history": 10,
+        "progress": 6,
+        "collection": 6,
+        "ratings": 337,
+        "watchlist": 10,
+        "trackingStatus": 6,
+        "rewatch": 76,
+        "lists": 10
+      },
+      "callsByPath": {
+        "remaining": 489,
+        "otherCatalogue": 3,
+        "reconciliation": 41
+      },
+      "getCounts": {
+        "trakt:/sync/last_activities": 11,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0
+    },
+    "steady": {
+      "seconds": 2.402,
+      "sqlClientCalls": 182,
+      "trakt": 9,
+      "tmdb": 0,
+      "appCpuSeconds": 0.264,
+      "sampledAppPeakMiB": 85,
+      "minimumHostFreePercent": 46,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 4,
+        "medianMs": 0.477,
+        "p95Ms": 0.524
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 3,
+          "seconds": 1.992,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        },
+        "trakt.lists-import": {
+          "chunks": 1,
+          "seconds": 0.225,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "firstObservedSeconds": {},
+      "callsByStage": {
+        "overhead": 52,
+        "history": 10,
+        "progress": 6,
+        "collection": 6,
+        "ratings": 6,
+        "watchlist": 6,
+        "trackingStatus": 10,
+        "rewatch": 76,
+        "lists": 10
+      },
+      "callsByPath": {
+        "remaining": 182
+      },
+      "getCounts": {
+        "trakt:/sync/last_activities": 7,
+        "trakt:/sync/progress/watched": 2
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0
+    },
+    "changed": {
+      "seconds": 34.45,
+      "sqlClientCalls": 2411,
+      "trakt": 109,
+      "tmdb": 8,
+      "appCpuSeconds": 2.41,
+      "sampledAppPeakMiB": 165,
+      "minimumHostFreePercent": 46,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 7,
+        "medianMs": 0.415,
+        "p95Ms": 1.85
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 32,
+          "seconds": 34.219,
+          "imported": 2,
+          "review": 0,
+          "unmatched": 15
+        },
+        "trakt.lists-import": {
+          "chunks": 1,
+          "seconds": 0.017,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "firstObservedSeconds": {},
+      "callsByStage": {
+        "overhead": 174,
+        "history": 1769,
+        "progress": 10,
+        "collection": 6,
+        "ratings": 350,
+        "watchlist": 10,
+        "trackingStatus": 6,
+        "rewatch": 76,
+        "lists": 10
+      },
+      "callsByPath": {
+        "remaining": 2165,
+        "otherCatalogue": 118,
+        "batchApply": 36,
+        "reconciliation": 88,
+        "rollups": 4
+      },
+      "getCounts": {
+        "tmdb:/:id/tv/:id/season/:id": 8,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 15,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10
+      },
+      "linkedWatches": 20003,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0
+    },
+    "afterChange": {
+      "seconds": 2.518,
+      "sqlClientCalls": 182,
+      "trakt": 9,
+      "tmdb": 0,
+      "appCpuSeconds": 0.27,
+      "sampledAppPeakMiB": 78,
+      "minimumHostFreePercent": 44,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 4,
+        "medianMs": 0.434,
+        "p95Ms": 0.506
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 3,
+          "seconds": 1.985,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        },
+        "trakt.lists-import": {
+          "chunks": 1,
+          "seconds": 0.205,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 0
+        }
+      },
+      "firstObservedSeconds": {},
+      "callsByStage": {
+        "overhead": 52,
+        "history": 10,
+        "progress": 6,
+        "collection": 6,
+        "ratings": 6,
+        "watchlist": 6,
+        "trackingStatus": 10,
+        "rewatch": 76,
+        "lists": 10
+      },
+      "callsByPath": {
+        "remaining": 182
+      },
+      "getCounts": {
+        "trakt:/sync/last_activities": 7,
+        "trakt:/sync/progress/watched": 2
+      },
+      "linkedWatches": 20003,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0
+    }
+  },
+  "dispatchPacedChecks": {
+    "cold": {
+      "ratings": 927,
+      "source": 20017,
+      "links": 20002,
+      "payloads": 83708,
+      "tracking": 37513,
+      "catalogue": 103882,
+      "snapshots": 8,
+      "issues": 49,
+      "members": 7185,
+      "values": 50690
+    },
+    "lists": 23,
+    "fallback": {
+      "parents": 1,
+      "seasons": 19,
+      "episodes": 73,
+      "plays": 73,
+      "refs": 73,
+      "distinct_events": 73,
+      "tmdb_claims": 0
+    },
+    "unmatchedHistory": 15,
+    "incorrectlyLinked": 0,
+    "differences": {
+      "firstRepeat": {
+        "ratings": {
+          "missing": 0,
+          "extra": 1,
+          "changed": 0
+        },
+        "values": {
+          "missing": 0,
+          "extra": 1,
+          "changed": 0
+        }
+      },
+      "steady": {},
+      "changed": {
+        "ratings": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 1
+        },
+        "links": {
+          "missing": 0,
+          "extra": 1,
+          "changed": 0
+        },
+        "tracking": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 2
+        },
+        "values": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 1
+        }
+      },
+      "afterChange": {}
+    }
+  },
+  "coldDifferences": {},
+  "generatedImportComparisons": [
+    {
+      "fixture": "movies",
+      "phase": "cold",
+      "previousCalls": 78,
+      "currentCalls": 78,
+      "changes": [],
+      "tmdb": 12,
+      "trakt": 6
+    },
+    {
+      "fixture": "movies",
+      "phase": "warm",
+      "previousCalls": 49,
+      "currentCalls": 49,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    },
+    {
+      "fixture": "show",
+      "phase": "cold",
+      "previousCalls": 132,
+      "currentCalls": 96,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 6
+    },
+    {
+      "fixture": "show",
+      "phase": "warm",
+      "previousCalls": 49,
+      "currentCalls": 49,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    },
+    {
+      "fixture": "repeated",
+      "phase": "cold",
+      "previousCalls": 128,
+      "currentCalls": 78,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 6
+    },
+    {
+      "fixture": "repeated",
+      "phase": "warm",
+      "previousCalls": 49,
+      "currentCalls": 49,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    },
+    {
+      "fixture": "large-show",
+      "phase": "cold",
+      "previousCalls": 801,
+      "currentCalls": 229,
+      "changes": [],
+      "tmdb": 29,
+      "trakt": 7
+    },
+    {
+      "fixture": "large-show",
+      "phase": "warm",
+      "previousCalls": 96,
+      "currentCalls": 83,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 7
+    },
+    {
+      "fixture": "show-activity",
+      "phase": "cold",
+      "previousCalls": 338,
+      "currentCalls": 302,
+      "changes": [],
+      "tmdb": 1,
+      "trakt": 22
+    },
+    {
+      "fixture": "show-activity",
+      "phase": "warm",
+      "previousCalls": 171,
+      "currentCalls": 171,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 22
+    },
+    {
+      "fixture": "mixed-show",
+      "phase": "cold",
+      "previousCalls": 115,
+      "currentCalls": 101,
+      "changes": [],
+      "tmdb": 2,
+      "trakt": 5
+    },
+    {
+      "fixture": "mixed-show",
+      "phase": "warm",
+      "previousCalls": 59,
+      "currentCalls": 59,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 5
+    },
+    {
+      "fixture": "missing-parent",
+      "phase": "cold",
+      "previousCalls": 129,
+      "currentCalls": 128,
+      "changes": [],
+      "tmdb": 2,
+      "trakt": 5
+    },
+    {
+      "fixture": "missing-parent",
+      "phase": "warm",
+      "previousCalls": 129,
+      "currentCalls": 128,
+      "changes": [],
+      "tmdb": 2,
+      "trakt": 5
+    },
+    {
+      "fixture": "activity-during-apply",
+      "phase": "cold",
+      "previousCalls": 147,
+      "currentCalls": 147,
+      "changes": [],
+      "tmdb": 12,
+      "trakt": 10
+    },
+    {
+      "fixture": "activity-during-apply",
+      "phase": "warm",
+      "previousCalls": 49,
+      "currentCalls": 49,
+      "changes": [],
+      "tmdb": 0,
+      "trakt": 6
+    }
+  ],
+  "coveredBy": {
+    "metadataSnapshots": "TMDB content hashes exclude children and refresh timestamps. Season and series hashes aggregate stored children by slot and locale. Existing snapshots acquire hashes on refresh.",
+    "tracking": "Per profile, category, title, season and leaf. List leaves include the header and ordered entries. Provider account, policy, sync decisions and evidence are checked separately. Changes in Trakt cannot be inferred from local hashes."
+  },
+  "baselineCounts": {
+    "ratings": 927,
+    "source": 20017,
+    "links": 20002,
+    "payloads": 83708,
+    "tracking": 37513,
+    "catalogue": 103882,
+    "snapshots": 8,
+    "issues": 49,
+    "members": 7185,
+    "values": 50690
+  },
+  "storage": {
+    "cardinality": {
+      "nodes": 63302,
+      "pending": 205,
+      "roots": 8,
+      "allocated_bytes": 22765568
+    },
+    "metadata": {
+      "tmdb_snapshots": 50092,
+      "catalogue_hashed": 50092,
+      "hash_bytes": 3306072
+    },
+    "plays": {
+      "titles": 20002,
+      "discrepancies": 0
+    },
+    "ordering": {
+      "series": 558,
+      "discrepancies": 0
+    },
+    "links": {
+      "total": 20002,
+      "distinct_plays": 20002
+    }
+  },
+  "unmatchedHistoryReasons": {
+    "episode/no-verified-match": 15
+  },
+  "mixedTrackingTrial": {
+    "scope": "Isolated replay only. Same captured input and disposable PostgreSQL. One trial queue action. Stage all categories, prioritise titles with history or resume positions, match up to 40 roots and 250 title/episode keys per group. All distinct plays and list ordinals retained. Existing cleanup and per-list reconciliation. First sample with all watch links is not a completed removal census.",
+    "observations": 57927,
+    "groups": 288,
+    "overlapWithHistory": {
+      "collection": {
+        "rows": 29532,
+        "sameItem": 14142,
+        "distinctRoots": 2752,
+        "rootsOutsideHistory": 1933
+      },
+      "lists": {
+        "rows": 7185,
+        "sameItem": 281,
+        "distinctRoots": 6340,
+        "rootsOutsideHistory": 5551
+      }
+    },
+    "separate": {
+      "seconds": 501.864,
+      "sqlClientCalls": 49311,
+      "trakt": 603,
+      "tmdb": 9119,
+      "appCpuSeconds": 46.461,
+      "sampledAppPeakMiB": 345,
+      "minimumHostFreePercent": 38,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 54,
+        "medianMs": 0.44,
+        "p95Ms": 1.652
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 149,
+          "seconds": 312.498,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 47
+        },
+        "trakt.lists-import": {
+          "chunks": 60,
+          "seconds": 189.153,
+          "imported": 0,
+          "review": 0,
+          "unmatched": 4
+        }
+      },
+      "firstObservedSeconds": {
+        "firstWatch": 30.17,
+        "historyDone": 110.18,
+        "progressDone": 120.19,
+        "collectionDone": 300.22
+      },
+      "getCounts": {
+        "tmdb:/:id/find/:id": 4,
+        "tmdb:/:id/find/:imdb": 3,
+        "tmdb:/:id/movie/:id": 4009,
+        "tmdb:/:id/tv/:id": 4092,
+        "tmdb:/:id/tv/:id/season/:id": 1011,
+        "trakt:/search/tmdb/:id": 1,
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "clientInsertCalls": {
+        "tracking_events": 520,
+        "tracking_state": 527,
+        "watch_provider_links": 95,
+        "ratings": 61,
+        "sync_values": 589
+      },
+      "catalogueClientCalls": 23534,
+      "metadataIngestCalls": 2273,
+      "batchTransactions": 509,
+      "allWatchesObservedSeconds": 110.18
+    },
+    "sharedTransaction": {
+      "seconds": 465.074,
+      "sqlClientCalls": 69230,
+      "trakt": 603,
+      "tmdb": 8442,
+      "appCpuSeconds": 47.951,
+      "sampledAppPeakMiB": 329,
+      "minimumHostFreePercent": 38,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 49,
+        "medianMs": 0.441,
+        "p95Ms": 4.308
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 163,
+          "seconds": 464.827,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 51
+        }
+      },
+      "firstObservedSeconds": {
+        "firstWatch": 150.27,
+        "historyDone": 450.59,
+        "progressDone": 450.59,
+        "collectionDone": 450.59
+      },
+      "getCounts": {
+        "tmdb:/:id/find/:id": 4,
+        "tmdb:/:id/find/:imdb": 3,
+        "tmdb:/:id/movie/:id": 4009,
+        "tmdb:/:id/tv/:id": 4092,
+        "tmdb:/:id/tv/:id/season/:id": 334,
+        "trakt:/search/tmdb/:id": 1,
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "clientInsertCalls": {
+        "tracking_events": 616,
+        "tracking_state": 623,
+        "watch_provider_links": 109,
+        "ratings": 105,
+        "sync_values": 729
+      },
+      "catalogueClientCalls": 47905,
+      "metadataIngestCalls": 18014,
+      "batchTransactions": 288,
+      "allWatchesObservedSeconds": 230.34
+    },
+    "sharedTransactionParity": {
+      "unmatchedHistory": 15,
+      "incorrectlyLinked": 0,
+      "differences": {
+        "payloads": {
+          "missing": 1,
+          "extra": 1,
+          "changed": 167
+        },
+        "tracking": {
+          "missing": 1,
+          "extra": 1,
+          "changed": 189
+        },
+        "catalogue": {
+          "missing": 1,
+          "extra": 0,
+          "changed": 0
+        },
+        "members": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 3
+        }
+      },
+      "counts": null,
+      "incompleteShows": 0,
+      "incompleteSeasons": 0,
+      "listTargetDifferences": 3
+    },
+    "groupedIdentities": {
+      "seconds": 465.582,
+      "sqlClientCalls": 42145,
+      "trakt": 603,
+      "tmdb": 8442,
+      "appCpuSeconds": 43.624,
+      "sampledAppPeakMiB": 343,
+      "minimumHostFreePercent": 35,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 49,
+        "medianMs": 0.368,
+        "p95Ms": 1.764
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 163,
+          "seconds": 465.123,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 51
+        }
+      },
+      "firstObservedSeconds": {
+        "firstWatch": 150.45,
+        "historyDone": 452.51,
+        "progressDone": 452.51,
+        "collectionDone": 452.51
+      },
+      "getCounts": {
+        "tmdb:/:id/find/:id": 4,
+        "tmdb:/:id/find/:imdb": 3,
+        "tmdb:/:id/movie/:id": 4009,
+        "tmdb:/:id/tv/:id": 4092,
+        "tmdb:/:id/tv/:id/season/:id": 334,
+        "trakt:/search/tmdb/:id": 1,
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "clientInsertCalls": {
+        "tracking_events": 616,
+        "tracking_state": 623,
+        "watch_provider_links": 109,
+        "ratings": 105,
+        "sync_values": 729
+      },
+      "catalogueClientCalls": 20822,
+      "metadataIngestCalls": 3005,
+      "batchTransactions": 288,
+      "allWatchesObservedSeconds": 240.51
+    },
+    "groupedIdentitiesParity": {
+      "unmatchedHistory": 15,
+      "incorrectlyLinked": 0,
+      "differences": {
+        "payloads": {
+          "missing": 1,
+          "extra": 1,
+          "changed": 167
+        },
+        "tracking": {
+          "missing": 1,
+          "extra": 1,
+          "changed": 189
+        },
+        "catalogue": {
+          "missing": 1,
+          "extra": 0,
+          "changed": 0
+        },
+        "members": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 3
+        }
+      },
+      "counts": {
+        "1 -> 0": 189
+      },
+      "incompleteShows": 124,
+      "incompleteSeasons": 65,
+      "listTargetDifferences": 3
+    },
+    "bulkWriteProbe": {
+      "seconds": 115.982,
+      "sqlClientCalls": 35059,
+      "trakt": 603,
+      "tmdb": 8442,
+      "appCpuSeconds": 22.572,
+      "sampledAppPeakMiB": 376,
+      "minimumHostFreePercent": 35,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 14,
+        "medianMs": 0.393,
+        "p95Ms": 2.195
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 163,
+          "seconds": 115.713,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 51
+        }
+      },
+      "firstObservedSeconds": {
+        "firstWatch": 10.91,
+        "historyDone": 114.36,
+        "progressDone": 114.36,
+        "collectionDone": 114.36
+      },
+      "getCounts": {
+        "tmdb:/:id/find/:id": 4,
+        "tmdb:/:id/find/:imdb": 3,
+        "tmdb:/:id/movie/:id": 4009,
+        "tmdb:/:id/tv/:id": 4092,
+        "tmdb:/:id/tv/:id/season/:id": 334,
+        "trakt:/search/tmdb/:id": 1,
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "clientInsertCalls": {
+        "tracking_events": 290,
+        "tracking_state": 297,
+        "watch_provider_links": 109,
+        "ratings": 105,
+        "sync_values": 298
+      },
+      "catalogueClientCalls": 20822,
+      "metadataIngestCalls": 3005,
+      "batchTransactions": 288,
+      "allWatchesObservedSeconds": 70.32
+    },
+    "bulkWriteParity": {
+      "unmatchedHistory": 15,
+      "incorrectlyLinked": 0,
+      "differences": {
+        "payloads": {
+          "missing": 1,
+          "extra": 1,
+          "changed": 167
+        },
+        "tracking": {
+          "missing": 1,
+          "extra": 1,
+          "changed": 189
+        },
+        "catalogue": {
+          "missing": 1,
+          "extra": 0,
+          "changed": 0
+        },
+        "members": {
+          "missing": 0,
+          "extra": 0,
+          "changed": 3
+        }
+      },
+      "counts": {
+        "1 -> 0": 189
+      },
+      "incompleteShows": 124,
+      "incompleteSeasons": 65,
+      "listTargetDifferences": 3
+    },
+    "limits": "The first two variants use application pacing. The bulk write probe disables pacing in the private replay for SQL counts only. Its elapsed time is not a speed comparison. No export, independent queue retry or production acceptance testing."
+  },
+  "fixedCatalogue": {
+    "scope": "Private offline prototype. Clones of one populated catalogue with personal state cleared. The harness resolves titles from the same frozen aliases, with anthology mappings preferred. Includes raw intake, staging, application and cleanup. No provider pacing or network. No cold matching or catalogue writes in this comparison. Process-local planning cursor for a single replay worker. Separate list ordering and cleanup. These times are not full cold sync times.",
+    "separate": {
+      "follow": {
+        "seconds": 0.491,
+        "sqlClientCalls": 182,
+        "trakt": 9,
+        "tmdb": 0,
+        "appCpuSeconds": 0.192,
+        "sampledAppPeakMiB": 84,
+        "minimumHostFreePercent": 41,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 4,
+          "medianMs": 0.227,
+          "p95Ms": 0.229
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 3,
+            "seconds": 0.273,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          },
+          "trakt.lists-import": {
+            "chunks": 1,
+            "seconds": 0.013,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/last_activities": 7,
+          "trakt:/sync/progress/watched": 2
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 0,
+          "tracking_state": 0,
+          "watch_provider_links": 0,
+          "ratings": 0,
+          "sync_values": 0
+        }
+      },
+      "changed": {
+        "seconds": 9.842,
+        "sqlClientCalls": 2262,
+        "trakt": 109,
+        "tmdb": 0,
+        "appCpuSeconds": 1.409,
+        "sampledAppPeakMiB": 161,
+        "minimumHostFreePercent": 39,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 4,
+          "medianMs": 1.103,
+          "p95Ms": 1.307
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 32,
+            "seconds": 9.627,
+            "imported": 2,
+            "review": 0,
+            "unmatched": 15
+          },
+          "trakt.lists-import": {
+            "chunks": 1,
+            "seconds": 0.032,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 15,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10
+        },
+        "linkedWatches": 20003,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 1,
+          "tracking_state": 1,
+          "watch_provider_links": 1,
+          "ratings": 1,
+          "sync_values": 4
+        }
+      },
+      "first": {
+        "seconds": 55.752,
+        "sqlClientCalls": 25442,
+        "trakt": 602,
+        "tmdb": 0,
+        "appCpuSeconds": 8.427,
+        "sampledAppPeakMiB": 249,
+        "minimumHostFreePercent": 39,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 9,
+          "medianMs": 0.376,
+          "p95Ms": 2.433
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 149,
+            "seconds": 50.544,
+            "imported": 50690,
+            "review": 0,
+            "unmatched": 47
+          },
+          "trakt.lists-import": {
+            "chunks": 60,
+            "seconds": 4.912,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 4
+          }
+        },
+        "firstObservedSeconds": {
+          "firstWatch": 10.26,
+          "historyDone": 20.27,
+          "progressDone": 20.27,
+          "collectionDone": 50.39
+        },
+        "getCounts": {
+          "trakt:/sync/collection/episodes": 278,
+          "trakt:/sync/collection/movies": 18,
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 122,
+          "trakt:/sync/playback": 1,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10,
+          "trakt:/sync/watchlist": 1,
+          "trakt:/users/hidden/dropped": 3,
+          "trakt:/users/me/lists": 1,
+          "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 520,
+          "tracking_state": 527,
+          "watch_provider_links": 95,
+          "ratings": 61,
+          "sync_values": 589
+        }
+      }
+    },
+    "combined": {
+      "follow": {
+        "seconds": 0.406,
+        "sqlClientCalls": 184,
+        "trakt": 7,
+        "tmdb": 0,
+        "appCpuSeconds": 0.181,
+        "sampledAppPeakMiB": 79,
+        "minimumHostFreePercent": 42,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.216,
+          "p95Ms": 0.242
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 3,
+            "seconds": 0.26,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/last_activities": 5,
+          "trakt:/sync/progress/watched": 2
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 0,
+          "tracking_state": 0,
+          "watch_provider_links": 0,
+          "ratings": 0,
+          "sync_values": 0
+        }
+      },
+      "changed": {
+        "seconds": 11.305,
+        "sqlClientCalls": 3562,
+        "trakt": 108,
+        "tmdb": 0,
+        "appCpuSeconds": 1.585,
+        "sampledAppPeakMiB": 174,
+        "minimumHostFreePercent": 40,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 4,
+          "medianMs": 0.376,
+          "p95Ms": 2.237
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 41,
+            "seconds": 11.087,
+            "imported": 2,
+            "review": 0,
+            "unmatched": 15
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 14,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10
+        },
+        "linkedWatches": 20003,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 1,
+          "tracking_state": 1,
+          "watch_provider_links": 1,
+          "ratings": 1,
+          "sync_values": 4
+        }
+      },
+      "first": {
+        "seconds": 50.323,
+        "sqlClientCalls": 14067,
+        "trakt": 602,
+        "tmdb": 0,
+        "appCpuSeconds": 7.0,
+        "sampledAppPeakMiB": 295,
+        "minimumHostFreePercent": 37,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 8,
+          "medianMs": 0.401,
+          "p95Ms": 0.844
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 163,
+            "seconds": 50.168,
+            "imported": 50690,
+            "review": 0,
+            "unmatched": 51
+          }
+        },
+        "firstObservedSeconds": {
+          "firstWatch": 10.47,
+          "historyDone": 50.19,
+          "progressDone": 50.19,
+          "collectionDone": 50.19
+        },
+        "getCounts": {
+          "trakt:/sync/collection/episodes": 278,
+          "trakt:/sync/collection/movies": 18,
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 122,
+          "trakt:/sync/playback": 1,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10,
+          "trakt:/sync/watchlist": 1,
+          "trakt:/users/hidden/dropped": 3,
+          "trakt:/users/me/lists": 1,
+          "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 290,
+          "tracking_state": 297,
+          "watch_provider_links": 109,
+          "ratings": 105,
+          "sync_values": 298
+        }
+      }
+    },
+    "dense": {
+      "follow": {
+        "seconds": 0.541,
+        "sqlClientCalls": 184,
+        "trakt": 7,
+        "tmdb": 0,
+        "appCpuSeconds": 0.19,
+        "sampledAppPeakMiB": 86,
+        "minimumHostFreePercent": 40,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.263,
+          "p95Ms": 0.332
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 3,
+            "seconds": 0.289,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/last_activities": 5,
+          "trakt:/sync/progress/watched": 2
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 0,
+          "tracking_state": 0,
+          "watch_provider_links": 0,
+          "ratings": 0,
+          "sync_values": 0
+        }
+      },
+      "changed": {
+        "seconds": 7.335,
+        "sqlClientCalls": 2164,
+        "trakt": 108,
+        "tmdb": 0,
+        "appCpuSeconds": 1.276,
+        "sampledAppPeakMiB": 144,
+        "minimumHostFreePercent": 37,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.406,
+          "p95Ms": 0.471
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 31,
+            "seconds": 7.162,
+            "imported": 2,
+            "review": 0,
+            "unmatched": 15
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 14,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10
+        },
+        "linkedWatches": 20003,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 1,
+          "tracking_state": 1,
+          "watch_provider_links": 1,
+          "ratings": 1,
+          "sync_values": 4
+        }
+      },
+      "again": {
+        "seconds": 0.445,
+        "sqlClientCalls": 184,
+        "trakt": 7,
+        "tmdb": 0,
+        "appCpuSeconds": 0.19,
+        "sampledAppPeakMiB": 83,
+        "minimumHostFreePercent": 39,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.178,
+          "p95Ms": 0.317
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 3,
+            "seconds": 0.278,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/last_activities": 5,
+          "trakt:/sync/progress/watched": 2
+        },
+        "linkedWatches": 20003,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 0,
+          "tracking_state": 0,
+          "watch_provider_links": 0,
+          "ratings": 0,
+          "sync_values": 0
+        }
+      },
+      "first": {
+        "seconds": 46.409,
+        "sqlClientCalls": 12018,
+        "trakt": 602,
+        "tmdb": 0,
+        "appCpuSeconds": 7.205,
+        "sampledAppPeakMiB": 273,
+        "minimumHostFreePercent": 36,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 7,
+          "medianMs": 0.437,
+          "p95Ms": 1.11
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 139,
+            "seconds": 46.183,
+            "imported": 50690,
+            "review": 0,
+            "unmatched": 51
+          }
+        },
+        "firstObservedSeconds": {
+          "firstWatch": 10.57
+        },
+        "getCounts": {
+          "trakt:/sync/collection/episodes": 278,
+          "trakt:/sync/collection/movies": 18,
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 122,
+          "trakt:/sync/playback": 1,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10,
+          "trakt:/sync/watchlist": 1,
+          "trakt:/users/hidden/dropped": 3,
+          "trakt:/users/me/lists": 1,
+          "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 172,
+          "tracking_state": 179,
+          "watch_provider_links": 94,
+          "ratings": 91,
+          "sync_values": 180
+        }
+      }
+    },
+    "denseWithoutWholeItems": {
+      "seconds": 50.036,
+      "sqlClientCalls": 22115,
+      "trakt": 602,
+      "tmdb": 0,
+      "appCpuSeconds": 7.634,
+      "sampledAppPeakMiB": 304,
+      "minimumHostFreePercent": 38,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 7,
+        "medianMs": 0.307,
+        "p95Ms": 0.479
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 139,
+          "seconds": 49.777,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 51
+        }
+      },
+      "firstObservedSeconds": {},
+      "getCounts": {
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "clientInsertCalls": {
+        "tracking_events": 417,
+        "tracking_state": 424,
+        "watch_provider_links": 338,
+        "ratings": 91,
+        "sync_values": 425
+      }
+    },
+    "method": "Combined uses 288 bounded shared batches. Dense removes the 40-root matching limit after resolution, keeps whole items within the 250-record per feed and 650-reference total limits, and checks up to 500 existing observations before scheduling changed items. One run per configuration. Unchanged and edited runs clone the previous result. Verified the additional watch and edited rating exactly once in both edited snapshots.",
+    "data": {
+      "ratings": 927,
+      "source": 20017,
+      "links": 20002,
+      "payloads": 83708,
+      "tracking": 37513,
+      "catalogue": 103882,
+      "snapshots": 8,
+      "issues": 49,
+      "members": 7185,
+      "values": 50690
+    },
+    "differences": {
+      "privdetail": {},
+      "densedetail": {},
+      "densedelta": {},
+      "densefollow": {},
+      "denseagain": {}
+    },
+    "packedPages": {
+      "seconds": 42.803,
+      "sqlClientCalls": 8180,
+      "trakt": 602,
+      "tmdb": 0,
+      "appCpuSeconds": 5.666,
+      "sampledAppPeakMiB": 299,
+      "minimumHostFreePercent": 37,
+      "hostSwapGrowthMiB": 0.0,
+      "foregroundProbe": {
+        "samples": 7,
+        "medianMs": 0.358,
+        "p95Ms": 0.539
+      },
+      "jobs": {
+        "trakt.import": {
+          "chunks": 61,
+          "seconds": 42.576,
+          "imported": 50690,
+          "review": 0,
+          "unmatched": 51
+        }
+      },
+      "firstObservedSeconds": {},
+      "getCounts": {
+        "trakt:/sync/collection/episodes": 278,
+        "trakt:/sync/collection/movies": 18,
+        "trakt:/sync/history": 82,
+        "trakt:/sync/last_activities": 122,
+        "trakt:/sync/playback": 1,
+        "trakt:/sync/progress/watched": 2,
+        "trakt:/sync/ratings": 10,
+        "trakt:/sync/watchlist": 1,
+        "trakt:/users/hidden/dropped": 3,
+        "trakt:/users/me/lists": 1,
+        "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+      },
+      "linkedWatches": 20002,
+      "issues": 49,
+      "retries": 0,
+      "networkRequests": 0,
+      "replayMisses": 0,
+      "outboundJobs": 0,
+      "clientInsertCalls": {
+        "tracking_events": 172,
+        "tracking_state": 179,
+        "watch_provider_links": 94,
+        "ratings": 91,
+        "sync_values": 180
+      }
+    },
+    "packedWide": {
+      "follow": {
+        "seconds": 0.554,
+        "sqlClientCalls": 174,
+        "trakt": 7,
+        "tmdb": 0,
+        "appCpuSeconds": 0.188,
+        "sampledAppPeakMiB": 74,
+        "minimumHostFreePercent": 40,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.167,
+          "p95Ms": 0.875
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 3,
+            "seconds": 0.272,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/last_activities": 5,
+          "trakt:/sync/progress/watched": 2
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 0,
+          "tracking_state": 0,
+          "watch_provider_links": 0,
+          "ratings": 0,
+          "sync_values": 0
+        }
+      },
+      "changed": {
+        "seconds": 6.281,
+        "sqlClientCalls": 1192,
+        "trakt": 107,
+        "tmdb": 0,
+        "appCpuSeconds": 0.956,
+        "sampledAppPeakMiB": 201,
+        "minimumHostFreePercent": 37,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.322,
+          "p95Ms": 0.387
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 13,
+            "seconds": 6.081,
+            "imported": 2,
+            "review": 0,
+            "unmatched": 15
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 13,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10
+        },
+        "linkedWatches": 20003,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 1,
+          "tracking_state": 1,
+          "watch_provider_links": 1,
+          "ratings": 1,
+          "sync_values": 4
+        }
+      },
+      "again": {
+        "seconds": 0.481,
+        "sqlClientCalls": 174,
+        "trakt": 7,
+        "tmdb": 0,
+        "appCpuSeconds": 0.181,
+        "sampledAppPeakMiB": 74,
+        "minimumHostFreePercent": 35,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 3,
+          "medianMs": 0.256,
+          "p95Ms": 0.321
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 3,
+            "seconds": 0.284,
+            "imported": 0,
+            "review": 0,
+            "unmatched": 0
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/last_activities": 5,
+          "trakt:/sync/progress/watched": 2
+        },
+        "linkedWatches": 20003,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 0,
+          "tracking_state": 0,
+          "watch_provider_links": 0,
+          "ratings": 0,
+          "sync_values": 0
+        }
+      },
+      "first": {
+        "seconds": 39.225,
+        "sqlClientCalls": 5900,
+        "trakt": 602,
+        "tmdb": 0,
+        "appCpuSeconds": 6.128,
+        "sampledAppPeakMiB": 320,
+        "minimumHostFreePercent": 40,
+        "hostSwapGrowthMiB": 0.0,
+        "foregroundProbe": {
+          "samples": 6,
+          "medianMs": 0.474,
+          "p95Ms": 1.454
+        },
+        "jobs": {
+          "trakt.import": {
+            "chunks": 39,
+            "seconds": 39.007,
+            "imported": 50690,
+            "review": 0,
+            "unmatched": 51
+          }
+        },
+        "firstObservedSeconds": {},
+        "getCounts": {
+          "trakt:/sync/collection/episodes": 278,
+          "trakt:/sync/collection/movies": 18,
+          "trakt:/sync/history": 82,
+          "trakt:/sync/last_activities": 122,
+          "trakt:/sync/playback": 1,
+          "trakt:/sync/progress/watched": 2,
+          "trakt:/sync/ratings": 10,
+          "trakt:/sync/watchlist": 1,
+          "trakt:/users/hidden/dropped": 3,
+          "trakt:/users/me/lists": 1,
+          "trakt:/users/me/lists/:id/items/movie,show,season,episode": 84
+        },
+        "linkedWatches": 20002,
+        "issues": 49,
+        "retries": 0,
+        "networkRequests": 0,
+        "replayMisses": 0,
+        "outboundJobs": 0,
+        "clientInsertCalls": {
+          "tracking_events": 61,
+          "tracking_state": 68,
+          "watch_provider_links": 32,
+          "ratings": 32,
+          "sync_values": 69
+        }
+      }
+    },
+    "packedDifferences": {
+      "pagesparity": {},
+      "wideparity": {},
+      "widedelta": {},
+      "widefollow": {},
+      "wideagain": {}
+    },
+    "packedMethod": "Stage up to eight pages, 1,000 items or two seconds per transaction. Keep the final empty history page. Try 750 resolved items and 1,800 total references per mixed write, check 1,000 existing observations before planning. Single-worker offline experiment only."
+  }
+}

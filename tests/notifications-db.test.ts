@@ -1,4 +1,5 @@
 import {beforeAll,afterAll,test,expect} from 'bun:test';
+import {createFeedbackNotifications} from '../src/lib/ui/controls/feedback-notifications';
 import {getSql,getDb} from '../src/lib/server/db';
 import {sql} from 'drizzle-orm';
 import {notificationInbox,notificationToasts,notificationUnread,markNotification,markNotificationsRead,markNotificationsSeen} from '../src/lib/server/notifications/inbox';
@@ -203,20 +204,168 @@ run('feedback is own-user idempotent plain text, already toast-hidden and visibl
  const db=getSql(),id=crypto.randomUUID(),notice={id,text:'Saving progress…',kind:'info' as const,pending:true};
  const managed:SessionUser={...user,access:{libraryOnly:true}};
  try{
-  await recordFeedbackNotifications(user,{viewerId:user.id,notices:[notice]});
-  const [first]=await db`select * from notifications where user_id=${user.id} and source_key=${'feedback:'+id}`;
-  await recordFeedbackNotifications(user,{viewerId:user.id,notices:[{...notice,text:'Progress could not be saved.',kind:'error',pending:false}]});
-  const rows=await db`select * from notifications where user_id=${user.id} and source_key=${'feedback:'+id}`;
-  expect(rows).toHaveLength(1);expect(rows[0].id).toBe(first.id);expect(rows[0].created_at).toEqual(first.created_at);
-  expect(rows[0]).toMatchObject({kind:'action-feedback',title:'Progress could not be saved.',read_at:null,dismissed_at:null,data:{feedback:{kind:'error',pending:false}}});
-  expect(rows[0].toast_hidden_at).not.toBeNull();expect((await notificationToasts(user)).some(row=>row.id===first.id)).toBe(false);
-  expect((await notificationInbox(managed)).items.find(row=>row.id===first.id)?.title).toBe('Progress could not be saved.');
+  const send=(...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const rows=()=>db`select * from notifications where user_id=${user.id} and kind='action-feedback' and dismissed_at is null`;
+  await send(notice,{...notice,text:'Saved.',pending:false});
+  expect(await rows()).toHaveLength(0);
+  const failure={...notice,text:'Progress could not be saved.',kind:'error',pending:false};
+  await send(failure);
+  const [first]=await rows();
+  const repeat={...failure,id:crypto.randomUUID()};
+  await send(repeat);await send({...failure,resolved:true});
+  const visible=await rows();
+  expect(visible).toHaveLength(1);expect(visible[0].id).toBe(first.id);expect(visible[0].created_at).toEqual(first.created_at);
+  expect(visible[0]).toMatchObject({kind:'action-feedback',title:failure.text,read_at:null,data:{feedback:{kind:'error',pending:false}}});
+  expect(first.toast_hidden_at).not.toBeNull();expect((await notificationToasts(user)).some(row=>row.id===first.id)).toBe(false);
+  expect((await notificationInbox(managed)).items.find(row=>row.id===first.id)?.title).toBe(failure.text);
+  await send({...repeat,resolved:true});expect(await rows()).toHaveLength(0);
+  await send({...failure,id:crypto.randomUUID()});expect((await rows())[0].id).not.toBe(first.id);
   await expect(recordFeedbackNotifications(other,{viewerId:user.id,notices:[notice]})).rejects.toMatchObject({status:409});
   await expect(recordFeedbackNotifications(user,{viewerId:user.id,notices:[{...notice,href:'https://actor.invalid'}]})).rejects.toThrow();
   await expect(recordFeedbackNotifications(user,{viewerId:user.id,notices:Array.from({length:21},()=>notice)})).rejects.toThrow();
-  expect((await db`select id from notifications where user_id=${other.id} and source_key=${'feedback:'+id}`)).toHaveLength(0);
- }finally{await db`delete from notifications where user_id=${user.id} and source_key=${'feedback:'+id}`;}
+  expect((await db`select id from notifications where user_id=${other.id} and kind='action-feedback'`)).toHaveLength(0);
+ }finally{await db`delete from notifications where user_id=${user.id} and kind='action-feedback'`;}
 });
+run('dismissing feedback suppresses retries but leaves a new same-text failure unread without another toast',async()=>{
+ const db=getSql(), text='Unable to save this change.';
+ const first={id:crypto.randomUUID(),text,kind:'error',pending:false};
+ const next={...first,id:crypto.randomUUID()};
+ const send=(...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+ const visible=async()=>(await notificationInbox(user,{kind:'action-feedback'})).items.filter(item=>item.title===text);
+ const before=await notificationUnread(user);
+ try{
+  await send(first);
+  const [old]=await visible();
+  await markNotification(user,old.id,'dismiss');
+  await send(first,first);
+  expect(await visible()).toHaveLength(0);
+  expect(await notificationUnread(user)).toBe(before);
+  await Promise.all([send(next),send(next)]);
+  const current=await visible();
+  expect(current).toHaveLength(1);
+  expect(current[0].readAt).toBeNull();
+  expect(await notificationUnread(user)).toBe(before+1);
+  await send(first);
+  await send({...first,resolved:true});
+  expect(await visible()).toEqual(current);
+  expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
+  await markNotification(user,current[0].id,'read');
+  await send(next);
+  expect(await notificationUnread(user)).toBe(before);
+  await send({...next,resolved:true});
+  await send(next);
+  expect(await visible()).toHaveLength(0);
+
+  const third={...first,id:crypto.randomUUID()}, fourth={...first,id:crypto.randomUUID()};
+  await send(third);
+  const [previous]=await visible();
+  await markNotification(user,previous.id,'dismiss');
+  await send(fourth);
+  await send({...third,resolved:true});
+  const latest=await visible();
+  expect(latest).toHaveLength(1);
+  expect(latest[0].id).not.toBe(previous.id);
+  expect(latest[0].readAt).toBeNull();
+  expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
+ }finally{await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;}
+});
+run('a lost response in one tab cannot replace or resolve a newer same-text failure in another', async () => {
+  const db = getSql(), text = 'Could not update this list.';
+  const first = {id:crypto.randomUUID(),text,kind:'error' as const,pending:false};
+  const second = {...first,id:crypto.randomUUID()};
+  const save = (...notices:unknown[]) => recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const visible = async () => (await notificationInbox(user,{kind:'action-feedback'})).items.filter(row=>row.title===text);
+  const lost = Promise.withResolvers<void>();
+  let attempts = 0;
+  const tab = createFeedbackNotifications({
+    viewer:()=>user.id,
+    save:async (_,batch)=>{
+      await save(...batch);
+      if (++attempts === 1) throw Error('Response lost after commit');
+    },
+    failure:()=>lost.resolve(), recovered:()=>{}, changed:()=>{},
+  });
+  const disconnect = tab.connect();
+  try {
+    tab.record(first);
+    await lost.promise;
+    const before = await visible();
+    expect(before).toHaveLength(1);
+    await save(second);
+    expect(await tab.retry()).toBe(true);
+    expect(tab.pending).toBe(0);
+    await save({...first,resolved:true});
+    expect(await visible()).toEqual(before);
+    expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
+    await save({...second,resolved:true});
+    expect(await visible()).toHaveLength(0);
+    await save(first,second);
+    expect(await visible()).toHaveLength(0);
+  } finally {
+    disconnect();
+    await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+  }
+});
+
+run('concurrent batches retain all coalesced deliveries across dismissal and a new failure', async () => {
+  const db = getSql(), text = 'Failed to update playback.';
+  const reports = Array.from({length:4},()=>({id:crypto.randomUUID(),text,kind:'error',pending:false}));
+  const save = (...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const active = () => db`select id,read_at,data#>>'{feedback,occurrence}' as current from notifications
+    where user_id=${user.id} and kind='action-feedback' and title=${text} and dismissed_at is null`;
+  try {
+    await Promise.all([save(reports[0],reports[1]),save(reports[2],reports[3])]);
+    const current = await active();
+    expect(current).toHaveLength(1);
+    expect([reports[1].id,reports[3].id]).toContain(current[0].current);
+    const older = reports.filter(report=>report.id!==current[0].current);
+    await Promise.all([save(...older),save(...older.map(report=>({...report,resolved:true})))]);
+    expect(await active()).toEqual(current);
+    await markNotification(user,current[0].id,'dismiss');
+    await save(...older);
+    expect(await active()).toHaveLength(0);
+    const next = {...reports[0],id:crypto.randomUUID()};
+    await save(next);
+    await save(...reports);
+    const fresh = await active();
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]).toMatchObject({current:next.id,read_at:null});
+    expect(fresh[0].id).not.toBe(current[0].id);
+    await save({...next,resolved:true});
+    expect(await active()).toHaveLength(0);
+  } finally {
+    await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+  }
+});
+run('feedback receipts stay bounded per viewer and text, including legacy active rows', async () => {
+  const db = getSql(), text = 'Could not change the selection.';
+  const reports = Array.from({length:220},()=>({id:crypto.randomUUID(),text,kind:'error',pending:false}));
+  const save = (...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const rows = () => db`select data->'feedback' as feedback from notifications
+    where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+  try {
+    await save(reports[0]);
+    await db`update notifications set data=data #- '{feedback,previous}'
+      where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+    await save(reports[1],reports[0]);
+    expect((await rows())[0].feedback).toMatchObject({occurrence:reports[1].id,previous:[reports[0].id]});
+    for (let i=0;i<reports.length;i+=20) await save(...reports.slice(i,i+20));
+    const stored = await rows();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].feedback.occurrence).toBe(reports.at(-1)!.id);
+    expect(stored[0].feedback.previous).toEqual(reports.slice(-200,-1).map(report=>report.id));
+    await save(reports[20],reports[218]);
+    expect(await rows()).toEqual(stored);
+    await recordFeedbackNotifications(other,{viewerId:other.id,notices:[reports[20]]});
+    expect((await notificationInbox(other,{kind:'action-feedback'})).items.some(item=>item.title===text)).toBe(true);
+    await save({...reports[20],text:text+' Again.'});
+    expect((await notificationInbox(user,{kind:'action-feedback'})).items.some(item=>item.title===text+' Again.')).toBe(true);
+  } finally {
+    await db`delete from notifications where user_id in (${user.id},${other.id}) and kind='action-feedback'
+      and title in (${text},${text+' Again.'})`;
+  }
+});
+
 run('toast stamps retain actual screen and canonical music destinations',async()=>{
  const db=getSql(),track=crypto.randomUUID(),key='stamp-href-'+crypto.randomUUID();
  await db`insert into works(id,category,kind) values(${track},'music','track')`;

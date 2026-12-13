@@ -25,6 +25,7 @@ export type ShelfPagination =
   | { kind: 'cursor'; hasMore: boolean }
   | { kind: 'pages'; page: number; pages: number; firstPage?: number; append: boolean; infinite?:boolean; automatic?:boolean; controls: 'none' | 'header' | 'footer' | 'both'; url?: (page: number) => string };
 export interface ShelfSource {
+  readonly showIdentity?: boolean;
   readonly enrichSocial?:boolean;
   readonly pagination: ShelfPagination;
   readonly groups?: ShelfGroup[];

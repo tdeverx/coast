@@ -1,0 +1,36 @@
+{
+  "epoch": "terminal-pause-2026-12-13",
+  "baseline": "fcc27f0fbea252bd2f69834984049e7716a2dfcf",
+  "blanketAcceptance": false,
+  "review": [
+    "The player defers the final pause and time update to ended. Older clients cannot queue a 100% Trakt pause.",
+    "An existing terminal pause is skipped on dispatch without sending a scrobble or recording a receipt. Stop confirmation and queue dependencies are unchanged.",
+    "Controlled playback and delivery checks only. Real provider acceptance remains separate."
+  ],
+  "files": {
+    "src/lib/sync/changes.server.ts": {
+      "previous": "97372b82da6ebcb65cbf4f345bdd9d49face46e9246015249f58a77f71351f67",
+      "current": "491eb04d78ac9ee0c7517313fe4746b8f0aaf010f467cdac15d6566092028adf"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "8483b6a444721d36fa15b206f27fe60224386b4ab6c3940b2dd23476b780c9f6",
+      "current": "d345ad5268045ab45968c62db65a2d21e95fa2a2a3a646c62cae1574d6ceeab2"
+    },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "0522ef54565b9e87723ae01caaaec94f20a0d83ed67767e0c3a0f8bfbfe4b249",
+      "current": "6b043968428ba5e60dcc46622936fc8cdb362f3376a1eb612635ab4f06fdc190"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8ba344c1c83a76071b8564b1328b4f83a5fa30b9fdd09c5d7f65b746673d988b",
+      "current": "c959095c4140ef9cfb29510813946e2295e39f153236a5aa5c43e04b2b7321ee"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "1b0b3fdde2df67c38af1d36d48503a049a03f394110202a42bc0dc349309bee5",
+      "current": "e29fb8246fced52940253151343cec74c6d042582c9d9ddc94df27d394bd16f2"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "22cf1cc8ce3998d9edf6f92bb7cf9c3bca89b69bfb5cedfe0dad9e6e54a230b4",
+      "current": "6c069b1ab0d7a6c5f3a394e3ef6f7267567b5ddb045f2e3f2de3da2d09d3cd05"
+    }
+  }
+}

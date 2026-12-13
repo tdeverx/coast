@@ -99,7 +99,7 @@ export async function gameDetails(userId: string | null, gameId: string, selecte
   const [group]=await db.execute<{id:string}>(sql`select coast_game_root(${gameId}::uuid) as id`);
   const rootId=group.id;
   if(selectedVersion)uuid(selectedVersion);
-  const versions=await db.select({...getTableColumns(games),catalogueFacts:sql<import('#lib/games/model.js').GameCatalogueFacts>`${games.catalogueFacts}-'reviews'`,available:userId?ownedGameAvailable(userId,sql`games.id`,false):sql<boolean>`false`,variantKind:gameVariants.kind}).from(games).leftJoin(gameVariants,eq(gameVariants.gameId,games.id)).where(sql`(${games.groupRootId}=${rootId}::uuid or ${games.id}=${rootId}::uuid)`).orderBy(games.title,games.id);
+  const versions=await db.select({...getTableColumns(games),catalogueFacts:sql<import('#lib/games/model.js').GameCatalogueFacts>`${games.catalogueFacts}-'reviews'`,available:userId?ownedGameAvailable(userId,'games',false):sql<boolean>`false`,variantKind:gameVariants.kind}).from(games).leftJoin(gameVariants,eq(gameVariants.gameId,games.id)).where(sql`(${games.groupRootId}=${rootId}::uuid or ${games.id}=${rootId}::uuid)`).orderBy(games.title,games.id);
   if(!versions.length)throw new DomainError('Game not found.',404,'not_found');
   const requested=selectedVersion??(gameId!==rootId?gameId:null);
   if(requested&&!versions.some(version=>version.id===requested))throw new DomainError('Game version not found.',404,'not_found');
@@ -288,9 +288,11 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
   const identities=[{provider,externalId},...linked];
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(73001621)`);
-    for(const key of identities.map(i=>`game:${i.provider}:${i.externalId}`).sort())
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
-    const known = await tx.select().from(gameExternalIds).where(sql`(${sql.join(identities.map(i=>sql`(provider=${i.provider} and external_id=${i.externalId})`),sql` or `)})`);
+    const keys = [...new Set(identities.map(i=>`game:${i.provider}:${i.externalId}`))].sort();
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(k,0))
+      from jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb) with ordinality as locks(k,n) order by n`);
+    const match = sql`(${sql.join(identities.map(i=>sql`(provider=${i.provider} and external_id=${i.externalId})`),sql` or `)})`;
+    const known = await tx.select().from(gameExternalIds).where(match);
     if(new Set(known.map(i=>i.gameId)).size>1)throw new DomainError('Verified game identities refer to different records. Review the mapping.',409,'identity_conflict');
     const identity=known[0];
     let game: typeof games.$inferSelect;
@@ -300,12 +302,17 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
     } else {
       [game] = await tx.insert(games).values({...values,catalogueFacts}).returning();
     }
-    for (const id of identities) {
-      await tx.insert(gameExternalIds).values({gameId:game.id,...id}).onConflictDoNothing();
-      const [saved]=await tx.select().from(gameExternalIds).where(and(eq(gameExternalIds.provider,id.provider),eq(gameExternalIds.externalId,id.externalId)));
-      if(saved.gameId!==game.id)throw new DomainError('This game identity changed. Retry the import.',409,'identity_conflict');
+    const missing = identities.filter(id=>!known.some(row=>row.provider===id.provider && row.externalId===id.externalId));
+    if (missing.length) {
+      await tx.insert(gameExternalIds).values(missing.map(id=>({gameId:game.id,...id}))).onConflictDoNothing();
+      const linked = await tx.select().from(gameExternalIds).where(match);
+      if (linked.length!==keys.length || linked.some(row=>row.gameId!==game.id))
+        throw new DomainError('This game identity changed. Retry the import.',409,'identity_conflict');
     }
-    await tx.insert(workFeatures).values({workId:game.id,provider,features:tasteFeatures}).onConflictDoUpdate({target:[workFeatures.workId,workFeatures.provider],set:{features:tasteFeatures,updatedAt:new Date()}});
+    await tx.insert(workFeatures).values({workId:game.id,provider,features:tasteFeatures}).onConflictDoUpdate({
+      target:[workFeatures.workId,workFeatures.provider],set:{features:tasteFeatures,updatedAt:new Date()},
+      setWhere:sql`${workFeatures.features} is distinct from excluded.features`,
+    });
     if(parentGame&&relationship&&!await linkGameVariant(tx,game.id,parentGame.id,relationship,provider))throw new DomainError('Game relationships conflict. Review the mapping.',409,'identity_conflict');
     else if(parentKnown)await tx.delete(gameVariants).where(and(eq(gameVariants.gameId,game.id),eq(gameVariants.provider,provider),sql`${gameVariants.kind} is null`));
     return { ...game, category, identities };
@@ -321,11 +328,11 @@ export async function gamePresentationMetadata(ids:string[],records?:GameCardWor
    select g.id,coalesce(g.group_root_id,g.id) as root_id,
     (select catalogue_facts->'artwork' from games where id=coalesce(g.group_root_id,g.id)) as artwork,
     (select catalogue_facts->'steamGallery' from games where id=coalesce(g.group_root_id,g.id)) as steam_gallery,
-    ${viewerId?ownedGameAvailable(viewerId,sql`g.id`):sql`false`} as available,
+    ${viewerId?ownedGameAvailable(viewerId,'g'):sql`false`} as available,
     ${viewerId?sql`exists(select 1 from tracking_state t where t.user_id=${viewerId} and t.media_id=coalesce(g.group_root_id,g.id) and t.collected)`:sql`false`} as collected,
     array(select distinct p from games m cross join unnest(m.platforms) p where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) order by p) as platforms,
     (select count(*)::int from games m where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id))) as version_count,
-    ${viewerId?sql`not exists(select 1 from games m left join game_variants v on v.game_id=m.id where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) and v.kind is distinct from 'playtest' and ${ownedGameAvailable(viewerId,sql`m.id`,false)})`:sql`false`} as playtest_only
+    ${viewerId?sql`not exists(select 1 from games m left join game_variants v on v.game_id=m.id where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) and v.kind is distinct from 'playtest' and ${ownedGameAvailable(viewerId,'m',false)})`:sql`false`} as playtest_only
    from games g where g.id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
   const rootIds=[...new Set(Array.from(roots,row=>row.root_id))];
   const rootRows=await db.select(gameCardColumns).from(games).where(sql`${games.id} in (${sql.join(rootIds.map(id=>sql`${id}::uuid`),sql`,`)})`);

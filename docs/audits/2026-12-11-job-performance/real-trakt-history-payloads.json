@@ -1,0 +1,177 @@
+{
+  "at": "2026-12-11T22:01:37.618Z",
+  "boundary": "Fourbounded GETs aftercoldheadline; onepagepervariant, sequential sample, not latencybenchmark. Currentheaderitemcount differsfrom earlier frozenhistory; preservefrozen dataset. No sourcewrites, noreconciliation.",
+  "elapsedMs": 2725.846042,
+  "payloadComparison": [
+    {
+      "variant": "full",
+      "requestedLimit": 100,
+      "responseHeaders": {
+        "status": 200,
+        "pagination": {
+          "page": "1",
+          "limit": "100",
+          "item-count": "20006",
+          "page-count": "201"
+        },
+        "rate": {
+          "contentType": "application/json",
+          "serverDate": "2026-12-11T22:01:35.000Z"
+        }
+      },
+      "elapsedMs": 601.33125,
+      "decodedBytes": 281365,
+      "schemaValid": true,
+      "records": 100,
+      "sameWatchIdsAsFirst": true,
+      "samePrefixWatchIdsAsFirst": true,
+      "fields": {
+        "movies": 0,
+        "episodes": 100,
+        "exactWatchId": 100,
+        "watchedAt": 100,
+        "episodeSeason": 100,
+        "episodeNumber": 100,
+        "movieRuntime": 0,
+        "showRuntime": 100,
+        "episodeRuntime": 100,
+        "primaryTraktId": 100,
+        "primaryTmdbId": 100,
+        "primaryImdbId": 95,
+        "primaryTvdbId": 100,
+        "showTraktId": 100,
+        "showTmdbId": 100,
+        "showImdbId": 100,
+        "showTvdbId": 100
+      }
+    },
+    {
+      "variant": "base",
+      "requestedLimit": 250,
+      "responseHeaders": {
+        "status": 200,
+        "pagination": {
+          "page": "1",
+          "limit": "250",
+          "item-count": "20006",
+          "page-count": "81"
+        },
+        "rate": {
+          "contentType": "application/json",
+          "serverDate": "2026-12-11T22:01:36.000Z"
+        }
+      },
+      "elapsedMs": 574.397875,
+      "decodedBytes": 124991,
+      "schemaValid": true,
+      "records": 250,
+      "sameWatchIdsAsFirst": false,
+      "samePrefixWatchIdsAsFirst": true,
+      "fields": {
+        "movies": 9,
+        "episodes": 241,
+        "exactWatchId": 250,
+        "watchedAt": 250,
+        "episodeSeason": 241,
+        "episodeNumber": 241,
+        "movieRuntime": 0,
+        "showRuntime": 0,
+        "episodeRuntime": 0,
+        "primaryTraktId": 250,
+        "primaryTmdbId": 250,
+        "primaryImdbId": 241,
+        "primaryTvdbId": 241,
+        "showTraktId": 241,
+        "showTmdbId": 241,
+        "showImdbId": 241,
+        "showTvdbId": 241
+      }
+    },
+    {
+      "variant": "full",
+      "requestedLimit": 250,
+      "responseHeaders": {
+        "status": 200,
+        "pagination": {
+          "page": "1",
+          "limit": "250",
+          "item-count": "20006",
+          "page-count": "81"
+        },
+        "rate": {
+          "contentType": "application/json",
+          "serverDate": "2026-12-11T22:01:37.000Z"
+        }
+      },
+      "elapsedMs": 705.863167,
+      "decodedBytes": 703576,
+      "schemaValid": true,
+      "records": 250,
+      "sameWatchIdsAsFirst": false,
+      "samePrefixWatchIdsAsFirst": true,
+      "fields": {
+        "movies": 9,
+        "episodes": 241,
+        "exactWatchId": 250,
+        "watchedAt": 250,
+        "episodeSeason": 241,
+        "episodeNumber": 241,
+        "movieRuntime": 9,
+        "showRuntime": 241,
+        "episodeRuntime": 241,
+        "primaryTraktId": 250,
+        "primaryTmdbId": 250,
+        "primaryImdbId": 241,
+        "primaryTvdbId": 241,
+        "showTraktId": 241,
+        "showTmdbId": 241,
+        "showImdbId": 241,
+        "showTvdbId": 241
+      }
+    },
+    {
+      "variant": "base",
+      "requestedLimit": 100,
+      "responseHeaders": {
+        "status": 200,
+        "pagination": {
+          "page": "1",
+          "limit": "100",
+          "item-count": "20006",
+          "page-count": "201"
+        },
+        "rate": {
+          "contentType": "application/json",
+          "serverDate": "2026-12-11T22:01:37.000Z"
+        }
+      },
+      "elapsedMs": 444.05449999999973,
+      "decodedBytes": 51458,
+      "schemaValid": true,
+      "records": 100,
+      "sameWatchIdsAsFirst": true,
+      "samePrefixWatchIdsAsFirst": true,
+      "fields": {
+        "movies": 0,
+        "episodes": 100,
+        "exactWatchId": 100,
+        "watchedAt": 100,
+        "episodeSeason": 100,
+        "episodeNumber": 100,
+        "movieRuntime": 0,
+        "showRuntime": 0,
+        "episodeRuntime": 0,
+        "primaryTraktId": 100,
+        "primaryTmdbId": 100,
+        "primaryImdbId": 95,
+        "primaryTvdbId": 100,
+        "showTraktId": 100,
+        "showTmdbId": 100,
+        "showImdbId": 100,
+        "showTvdbId": 100
+      }
+    }
+  ],
+  "blockedWrites": 0,
+  "outboundJobs": 0
+}

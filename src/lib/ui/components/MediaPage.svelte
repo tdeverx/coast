@@ -13,7 +13,7 @@
   let {
     children, hero = true, item, items = [], collection, parents = [], context = 'details', next = null,
     requestable = false, heroActions, heroContent, commands = [], links = [], sections = [], error = '', back,
-    details = false, page, editionName,heroAlignment='left', class: className = '',
+    invitation = false, details = false, page, editionName,heroAlignment='left', class: className = '',
   }: {
     children?: Snippet;
     hero?: boolean;
@@ -32,6 +32,7 @@
     error?: string;
     back?: { href: string; label: string };
     editionName?:string;heroAlignment?:'left'|'center'|'adaptive';details?: boolean;
+    invitation?: boolean;
     page?: boolean;
     class?: string;
   } = $props();
@@ -44,7 +45,7 @@
   {@render heroActions?.()}
 {/snippet}
 {#if heroContent}{@render heroContent()}
-{:else if hasHero}<MediaHero alignment={heroAlignment} {editionName} {item} {items} {collection} {parents} {context} {next} {requestable} actions={commands.length || heroActions ? actionControls : undefined} />{/if}
+{:else if hasHero}<MediaHero {invitation} alignment={heroAlignment} {editionName} {item} {items} {collection} {parents} {context} {next} {requestable} actions={commands.length || heroActions ? actionControls : undefined} />{/if}
 <div class={`content ${className}`} class:details class:page={page ?? !hasHero} class:route-content={!hasHero && !details}>
   {#if back}<Button emphasis="subtle" href={back.href} icon="left">{back.label}</Button>{/if}
 

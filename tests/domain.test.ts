@@ -54,6 +54,28 @@ describe('canonical tracking rules', () => {
     expect(unwatched.watched).toBe(false);
     expect(unwatched.lastWatchedAt).toEqual(rewatched.lastWatchedAt);
   });
+  test('distinct history counts older and tied plays without replacing later activity', () => {
+    const lastWatchedAt = new Date('2025-01-02T00:00:00Z');
+    const previous = { ...emptyTrackingState(), watched:true, playCount:2, positionSeconds:600,
+      durationSeconds:6000, lastWatchedAt, dropped:true };
+    for (const occurredAt of [new Date('2025-01-01T00:00:00Z'), new Date(lastWatchedAt), null]) {
+      const imported = projectTracking(previous, { action:'watch', distinctPlay:true, rewatch:true,
+        occurredAt, durationSeconds:5500 });
+      expect(imported).toEqual({state:{...previous, playCount:3}, changed:true, progressChanged:false});
+    }
+    const later = new Date('2025-01-03T00:00:00Z');
+    const unwatched = projectTracking(previous, {action:'unwatch'}).state;
+    expect(projectTracking(unwatched, {action:'watch', distinctPlay:true, occurredAt:lastWatchedAt}).state)
+      .toEqual({...unwatched,playCount:3});
+    expect(projectTracking(previous, {action:'watch', distinctPlay:true, occurredAt:later, resumeAt:later}).state)
+      .toEqual({...previous,playCount:3,lastWatchedAt:later});
+    expect(projectTracking(previous, {action:'watch', distinctPlay:true, occurredAt:later})).toMatchObject({
+      progressChanged:true, state:{playCount:3, positionSeconds:6000, lastWatchedAt:later, dropped:false},
+    });
+    expect(projectTracking(previous, {action:'watch', rewatch:true, occurredAt:lastWatchedAt}).state)
+      .toMatchObject({playCount:3, positionSeconds:6000, dropped:false});
+    expect(projectTracking(previous, {action:'restore'}).state).toEqual({...previous, dropped:false});
+  });
   test('saved intent survives while the ordinary watchlist changes after meaningful progress', () => {
     const saved = { ...emptyTrackingState(), watchlist: true };
     const partial = projectTracking(saved, { action: 'progress', positionSeconds: 120 }).state;

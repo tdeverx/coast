@@ -59,7 +59,15 @@ test('Library retains entity navigation and sends medium-specific status to its 
       expect(paths[0].searchParams.get('selection')).toBe(status);
       expect(paths[0].searchParams.get('kind')).toBe(kind);
       expect(paths[0].searchParams.get('page')).toBe('1');
-      expect(owner.source.filters[0].value).toBe(kind);
+      const segment = owner.source.filters[0];
+      expect(segment.value).toBe(kind);
+      if (surface === 'watch') {
+        const selected = segment.options.find((option:any) => option.value === kind);
+        expect(selected).toBeDefined();
+        expect(selected.disabled).toBeFalsy();
+        await settle();
+        expect(paths).toHaveLength(1);
+      }
     } finally { owner.dispose(); dispose(); }
   }
 });

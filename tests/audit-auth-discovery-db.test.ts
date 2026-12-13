@@ -5,7 +5,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { setupState } from '../src/lib/server/auth';
-import { actions as setupActions } from '../src/routes/setup/+page.server';
+import { actions as setupActions, load as loadSetup } from '../src/routes/setup/+page.server';
 import {finishTraktAuthorization} from '../src/lib/providers/trakt/connection.server';
 import { beginOnboardingImports, onboardingStatus, startOnboardingTrakt } from '../src/lib/server/auth/onboarding';
 import { initialTraktSync } from '../src/lib/providers/trakt/access';
@@ -43,9 +43,18 @@ async function user(label: string) {
   return owner;
 }
 
+async function setupPage(step: string, role?: 'admin' | 'user') {
+  const {needsAccount, needsTmdb} = await setupState();
+  return loadSetup({
+    url: new URL('/setup' + (step ? '?step=' + step : ''), 'https://coast.test'),
+    locals: {setup:needsAccount, needsTmdb, user:role && {role, username:'operator'}},
+  } as unknown as Parameters<typeof loadSetup>[0]);
+}
+
 // This file receives its own fresh migrated database from scripts/test-database.ts.
 run('the real fresh setup action creates exactly one administrator and a secure session', async () => {
   expect(await setupState()).toEqual({needsAccount:true,needsTmdb:true});
+  expect(await setupPage('start')).toMatchObject({step:'admin',accountRequired:true});
   const cookies: { name: string; value: string; options: Record<string, unknown> }[] = [];
   const request = (index: number) => ({
     request: new Request('https://coast.test/setup', {
@@ -66,6 +75,11 @@ run('the real fresh setup action creates exactly one administrator and a secure 
   expect(failures).toHaveLength(1);
   expect((failures[0] as PromiseFulfilledResult<unknown>).value).toMatchObject({ status: 409 });
   expect(await setupState()).toEqual({needsAccount:false,needsTmdb:true});
+  await expect(setupPage('admin')).rejects.toMatchObject({status:303,location:'/login'});
+  expect(await setupPage('start','user')).toMatchObject({step:'blocked'});
+  expect(await setupPage('admin','admin')).toMatchObject({step:'admin',accountRequired:false,adminName:'operator'});
+  for (const requested of ['', 'start', 'catalogue'])
+    expect(await setupPage(requested,'admin')).toMatchObject({step:'catalogue',catalogueRequired:true});
   const admins = await getDb().select().from(s.users);
   expect(admins).toHaveLength(1);
   expect(admins[0].role).toBe('admin');
@@ -97,11 +111,15 @@ run('setup remains incomplete until an administrator saves verified TMDB credent
     expect(await save(key)).toMatchObject({status:403});
     expect(await setupState()).toEqual({needsAccount:false,needsTmdb:true});
     accepted = true;
-    await expect(save('fixture-read-token')).rejects.toMatchObject({status:303,location:'/for-you'});
+    await expect(save('fixture-read-token')).rejects.toMatchObject({status:303,location:'/setup?step=start'});
     expect(await setupState()).toEqual({needsAccount:false,needsTmdb:false});
     const [instance] = await db.select().from(s.providerInstances).where(eq(s.providerInstances.provider,'tmdb'));
     expect(instance.credentials).not.toContain('fixture-read-token');
     expect(await setupState()).toEqual({needsAccount:false,needsTmdb:false});
+    for (const step of ['admin','catalogue','start'])
+      expect(await setupPage(step,'admin')).toMatchObject({step,accountRequired:false,catalogueRequired:false});
+    await expect(setupPage('start','user')).rejects.toMatchObject({status:303,location:'/for-you'});
+    await expect(setupPage('','admin')).rejects.toMatchObject({status:303,location:'/for-you'});
     expect(calls).toBe(2);
   } finally {
     transport.mockRestore();
@@ -168,10 +186,11 @@ run('failed onboarding Trakt reconnect cancels stale evidence and completes only
     expect(await beginOnboardingImports(owner.id)).toMatchObject({ complete: false, reconnect: false, traktLinked: true });
     const [onboarding] = await db.select().from(s.userOnboarding).where(eq(s.userOnboarding.userId, owner.id));
     const selected = Object.values(onboarding.importJobs ?? {}) as string[];
-    expect(selected).toHaveLength(2);
+    expect(selected).toHaveLength(1);
     expect(selected.some(id => jobs.some(job => job.id === id))).toBe(false);
     const replacements = await db.select().from(s.outboxActions).where(inArray(s.outboxActions.id, selected));
-    expect(replacements.map(job => job.kind).sort()).toEqual(['trakt.import', 'trakt.lists-import']);
+    expect(replacements.map(job => job.kind)).toEqual(['trakt.import']);
+    expect(replacements[0].payload.includeLists).toBe(true);
     expect(replacements.every(job => job.accountGeneration === replaced.accountGeneration && job.state === 'pending' && job.payload.initialImport === true)).toBe(true);
     await db.update(s.outboxActions).set({ state: 'succeeded' }).where(inArray(s.outboxActions.id, selected));
     expect(await onboardingStatus(owner.id)).toMatchObject({ complete: true });

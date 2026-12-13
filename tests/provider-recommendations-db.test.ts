@@ -1,4 +1,6 @@
-import {interestPolicyRevision} from '../src/lib/recommendations/interests.server';
+import {dynamicFeed} from '../src/lib/recommendations/feed.server';
+import {recommendationRows} from '../src/lib/recommendations/query.server';
+import {interestPolicyRevision,interestWorks} from '../src/lib/recommendations/interests.server';
 import {afterAll,beforeAll,expect,test} from 'bun:test';
 import {getSql} from '../src/lib/server/db';
 import {encryptCredential} from '../src/lib/server/security/credentials';
@@ -37,6 +39,8 @@ afterAll(async()=>{
 });
 run('a forced recommendation refresh freezes six seeds and resumes without repeating completed sets',async()=>{
  const paths:string[]=[];
+ await getSql()`update tracking_state set updated_at='2026-01-01' where user_id=${user}`;
+ const expected=[...works].sort().slice(0,6).map(id=>String(base+works.indexOf(id)));
  TmdbAdapter.prototype.recommendations=async(_kind,id)=>{paths.push(id);return [];};
  registerActionHandler('tmdb.recommendations',refreshProviderRecommendations);
  const id=await enqueueAction({userId:user,connectionId:null,kind:'tmdb.recommendations',purpose:'manual',payload:{instanceId:instance,force:true}});
@@ -51,7 +55,7 @@ run('a forced recommendation refresh freezes six seeds and resumes without repea
   expect(await runQueueOnce()).toBe(true);
   const [finished]=await getSql()`select state,payload from outbox_actions where id=${id}`;
   expect(finished.state).toBe('succeeded');expect(finished.payload._jobOutcome).toEqual({checked:6,added:0});
-  expect(paths).toHaveLength(6);expect(new Set(paths).size).toBe(6);
+  expect(paths).toEqual(expected);
   const [sets]=await getSql()`select count(*)::int as count from recommendation_sets where instance_id=${instance}`;
   expect(sets.count).toBe(6);
  }finally{TmdbAdapter.prototype.recommendations=original;}
@@ -79,4 +83,37 @@ run('a replaced personal account cannot publish Trakt recommendations',async()=>
   const [sets]=await getSql()`select count(*)::int as count from recommendation_sets where instance_id=${traktInstance}`;
   expect(sets.count).toBe(0);
  }finally{TraktAdapter.prototype.recommendations=originalTrakt;await updateConfig(actor,config);}
+});
+
+run('independent interest reads agree on the recent 300 roots and the first 100 recommendation seeds',async()=>{
+ const db=getSql(),ids=Array.from({length:302},()=>crypto.randomUUID()).sort();
+ const latest=ids[301],expected=[latest,...ids.slice(0,299)];
+ const included=crypto.randomUUID(),excluded=crypto.randomUUID();
+ const url=new URL('https://fixture.invalid/?category=screen&seed=stable');
+ const all=[...ids,included,excluded];
+ try{
+  await db`update tracking_state set favourite=false where user_id=${user}`;
+  await db`insert into media(id,kind,title,genres)
+   select id,'movie',id::text,array[case when id in (${ids[98]},${included}) then 'Included'
+     when id in (${ids[99]},${excluded}) then 'Excluded' else 'Other' end]
+   from unnest(${db.array(all,'UUID')}::uuid[]) id`;
+  let first:string[]|undefined;
+  for(const order of [ids,[...ids].reverse()]){
+   await db`delete from tracking_state where user_id=${user} and media_id=any(${db.array(ids,'UUID')}::uuid[])`;
+   await db`insert into tracking_state(user_id,media_id,favourite,updated_at)
+    select ${user},id,true,case when id=${latest} then '2026-01-02' else '2026-01-01' end::timestamptz
+    from unnest(${db.array(order,'UUID')}::uuid[]) id`;
+   await db`analyze media,works,tracking_state`;
+   for(const viewer of [user,null])expect((await interestWorks(viewer,'screen')).map(row=>row.id)).toEqual(expected);
+   const feed=(await dynamicFeed(user,url)).rows.map(row=>row.key);
+   expect(feed.filter(key=>key.startsWith('seed:'))).toHaveLength(300);
+   if(first)expect(feed).toEqual(first);
+   first=feed;
+   const page=await recommendationRows(user,'recommendations',url);
+   expect(page.items.map(item=>item.id)).toEqual([included]);
+  }
+ }finally{
+  await db`delete from works where id=any(${db.array(all,'UUID')}::uuid[])`;
+  await db`update tracking_state set favourite=true where user_id=${user} and media_id=any(${db.array(works,'UUID')}::uuid[])`;
+ }
 });

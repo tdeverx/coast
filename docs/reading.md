@@ -143,3 +143,9 @@ For a Jellyfin server reachable directly by Coast, configure the separate admini
 Every page, including warm hits, rechecks its session/source generation and download policy after cache admission/page lookup before publication. An independently authorized party reader can keep preparation alive, but cannot keep a closed or withdrawn reader authorized. The actual-copy integration verifier includes both close-during-wait and account-generation-withdrawal-during-wait schedules.
 
 Shared comic files require the current Jellyfin account’s separate **Allow media downloading** permission, checked live through `/Users/Me` with the pinned server identity on every source verification. Metadata visibility alone does not grant cached bytes from another reader. Disabled/mismatched accounts fail closed; this setting never enables Jellyfin permissions automatically. The extra policy read is an explicit security cost, including checks after long preparation waits. Raw PDF/EPUB/file requests still use the current user’s actual Jellyfin Download authorization.
+
+## Filing an Open Library title
+
+When both Books and Comics are enabled, the title page offers the other shelf for an Open Library work with a verified work ID and no linked Comic Vine issue. Choose **Add to my Books** or **Add to my Comics** on an unsaved title. On a saved title, **Move to my Books** or **Move to my Comics** changes your own reading library and local search. Choose the original shelf to undo it.
+
+This personal choice leaves the shared catalogue type, provider identifiers, file access, editions, history, progress and collection membership intact. Refreshing the same work preserves the choice. The original type still governs permissions. If the target shelf becomes unavailable, the original shelf applies while you retain access to it.

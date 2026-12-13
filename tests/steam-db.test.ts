@@ -1,6 +1,9 @@
+import { importCost } from './support/import-cost';
 import { beforeAll, afterAll, describe, test, expect,spyOn } from 'bun:test';
 import * as dns from 'node:dns/promises';
 import { eq, sql as sq } from 'drizzle-orm';
+import { libraryContent } from '../src/lib/server/queries/library-content';
+import { diagnosticStore } from '../src/lib/server/diagnostics';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
@@ -47,7 +50,9 @@ suite('Steam account imports and ownership availability',()=>{
       if(headers.get('host')==='id.twitch.tv')return Response.json({access_token:'fixture-token',expires_in:3600,token_type:'bearer'});
       if(headers.get('host')==='api.igdb.com'){igdbReads++;if(failIgdb)return Response.json({error:'offline'},{status:503});if(url.pathname==='/v4/external_games')return Response.json([{id:1,game:556,uid:matchedSteamId,external_game_source:1}]);return Response.json([{id:556,name:'Late enrichment fixture',external_games:[{uid:matchedSteamId,url:'https://store.steampowered.com/app/'+matchedSteamId+'/'}]}]);}
       if(headers.get('host')==='steamcommunity.com')return new Response('ns:http://specs.openid.net/auth/2.0\nis_valid:true\n');
-      expect(headers.get('host')).toBe('api.steampowered.com');expect(headers.get('x-webapi-key')).toBe(key);
+      expect(headers.get('host')).toBe('api.steampowered.com');
+      if(url.pathname.includes('GetAppReviews'))return Response.json({error:'private response'},{status:503});
+      expect(headers.get('x-webapi-key')).toBe(key);
       if(url.pathname.includes('GetPlayerSummaries'))return Response.json({response:{players:[{steamid:remoteId,personaname:'Fixture Steam user'}]}});
       if(url.pathname.includes('GetOwnedGames')){ownedReads++;return Response.json(failOwned?{error:'offline'}:ownership,{status:failOwned?503:200});}
       if(url.pathname.includes('GetSchemaForGame')||url.pathname.includes('GetPlayerAchievements')){
@@ -247,6 +252,8 @@ suite('Steam account imports and ownership availability',()=>{
     expect((await gameDetails(owner,minimal.gameId)).title).toBe('Minimal Steam fixture');
     const [metadataJob]=await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.kind,'igdb.steam-metadata'));
     await syncSteamMetadata({id:metadataJob.id,userId:owner,connectionId:null,kind:metadataJob.kind,payload:metadataJob.payload,attempts:0,correlationId:crypto.randomUUID()});
+    const skipped=(await diagnosticStore.recent()).find(row=>row.kind==='job.item-skipped'&&row.detail.actionId===metadataJob.id&&row.detail.stage==='game-reviews');
+    expect(skipped?.detail).toMatchObject({provider:'steam',jobKind:'igdb.steam-metadata',failure:'http',status:503,retryable:true});
     expect((await gameDetails(owner,minimal.gameId)).title).toBe('Late enrichment fixture');
     expect((await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'556')))[0].gameId).toBe(minimal.gameId);
   });
@@ -289,7 +296,9 @@ suite('Steam account imports and ownership availability',()=>{
     failIgdb=true;
     try{
       await getDb().insert(s.outboxActions).values({...action,state:'running'});
-      await expect(jobExecution.run({id:action.id,attempts:1,purpose:'bootstrap',started:performance.now(),checkpoints:4},()=>syncSteam(action))).rejects.toBeInstanceOf(JobYield);
+      const cold=await importCost('Steam 100 new games',async()=>{
+        await expect(jobExecution.run({id:action.id,attempts:1,purpose:'bootstrap',started:performance.now(),checkpoints:4},()=>syncSteam(action))).rejects.toBeInstanceOf(JobYield);
+      });
       const [snapshot]=await getDb().select().from(s.providerJobSnapshots).where(eq(s.providerJobSnapshots.actionId,action.id));
       expect(snapshot.data.next).toBe(0);
       const [checkpoint]=await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.id,action.id));
@@ -313,6 +322,9 @@ suite('Steam account imports and ownership availability',()=>{
       expect(completed.payload).toMatchObject({_manual:true,_jobPurpose:'manual',_checkpoint:{task:'steam-ownership',scanId:snapshot.data.scanId,next:111,added:111}});
       const complete=await getDb().select().from(s.availability).where(eq(s.availability.connectionId,connectionId));
       expect(complete.filter(row=>row.state==='available')).toHaveLength(111);
+      ownership={response:{game_count:111,games:snapshot.data.items}};
+      const repeat=await importCost("Steam 111 ownership repeat",async()=>{expect((await syncSteam(await job())).added).toBe(0);});
+      expect(Math.max(cold,repeat)).toBeLessThan(80);
       await getDb().update(s.outboxActions).set({state:'succeeded'}).where(eq(s.outboxActions.id,action.id));
       expect(await getDb().select().from(s.providerJobSnapshots).where(eq(s.providerJobSnapshots.actionId,action.id))).toHaveLength(0);
     }finally{
@@ -363,6 +375,22 @@ suite('Steam account imports and ownership availability',()=>{
     expect(detail.versions.find(version=>version.id===child.gameId)?.available).toBe(true);
     const before=reads;await syncSteamAppInfo(await job('steam.appinfo'),reader);expect(reads).toBe(before);
     expect((await gameDetails(viewer,parent.gameId)).available).toBe(false);
+    // Only the child is owned. Its group qualifies, unrelated catalogue rows do not.
+    const library=(user:string,scope='available')=>libraryContent(user,new URL(`https://fixture.invalid/api/v1/library?surface=play&scope=${scope}`));
+    const all=await library(owner,'all');
+    expect(all.total).toBeGreaterThan(1);
+    expect(all.items.some(item=>item.id!==parent.gameId&&!item.available)).toBe(true);
+    const owned=await library(owner);
+    expect(owned.total).toBe(1);
+    expect(owned.items).toMatchObject([{id:parent.gameId,available:true}]);
+    await getDb().update(s.providerInstances).set({enabled:false}).where(eq(s.providerInstances.id,instanceId));
+    try { expect((await library(owner)).total).toBe(0); }
+    finally { await getDb().update(s.providerInstances).set({enabled:true}).where(eq(s.providerInstances.id,instanceId)); }
+    expect((await library(viewer)).total).toBe(0);
+    await syncSteam(await job());
+    expect((await library(owner)).items.map(item=>item.id)).toEqual([parent.gameId]);
+    await disconnectProvider(owner,connectionId);
+    expect((await library(owner)).total).toBe(0);
   });
 
 });

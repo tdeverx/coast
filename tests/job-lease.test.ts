@@ -1,7 +1,36 @@
-import {expect,test} from 'bun:test';
-import {assertJobLease,jobExecution,JobYield} from '../src/lib/server/queue/execution';
+import {expect,spyOn,test} from 'bun:test';
+import * as db from '../src/lib/server/db';
+import {assertJobFeaturePolicy,assertJobLease,jobExecution,JobYield} from '../src/lib/server/queue/execution';
 
 const execution={id:'10000000-0000-4000-8000-000000000001',attempts:3,purpose:'scheduled' as const,started:0,checkpoints:0};
+test('only sibling provider reads awaiting dispatch share a job policy decision',async()=>{
+ const context={...execution,userId:execution.id,kind:'trakt.import'};
+ let reads=0;
+ const first=Promise.withResolvers<void>();
+ const started=Promise.withResolvers<void>();
+ const query=async()=>{
+  const allowed=++reads===1;
+  if(allowed){started.resolve();await first.promise;}
+  return [{allowed}];
+ };
+ const pool=spyOn(db,'getSql').mockReturnValue(query as unknown as ReturnType<typeof db.getSql>);
+ try {
+  await jobExecution.run(context,async()=>{
+   const siblings=Promise.all(Array.from({length:8},()=>assertJobFeaturePolicy(true)));
+   await started.promise;
+   // The original decision is still in flight. A new dispatch must check again.
+   await expect(assertJobFeaturePolicy(true)).rejects.toBeInstanceOf(JobYield);
+   first.resolve();
+   await siblings;
+   expect(reads).toBe(2);
+   await Promise.all([context,{...context}].map(job=>jobExecution.run(job,
+    async()=>{await expect(assertJobFeaturePolicy(true)).rejects.toBeInstanceOf(JobYield);})
+   ));
+   expect(reads).toBe(4);
+  });
+ } finally {first.resolve();pool.mockRestore();}
+});
+
 function raw(lease=true,allowed=true){
  const queries:{text:string;values:unknown[]}[]=[];
  const store={unsafe:async(text:string,values:unknown[])=>{queries.push({text,values});return text.includes('coast_job_allowed')?[{allowed}]:lease?[{id:execution.id}]:[];}};

@@ -87,7 +87,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  const userId=user.id;
  if(!rows.length)return [];
  const ids=[...new Set(rows.flatMap(row=>row.work_id?[String(row.work_id)]:[]))];
- const actorIds=[...new Set(rows.flatMap(row=>row.data?.actorId?[String(row.data.actorId)]:[]))];
+ const actorIds=[...new Set(rows.flatMap(row=>socialKinds.includes(row.kind)&&row.data?.actorId?[String(row.data.actorId)]:[]))];
  const activityIds=[...new Set(rows.flatMap(row=>row.kind==='reaction'&&row.data?.subjectId?[String(row.data.subjectId)]:[]))];
  const db=getSql();
  const parents:{id:string;root_id:string|null}[]=ids.length?await db`select w.id,coalesce(e.show_id,s.show_id) as root_id from works w left join episodes e on e.media_id=w.id left join seasons s on s.media_id=w.id where w.id in ${db(ids)} and w.kind in ('episode','season')`:[];
@@ -119,13 +119,20 @@ export async function notificationInbox(actor:SessionUser|null,input:unknown={})
  const user=requireUser(actor),filters=notificationFilters(input);
  const cursor=v.parse(v.object({before:v.optional(v.pipe(v.string(),v.isoTimestamp())),beforeId:v.optional(uuid)}),input);
  if(!!cursor.before!==!!cursor.beforeId)throw new AppError(400,'Choose a complete notification cursor.');
- const [summaryRow]=await getSql()`${visible(user,filters)} select count(*) filter(where read_at is null)::int as unread,to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from visible`;
- const summary={unread:Number(summaryRow.unread),snapshot:String(summaryRow.snapshot)};
- const rows=await getSql()`${visible(user,filters)}
- select n.*,to_char(n.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from visible n
- where (${cursor.before??null}::timestamptz is null or (n.created_at,n.id)<(${cursor.before??null}::timestamptz,${cursor.beforeId??null}::uuid)) order by n.created_at desc,n.id desc limit 61`;
- const page=Array.from(rows).slice(0,60) as any[],last=page.at(-1);
- return {items:await hydrate(user,page),hasMore:rows.length>60,next:last?{before:String(last.cursor_at),beforeId:last.id}:null,...summary};
+ // Count and page the same permission-filtered snapshot. The outer join
+ // preserves the count and read-all watermark even on an empty cursor page.
+ const rows=await getSql()`${visible(user,filters)}, totals as (
+   select count(*) filter(where read_at is null)::int as unread,
+     to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from visible
+ )
+ select page.*,totals.* from totals left join lateral (
+   select n.*,to_char(n.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from visible n
+   where (${cursor.before??null}::timestamptz is null or (n.created_at,n.id)<(${cursor.before??null}::timestamptz,${cursor.beforeId??null}::uuid))
+   order by n.created_at desc,n.id desc limit 61
+ ) page on true order by page.created_at desc,page.id desc`;
+ const page=rows[0].id ? Array.from(rows).slice(0,60) as any[] : [],last=page.at(-1);
+ return {items:await hydrate(user,page),hasMore:rows.length>60,next:last?{before:String(last.cursor_at),beforeId:last.id}:null,
+   unread:Number(rows[0].unread),snapshot:String(rows[0].snapshot)};
 }
 export async function markNotification(actor:SessionUser|null,id:string,action:'read'|'dismiss'){
  const user=requireUser(actor);v.parse(uuid,id);

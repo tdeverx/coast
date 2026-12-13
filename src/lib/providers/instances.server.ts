@@ -20,7 +20,7 @@ import { encryptCredential, decryptCredential } from '#lib/server/security/crede
 import { getFeatureConfig } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import { JellyfinAdapter } from '#lib/providers/jellyfin/adapter.server.js';
-import { COMIC_VINE_BASE_URL, ComicVineAdapter, comicVineCredentialsSchema } from './comic-vine/adapter.server';
+import { COMIC_VINE_BASE_URL, comicSetupNotice, ComicVineAdapter, comicVineCredentialsSchema } from './comic-vine/adapter.server';
 import { authenticatedTmdbTransport } from './tmdb/connection.server';
 
 const uuid = v.pipe(v.string(), v.uuid());
@@ -230,6 +230,10 @@ export async function configureInstance(adminId: string, input: unknown, signal?
           ? sql`${providerInstances.credentials} is not distinct from ${previous?.credentials??null}`:undefined))
         .returning()
     : await tx.insert(providerInstances).values(values).returning();
+    // Only a verified key for the active metadata source resolves this warning.
+    if (saved?.provider === 'comic-vine' && saved.enabled)
+      await tx.execute(sql`delete from notifications where source_key=${comicSetupNotice}
+        and ${saved.id}::uuid=(select id from provider_instances where provider='comic-vine' and enabled order by created_at,id limit 1)`);
     return saved;
   });
   if (!row) throw new AppError(409,'The integration changed. Reload before saving again.');
@@ -358,7 +362,6 @@ export function instanceServerUrl(instance: Pick<typeof providerInstances.$infer
 export async function instanceFetchConfig(
   instance: Pick<typeof providerInstances.$inferSelect, 'provider' | 'baseUrl' | 'settings'>
 ): Promise<ProviderFetchConfig> {
-  const config = await getConfig();
   const fixed = ['tmdb', 'trakt', 'igdb', 'steam', 'comic-vine'].includes(instance.provider);
   if (
     fixed &&
@@ -373,8 +376,11 @@ export async function instanceFetchConfig(
   const baseUrl = instanceServerUrl(instance);
   if (baseUrl !== instance.baseUrl && instance.settings.allowPrivateNetwork !== true)
     throw new Error('Approve private network access to use the Jellyfin LAN URL.');
+  // Fixed providers use the exact origin above and HTTPS port 443. Only
+  // configurable servers consult the administrator's host and port lists.
+  const config = fixed ? null : await getConfig();
   if (
-    !fixed &&
+    config &&
     config.serverAllowlist.length &&
     ![instance.baseUrl, baseUrl].every(url => config.serverAllowlist.some(entry => entry === new URL(url).hostname || entry === url))
   )
@@ -384,7 +390,7 @@ export async function instanceFetchConfig(
     provider: instance.provider,
     approved: instance.settings.approved === true,
     allowPrivateNetwork: instance.settings.allowPrivateNetwork === true,
-    allowedPorts: fixed ? [443] : config.allowedProviderPorts,
+    allowedPorts: config ? config.allowedProviderPorts : [443],
   };
 }
 

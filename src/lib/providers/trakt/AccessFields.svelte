@@ -12,7 +12,7 @@
   const id = $props.id();
   const rows = [
     { label: 'Watch history', icon: 'history', import: 'history', export: 'history',
-      detail: 'Enabling export queues a backfill of existing dated plays as well as future watches.' },
+      detail: 'Enabling export sends future watches and queues dated history. After switching accounts, only plays imported from the other Trakt account with matching receipts qualify for backfill.' },
     { label: 'Viewing progress', icon: 'play', import: 'progress', export: 'progress' },
     { label: 'Paused and dropped shows', icon: 'pause', import: 'trackingStatus', export: 'trackingStatus',
       detail: 'Trakt records paused and dropped shows as dropped.' },

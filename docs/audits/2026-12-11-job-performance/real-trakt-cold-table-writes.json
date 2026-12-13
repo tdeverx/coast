@@ -1,0 +1,901 @@
+{
+  "at": "2026-12-11T21:59:56.560Z",
+  "boundary": "Read-only PostgreSQL per-table counters after completed actual cold import. A fresh database also includes schema/configuration seed writes; statistics may lag slightly. n_dead_tup is an autovacuum-maintained estimate, not a cumulative delete counter. These are physical table-row changes, not instrumented client SQL calls or provider HTTP requests.",
+  "totals": {
+    "n_tup_ins": 820145,
+    "n_tup_upd": 933873,
+    "n_tup_del": 254653,
+    "n_dead_tup": 6155
+  },
+  "tables": [
+    {
+      "relname": "content_revision_changes",
+      "n_tup_ins": 176655,
+      "n_tup_upd": 219275,
+      "n_tup_del": 176655,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "content_revisions",
+      "n_tup_ins": 4,
+      "n_tup_upd": 395926,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "trakt_import_records",
+      "n_tup_ins": 77967,
+      "n_tup_upd": 58172,
+      "n_tup_del": 77967,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "tracking_state",
+      "n_tup_ins": 37420,
+      "n_tup_upd": 128130,
+      "n_tup_del": 0,
+      "n_dead_tup": 4111
+    },
+    {
+      "relname": "metadata_snapshots",
+      "n_tup_ins": 83614,
+      "n_tup_upd": 37872,
+      "n_tup_del": 0,
+      "n_dead_tup": 723
+    },
+    {
+      "relname": "external_ids",
+      "n_tup_ins": 103782,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "trakt_import_stages",
+      "n_tup_ins": 31,
+      "n_tup_upd": 58820,
+      "n_tup_del": 31,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "sync_values",
+      "n_tup_ins": 50616,
+      "n_tup_upd": 1,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_activity",
+      "n_tup_ins": 50604,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "media",
+      "n_tup_ins": 50093,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "works",
+      "n_tup_ins": 50093,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "tracking_events",
+      "n_tup_ins": 49682,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "work_features",
+      "n_tup_ins": 10733,
+      "n_tup_upd": 34693,
+      "n_tup_del": 0,
+      "n_dead_tup": 1288
+    },
+    {
+      "relname": "episodes",
+      "n_tup_ins": 33327,
+      "n_tup_upd": 20,
+      "n_tup_del": 0,
+      "n_dead_tup": 20
+    },
+    {
+      "relname": "watch_provider_links",
+      "n_tup_ins": 19929,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "seasons",
+      "n_tup_ins": 8236,
+      "n_tup_upd": 2,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "list_items",
+      "n_tup_ins": 7182,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "shows",
+      "n_tup_ins": 4086,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "movies",
+      "n_tup_ins": 4009,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "ratings",
+      "n_tup_ins": 927,
+      "n_tup_upd": 927,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "media_relationships",
+      "n_tup_ins": 967,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "trakt_catalogue_issues",
+      "n_tup_ins": 125,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "lists",
+      "n_tup_ins": 23,
+      "n_tup_upd": 23,
+      "n_tup_del": 0,
+      "n_dead_tup": 1
+    },
+    {
+      "relname": "sync_list_values",
+      "n_tup_ins": 23,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "outbox_actions",
+      "n_tup_ins": 2,
+      "n_tup_upd": 9,
+      "n_tup_del": 0,
+      "n_dead_tup": 9
+    },
+    {
+      "relname": "rewatches",
+      "n_tup_ins": 7,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "notifications",
+      "n_tup_ins": 1,
+      "n_tup_upd": 1,
+      "n_tup_del": 0,
+      "n_dead_tup": 1
+    },
+    {
+      "relname": "provider_connections",
+      "n_tup_ins": 1,
+      "n_tup_upd": 1,
+      "n_tup_del": 0,
+      "n_dead_tup": 1
+    },
+    {
+      "relname": "provider_instances",
+      "n_tup_ins": 2,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "sync_accounts",
+      "n_tup_ins": 1,
+      "n_tup_upd": 1,
+      "n_tup_del": 0,
+      "n_dead_tup": 1
+    },
+    {
+      "relname": "system_settings",
+      "n_tup_ins": 2,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "users",
+      "n_tup_ins": 1,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "account_audit",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_coverage",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_daily",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_events",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_fact_queue",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_facts",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_openings",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_periods",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "analytics_request_history",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "api_idempotency",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "api_tokens",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "api_webhooks",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "availability",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "benchmark_runs",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "collection_projection_entries",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "collection_projection_previews",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "diagnostic_setting_audit",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "diagnostics",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "edition_progress",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "episode_order_items",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "episode_orders",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "friendships",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_account_state",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_achievement_progress",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_achievement_states",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_achievements",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_credits",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_external_ids",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_people",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_playthroughs",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_sessions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "game_variants",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "games",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "home_profiles",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "invite_claims",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "invite_presets",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "jellyfin_catalogue_issues",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "jobs",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "media_plans",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "media_requests",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "member_invite_grants",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "member_invite_requests",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "metadata_locks",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "metadata_overrides",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "music_artists",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "music_credits",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "music_listen_batches",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "music_listens",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "music_progress",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "music_works",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "onboarding_provisioning",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "playback_sessions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "playback_shares",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "provider_items",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "provider_job_snapshots",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reading_group_members",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reading_groups",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reading_history",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reading_progress",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reading_sessions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reading_works",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "recommendation_sets",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "reconciliation_intents",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "registration_invites",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "removed_tracking_sources",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "server_stream_scans",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "server_stream_sessions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "sessions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "share_request_leases",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "share_viewers",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_checkins",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_live_deliveries",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_live_state",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_reactions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_recommendations",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "social_scrobble_deliveries",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "steam_app_info",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "subtitle_downloads",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "subtitle_preferences",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "sync_checkpoints",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "synced_participants",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "synced_rooms",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "task_control_commands",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "up_next",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_identities",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_metadata_preferences",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_onboarding",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_presence",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_taste_match_members",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_taste_match_models",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_taste_profiles",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "user_taste_scores",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "work_editions",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "work_identifiers",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    },
+    {
+      "relname": "work_taste_synopses",
+      "n_tup_ins": 0,
+      "n_tup_upd": 0,
+      "n_tup_del": 0,
+      "n_dead_tup": 0
+    }
+  ]
+}

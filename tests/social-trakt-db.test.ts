@@ -114,6 +114,10 @@ run('playback scrobble evidence prevents feedback and unknown delivery cannot cr
  await track(userId,{mediaId:workId,action:'watch',source:'coast',sourceEventId:'playback:'+sessionId,rewatch:true});
  const before=await getSql()`select id from tracking_events where user_id=${userId} and action='watch'`;
  calls=[];const input={mediaId:workId,sessionId,event:'stop',progress:100};
+ const terminalPause={...input,event:'pause'};
+ expect(await executeLiveScrobbleToAdapter(userId,context.connection.id,terminalPause,context)).toEqual({skipped:1});
+ expect(calls).toEqual([]);
+ expect(await getSql()`SELECT session_id FROM social_scrobble_deliveries WHERE session_id=${sessionId}`).toHaveLength(0);
  await executeLiveScrobbleToAdapter(userId,context.connection.id,input,context);
  await executeLiveScrobbleToAdapter(userId,context.connection.id,input,context);
  expect(calls.filter(c=>c==='POST /scrobble/stop')).toHaveLength(1);
@@ -127,14 +131,14 @@ run('playback scrobble evidence prevents feedback and unknown delivery cannot cr
  expect(calls.filter(c=>c==='POST /scrobble/stop')).toHaveLength(1);
 });
 
-run('a rejected Trakt completion preserves local history and cannot dispatch a second play',async()=>{
+for(const status of [409,422])run(`a rejected Trakt completion (HTTP ${status}) preserves local history and cannot dispatch a second play`,async()=>{
  const sessionId=crypto.randomUUID(),input={mediaId:workId,sessionId,event:'stop',progress:100};
  await track(userId,{mediaId:workId,action:'watch',source:'coast',sourceEventId:'playback:'+sessionId,rewatch:true});
  const before=await getSql()`select * from tracking_events where user_id=${userId} and source_event_id=${'playback:'+sessionId}`;
  let attempts=0;
- const adapter=new TraktAdapter(async()=>{attempts++;throw new ProviderHttpError(422);},'fixture');
+ const adapter=new TraktAdapter(async()=>{attempts++;throw new ProviderHttpError(status);},'fixture');
  const deliver=()=>executeLiveScrobbleToAdapter(userId,context.connection.id,input,{...context,adapter});
- await expect(deliver()).rejects.toMatchObject({status:422,diagnosticStage:'trakt-scrobble-stop'});
+ await expect(deliver()).rejects.toMatchObject({status,diagnosticStage:'trakt-scrobble-stop'});
  expect(await getSql()`select * from tracking_events where user_id=${userId} and source_event_id=${'playback:'+sessionId}`).toEqual(before);
  expect(await getSql()`select state,remote_id from social_scrobble_deliveries where session_id=${sessionId}`).toEqual([{state:'uncertain',remote_id:null}]);
  await expect(deliver()).rejects.toThrow('uncertain');

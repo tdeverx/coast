@@ -62,10 +62,10 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
     from (
      -- No-op admission follows application order. The date the user supplies can
      -- precede an unwatch that was actually applied before this watch.
-     select media_id,source,occurred_at,occurred_at_known,action,rewatch,
+     select media_id,source,source_event_id,occurred_at,occurred_at_known,action,rewatch,
       lag(action) over(partition by media_id order by created_at,id) as previous_action
      from tracking_events where user_id=${userId} and applied and action in ('watch','unwatch') and (action='unwatch' or value is distinct from false)
-    ) e where e.action='watch' and (e.rewatch or e.previous_action is distinct from 'watch')
+    ) e where e.action='watch' and (e.rewatch or (e.source='trakt' and e.source_event_id like '%:history:%') or e.previous_action is distinct from 'watch')
     group by media_id,instant,source
    ) by_source group by media_id,instant
   ) by_instant group by media_id
@@ -83,7 +83,9 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
   group by a.media_id
  ),${watchHabitsCtes(sql,userId!,metadataSource,independentHabits)}`:sql``}
  signals(user_id,id,updated,implicit,consumed,explicit,rating,experienced,repeated,minutes,completed,deliberate_return,chosen,known_at) as (
-  select t.user_id,t.media_id,t.updated_at,
+  select t.user_id,t.media_id,
+   case when t.watched and not (t.dropped or t.favourite or t.watchlist or t.position_seconds>0)
+    then coalesce(t.last_watched_at,t.updated_at) else t.updated_at end,
    case when t.dropped then -2 when ${playCount}>1 then 4 when t.watched or ${playCount}>0 then 3
     when t.position_seconds>0 then 2 when t.watchlist then 1 else 0 end,
    t.watched,case when t.favourite then 5 else 0 end,null::float8,t.watched or ${playCount}>0 or t.position_seconds>0,${playCount}>1,null::float8,null::boolean,false,
@@ -248,7 +250,9 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
  ) select w.id,case when w.category in ('book','comic') then 'reading' else w.category end as category,w.kind,
   coalesce(m.title,g.title,a.title,b.title) as title,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,p.weight,p.consumed,p.positive,p.updated
   from grouped p join works w on w.id=p.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
-  where w.kind in ('movie','show','game','album','track','book','comic')`}`;
+  where w.kind in ('movie','show','game','album','track','book','comic')
+  -- Joins can reorder the capped roots. Feed and provider callers consume ordered prefixes.
+  order by p.updated desc,p.id`}`;
 }
 
 export async function interestWorks(userId:string|null,category?:DynamicMedium){

@@ -25,7 +25,11 @@
 
   let { data, modal=false,detailHref }: { data: ReadingDetailData;modal?:boolean;detailHref?:string } = $props();
   const detailUrl=$derived(modal?new URL(detailHref??readingHref(data.item,data.remote),page.url.href):page.url);
-  const title = $derived(readingLabel(data.kind));
+  const shelf = $derived(data.shelfKind ?? data.kind);
+  const title = $derived(readingLabel(shelf));
+  const alternative = $derived(shelf==='book'?'comic':'book');
+  const canFile = $derived(data.item.shelfEligible && page.data.experimentalBooks && page.data.experimentalComics
+    && page.data.capabilities?.book !== false && page.data.capabilities?.comic !== false);
   const section = $derived(detailUrl.searchParams.get('section'));
   let insight = $state(untrack(() => ['overview', 'activity', 'community'].includes(detailUrl.searchParams.get('insight') ?? '') ? detailUrl.searchParams.get('insight')! : 'overview'));
   const baseHref = $derived(readingHref(data.item, data.remote));
@@ -106,10 +110,17 @@
       goto(url, { shallow: true, replace: true, reset: false, state: page.state });
     });
   });
-  async function add() {
+  async function add(shelfKind?:'book'|'comic') {
     await act(async () => {
-      const item = await change<{ id: string }>('reading/import', { kind: data.kind, externalId: data.item.externalId });
+      const item = await change<{ id: string }>('reading/import', { kind: data.kind, externalId: data.item.externalId, shelfKind });
       if(!preview)await navigateMedia(`/media/${item.id}`);
+    });
+  }
+
+  function fileOnShelf() {
+    if(data.remote)return add(alternative);
+    return act(async()=>{
+      await change(`reading/${data.item.id}/shelf`,{kind:alternative,externalId:data.item.externalId});
     });
   }
 
@@ -292,7 +303,7 @@
 
 <MediaDetails
   detailHref={detailHref}
-  view={{ hero: !section, item: readingHero(data.item, data.remote) }}
+  view={{ hero: !section, item: readingHero({...data.item,kind:shelf}, data.remote) }}
   model={model}
   section={section}
 >
@@ -301,10 +312,16 @@
   {/if}
 
   {#snippet heroActions()}
-    {#if data.remote}<Button size="hero" icon="plus" disabled={busy} onclick={add}>Add {data.kind}</Button>
+    {#if data.remote}<Button size="hero" icon="plus" disabled={busy} onclick={()=>add()}>Add {data.kind}</Button>
     {:else}
       {#if data.item.available&&page.data.capabilities?.reader!==false}<ReadingLaunch workId={data.item.id} />{/if}
       <WorkMenu bind:this={menu} item={readingCard(data.item)} readingState={data.progress} showTrigger hero menuOnly />
+    {/if}
+    {#if canFile}
+      <Button emphasis="subtle" disabled={busy} onclick={fileOnShelf}
+        title="Change only your reading shelf. Shared metadata and reading progress stay the same.">
+        {data.remote||!data.progress?'Add to':'Move to'} my {readingLabel(alternative)}
+      </Button>
     {/if}
   {/snippet}
 

@@ -1,0 +1,190 @@
+{
+  "epoch": "audit-repairs-2026-12-12",
+  "baseline": "d47da973ef528dab51e8214a5a675996eb52b592",
+  "blanketAcceptance": false,
+  "review": [
+    "Setup keeps its own sign-out and TMDB form. The shared settings client now receives JSON for revocation. Existing ownership and invalidation checks remain in place. Token review was static only.",
+    "The invite response follows transaction commit. Empty selections remain enabled. Search guidance stays inline. Chromium checked the isolated setup screen at desktop and compact widths.",
+    "Occurrence projection is independent of the first-play label. Distinct history IDs, chronological labels, account-scoped receipts, terminal pages, list additions and unmatched counts were reviewed with disposable database tests.",
+    "The export checks use isolated model tests. Real provider timing, account switching, write reconciliation, unresolved catalogue identities and cross-device acceptance remain open.",
+    "The concurrent list delivery test now verifies both the short first page and the empty terminal page. Its sent snapshot, pending edit and reconciliation checks remain intact."
+  ],
+  "files": {
+    "docs/providers.md": {
+      "previous": "d2bbc27dcc1ad09dc1bed36ae305e0b444402407131593a1dd9d20ea9c7a8141",
+      "current": "b6def4759dc67b009da7d1c021845a3f2a6b0fd262341ca113c0d0b3cf2c7e1d"
+    },
+    "src/lib/analytics/facts.server.ts": {
+      "previous": "b3870c869198c6aa87655d76f93b8453bea99c1c8a0c191fd914ee52ae6d8953",
+      "current": "688f9da8312851e6176c7e1012d5818806b96c1d7488536bfc1eb6da732a5b3d"
+    },
+    "src/lib/core/lists/sequence.server.ts": {
+      "previous": "c686482e7039390bcbcefc07eb84575a255959b6c778bb600a7bc1322b1ac108",
+      "current": "f27b7d29cdacb64777ef4990ffea0c46c595374a1c2e3c45c502f62a49bea328"
+    },
+    "src/lib/core/tracking/recorded-watches.server.ts": {
+      "previous": "8a42f9bca18f5f49799922aa27f3dcf55ccd7d540c8609d6d42a91a0c8c22f01",
+      "current": "339fe6e8bd014837155ce936c0832f6f41aedba33f5dfd419e2d691a80fc40fd"
+    },
+    "src/lib/core/tracking/service.server.ts": {
+      "previous": "a969f818dd5fdf3184fc15ade5db275ddf626a92042da9d4038f980bf538e26b",
+      "current": "c774318bfb63402b24b392379035ad810e2c01d04deae62008c3d5cba6bd4452"
+    },
+    "src/lib/core/tracking/state.ts": {
+      "previous": "827638d9babdbcd2c71769762b7d540529dde722bd8d2211da72a781a134ee78",
+      "current": "22fa0f8a6ca389a34c56829197586df74ea4b0431b19a0f5c248da5be3cf7872"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "5eadcde2e2eb5fad627a2e49398dead4cad634925e77d9994fec43548b615760",
+      "current": "f280be09804b75cdd711df52588f7c32143f6731ce034a43e7c422b14b16d792"
+    },
+    "src/lib/providers/trakt/AccessFields.svelte": {
+      "previous": "594fdce9343190b92512944c920f5f65170738303c26c6ca7ac6c6d6758ca130",
+      "current": "8e5a47f3a011c2be1cfa81f539e84fd5660f42b7abb23bef56e7cbb121d52e21"
+    },
+    "src/lib/providers/trakt/access.server.ts": {
+      "previous": "04ff7951375f9254b7cbbad93aa9dcaa218d2546b27a9d998828ffed5e59a869",
+      "current": "d2092ab3cf3331bf13c73f42d09e9351ad051a3efb52142bac7611adea9a584d"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "efa553fbe47491593686eecf392bcf6c0a87f766d0f855aa2595782551768bc2",
+      "current": "befa1c1565dda6bc1a04882b9adac7298907fdd6959581bd461f2d1fef41d5aa"
+    },
+    "src/lib/recommendations/interests.server.ts": {
+      "previous": "16284cc498c36a4886ca66ca1bee51d0805d6c7c40f7a74e6994340e0677ce6f",
+      "current": "2b7265b769b9d0a1bff9ee6c497a8f870f7014c9e925822c5b3c3989fea66cb4"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "3f0fc49e4c28c6b1d12e04dd2be87e0b63ae2d09f6ad4f372a390fe7ada33d09",
+      "current": "02a2b4c32c994bef5782daa000d08e56356a914f7e113a971f9e2488875573a9"
+    },
+    "src/lib/server/queries/media-actions.ts": {
+      "previous": "a45a2efe7da4e288c943678dc4ac1ab2f7ab4980b1c567bfb8ecf2f24b5b18ae",
+      "current": "89a4a08998f20af43543a62fa6536e1b60f7a84cc1bcc045d67df0b7210abb99"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "6f44b678e797610e31b3a85cec6558967293ba178c07a524213aaa3527cc6724",
+      "current": "92f38b7769eae6b699d4ab5cd5cfa38c5dafcf07e0f8b23b4e0f83a375b718ae"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "446b992967bafeeacc951dda30724c698b2ed9189c99c4e4cc47a2823034a062",
+      "current": "d21ca2a3b6b0871f6bb810bfd9558ecf8698960e6ed7d609ef669ae3ee99eb4d"
+    },
+    "src/lib/social/insights.server.ts": {
+      "previous": "27da17cc6434ab5c9b20fa3741ca5126c8f087e39752ba44e1085f0c5db1de03",
+      "current": "d2883826dd3bb2904ec7297969035f13effe68cc8c259b08f35dd65937e25f19"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "9737292f999cdb82cbbaa069ac1418f9847d1791c1c958c108f2f58dc920b90a",
+      "current": "2d3c2716919e4bdfec41effdcedd349899a20db0967763589ad503621005086c"
+    },
+    "src/lib/social/trakt.server.ts": {
+      "previous": "051c1d3c3999d5c17d4da6b0ab8706f54dbace9dd3596eb57b4d8b48f36786fe",
+      "current": "5d613036a5ef61e4acca896569bfd19e003cd41c88c51cf5d4a425ffaefdeba7"
+    },
+    "src/lib/sync/list-values.server.ts": {
+      "previous": "b642eed039a06cdbd353592d4b9216e566e53053516150b57c1becd90669d0ac",
+      "current": "6fad44b130c13868be556c6dbfc5c330e1295c6427ede5e7094defc2002eb23a"
+    },
+    "src/lib/sync/trakt-batch.server.ts": {
+      "previous": "8adb9504c171e28c0c3e3ff9620fa7dc00d7635dc7fb43c65fa8200c7c40bcfa",
+      "current": "bf7b173f0928a524645a95240a2ff417704c8ca54fc54841a7781f5d643b667f"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "a57e9249e9e458d12d4b15381ee794af44dfd5d6d7f383cfe5f817d431d3d3ab",
+      "current": "8483b6a444721d36fa15b206f27fe60224386b4ab6c3940b2dd23476b780c9f6"
+    },
+    "src/lib/sync/trakt-import.server.ts": {
+      "previous": "5b429adfb437fcdaa3b518ef73d9ce9f73477e2041863effddd0a10275171df6",
+      "current": "c756e5c2dd98b4f1c0c81776badad13548bb9f18a87da5023eedf149ea87658d"
+    },
+    "src/lib/sync/trakt-staging.server.ts": {
+      "previous": "b8bb58d049d4bed640aad2c1a550d42fe52ceb675991b0f5650529bc3115bc60",
+      "current": "f63b4da87339389efbd2aa1cf680eeef48f20453ae4353aba160dc08ca3e0d17"
+    },
+    "src/lib/ui/queue.ts": {
+      "previous": "8b1397512c020fef0d654155773dabfd098f6480c6758f525c81686f02d40560",
+      "current": "20e05def1642aa7b7468ec9cba01815d9dae201d498e243ed8257afeb6383567"
+    },
+    "src/lib/ui/shelves/library.svelte.ts": {
+      "previous": "c68eb963625d06518d08f3624ca91285d5f95c05ff9ac2aba62835ac77def0bb",
+      "current": "70fec13717891978bbcba9377769ebccd5b0bbba73538cad47aca09012f77b29"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "ebf252be6aed3fc66396f18ea4c4d142f404048737dac83fd00e5276032b166f",
+      "current": "60b2c97dcd313be4eb3b59fbccc0bd13df0e04ae4944864dbbd6bce1db79d36b"
+    },
+    "src/routes/+layout.svelte": {
+      "previous": "300a5eb7ef99d11e01bf727722f64ef46949c844d5d1b090a3b850054d6a3b91",
+      "current": "f9f310d1dc03cfeb53080b00ba0b804dd240e1a847ec5b09b0d218d491e33060"
+    },
+    "src/routes/search/+page.svelte": {
+      "previous": "dde8f1536516ff99585224cf21acc125803e780e0a24d70a5b88e7a72d68cc6a",
+      "current": "cc6aed1d162512fafcc555c8400aadcc155c46cd1f1b92db93c70e3b195a4b4d"
+    },
+    "tests/collection-projection-db.test.ts": {
+      "previous": "ee57c550632e93f9d1ee12e3d2512c3d9dff999b505d434cde06a5e6cec2849e",
+      "current": "9021907dc488a2690fd34356b153b3021a4710f4511ce80aafdaf4ba9c0bd273"
+    },
+    "tests/jobs-list-delivery-db.test.ts": {
+      "previous": "beb6eeae93ace95a6b6c6a08c27b48f5f75def6d632af56a9b851def817fd300",
+      "current": "411ad98b89145df4b74514fe2d4d66259592e0f7d45355b299238c22ff12a53a"
+    },
+    "tests/library-navigation.test.ts": {
+      "previous": "13c0d11a2c1d9f48628d5267535f1d12aa944a7e2c89aa75c15e2b85607083cc",
+      "current": "72ccf9a7ab634e465b97512e54525b6e4f897e5f60189269eeb363af69b540fb"
+    },
+    "tests/linked-watch-history-db.test.ts": {
+      "previous": "5490a1279b901549597bdbc02374e2d1d54d0b40ee550f4f7e488a39018524cc",
+      "current": "b839063503788881d0d2f83eeb114430076c7bec9730faef1dd20ff003205711"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c83c26af285f7424d4d1c919b34b36204e18fbedf488e5e20affd2867efe8366",
+      "current": "a8671b475232545cb5209ded8b00729674cb7960dc4f3eed5f0c95d00c404c2d"
+    },
+    "tests/provider-contracts.test.ts": {
+      "previous": "d3eb30910b9bf6179285d4eb6a9d64f002bfae5df9d8c98df4f40f3e7996f739",
+      "current": "9a427aa3e884f124d0914da778787a9f1cec6945a10365dbd5a0ad70ad8683f8"
+    },
+    "tests/sync-conflicts-db.test.ts": {
+      "previous": "3009d56d2283ef973728f35c3256820aac002c1674927077844fee93f2fac0a1",
+      "current": "db72e5b7bddcea8a62f255ddb94b3e36bb3e97c955b4b2231b75ba774e5d9c5a"
+    },
+    "tests/sync-followup-deltas-db.test.ts": {
+      "previous": "2057ac3ca5c2006bfba4c94ffb0a1fc66729cc5594fbffc475d60a902329eaaa",
+      "current": "3aacb0cb82600a926d1b6c34ee64981166e5747ed225044c7c82a64de59459ae"
+    },
+    "tests/trakt-activity-staging-db.test.ts": {
+      "previous": "2bce4456db3ff0d5e0139de20a2c7c0ed2e50afa7d22ff75425cc2d167f1c4a4",
+      "current": "302840795548082fd46b752eeea5382134bda40041dd3958d56b0ff491e1600f"
+    },
+    "tests/trakt-batch-db.test.ts": {
+      "previous": "d50ccbce828891e7c35f97b5fec4e025257b1e2e4b72ec4303775f8edb8f08a5",
+      "current": "cbf8c5bc69e59a02489e30a3520ecab7dcaf62440bd112864abb622348e1f2a6"
+    },
+    "tests/trakt-collection-followup-cost-db.test.ts": {
+      "previous": "93b4e7e980b45d20b0fa78168adcf522f7aaca5b3da0250a7fb3fa8e822cf744",
+      "current": "0c74c44ac1b028b3e4c5ca0db4d19c2d3bb0086d19a0f2f12677f3edc66a7fd3"
+    },
+    "tests/trakt-collection-lists-staging-db.test.ts": {
+      "previous": "151af3cda300c2a3fb3533222f42bce03e877a648720969a5c9a3c426eeb4dcb",
+      "current": "38c02d17880f0ee85af65bd558150af7f8ed6cdbe30a5b8cccf1d574b2153a42"
+    },
+    "tests/trakt-history-db.test.ts": {
+      "previous": "0d5c2347c4975c7d0303063407b3270a1eb51c8b6d33f8be785f49f88911b7ad",
+      "current": "c2242283abc133e1d91a576ef0df5e677f156f4d3b1c2d8e330875aa33d2a31f"
+    },
+    "tests/trakt-initial-import-db.test.ts": {
+      "previous": "dd1eb8f906df94b315eb327db2f9e067744ad88bc0ad652f39614c7ecdca764d",
+      "current": "7cd44534acd07b087ba4152475e8156feeb6dac9735480c4e38111e77fdd0692"
+    },
+    "tests/trakt-sync-db.test.ts": {
+      "previous": "3a609426812f8fc8507422eb37f4d6b0935b33c267f9fd917790ea8f5eb6f810",
+      "current": "b6638f28e3ed224b3fbf667a8cc7eb59499f5881c8bbd3ef03622ec3fc868801"
+    },
+    "tests/user-invites-db.test.ts": {
+      "previous": "99ce5a9ac7e4253bd48965b98a74d6ddfe9d1f069e976ab961f4abb93fc08a82",
+      "current": "128a9fb41ad5d3757a6ebabdbec673686f04144d1609c51a584ecee781fe859a"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "epoch": "feedback-receipts-2026-12-13",
+  "baseline": "a5275eb040c094e57eeeb33cd6b6f8eb4ebd4f80",
+  "blanketAcceptance": false,
+  "review": [
+    "The existing viewer lock serializes reports and resolutions. Each error text retains its current occurrence plus the previous 199 accepted IDs, matching the client queue bound of 200 deliveries. A batch writes at most one active notice per text. Duplicate reports leave the current owner unchanged.",
+    "Only the current occurrence can resolve its notice. Dismissal and resolution keep the retry window accessible until a genuinely new occurrence transfers it to a fresh row. Retired rows retain their own indexed receipt. Older coalesced IDs beyond the rolling window have no indefinite replay guarantee.",
+    "Reproduced both a lost acknowledgement followed by a second tab reporting the same message and a concurrent batch retry. Rechecked prior dismissal behavior, legacy rows, toast suppression, receipt bounds and viewer and text isolation. Provider and playback code are unchanged."
+  ],
+  "files": {
+    "src/lib/server/notifications/index.ts": {
+      "previous": "3efb57426a5224ecc429e2ddc2e0e3e4313e8b187a029ebf3fdcd7db6f7274e2",
+      "current": "e5b604f38e07cd952cc8dacb581b494c12a0b4824b2682074a7b0b10621affa7"
+    },
+    "tests/notifications-db.test.ts": {
+      "previous": "81482ce0afcf508a30571c52c43c9034ac4ba5b1d4ba447671e0358e4ad4f33b",
+      "current": "151cc3fd7d180acb703a294ea775ade0b223afc74736b1ddcccc922602cd1e74"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "46c04e2a4233666831256d9d27775d58a834c07156fc0faa34a600bd58c094e8",
+      "current": "4a72c61a3986b8ada7c85b94f04c25b8bf55af30f10c6ca74adc899936de3cb9"
+    }
+  }
+}

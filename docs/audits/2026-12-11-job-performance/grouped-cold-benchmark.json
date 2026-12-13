@@ -1,0 +1,327 @@
+{
+  "source": "generated fixtures, dedicated migrated PostgreSQL, 80ms TMDB response latency, unpaced simulated Trakt, three samples per case",
+  "variants": [
+    "original",
+    "grouped250",
+    "grouped50"
+  ],
+  "watchProbe": "25ms sampling. Null if fewer than two samples observed a first commit before completion.",
+  "acceptance": "Same watches, source references, dated links, sync values, external aliases, counts and observed state except parent play_count. Grouped complete show and season expected once. Snapshot provenance not equivalent.",
+  "results": [
+    {
+      "workload": "movies",
+      "variant": "original",
+      "coldMs": 3923,
+      "queries": 933,
+      "reads": 12,
+      "firstWatchMs": 207,
+      "firstWatchSamples": 3,
+      "warmMs": 251,
+      "warmQueries": 282,
+      "warmReads": 0,
+      "cpuMs": 666,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 59,
+      "probeP95Ms": 2.14,
+      "individualColdMs": [
+        3923,
+        3892,
+        3932
+      ]
+    },
+    {
+      "workload": "movies",
+      "variant": "grouped250",
+      "coldMs": 3018,
+      "queries": 139,
+      "reads": 12,
+      "firstWatchMs": 182,
+      "firstWatchSamples": 3,
+      "warmMs": 103,
+      "warmQueries": 50,
+      "warmReads": 0,
+      "cpuMs": 243,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 46,
+      "probeP95Ms": 1.72,
+      "individualColdMs": [
+        3021,
+        3018,
+        3006
+      ]
+    },
+    {
+      "workload": "movies",
+      "variant": "grouped50",
+      "coldMs": 1035,
+      "queries": 139,
+      "reads": 12,
+      "firstWatchMs": 183,
+      "firstWatchSamples": 3,
+      "warmMs": 98,
+      "warmQueries": 50,
+      "warmReads": 0,
+      "cpuMs": 178,
+      "peakInflight": 2,
+      "medianPeakRssMiB": 46,
+      "probeP95Ms": 1.88,
+      "individualColdMs": [
+        1030,
+        1041,
+        1035
+      ]
+    },
+    {
+      "workload": "show",
+      "variant": "original",
+      "coldMs": 1567,
+      "queries": 2521,
+      "reads": 3,
+      "firstWatchMs": 685,
+      "firstWatchSamples": 3,
+      "warmMs": 86,
+      "warmQueries": 525,
+      "warmReads": 0,
+      "cpuMs": 498,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 68,
+      "probeP95Ms": 1.7,
+      "individualColdMs": [
+        1567,
+        1667,
+        1471
+      ]
+    },
+    {
+      "workload": "show",
+      "variant": "grouped250",
+      "coldMs": 314,
+      "queries": 255,
+      "reads": 1,
+      "firstWatchMs": 310,
+      "firstWatchSamples": 2,
+      "warmMs": 45,
+      "warmQueries": 50,
+      "warmReads": 0,
+      "cpuMs": 95,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 55,
+      "probeP95Ms": 0.97,
+      "individualColdMs": [
+        314,
+        314,
+        309
+      ]
+    },
+    {
+      "workload": "show",
+      "variant": "grouped50",
+      "coldMs": 312,
+      "queries": 255,
+      "reads": 1,
+      "firstWatchMs": null,
+      "firstWatchSamples": 1,
+      "warmMs": 44,
+      "warmQueries": 50,
+      "warmReads": 0,
+      "cpuMs": 95,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 55,
+      "probeP95Ms": 0.91,
+      "individualColdMs": [
+        322,
+        312,
+        304
+      ]
+    },
+    {
+      "workload": "large-show",
+      "variant": "original",
+      "coldMs": 12530,
+      "queries": 40967,
+      "reads": 35,
+      "firstWatchMs": 571,
+      "firstWatchSamples": 3,
+      "warmMs": 970,
+      "warmQueries": 8131,
+      "warmReads": 0,
+      "cpuMs": 2746,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 77,
+      "probeP95Ms": 0.49,
+      "individualColdMs": [
+        22645,
+        12484,
+        12530
+      ]
+    },
+    {
+      "workload": "large-show",
+      "variant": "grouped250",
+      "coldMs": 1777,
+      "queries": 2866,
+      "reads": 4,
+      "firstWatchMs": 1589,
+      "firstWatchSamples": 3,
+      "warmMs": 132,
+      "warmQueries": 89,
+      "warmReads": 0,
+      "cpuMs": 602,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 73,
+      "probeP95Ms": 0.83,
+      "individualColdMs": [
+        1787,
+        1720,
+        1777
+      ]
+    },
+    {
+      "workload": "large-show",
+      "variant": "grouped50",
+      "coldMs": 1846,
+      "queries": 2866,
+      "reads": 4,
+      "firstWatchMs": 1668,
+      "firstWatchSamples": 3,
+      "warmMs": 135,
+      "warmQueries": 89,
+      "warmReads": 0,
+      "cpuMs": 655,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 69,
+      "probeP95Ms": 0.69,
+      "individualColdMs": [
+        1777,
+        1863,
+        1846
+      ]
+    },
+    {
+      "workload": "repeated",
+      "variant": "original",
+      "coldMs": 749,
+      "queries": 2287,
+      "reads": 1,
+      "firstWatchMs": 182,
+      "firstWatchSamples": 3,
+      "warmMs": 115,
+      "warmQueries": 1008,
+      "warmReads": 0,
+      "cpuMs": 307,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 80,
+      "probeP95Ms": 0.79,
+      "individualColdMs": [
+        820,
+        749,
+        726
+      ]
+    },
+    {
+      "workload": "repeated",
+      "variant": "grouped250",
+      "coldMs": 208,
+      "queries": 83,
+      "reads": 1,
+      "firstWatchMs": null,
+      "firstWatchSamples": 1,
+      "warmMs": 45,
+      "warmQueries": 50,
+      "warmReads": 0,
+      "cpuMs": 62,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 52,
+      "probeP95Ms": 0.93,
+      "individualColdMs": [
+        208,
+        210,
+        207
+      ]
+    },
+    {
+      "workload": "repeated",
+      "variant": "grouped50",
+      "coldMs": 217,
+      "queries": 83,
+      "reads": 1,
+      "firstWatchMs": 209,
+      "firstWatchSamples": 3,
+      "warmMs": 49,
+      "warmQueries": 50,
+      "warmReads": 0,
+      "cpuMs": 67,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 51,
+      "probeP95Ms": 1.12,
+      "individualColdMs": [
+        214,
+        217,
+        232
+      ]
+    },
+    {
+      "workload": "show-activity",
+      "variant": "original",
+      "coldMs": 2368,
+      "queries": 3733,
+      "reads": 3,
+      "firstWatchMs": 688,
+      "firstWatchSamples": 3,
+      "warmMs": 160,
+      "warmQueries": 1199,
+      "warmReads": 0,
+      "cpuMs": 837,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 69,
+      "probeP95Ms": 1.44,
+      "individualColdMs": [
+        2746,
+        2341,
+        2368
+      ]
+    },
+    {
+      "workload": "show-activity",
+      "variant": "grouped250",
+      "coldMs": 441,
+      "queries": 556,
+      "reads": 1,
+      "firstWatchMs": 333,
+      "firstWatchSamples": 3,
+      "warmMs": 101,
+      "warmQueries": 267,
+      "warmReads": 0,
+      "cpuMs": 142,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 64,
+      "probeP95Ms": 0.82,
+      "individualColdMs": [
+        444,
+        440,
+        441
+      ]
+    },
+    {
+      "workload": "show-activity",
+      "variant": "grouped50",
+      "coldMs": 481,
+      "queries": 556,
+      "reads": 1,
+      "firstWatchMs": 360,
+      "firstWatchSamples": 3,
+      "warmMs": 109,
+      "warmQueries": 267,
+      "warmReads": 0,
+      "cpuMs": 162,
+      "peakInflight": 1,
+      "medianPeakRssMiB": 74,
+      "probeP95Ms": 0.74,
+      "individualColdMs": [
+        481,
+        488,
+        470
+      ]
+    }
+  ]
+}

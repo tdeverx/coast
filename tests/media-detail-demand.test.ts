@@ -9,7 +9,7 @@ const castUrl=moduleUrl(compileRunes((await Bun.file(new URL('../src/lib/ui/shel
   .replaceAll('$app/state',routeUrl).replaceAll("from 'svelte'",`from ${JSON.stringify(svelteUrl)}`)));
 let script=await componentScript('src/lib/media/DetailRows.svelte');
 const propsStart=script.indexOf('let {'),propsEnd=script.indexOf('} = $props();',propsStart);
-script=script.slice(0,propsStart)+'let {item,members=[],seasons=[],cast=[],section,detailHref}=$derived(getOptions());'+script.slice(propsEnd+'} = $props();'.length);
+script=script.slice(0,propsStart)+'let {item,members=[],seasons=[],cast=[],invitation=false,section,detailHref}=$derived(getOptions());'+script.slice(propsEnd+'} = $props();'.length);
 const code=compileRunes(`import {untrack} from ${JSON.stringify(svelteUrl)};
  import {createResource,uniqueItems} from ${JSON.stringify(resourceUrl)};
  import {createCastSelection} from ${JSON.stringify(castUrl)};

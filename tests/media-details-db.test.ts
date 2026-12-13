@@ -268,8 +268,8 @@ run('TMDB recommendations keep the first position when provider IDs share a Coas
     ] },
   }), 'en-US', 'GB', 'related-alias-fixture'));
   try {
-    await importTmdb('show', '820001', { includeEpisodes: false });
-    await importTmdb('show', '820001', { includeEpisodes: false });
+    await importTmdb('show', '820001');
+    await importTmdb('show', '820001');
     const rows = await db.select().from(s.mediaRelationships)
       .where(eq(s.mediaRelationships.parentId, parent.id)).orderBy(s.mediaRelationships.position);
     expect(rows.map(({ childId, kind, position }) => [childId, kind, position])).toEqual([

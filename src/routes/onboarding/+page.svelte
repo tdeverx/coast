@@ -7,11 +7,15 @@
  import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
  import Services from './Services.svelte';
  import {enhance} from '$app/forms';
+ import {afterNavigate} from '$app/navigation';
  import {refreshRouteDependencies} from '#lib/ui/client.js';
  import {onMount,untrack} from 'svelte';
  import Button from '#lib/ui/components/Button.svelte';
  let {data,form}=$props();let busy=$state(false),pollError=$state('');
  let createRequested=$state(false),hydrated=$state(false);
+ afterNavigate(({type})=>{
+   if(type==='popstate')void refreshRouteDependencies(['onboarding']).catch(()=>pollError='Connection interrupted. Try again.');
+ });
  onMount(()=>{hydrated=true;});
  const offer=$derived(data.serviceSetup?.provisioning);
  const needsProvision=$derived(data.step==='services' && !data.linked && offer && offer.state!=='complete');

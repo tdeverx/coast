@@ -83,12 +83,15 @@ describe.skipIf(!enabled)('scoped public API',()=>{
  });
  test('migration repairs old serialized read grants and malformed grants remain rejected',async()=>{
   const legacy=await createApiToken(other,{name:'Legacy storage',scopes:['collection:read']});
-  await getSql()`update api_tokens set scopes=${JSON.stringify(['collection:read'])}::jsonb where id=${legacy.id}`;
+  // Seed the legacy JSON string explicitly, independent of driver preparation.
+  const [stored]=await getSql()`update api_tokens set scopes=to_jsonb(${JSON.stringify(['collection:read'])}::text)
+    where id=${legacy.id} returning jsonb_typeof(scopes) as kind`;
+  expect(stored.kind).toBe('string');
   expect((await read(legacy.token)).status).toBe(401);
   const migration=await Bun.file('drizzle/0037_foamy_unicorn.sql').text();
   const repair=migration.slice(migration.indexOf('UPDATE api_tokens SET scopes=')).split('--> statement-breakpoint')[0];
   await getSql().unsafe(repair);const identity=await (await read(legacy.token)).json();expect(identity.scopes).toEqual(['collection:read']);
-  await getSql()`update api_tokens set scopes=${'admin:write'}::jsonb where id=${legacy.id}`;
+  await getSql()`update api_tokens set scopes=to_jsonb(${'admin:write'}::text) where id=${legacy.id}`;
   expect((await read(legacy.token)).status).toBe(401);
  });
  test('owner-only revocation, expiry and disabled users reject previously valid tokens',async()=>{

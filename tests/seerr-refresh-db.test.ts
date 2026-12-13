@@ -1,3 +1,4 @@
+import { importCost } from './support/import-cost';
 import {afterAll,afterEach,beforeAll,expect,spyOn,test} from 'bun:test';
 import {and,eq,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
@@ -83,7 +84,7 @@ run('Seerr creation dates repair imported requests and order the pending segment
  const before=await db.select({id:s.notifications.id}).from(s.notifications).where(eq(s.notifications.userId,scope.userId));
  const [work]=await db.select().from(s.media).where(eq(s.media.id,mediaId));
  const resolve=spyOn(catalogue,'importTmdb').mockResolvedValue(work);
- try { await f.execute(); } finally { resolve.mockRestore(); }
+ try { await f.execute(); expect(resolve).not.toHaveBeenCalled(); } finally { resolve.mockRestore(); }
  const result=await requestList(scope.userId,1,undefined,{state:'pending',summarizeStates:true});
  expect(result.requests.map(request=>[request.externalId,request.createdAt])).toEqual([
   ['3',imported],['2',submitted],['1',new Date(dates[1])],['4',new Date(dates[4])],
@@ -221,4 +222,16 @@ run('a missing old request cannot cancel its replacement identity',async()=>{
  await f.execute();
  const [request]=await db.select().from(s.mediaRequests).where(eq(s.mediaRequests.userId,scope.userId));
  expect(request.externalId).toBe('1001');expect(request.state).toBe('pending');expect((await f.checkpoint()).phase).toBe('complete');
+});
+
+run('a page of changed requests commits in bulk with individual notifications', async () => {
+ const f=await fixture(80,80,{status:2});
+ const calls=await importCost('Seerr 80 approvals',f.execute);
+ const rows=await getDb().select().from(s.mediaRequests).where(eq(s.mediaRequests.userId,scope.userId));
+ expect(rows.filter(row=>row.state==='approved' && row.observedScanId)).toHaveLength(80);
+ expect((await f.checkpoint()).phase).toBe('complete');
+ const notices=await getDb().select({key:s.notifications.sourceKey}).from(s.notifications)
+   .where(and(eq(s.notifications.userId,scope.userId),sql`${s.notifications.sourceKey} like ${'seerr:'+scope.instanceId+':%:approved'}`));
+ expect(new Set(notices.map(n=>n.key))).toEqual(new Set(rows.map(row=>`seerr:${scope.instanceId}:${row.externalId}:approved`)));
+ expect(calls).toBeLessThan(100);
 });

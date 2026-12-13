@@ -590,3 +590,39 @@ run('another profile starting the same title cannot take over or finish a qualif
   expect((await db`SELECT state,listen_recorded FROM playback_sessions WHERE id=${id}`)[0]).toMatchObject({state:'active',listen_recorded:true});
  }finally{await db`DELETE FROM users WHERE id=${other}`;}
 });
+
+run('natural end queues a single Trakt stop without a terminal pause, even for older players',async()=>{
+ const db=getSql(),trakt=crypto.randomUUID();
+ await db`INSERT INTO provider_instances(id,provider,name,base_url) VALUES(${trakt},'trakt','Playback','https://playback.invalid')`;
+ try {
+  await db`INSERT INTO external_ids(media_id,provider,external_id,media_kind) VALUES(${movie},'tmdb','123','movie')`;
+  await db`INSERT INTO provider_connections(user_id,instance_id,status,external_user_id,settings)
+   VALUES(${user},${trakt},'connected','playback',${{traktSync:{export:{scrobble:true}}}}::jsonb)`;
+  const {id}=await startPlayback(user,{mediaId:movie,browser,fromStart:true});
+  const path='playback/'+id+'/progress';
+  async function report(event:string,positionSeconds:number,paused=false){
+   const request=new Request('https://coast.invalid/api/v1/'+path,{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({event,positionSeconds,paused,playedSeconds:Math.min(positionSeconds,60)})});
+   const response=await handler({request,url:new URL(request.url),params:{path},locals:{user:{id:user,username:'fixture',email:null,role:'admin',settings:{}}}} as Parameters<typeof handler>[0]);
+   expect(response.status).toBe(200);
+  }
+  await report('start',0);
+  await db`UPDATE playback_sessions SET updated_at=now()-interval '60 seconds' WHERE id=${id}`;
+  await report('progress',60);
+  await report('pause',60,true);
+  await report('start',60);
+  await report('progress',120,true);
+  await report('pause',120,true);
+  expect(await viewingWatches(id)).toHaveLength(0);
+  await report('ended',120,true);
+  await report('pause',119,true);
+  await report('ended',120,true);
+  expect(await viewingWatches(id)).toHaveLength(1);
+  const actions=await db<{event:string,progress:number}[]>`SELECT payload->>'event' AS event,(payload->>'progress')::float AS progress
+   FROM outbox_actions WHERE user_id=${user} AND kind='trakt.scrobble' AND payload->>'sessionId'=${id} ORDER BY created_at,id`;
+  expect(actions.map(a=>[a.event,a.progress])).toEqual([['start',50],['pause',50],['start',50],['stop',100]]);
+ }finally{
+  await db`DELETE FROM external_ids WHERE media_id=${movie} AND provider='tmdb'`;
+  await db`DELETE FROM provider_instances WHERE id=${trakt}`;
+ }
+});

@@ -76,7 +76,7 @@ run('movie and episode collections paginate completely and upgrade existing epis
  expect(membership.get(episodeIds[100])).toMatchObject({snapshot:{collectedAt:'2020-01-01T00:00:00.000Z',metadata:{resolution:'1080p'}},payload:{shows:[{ids:{trakt:base+300},seasons:[{number:1,episodes:[{number:1}]}]}]}});
  const [mapped]=await getDb().select().from(s.externalIds).where(and(eq(s.externalIds.provider,'trakt'),eq(s.externalIds.mediaKind,'episode'),eq(s.externalIds.externalId,String(base+500))));
  expect(mapped.mediaId).toBe(episodeIds[100]);
- const wrongEpisode=new TraktAdapter(async()=>[{show:{title:'Same show',ids:{trakt:base+300}},episode:{season:1,number:1,ids:{trakt:base+800}}}],'fixture');
+ const wrongEpisode=new TraktAdapter(async path=>path.includes('page=2')?[]:[{show:{title:'Same show',ids:{trakt:base+300}},episode:{season:1,number:1,ids:{trakt:base+800}}}],'fixture');
  expect(await readTraktValue(wrongEpisode,episodeIds[100],'collection')).toEqual({value:false});
  await getDb().insert(s.collectionProjectionEntries).values({accountId:connection.syncAccountId!,workId:movieIds[0],attribution:'uncertain',remote:{}});
  await importTraktFromAdapter(userId,connection.id,{adapter,sync:{history:false,progress:false,collection:true,ratings:false,watchlist:false,lists:false,scrobble:false}});

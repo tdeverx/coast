@@ -29,7 +29,7 @@
     context = 'details',
     next = null,
     requestable = false,
-    actions,editionName,alignment='left',
+    actions,invitation=false,editionName,alignment='left',
     identity, logoCard, titleField, overviewField, moveBackground, segments, size = 'standard',
   }: {
     editionName?:string;alignment?:'left'|'center'|'adaptive';
@@ -43,13 +43,14 @@
     size?: 'standard' | 'compact';
     collection?: { items: HeroItem[]; selection: string; busy?: boolean };
     actions?: Snippet;
+    invitation?: boolean;
     parents?: MediaView[];
     items?: HeroItem[];
     context?: 'discover' | 'details' | 'home';
     next?: MediaView | null;
     requestable?: boolean;
   } = $props();
-  const hero = untrack(() => createHeroPresentation(() => identity ? {} : { item, items, parents, collection }));
+  const hero = untrack(() => createHeroPresentation(() => identity ? {} : { item, items, parents, collection, invitation }));
   provideRetention(hero.retain);
   const playback = untrack(() => createHeroPlayback(() => ({id:hero.active?.id,active:(hero.phase==='artwork'||hero.phase==='trailer')&&hero.attached,size:hero.size})));
   const backdrop = $derived(identity ? identity.backdrop : hero.active?.backdrop);
@@ -185,10 +186,10 @@
       {@const screen = screenItem(hero.active) ? hero.active : undefined}
       {@const runtime = screen ? cardRuntime(screen) ?? hero.active.durationLabel : hero.active.durationLabel ?? cardRuntime(hero.active)}
       {#if parents.length}<nav class="genres hero-path" aria-label="Show, season and episode">
-          {#each parents as parent (parent.id)}<TextLink href={`/media/${parent.id}`} text={parent.title} />{/each}
+          {#each parents as parent (parent.id)}{#if invitation}<span>{parent.title}</span>{:else}<TextLink href={`/media/${parent.id}`} text={parent.title} />{/if}{/each}
           <span aria-current="page">{hero.active.title}</span>
         </nav>{:else if hero.active.genres?.length}<div class="genres">
-          {#each hero.active.genres.slice(0, 4) as genre}{#if screen || hero.active.kind === 'game'}<TextLink
+          {#each hero.active.genres.slice(0, 4) as genre}{#if !invitation && (screen || hero.active.kind === 'game')}<TextLink
                 href={`/library?view=${screen ? 'watch' : 'play'}&scope=all&genre=${encodeURIComponent(genre)}`} text={genreLabel(genre)} />
               {:else}<span>{genreLabel(genre)}</span>{/if}{/each}
         </div>{/if}
@@ -219,7 +220,7 @@
       <div class="hero-item-actions" class:with-segments={!!segments}>
       {@render segments?.()}
       {#if actions}{@render actions()}
-      {:else if hero.active}{#key hero.active.id}{#if screenItem(hero.active)}<WorkMenu
+      {:else if hero.active && !invitation}{#key hero.active.id}{#if screenItem(hero.active)}<WorkMenu
           item={hero.active}
           {editionName}
           {context}

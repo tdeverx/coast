@@ -13,7 +13,7 @@ export async function handlePlayback(context: ApiContext): Promise<Response | un
       if(path.length===3&&path[2]==='continuation'&&method==='GET') {
         const session=await verifyPlaybackResume(uid,uuid(path[1]),true);
         const [item]=await mediaViewsForIds(uid,[session.mediaId]);
-        return Response.json({item:item??null,next:item?await playbackContinuation(uid,item):null},{headers:{'Cache-Control':'private, no-store'}});
+        return Response.json({item:item??null,next:item?await playbackContinuation(uid,item,session.sequence,context.url.searchParams.get('after')):null},{headers:{'Cache-Control':'private, no-store'}});
       }
       if(path.length===3&&path[2]==='segments'&&method==='GET')return Response.json(await playbackSegments(uid,uuid(path[1]),context.request.signal),{headers:{'Cache-Control':'private, no-store'}});
       if (path.length === 3 && path[2] === 'subtitles') return handleSubtitles(context, true);

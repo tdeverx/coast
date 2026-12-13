@@ -143,7 +143,11 @@ run('member issuance quota and an approved extra stay bounded under concurrency'
   expect(rotated.id).toBe(original.value.id);
   await expect(previewInvite(original.value.code,'rotated-member')).rejects.toThrow('invalid');
   await expect(issueMemberInvite(member,{})).rejects.toThrow('allowance');
-  await requestMemberInvite(member,{note:'A second invitation'});
+  const submission = Response.json(await requestMemberInvite(member,{note:'A second invitation'}));
+  expect(submission.status).toBe(200);
+  expect(await submission.json()).toEqual({request:'pending'});
+  expect((await memberInviteOverview(member,new URLSearchParams())).request).toBe('pending');
+  await expect(requestMemberInvite(member,{})).rejects.toMatchObject({status:409});
   const [request]=await getSql()`select id from member_invite_requests where user_id=${member.id}`;
   const override=(await saveInvitePreset(admin,{name:'One-shot access',defaults:{access:{parties:false}}})).id;
   await memberInviteGrant(admin,member.id,{presetId:override,requestId:request.id,decision:'approved'});

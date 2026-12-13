@@ -76,7 +76,7 @@ const detail = v.object({
   genres: v.nullish(v.array(v.object({ name: v.string() }))),
   seasons: v.optional(
     v.array(
-      v.object({ ...item.entries, id: v.optional(v.number(), 0), season_number: v.number() })
+      v.object({ ...item.entries, id: v.optional(v.number(), 0), season_number: v.number(), episode_count: number })
     ),
     []
   ),
@@ -267,17 +267,65 @@ export class TmdbAdapter implements MetadataProvider {
     );
     return data.results.map((x) => mapItem(x, kind, this.language, this.region));
   }
-  async details(kind: DiscoverKind, id: string, includeRecommendations = true): Promise<Metadata> {
-    const data = v.parse(
-      detail,
-      await this.request(
-        this.path(`/3/${kind === 'show' ? 'tv' : 'movie'}/${encodeURIComponent(id)}`, {
-          append_to_response: `external_ids,keywords,videos,release_dates,content_ratings,images,${includeRecommendations ? 'recommendations,' : ''}${kind === 'show' ? 'aggregate_credits,credits' : 'credits'}`,
-          include_image_language: `${this.language.split('-')[0]},en,null`,
-        })
-      )
+  // Keep bundled responses attached to exactly the inventory that supplied
+  // them. A later refresh must never consume leftovers from another request.
+  private readonly bundledSeasons = new WeakMap<Metadata, { requested: number[]; found: Map<number,Metadata> }>();
+
+  private readSeasonBundle(response: unknown, showId: string, numbers: readonly number[], data = v.parse(detail,response)) {
+    const found = new Map<number,Metadata>();
+    if (String(data.id) !== showId) return found;
+    const raw = response as Record<string, unknown>;
+    for (const n of numbers) {
+      const key = 'season/'+n, entry = raw[key] as Record<string, unknown> | undefined;
+      const descriptor = data.seasons.find(row => row.season_number === n);
+      const seasonId = descriptor?.id;
+      if (!seasonId || entry?.season_number !== n || !Array.isArray(entry.episodes) ||
+          (descriptor.episode_count != null && descriptor.episode_count !== entry.episodes.length) ||
+          (entry.id != null && entry.id !== seasonId) || !raw[key+'/credits']) continue;
+      const parsed = v.safeParse(detail, { ...entry, id: seasonId, credits: raw[key+'/credits'] });
+      if (!parsed.success || parsed.output.episodes.some(ep => ep.season_number !== n)) continue;
+      found.set(n, this.mapSeason(parsed.output, showId, n));
+    }
+    return found;
+  }
+
+  async seriesSeasons(show: Metadata) {
+    const initial = this.bundledSeasons.get(show);
+    const prepared = initial?.found ?? new Map<number, Metadata>();
+    const remaining = (show.children ?? []).map(s=>s.seasonNumber!).filter(n=>!initial?.requested.includes(n) && !prepared.has(n));
+    // Subsequent parent requests have all 20 append slots available. The
+    // last single season is cheaper to fetch through its own endpoint.
+    for (let i=0; i+1<remaining.length; i+=10) {
+      const numbers = remaining.slice(i,i+10);
+      const response = await this.request(this.path('/3/tv/'+encodeURIComponent(show.externalId),{
+        append_to_response:numbers.flatMap(n=>['season/'+n,'season/'+n+'/credits']).join(','),
+      }));
+      const found = this.readSeasonBundle(response,show.externalId,numbers);
+      for (const [number,season] of found) prepared.set(number,season);
+      if (!found.size) break;
+    }
+    return prepared;
+  }
+
+  async details(kind: DiscoverKind, id: string, includeRecommendations = true, seasons: readonly number[] = []): Promise<Metadata> {
+    const append = ['external_ids', 'keywords', 'videos', 'release_dates', 'content_ratings', 'images'];
+    if (includeRecommendations) append.push('recommendations');
+    if (kind === 'show') append.push('aggregate_credits');
+    append.push('credits');
+    // TMDB accepts 20 appended endpoints in total. Each requested season
+    // needs both its own details and its credits, returned as sibling keys.
+    const requested = kind === 'show' ? [...new Set(seasons)].filter(n => Number.isSafeInteger(n) && n >= 0)
+      .slice(0, Math.floor((20 - append.length) / 2)) : [];
+    for (const n of requested) append.push(`season/${n}`, `season/${n}/credits`);
+    const response = await this.request(
+      this.path(`/3/${kind === 'show' ? 'tv' : 'movie'}/${encodeURIComponent(id)}`, {
+        append_to_response: append.join(','),
+        include_image_language: `${this.language.split('-')[0]},en,null`,
+      })
     );
+    const data = v.parse(detail, response);
     const metadata = mapItem(data, kind, this.language, this.region);
+    if (requested.length) this.bundledSeasons.set(metadata,{requested,found:this.readSeasonBundle(response,id,requested,data)});
     const organisations = (items: v.InferOutput<typeof organisation>[] | undefined) =>
       items?.slice(0, 24).map(item => ({id: item.id === undefined ? undefined : String(item.id), name: item.name.slice(0, 250)}));
     const next = data.next_episode_to_air;
@@ -385,6 +433,12 @@ export class TmdbAdapter implements MetadataProvider {
         })
       )
     );
+    if ((data.season_number != null && data.season_number !== seasonNumber) ||
+        data.episodes.some(ep=>ep.season_number!=null && ep.season_number!==seasonNumber))
+      throw new Error('TMDB returned a different season than requested.');
+    return this.mapSeason(data, showId, seasonNumber);
+  }
+  private mapSeason(data: v.InferOutput<typeof detail>, showId: string, seasonNumber: number): Metadata {
     return {
       ...mapItem(data, 'season', this.language, this.region),
       externalId: `${showId}:season:${seasonNumber}`,

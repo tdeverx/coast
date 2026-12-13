@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { diagnosticStore } from '../diagnostics';
 import * as v from 'valibot';
 import { and, desc, eq, isNull,sql, type SQL } from 'drizzle-orm';
@@ -93,22 +94,74 @@ export async function notifyAdministrators(input:Omit<NotificationInput,'userId'
   return notifyMany(admins.map(({id})=>({...input,userId:id})),database);
 }
 
-/** A rendered action toast has already been delivered: retain its plain text in
- * this actor's inbox atomically, without presenting a second server toast. */
+// One bounded retry window per viewer and error text, sized to the client's
+// 200 pending deliveries. Older IDs can suppress replay but never own resolution.
+const feedbackReceiptLimit = 200;
+
+/** Only failures enter the inbox. The latest accepted occurrence owns resolution. */
 export async function recordFeedbackNotifications(actor:SessionUser|null,input:unknown){
   const user=requireUser(actor),uuid=v.pipe(v.string(),v.uuid());
   const {viewerId,notices}=v.parse(v.strictObject({viewerId:uuid,notices:v.pipe(v.array(v.strictObject({
     id:uuid,text:v.pipe(v.string(),v.trim(),v.minLength(1),v.maxLength(2000)),
-    kind:v.picklist(['info','error']),pending:v.boolean(),
+    kind:v.picklist(['info','error']),pending:v.boolean(),resolved:v.optional(v.literal(true)),
   })),v.minLength(1),v.maxLength(20))}),input);
   if(viewerId!==user.id)throw new AppError(409,'The notification account has changed.');
   return getDb().transaction(async tx=>{
-    const ids=await notifyMany(notices.map(notice=>({userId:user.id,kind:'action-feedback',
-      title:notice.text.slice(0,160),...(notice.text.length>160?{body:notice.text}:{}),sourceKey:`feedback:${notice.id}`,data:{feedback:{kind:notice.kind,pending:notice.pending}},
+    const failures = notices.filter(notice=>notice.kind==='error' && !notice.pending).map(notice=>{
+      const sourceKey = 'feedback:error:'+createHash('sha256').update(notice.text).digest('hex');
+      return {...notice,sourceKey,receipt:sourceKey+':'+notice.id};
+    });
+    // Serialize only this viewer's feedback batches, including a retry that
+    // starts while another batch is releasing a dismissed row's source key.
+    if (failures.length) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'feedback:'+user.id},0))`);
+    const reports = failures.filter(notice=>!notice.resolved);
+    const latest = new Map<string,typeof reports[number]>();
+    const receipts = new Map<string,Set<string>>();
+    if (reports.length) {
+      for (const {sourceKey} of reports) receipts.set(sourceKey,new Set());
+      const keys = [...receipts.keys(),...reports.map(notice=>notice.receipt)];
+      const rows = await tx.execute<{source_key:string; occurrence:string|null; previous:string[]|null; dismissed:boolean}>(sql`
+        select source_key, data#>>'{feedback,occurrence}' as occurrence,
+          data#>'{feedback,previous}' as previous, dismissed_at is not null as dismissed
+        from notifications where user_id=${user.id} and kind='action-feedback'
+        and source_key in (${sql.join(keys.map(key=>sql`${key}`),sql`, `)}) order by source_key for update`);
+      const retired = new Set<string>();
+      for (const row of rows) {
+        const seen = receipts.get(row.source_key);
+        if (!seen) { retired.add(row.source_key); continue; }
+        for (const id of row.previous ?? []) seen.add(id);
+        if (row.occurrence) seen.add(row.occurrence);
+      }
+      for (const notice of reports) {
+        const seen = receipts.get(notice.sourceKey)!;
+        if (retired.has(notice.receipt) || seen.has(notice.id)) continue;
+        seen.add(notice.id);
+        latest.set(notice.sourceKey,notice);
+      }
+      // A new failure after dismissal gets a fresh inbox row. Move the retry
+      // window with it, leaving only the dismissed occurrence's own receipt.
+      const release = rows.filter(row=>row.dismissed && latest.has(row.source_key)).map(row=>row.source_key);
+      if (release.length) await tx.execute(sql`update notifications
+        set source_key=source_key||':'||coalesce(data#>>'{feedback,occurrence}',id::text),
+          data=data #- '{feedback,previous}'
+        where user_id=${user.id} and kind='action-feedback' and dismissed_at is not null
+        and source_key in (${sql.join(release.map(key=>sql`${key}`),sql`, `)})`);
+    }
+    const ids=await notifyMany([...latest.values()].map(notice=>({
+      userId:user.id,kind:'action-feedback',sourceKey:notice.sourceKey,
+      title:notice.text.slice(0,160),...(notice.text.length>160?{body:notice.text}:{}),
+      data:{feedback:{kind:notice.kind,pending:false,occurrence:notice.id,
+        previous:[...receipts.get(notice.sourceKey)!].slice(-feedbackReceiptLimit,-1)}},
     })),tx);
     if(ids.length)await tx.update(notifications).set({toastHiddenAt:sql`coalesce(${notifications.toastHiddenAt},now())`})
       .where(and(eq(notifications.userId,user.id),sql`${notifications.id} in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`, `)})`));
-    return {recorded:notices.map(notice=>notice.id)};
+    for(const notice of failures.filter(notice=>notice.resolved)){
+      // Keep the window addressable until a new occurrence releases this key.
+      await tx.execute(sql`update notifications set dismissed_at=now(),read_at=coalesce(read_at,now())
+        where user_id=${user.id} and kind='action-feedback' and dismissed_at is null
+        and source_key=${notice.sourceKey} and data#>>'{feedback,occurrence}'=${notice.id}`);
+    }
+    return {recorded:failures.map(notice=>notice.id)};
   });
 }
 

@@ -23,7 +23,7 @@ export type QueueAction = {
     attentionCount?:number;
     blockingAction?:{id:string;kind:string;state:string}|null;
     failure?: { stage?:string;validation?:{path:string;expected:string;receivedType:string}[]; code: string; remedy: 'connection' | 'permissions' | 'metadata' | 'retry'; retryable: boolean } | null;
-    outcome?: { checked?: number; added?: number; refreshed?: number; deferred?: number;applied?:number;review?:number;skipped?:number } | null;
+    outcome?: { checked?: number; added?: number; refreshed?: number; deferred?: number;applied?:number;review?:number;unmatched?:number;listsAdded?:number;membershipsAdded?:number;skipped?:number } | null;
     progress?: { processed?: number; total?: number | null; phase?: string; failed?: number; stageProcessed?: number; stageTotal?: number | null } | null;
   };
 
@@ -62,7 +62,13 @@ export function jobOutcome(action: QueueAction) {
     return [`${checked} Steam IDs checked`,`${refreshed??0} matches refreshed`,deferred?`${deferred} deferred`:null,
       review?`${review} conflicting ${review===1?'match':'matches'} skipped`:null].filter(Boolean).join(' · ');
   }
-  if(action.state==='succeeded' && action.outcome && (action.outcome.applied!==undefined || action.outcome.review!==undefined))return `${action.outcome.applied??0} changes applied${action.outcome.review?` · ${action.outcome.review} need review`:''}`;
+  if(action.state==='succeeded' && action.outcome && (action.outcome.applied!==undefined || action.outcome.review!==undefined)) {
+    const {applied = 0, review, unmatched, listsAdded, membershipsAdded} = action.outcome;
+    return [`${applied} ${applied === 1 ? 'change' : 'changes'} applied`,
+      listsAdded ? `${listsAdded} ${listsAdded === 1 ? 'list' : 'lists'} added` : null,
+      membershipsAdded ? `${membershipsAdded} ${membershipsAdded === 1 ? 'membership' : 'memberships'} added` : null,
+      unmatched ? `${unmatched} unmatched` : null, review ? `${review} need review` : null].filter(Boolean).join(' · ');
+  }
   if(action.kind==='jellyfin.streams'&&action.outcome?.checked!=null)return `${action.outcome.checked} active streams`;
   if(action.kind==='taste.refresh'&&action.state==='succeeded'&&action.outcome)return `${action.outcome.refreshed??0} user taste profiles refreshed${action.outcome.deferred?` · ${action.outcome.deferred} changed during calculation; retry next run`:''}`;
   if(action.kind.endsWith('.recommendations')&&action.outcome)return `${action.outcome.added??0} suggestions cached from ${action.outcome.checked??0} ${action.kind.startsWith('trakt.')?'recommendation lists':'titles'}`;

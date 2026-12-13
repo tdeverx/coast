@@ -1,0 +1,512 @@
+{
+  "baseline": "57cb0b2469d7f3d73d002174e565348ed866339c",
+  "registeredKinds": 45,
+  "allKindsAccountedFor": true,
+  "items": [
+    {
+      "kind": "benchmark.run",
+      "engineNames": [
+        "executeBenchmark"
+      ],
+      "measuredFunctions": [
+        "src/lib/benchmarks/service.server.ts#executeBenchmark"
+      ],
+      "successfulFunctionSamples": 6,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "catalogue.user-scan",
+      "engineNames": [
+        "scanUserCatalogue"
+      ],
+      "measuredFunctions": [
+        "src/lib/catalogue/maintenance.server.ts#scanUserCatalogue"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "feature.reconcile",
+      "engineNames": [
+        "reconcileFeatures"
+      ],
+      "measuredFunctions": [
+        "src/lib/application/feature-transition.server.ts#reconcileFeatures"
+      ],
+      "successfulFunctionSamples": 5,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "history.remove",
+      "engineNames": [
+        "executeHistoryRemoval"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/history-removal.server.ts#executeHistoryRemoval"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "igdb.game-credits",
+      "engineNames": [
+        "enrichGameCredits",
+        "publishGameCast"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/imdb/enrichment.server.ts#publishGameCast",
+        "src/lib/providers/imdb/enrichment.server.ts#enrichGameCredits"
+      ],
+      "successfulFunctionSamples": 8,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "igdb.recommendations",
+      "engineNames": [
+        "refreshProviderRecommendations"
+      ],
+      "measuredFunctions": [
+        "src/lib/recommendations/providers.server.ts#refreshProviderRecommendations"
+      ],
+      "successfulFunctionSamples": 6,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "igdb.steam-metadata",
+      "engineNames": [
+        "syncSteamMetadata"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/steam/sync.server.ts#syncSteamMetadata"
+      ],
+      "successfulFunctionSamples": 2,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.bootstrap",
+      "engineNames": [
+        "bootstrapJellyfinUser"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/jellyfin.server.ts#bootstrapJellyfinUser"
+      ],
+      "successfulFunctionSamples": 12,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.delta",
+      "engineNames": [
+        "applyCompanionDelta"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/jellyfin/updates.server.ts#applyCompanionDelta"
+      ],
+      "successfulFunctionSamples": 1,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.library",
+      "engineNames": [
+        "scanJellyfinLibrary"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/jellyfin.server.ts#scanJellyfinLibrary"
+      ],
+      "successfulFunctionSamples": 1,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.live",
+      "engineNames": [
+        "pollProviderLiveFromContext"
+      ],
+      "measuredFunctions": [
+        "src/lib/social/provider-live.server.ts#pollProviderLiveFromContext"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.member-policy",
+      "engineNames": [
+        "executeMemberPolicy"
+      ],
+      "measuredFunctions": [
+        "src/lib/server/auth/account-management.server.ts#executeMemberPolicy"
+      ],
+      "successfulFunctionSamples": 6,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.reconcile",
+      "engineNames": [
+        "executeJellyfinUserState"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/jellyfin.server.ts#executeJellyfinUserState"
+      ],
+      "successfulFunctionSamples": 15,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.scrobble",
+      "engineNames": [
+        "executeJellyfinScrobble"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/jellyfin.server.ts#executeJellyfinScrobble"
+      ],
+      "successfulFunctionSamples": 10,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.streams",
+      "engineNames": [
+        "scanServerStreams"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/jellyfin/stream-history.server.ts#scanServerStreams"
+      ],
+      "successfulFunctionSamples": 1,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.sync",
+      "engineNames": [
+        "syncJellyfinUser"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/jellyfin.server.ts#syncJellyfinUser"
+      ],
+      "successfulFunctionSamples": 75,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.updates",
+      "engineNames": [
+        "pollCompanion"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/jellyfin/updates.server.ts#pollCompanion"
+      ],
+      "successfulFunctionSamples": 4,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "jellyfin.user-state",
+      "engineNames": [
+        "executeJellyfinUserState"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/jellyfin.server.ts#executeJellyfinUserState"
+      ],
+      "successfulFunctionSamples": 15,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "planning.reminder",
+      "engineNames": [
+        "remindPlan"
+      ],
+      "measuredFunctions": [
+        "src/lib/planning/service.server.ts#remindPlan"
+      ],
+      "successfulFunctionSamples": 4,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "seerr.manage",
+      "engineNames": [
+        "executeSeerrManagement"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/seerr/requests.server.ts#executeSeerrManagement"
+      ],
+      "successfulFunctionSamples": 1,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "seerr.request",
+      "engineNames": [
+        "executeSeerrRequest"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/seerr/requests.server.ts#executeSeerrRequest"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "seerr.sync",
+      "engineNames": [
+        "refreshRequests"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/seerr/requests.server.ts#refreshRequests"
+      ],
+      "successfulFunctionSamples": 11,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "social.checkin-complete",
+      "engineNames": [
+        "completeCheckin"
+      ],
+      "measuredFunctions": [
+        "src/lib/social/checkins.server.ts#completeCheckin"
+      ],
+      "successfulFunctionSamples": 5,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "steam.achievements",
+      "engineNames": [
+        "syncSteamAchievements"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/steam/sync.server.ts#syncSteamAchievements"
+      ],
+      "successfulFunctionSamples": 12,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "steam.appinfo",
+      "engineNames": [
+        "syncSteamAppInfo"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/steam/sync.server.ts#syncSteamAppInfo"
+      ],
+      "successfulFunctionSamples": 2,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "steam.live",
+      "engineNames": [
+        "pollProviderLiveFromContext"
+      ],
+      "measuredFunctions": [
+        "src/lib/social/provider-live.server.ts#pollProviderLiveFromContext"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "steam.sync",
+      "engineNames": [
+        "syncSteam"
+      ],
+      "measuredFunctions": [
+        "src/lib/providers/steam/sync.server.ts#syncSteam"
+      ],
+      "successfulFunctionSamples": 19,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "taste.refresh",
+      "engineNames": [
+        "refreshTasteCaches"
+      ],
+      "measuredFunctions": [
+        "src/lib/social/taste-cache.server.ts#refreshTasteCaches"
+      ],
+      "successfulFunctionSamples": 19,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "tmdb.recommendations",
+      "engineNames": [
+        "refreshProviderRecommendations"
+      ],
+      "measuredFunctions": [
+        "src/lib/recommendations/providers.server.ts#refreshProviderRecommendations"
+      ],
+      "successfulFunctionSamples": 6,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "tmdb.refresh",
+      "engineNames": [
+        "refreshSharedMetadata"
+      ],
+      "measuredFunctions": [
+        "src/lib/catalogue/maintenance.server.ts#refreshSharedMetadata"
+      ],
+      "successfulFunctionSamples": 4,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.air-schedule",
+      "engineNames": [
+        "refreshTraktAirSchedule"
+      ],
+      "measuredFunctions": [
+        "src/lib/catalogue/air-schedule.server.ts#refreshTraktAirSchedule"
+      ],
+      "successfulFunctionSamples": 2,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.checkin",
+      "engineNames": [
+        "deliverCheckinToAdapter"
+      ],
+      "measuredFunctions": [
+        "src/lib/social/trakt.server.ts#deliverCheckinToAdapter"
+      ],
+      "successfulFunctionSamples": 10,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.collection-cleanup",
+      "engineNames": [
+        "executeProjection"
+      ],
+      "measuredFunctions": [
+        "src/lib/collection/projection.server.ts#executeProjection"
+      ],
+      "successfulFunctionSamples": 13,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.collection-project",
+      "engineNames": [
+        "executeProjection"
+      ],
+      "measuredFunctions": [
+        "src/lib/collection/projection.server.ts#executeProjection"
+      ],
+      "successfulFunctionSamples": 13,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.collection-review",
+      "engineNames": [
+        "executeProjectionReview"
+      ],
+      "measuredFunctions": [
+        "src/lib/collection/projection.server.ts#executeProjectionReview"
+      ],
+      "successfulFunctionSamples": 2,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.export",
+      "engineNames": [
+        "executeTraktExport",
+        "dispatchTraktExport"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/trakt-export.server.ts#dispatchTraktExport",
+        "src/lib/sync/trakt-export.server.ts#executeTraktExport"
+      ],
+      "successfulFunctionSamples": 33,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.import",
+      "engineNames": [
+        "importTraktFromAdapter",
+        "stagedTraktCategory"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/trakt-import.server.ts#importTraktFromAdapter",
+        "src/lib/sync/trakt-staging.server.ts#stagedTraktCategory"
+      ],
+      "successfulFunctionSamples": 126,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.list-delete",
+      "engineNames": [
+        "job:trakt.list-delete"
+      ],
+      "measuredFunctions": [
+        "job:trakt.list-delete"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.list-export",
+      "engineNames": [
+        "executeTraktListExport",
+        "exportTraktListToAdapter"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/trakt-lists.server.ts#exportTraktListToAdapter",
+        "src/lib/sync/trakt-lists.server.ts#executeTraktListExport"
+      ],
+      "successfulFunctionSamples": 10,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.lists-import",
+      "engineNames": [
+        "importTraktFromAdapter",
+        "stagedTraktLists"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/trakt-import.server.ts#importTraktFromAdapter",
+        "src/lib/sync/trakt-staging.server.ts#stagedTraktLists"
+      ],
+      "successfulFunctionSamples": 77,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.live",
+      "engineNames": [
+        "pollLiveFromAdapter"
+      ],
+      "measuredFunctions": [
+        "src/lib/social/trakt.server.ts#pollLiveFromAdapter"
+      ],
+      "successfulFunctionSamples": 12,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.progress",
+      "engineNames": [
+        "executeProgressExport"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/trakt-export.server.ts#executeProgressExport"
+      ],
+      "successfulFunctionSamples": 3,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.recommendations",
+      "engineNames": [
+        "refreshProviderRecommendations"
+      ],
+      "measuredFunctions": [
+        "src/lib/recommendations/providers.server.ts#refreshProviderRecommendations"
+      ],
+      "successfulFunctionSamples": 6,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "trakt.scrobble",
+      "engineNames": [
+        "executeLiveScrobbleToAdapter"
+      ],
+      "measuredFunctions": [
+        "src/lib/sync/trakt-export.server.ts#executeLiveScrobbleToAdapter"
+      ],
+      "successfulFunctionSamples": 9,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    },
+    {
+      "kind": "webhook.deliver",
+      "engineNames": [
+        "deliverWebhook"
+      ],
+      "measuredFunctions": [
+        "src/lib/server/public-api/webhooks.server.ts#deliverWebhook"
+      ],
+      "successfulFunctionSamples": 5,
+      "boundary": "Underlying engine/shared-function fixture coverage; not an independently sized live job benchmark."
+    }
+  ]
+}
