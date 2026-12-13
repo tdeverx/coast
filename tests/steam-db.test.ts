@@ -383,6 +383,9 @@ suite('Steam account imports and ownership availability',()=>{
     const owned=await library(owner);
     expect(owned.total).toBe(1);
     expect(owned.items).toMatchObject([{id:parent.gameId,available:true}]);
+    await getDb().update(s.providerInstances).set({enabled:false}).where(eq(s.providerInstances.id,instanceId));
+    try { expect((await library(owner)).total).toBe(0); }
+    finally { await getDb().update(s.providerInstances).set({enabled:true}).where(eq(s.providerInstances.id,instanceId)); }
     expect((await library(viewer)).total).toBe(0);
     await syncSteam(await job());
     expect((await library(owner)).items.map(item=>item.id)).toEqual([parent.gameId]);

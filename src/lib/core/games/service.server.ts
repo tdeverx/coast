@@ -99,7 +99,7 @@ export async function gameDetails(userId: string | null, gameId: string, selecte
   const [group]=await db.execute<{id:string}>(sql`select coast_game_root(${gameId}::uuid) as id`);
   const rootId=group.id;
   if(selectedVersion)uuid(selectedVersion);
-  const versions=await db.select({...getTableColumns(games),catalogueFacts:sql<import('#lib/games/model.js').GameCatalogueFacts>`${games.catalogueFacts}-'reviews'`,available:userId?ownedGameAvailable(userId,sql`games.id`,false):sql<boolean>`false`,variantKind:gameVariants.kind}).from(games).leftJoin(gameVariants,eq(gameVariants.gameId,games.id)).where(sql`(${games.groupRootId}=${rootId}::uuid or ${games.id}=${rootId}::uuid)`).orderBy(games.title,games.id);
+  const versions=await db.select({...getTableColumns(games),catalogueFacts:sql<import('#lib/games/model.js').GameCatalogueFacts>`${games.catalogueFacts}-'reviews'`,available:userId?ownedGameAvailable(userId,'games',false):sql<boolean>`false`,variantKind:gameVariants.kind}).from(games).leftJoin(gameVariants,eq(gameVariants.gameId,games.id)).where(sql`(${games.groupRootId}=${rootId}::uuid or ${games.id}=${rootId}::uuid)`).orderBy(games.title,games.id);
   if(!versions.length)throw new DomainError('Game not found.',404,'not_found');
   const requested=selectedVersion??(gameId!==rootId?gameId:null);
   if(requested&&!versions.some(version=>version.id===requested))throw new DomainError('Game version not found.',404,'not_found');
@@ -328,11 +328,11 @@ export async function gamePresentationMetadata(ids:string[],records?:GameCardWor
    select g.id,coalesce(g.group_root_id,g.id) as root_id,
     (select catalogue_facts->'artwork' from games where id=coalesce(g.group_root_id,g.id)) as artwork,
     (select catalogue_facts->'steamGallery' from games where id=coalesce(g.group_root_id,g.id)) as steam_gallery,
-    ${viewerId?ownedGameAvailable(viewerId,sql`g.id`):sql`false`} as available,
+    ${viewerId?ownedGameAvailable(viewerId,'g'):sql`false`} as available,
     ${viewerId?sql`exists(select 1 from tracking_state t where t.user_id=${viewerId} and t.media_id=coalesce(g.group_root_id,g.id) and t.collected)`:sql`false`} as collected,
     array(select distinct p from games m cross join unnest(m.platforms) p where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) order by p) as platforms,
     (select count(*)::int from games m where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id))) as version_count,
-    ${viewerId?sql`not exists(select 1 from games m left join game_variants v on v.game_id=m.id where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) and v.kind is distinct from 'playtest' and ${ownedGameAvailable(viewerId,sql`m.id`,false)})`:sql`false`} as playtest_only
+    ${viewerId?sql`not exists(select 1 from games m left join game_variants v on v.game_id=m.id where (m.group_root_id=coalesce(g.group_root_id,g.id) or m.id=coalesce(g.group_root_id,g.id)) and v.kind is distinct from 'playtest' and ${ownedGameAvailable(viewerId,'m',false)})`:sql`false`} as playtest_only
    from games g where g.id in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`);
   const rootIds=[...new Set(Array.from(roots,row=>row.root_id))];
   const rootRows=await db.select(gameCardColumns).from(games).where(sql`${games.id} in (${sql.join(rootIds.map(id=>sql`${id}::uuid`),sql`,`)})`);
