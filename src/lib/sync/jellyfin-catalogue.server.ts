@@ -205,3 +205,28 @@ export async function linkCataloguePage(
     );
   return ids;
 }
+
+/** A concurrent scanner may have linked an item since the page was read.
+ * Recheck under the same ordered identity locks before recording any misses. */
+export async function saveUnmappedIssues(
+  tx: CatalogueTransaction,
+  instanceId: string,
+  issues: (typeof jellyfinCatalogueIssues.$inferInsert)[]
+) {
+  const ids = issues.map(issue => issue.externalId);
+  await lockCatalogueIdentities(tx, ids.map(id => 'jellyfin-match:' + instanceId + ':' + id));
+  const linked = await tx.select({id:providerItems.externalId}).from(providerItems)
+    .where(and(eq(providerItems.instanceId, instanceId), inArray(providerItems.externalId, ids)));
+  const resolved = new Set(linked.map(row => row.id));
+  const pending = issues.filter(issue => !resolved.has(issue.externalId));
+  if (!pending.length) return;
+  await tx.insert(jellyfinCatalogueIssues).values(pending).onConflictDoUpdate({
+    target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId],
+    set: {
+      title: sql`excluded.title`, kind: sql`excluded.kind`, showTitle: sql`excluded.show_title`,
+      tmdbTitle: sql`excluded.tmdb_title`, seasonNumber: sql`excluded.season_number`,
+      episodeNumber: sql`excluded.episode_number`, providerIds: sql`excluded.provider_ids`,
+      reason: sql`excluded.reason`, updatedAt: sql`excluded.updated_at`
+    }
+  });
+}

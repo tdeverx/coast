@@ -381,3 +381,22 @@ run('a Jellyfin season links by placement, projects both ancestors once and skip
   expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(40);
   expect(Math.max(first,repeat)).toBeLessThan(60);
 });
+
+run('unmapped Jellyfin episodes share one page write and retry matching without granting access',async()=>{
+  const f=await fixture(),db=getDb();
+  const page=Array.from({length:40},(_,index)=>({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),
+    Type:'Episode',Name:'Unplaced '+index,ParentIndexNumber:1,IndexNumber:index+1}));
+  f.visible(page);
+  const scan=async()=>{
+    const result=await syncJellyfinChanges(f.user.id,f.connection.id,'user',{video:page.map(item=>item.Id),music:[]},f.context);
+    expect(result).toMatchObject({review:40,count:0});
+  };
+  const first=await importCost('Jellyfin 40 missing parents',scan);
+  page[0].Name='Corrected title';
+  const repeat=await importCost('Jellyfin 40 missing parents on repeat',scan);
+  const issues=await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+  expect(issues).toHaveLength(40);
+  expect(issues.find(issue=>issue.externalId===page[0].Id)).toMatchObject({title:page[0].Name,reason:'missing-show'});
+  expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(0);
+  expect(Math.max(first,repeat)).toBeLessThan(40);
+});

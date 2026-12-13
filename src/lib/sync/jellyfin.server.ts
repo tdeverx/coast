@@ -1,5 +1,5 @@
 import { mapConcurrent } from '#lib/server/utils/async.js';
-import { episodePlacement, preparePresentation, linkCataloguePage } from './jellyfin-catalogue.server';
+import { episodePlacement, preparePresentation, linkCataloguePage, saveUnmappedIssues } from './jellyfin-catalogue.server';
 import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
@@ -285,6 +285,7 @@ async function runJellyfinScan(
   const hydratedItems = new Map<string, AvailableItem>();
   const hierarchyItems = new Map<string, AvailableItem | null>();
   const missingItems = new Map<string,string>();
+  const unmappedIssues = new Map<string, typeof jellyfinCatalogueIssues.$inferInsert>();
   const listedItems = new Set<string>();
   // Per-member scans verify shared mappings in batches. Their cast, plots and artwork stay in the catalogue.
   const addedDate = sql<string | null>`${providerItems.snapshot}->>'addedAt'`;
@@ -395,6 +396,11 @@ async function runJellyfinScan(
     const recordIssue = async (reason: string) => {
       missingItems.set(item.id,reason);
       const values = issueValues(reason);
+      // An unmapped item has no existing access or catalogue state to invalidate.
+      if (!known) {
+        unmappedIssues.set(item.id,values);
+        return null;
+      }
       await db.transaction(async tx => {
         await ensureConnected(tx, true);
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instance.id}:${item.id}`},0))`);
@@ -402,20 +408,18 @@ async function runJellyfinScan(
           target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId],
           set: values,
         });
-        if (known) {
-          await tx.update(providerItems).set({ snapshot: sql`${providerItems.snapshot} - 'catalogueMatch' - 'screenAccess'` })
-            .where(eq(providerItems.id, known.providerItem.id));
-          await tx.update(availability).set({ state: 'unavailable', verifiedAt: new Date() })
-            .where(and(eq(availability.providerItemId, known.providerItem.id), eq(availability.state, 'available')));
-          if (reason !== 'tmdb-unconfigured') {
-            const [excluded] = await tx.update(media).set({ catalogueExcluded: true }).where(and(eq(media.id, known.saved.id),
-              eq(media.catalogueExcluded, false),
-              sql`not exists (select 1 from metadata_snapshots m where m.media_id=${known.saved.id}
-                and m.provider='tmdb' and m.raw ? 'externalId')`,
-              sql`not exists (select 1 from provider_items p where p.media_id=${known.saved.id} and p.snapshot ? 'catalogueMatch')`))
-              .returning({ id: media.id, kind: media.kind });
-            if (excluded?.kind === 'episode') await refreshEpisodeMembership(tx, excluded.id);
-          }
+        await tx.update(providerItems).set({ snapshot: sql`${providerItems.snapshot} - 'catalogueMatch' - 'screenAccess'` })
+          .where(eq(providerItems.id, known.providerItem.id));
+        await tx.update(availability).set({ state: 'unavailable', verifiedAt: new Date() })
+          .where(and(eq(availability.providerItemId, known.providerItem.id), eq(availability.state, 'available')));
+        if (reason !== 'tmdb-unconfigured') {
+          const [excluded] = await tx.update(media).set({ catalogueExcluded: true }).where(and(eq(media.id, known.saved.id),
+            eq(media.catalogueExcluded, false),
+            sql`not exists (select 1 from metadata_snapshots m where m.media_id=${known.saved.id}
+              and m.provider='tmdb' and m.raw ? 'externalId')`,
+            sql`not exists (select 1 from provider_items p where p.media_id=${known.saved.id} and p.snapshot ? 'catalogueMatch')`))
+            .returning({ id: media.id, kind: media.kind });
+          if (excluded?.kind === 'episode') await refreshEpisodeMembership(tx, excluded.id);
         }
       });
       return null;
@@ -574,6 +578,7 @@ async function runJellyfinScan(
     const virtualItems = [...new Set(rows.filter(row => row.state === 'unavailable').map(row => row.providerItemId))];
     await db.transaction(async tx => {
     await ensureConnected(tx, true);
+    if (unmappedIssues.size) await saveUnmappedIssues(tx,instance.id,[...unmappedIssues.values()]);
     if (libraryTouches.size) await tx.execute(sql`
       update provider_items pi set last_seen_at=now()
       from jsonb_each_text(${JSON.stringify(Object.fromEntries(libraryTouches))}::jsonb) t
@@ -617,6 +622,7 @@ async function runJellyfinScan(
       body: 'Jellyfin added a title from your watchlist.', sourceKey: `available:${id}`,
       data: {actorId: userId, subjectId: id, workId: id, destination: `/media/${id}`},
     })));
+    unmappedIssues.clear();
     libraryTouches.clear();
     pendingAvailability.clear(); pendingAddedDates.clear(); availableTitles.clear(); expectedMembers.clear();
   }
