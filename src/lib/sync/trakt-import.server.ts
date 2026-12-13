@@ -85,11 +85,13 @@ export async function importTraktFromAdapter(
   ) => {
     if (category === 'rewatch' && !record.reset_at) return;
     const item = staged?.matched ? staged.matched.item : await match(record);
-    if (item === undefined) {
+    if (item === undefined && category !== 'history') {
       if(category==='collection')throw new Error('Trakt returned a collection observation without an item identity.');
       return;
     }
-    if (item === null) {
+    // A play ID alone cannot prove that an older watch disappeared. Only
+    // matched movies and episodes can contribute to a complete history census.
+    if (!item || (category === 'history' && item.kind !== 'movie' && item.kind !== 'episode')) {
       if (staged) await staged.skipUnmatched();
       else unmatched++;
       return true;
@@ -139,7 +141,7 @@ export async function importTraktFromAdapter(
       return;
     }
     if (
-      (category === 'history' || category === 'progress') &&
+      category === 'progress' &&
       (item.kind === 'show' || item.kind === 'season')
     )
       return;
@@ -445,7 +447,7 @@ export async function importTraktFromAdapter(
     userId,
     kind: 'sync',
     title: 'Trakt import complete',
-    body: `Imported ${imported} ${imported===1?'change':'changes'}.${review ? ` ${review} need review in Sync conflicts.` : ''}${unmatched ? ` ${unmatched} unmatched ${unmatched===1?'entry was':'entries were'} flagged for admin review.` : ''}`,
+    body: `Imported ${imported} ${imported===1?'change':'changes'}.${review ? ` ${review} need review in Sync conflicts.` : ''}${unmatched ? ` ${unmatched} ${unmatched===1?'entry remains':'entries remain'} unmatched. Admins can review identified titles in Integrations.` : ''}`,
     data:{actorId:userId,subjectId:connectionId,destination:review?'/settings/pending':'/settings/connections'},
     sourceKey: `trakt-import:${connectionId}`,
   });

@@ -6,6 +6,9 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { importTraktFromAdapter } from '../src/lib/sync/trakt-import.server';
 import * as matching from '../src/lib/sync/trakt-import-match.server';
 import { TraktAdapter, type TraktRecord } from '../src/lib/providers/trakt/adapter.server';
+import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import * as tmdb from '../src/lib/providers/tmdb/connection.server';
+import { ProviderHttpError } from '../src/lib/server/security/provider-fetch';
 import { jobExecution, JobYield } from '../src/lib/server/queue/execution';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -63,6 +66,7 @@ async function fixture() {
     await db.delete(s.works).where(inArray(s.works.id, [...mediaIds]));
   };
   return { db, base, user, connection, saved, mediaIds, record, action, execute, applying, finish, watches, state, values, staged, close, reads,
+    fallback: () => importTraktFromAdapter(user.id, connection.id, { adapter, sync }),
     setRecords(value: TraktRecord[]) { records = value; }, setActivity(value: string) { activity = value; },
     changeOnEmpty(value?: () => void) { onEmpty = value; } };
 }
@@ -253,5 +257,40 @@ run('changing staged history page size restarts an old partial scan from the fir
     await f.finish(id);
     expect(f.reads).toEqual([1,1,2]);
     expect(await f.watches()).toHaveLength(1);
+  } finally { await f.close(); }
+});
+
+run('unresolved episode plays block absence cleanup and share only catalogue evidence', async () => {
+  const f = await fixture();
+  const provider = spyOn(tmdb, 'getTmdb').mockResolvedValue(new TmdbAdapter(async () => { throw new ProviderHttpError(404); }));
+  try {
+    await f.finish(await f.action());
+    const before = await f.watches();
+    expect(before).toHaveLength(1);
+    const show = {title:'Specials',ids:{trakt:f.base+11,tmdb:f.base+12}};
+    const episode = {title:'Special',season:0,number:1,ids:{trakt:f.base+13}};
+    f.setRecords([2,3].map(n=>({id:f.base+n,watched_at:f.record(n).watched_at,show,episode})));
+    for (let pass=0;pass<2;pass++) {
+      expect(await f.finish(await f.action())).toMatchObject({unmatched:2,imported:0});
+      expect(await f.watches()).toEqual(before);
+    }
+    const issues = await f.db.select().from(s.traktCatalogueIssues).where(eq(s.traktCatalogueIssues.instanceId,f.connection.instanceId));
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({externalId:String(episode.ids.trakt),seasonNumber:0,episodeNumber:1,reason:'missing-tmdb-item'});
+    expect(issues[0].providerIds).toEqual({'Show trakt':String(show.ids.trakt),'Show tmdb':String(show.ids.tmdb)});
+  } finally { provider.mockRestore(); await f.close(); }
+});
+
+run('a history observation without a title cannot prove prior plays disappeared', async () => {
+  const f = await fixture();
+  try {
+    await f.finish(await f.action());
+    const before = await f.watches();
+    f.setRecords([{id:f.base+900,watched_at:f.record(2).watched_at}]);
+    const result=await f.finish(await f.action());
+    expect(await f.watches()).toEqual(before);
+    expect(result.unmatched).toBe(1);
+    expect((await f.fallback()).unmatched).toBe(1);
+    expect(await f.watches()).toEqual(before);
   } finally { await f.close(); }
 });
