@@ -71,6 +71,10 @@ export interface TrackingResult {
   warning?: string;
   removedQueueIds?: string[];
 }
+function hasResumePosition(state: TrackingProjection) {
+  return state.positionSeconds > 0 && (!state.durationSeconds || state.positionSeconds < state.durationSeconds);
+}
+
 function trackingKey(userId: string, mediaId: string) {
   return and(eq(trackingState.userId, userId), eq(trackingState.mediaId, mediaId));
 }
@@ -220,17 +224,26 @@ async function applyChange(
   // A Trakt history ID establishes a separate occurrence after the duplicate
   // and tombstone checks above. Its arrival order says nothing about repeats.
   const distinctPlay = input.action === 'watch' && input.source === 'trakt' && !!input.sourceEventId?.includes(':history:');
+  let resumeAt: Date | null = null;
   if (distinctPlay) {
     input.rewatch = false;
-    if (state.playCount && input.occurredAt) {
-      const [prior] = await tx.execute(sql`select 1 from tracking_events
-        where user_id=${userId} and media_id=${input.mediaId} and action='watch' and applied
-          and occurred_at<=${input.occurredAt}::timestamptz limit 1`);
-      input.rewatch = !!prior;
+    const hasResume = hasResumePosition(state);
+    if ((state.playCount || hasResume) && input.occurredAt) {
+      // Use the applied seek, not tracking_state.updated_at (also changed by
+      // favourites and imports). Read it alongside the first-play check.
+      const [prior] = await tx.execute<{rewatch:boolean; resume_at:Date|null}>(sql`
+        select exists(select 1 from tracking_events
+          where user_id=${userId} and media_id=${input.mediaId} and action='watch' and applied
+            and occurred_at<=${input.occurredAt}::timestamptz) as rewatch,
+          ${hasResume ? sql`(select case when occurred_at_known then occurred_at end from tracking_events
+            where user_id=${userId} and media_id=${input.mediaId} and action='progress' and applied
+            order by created_at desc,id desc limit 1)` : sql`null`} as resume_at`);
+      input.rewatch = state.playCount > 0 && prior.rewatch;
+      if (prior.resume_at) resumeAt = new Date(prior.resume_at);
     }
   }
   const projected = projectTracking(state, {
-    ...input, distinctPlay,
+    ...input, distinctPlay, resumeAt,
     occurredAt: occurredAtKnown
       ? input.occurredAt
         ? new Date(input.occurredAt)
@@ -305,8 +318,8 @@ async function applyChange(
   let removedQueueIds: string[] = [];
   // Starting a queued title also consumes queued season/show/collection parents.
   if (
-    (projected.progressChanged && projected.state.positionSeconds > 0) ||
-    (projected.changed && ['watch', 'drop'].includes(input.action))
+    (projected.progressChanged && (projected.state.positionSeconds > 0 || input.action === 'watch')) ||
+    (projected.changed && input.action === 'drop')
   ) {
     const removed = await tx
       .delete(upNext)
@@ -588,7 +601,8 @@ export async function trackInTransaction(
     throw new DomainError('Progress cannot be beyond the end of the video.');
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
   const result = await applyChange(tx, userId, input);
-  if (result.progressChanged && !result.duplicate && !result.reviewRequired)
+  // A historical play changes parent play counts even when resume stays put.
+  if ((result.progressChanged || (input.action === 'watch' && result.changed)) && !result.duplicate && !result.reviewRequired)
     await refreshAncestors(tx, userId, [input.mediaId], { source: input.source });
   if (result.changed && !result.reviewRequired && !result.duplicate) {
     const { emitWebhook } = await import('#lib/server/public-api/webhooks.server.js');
@@ -862,20 +876,22 @@ export async function rebuildHistoryInTransaction(
       const window = states.slice(start, start + size);
       const history = probe && size === batch.length ? probe : await read(window.map(state => state.mediaId));
       const eventsByTitle = Map.groupBy(history, event => event.mediaId);
-      const replay = (history: (typeof trackingEvents.$inferSelect)[]) =>
-        history.reduce(
-          (state, event) =>
-            projectTracking(state, {
-              action: event.action,
-              value: event.value ?? undefined,
-              rewatch: event.rewatch,
-              distinctPlay: event.source === 'trakt' && !!event.sourceEventId?.includes(':history:'),
-              positionSeconds: event.positionSeconds ?? undefined,
-              durationSeconds: event.durationSeconds ?? undefined,
-              occurredAt: event.occurredAtKnown ? event.occurredAt : null,
-            }).state,
-          emptyTrackingState()
-        );
+      const replay = (history: (typeof trackingEvents.$inferSelect)[]) => {
+        let resumeAt: Date | null = null;
+        return history.reduce((state, event) => {
+          const occurredAt = event.occurredAtKnown ? event.occurredAt : null;
+          if (event.action === 'progress') resumeAt = occurredAt;
+          return projectTracking(state, {
+            action: event.action,
+            value: event.value ?? undefined,
+            rewatch: event.rewatch,
+            distinctPlay: event.source === 'trakt' && !!event.sourceEventId?.includes(':history:'),
+            positionSeconds: event.positionSeconds ?? undefined,
+            durationSeconds: event.durationSeconds ?? undefined,
+            occurredAt, resumeAt: hasResumePosition(state) ? resumeAt : null,
+          }).state;
+        }, emptyTrackingState());
+      };
       const reset: string[] = [];
       const updates = window.map(previous => {
         const {mediaId} = previous;

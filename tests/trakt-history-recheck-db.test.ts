@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import { track, rebuildHistoryInTransaction } from '../src/lib/core/tracking/service.server';
 import { getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
@@ -70,6 +71,46 @@ async function fixture() {
     setRecords(value: TraktRecord[]) { records = value; }, setActivity(value: string) { activity = value; },
     changeOnEmpty(value?: () => void) { onEmpty = value; } };
 }
+
+run('history-only backfill keeps a rewatch resume through replay but a later play completes it', async () => {
+  const f = await fixture();
+  try {
+    const older = f.record(0), original = f.record(1), between = f.record(2), later = f.record(4);
+    await f.finish(await f.action());
+    await track(f.user.id, {mediaId:f.saved.id, action:'progress', positionSeconds:600, durationSeconds:6000,
+      occurredAt:f.record(3).watched_at});
+    f.setActivity('backfill');
+    f.setRecords([original, older]);
+    const resumed = {watched:true, playCount:2, positionSeconds:600, durationSeconds:6000,
+      lastWatchedAt:new Date(original.watched_at!)};
+    const receipts = () => f.db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.mediaId,f.saved.id));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await f.finish(await f.action());
+      expect((await f.state())[0]).toMatchObject(resumed);
+      const events = await f.watches(), links = await receipts();
+      expect(events).toHaveLength(2);
+      expect(links).toHaveLength(2);
+      expect(new Set(links.map(link=>link.watchId))).toEqual(new Set(events.map(event=>event.id)));
+      expect(links.map(link=>link.reference)).toContain(String(older.id));
+    }
+    await f.db.transaction(tx=>rebuildHistoryInTransaction(tx,f.user.id,[f.saved.id]));
+    expect((await f.state())[0]).toMatchObject(resumed);
+    // This play advances the last completion but still predates the active seek.
+    f.setActivity('between');
+    f.setRecords([between, original, older]);
+    await f.finish(await f.action());
+    const advanced = {...resumed,playCount:3,lastWatchedAt:new Date(between.watched_at!)};
+    expect((await f.state())[0]).toMatchObject(advanced);
+    await f.db.transaction(tx=>rebuildHistoryInTransaction(tx,f.user.id,[f.saved.id]));
+    expect((await f.state())[0]).toMatchObject(advanced);
+    f.setActivity('later');
+    f.setRecords([later, between, original, older]);
+    await f.finish(await f.action());
+    expect((await f.state())[0]).toMatchObject({...resumed,playCount:4,positionSeconds:6000,
+      lastWatchedAt:new Date(later.watched_at!)});
+    expect(await receipts()).toHaveLength(4);
+  } finally { await f.close(); }
+});
 
 run('a repeated complete census acknowledges confirmed plays in batches without reconciling personal state again', async () => {
   const f = await fixture();
