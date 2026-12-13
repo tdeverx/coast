@@ -2,6 +2,7 @@ import { importCost } from './support/import-cost';
 import { beforeAll, afterAll, describe, test, expect,spyOn } from 'bun:test';
 import * as dns from 'node:dns/promises';
 import { eq, sql as sq } from 'drizzle-orm';
+import { libraryContent } from '../src/lib/server/queries/library-content';
 import { diagnosticStore } from '../src/lib/server/diagnostics';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
@@ -374,6 +375,19 @@ suite('Steam account imports and ownership availability',()=>{
     expect(detail.versions.find(version=>version.id===child.gameId)?.available).toBe(true);
     const before=reads;await syncSteamAppInfo(await job('steam.appinfo'),reader);expect(reads).toBe(before);
     expect((await gameDetails(viewer,parent.gameId)).available).toBe(false);
+    // Only the child is owned. Its group qualifies, unrelated catalogue rows do not.
+    const library=(user:string,scope='available')=>libraryContent(user,new URL(`https://fixture.invalid/api/v1/library?surface=play&scope=${scope}`));
+    const all=await library(owner,'all');
+    expect(all.total).toBeGreaterThan(1);
+    expect(all.items.some(item=>item.id!==parent.gameId&&!item.available)).toBe(true);
+    const owned=await library(owner);
+    expect(owned.total).toBe(1);
+    expect(owned.items).toMatchObject([{id:parent.gameId,available:true}]);
+    expect((await library(viewer)).total).toBe(0);
+    await syncSteam(await job());
+    expect((await library(owner)).items.map(item=>item.id)).toEqual([parent.gameId]);
+    await disconnectProvider(owner,connectionId);
+    expect((await library(owner)).total).toBe(0);
   });
 
 });
