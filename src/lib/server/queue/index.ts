@@ -226,8 +226,11 @@ export function jobFailureMessage(error: unknown, permanent: boolean) {
   if (error instanceof ProviderQueueBusyError) return 'Coast is busy contacting connected services. This job will retry automatically.';
   if (classifyFailure(error) === 'timeout') return 'The service did not respond in time. Coast will retry automatically; completed import pages are retained.';
   if (error instanceof ProviderHttpError) {
-    if(error.status===422&&safeDiagnosticStage(error)?.startsWith('trakt-scrobble-'))
-      return 'Trakt rejected this playback update (HTTP 422). Coast history is retained. Review the title’s Trakt identity and Trakt history before retrying; an unconfirmed completion will not be sent twice.';
+    const stage=safeDiagnosticStage(error);
+    if(error.status===409&&stage==='trakt-scrobble-stop')
+      return 'Trakt reported a playback conflict (HTTP 409). Coast history is retained. This stop is unconfirmed. Check Trakt history for a matching play before retrying.';
+    if(error.status===422&&stage?.startsWith('trakt-scrobble-'))
+      return `Trakt rejected this playback ${stage==='trakt-scrobble-pause'?'pause':'update'} (HTTP 422). Coast history is retained. Review the title’s Trakt identity and Trakt history before retrying.`;
     if (error.status === 401) return 'Authentication failed. Reconnect this account in Connections before retrying.';
     if (error.status === 403) return 'Access denied. Check this account’s service permissions before retrying.';
     if ([404, 410].includes(error.status)) return 'The requested item or endpoint is unavailable. Check the source or metadata mapping.';
@@ -256,6 +259,8 @@ export function jobFailureDetail(error: unknown, permanent: boolean): JobFailure
   if (classifyFailure(error) === 'timeout') return { code: 'provider.timeout', remedy: 'retry', retryable: true };
   if(error instanceof AppError && error.code === 'steam_private')return {code:'provider.permission',remedy:'permissions',retryable:false};
   const status = error instanceof ProviderHttpError ? error.status : undefined;
+  if(status===409&&safeDiagnosticStage(error)==='trakt-scrobble-stop')
+    return {code:'trakt.scrobble-conflict',remedy:'metadata',retryable:false};
   if(status===422&&safeDiagnosticStage(error)?.startsWith('trakt-scrobble-'))
     return {code:'trakt.scrobble-rejected',remedy:'metadata',retryable:false};
   if (status === 401) return { code: 'provider.authentication', remedy: 'connection', retryable: false };

@@ -7,17 +7,23 @@ import { jobFailureMessage, safeDiagnosticErrorCode, validationDiagnostic,tagDia
 import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
 
 test('Trakt rejected scrobbles retain an actionable operation and omit private response data',async()=>{
- const rejection=new ProviderHttpError(422,null,{error:'private provider details',token:'private-token',title:'private title'});
- const adapter=new TraktAdapter(async()=>{throw rejection;},'private-client','private-token');
- const caught=await adapter.scrobble('stop','movie',{trakt:12345},100).catch(error=>error);
- expect(caught).toBe(rejection);
- expect(caught.diagnosticStage).toBe('trakt-scrobble-stop');
- const {jobFailureDetail}=await import('../src/lib/server/queue');
- const detail=jobFailureDetail(caught,true),message=jobFailureMessage(caught,true);
- expect(detail).toEqual({code:'trakt.scrobble-rejected',remedy:'metadata',retryable:false});
- expect(message).toContain('HTTP 422');expect(message).toContain('history is retained');expect(message).toContain('before retrying');
- const saved=JSON.stringify({detail,message,stage:caught.diagnosticStage});
- for(const secret of ['private','12345'])expect(saved).not.toContain(secret);
+ const {safeFields}=await import('../src/lib/diagnostics');
+ for(const [event,status,code] of [['stop',409,'trakt.scrobble-conflict'],['pause',422,'trakt.scrobble-rejected'],['stop',422,'trakt.scrobble-rejected']] as const){
+  const rejection=new ProviderHttpError(status,null,{error:'private provider details',token:'private-token',title:'private title'});
+  const adapter=new TraktAdapter(async()=>{throw rejection;},'private-client','private-token');
+  const caught=await adapter.scrobble(event,'movie',{trakt:12345},event==='stop'?100:50).catch(error=>error);
+  expect(caught).toBe(rejection);
+  expect(caught.diagnosticStage).toBe(`trakt-scrobble-${event}`);
+  const {jobFailureDetail}=await import('../src/lib/server/queue');
+  const detail=jobFailureDetail(caught,true),message=jobFailureMessage(caught,true);
+  expect(detail).toEqual({code,remedy:'metadata',retryable:false});
+  expect(safeFields({stage:caught.diagnosticStage,errorCode:detail.code})).toEqual({stage:`trakt-scrobble-${event}`,errorCode:code});
+  if(status===409)expect(message).toContain('unconfirmed');
+  if(event==='pause')expect(message).toContain('pause');
+  expect(message).toContain(`HTTP ${status}`);expect(message).toContain('history is retained');expect(message).toContain('before retrying');
+  const saved=JSON.stringify({detail,message,stage:caught.diagnosticStage});
+  for(const secret of ['private','12345'])expect(saved).not.toContain(secret);
+ }
 });
 
 test('reading metadata failures name their actual service rather than a Jellyfin disconnect',()=>{

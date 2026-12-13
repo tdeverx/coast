@@ -3,12 +3,13 @@
   "baseline": "cefe06ae89ba01c81bca7889f538d66a04407cfb",
   "blanketAcceptance": false,
   "review": [
-    "The shared Jellyfin worker checkpoints an Open Library transport failure separately and retries only the observed file. Invalid metadata stops for review. Controlled database coverage only."
+    "The shared Jellyfin worker checkpoints an Open Library transport failure separately and retries only the observed file. Invalid metadata stops for review. Controlled database coverage only.",
+    "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance."
   ],
   "files": {
     "src/lib/diagnostics.ts": {
       "previous": "885ef6c4938d27f27ea78a86f10618f44018b6663d398ba19adb32efffb578fa",
-      "current": "c97c576253b7a9e786e01b0f8805f1ce03181863096a2ffe50f53906ed0e51a7"
+      "current": "af720399ee9dc6984ab1b9937ce46ad361671cbccc0b2834fc9966f8b417379c"
     },
     "src/lib/providers/actions.server.ts": {
       "previous": "f280be09804b75cdd711df52588f7c32143f6731ce034a43e7c422b14b16d792",
@@ -20,7 +21,7 @@
     },
     "src/lib/server/queue/index.ts": {
       "previous": "9b21583679bbe35c5f43098afadaa9484c277ec5ef184678fe3c65d39297c4f6",
-      "current": "75e6ae10d5f66970c0775c4a21052de97acf36e980358aff25b05c4728d7a15f"
+      "current": "3d82936466bc7b8ff4fa23b19f089303eda7a9d0f827324e1dc36a43b50a28b8"
     },
     "src/lib/sync/jellyfin-reading.server.ts": {
       "previous": "ab8e170db8406d7b02878d4319af2611f2bc8a51e0058b826612545c36123ef3",
@@ -34,9 +35,17 @@
       "previous": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360",
       "current": "e5a900dbd8c9ed8801c25ed1461912e27ff2471331796239a2fed2ff5d25a7ca"
     },
+    "tests/queue-diagnostics.test.ts": {
+      "previous": "b062c9dd781d53b8c51e18fca7aa316c4dacd4e4eb80b86b936c850fef6ffa9c",
+      "current": "c56b0f4b0d5f01410b313974556f85399bfdb4b86a8f0fd76d23d9e28fb66eb8"
+    },
     "tests/reading-sync-db.test.ts": {
       "previous": "f2d9f9d8fe051952fc1a2ba988f8f116a14cf0ee0da383fd55875af4baa2a8a7",
       "current": "8986538d7096138429ab4a91ddac454cbd78dfddc18b482c50c9da16c8ec11ad"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "4427b8f514801ca161c74cbd3ff4c0abceb793b82da80e957a0ce593567ccc57",
+      "current": "22cf1cc8ce3998d9edf6f92bb7cf9c3bca89b69bfb5cedfe0dad9e6e54a230b4"
     }
   }
 }
