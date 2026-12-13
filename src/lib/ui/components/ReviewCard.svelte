@@ -29,7 +29,7 @@
   <footer>
     {#if review.author!=='Steam user'}<span class="review-author">{review.author}</span>{/if}
     <span class="read-more">{expanded?'Show less':review.spoiler?'Contains spoilers':'Read review'}<Icon name="right" size={12}/></span>
-    <TextLink href={review.url} text={`View on ${review.source}`} external/>
+    {#if review.url}<TextLink href={review.url} text={`View on ${review.source}`} external/>{/if}
   </footer>
 </article>
 {#if expansionReady}<CardExpansion {card} {origin} bind:open={expanded} label={`${review.source} review`}/>{/if}

@@ -13,7 +13,7 @@ const modules:Record<string,{source:string;svelte?:boolean;runes?:boolean}>={
  const component=mount(Panel,{target:document.body});window.fixture={navigate(href){flushSync(()=>{page.state.mediaDetailHref=href;});},refresh(){flushSync(()=>{page.data.revision++;});},viewer(id){flushSync(()=>{page.data.user={id};});},requests:[],disposals:[],failures:[],destroy(){return unmount(component);}};`},
  route:{runes:true,source:`export const page=$state({state:{mediaDetailHref:undefined,mediaDetailDepth:1},url:new URL('http://fixture/library'),data:{user:{id:'viewer'},revision:0,capabilities:{screen:true,music:true,games:true,reading:true}}});`},
  client:{source:`export class ApiError extends Error{constructor(status){super('denied');this.status=status;}}export const message=e=>e.message;export const isFeatureDisabled=e=>e.featureDisabled===true;export function api(path,body,method,{signal}){return new Promise((resolve,reject)=>window.fixture.requests.push({path,signal,resolve,reject}));}`},
- navigation:{source:`export function closeMediaDetails(){}export function backMediaDetails(){}export function navigateMedia(){}`},
+ navigation:{source:`export const inviteProfileTarget=()=>false,settingsTarget=()=>null,preloadData=async()=>{throw Error('Unexpected profile preload');};export function closeMediaDetails(){}export function backMediaDetails(){}export function navigateMedia(){}`},
  context:{runes:true,source:`export const reportFailure=read=>{$effect(()=>{const text=read();if(text)window.fixture.failures.push(text);});};`},
  player:{runes:true,source:`export const player=$state({visible:false});`},
  reader:{runes:true,source:`export const reader=$state({visible:false});`},
@@ -24,11 +24,11 @@ const modules:Record<string,{source:string;svelte?:boolean;runes?:boolean}>={
  overlay:{svelte:true,source:`<script>let {children,open,sectionPage,contentKey}=$props();$effect.pre(()=>{if(open){sectionPage;contentKey;window.fixture?.readSection?.();}});</script>{#if open}<section data-overlay>{@render children?.()}</section>{/if}`},
  row:{svelte:true,source:`<script>import {onDestroy} from 'svelte';import {sectionTarget} from '#lib/ui/section-target.js';let {href}=$props();const source=$derived(sectionTarget(href,new URL('http://fixture/'))?.source);const options=()=>source;const initialHref=href,family=source.type;const read=()=>{const current=options();if(current.type!==family)throw Error('Outgoing source family changed before disposal');return current.preview;};window.fixture.readSection=read;onDestroy(()=>{window.fixture.disposals.push({family:'row',initialHref,href,type:options().type});if(window.fixture.readSection===read)delete window.fixture.readSection;});</script><main data-kind="row" data-source={source.type}>{href}</main>`},
 };
-for(const family of ['screen','reading','game','music','reading-group','remote-game','person'])modules[family]={svelte:true,source:`<script>import {onDestroy} from 'svelte';let {data,detailHref}=$props();const initialId=data.item.id;onDestroy(()=>window.fixture.disposals.push({family:'${family}',initialId,id:data.item.id,href:detailHref}));</script><main data-kind="${family}">{data.item.title}</main>`};
+for(const family of ['history','screen','reading','game','music','reading-group','remote-game','person'])modules[family]={svelte:true,source:`<script>import {onDestroy} from 'svelte';let {data,detailHref}=$props();const initialId=data.item.id;onDestroy(()=>window.fixture.disposals.push({family:'${family}',initialId,id:data.item.id,href:detailHref}));</script><main data-kind="${family}">{data.item.title}</main>`};
 // Keep the exact current Details enrichment effect; only the presenter DOM is
 // inert. The production Panel's complete compiled template/controller runs.
 const detailsSource=await Bun.file(root+'src/lib/media/Details.svelte').text();
-const enhancementEffect=detailsSource.match(/  \$effect\(\(\) => \{\n    const pending = data.enhancement;[\s\S]*?\n  \}\);/)?.[0];
+const enhancementEffect=detailsSource.match(/  \$effect\(\(\) => \{\n    if \('invitation' in data\) return;\n    const pending = data.enhancement;[\s\S]*?\n  \}\);/)?.[0];
 if(!enhancementEffect)throw Error('Review actual Details enhancement lifetime before updating its compiled fixture.');
 const detailFeedback=detailsSource.split('\n').find(line=>line.startsWith('  reportFailure(()=>error || episodeTracking.error'));
 if(!detailFeedback)throw Error('Review actual Details feedback before updating its compiled fixture.');
@@ -41,6 +41,7 @@ onDestroy(()=>window.fixture.disposals.push({family:'screen',initialId,id:data.i
 modules.profile={svelte:true,source:`<script>let {data}=$props();</script><main data-kind="profile">{data.username}</main>`};
 
 const aliases:Record<string,string>={
+ '$app/navigation':'navigation','#lib/settings/navigation.js':'navigation','#lib/media/ManageHistory.svelte':'history',
  '$app/state':'route','#lib/ui/client.js':'client','#lib/ui/client-context.js':'context','#lib/ui/media-navigation.js':'navigation',
  '#lib/playback/client.svelte.js':'player','#lib/reading/client.svelte.js':'reader','#lib/playback/visibility.js':'visibility',
  '#lib/media/editions.js':'editions','#lib/ui/content-revision.svelte.js':'revision','#lib/recommendations/model.js':'dynamic',
@@ -72,7 +73,7 @@ async function fixture(){
  return {page,errors,navigate,answer,async close(){await page.evaluate(()=>(window as any).fixture.destroy());await page.close();}};
 }
 const id='00000000-0000-4000-8000-000000000001';
-const sections=['/library?view=listen','/progress?view=watchlist','/for-you?section=upcoming','/discover?section=trending','/for-you?section=activity','/profile/fixture?section=history',`/lists?view=${id}`];
+const sections=['/library?view=listen','/progress?view=watchlist','/for-you?section=upcoming','/discover?section=trending','/for-you?section=activity','/lists?view=favourites',`/lists?view=${id}`];
 
 browserTest('outgoing section and every detail family keep matching props through replacement and Back',async()=>{
  const f=await fixture();try{
@@ -90,10 +91,11 @@ browserTest('outgoing section and every detail family keep matching props throug
  }finally{await f.close();}
 },20_000);
 
+// Section transitions retain inert old content. Full pages use the loading skeleton below.
 browserTest('pending replacement retains coherent old content and aborted results cannot publish after close or a newer target',async()=>{
  const f=await fixture();try{
   await f.navigate(sections[0]);await f.page.locator('[data-kind="row"]').waitFor();
-  await f.navigate(`/media/${id}?page=1`);await f.page.waitForFunction(()=>(window as any).fixture.requests.length===1);
+  await f.navigate(`/media/${id}?section=reviews&page=1`);await f.page.waitForFunction(()=>(window as any).fixture.requests.length===1);
   expect(await f.page.locator('[data-kind="row"]').count()).toBe(1);expect(await f.page.locator('.detail-content').getAttribute('inert')).not.toBeNull();
   await f.navigate(`/media/${id}?page=2`);await f.answer('music','current');
   await f.page.evaluate(()=>(window as any).fixture.requests[0].resolve({kind:'screen',data:{item:{id:'stale'},availability:[]}}));
@@ -113,7 +115,7 @@ browserTest('same-target refresh preserves its mounted presenter while authoriza
   await f.page.evaluate(()=>(window as any).fixture.refresh());await f.page.waitForFunction(()=>(window as any).fixture.requests.length===3);
   await f.page.evaluate(()=>{const error=Object.assign(new Error('denied'),{featureDisabled:true});(window as any).fixture.requests[2].reject(error);});
   await f.page.locator('[data-overlay]').waitFor({state:'detached'});
-  await f.navigate(`/media/${id}?page=2`);await f.answer('game','new');
+  await f.navigate(`/media/${id}?section=reviews&page=2`);await f.answer('game','new');
   await f.page.evaluate(()=>(window as any).fixture.viewer('different'));
   expect(await f.page.locator('[data-overlay]').count()).toBe(0);expect(f.errors).toEqual([]);
  }finally{await f.close();}
@@ -137,6 +139,22 @@ async function showScreen(f:any,href:string,title:string,episodes:number){
  return{initial,enhancement:await requestIndex(f,true)};
 }
 async function snapshot(f:any){return f.page.locator('[data-kind="screen"]').evaluate((node:HTMLElement)=>({title:node.textContent,href:node.dataset.href,episodes:node.dataset.episodes,enhanced:node.dataset.enhanced}));}
+browserTest('full replacements show the loading shell without the previous viewer’s content',async()=>{
+ const f=await fixture();try{
+  await f.navigate(`/media/${id}`);await f.answer('game','first');
+  await f.navigate(`/media/${id}?page=2`);
+  await f.page.locator('.detail-placeholder').waitFor({state:'attached'});
+  expect(await f.page.locator('[data-kind]').count()).toBe(0);
+  expect(await f.page.locator('.detail-content').getAttribute('inert')).not.toBeNull();
+  await f.answer('game','second');
+  await f.page.evaluate(()=>(window as any).fixture.viewer('different'));
+  await f.page.locator('.detail-placeholder').waitFor({state:'attached'});
+  expect(await f.page.locator('[data-kind]').count()).toBe(0);
+  expect(await f.page.locator('[role="status"]').textContent()).toContain('Loading media details');
+  expect(f.errors).toEqual([]);
+ }finally{await f.close();}
+});
+
 browserTest('captured Reviews enhancement cannot replace a newer full Overview after late resolve or rejection',async()=>{
  for(const reject of [false,true]){
   const f=await fixture();try{

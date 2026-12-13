@@ -18,7 +18,7 @@
   import type { Snippet } from 'svelte';
   import type { ScreenDetailData, ScreenDetailView } from '#lib/application/media-details.server.js';
   import {galleryAsset} from '#lib/media/gallery.js';
-  type Invitation = { item: MediaView; invitation: Snippet; trailerGrant?:string; publicScore?: number; publicCrew?: {name:string;role:string}[] };
+  type Invitation = { item: MediaView; invitation: Snippet; trailerGrant?:string; cast: Omit<import('#lib/providers/contracts.js').CastMember, 'id'>[] };
   let { data,modal=false,editionName,detailHref }: {data:ScreenDetailData | Invitation;modal?:boolean;editionName?:string;detailHref?:string} = $props();
   const detailUrl=$derived(modal?new URL(detailHref??`/media/${data.item.id}`,page.url.href):page.url);
   const invitation = $derived('invitation' in data ? data.invitation : undefined);
@@ -33,7 +33,8 @@
   let enriched = $state<ScreenDetailView | null>(null);
   // An invitation supplies one projected item. Never resolve it as a catalogue identifier.
   const view = $derived('invitation' in data ? {
-    item:data.item, parents:[], cast:[], seasons:[], episodes:[], members:[], collections:[],
+    item:data.item, parents:data.item.kind==='episode' && data.item.showTitle
+      ? [{...data.item,id:'invitation-show',title:data.item.showTitle,kind:'show' as const}] : [], cast:data.cast.map((person,id)=>({...person,id})), seasons:[], episodes:[], members:[], collections:[],
     availability:[], related:[], requestable:false, next:null
   } : enriched ?? data);
   const client=useClient();
@@ -94,8 +95,7 @@
 {/snippet}
 
 <svelte:head><title>{item.title} · Coast</title></svelte:head><MediaDetailRows invitation={!!invitation}
- publicScore={'invitation' in data ? data.publicScore : undefined}
- publicCrew={'invitation' in data ? data.publicCrew : undefined} detailHref={modal?detailUrl.href:undefined} {section} {item} cast={view.cast}
+ detailHref={modal?detailUrl.href:undefined} {section} {item} cast={view.cast}
  seasons={view.seasons.flatMap(season=>season.item?[season.item]:[])}
  members={view.item.kind==='season'?view.episodes:view.item.kind==='collection'?view.members:[]}>
  {#snippet children(model)}

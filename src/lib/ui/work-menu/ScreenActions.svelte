@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {screenPlayLabel} from '../labels';
   import { useRetention } from '#lib/ui/retention.js';
   import { reportFailure } from '#lib/ui/client-context.js';
   import { menuCondition, useMenuPreview } from '#lib/ui/controls/menu-preview.js';
@@ -174,13 +175,9 @@
     data ? data.requestTarget : ['movie', 'show'].includes(item.kind) ? item : null
   );
   const requests = createRequestControls({item: () => requestItem, data: () => data, scope: menuScope, api, onrequest: () => (fourK = false, options) => {requestOptions = options; openRequest(fourK);}});
-  const primaryLabel = $derived(
-    (next ?? item).kind === 'episode'
-      ? `${isResumable(next ?? item) ? 'Resume' : 'Play'} S${String((next ?? item).seasonNumber ?? 0).padStart(2, '0')}E${String((next ?? item).episodeNumber ?? 0).padStart(2, '0')}`
-      : isResumable(item)
-        ? 'Resume'
-        : 'Play'
-  );
+  const primaryLabel = $derived(screenPlayLabel(next ?? item,
+    isResumable((next ?? item).kind === 'episode' ? next ?? item : item)
+  ));
   let planningOpen=$state(false),sharingOpen=$state(false);
   let sharingTarget=$state<'website'|'vrchat'>('website');
   let requestOpen = $state(false),

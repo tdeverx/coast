@@ -7,6 +7,7 @@
  import DetailOverlay from '#lib/ui/components/DetailOverlay.svelte';
  import Details from '#lib/media/Details.svelte';
  import MediaDetails from '#lib/ui/components/MediaDetails.svelte';
+ import { screenPlayLabel } from '#lib/ui/labels.js';
  import { invitationItem } from '#lib/sharing/invitation-item.js';
  import { page } from '$app/state';
 
@@ -18,6 +19,8 @@
  type Card = Awaited<ReturnType<typeof import('#lib/sharing/presentation.server.js').sharedPresentation>>;
  type Shared = Awaited<ReturnType<typeof import('#lib/sharing/service.server.js').sharedState>>;
  let card = $state<Card>(), shared = $state<Shared|null>(null), token = $state(''), busy = $state(true), error = $state('');
+ type GuestCast = Omit<import('#lib/providers/contracts.js').CastMember, 'id'>[];
+ let publicCast = $state<GuestCast>([]);
  const expanded = $derived(!!shared && page.state.shareDetails === shared.id);
  const item = $derived(card ? invitationItem(card) : undefined);
  let container:HTMLDivElement;
@@ -96,10 +99,11 @@
    if (!lifetime.signal.aborted) { card=undefined;error=message(cause);retryable=!unavailable(cause); }
   } finally { if(!lifetime.signal.aborted)busy=false; }
  }
- async function refreshGrant(expected:string) {
-  const next=await request<Shared>('state');
+ async function refreshGrant(expected:string, credits=false) {
+  const next=await request<Shared & {cast?:GuestCast}>(credits ? 'state?credits='+encodeURIComponent(expected) : 'state');
   lifetime.signal.throwIfAborted();
   if(next.id!==expected)throw new ApiError('This invitation changed. Open the original link again.',410);
+  if(credits) publicCast=next.cast??[];
   shared=next;syncClock(next);
  }
  async function details() { await grant(false); }
@@ -110,7 +114,7 @@
   try {
    const expected=card.id;
    if(!shared)await request('claim',invitation());
-   await refreshGrant(expected);
+   await refreshGrant(expected,!playNow && screen);
    if(card?.id!==expected)return;
    if(token)replaceState(location.pathname+location.search,page.state);
    token='';
@@ -224,7 +228,7 @@
 </LoginBackdrop>
 {#snippet invitationActions()}
  <Button size="hero" icon={shared?.mediaType==='reading'?'library':'play'} onclick={open} disabled={busy || player.loading}>
-  {busy?'Preparing…':shared?.mediaType==='reading'?'Read':shared?.together?'Play together':'Play'}
+  {busy?'Preparing…':shared?.mediaType==='reading'?'Read':shared?.together?'Play together':item && !('href' in item)?screenPlayLabel(item):'Play'}
  </Button>
  {#if error}<p role="alert" class="small">{error}</p>{/if}
 {/snippet}
@@ -234,7 +238,7 @@
    {#if 'href' in item}
     <MediaDetails detailHref="/share" view={{item,invitation:true}} heroActions={invitationActions}/>
    {:else}
-    <Details modal detailHref="/share" data={{item,invitation:invitationActions,trailerGrant:card.hasTrailer?card.id:undefined,publicScore:card.publicScore,publicCrew:card.publicCrew}}/>
+    <Details modal detailHref="/share" data={{item,invitation:invitationActions,trailerGrant:card.hasTrailer?card.id:undefined,cast:publicCast}}/>
    {/if}
   </div>
  </DetailOverlay>

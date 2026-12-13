@@ -1,6 +1,6 @@
 import type { MediaHeroPresentation, MediaView } from '#lib/ui/types.js';
 type Presentation = Awaited<ReturnType<typeof import('./presentation.server.js').sharedPresentation>>;
-type Card = Omit<Presentation,'hasTrailer'|'serverTime'|'publicCrew'|'publicScore'|'certificate'> & {certificate?:string};
+type Card = Omit<Presentation,'hasTrailer'|'serverTime'|'certificate'> & {certificate?:string};
 
 // Select public presentation fields only. A share ID is never a catalogue work ID.
 export function invitationItem(card: Card): MediaView | MediaHeroPresentation {

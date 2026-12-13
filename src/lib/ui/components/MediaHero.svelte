@@ -50,7 +50,7 @@
     next?: MediaView | null;
     requestable?: boolean;
   } = $props();
-  const hero = untrack(() => createHeroPresentation(() => identity ? {} : { item, items, parents, collection }));
+  const hero = untrack(() => createHeroPresentation(() => identity ? {} : { item, items, parents, collection, invitation }));
   provideRetention(hero.retain);
   const playback = untrack(() => createHeroPlayback(() => ({id:hero.active?.id,active:(hero.phase==='artwork'||hero.phase==='trailer')&&hero.attached,size:hero.size})));
   const backdrop = $derived(identity ? identity.backdrop : hero.active?.backdrop);
@@ -137,7 +137,7 @@
     }
   }}
 >
-  {#if !identity && !invitation}<div class="hero-video" class:visible={playback.visible && heroPlayer.ready} aria-hidden="true">
+  {#if !identity}<div class="hero-video" class:visible={playback.visible && heroPlayer.ready} aria-hidden="true">
     <video bind:this={playback.video} data-player="hero" muted={heroPlayer.muted} playsinline preload="auto" tabindex="-1"
       class:positioned={!!playback.videoStyle} style={playback.videoStyle}
       onloadedmetadata={playback.loadedMetadata}
@@ -179,19 +179,14 @@
           <h1>{identity?.title ?? hero.presentation?.title}</h1>
           <div class="edit-field">{@render titleField()}</div>
         </div>
-      {:else}<h1 class:sr-only={!identity && (logoCard || titleLogo)}>{identity?.title ?? (invitation && hero.active?.kind === 'episode' ? hero.active.showTitle : undefined) ?? hero.presentation?.title}</h1>{/if}
+      {:else}<h1 class:sr-only={!identity && (logoCard || titleLogo)}>{identity?.title ?? hero.presentation?.title}</h1>{/if}
       {#if identity}
         {#if identity.subtitle}<div class="genres"><span>{identity.subtitle}</span></div>{/if}
       {:else if hero.active && hero.presentation}
       {@const screen = screenItem(hero.active) ? hero.active : undefined}
       {@const runtime = screen ? cardRuntime(screen) ?? hero.active.durationLabel : hero.active.durationLabel ?? cardRuntime(hero.active)}
-      {#if invitation && screen?.kind === 'episode' && (screen.showTitle || titleLogo)}
-        <div class="genres hero-path">
-          {#if screen.showTitle}<span>{screen.showTitle}</span>{/if}
-          <span aria-current="page">{screen.title}</span>
-        </div>
-      {:else if parents.length}<nav class="genres hero-path" aria-label="Show, season and episode">
-          {#each parents as parent (parent.id)}<TextLink href={`/media/${parent.id}`} text={parent.title} />{/each}
+      {#if parents.length}<nav class="genres hero-path" aria-label="Show, season and episode">
+          {#each parents as parent (parent.id)}{#if invitation}<span>{parent.title}</span>{:else}<TextLink href={`/media/${parent.id}`} text={parent.title} />{/if}{/each}
           <span aria-current="page">{hero.active.title}</span>
         </nav>{:else if hero.active.genres?.length}<div class="genres">
           {#each hero.active.genres.slice(0, 4) as genre}{#if !invitation && (screen || hero.active.kind === 'game')}<TextLink
@@ -234,7 +229,7 @@
           hero
         />
       {:else}<WorkMenu item={hero.active} hero showTrigger />{/if}{/key}{/if}</div>
-      {#if !identity && !invitation}<div class="hero-pagination page-navigation">
+      {#if !identity}<div class="hero-pagination page-navigation">
           {#if items.length > 1}<Button size="icon"
               label="Previous featured title"
               onclick={() => hero.step(-1)} icon="left" iconSize={20} />{/if}

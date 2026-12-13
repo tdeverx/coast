@@ -672,7 +672,7 @@
       <button type="button" class="art-link art-choice" aria-label={item.title} aria-haspopup="dialog" onclick={onopen}>
         {@render artworkContents()}
       </button>
-    {:else if artworkContent}
+    {:else if artworkContent || (item.kind === 'person' && !href)}
       <div class="art-link">{@render artworkContents()}</div>
     {:else}<a class="art-link" {href} data-sveltekit-reload={trailerLink || undefined} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : showIdentity ? `${item.title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : item.title}
       role={primaryMenu && !showPrimaryAction ? 'button' : undefined} aria-haspopup={primaryMenu && !showPrimaryAction ? 'menu' : undefined}

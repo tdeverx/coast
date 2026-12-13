@@ -24,9 +24,8 @@
     members = [],
     seasons = [],
     cast = [],
-    publicScore,publicCrew=[],invitation=false,section,detailHref,children,
+    invitation=false,section,detailHref,children,
   }: {
-    publicScore?:number; publicCrew?:{name:string;role:string}[];
     invitation?:boolean;section?: string | null;detailHref?:string;children:Snippet<[DetailRowsModel]>;
     item: MediaView;
     members?: MediaView[];
@@ -63,7 +62,7 @@
   });
   let resources = $state.raw(createResources());
   let insightsActive = $state(false), reviewsActive = $state(false), creditsActive = $state(false);
-  const contextKey = $derived(JSON.stringify([item.id, page.data.user?.id ?? '']));
+  const contextKey = $derived(JSON.stringify([item.id, invitation, page.data.user?.id ?? '']));
   let previousContext = untrack(() => contextKey);
   $effect(() => {
     const key = contextKey;
@@ -76,8 +75,8 @@
   });
   const data = $derived({ tmdb: resources.tmdb.data, trakt: resources.trakt.data });
   const busy = $derived({
-    tmdb: canLoadPrivate && (resources.tmdb.busy || (!resources.tmdb.ready && !resources.tmdb.error)),
-    trakt: canLoadPrivate && (resources.trakt.busy || (!resources.trakt.ready && !resources.trakt.error)),
+    tmdb: (canLoadPrivate || invitation) && (resources.tmdb.busy || (!resources.tmdb.ready && !resources.tmdb.error)),
+    trakt: (canLoadPrivate || invitation) && (resources.trakt.busy || (!resources.trakt.ready && !resources.trakt.error)),
   });
   const errors = $derived({ tmdb: resources.tmdb.error, trakt: resources.trakt.error });
   reportFailure(()=>({text:errors.tmdb?`TMDB details for ${item.title} could not load. The saved title is still available.`:undefined,retry:()=>load('tmdb')}));
@@ -94,7 +93,7 @@
   const more = $derived(reviews.filter((s) => data[s] && data[s]!.page < data[s]!.pages));
   const neededSources = $derived.by(() => {
     const needed = new Set<Source>();
-    if (!canLoadPrivate) return [];
+    if (!canLoadPrivate && !invitation) return [];
     if ((!section || section === 'insights') && insightsActive) {
       if (selection === 'overview') needed.add('tmdb');
       else if (selection === 'community') community.forEach(source => needed.add(source));
@@ -113,9 +112,15 @@
     }));
   });
   async function load(source: Source, page = 1) {
-    if (!canLoadPrivate) return;
-    const path = `media/${item.id}/insights?source=${source}&page=${page}`;
-    await resources[source].load(signal => api<MediaInsights | null>(path, undefined, 'GET', { signal }), {
+    if (!canLoadPrivate && !invitation) return;
+    const query = `source=${source}&page=${page}`;
+    await resources[source].load(async signal => {
+      if (!invitation) return api<MediaInsights | null>(`media/${item.id}/insights?${query}`, undefined, 'GET', {signal});
+      const grant = encodeURIComponent(item.id.slice('invitation:'.length));
+      const response = await fetch(`/api/share/insights/${grant}?${query}`, {signal});
+      if (!response.ok) return null;
+      return await response.json() as MediaInsights | null;
+    }, {
       merge: (previous, next) => next && previous && page > 1
         ? { ...next, reviews: uniqueItems([...previous.reviews, ...next.reviews], review => review.id) }
         : next,
@@ -127,39 +132,27 @@
     crew: data.tmdb?.crew ?? [],
     busy: busy.tmdb,
     layout: section ? 'grid' : 'row',
-    href: !section ? `/media/${item.id}?section=credits` : undefined,
+    href: !invitation && !section ? `/media/${item.id}?section=credits` : undefined,
   }));
 
 
   const people=(entries:CastMember[]):MediaCardPresentation[]=>entries.map(person=>{const roles=creditRoles(person.character);return {
-    id:String(person.id),kind:'person',title:person.name,href:`/people/${person.id}`,poster:person.portrait,
+    id:String(person.id),kind:'person',title:person.name,href:invitation ? '' : `/people/${person.id}`,
+    entryId:invitation ? `cast:${person.id}` : undefined,poster:person.portrait,
     captionSubtitle:roles.preview+(roles.remaining?` · +${roles.remaining} roles`:'')+(roles.voice?' · Voice':''),
   };});
-  const publicFacts = $derived([
-    ...(publicScore === undefined ? [] : [{label:'TMDB user score',value:publicScore+'%'}]),
-    ...(item.certification ? [{label:'Classification',value:item.certification}] : []),
-    ...(item.runtimeMinutes ? [{label:'Runtime',value:item.runtimeMinutes+' min'}] : [])
-  ]);
-  const model=$derived<DetailRowsModel>(invitation ? {
-    insights:item.overview || publicFacts.length || publicCrew.length ? {selection:'overview',tabs:[
-      {value:'overview',label:'Overview',panels:[
-        ...overviewPanels(item.overview,publicFacts),
-        ...overviewPanels(null,publicCrew.map(({name,role})=>({label:role,value:name})))
-          .map(panel=>({...panel,title:'Crew'}))
-      ]}
-    ]} : undefined
-  } : {
+  const model=$derived<DetailRowsModel>({
     insights:{selection,select:value=>selection=value,activate:()=>insightsActive=true,
-      href:`/media/${item.id}?section=insights&insight=${selection}&source=${communitySource}&period=${period}`,
+      href:invitation ? undefined : `/media/${item.id}?section=insights&insight=${selection}&source=${communitySource}&period=${period}`,
       tabs:[
-        {value:'overview',label:'Overview',panels:[...overviewPanels(item.overview,data.tmdb?.facts??[]).map(panel=>panel.title==='Details'&&data.tmdb?{...panel,footerLink:{href:data.tmdb.url,label:'View on TMDB ↗',external:true}}:panel),...mediaOverviewPanels(item,members,seasons)]},
-        {value:'activity',label:'Your activity',content:activity,filters:[{label:'Activity period',value:period,options:[{value:'all',label:'All time'},{value:'month',label:'Last 30 days'},{value:'year',label:'Last 365 days'}],change:value=>period=value as ProfilePeriod}]},
-        {value:'community',label:'Community',panels:community.flatMap(source=>data[source]?communityPanels(data[source]!):[]),busy:community.some(source=>busy[source]),confirmed:community.every(source=>resources[source].ready),filters:[{label:'Community source',value:communitySource,options,change:value=>communitySource=value}]},
+        {value:'overview',label:'Overview',panels:[...overviewPanels(item.overview,data.tmdb?.facts??[]).map(panel=>panel.title==='Details'&&data.tmdb?.url?{...panel,footerLink:{href:data.tmdb.url,label:'View on TMDB ↗',external:true}}:panel),...(invitation ? [] : mediaOverviewPanels(item,members,seasons))]},
+        ...(invitation ? [] : [{value:'activity',label:'Your activity',content:activity,filters:[{label:'Activity period',value:period,options:[{value:'all',label:'All time'},{value:'month',label:'Last 30 days'},{value:'year',label:'Last 365 days'}],change:(value:string)=>period=value as ProfilePeriod}]}]),
+        {value:'community',label:'Community',panels:community.flatMap(source=>data[source]?communityPanels(data[source]!).map(panel=>invitation?{...panel,footerLink:undefined}:panel):[]),busy:community.some(source=>busy[source]),confirmed:community.every(source=>resources[source].ready),filters:[{label:'Community source',value:communitySource,options,change:value=>communitySource=value}]},
       ]},
     credits:{selection:credits.selection,select:value=>credits.selection=value,href:credits.href,activate:()=>creditsActive=true,hideEmpty:credits.selection==='cast'&&!data.tmdb?.crew.length,groups:[
       {value:'cast',label:'Cast',people:people(cast)},{value:'crew',label:'Crew',people:people(data.tmdb?.crew??[]),busy:busy.tmdb},
     ]},
-    reviews:{selection:reviewSource,select:value=>reviewSource=value,options:reviewOptions,activate:()=>reviewsActive=true,href:`/media/${item.id}?section=reviews&source=${reviewSource}`,
+    reviews:{selection:reviewSource,select:value=>reviewSource=value,options:reviewOptions,activate:()=>reviewsActive=true,href:invitation ? undefined : `/media/${item.id}?section=reviews&source=${reviewSource}`,
       items:reviews.flatMap(source=>(data[source]?.reviews??[]).map(review=>({...review,source:data[source]!.source}))),busy:reviews.some(source=>busy[source]),errors:[],
       more:more.length?()=>Promise.all(more.map(source=>load(source,data[source]!.page+1))):undefined},
   });

@@ -38,7 +38,7 @@
     "src/lib/media/DetailPanel.svelte": 1,
     "src/lib/media/DetailRows.svelte": 1,
     "src/lib/media/Details.svelte": 3,
-    "src/lib/media/Gallery.svelte": 2,
+    "src/lib/media/Gallery.svelte": 1,
     "src/lib/media/ManageHistory.svelte": 1,
     "src/lib/media/PersonDetails.svelte": 1,
     "src/lib/music/Details.svelte": 2,

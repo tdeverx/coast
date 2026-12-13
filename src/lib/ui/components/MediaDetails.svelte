@@ -40,11 +40,8 @@
  {#each before as row(row.key)}<Shelf {...row.shelf} />{/each}
  {#if model&&selectedSection!=='activity'}<MediaDetailRows {model} section={selectedSection}/>{/if}
  {/if}
- {#if view.invitation && view.item && mediaKind==='screen'}
- <!-- Only the already-authorized art. No catalogue work ID, targets or edit controls. -->
- <Gallery items={[...cardGallery(view.item),...gallery]} title={view.item.title} type={gallery.some(asset=>asset.kind==='video')?'video':'images'} {mediaKind}/>
- {:else if !view.invitation&&view.item&&(!selectedSection||selectedSection==='media')}
- <Gallery items={[...cardGallery(view.item),...gallery]} workId={galleryWorkId??workId} title={view.item.title} href={mediaHref} full={selectedSection==='media'} type={destination.searchParams.get('type')} artworkType={destination.searchParams.get('artworkType')} {mediaKind}/>
+ {#if view.item && (!view.invitation || mediaKind==='screen') && (!selectedSection||selectedSection==='media')}
+  <Gallery items={[...cardGallery(view.item),...gallery]} workId={view.invitation?undefined:galleryWorkId??workId} title={view.item.title} href={view.invitation?undefined:mediaHref} full={selectedSection==='media'} type={destination.searchParams.get('type')} artworkType={destination.searchParams.get('artworkType')} {mediaKind}/>
  {/if}
  {#if selectedSection!=='media'}
  {#each after as row(row.key)}<Shelf {...row.shelf} />{/each}

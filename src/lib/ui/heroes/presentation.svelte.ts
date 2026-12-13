@@ -12,6 +12,7 @@ import { usePlayback } from '#lib/playback/context.svelte.js';
 import { useDetailSection } from '#lib/ui/detail-section.svelte.js';
 export type HeroItem = MediaView | MediaHeroPresentation;
 export type HeroOptions = {
+  invitation?: boolean;
   item?: HeroItem;
   items?: HeroItem[];
   parents?: MediaView[];
@@ -25,7 +26,7 @@ export function createHeroPresentation(get: () => HeroOptions) {
 
   const { api } = useClient();
 
-  let { item, items = [], parents = [], collection } = $derived(get());
+  let { item, items = [], parents = [], collection, invitation=false } = $derived(get());
   let current = $state(0),
     host = $state<HTMLElement | null>(null),
     logoFailed = $state(false),
@@ -155,7 +156,9 @@ export function createHeroPresentation(get: () => HeroOptions) {
   const motionSuspended=$derived(reducedMotion&&!motionRequested);
   const controlPaused=$derived(paused||motionSuspended||phase==='complete');
   const activePanel = $derived(detailPanelHref(panelAddress(page), page.state));
-  const panelObscuresHero = $derived(detailHost
+  const panelObscuresHero = $derived(invitation
+    ? activeId !== `invitation:${page.state.shareDetails}`
+    : detailHost
     ? !activePanel || detailHost.url.href !== new URL(activePanel, page.url.href).href
     : !!activePanel);
   const obscured=$derived(playbackVisible(player)||reader.visible||panelObscuresHero||page.data.capabilities?.playback===false||page.data.capabilities?.screen===false);
@@ -198,10 +201,14 @@ export function createHeroPresentation(get: () => HeroOptions) {
     };
     prepare=()=>{
       attach();
-      if(requested||url||!screenItem(title)||!title.available)return;
+      if(requested||url||!screenItem(title)||(!invitation&&!title.available))return;
       requested=true;pending=true;
-      void api<{url:string|null;crop:import('#lib/playback/crop.js').VideoCrop|null}>(`media/${id}/trailer`,undefined,'GET',{signal:controller.signal})
-        .then(result=>{if(controller.signal.aborted)return;url=result.url;crop=result.crop??null;pending=false;
+      type Trailer = {url:string|null;crop:import('#lib/playback/crop.js').VideoCrop|null};
+      const lookup=invitation
+        ? fetch('/api/share/hero/'+encodeURIComponent(id.slice('invitation:'.length)),{signal:controller.signal})
+            .then(async response=>{if(!response.ok)throw new Error('Trailer unavailable');return await response.json() as Trailer;})
+        : api<Trailer>(`media/${id}/trailer`,undefined,'GET',{signal:controller.signal});
+      void lookup.then(result=>{if(controller.signal.aborted)return;url=result.url;crop=result.crop??null;pending=false;
           if(url)attach();else if(phase==='trailer')owned.finishTrailer();})
         .catch(()=>{pending=false;if(!controller.signal.aborted&&phase==='trailer')owned.finishTrailer();});
     };
