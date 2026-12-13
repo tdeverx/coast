@@ -264,7 +264,8 @@
       "SegmentedControl"
     ],
     "usedBy": [
-      "src/lib/media/DetailPanel.svelte"
+      "src/lib/media/DetailPanel.svelte",
+      "src/routes/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -456,7 +457,6 @@
       "src/routes/music/+page.svelte",
       "src/routes/planning/+page.svelte",
       "src/routes/search/+page.svelte",
-      "src/routes/share/+page.svelte",
       "src/routes/synced/[id]/+page.svelte"
     ],
     "dynamicComposition": true
@@ -616,7 +616,8 @@
       "src/lib/ui/components/PartyCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
-      "src/routes/library/+page.svelte"
+      "src/routes/library/+page.svelte",
+      "src/routes/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -650,7 +651,8 @@
       "src/lib/profile/Details.svelte",
       "src/lib/reading/Details.svelte",
       "src/lib/reading/GroupDetails.svelte",
-      "src/lib/ui/cards/editor/CardLayoutEditor.svelte"
+      "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
+      "src/routes/share/+page.svelte"
     ],
     "dynamicComposition": true
   },

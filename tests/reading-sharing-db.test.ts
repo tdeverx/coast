@@ -89,7 +89,8 @@ run('reading capabilities isolate sessions, bookmarks, progress and presence, wi
  const before=(await getDb().select().from(s.readingProgress).where(eq(s.readingProgress.userId,owner)))[0];
  const historyBefore=await getDb().select().from(s.readingHistory).where(eq(s.readingHistory.userId,owner)).orderBy(s.readingHistory.id);
  const {share,token}=await invite();expect((await sharedState(token)).mediaType).toBe('reading');
- const shared=await startSharedReading(token,{});expect(shared).toMatchObject({shared:true,location:null,source:'jellyfin',url:`/api/share/reading/${shared.id}/file`});
+ await expect(startSharedReading(token,{shareId:crypto.randomUUID()})).rejects.toMatchObject({status:410});
+ const shared=await startSharedReading(token,{shareId:share.id});expect(shared).toMatchObject({shared:true,location:null,source:'jellyfin',url:`/api/share/reading/${shared.id}/file`});
  const concurrent=await Promise.allSettled([startSharedReading(token,{}),startSharedReading(token,{})]);
  expect(concurrent.some(result=>result.status==='fulfilled')).toBe(true);
  for(const result of concurrent)if(result.status==='fulfilled')expect(result.value.id).toBe(shared.id);

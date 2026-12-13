@@ -1,3 +1,4 @@
+import {sharedPresentation,sharedTrailer} from '../src/lib/sharing/presentation.server';
 import {test,expect,beforeAll,afterAll,beforeEach} from 'bun:test';
 import {networkInterfaces} from 'node:os';
 import {getSql,closeDb} from '../src/lib/server/db';
@@ -78,6 +79,43 @@ afterAll(async()=>{if(process.env.COAST_DB_TEST==='1'){server?.stop(true);await 
 const make=()=>createShare(actor,{workId:work,connectionId:connection,hours:1,target:'vrchat'});
 const request=(url:string,ua='fixture-a')=>new Request(new URL(url,'http://coast.test'),{headers:{accept:'*/*','user-agent':ua}});
 const child=async(response:Response)=>{const body=await response.text();expect(body).not.toContain('fixture-upstream-secret');return body.split('\n').find(line=>line&&!line.startsWith('#'))!;};
+run('a website invitation previews only the granted title without allocating a viewer',async()=>{
+ const db=getSql(),link=await createShare(actor,{workId:work,connectionId:connection});
+ const poster='https://image.tmdb.org/t/p/w342/Poster.jpg';
+ await db`update media set poster_path=${poster},backdrop_path='/api/v1/artwork/private' where id=${work}`;
+ try{
+  const card=await sharedPresentation({token:link.token},null);
+  expect(card).toEqual({id:link.id,kind:'movie',title:'Sharing fixture',overview:null,year:null,minutes:null,
+   season:null,episode:null,genres:[],logo:undefined,showTitle:undefined,poster,backdrop:undefined,certificate:undefined,publicScore:undefined,publicCrew:[],hasTrailer:false,serverTime:expect.any(String),expiresAt:link.expiresAt.toISOString()});
+  expect(await sharedPresentation({id:link.id},actor)).toEqual({...card,serverTime:expect.any(String)});
+  await expect(sharedPresentation({id:link.id},null)).rejects.toMatchObject({status:404});
+  expect(await db`select id from share_viewers where share_id=${link.id}`).toHaveLength(0);
+  await revokeShare(actor,link.id);
+  await expect(sharedPresentation({token:link.token},null)).rejects.toMatchObject({status:410});
+ }finally{await db`update media set poster_path=null,backdrop_path=null where id=${work}`;}
+});
+
+run('trailers are restricted to the current viewer, exact grant and validated TMDB key',async()=>{
+ const db=getSql(),link=await createShare(actor,{workId:work,connectionId:connection});
+ const grant=await claimShare({token:link.token},null);
+ const [row]=await db`insert into metadata_snapshots(media_id,provider,raw) values(${work},'tmdb',${{artwork:{logo:'https://image.tmdb.org.evil.invalid/t/p/original/private.png'},trailerKey:'https://example.invalid'}}) returning id`;
+ try {
+  await expect(sharedTrailer(link.id,grant.token)).rejects.toMatchObject({status:404});
+  expect((await sharedPresentation({token:link.token},null)).logo).toBeUndefined();
+  const logo='https://image.tmdb.org/t/p/original/logo.png';
+  await db`update metadata_snapshots set raw=${{artwork:{logo},trailerKey:'aB1_cD-1234'}} where id=${row.id}`;
+  const preview=await sharedPresentation({token:link.token},null);
+  expect(preview.logo).toBe(logo);
+  expect(preview.hasTrailer).toBe(true);
+  expect(JSON.stringify(preview)).not.toContain('aB1_cD-1234');
+  await expect(sharedTrailer(link.id)).rejects.toMatchObject({status:401});
+  await expect(sharedTrailer(crypto.randomUUID(),grant.token)).rejects.toMatchObject({status:404});
+  expect(await sharedTrailer(link.id,grant.token)).toBe('https://www.youtube.com/watch?v=aB1_cD-1234');
+  await revokeShare(actor,link.id);
+  await expect(sharedTrailer(link.id,grant.token)).rejects.toThrow();
+ }finally{await db`delete from metadata_snapshots where id=${row.id}`;}
+});
+
 run('Links lists only the signed-in owner’s unexpired, unrevoked shares even before they have viewers',async()=>{
  const db=getSql(),active=await make(),expired=await make(),revoked=await make();
  await db`update playback_shares set expires_at=now()-interval '1 second' where id=${expired.id}`;

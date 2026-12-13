@@ -24,8 +24,9 @@ function reading(viewer:Awaited<ReturnType<typeof shareViewer>>){
 
 /** One fixed file and one active session per viewer. Provider I/O holds no database locks. */
 export async function startSharedReading(token:string|undefined,input:unknown,signal?:AbortSignal){
- v.parse(v.strictObject({}),input);signal?.throwIfAborted();
+ const {shareId}=v.parse(v.strictObject({shareId:v.optional(uuid)}),input);signal?.throwIfAborted();
  const viewer=await shareViewer(token);reading(viewer);
+ if(shareId && shareId!==viewer.id)throw new AppError(410,'This invitation changed. Open the original link again.');
  await reserveViewer(viewer.owner_id,viewer.viewer_id,true);
  const db=getSql(),preparation=crypto.randomUUID();
  const [lease]=await db`update share_viewers set preparing_until=now()+interval '2 minutes',preparation_token=${preparation}

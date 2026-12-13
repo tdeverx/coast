@@ -1,3 +1,4 @@
+import { sharedPresentation, sharedTrailer } from '#lib/sharing/presentation.server.js';
 import { readJsonBody } from '#lib/server/security/request-body.js';
 import { type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
@@ -14,6 +15,13 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
  try {
   const path = (params.path ?? '').split('/'), token = cookies.get(shareCookie);
   if(['GET','HEAD'].includes(request.method)&&path[0]==='external'&&path.length===3&&['stream','stream.m3u8'].includes(path[2]))return await externalStream(path[1],request);
+  if(request.method==='GET' && path.length===2 && path[0]==='trailer'){
+   const location=await sharedTrailer(path[1],token);
+   return new Response(null,{status:303,headers:{...headers,location}});
+  }
+  if (request.method === 'POST' && path.length === 1 && path[0] === 'presentation') {
+   return Response.json(await sharedPresentation(await readJsonBody(request,65536,false), locals.user, token), { headers });
+  }
   if (request.method === 'POST' && path.length === 1 && path[0] === 'claim') {
    const grant = await claimShare(await readJsonBody(request,65536,false), locals.user, token);
    cookies.set(shareCookie, grant.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', expires: new Date(grant.expiresAt) });

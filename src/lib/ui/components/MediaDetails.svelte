@@ -12,7 +12,7 @@
  import Gallery from '#lib/media/Gallery.svelte';
  import {cardGallery,type GalleryAsset} from '#lib/media/gallery.js';
  let {view,model,section,detailHref,gallery=[],galleryWorkId,artwork=[],before=[],after=[],intro,hierarchy,heroActions:actions,children:content}:{view:DetailPage;model?:DetailRowsModel;section?:string|null;detailHref?:string;gallery?:GalleryAsset[];galleryWorkId?:string;artwork?:(string|null|undefined)[];before?:DetailRow[];after?:DetailRow[];intro?:Snippet;hierarchy?:Snippet;heroActions?:Snippet;children?:Snippet}=$props();
- const activity=$derived(detailActivity(view.item));
+ const activity=$derived(view.invitation ? undefined : detailActivity(view.item));
  const destination=$derived(new URL(detailHref??(view.item&&'href' in view.item?view.item.href:`/media/${view.item?.id}`),page.url.href));
  const selectedSection=$derived(section??destination.searchParams.get('section'));
  const workId=$derived(view.item&&'workId' in view.item?view.item.workId: view.item&&/^[0-9a-f-]{36}$/.test(view.item.id)?view.item.id:undefined);
@@ -40,7 +40,10 @@
  {#each before as row(row.key)}<Shelf {...row.shelf} />{/each}
  {#if model&&selectedSection!=='activity'}<MediaDetailRows {model} section={selectedSection}/>{/if}
  {/if}
- {#if view.item&&(!selectedSection||selectedSection==='media')}
+ {#if view.invitation && view.item && mediaKind==='screen'}
+ <!-- Only the already-authorized art. No catalogue work ID, targets or edit controls. -->
+ <Gallery items={[...cardGallery(view.item),...gallery]} title={view.item.title} type={gallery.some(asset=>asset.kind==='video')?'video':'images'} {mediaKind}/>
+ {:else if !view.invitation&&view.item&&(!selectedSection||selectedSection==='media')}
  <Gallery items={[...cardGallery(view.item),...gallery]} workId={galleryWorkId??workId} title={view.item.title} href={mediaHref} full={selectedSection==='media'} type={destination.searchParams.get('type')} artworkType={destination.searchParams.get('artworkType')} {mediaKind}/>
  {/if}
  {#if selectedSection!=='media'}

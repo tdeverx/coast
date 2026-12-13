@@ -18,21 +18,22 @@
   import type {MediaCardPresentation} from '#lib/ui/types.js';
   const { api, preview } = useClient();
   import { reportFailure } from '#lib/ui/client-context.js';
-  const canLoadPrivate = $derived(preview || !!page.data.user);
 
   let {
     item,
     members = [],
     seasons = [],
     cast = [],
-    section,detailHref,children,
+    publicScore,publicCrew=[],invitation=false,section,detailHref,children,
   }: {
-    section?: string | null;detailHref?:string;children:Snippet<[DetailRowsModel]>;
+    publicScore?:number; publicCrew?:{name:string;role:string}[];
+    invitation?:boolean;section?: string | null;detailHref?:string;children:Snippet<[DetailRowsModel]>;
     item: MediaView;
     members?: MediaView[];
     seasons?: MediaView[];
     cast?: CastMember[];
   } = $props();
+  const canLoadPrivate = $derived(!invitation && (preview || !!page.data.user));
   const detailUrl=$derived(detailHref?new URL(detailHref,page.url.href):page.url);
   type Source = 'tmdb' | 'trakt';
   const sources: Source[] = ['tmdb', 'trakt'];
@@ -134,7 +135,20 @@
     id:String(person.id),kind:'person',title:person.name,href:`/people/${person.id}`,poster:person.portrait,
     captionSubtitle:roles.preview+(roles.remaining?` · +${roles.remaining} roles`:'')+(roles.voice?' · Voice':''),
   };});
-  const model=$derived<DetailRowsModel>({
+  const publicFacts = $derived([
+    ...(publicScore === undefined ? [] : [{label:'TMDB user score',value:publicScore+'%'}]),
+    ...(item.certification ? [{label:'Classification',value:item.certification}] : []),
+    ...(item.runtimeMinutes ? [{label:'Runtime',value:item.runtimeMinutes+' min'}] : [])
+  ]);
+  const model=$derived<DetailRowsModel>(invitation ? {
+    insights:item.overview || publicFacts.length || publicCrew.length ? {selection:'overview',tabs:[
+      {value:'overview',label:'Overview',panels:[
+        ...overviewPanels(item.overview,publicFacts),
+        ...overviewPanels(null,publicCrew.map(({name,role})=>({label:role,value:name})))
+          .map(panel=>({...panel,title:'Crew'}))
+      ]}
+    ]} : undefined
+  } : {
     insights:{selection,select:value=>selection=value,activate:()=>insightsActive=true,
       href:`/media/${item.id}?section=insights&insight=${selection}&source=${communitySource}&period=${period}`,
       tabs:[

@@ -56,3 +56,21 @@ test('repeated image failures share one warning and leave runtime and stylesheet
   ]);
  }finally{stop();Object.assign(globalThis,previous);}
 });
+
+test('invitation playback never posts to account diagnostics',()=>{
+ const locationDescriptor=Object.getOwnPropertyDescriptor(globalThis,'location');
+ const previous=globalThis.fetch;
+ const requests:string[]=[];
+ globalThis.fetch=((path:string)=>{requests.push(path);return Promise.resolve(new Response());})as typeof fetch;
+ try {
+  for(const pathname of ['/share','/share/','/library']){
+   Object.defineProperty(globalThis,'location',{configurable:true,value:{pathname}});
+   browserDiagnostic('playback.failed');
+  }
+  expect(requests).toEqual(['/api/v1/diagnostics']);
+ }finally{
+  globalThis.fetch=previous;
+  if(locationDescriptor)Object.defineProperty(globalThis,'location',locationDescriptor);
+  else Reflect.deleteProperty(globalThis,'location');
+ }
+});

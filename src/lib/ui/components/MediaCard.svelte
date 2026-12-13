@@ -96,6 +96,7 @@
     artworkBorderEmphasis = false,
     artworkDimmed = false,
     onprimaryaction,
+    onopen,
     primaryActionLabel,
     linkTitle = true,
   }: {
@@ -146,6 +147,7 @@
     artworkBorderEmphasis?: boolean;
     artworkDimmed?: boolean;
     onprimaryaction?: () => void;
+    onopen?: () => void;
     primaryActionLabel?: string;
     linkTitle?: boolean;
     social?:{friends:{username:string;avatar?:string|null;status?:import('#lib/social/status.js').ActivityStatus}[];total:number};
@@ -188,7 +190,7 @@
   const requestsTaste = (field: string) => field === 'match' || (field === 'rating-or-match' && rating === undefined);
   const wantsTaste = $derived((metric === 'auto' && Object.values(badgeSlots).some(requestsTaste)) ||
     (showCaption && metadataLayers?.some(({ fields }) => fields.some(requestsTaste))));
-  const tasteId=$derived(!preview && tasteOverride === undefined && page.data.experimentalCardTasteScores && wantsTaste &&
+  const tasteId=$derived(!onopen && !preview && tasteOverride === undefined && page.data.experimentalCardTasteScores && wantsTaste &&
     !hasOnlyArtwork && !item.captionActor && item.kind !== 'collection' && item.kind !== 'episode' && item.kind !== 'season' &&
     !('href' in item && item.href === null) && canShowTaste(item, page.data.capabilities) ? detailTaste(item)?.workId : undefined);
   const tasteBatch=$derived(tasteId ? getTasteBatch() : undefined);
@@ -249,7 +251,7 @@
   const activityHeaderVisible = $derived(showActivityHeader);
   const clock=useClock('minute',()=>(item.captionActor ? activityHeaderVisible : showActivityContext)&&!!(item.captionActivity?.dateKnown||item.captionDate));
   const contextReadOnly = getContext<() => boolean>('profile-read-only') ?? (() => false);
-  const readOnly = () => !page.data.user || contextReadOnly() || ('href' in item&&(item.href===null&&!primaryMenu||item.kind==='collection'&&!item.workId&&!readingVolumeId(item)));
+  const readOnly = () => !!onopen || !page.data.user || contextReadOnly() || ('href' in item&&(item.href===null&&!primaryMenu||item.kind==='collection'&&!item.workId&&!readingVolumeId(item)));
   const hasCardMenu = $derived(!selection && showArtworkMenu && !readOnly() && !cornerMenu && item.kind !== 'person');
   const canActivateMetric = (kind: 'rating' | 'match') =>
     preview && !!onPreviewMetric || (kind === 'rating' ? hasCardMenu && !primaryMenu : !!tasteId);
@@ -260,7 +262,7 @@
     && (screenMissingStream || item.available === false && !(item.kind==='game'&&item.collected)));
   const hideUnavailableGroupAction = $derived(screenMissingStream && ['show', 'season'].includes(item.kind)
     && trackedItem?.requestable !== true);
-  const href = $derived('href' in item ? item.href??undefined : `/media/${item.id}`);
+  const href = $derived(onopen ? undefined : 'href' in item ? item.href??undefined : `/media/${item.id}`);
   function headerSlot(field: NonNullable<typeof preferences>['headerLeading']) {
     if (field === 'none') return;
     if (field === 'title') return { text: metadataValues?.title?.trim() || item.captionTitle || item.title, href };
@@ -377,9 +379,12 @@
         })
       : (item.kind === 'book' || item.kind === 'comic') && item.workId && item.available ? 'read' : canPlayMusicCard(item) ? 'play' : 'open'
   );
-  const hasPrimaryControl = $derived(!selection && showPrimaryAction && (primaryMenu || !hideUnavailableGroupAction)
+  // A guest has no account actions. Only the explicit card callback may run.
+  const trailerLink = $derived(primaryActionIcon==='play' && !!href && /^\/api\/share\/trailer\/[a-f0-9-]{36}$/.test(href));
+  const scopedPrimary = $derived((!!onopen && !!onprimaryaction || trailerLink) && !primaryMenu);
+  const hasPrimaryControl = $derived(!selection && showPrimaryAction && (scopedPrimary || ((primaryMenu || !hideUnavailableGroupAction)
     && (trackedItem?.seasonNumber !== 0 || primaryAction === 'play' || !!primaryMenu)
-    && (!readOnly() || (preview && !!primaryMenu)));
+    && (!readOnly() || (preview && !!primaryMenu)))));
   const primaryLabel = $derived(
     {
       play: 'Play',
@@ -494,7 +499,7 @@
 {/snippet}
 
 {#snippet captionLink(link: { text: string; href?: string })}
-  {#if !selection && link.href && (page.data.user || !link.href.startsWith('/library?'))}
+  {#if !onopen && !selection && link.href && (page.data.user || !link.href.startsWith('/library?'))}
     <TextLink text={link.text} href={link.href}/>
   {:else}{link.text}{/if}
 {/snippet}
@@ -520,7 +525,8 @@
   {@const title = metadataValues?.title?.trim() || (screenCaption?.title ?? item.captionTitle ?? item.title)}
   {@const titleHref = linkTitle ? (screenCaption ? href : item.captionTitleHref ?? href) : undefined}
   <div class="title" class:activity-media={!!item.captionActor}>
-    {#if !selection && titleHref}<TextLink href={titleHref} text={title} label={showIdentity ? `${title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : undefined} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
+    {#if onopen && !selection}<button class="open-caption" type="button" onclick={onopen} aria-haspopup="dialog" aria-label={`Open details for ${title}`}>{title}</button>
+    {:else if !selection && titleHref}<TextLink href={titleHref} text={title} label={showIdentity ? `${title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : undefined} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
   </div>
 {/snippet}
 
@@ -549,8 +555,8 @@
 {/snippet}
 
 {#snippet primaryControl()}
-  {#if !primaryMenu && primaryAction === 'open' && (href?.startsWith('https://') || href?.startsWith('http://'))}
-    <a class="play glass icon-button" use:liquidGlass {href} aria-label={`${primaryLabel} ${item.title}`}
+  {#if trailerLink || (!primaryMenu && primaryAction === 'open' && (href?.startsWith('https://') || href?.startsWith('http://')))}
+    <a class="play glass icon-button" use:liquidGlass {href} data-sveltekit-reload={trailerLink || undefined} aria-label={`${primaryLabel} ${item.title}`}
       onclick={event => { if (preview) event.preventDefault(); else noteChoice(event, 'detail'); }}>
       {@render primaryIcon()}
     </a>
@@ -662,9 +668,13 @@
         {@render artworkContents()}
       </button>
       {#if selection.selected && !loading}<span class="selection-edge" aria-hidden="true"></span>{/if}
+    {:else if onopen && !href}
+      <button type="button" class="art-link art-choice" aria-label={item.title} aria-haspopup="dialog" onclick={onopen}>
+        {@render artworkContents()}
+      </button>
     {:else if artworkContent}
       <div class="art-link">{@render artworkContents()}</div>
-    {:else}<a class="art-link" {href} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : showIdentity ? `${item.title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : item.title}
+    {:else}<a class="art-link" {href} data-sveltekit-reload={trailerLink || undefined} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : showIdentity ? `${item.title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : item.title}
       role={primaryMenu && !showPrimaryAction ? 'button' : undefined} aria-haspopup={primaryMenu && !showPrimaryAction ? 'menu' : undefined}
       onkeydown={event => { if (primaryMenu && !showPrimaryAction && event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
       onclick={event => { if (primaryMenu && !showPrimaryAction) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); void openMenu({ x: rect.left, y: rect.bottom }); } else select(event); }} draggable="false">
@@ -725,7 +735,7 @@
         </Button>
       </div>
     {/if}
-    {#if active && (hasCardMenu || (hasPrimaryControl && !primaryMenu && !preview)) && !('href' in item && item.href === null)}
+    {#if active && !scopedPrimary && (hasCardMenu || (hasPrimaryControl && !primaryMenu && !preview)) && !('href' in item && item.href === null)}
       <WorkMenu bind:this={actions} {item} menuOnly onselectmultiple={onselectmultiple ? startSelection : undefined} />
     {/if}
   </div>
@@ -1078,6 +1088,8 @@
     justify-content: center;
     color: var(--quiet);
   }
+  .open-caption { padding:0; border:0; background:none; color:inherit; font:inherit; text-align:inherit; cursor:pointer; }
+  .open-caption:hover { text-decoration:underline; }
   .title {
     font-size: var(--text-md);
     font-weight: var(--weight-semibold);

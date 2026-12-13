@@ -9,15 +9,20 @@ function route(options:{shared?:unknown;stop?:()=>Promise<void>;fetch?:(input:Re
  const calls:{stops:string[];alignments:string[];plays:string[];signals:AbortSignal[];cleared:number;readings:string[];readingStops:string[];readingRetires:string[]}={stops:[],alignments:[],plays:[],signals:[],cleared:0,readings:[],readingStops:[],readingRetires:[]};
  const player={session:{id:'shared'}};
  const reader={session:null as {id:string}|null,visible:false};
- const create=new Function('onMount','untrack','$props','$state','stopPlayback','setPlaybackApi','fetch','alignPlayback','playMedia','player','setInterval','clearInterval','location','history','page','message','attachReading','closeReading','reader',compiled+';return {open,current:()=>shared,failure:()=>error};');
- const control=create((callback:typeof mount)=>mount=callback,(read:()=>unknown)=>read(),()=>({data:{shared:'shared' in options?options.shared:{workId:'work',together:true,host:false}}}),(value:unknown)=>value,
+ const initial='shared' in options?options.shared:{workId:'work',together:true,host:false};
+ let restoring=!!initial;
+ const create=new Function('onMount','$derived','$state','stopPlayback','setPlaybackApi','fetch','alignPlayback','playMedia','player','setInterval','clearInterval','location','history','page','message','attachReading','closeReading','reader','document',compiled+';return {open,details,current:()=>shared,failure:()=>error};');
+ const control=create((callback:typeof mount)=>mount=callback,(value:unknown)=>value,(value:unknown)=>value,
   ()=>{calls.stops.push(player.session.id);return options.stop?.()??Promise.resolve();},
   (shared:boolean)=>{const own=++revision;authority=shared;return ()=>{if(own===revision)authority=false;};},
-  (input:RequestInfo|URL,init?:RequestInit)=>{calls.signals.push(init!.signal as AbortSignal);return options.fetch?.(input,init)??Promise.resolve(Response.json({workId:'work',together:true,host:false,paused:true,positionSeconds:10,durationSeconds:100,updatedAt:new Date().toISOString()}));},
+  (input:RequestInfo|URL,init?:RequestInit)=>{
+    if(String(input).endsWith('/presentation'))return Promise.resolve(Response.json({title:'Shared item',id:(initial as {id?:string}|null)?.id}));
+    if(restoring&&String(input).endsWith('/state')){restoring=false;return Promise.resolve(Response.json(initial));}
+    calls.signals.push(init!.signal as AbortSignal);return options.fetch?.(input,init)??Promise.resolve(Response.json({workId:'work',together:true,host:false,paused:true,positionSeconds:10,durationSeconds:100,updatedAt:new Date().toISOString()}));},
   ()=>calls.alignments.push(player.session.id),(id:string)=>{calls.plays.push(id);return Promise.resolve();},player,
-  (callback:typeof tick)=>{tick=callback;return 1;},()=>calls.cleared++,{hash:'',pathname:'/share',search:''},{},{url:new URL('https://fixture.invalid/share')},(cause:Error)=>cause.message,
+  (callback:typeof tick)=>{tick=callback;return 1;},()=>calls.cleared++,{hash:'',pathname:'/share',search:''},{},{url:new URL(initial?'https://fixture.invalid/share':'https://fixture.invalid/share?id=link'),state:{}},(cause:Error)=>cause.message,
   async(session:{id:string},signal:AbortSignal)=>{calls.readings.push(session.id);if(!signal.aborted&&options.attach)await options.attach(session,signal);if(signal.aborted)calls.readingRetires.push(session.id);else reader.session=session;},
-  async()=>{if(reader.session)calls.readingStops.push(reader.session.id);reader.session=null;},reader);
+  async()=>{if(reader.session)calls.readingStops.push(reader.session.id);reader.session=null;},reader,new EventTarget());
  const cleanup=mount();
  return {...control,cleanup,tick:()=>tick(),calls,player,reader,get authority(){return authority;}};
 }
@@ -26,7 +31,7 @@ for(const failed of [false,true])test(`disposed share poll ${failed?'failure':'s
  const pending=fixture.tick();expect(fixture.calls.signals).toHaveLength(1);fixture.cleanup();await settle();fixture.player.session={id:'successor'};
  expect(fixture.calls.signals[0].aborted).toBe(true);
  if(failed)response.reject(new Error('old request failed'));else response.resolve(Response.json({together:true,host:false,paused:true,positionSeconds:30,durationSeconds:100}));
- await pending;expect(fixture.calls.stops).toEqual(['shared','shared']);expect(fixture.calls.alignments).toEqual([]);expect(fixture.calls.cleared).toBe(1);expect(fixture.authority).toBe(false);
+ await pending;expect(fixture.calls.stops).toEqual(['shared','shared']);expect(fixture.calls.alignments).toEqual([]);expect(fixture.calls.cleared).toBe(2);expect(fixture.authority).toBe(false);
 });
 test('a mount preparation settling after disposal cannot reinstall share authority or open playback',async()=>{
  const stopped=deferred<void>();let count=0;
@@ -42,7 +47,7 @@ test('active together polling stays single flight and aligns the existing player
 });
 test('an invitation claim completing after disposal cannot fetch state or start playback',async()=>{
  const response=deferred<Response>(),fixture=route({shared:null,fetch:()=>response.promise});await settle();
- const opening=fixture.open();await settle();expect(fixture.calls.signals).toHaveLength(1);fixture.cleanup();
+ const opening=fixture.details();await settle();expect(fixture.calls.signals).toHaveLength(1);fixture.cleanup();
  response.resolve(Response.json({ok:true}));await opening;await settle();
  expect(fixture.calls.signals).toHaveLength(1);expect(fixture.calls.plays).toEqual([]);expect(fixture.authority).toBe(false);
 });
@@ -83,13 +88,13 @@ test('an explicitly revoked share stops playback and retires its status polling'
 
 test('reading invitations use the scoped reader endpoint and revoke only their own session',async()=>{
  const paths:string[]=[],bodies:unknown[]=[];
- const fixture=route({shared:{workId:'book',mediaType:'reading'},fetch:async(input,init)=>{
+ const fixture=route({shared:{id:'grant',workId:'book',mediaType:'reading'},fetch:async(input,init)=>{
   paths.push(String(input));bodies.push(init?.body);
   return String(input).endsWith('/reading')?Response.json({id:'shared-reader',shared:true,workId:'book',location:null,url:'/api/share/reading/shared-reader/file'}):Response.json({error:'Invitation revoked'},{status:410});
  }});
  try{
-  await fixture.open();
-  expect(paths).toEqual(['/api/share/reading']);expect(bodies).toEqual(['{}']);
+  await settle();await fixture.open();
+  expect(paths).toEqual(['/api/share/reading']);expect(bodies).toEqual([JSON.stringify({shareId:'grant'})]);
   expect(fixture.calls.readings).toEqual(['shared-reader']);expect(fixture.calls.plays).toEqual([]);
   await fixture.open();expect(paths).toEqual(['/api/share/reading']);expect(fixture.reader.visible).toBe(true);
   await fixture.tick();await fixture.tick();
@@ -101,7 +106,7 @@ test('reading invitations use the scoped reader endpoint and revoke only their o
 test('disposing a reading invitation aborts opening and cannot retire a successor reader',async()=>{
  const attached=deferred<void>();let signal:AbortSignal|undefined;
  const fixture=route({shared:{workId:'book',mediaType:'reading'},fetch:async()=>Response.json({id:'shared-reader',shared:true}),attach:async(_,value)=>{signal=value;await attached.promise;}});
- const opening=fixture.open();await settle();expect(signal).toBeDefined();
+ await settle();const opening=fixture.open();await settle();expect(signal).toBeDefined();
  fixture.cleanup();expect(signal!.aborted).toBe(true);
  fixture.reader.session={id:'successor'};attached.resolve();await opening;await settle();
  expect(fixture.reader.session?.id).toBe('successor');expect(fixture.calls.readingStops).toEqual([]);
@@ -109,7 +114,7 @@ test('disposing a reading invitation aborts opening and cannot retire a successo
 
 test('reading invitation cleanup leaves a later reader untouched',async()=>{
  const fixture=route({shared:{workId:'book',mediaType:'reading'},fetch:async()=>Response.json({id:'shared-reader',shared:true})});
- await fixture.open();fixture.reader.session={id:'successor'};fixture.cleanup();await settle();
+ await settle();await fixture.open();fixture.reader.session={id:'successor'};fixture.cleanup();await settle();
  expect(fixture.reader.session?.id).toBe('successor');expect(fixture.calls.readingStops).toEqual([]);
 });
 
@@ -140,7 +145,7 @@ test('revocation during reading preparation aborts and retires a late successful
   if(String(input).endsWith('/reading')){signal=init?.signal as AbortSignal;return prepared.promise;}
   return Response.json({error:'Revoked'},{status:410});
  }});
- const opening=fixture.open();await settle();expect(signal).toBeDefined();
+ await settle();const opening=fixture.open();await settle();expect(signal).toBeDefined();
  await fixture.tick();expect(signal!.aborted).toBe(true);
  prepared.resolve(Response.json({id:'late-reader',shared:true}));await opening;
  expect(fixture.reader.session).toBeNull();expect(fixture.calls.readingRetires).toEqual(['late-reader']);
@@ -150,7 +155,7 @@ test('revocation during reading preparation aborts and retires a late successful
 test('revocation during reading attachment cannot reopen the retired invitation',async()=>{
  const attached=deferred<void>();let signal:AbortSignal|undefined;
  const fixture=route({shared:{id:'grant',workId:'book',mediaType:'reading'},fetch:async(input)=>String(input).endsWith('/reading')?Response.json({id:'late-reader',shared:true}):Response.json({error:'Revoked'},{status:401}),attach:async(_,value)=>{signal=value;await attached.promise;}});
- const opening=fixture.open();await settle();await fixture.tick();
+ await settle();const opening=fixture.open();await settle();await fixture.tick();
  expect(signal!.aborted).toBe(true);attached.resolve();await opening;
  expect(fixture.reader.session).toBeNull();expect(fixture.calls.readingRetires).toEqual(['late-reader']);
  fixture.cleanup();await settle();
@@ -159,7 +164,7 @@ test('revocation during reading attachment cannot reopen the retired invitation'
 test('an old state response cannot restore a grant rejected by reading preparation',async()=>{
  const state=deferred<Response>();
  const fixture=route({shared:{id:'grant',workId:'book',mediaType:'reading'},fetch:async(input)=>String(input).endsWith('/state')?state.promise:Response.json({error:'Expired'},{status:410})});
- const polling=fixture.tick();await fixture.open();expect(fixture.current()).toBeNull();
+ await settle();const polling=fixture.tick();await fixture.open();expect(fixture.current()).toBeNull();
  state.resolve(Response.json({id:'grant',workId:'book',mediaType:'reading'}));await polling;
  expect(fixture.current()).toBeNull();expect(fixture.calls.readings).toEqual([]);fixture.cleanup();await settle();
 });
@@ -169,7 +174,7 @@ test('cancelled reading preparation keeps the actionable expiry message from its
   if(String(input).endsWith('/reading'))return new Promise((_,reject)=>{const signal=init?.signal as AbortSignal;signal.addEventListener('abort',()=>reject(signal.reason),{once:true});});
   return Response.json({error:'Invitation expired'},{status:410});
  }});
- const opening=fixture.open();await settle();await fixture.tick();await opening;
+ await settle();const opening=fixture.open();await settle();await fixture.tick();await opening;
  expect(fixture.failure()).toBe('Invitation expired');expect(fixture.current()).toBeNull();fixture.cleanup();await settle();
 });
 
@@ -177,7 +182,7 @@ test('reading status closes permanently withdrawn sources but keeps transient fa
  for(const mediaType of ['reading','video'])for(const status of [403,404,409,503]){
   const fixture=route({shared:{id:'grant',workId:'book',mediaType},fetch:async(input)=>String(input).endsWith('/reading')?Response.json({id:'reader',shared:true}):Response.json({error:'Source unavailable'},{status})});
   try{
-   await fixture.open();await fixture.tick();
+   await settle();await fixture.open();await fixture.tick();
    const ended=mediaType==='reading'&&status!==503;
    expect(fixture.current()===null).toBe(ended);
    expect(fixture.calls.readingStops).toEqual(ended?['reader']:[]);
