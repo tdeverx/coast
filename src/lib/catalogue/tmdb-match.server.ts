@@ -23,7 +23,7 @@ export function loadCatalogueSeason(adapter: Tmdb, showId: string, number: numbe
 const idSources = ['imdb', 'tvdb'] as const;
 const normalizedTitle = (title: string) => title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const exactTitle = (title: string) => title.trim().normalize('NFC');
-const titleDifference = (local: string, canonical: string) =>
+export const titleDifference = (local: string, canonical: string) =>
   exactTitle(local) === exactTitle(canonical) ? undefined : canonical;
 
 export function jellyfinCatalogueIdentity(item: AvailableItem) {

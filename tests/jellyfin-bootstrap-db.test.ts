@@ -1,3 +1,4 @@
+import {lockJellyfinItem,pageParentLookup} from '../src/lib/sync/jellyfin-catalogue.server';
 import { importCost } from './support/import-cost';
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll, expect, spyOn, test} from 'bun:test';
@@ -55,6 +56,8 @@ async function fixture(count = 1) {
     if (failure === filter && failure !== null) throw new Error('Fixture interruption');
     const kind = url.searchParams.get('includeItemTypes') ?? '';
     let rows: any[] = kind === 'MusicAlbum' ? music.filter(item => item.Type === 'MusicAlbum') : kind === 'Audio' ? music.filter(item => item.Type === 'Audio') : visible;
+    const ids = url.searchParams.get('ids')?.split(',');
+    if (ids) rows = rows.filter(item => ids.includes(item.Id));
     rows = rows.filter(item => !filter || filter === 'IsPlayed' && item.UserData?.Played || filter === 'IsFavorite' && item.UserData?.IsFavorite || filter === 'IsResumable' && item.UserData?.PlaybackPositionTicks > 0);
     const offset = Number(url.searchParams.get('startIndex') ?? 0);
     return {Items: rows.slice(offset, offset + Number(url.searchParams.get('limit') ?? 100)), StartIndex: offset, TotalRecordCount: rows.length};
@@ -380,6 +383,50 @@ run('a Jellyfin season links by placement, projects both ancestors once and skip
   for (const row of parents) expect(row).toMatchObject({playCount:1,completedEpisodes:40,totalEpisodes:40,watched:true});
   expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(40);
   expect(Math.max(first,repeat)).toBeLessThan(60);
+});
+
+run('a screen page shares verified show aliases, keeps title warnings and retries conflicting placements',async()=>{
+  const f=await fixture(),db=getDb();
+  const show={id:crypto.randomUUID(),kind:'show' as const,title:'Page parent'};
+  const episodes=Array.from({length:48},(_,i)=>({id:crypto.randomUUID(),title:'Canonical '+i,kind:'episode' as const}));
+  await db.insert(s.media).values([show,...episodes]);
+  await db.insert(s.shows).values({mediaId:show.id});
+  await db.insert(s.episodes).values(episodes.map((episode,i)=>({
+    mediaId:episode.id,showId:show.id,seasonNumber:2,episodeNumber:i+1,
+  })));
+  const [root,...titles]=await seedTmdbCatalogue([show,...episodes]);
+  const parent=crypto.randomUUID().replaceAll('-','');
+  const [mapping]=await db.insert(s.providerItems).values({instanceId:f.instance.id,externalId:parent,mediaId:show.id,kind:'show',
+    snapshot:{catalogueMatch:'matched',externalIds:{tmdb:root.tmdbId}}}).returning();
+  const page=titles.map((episode,i)=>({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),Type:'Episode',
+    SeriesId:parent,SeriesName:show.title,ParentIndexNumber:2,IndexNumber:i<24?i+1:i,Name:'Localized '+i,
+    ProviderIds:{Tmdb:episode.tmdbId}}));
+  f.visible(page);
+  const scan=()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  const cold=await importCost('Jellyfin 48 mixed episode matches',scan);
+  const issues=()=>db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+  const active=()=>db.select().from(s.availability).where(and(eq(s.availability.connectionId,f.connection.id),
+    eq(s.availability.state,'available')));
+  const first=await issues();
+  expect(first.filter(issue=>issue.reason==='episode-order')).toHaveLength(24);
+  expect(first.filter(issue=>issue.reason==='episode-title')).toHaveLength(24);
+  expect(first.find(issue=>issue.externalId===page[0].Id)).toMatchObject({title:page[0].Name,tmdbTitle:titles[0].title});
+  expect(new Set((await active()).map(row=>row.mediaId))).toEqual(new Set(episodes.slice(0,24).map(e=>e.id)));
+  page[0].Name=titles[0].title;
+  page[24].IndexNumber=25;
+  await scan();
+  expect(await issues()).toHaveLength(47);
+  expect(await active()).toHaveLength(25);
+  expect(cold).toBeLessThan(140);
+
+  const children=await f.context.adapter.items(f.connection.externalUserId!,page.map(item=>item.Id));
+  const lookup=pageParentLookup(f.instance.id,children);
+  const evidence=await lookup(parent);
+  expect(evidence).toMatchObject({showId:show.id,tmdbId:root.tmdbId});
+  await db.update(s.providerItems).set({snapshot:{catalogueMatch:'changed',externalIds:{tmdb:'123'}}})
+    .where(eq(s.providerItems.id,mapping.id));
+  await expect(db.transaction(tx=>lockJellyfinItem(tx,f.instance.id,page[0].Id,evidence))).rejects.toThrow('parent mapping changed');
+  expect(await pageParentLookup(f.instance.id,children)(parent)).toBeUndefined();
 });
 
 run('unmapped Jellyfin episodes share one page write and retry matching without granting access',async()=>{

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { getDb } from '#lib/server/db/index.js';
 import { artworkKeys } from '#lib/artwork.js';
 import {
   lockCatalogueIdentities,
   snapshotPatch,
   type CatalogueTransaction
 } from '#lib/catalogue/service.server.js';
-import { conflictingIds, jellyfinCatalogueIdentity } from '#lib/catalogue/tmdb-match.server.js';
+import { conflictingIds, jellyfinCatalogueIdentity, titleDifference } from '#lib/catalogue/tmdb-match.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import {
   externalIds,
@@ -22,6 +23,57 @@ export const episodePlacement = (id: ReturnType<typeof sql>) => sql<string | nul
         order by tmdb.updated_at desc,tmdb.id limit 1))::text
     from episodes e where e.media_id=${id}
   )`;
+
+type PageParent = { source: string; showId: string; tmdbId: string };
+
+// Only share positive, explicit parent aliases. A missing hint, anthology,
+// changed owner or indirect parent still needs the hierarchy-aware matcher.
+function verifiedParents(instanceId: string, sources: string[]) {
+  return sql`select p.external_id as source,p.media_id as "showId",root.external_id as "tmdbId"
+    from provider_items p join media m on m.id=p.media_id and not m.catalogue_excluded
+    join external_ids root on root.media_id=p.media_id and root.provider='tmdb' and root.media_kind='show'
+      and root.external_id=p.snapshot->'externalIds'->>'tmdb'
+    where p.instance_id=${instanceId} and p.kind='show' and p.snapshot ? 'catalogueMatch'
+      and p.external_id in (${sql.join(sources.map(source => sql`${source}`), sql`,`)})
+      and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
+        and story.external_id=root.external_id and story.media_kind='season')`;
+}
+
+/** Scoped to one authenticated page. Defer the read until an unverified
+ * child actually needs it. A parent on this page can itself be remapped. */
+export function pageParentLookup(instanceId: string, items: AvailableItem[]) {
+  const listed = new Set(items.map(item => item.id));
+  const sources = new Set<string>();
+  for (const item of items) {
+    if ((item.kind === 'episode' || item.kind === 'season') && item.showId && !listed.has(item.showId))
+      sources.add(item.showId);
+  }
+  let parents: Map<string, PageParent> | undefined;
+  return async (source: string) => {
+    if (!sources.has(source)) return;
+    if (!parents) {
+      const rows = await getDb().execute<PageParent>(verifiedParents(instanceId, [...sources]));
+      parents = new Map(rows.map(({ source, showId, tmdbId }) => [source, { source, showId, tmdbId }]));
+    }
+    return parents.get(source);
+  };
+}
+
+/** Recheck page evidence in the existing child write transaction. Never
+ * publish a link or invalidate an old one against a superseded parent. */
+export async function lockJellyfinItem(
+  tx: CatalogueTransaction, instanceId: string, id: string, parent?: PageParent, episodeId?: string
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instanceId}:${id}`},0))`);
+  if (!parent && !episodeId) return;
+  // A separate statement sees changes committed while the lock was waiting.
+  const guard = parent ? sql`where exists (select 1 from (${verifiedParents(instanceId, [parent.source])}) p
+    where p."showId"=${parent.showId} and p."tmdbId"=${parent.tmdbId})` : sql``;
+  const placement = episodeId ? episodePlacement(sql`${episodeId}::uuid`) : sql`null`;
+  const [current] = await tx.execute<{ value: string | null }>(sql`select ${placement} as value ${guard}`);
+  if (!current) throw new Error('A Jellyfin parent mapping changed. Retry the page.');
+  return current.value;
+}
 
 /** Fingerprint shared presentation only. Personal playback and access stay in
  * the authenticated scan, even when this item is already linked. */
@@ -47,13 +99,23 @@ export function preparePresentation(item: AvailableItem, instanceId: string, lib
       .digest('hex');
 }
 
-/** First mapping only. A change of owner, edition, placement or title always
- * stays with the full matcher, as does a missing parent or partial catalogue. */
+export function catalogueIssue(instanceId: string, item: AvailableItem, reason: string, tmdbTitle: string | null = null) {
+  return {
+    instanceId, externalId: item.id, kind: item.kind,
+    title: item.metadata.title, showTitle: item.showTitle ?? null, tmdbTitle,
+    seasonNumber: item.seasonNumber ?? null, episodeNumber: item.episodeNumber ?? null,
+    providerIds: item.metadata.externalIds ?? {}, reason, updatedAt: new Date(),
+  };
+}
+
+/** First mapping only. Keep changes of owner, edition or placement with the
+ * full matcher. An exact episode identity can still carry a title warning. */
 export async function linkCataloguePage(
   tx: CatalogueTransaction,
   instanceId: string,
   items: AvailableItem[],
-  library: boolean
+  library: boolean,
+  listed?: ReadonlySet<string>
 ) {
   const provider = 'jellyfin:' + instanceId;
   const inputs = items.map((item) => ({
@@ -75,8 +137,9 @@ export async function linkCataloguePage(
     title: string;
     ids: unknown;
     placement: string | null;
+    fresh: boolean;
   }>(sql`
-    select i.id,m.id as work,coalesce(meta.title,m.title) as title,meta.raw->'externalIds' as ids,
+    select i.id,m.id as work,pi.id is null as fresh,coalesce(meta.title,m.title) as title,meta.raw->'externalIds' as ids,
       case when i.kind='episode' then ${episodePlacement(sql`m.id`)} end as placement
     from jsonb_to_recordset(${JSON.stringify(inputs)}::jsonb) i(id text,kind text,tmdb text,parent text,season int,episode int)
     join external_ids x on x.provider='tmdb' and x.media_kind=i.kind and x.external_id=i.tmdb
@@ -109,7 +172,8 @@ export async function linkCataloguePage(
     return (
       !ambiguous.has(row.work) &&
       !conflictingIds(item, row.ids) &&
-      (item.kind !== 'episode' || row.title.trim().normalize() === item.metadata.title.trim().normalize())
+      (item.kind !== 'episode' || titleDifference(item.metadata.title, row.title) === undefined ||
+        (row.fresh && listed?.has(item.id) && item.showId && !listed.has(item.showId)))
     );
   });
   if (!verified.length) return [];
@@ -139,6 +203,7 @@ export async function linkCataloguePage(
       return {
         item,
         mediaId: row.work,
+        warning: item.kind === 'episode' ? titleDifference(item.metadata.title, row.title) : undefined,
         snapshot: {
           ...item.metadata,
           addedAt: item.addedAt,
@@ -203,6 +268,10 @@ export async function linkCataloguePage(
     .where(
       and(eq(jellyfinCatalogueIssues.instanceId, instanceId), inArray(jellyfinCatalogueIssues.externalId, ids))
     );
+  const warnings = fresh.flatMap(({ item, warning }) =>
+    warning ? [catalogueIssue(instanceId, item, 'episode-title', warning)] : []
+  );
+  if (warnings.length) await writeIssues(tx, warnings);
   return ids;
 }
 
@@ -219,7 +288,10 @@ export async function saveUnmappedIssues(
     .where(and(eq(providerItems.instanceId, instanceId), inArray(providerItems.externalId, ids)));
   const resolved = new Set(linked.map(row => row.id));
   const pending = issues.filter(issue => !resolved.has(issue.externalId));
-  if (!pending.length) return;
+  if (pending.length) await writeIssues(tx, pending);
+}
+
+async function writeIssues(tx: CatalogueTransaction, pending: (typeof jellyfinCatalogueIssues.$inferInsert)[]) {
   await tx.insert(jellyfinCatalogueIssues).values(pending).onConflictDoUpdate({
     target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId],
     set: {

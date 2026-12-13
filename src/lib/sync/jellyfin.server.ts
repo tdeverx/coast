@@ -1,5 +1,5 @@
 import { mapConcurrent } from '#lib/server/utils/async.js';
-import { episodePlacement, preparePresentation, linkCataloguePage, saveUnmappedIssues } from './jellyfin-catalogue.server';
+import { catalogueIssue, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
 import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
@@ -324,7 +324,7 @@ async function runJellyfinScan(
     if (eligible.length<2) return;
     const linked = await db.transaction(async tx=>{
       await ensureConnected(tx,true);
-      return linkCataloguePage(tx,instance.id,eligible,scope==='library');
+      return linkCataloguePage(tx,instance.id,eligible,scope==='library', !changes && !seed ? listedItems : undefined);
     });
     if (!linked.length) return;
     const saved = await sharedMappings().where(and(eq(providerItems.instanceId, instance.id),
@@ -372,7 +372,8 @@ async function runJellyfinScan(
     hierarchyItems.set(id, item);
     return item;
   }
-  const importItem = async (item: AvailableItem, ancestry = new Set<string>()): Promise<string | null> => {
+  type ParentLookup = ReturnType<typeof pageParentLookup>;
+  const importItem = async (item: AvailableItem, ancestry = new Set<string>(), lookup?: ParentLookup): Promise<string | null> => {
     if (missingItems.has(item.id)) return null;
     if (visited.has(item.id)) return visited.get(item.id)!;
     if (ancestry.has(item.id)) throw new Error('Jellyfin returned a cyclic media hierarchy.');
@@ -389,15 +390,10 @@ async function runJellyfinScan(
     const identity = jellyfinCatalogueIdentity(item);
     const verified = known && !known.saved.catalogueExcluded && known.providerItem.catalogueMatch === identity
       && (item.kind !== 'episode' || (known.episodePlacement !== null && known.providerItem.cataloguePlacement === known.episodePlacement));
-    const issueValues = (reason: string, tmdbTitle: string | null = null) => ({
-      instanceId: instance.id, externalId: item.id, kind: item.kind,
-      title: item.metadata.title, showTitle: item.showTitle ?? null, tmdbTitle,
-      seasonNumber: item.seasonNumber ?? null, episodeNumber: item.episodeNumber ?? null,
-      providerIds: item.metadata.externalIds ?? {}, reason, updatedAt: new Date(),
-    });
+    let pageParent: Awaited<ReturnType<ParentLookup>>;
     const recordIssue = async (reason: string) => {
       missingItems.set(item.id,reason);
-      const values = issueValues(reason);
+      const values = catalogueIssue(instance.id, item, reason);
       // An unmapped item has no existing access or catalogue state to invalidate.
       if (!known) {
         unmappedIssues.set(item.id,values);
@@ -405,7 +401,7 @@ async function runJellyfinScan(
       }
       await db.transaction(async tx => {
         await ensureConnected(tx, true);
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instance.id}:${item.id}`},0))`);
+        await lockJellyfinItem(tx, instance.id, item.id, pageParent);
         await tx.insert(jellyfinCatalogueIssues).values(values).onConflictDoUpdate({
           target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId],
           set: values,
@@ -443,7 +439,8 @@ async function runJellyfinScan(
         }
       }
       if (!sourceShowId) return recordIssue('missing-show');
-      const [parent] = await db.select({
+      pageParent = item.showId && lookup ? await lookup(item.showId) : undefined;
+      const [parent] = pageParent ? [{mediaId:pageParent.showId,tmdbId:pageParent.tmdbId,storyNumber:null}] : await db.select({
         mediaId: providerItems.mediaId,
         tmdbId: sql<string | null>`provider_items.snapshot->'externalIds'->>'tmdb'`,
         storyNumber: item.seasonNumber === 1 ? sql<number | null>`(
@@ -458,9 +455,9 @@ async function runJellyfinScan(
       const parentItem = parent ? null : await readHierarchyItem(sourceShowId);
       const showId = parent?.mediaId ?? (parentItem?.kind === 'show' ? await importItem(parentItem, ancestry) : null);
       if (!showId) return recordIssue('missing-show');
-      const tmdbId = await tmdbShowIdentity(showId, parent?.tmdbId ?? parentItem?.metadata.externalIds?.tmdb);
+      const tmdbId = pageParent?.tmdbId ?? await tmdbShowIdentity(showId, parent?.tmdbId ?? parentItem?.metadata.externalIds?.tmdb);
       if (!tmdbId) return recordIssue('missing-show');
-      const story = item.seasonNumber === 1 && !parent?.storyNumber ? await anthologySeason(tmdbId) : undefined;
+      const story = !pageParent && item.seasonNumber === 1 && !parent?.storyNumber ? await anthologySeason(tmdbId) : undefined;
       const seasonNumber = parent?.storyNumber ?? (story?.showId === showId ? story.seasonNumber : undefined) ?? item.seasonNumber;
       if (seasonNumber === undefined) return recordIssue('missing-number');
       catalogueParent = { showId, tmdbId, seasonNumber };
@@ -478,12 +475,10 @@ async function runJellyfinScan(
     }
     const providerItem = verified && scope !== 'library' ? known.providerItem : await db.transaction(async tx => {
       await ensureConnected(tx, true);
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instance.id}:${item.id}`},0))`);
-      const [placement] = item.kind === 'episode' && !verified
-        ? await tx.execute<{ value: string | null }>(sql`select ${episodePlacement(sql`${saved.id}::uuid`)} as value`)
-        : [];
+      const placement = await lockJellyfinItem(tx, instance.id, item.id, pageParent,
+        item.kind === 'episode' && !verified ? saved.id : undefined);
       const snapshot = { ...item.metadata, addedAt: item.addedAt, catalogueMatch: identity, libraryHash,
-        cataloguePlacement: verified ? known.episodePlacement : placement?.value };
+        cataloguePlacement: verified ? known.episodePlacement : placement };
       const [linked] = await tx.insert(providerItems).values({
         instanceId: instance.id, externalId: item.id, kind: item.kind, mediaId: saved.id, snapshot, lastSeenAt: new Date(),
       }).onConflictDoUpdate({
@@ -503,7 +498,7 @@ async function runJellyfinScan(
       if (scope === 'library' || !known)
         await ingestMetadata({ ...item.metadata, externalIds: undefined }, { mediaId: saved.id, instanceId: instance.id, identitiesLocked: true }, tx);
       if (match.tmdbTitle) {
-        const values = issueValues('episode-title', match.tmdbTitle);
+        const values = catalogueIssue(instance.id, item, 'episode-title', match.tmdbTitle);
         await tx.insert(jellyfinCatalogueIssues).values(values).onConflictDoUpdate({
           target: [jellyfinCatalogueIssues.instanceId, jellyfinCatalogueIssues.externalId], set: values,
         });
@@ -945,8 +940,10 @@ async function runJellyfinScan(
       total = page.total;
       if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
       onStage?.('item-import');
-      for (const [index, item] of page.items.entries()) {
-        await importItem(hydratedItems.get(item.id)??item);
+      const items = page.items.map(item => hydratedItems.get(item.id) ?? item);
+      const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items);
+      for (const [index, item] of items.entries()) {
+        await importItem(item, undefined, lookup);
         count++;
         if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
           await report(offset + index + 1, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
