@@ -4,6 +4,8 @@ import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.j
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
 import {saveJellyfinAddedDates} from '#lib/providers/jellyfin/added-date.server.js';
+import { COMIC_VINE_BASE_URL } from '#lib/providers/comic-vine/adapter.server.js';
+import { idlePacingUntil } from '#lib/server/security/request-priority.js';
 import {importJellyfinReading} from './jellyfin-reading.server';
 import { persistMusic, observeMusicPageAccess } from '#lib/music/persistence.server.js';
 import { applyImportedMusicCount } from '#lib/music/sync-count.server.js';
@@ -821,6 +823,9 @@ async function runJellyfinScan(
     });
     return {checked:count,count,full:false,deferred:0};
   }
+  let count = 0,
+    processed = resume?.processed ?? offset,
+    total: number | null = resume?.total ?? null;
   if(!seed&&scope!=='personal'&&(featureConfig.experimentalBooks||featureConfig.experimentalComics)){
     onStage?.('reading-access');
     const saved=await readJobCheckpoint();
@@ -835,6 +840,16 @@ async function runJellyfinScan(
       await validateStagePage('reading',{items:page.items.map(item=>({id:item.Id})),total:page.total},access.offset,access.total);
       const start=access.offset;
       await importJellyfinReading({adapter,connection,instance},page.items,{access:scope==='user',scanId,metadataState,
+        // The reading offset still points at this pending file. A screen
+        // checkpoint may yield, but never advances the reading cursor.
+        beforeComicLookup: full && featureConfig.features.screen && jobExecution.getStore() ? async () => {
+          if (phase !== 'scanning') return;
+          const until = idlePacingUntil(COMIC_VINE_BASE_URL);
+          if (!until) return;
+          await scanScreenPages(until);
+          onStage?.('reading-access');
+          await ensureConnected();
+        } : undefined,
         // A setup failure is not evidence of removal. Keep only the census
         // marker for this exact file, without granting or refreshing access.
         preserveComic:async id=>{
@@ -876,122 +891,125 @@ async function runJellyfinScan(
     }
   }
   onStage?.('reconcile');
-  let count = 0,
-    processed = resume?.processed ?? offset,
-    total: number | null = resume?.total ?? null;
   if(seed&&!featureConfig.features.screen){
     await adapter.accessIdentity(connection.externalUserId!);
     return publishSeed();
   }
-  while (featureConfig.features.screen && (phase === 'scanning' || phase === 'watched' || phase === 'resume' || phase === 'favourites')) {
-    if(inventoryProof&&libraryIndex>=inventoryProof.libraryIds.length){processed=libraryCompleted;total=libraryCompleted;await report(processed,total,'reconciling');break;}
-    onStage?.('library-page');
-    const current = await ensureConnected();
-    importPlayback = !!current && current.settings.importPlayback !== false;
-    const page = scope === 'personal' && !importPlayback ? {items: [], total: 0, nextOffset: null} :
-      await adapter.library(connection.externalUserId!, offset, since, seed==='new-account' ? 'seed' : userScope ? 'user' : 'library', scope === 'personal' ? filters[filterIndex] : undefined,inventoryProof?.libraryIds[libraryIndex]);
-    await ensureConnected();
-    if(offset>0 && (inventoryProof?libraryTotal:total)!==null && page.total!==(inventoryProof?libraryTotal:total)){
-      await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
-      throw new Error('Jellyfin library changed during pagination.');
-    }
-    if(userScope && offset>0 && page.items.length){
-      const repeated=await db.select({id:availability.id}).from(availability).innerJoin(providerItems,eq(providerItems.id,availability.providerItemId))
-        .where(and(eq(availability.connectionId,connectionId),eq(availability.scanId,scanId),inArray(providerItems.externalId,page.items.map(item=>item.id)),
-          sql`${availability.source}->>'coastListed'='true'`,sql`${availability.source}->>'coastReadStage'=${scope==='personal'?String(filterIndex):'user'}`)).limit(1);
-      if(repeated.length){
+  async function scanScreenPages(until?: number) {
+    while (featureConfig.features.screen && (phase === 'scanning' || phase === 'watched' || phase === 'resume' || phase === 'favourites')) {
+      // Never extend the initial window if another request takes the lane.
+      if (until !== undefined && (Date.now() >= until || idlePacingUntil(COMIC_VINE_BASE_URL) !== until)) break;
+      if(inventoryProof&&libraryIndex>=inventoryProof.libraryIds.length){processed=libraryCompleted;total=libraryCompleted;await report(processed,total,'reconciling');break;}
+      onStage?.('library-page');
+      const current = await ensureConnected();
+      importPlayback = !!current && current.settings.importPlayback !== false;
+      const page = scope === 'personal' && !importPlayback ? {items: [], total: 0, nextOffset: null} :
+        await adapter.library(connection.externalUserId!, offset, since, seed==='new-account' ? 'seed' : userScope ? 'user' : 'library', scope === 'personal' ? filters[filterIndex] : undefined,inventoryProof?.libraryIds[libraryIndex]);
+      await ensureConnected();
+      if(offset>0 && (inventoryProof?libraryTotal:total)!==null && page.total!==(inventoryProof?libraryTotal:total)){
         await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
         throw new Error('Jellyfin library changed during pagination.');
       }
-    }
-    listedItems.clear();
-    for(const item of page.items)listedItems.add(item.id);
-    visited.clear();
-    hydratedItems.clear();
-    hierarchyItems.clear();
-    missingItems.clear();
-    if (featureConfig.features.screen && page.items.length) {
-      await loadMappings(page.items);
-      const missing = page.items.filter(item => !knownItems.has(item.id));
-      if (userScope && missing.length) {
-        const details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
-        for (const item of details) hydratedItems.set(item.id,item);
-        await prepareMappings(details);
-        for (const item of missing) if(!hydratedItems.has(item.id))missingItems.set(item.id,'unavailable');
-        const ancestorIds = [...new Set(details.flatMap(item => [item.showId,item.parentId].filter((id):id is string=>!!id)))];
-        if (ancestorIds.length) {
-          const existing = await db.select({id:providerItems.externalId}).from(providerItems).where(and(eq(providerItems.instanceId,instance.id),inArray(providerItems.externalId,ancestorIds)));
-          const knownParents = new Set(existing.map(item=>item.id));
-          const unknown = ancestorIds.filter(id=>!knownParents.has(id)&&!hydratedItems.has(id));
-          if(unknown.length)for(const item of await adapter.items(connection.externalUserId!,unknown))hydratedItems.set(item.id,item);
+      if(userScope && offset>0 && page.items.length){
+        const repeated=await db.select({id:availability.id}).from(availability).innerJoin(providerItems,eq(providerItems.id,availability.providerItemId))
+          .where(and(eq(availability.connectionId,connectionId),eq(availability.scanId,scanId),inArray(providerItems.externalId,page.items.map(item=>item.id)),
+            sql`${availability.source}->>'coastListed'='true'`,sql`${availability.source}->>'coastReadStage'=${scope==='personal'?String(filterIndex):'user'}`)).limit(1);
+        if(repeated.length){
+          await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
+          throw new Error('Jellyfin library changed during pagination.');
         }
       }
-    }
-    total = page.total;
-    if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
-    onStage?.('item-import');
-    for (const [index, item] of page.items.entries()) {
-      await importItem(hydratedItems.get(item.id)??item);
-      count++;
-      if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
-        await report(offset + index + 1, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
-    }
-    await flushPage();
-    if(seed)return publishSeed();
-    if(inventoryProof) {
-      try {await observeScreenLibraryPage(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.items.filter(item => visited.has(item.id)),offset);}
-      catch(error) {
-        await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
-        throw error;
+      listedItems.clear();
+      for(const item of page.items)listedItems.add(item.id);
+      visited.clear();
+      hydratedItems.clear();
+      hierarchyItems.clear();
+      missingItems.clear();
+      if (featureConfig.features.screen && page.items.length) {
+        await loadMappings(page.items);
+        const missing = page.items.filter(item => !knownItems.has(item.id));
+        if (userScope && missing.length) {
+          const details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
+          for (const item of details) hydratedItems.set(item.id,item);
+          await prepareMappings(details);
+          for (const item of missing) if(!hydratedItems.has(item.id))missingItems.set(item.id,'unavailable');
+          const ancestorIds = [...new Set(details.flatMap(item => [item.showId,item.parentId].filter((id):id is string=>!!id)))];
+          if (ancestorIds.length) {
+            const existing = await db.select({id:providerItems.externalId}).from(providerItems).where(and(eq(providerItems.instanceId,instance.id),inArray(providerItems.externalId,ancestorIds)));
+            const knownParents = new Set(existing.map(item=>item.id));
+            const unknown = ancestorIds.filter(id=>!knownParents.has(id)&&!hydratedItems.has(id));
+            if(unknown.length)for(const item of await adapter.items(connection.externalUserId!,unknown))hydratedItems.set(item.id,item);
+          }
+        }
       }
-      libraryTotal=page.total;
-    }
-    const nextFilter = scope === 'personal' && page.nextOffset === null ? filterIndex + 1 : filterIndex;
-    const nextOffset = scope === 'personal' && page.nextOffset === null ? 0 : page.nextOffset ?? offset + page.items.length;
-    if(inventoryProof&&page.nextOffset===null) {
-      try {await publishScreenLibraryCensus(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.total);}
-      catch(error) {
-        await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
-        throw error;
+      total = page.total;
+      if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
+      onStage?.('item-import');
+      for (const [index, item] of page.items.entries()) {
+        await importItem(hydratedItems.get(item.id)??item);
+        count++;
+        if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
+          await report(offset + index + 1, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
       }
-      libraryCompleted+=page.total;libraryIndex++;libraryTotal=null;
-    }
-    const cursor = scope === 'personal' ? JSON.stringify({filter: nextFilter, offset: nextOffset}) : screenCursor(inventoryProof&&page.nextOffset===null?0:nextOffset);
-    onStage?.('checkpoint-write');
-    await db
-      .insert(syncCheckpoints)
-      .values({
-        connectionId,
-        kind,
-        cursor,
-        scanId,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [syncCheckpoints.connectionId, syncCheckpoints.kind],
-        set: {
+      await flushPage();
+      if(seed)return publishSeed();
+      if(inventoryProof) {
+        try {await observeScreenLibraryPage(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.items.filter(item => visited.has(item.id)),offset);}
+        catch(error) {
+          await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
+          throw error;
+        }
+        libraryTotal=page.total;
+      }
+      const nextFilter = scope === 'personal' && page.nextOffset === null ? filterIndex + 1 : filterIndex;
+      const nextOffset = scope === 'personal' && page.nextOffset === null ? 0 : page.nextOffset ?? offset + page.items.length;
+      if(inventoryProof&&page.nextOffset===null) {
+        try {await publishScreenLibraryCensus(accessContext,inventoryProof,inventoryProof.libraryIds[libraryIndex],scanId,page.total);}
+        catch(error) {
+          await db.update(syncCheckpoints).set({cursor:null,scanId:null,completedAt:null,updatedAt:new Date()}).where(and(eq(syncCheckpoints.connectionId,connectionId),eq(syncCheckpoints.kind,kind)));
+          throw error;
+        }
+        libraryCompleted+=page.total;libraryIndex++;libraryTotal=null;
+      }
+      const cursor = scope === 'personal' ? JSON.stringify({filter: nextFilter, offset: nextOffset}) : screenCursor(inventoryProof&&page.nextOffset===null?0:nextOffset);
+      onStage?.('checkpoint-write');
+      await db
+        .insert(syncCheckpoints)
+        .values({
+          connectionId,
+          kind,
           cursor,
           scanId,
           updatedAt: new Date(),
-        },
-      });
-    if (scope === 'personal' && nextFilter < filters.length && page.nextOffset === null) {
-      filterIndex = nextFilter; offset = 0;
-      await report(0, null, filterPhases[filterIndex]);
+        })
+        .onConflictDoUpdate({
+          target: [syncCheckpoints.connectionId, syncCheckpoints.kind],
+          set: {
+            cursor,
+            scanId,
+            updatedAt: new Date(),
+          },
+        });
+      if (scope === 'personal' && nextFilter < filters.length && page.nextOffset === null) {
+        filterIndex = nextFilter; offset = 0;
+        await report(0, null, filterPhases[filterIndex]);
+        await jobCheckpoint();
+        continue;
+      }
+      if (page.nextOffset === null) {
+        if(inventoryProof&&libraryIndex<inventoryProof.libraryIds.length){offset=0;total=null;await report(0,null,'scanning');await jobCheckpoint();continue;}
+        processed = inventoryProof?libraryCompleted:offset + page.items.length;
+        if(inventoryProof)total=libraryCompleted;
+        await report(processed, total, 'reconciling');
+        await jobCheckpoint();
+        break;
+      }
+      offset = page.nextOffset;
       await jobCheckpoint();
-      continue;
     }
-    if (page.nextOffset === null) {
-      if(inventoryProof&&libraryIndex<inventoryProof.libraryIds.length){offset=0;total=null;await report(0,null,'scanning');await jobCheckpoint();continue;}
-      processed = inventoryProof?libraryCompleted:offset + page.items.length;
-      if(inventoryProof)total=libraryCompleted;
-      await report(processed, total, 'reconciling');
-      await jobCheckpoint();
-      break;
-    }
-    offset = page.nextOffset;
-    await jobCheckpoint();
   }
+  const seeded = await scanScreenPages();
+  if (seeded) return seeded;
   // Jellyfin may group two series under one listing. A cold episode lookup
   // can reveal its other parent, but a cached episode skips that lookup.
   // Recheck just those unlisted sources with this viewer before inferring

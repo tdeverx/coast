@@ -52,6 +52,15 @@ export function promoteResourcePriority(key: string) {
 }
 export function releaseResourcePriority(key: string) { resourcePriorities.delete(key); }
 
+/** Scheduling hint only. A busy queue or Retry-After is not an ordinary
+ * completion gap. Admission and dispatch always go through the lane. */
+export function idlePacingUntil(origin: string): number {
+  const lane = state.lanes.get(origin);
+  const now = Date.now();
+  return lane && !lane.active.size && !lane.entries.length && (lane.cooldownUntil ?? 0) <= now && lane.next > now
+    ? lane.next : 0;
+}
+
 /** Active operations and waiting entries both own one admission slot.
  * Background/live work leaves eight slots per origin and 32 global
  * slots for bootstrap/interactive callers. Promotion never creates a new slot. */

@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {queueProviderRequest,requestPriority,providerJob,registerJobRequestPriority,updateJobRequestPriority,releaseJobRequestPriority} from '../src/lib/server/security/request-priority';
+import {idlePacingUntil,deferProviderRequests,queueProviderRequest,requestPriority,providerJob,registerJobRequestPriority,updateJobRequestPriority,releaseJobRequestPriority} from '../src/lib/server/security/request-priority';
 test('requests serialize and urgent work slots between background requests',async()=>{
  const origin=crypto.randomUUID(),order:string[]=[];
  let release!:()=>void,entered!:()=>void;
@@ -296,4 +296,18 @@ test('queued job and resource promotions immediately reconsider spare parallel c
    if(kind==='job')releaseJobRequestPriority(id);else releaseResourcePriority(id);
   }
  }
+});
+
+test('only an idle ordinary pacing interval can be spent on other work',async()=>{
+ const origin=crypto.randomUUID();
+ expect(idlePacingUntil(origin)).toBe(0);
+ await queueProviderRequest(origin,5000,async()=>{});
+ expect(idlePacingUntil(origin)).toBeGreaterThan(Date.now());
+ const controller=new AbortController();
+ const waiting=queueProviderRequest(origin,0,async()=>{},controller.signal);
+ expect(idlePacingUntil(origin)).toBe(0);
+ controller.abort();
+ await expect(waiting).rejects.toBeDefined();
+ deferProviderRequests(origin,10000);
+ expect(idlePacingUntil(origin)).toBe(0);
 });
