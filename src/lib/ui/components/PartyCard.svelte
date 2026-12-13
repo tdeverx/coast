@@ -1,4 +1,5 @@
 <script lang="ts">
+ import CardBackground from './CardBackground.svelte';
  import type {Snippet} from 'svelte';
  import MediaCard from './MediaCard.svelte';
  import {profilePath} from '#lib/profile/url.js';
@@ -16,7 +17,7 @@
    {#if actions&&!header}<div class="header-actions">{@render actions()}</div>{/if}
   </div>{/if}
   {#if footer}<div class="footer-layout" class:has-separator={inParty}>
-   {#if background}<img class="background" src={background} alt="" loading="lazy"/>{/if}
+   <CardBackground src={background}/>
    {@render footer()}
   </div>{/if}
  </div>
@@ -34,7 +35,6 @@
  .header-actions{position:relative;z-index:2;grid-column:2;grid-row:1;display:flex;align-items:center;gap:var(--card-padding);}
  .footer-layout{position:relative;isolation:isolate;overflow:hidden;background:var(--surface);margin:0 calc(-1 * var(--card-padding));padding:var(--card-padding);z-index:1;border-radius:0 0 11px 11px;}
  .has-separator{border-top:1px solid var(--line);}
- .background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.25;z-index:-1;}
  .member{position:relative;min-width:0;transition:transform 360ms cubic-bezier(.22,1.4,.36,1);}
  .member:is(:hover,:focus-within){transform:translateY(-20px);}
  @media(prefers-reduced-motion:reduce){.member{transition:none;}}

@@ -1,0 +1,36 @@
+{
+  "epoch": "social-artwork-2026-12-13",
+  "baseline": "4ef7367634ffcbab135bb622239cb2c051c61c81",
+  "blanketAcceptance": false,
+  "review": [
+    "U06 shares a decorative background renderer between IdentityCard and PartyCard. Missing and failed images leave the existing card surface visible. Each changed URL gets a new element. No additional image request, alternate URL or error suppression is introduced.",
+    "Lazy loading remains native. Load handling covers images already loaded during hydration and deferred loads. Card labels, controls and foreground artwork keep their existing owners.",
+    "The UI inventory records the internal renderer under IdentityCard. No guest or media playback surface changes."
+  ],
+  "files": {
+    "scripts/ui-inventory.ts": {
+      "previous": "52be9f91a18ecc2669d861e4673477fe019b2c78bf95ec9a8316acc41538ef24",
+      "current": "0add7f1a2c2c2baa7468a4e0893ab851ac4ada0e858e2025bb0b8fbe9439fa26"
+    },
+    "src/lib/ui/components/IdentityCard.svelte": {
+      "previous": "89fda6e199488cb5fac032b9cdb34eb459cc96dd705d604078ab37dff2abfa88",
+      "current": "0262abbd62845b040169498d67d5ca44ba75038efae5419cf3ff77222b738147"
+    },
+    "src/lib/ui/components/PartyCard.svelte": {
+      "previous": "88b0c74f2596da976c690db76dab04a6e1985bcded544de243003706addde9f4",
+      "current": "d51272e6615916cc959cc301172afd5e9676939d61b84e1766b4520065ddc037"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "3f1b4d0cfae7e174a7139ba28953f75f75f6e08b5b6e5c41ec2253668881f01b",
+      "current": "1d547ba53cd71bf2522244b51c13c38bd70650520797275db591076c39135322"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "d8ed477a452367265cd147093f88aa1295268a9c111e9b4d3950078e07fff49c",
+      "current": "fd5772e6a0fcc2ce5aa1651ea95b8b1ae20448f97d8dab190f96979bd8cc05da"
+    }
+  },
+  "supportingFiles": {
+    "src/lib/ui/components/CardBackground.svelte": "9cf63a2b96b2ab5a70b20eedaad00ef44c0eebe209964d2efa3d8f0e9f1dc605",
+    "tests/card-background.test.ts": "7e14305993e87765fae73342bc67dd3cdbd16329f0c6c5e595e7d349481e6247"
+  }
+}
