@@ -1,0 +1,24 @@
+{
+  "epoch": "feedback-occurrence-2026-12-13",
+  "baseline": "99c8e05799a5b50e7dc314b12703a63f1f21449d",
+  "blanketAcceptance": false,
+  "review": [
+    "An explicitly dismissed action failure releases the text key only for a different occurrence. Keep its row as a per-viewer receipt to suppress retries. Successful recovery also retires the exact occurrence. The existing active text coalescing and per-transaction toast suppression stay in place.",
+    "Viewer-scoped serialization protects concurrent saves. The batch is still capped at twenty. Shared notification upserts, permissions and all other notification kinds are unchanged.",
+    "The PostgreSQL regression reproduced zero visible items after a new failure. It covers dismissal, duplicate delivery, later same-text failures, late resolve, unread state and toast exclusion."
+  ],
+  "files": {
+    "src/lib/server/notifications/index.ts": {
+      "previous": "14df5e761d206f5b2722eefc35c331994b4bd86b73763be9259c5762af16e746",
+      "current": "3efb57426a5224ecc429e2ddc2e0e3e4313e8b187a029ebf3fdcd7db6f7274e2"
+    },
+    "tests/notifications-db.test.ts": {
+      "previous": "8ebc4d5788a462ecc647a44969f8f8058afdd5794668d77f3c9858851d0f4805",
+      "current": "81482ce0afcf508a30571c52c43c9034ac4ba5b1d4ba447671e0358e4ad4f33b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "fd5772e6a0fcc2ce5aa1651ea95b8b1ae20448f97d8dab190f96979bd8cc05da",
+      "current": "495587d8d1682dd3cbb3bd20078d3472df3e5d69f7e4517796b3d9d209d346a3"
+    }
+  }
+}

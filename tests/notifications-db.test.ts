@@ -225,6 +225,49 @@ run('feedback is own-user idempotent plain text, already toast-hidden and visibl
   expect((await db`select id from notifications where user_id=${other.id} and kind='action-feedback'`)).toHaveLength(0);
  }finally{await db`delete from notifications where user_id=${user.id} and kind='action-feedback'`;}
 });
+run('dismissing feedback suppresses retries but leaves a new same-text failure unread without another toast',async()=>{
+ const db=getSql(), text='Unable to save this change.';
+ const first={id:crypto.randomUUID(),text,kind:'error',pending:false};
+ const next={...first,id:crypto.randomUUID()};
+ const send=(...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+ const visible=async()=>(await notificationInbox(user,{kind:'action-feedback'})).items.filter(item=>item.title===text);
+ const before=await notificationUnread(user);
+ try{
+  await send(first);
+  const [old]=await visible();
+  await markNotification(user,old.id,'dismiss');
+  await send(first,first);
+  expect(await visible()).toHaveLength(0);
+  expect(await notificationUnread(user)).toBe(before);
+  await Promise.all([send(next),send(next)]);
+  const current=await visible();
+  expect(current).toHaveLength(1);
+  expect(current[0].readAt).toBeNull();
+  expect(await notificationUnread(user)).toBe(before+1);
+  await send(first);
+  await send({...first,resolved:true});
+  expect(await visible()).toEqual(current);
+  expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
+  await markNotification(user,current[0].id,'read');
+  await send(next);
+  expect(await notificationUnread(user)).toBe(before);
+  await send({...next,resolved:true});
+  await send(next);
+  expect(await visible()).toHaveLength(0);
+
+  const third={...first,id:crypto.randomUUID()}, fourth={...first,id:crypto.randomUUID()};
+  await send(third);
+  const [previous]=await visible();
+  await markNotification(user,previous.id,'dismiss');
+  await send(fourth);
+  await send({...third,resolved:true});
+  const latest=await visible();
+  expect(latest).toHaveLength(1);
+  expect(latest[0].id).not.toBe(previous.id);
+  expect(latest[0].readAt).toBeNull();
+  expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
+ }finally{await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;}
+});
 run('toast stamps retain actual screen and canonical music destinations',async()=>{
  const db=getSql(),track=crypto.randomUUID(),key='stamp-href-'+crypto.randomUUID();
  await db`insert into works(id,category,kind) values(${track},'music','track')`;

@@ -104,17 +104,46 @@ export async function recordFeedbackNotifications(actor:SessionUser|null,input:u
   })),v.minLength(1),v.maxLength(20))}),input);
   if(viewerId!==user.id)throw new AppError(409,'The notification account has changed.');
   return getDb().transaction(async tx=>{
-    const failures = notices.filter(notice=>notice.kind==='error' && !notice.pending);
-    const source = (text:string) => 'feedback:error:'+createHash('sha256').update(text).digest('hex');
-    const ids=await notifyMany(failures.filter(notice=>!notice.resolved).map(notice=>({userId:user.id,kind:'action-feedback',
-      title:notice.text.slice(0,160),...(notice.text.length>160?{body:notice.text}:{}),sourceKey:source(notice.text),data:{feedback:{kind:notice.kind,pending:false,occurrence:notice.id}},
+    const failures = notices.filter(notice=>notice.kind==='error' && !notice.pending).map(notice=>{
+      const sourceKey = 'feedback:error:'+createHash('sha256').update(notice.text).digest('hex');
+      return {...notice,sourceKey,receipt:sourceKey+':'+notice.id};
+    });
+    // Serialize only this viewer's feedback batches, including a retry that
+    // starts while another batch is releasing a dismissed row's source key.
+    if (failures.length) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'feedback:'+user.id},0))`);
+    let reports = failures.filter(notice=>!notice.resolved);
+    if (reports.length) {
+      const active = new Set(reports.map(notice=>notice.sourceKey));
+      const keys = [...active,...reports.map(notice=>notice.receipt)];
+      const rows = await tx.execute<{source_key:string; occurrence:string|null; dismissed:boolean}>(sql`
+        select source_key, data#>>'{feedback,occurrence}' as occurrence, dismissed_at is not null as dismissed
+        from notifications where user_id=${user.id} and kind='action-feedback'
+        and source_key in (${sql.join(keys.map(key=>sql`${key}`),sql`, `)}) order by source_key for update`);
+      // Keep dismissed rows as receipts. Their old occurrence cannot claim the
+      // text key again, and a new occurrence gets a fresh timestamp and ID.
+      const seen = new Set(rows.map(row=>active.has(row.source_key)
+        ? row.source_key+':'+row.occurrence : row.source_key));
+      reports = reports.filter(notice=>{
+        if (seen.has(notice.receipt)) return false;
+        seen.add(notice.receipt);
+        return true;
+      });
+      const release = rows.filter(row=>row.dismissed && reports.some(notice=>notice.sourceKey===row.source_key))
+        .map(row=>row.source_key);
+      if (release.length) await tx.execute(sql`update notifications
+        set source_key=source_key||':'||coalesce(data#>>'{feedback,occurrence}',id::text)
+        where user_id=${user.id} and kind='action-feedback' and dismissed_at is not null
+        and source_key in (${sql.join(release.map(key=>sql`${key}`),sql`, `)})`);
+    }
+    const ids=await notifyMany(reports.map(notice=>({userId:user.id,kind:'action-feedback',
+      title:notice.text.slice(0,160),...(notice.text.length>160?{body:notice.text}:{}),sourceKey:notice.sourceKey,data:{feedback:{kind:notice.kind,pending:false,occurrence:notice.id}},
     })),tx);
     if(ids.length)await tx.update(notifications).set({toastHiddenAt:sql`coalesce(${notifications.toastHiddenAt},now())`})
       .where(and(eq(notifications.userId,user.id),sql`${notifications.id} in (${sql.join(ids.map(id=>sql`${id}::uuid`),sql`, `)})`));
     for(const notice of failures.filter(notice=>notice.resolved)){
       await tx.execute(sql`update notifications set dismissed_at=now(),read_at=coalesce(read_at,now()),
-        source_key='feedback:resolved:'||id::text where user_id=${user.id} and kind='action-feedback'
-        and source_key=${source(notice.text)} and data#>>'{feedback,occurrence}'=${notice.id}`);
+        source_key=${notice.receipt} where user_id=${user.id} and kind='action-feedback'
+        and source_key=${notice.sourceKey} and data#>>'{feedback,occurrence}'=${notice.id}`);
     }
     return {recorded:failures.map(notice=>notice.id)};
   });
