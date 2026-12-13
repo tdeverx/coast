@@ -65,6 +65,7 @@
     showCaption: baseShowCaption = true,
     showCaptionStatus: baseShowCaptionStatus = true,
     showWorkMetadata = true,
+    showIdentity = false,
     showPrimaryAction: baseShowPrimaryAction = true,
     showArtworkMenu: baseShowArtworkMenu = true,
     showTimeRemaining = true,
@@ -114,6 +115,7 @@
     showCaption?:boolean;
     showCaptionStatus?: boolean;
     showWorkMetadata?: boolean;
+    showIdentity?: boolean;
     showPrimaryAction?:boolean;
     showArtworkMenu?: boolean;
     showTimeRemaining?: boolean;
@@ -518,12 +520,14 @@
   {@const title = metadataValues?.title?.trim() || (screenCaption?.title ?? item.captionTitle ?? item.title)}
   {@const titleHref = linkTitle ? (screenCaption ? href : item.captionTitleHref ?? href) : undefined}
   <div class="title" class:activity-media={!!item.captionActor}>
-    {#if !selection && titleHref}<TextLink href={titleHref} text={title} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
+    {#if !selection && titleHref}<TextLink href={titleHref} text={title} label={showIdentity ? `${title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : undefined} onclick={event=>{if(!item.captionTitleHref || screenCaption)select(event);}}/>{:else}{title}{/if}
   </div>
 {/snippet}
 
 {#snippet captionDetails()}
-  {#if metadataValues?.default?.trim()}
+  {#if showIdentity}
+    <div class="meta"><span>{displayLabel(item.kind)}</span>{#if item.year}<span>{item.year}</span>{/if}</div>
+  {:else if metadataValues?.default?.trim()}
     <div class="meta">{metadataValues.default.trim()}</div>
   {:else if item.captionActor}
     {#if activityText}<div class="meta activity-detail">{activityText}</div>{/if}
@@ -660,7 +664,7 @@
       {#if selection.selected && !loading}<span class="selection-edge" aria-hidden="true"></span>{/if}
     {:else if artworkContent}
       <div class="art-link">{@render artworkContents()}</div>
-    {:else}<a class="art-link" {href} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : item.title}
+    {:else}<a class="art-link" {href} aria-label={primaryMenu && !showPrimaryAction ? `Actions for ${item.title}` : showIdentity ? `${item.title}, ${displayLabel(item.kind)}${item.year ? `, ${item.year}` : ''}` : item.title}
       role={primaryMenu && !showPrimaryAction ? 'button' : undefined} aria-haspopup={primaryMenu && !showPrimaryAction ? 'menu' : undefined}
       onkeydown={event => { if (primaryMenu && !showPrimaryAction && event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
       onclick={event => { if (primaryMenu && !showPrimaryAction) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); void openMenu({ x: rect.left, y: rect.bottom }); } else select(event); }} draggable="false">

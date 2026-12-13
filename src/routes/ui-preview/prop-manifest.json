@@ -2592,6 +2592,16 @@
         "defaultValue": true
       },
       {
+        "name": "showIdentity",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "kind": "boolean",
+        "nullable": false,
+        "defaultSource": "false",
+        "defaultValue": false
+      },
+      {
         "name": "showPrimaryAction",
         "type": "boolean",
         "optional": true,
