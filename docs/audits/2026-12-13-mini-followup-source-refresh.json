@@ -3,7 +3,8 @@
   "baseline": "c2c49dffdc4462208b96c8bd119680b78a918a5e",
   "blanketAcceptance": false,
   "review": [
-    "Inbox visibility, paging, error ownership and transient feedback checked with isolated PostgreSQL and browser workloads. No provider acceptance is implied."
+    "Inbox visibility, paging, error ownership and transient feedback checked with isolated PostgreSQL and browser workloads. No provider acceptance is implied.",
+    "Direct and transactional queues reproduced the same connection/advisory lock cycle in isolation. Both now take the outbox key-share lock before the advisory lock. Three repeated companion runs passed."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -22,9 +23,17 @@
       "previous": "b7fa576a9fe3911b1cfc78a35f5f187f8a8c9dda73ba02f501cf97eaf329b342",
       "current": "14df5e761d206f5b2722eefc35c331994b4bd86b73763be9259c5762af16e746"
     },
+    "src/lib/server/queue/index.ts": {
+      "previous": "92f38b7769eae6b699d4ab5cd5cfa38c5dafcf07e0f8b23b4e0f83a375b718ae",
+      "current": "9b21583679bbe35c5f43098afadaa9484c277ec5ef184678fe3c65d39297c4f6"
+    },
     "src/lib/social/model.ts": {
       "previous": "aec85daec3668094bd7bb1d255ab4e2317e9a8016fd3872dddc19b3796975b3c",
       "current": "d3e751d29b576651bd2e1a64bc3627711af1b4a2d54e3745b50b370c26bf4579"
+    },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "6ed53307296792517897c60ade838beddad9390c149a933b4461171f040998f9",
+      "current": "97372b82da6ebcb65cbf4f345bdd9d49face46e9246015249f58a77f71351f67"
     },
     "src/lib/ui/action-feedback.svelte.ts": {
       "previous": "b99e63a8d8cc4b0e098feaca335e35f4c833c8372f3b4e32fbb939f006bcadf6",
@@ -37,6 +46,10 @@
     "src/lib/ui/controls/feedback-notifications.ts": {
       "previous": "ddefd0f4d4bf3e975ecaa2d036eb57b2a19760065a6c4dde7f7c8514171873b8",
       "current": "943aff187703c16c380c8b353552c6342a238c4723425fe2e0f8e56eeafdfc25"
+    },
+    "tests/jellyfin-companion-db.test.ts": {
+      "previous": "d7d4ba3a08411242b4207ea1000862171a94d1c008c1e7f0484dcc8378413bf3",
+      "current": "1105530ead7ed35b7fcb69222bea7abd9ff5f7145dbbf6dd13990b1b6855dc62"
     },
     "tests/notifications-db.test.ts": {
       "previous": "accdc0d40e9154d6b5f0edf4399e4323c1b329016e62151aa189cec690be263a",

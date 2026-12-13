@@ -162,7 +162,8 @@ export async function enqueueAction(input: {
         ? await sql`select c.id,case when c.settings ? 'traktSync' then jsonb_build_object('traktSync',c.settings->'traktSync')
               when c.settings ? 'traktAccess' then jsonb_build_object('traktAccess',c.settings->'traktAccess') else '{}'::jsonb end as trakt_scope,i.provider from provider_connections c join provider_instances i on i.id=c.instance_id
             where c.id=${input.connectionId} and c.user_id=${input.userId} for share of c`
-        : await sql`select id from provider_connections where id=${input.connectionId} and user_id=${input.userId}`;
+        // Pin the foreign key before taking the queue lock, as connection updates do.
+        : await sql`select id from provider_connections where id=${input.connectionId} and user_id=${input.userId} for key share`;
       if (!connection) throw new AppError(403, 'This connection does not belong to this account.');
       if (direction && connection.provider === 'trakt' && !traktJobAllowed(connection.trakt_scope, input.kind, input.payload))
         throw new AppError(403, `Trakt ${direction} is disabled for this connection.`, 'feature_disabled');

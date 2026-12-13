@@ -89,6 +89,9 @@ export async function enqueueInTransaction(tx: Transaction, action: QueuedChange
  * job and version per intent, compacting pending work under one account lock. */
 async function enqueueChanges(tx:Transaction, userId:string, connectionId:string|undefined, changes:Omit<QueuedChange,'userId'|'connectionId'>[]) {
   if (!changes.length) return;
+  // Acquire the outbox FK lock before the per-connection advisory lock.
+  // KEY SHARE remains compatible with sync finalization's NO KEY UPDATE.
+  if (connectionId) await tx.execute(sql`select id from provider_connections where id=${connectionId} for key share`);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${connectionId??'local'}`},0))`);
   const keys = changes.flatMap(change => change.compactionKey ? [change.compactionKey] : []);
   if (keys.length) {

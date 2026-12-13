@@ -268,3 +268,34 @@ run('temporary companion outages preserve the cursor for the next probe; policy 
   }
  }finally{read.mockRestore();}
 });
+
+run('a companion connection update and concurrent enqueue acquire the connection before the queue lock',async()=>{
+ const {enqueueAction}=await import('../src/lib/server/queue');
+ const {enqueueInTransaction}=await import('../src/lib/sync/changes.server');
+ const db=getDb(),{userId,id:connectionId,accountGeneration}=accounts[0];
+ const job={userId,connectionId,kind:'jellyfin.delta',payload:{scope:'user',video:[],music:[],reading:[]}};
+ for(const lane of ['direct','transaction']){
+  const keys=[crypto.randomUUID(),crypto.randomUUID()];
+  let pending!:Promise<unknown>;
+  try {
+   await db.transaction(async tx=>{
+    // Match the account lock held while a companion page schedules its deltas.
+    const [holder]=await tx.execute(sql`select pg_backend_pid() as pid from provider_connections where id=${connectionId} for update`);
+    const edit={...job,compactionKey:keys[0]};
+    pending=lane==='direct'?enqueueAction(edit):db.transaction(writer=>enqueueInTransaction(writer,edit));
+    void pending.catch(()=>{});
+    let blocked=false;
+    for(let i=0;i<200&&!blocked;i++){
+     const [row]=await getSql()`select exists(select from pg_stat_activity where datname=current_database() and ${holder.pid}::int=any(pg_blocking_pids(pid))) as blocked`;
+     blocked=row.blocked;
+     if(!blocked)await Bun.sleep(5);
+    }
+    expect(blocked).toBe(true);
+    await enqueueInTransaction(tx,{...job,compactionKey:keys[1]});
+   });
+  } finally {await pending;}
+  const jobs=await db.select().from(s.outboxActions).where(inArray(s.outboxActions.compactionKey,keys));
+  expect(jobs).toHaveLength(2);
+  expect(jobs.every(row=>row.accountGeneration===accountGeneration&&row.state==='pending')).toBe(true);
+ }
+});
