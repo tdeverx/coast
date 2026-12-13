@@ -195,7 +195,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
       'avatar-cleanup', 'share-cleanup', 'share-progress', 'reader-manifest',
       'backup-capture', 'backup-retention', 'backup-schedule', 'request-options', 'provider-queue',
       'identity',
-      'checkpoint-read',
+      'checkpoint-read', 'reading-access', 'openlibrary-metadata', 'comic-vine-metadata',
       'library-page',
       'provider-read', 'provider-write', 'metadata-refresh', 'metadata-read',
       'source-negotiation', 'response-body', 'player', 'crop', 'subtitle-options', 'subtitle-search', 'subtitle-download', 'subtitle-confirmation',

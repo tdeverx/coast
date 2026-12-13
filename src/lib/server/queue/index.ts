@@ -214,7 +214,7 @@ export function jobFailureMessage(error: unknown, permanent: boolean) {
   }
   if(metadataProvider){
     const name=metadataProvider==='openlibrary'?'Open Library':'Comic Vine';
-    return permanent?`${name} metadata could not be accepted. Review this reading file and its metadata service; other Jellyfin imports can continue.`
+    return permanent?`${name} metadata could not be accepted. Review this reading file and its metadata service before retrying.`
       :`${name} metadata is temporarily unavailable. Coast will retry this reading file separately; other Jellyfin imports can continue.`;
   }
   if (error instanceof PermanentActionError && (error.reason === 'request-quota' || error.reason === 'request-covered'))
@@ -265,7 +265,7 @@ export function jobFailureDetail(error: unknown, permanent: boolean): JobFailure
   if (status && status >= 500) return { code: 'provider.unavailable', remedy: 'retry', retryable: true };
   if (error instanceof v.ValiError) return { code: 'provider.invalid-data', remedy: 'metadata', retryable: false };
   const code = safeDiagnosticErrorCode(error);
-  if (code === 'catalogue.identity-conflict' || code === 'local.database-cardinality') return { code, remedy: 'metadata', retryable: false };
+  if (code === 'catalogue.identity-conflict' || code === 'local.database-cardinality' || code === 'provider.invalid-data') return { code, remedy: 'metadata', retryable: false };
   if(error instanceof DomainError)return {code:'local.action-rejected',remedy:'metadata',retryable:false};
   if(error instanceof AppError&&error.code==='feature_disabled')return {code:'local.feature-disabled',remedy:'permissions',retryable:false};
   return { code: code ?? (permanent ? 'action.rejected' : 'provider.interrupted'), remedy: 'retry', retryable: !permanent };
@@ -335,6 +335,8 @@ export function validationDiagnostic(error: unknown) {
 
 /** Map known scan invariants to stable codes without exposing arbitrary error messages. */
 export function safeDiagnosticErrorCode(error: unknown) {
+  if (metadataFailureProvider(error) === 'openlibrary' && error instanceof AppError && error.status === 502
+    && (error.code === 'openlibrary_invalid_data' || error.code === 'request_failed')) return 'provider.invalid-data';
   const systemCode = diagnosticErrorCode(error);
   if (systemCode) return systemCode;
   if (!(error instanceof Error)) return undefined;
@@ -353,7 +355,8 @@ export function safeDiagnosticErrorCode(error: unknown) {
 }
 
 /** A short, controlled execution phase helps diagnose failures without storing error text. */
-export function tagDiagnosticStage(error: unknown, stage: string) {
+export function tagDiagnosticStage(error: unknown, stage: string, options?: { fallback: boolean }) {
+  if (options?.fallback && safeDiagnosticStage(error)) return error;
   if (error && typeof error === 'object') {
     try { Object.defineProperty(error, 'diagnosticStage', { value: stage, configurable: true }); }
     catch { /* A frozen error must reach its original owner. */ }
@@ -532,7 +535,7 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
         }
         const errorCode = safeDiagnosticErrorCode(error);
         const permanent =
-          errorCode === 'catalogue.identity-conflict' || errorCode === 'local.database-cardinality' ||
+          errorCode === 'catalogue.identity-conflict' || errorCode === 'local.database-cardinality' || errorCode === 'provider.invalid-data' ||
           (error instanceof AppError && error.code === 'steam_private') ||
           error instanceof PermanentActionError ||
           error instanceof DomainError ||

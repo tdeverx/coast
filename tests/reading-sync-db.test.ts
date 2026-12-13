@@ -11,19 +11,23 @@ import {jobExecution,JobYield} from '../src/lib/server/queue/execution';
 import {importReading} from '../src/lib/catalogue/reading.server';
 import {importJellyfinReading} from '../src/lib/sync/jellyfin-reading.server';
 import {libraryContent} from '../src/lib/server/queries/library-content';
+import {OpenLibraryAdapter} from '../src/lib/providers/openlibrary/adapter.server';
+import {registerProviderActions} from '../src/lib/providers/actions.server';
+import {enqueueAction,runQueueOnce} from '../src/lib/server/queue';
+import * as jellyfin from '../src/lib/providers/jellyfin/connection.server';
 import * as readingProviders from '../src/lib/providers/reading.server';
 import {AppError} from '../src/lib/server/security/errors';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 import {ownedReadingSession,linkedReadingSources} from '../src/lib/reading/sessions.server';
 const run=process.env.COAST_DB_TEST==='1'?test:test.skip;
-run('reading metadata outages do not block the screen census and retry only the affected file',async()=>{
+async function outageFixture(work:string){
  const db=getDb(),config=await getConfig(),tag=crypto.randomUUID();
  const settings={...config,developerMode:false,experimentalMusic:false,experimentalBooks:true,experimentalComics:true};
  await db.insert(s.systemSettings).values({key:'coast',value:settings}).onConflictDoUpdate({target:s.systemSettings.key,set:{value:settings}});
  const [user]=await db.insert(s.users).values({username:`reading-outage-${tag}`}).returning();
  const [instance]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:tag,baseUrl:'https://fixture.invalid',serverIdentity:tag}).returning();
  const [connection]=await db.insert(s.providerConnections).values({userId:user.id,instanceId:instance.id,externalUserId:tag,credentials:'synthetic',settings:{importPlayback:false}}).returning();
- const book:JellyfinBook={Id:crypto.randomUUID().replaceAll('-',''),Type:'Book',Name:'Exact PDF',Path:'/books/exact.pdf',Etag:'v1',ProviderIds:{OpenLibrary:'OL9812388W'}};
+ const book:JellyfinBook={Id:crypto.randomUUID().replaceAll('-',''),Type:'Book',Name:'Exact PDF',Path:'/books/exact.pdf',Etag:'v1',ProviderIds:{OpenLibrary:work}};
  const stages:string[]=[];
  const adapter=new JellyfinAdapter(async path=>{
   const url=new URL(path,'https://fixture.invalid');
@@ -34,6 +38,56 @@ run('reading metadata outages do not block the screen census and retry only the 
   const reading=url.searchParams.get('IncludeItemTypes')==='Book';stages.push(reading?'reading':'screen');
   return {Items:reading?[book]:[],TotalRecordCount:reading?1:0,StartIndex:0};
  },user.id,'synthetic');
+ return {db,user,instance,connection,book,adapter,stages};
+}
+run('reading metadata outages do not block the screen census and retry only the affected file',async()=>{
+ const {db,user,instance,connection,book,adapter,stages}=await outageFixture('OL9812390W');
+ // Exercise the shared scan and its targeted retry through the worker, including the adapter's error boundary.
+ registerProviderActions({maintenance:false});
+ const context=spyOn(jellyfin,'getJellyfin').mockResolvedValue({adapter,connection,instance});
+ let mode:'offline'|'invalid'|'ready'='offline';
+ const library=new OpenLibraryAdapter(async path=>{
+  if(mode==='offline')throw new TypeError('private request',{cause:{code:'EAI_AGAIN',hostname:'private host'}});
+  if(mode==='invalid')return {key:'OL9812390W',title:42};
+  return path.startsWith('/works/')?{key:'OL9812390W',title:'Recovered PDF'}:{docs:[],numFound:0};
+ });
+ const metadata=spyOn(readingProviders,'readingProviderDetails').mockImplementation((_,id)=>library.details(id));
+ const sql=getSql();
+ try{
+  const scan=()=>enqueueAction({userId:user.id,connectionId:connection.id,kind:'jellyfin.library',payload:{full:true}});
+  const id=await scan();
+  expect(await runQueueOnce()).toBe(true);
+  expect((await sql`select state,payload from outbox_actions where id=${id}`)[0]).toMatchObject({
+   state:'succeeded',payload:{_checkpoint:{task:'jellyfin-reading-access',offset:1,done:true}},
+  });
+  expect(stages).toContain('screen');
+  expect(await runQueueOnce()).toBe(true);
+  const deltas=await sql`select id,state,payload from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`;
+  expect(deltas).toHaveLength(1);
+  expect(deltas[0]).toMatchObject({state:'pending',payload:{scope:'library',video:[],music:[],reading:[book.Id],
+   _jobFailure:{code:'EAI_AGAIN',stage:'openlibrary-metadata',provider:'openlibrary',retryable:true}}});
+  expect(JSON.stringify(deltas)).not.toContain('private');
+  mode='ready';
+  stages.length=0;
+  await sql`update outbox_actions set next_attempt_at=now() where id=${deltas[0].id}`;
+  expect(await runQueueOnce()).toBe(true);
+  expect((await sql`select state from outbox_actions where id=${deltas[0].id}`)[0].state).toBe('succeeded');
+  expect(stages).toEqual([]);
+  expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toHaveLength(1);
+  expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,connection.id))).toHaveLength(0);
+  book.Id=crypto.randomUUID().replaceAll('-','');
+  book.ProviderIds={OpenLibrary:'OL9812389W'};
+  mode='invalid';
+  const invalid=await scan();
+  expect(await runQueueOnce()).toBe(true);
+  expect((await sql`select state,payload from outbox_actions where id=${invalid}`)[0]).toMatchObject({
+   state:'failed',payload:{_jobFailure:{code:'provider.invalid-data',stage:'openlibrary-metadata',retryable:false}},
+  });
+  expect(await sql`select id from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`).toHaveLength(1);
+ }finally{context.mockRestore();metadata.mockRestore();}
+});
+run('personal reading metadata outages keep uncertain access and resume without progress changes',async()=>{
+ const {db,user,instance,connection,book,adapter,stages}=await outageFixture('OL9812388W');
  const metadata=spyOn(readingProviders,'readingProviderDetails').mockRejectedValue(new ProviderHttpError(503));
  try{
   for(let scan=0;scan<2;scan++)await syncJellyfinUser(user.id,connection.id,undefined,{adapter,connection,instance});

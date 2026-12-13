@@ -810,6 +810,7 @@ async function runJellyfinScan(
     return {checked:count,count,full:false,deferred:0};
   }
   if(!seed&&scope!=='personal'&&(featureConfig.experimentalBooks||featureConfig.experimentalComics)){
+    onStage?.('reading-access');
     const saved=await readJobCheckpoint();
     const point=v.safeParse(v.object({task:v.literal('jellyfin-reading-access'),scanId:v.pipe(v.string(),v.uuid()),
       offset:v.pipe(v.number(),v.integer(),v.minValue(0)),total:v.nullable(v.pipe(v.number(),v.integer(),v.minValue(0))),done:v.boolean()}),saved);
@@ -849,6 +850,7 @@ async function runJellyfinScan(
       await jobCheckpoint(access);
     }
   }
+  onStage?.('reconcile');
   let count = 0,
     processed = resume?.processed ?? offset,
     total: number | null = resume?.total ?? null;

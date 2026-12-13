@@ -12,10 +12,10 @@ import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {DomainError} from '#lib/core/errors.js';
 import {ProviderHttpError} from '#lib/server/security/provider-fetch.js';
-import {logDiagnostic,diagnosticErrorCode} from '#lib/server/diagnostics/index.js';
+import {logDiagnostic,diagnosticErrorCode,classifyFailure} from '#lib/server/diagnostics/index.js';
 import {networkDiagnosticCodes} from '#lib/diagnostics.js';
 import {ProviderQueueBusyError,ProviderQueueTimeoutError} from '#lib/server/security/request-priority.js';
-import {tagDiagnosticStage} from '#lib/server/queue/index.js';
+import {jobFailureDetail,tagDiagnosticStage} from '#lib/server/queue/index.js';
 import {jobExecution} from '#lib/server/queue/execution.js';
 type Context=Awaited<ReturnType<typeof import('#lib/providers/jellyfin/connection.server.js').getJellyfin>>;
 type MetadataProvider='openlibrary'|'comic-vine';
@@ -71,15 +71,18 @@ export async function importJellyfinReading(context:Context,books:JellyfinBook[]
    const cause=error instanceof ReadingMetadataFailure?error.cause:error;
    const provider=error instanceof ReadingMetadataFailure?error.provider:'jellyfin';
    if(error instanceof ReadingMetadataFailure){
-    tagDiagnosticStage(cause,`${provider==='comic-vine'?'comic-vine':'openlibrary'}-metadata`);
+    const stage=`${error.provider}-metadata`;
+    tagDiagnosticStage(cause,stage);
+    const code=diagnosticErrorCode(cause);
     const transient=cause instanceof ProviderHttpError&&(cause.status===429||cause.status>=500)
       ||cause instanceof ProviderQueueBusyError||cause instanceof ProviderQueueTimeoutError
       ||cause instanceof Error&&cause.name==='TimeoutError'
-      ||networkDiagnosticCodes.some(code=>code===diagnosticErrorCode(cause));
+      ||networkDiagnosticCodes.some(known=>known===code);
     if(transient&&options.deferMetadata){
      await options.deferMetadata({...book,Id:jellyfinItemKey(book.Id)},error.provider);
      const job=jobExecution.getStore();
-     await logDiagnostic('warn',job?'job.item-skipped':'application.failed',{operation:'library',stage:'reading-metadata',provider,actionId:job?.id,jobKind:job?.kind,errorCode:'provider.unavailable',count:1});
+     await logDiagnostic('warn',job?'job.item-skipped':'application.failed',{operation:'library',stage,provider,actionId:job?.id,jobKind:job?.kind,
+      failure:classifyFailure(cause),status:cause instanceof ProviderHttpError?cause.status:undefined,errorCode:jobFailureDetail(cause,false).code,count:1});
      await options.checkpoint?.(index+1);
      continue;
     }
