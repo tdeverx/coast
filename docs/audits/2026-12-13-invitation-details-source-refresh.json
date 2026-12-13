@@ -1,0 +1,97 @@
+{
+  "epoch": "invitation-details-2026-12-13",
+  "baseline": "b9c6401fe5ea8b16473ed759cce96107fd4f0083",
+  "blanketAcceptance": false,
+  "review": [
+    "Direct Play and ordinary status polls do not request credits. The Details state read selects the exact work\u2019s TMDB cast and returns only names, roles and safe thumbnails. Guest panels reuse the ordinary credits, reviews, overview, gallery and hero. They omit private progress, history, related works and account navigation.",
+    "Fresh local movie and episode invitations each made one presentation request before activation. Saved public credits covered 39 movie cast and four episode guest stars. An offline replay of one public TMDB movie review rendered in the standard review card. No episode reviews were available in that fixture. This is not live provider evidence.",
+    "A native public-domain trailer fixture played muted after the normal hero delay. The manual gallery link remains a separate provider fallback. The isolated database suite checks missing and mismatched grants, viewer-bound trailer resources and revocation. The anonymous and authenticated lazy-demand checks and compiled Details lifetime fixture retain their assertions.",
+    "Earlier hosted receipts retain their original scope. No broad provider, redesign, performance or deployment acceptance is implied."
+  ],
+  "files": {
+    "src/lib/media/DetailRows.svelte": {
+      "previous": "eda84e82c1e3c0c31008f7cd64c62ff7a13d8a80a9415b9d5c65c652f3b2bb1c",
+      "current": "ca8f6bc6cb0af2e5c2ebe0ef25e6ddecbcf039b91eedc8929990adaf6c8a8c5f"
+    },
+    "src/lib/media/Details.svelte": {
+      "previous": "7a3c35500e73dde68d7d87cd9f16a96f6e76b8a4031dc5d630d554f8946245f7",
+      "current": "3e5a4f9593aeea7df7c55e248062a672f178594feb3a3321be73ec4cc5fe651c"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "a2d7fbf4df5dca1f0b2a87f8ce53710652ddc6e6e8d2299cc651bf7ad3eccdd3",
+      "current": "cab383abc9c49cfc1dc3447a30be59cef0e859e462f527bdeceee8e37ad4c969"
+    },
+    "src/lib/sharing/invitation-item.ts": {
+      "previous": "4088d89c706c35f87b33013e1c91ff6a1b8e6f929d9913ffd7fabf8a9a21c42d",
+      "current": "8131e870375d7a2bff038768160396b07551d798ea2e0dc10f5ef206788baf8b"
+    },
+    "src/lib/sharing/presentation.server.ts": {
+      "previous": "5b2d9dc15ec34a62c4aa44520d80119239e7b9d8144bfe4954a38f6de5c854a6",
+      "current": "95602e3ea09c2a44a7c4a49e544c79f9c8115d5ab40d00b653af379de22e39f4"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "81cce4ee30e0a142e530255d96b8ca222c7b11bf203754955028ae02d2c547c7",
+      "current": "0f5ba853ee192e71120acc5d1f622f7c2de48f95b7ec66226e9e7543b2fe4bfa"
+    },
+    "src/lib/ui/components/MediaDetails.svelte": {
+      "previous": "423a154fde6d55def9e63435b423b89dbf75113953b661a6187e031f5ba62d35",
+      "current": "7bc2857f733c0cfaa23f89028b4b30f22ecfd087973a94814de46d576e6010c8"
+    },
+    "src/lib/ui/components/MediaHero.svelte": {
+      "previous": "fdc4688d439a7a253220712b224eb2b7818d58ef783f982c5a614967e80401b6",
+      "current": "7555a793c64b9bf147488caab3412caeed25f887dd859e8d2c55549b6b0fede2"
+    },
+    "src/lib/ui/components/ReviewCard.svelte": {
+      "previous": "b43a5a8b5761a63e72005d900ce6c0478ccb357dd9a5376f3ab9409acbde292b",
+      "current": "5db51d0cd29773a7ff3bac8ea30f4b4133300341592c65027fb3f69c14f136d4"
+    },
+    "src/lib/ui/heroes/presentation.svelte.ts": {
+      "previous": "e9ec6414a58cebc8196cb88a5da3796800b0c5abb463341e082285deb2a98b73",
+      "current": "4cd35a16bcf6bc35a75a5ce128cbca9773d0c603bf8ecae0b1f10ddf4984a59a"
+    },
+    "src/lib/ui/labels.ts": {
+      "previous": "1e2ad8c76464069dbbe159dd97492a9ed8aa559341fd2a52b8a6e4cd6da7b604",
+      "current": "14b58edceb78af94471903b8f8f1a577018d4d1accfda95ae968604380d84bb4"
+    },
+    "src/lib/ui/work-menu/ScreenActions.svelte": {
+      "previous": "2558ddb18c17a6df862c5138200c4ce821e50f75deb74670beca69d6ed734b6a",
+      "current": "7f43e11e6c4309f6f53e0198a617f1f17248bfba657e4bda6f2d92fec5ecc4fe"
+    },
+    "src/routes/api/share/[...path]/+server.ts": {
+      "previous": "9185e0114de99c794fbc9e50d793c413641fce518e5d54676962c27b6e3341fb",
+      "current": "58be435fb80787df2848c438929a71224bf0a3722b99741d2ecb37452b2e9267"
+    },
+    "src/routes/share/+page.svelte": {
+      "previous": "c29fbc3ee9386167ac3b6a39695a618c323c6920808d26738fc9ffed10722587",
+      "current": "13d473fa81897aa3b241e89cc46cf769965bbe6663ad0291bf241b9b2319e63a"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "6f827a9c49530252e53ad1deefaa6527aa0d8b9a085fe96e10d5ab9c94222902",
+      "current": "e578f85384bfe2e3b302d69bbd63491791b4c82f3d91f6aacf2c4e55418f93c6"
+    },
+    "tests/detail-panel-lifetime.test.ts": {
+      "previous": "cfb1b1dc1a0e3b42be7f0511a565c48dd2fc713ba55293f667ae0794b4ae43d1",
+      "current": "c5c274061fcb101eee54981fc5d032103921f81911802da5b30f8b756a03e2a9"
+    },
+    "tests/media-detail-demand.test.ts": {
+      "previous": "160bb78fa4319ba26bfbde924111103a89a7ce62a6730c3b27c074d7c913acb6",
+      "current": "2c3da8e9962e0d5105240369e1f016e2a32e2d179edc26caa464ae4d7c358dc5"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "368c7dfd6d740b02c014853f2511f9b7a7e33708aeb797cf0a1b75c1e6f12580",
+      "current": "ba7112828898a04196b0557b928eb93d9de347227715941cb8274137bda05b24"
+    },
+    "tests/sharing-db.test.ts": {
+      "previous": "6a83a603dbe12cc103c50aff924c65246c666ab0c9ed2be476c961822d9bbba5",
+      "current": "730f130ae4eb0e3820dad74d191e5500c353e5e50969a89cc15b90c2006931b9"
+    }
+  },
+  "added": {
+    "src/lib/sharing/details.server.ts": {
+      "current": "4acef39b377a7c5f1e5fb3ab41381f18b56537dde19fb3c9b7edf6167678298b"
+    },
+    "tests/invitation-insights.test.ts": {
+      "current": "58472b8bfd0d16730c239febfaa0809ff64c3cfc7b8ba0237b6aaec962b92c6c"
+    }
+  }
+}
