@@ -546,3 +546,63 @@ run('cold member page groups fresh shows and verifies external-only episodes bef
     expect(lookups).toBe(24);
   } finally { configured.mockRestore(); }
 });
+
+run('first empty parent favourites batch without inventing playback or reviving a conflict', async () => {
+  const f = await fixture(), db = getDb();
+  const shows = Array.from({length:40},(_,i) => ({id:crypto.randomUUID(),kind:'show' as const,title:'Parent '+i}));
+  await db.insert(s.media).values(shows);
+  await db.insert(s.shows).values(shows.map(show=>({mediaId:show.id})));
+  const titles = await seedTmdbCatalogue(shows);
+  const page = titles.map((row,i) => ({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),
+    Name:shows[i].title, Type:'Series',ProviderIds:{Tmdb:row.tmdbId},
+    UserData:{...f.items[0].UserData,Played:i%2===0,PlayCount:i%2===0?1:0}}));
+  f.visible(page);
+  const sync = () => syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  const cold = await importCost('Jellyfin empty series favourite receipts',sync);
+  const values = () => db.select().from(s.syncValues).where(eq(s.syncValues.connectionId,f.connection.id));
+  const initial = await values();
+  expect(initial).toHaveLength(40);
+  for (const row of initial) expect(row).toMatchObject({category:'favourite',remote:{value:false},agreed:{value:false}});
+  expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(0);
+  await db.update(s.syncValues).set({conflict:true,agreed:null}).where(and(eq(s.syncValues.connectionId,f.connection.id),eq(s.syncValues.mediaId,shows[0].id)));
+  const observations:JellyfinPlaybackObservation[] = shows.map(show=>({id:show.id,kind:'show',played:false,
+    favourite:false,position:0,playCount:0,lastPlayedAt:null,duration:null}));
+  expect((await seedEmptyJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).size).toBe(0);
+  expect((await values()).find(v=>v.mediaId===shows[0].id)?.conflict).toBe(true);
+  page[1].UserData.IsFavorite=true;
+  await sync();
+  expect(await values()).toHaveLength(40);
+  const states = await db.select().from(s.trackingState).where(eq(s.trackingState.userId,f.user.id));
+  expect(states.filter(x=>x.favourite).map(x=>x.mediaId)).toEqual([shows[1].id]);
+  expect(cold).toBeLessThan(120);
+});
+
+run('cold grouped parents retain authenticated access without becoming listed census rows',async()=>{
+  const f=await fixture(), db=getDb(), id=()=>crypto.randomUUID().replaceAll('-','');
+  const roots=Array.from({length:12},(_,i)=>({id:crypto.randomUUID(),kind:'show' as const,title:'Grouped '+i}));
+  const seasons=roots.map(()=>({id:crypto.randomUUID(),kind:'season' as const,title:'Season 1'}));
+  const episodes=roots.map((_,i)=>({id:crypto.randomUUID(),kind:'episode' as const,title:'Pilot '+i}));
+  await db.insert(s.media).values([...roots,...seasons,...episodes]);
+  await db.insert(s.shows).values(roots.map(root=>({mediaId:root.id})));
+  await db.insert(s.seasons).values(seasons.map((season,i)=>({mediaId:season.id,showId:roots[i].id,seasonNumber:1})));
+  await db.insert(s.episodes).values(episodes.map((ep,i)=>({mediaId:ep.id,showId:roots[i].id,
+    seasonId:seasons[i].id,seasonNumber:1,episodeNumber:1})));
+  const parents=(await seedTmdbCatalogue(roots)).map(row=>({...f.items[0],Id:id(),Type:'Series',
+    Name:row.title,ProviderIds:{Tmdb:row.tmdbId}}));
+  const children=(await seedTmdbCatalogue(episodes)).map((row,i)=>({...f.items[0],Id:id(),Type:'Episode',
+    Name:row.title,ProviderIds:{Tmdb:row.tmdbId},SeriesId:parents[i].Id,IndexNumber:1,ParentIndexNumber:1,
+    UserData:{...f.items[0].UserData,Played:true,PlayCount:1,LastPlayedDate:'2025-01-01T00:00:00Z'}}));
+  f.visible([...parents.slice(0,-1),...children]);
+  const missing=spyOn(f.context.adapter,'itemIfAvailable').mockResolvedValue(null);
+  try {
+    await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+    expect(missing).toHaveBeenCalledTimes(1);
+    expect(missing.mock.calls[0][1]).toBe(parents.at(-1)!.Id);
+  } finally { missing.mockRestore(); }
+  const rows=await getSql()<{kind:string; listed:string; n:number}[]>`select pi.kind,a.source->>'coastListed' as listed,count(*)::int as n
+    from provider_items pi join availability a on a.provider_item_id=pi.id
+    where a.connection_id=${f.connection.id} and a.state='available' group by 1,2 order by 1`;
+  expect([...rows]).toEqual([{kind:'episode',listed:'true',n:11},{kind:'show',listed:'false',n:11}]);
+  const issues=await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+  expect(issues).toContainEqual(expect.objectContaining({externalId:children.at(-1)!.Id,reason:'missing-show'}));
+});

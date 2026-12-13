@@ -158,6 +158,9 @@ export async function applyJellyfinPlaybackBatch(
       if (checks.length && !changed.length && !countChanged) {
         handled.add(row.id);
       } else if (!countChanged && changed.length === 1 && changed[0].category === 'favourite') {
+        // Parent playback is derived. Only the explicitly observed favourite
+        // needs a receipt. Leave first empty values for the guarded seed batch.
+        if (!video && row.favourite === false && !state && !previous.has(row.id + ':favourite')) continue;
         favouriteOnly.add(row.id);
         if (writes.length && previous.has(row.id + ':favourite')) candidates.push(row);
       } else if (
@@ -494,14 +497,16 @@ export async function seedEmptyJellyfinPlayback(
 ) {
   const candidates = observations.filter(
     (row) =>
-      !row.played &&
-      !row.favourite &&
-      row.position === 0 &&
-      !row.playCount &&
-      !row.lastPlayedAt &&
-      Number.isFinite(row.duration ?? 0) &&
-      (row.duration ?? 0) >= 0 &&
-      (row.duration ?? 0) <= 2592000
+      row.kind === 'show' || row.kind === 'season'
+        ? row.favourite === false
+        : !row.played &&
+          !row.favourite &&
+          row.position === 0 &&
+          !row.playCount &&
+          !row.lastPlayedAt &&
+          Number.isFinite(row.duration ?? 0) &&
+          (row.duration ?? 0) >= 0 &&
+          (row.duration ?? 0) <= 2592000
   );
   if (!candidates.length) return new Set<string>();
   return getDb().transaction(async (tx) => {

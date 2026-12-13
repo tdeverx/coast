@@ -970,6 +970,18 @@ async function runJellyfinScan(
               if (parent && parent.kind === 'show' && !knownItems.has(parent.id)) roots.set(parent.id,parent);
             }
             await matchCatalogue.prepareRoots([...roots.values()]);
+            // Group only direct parents obtained by this viewer for an
+            // unlinked child. Do not count them as listed. Their own access
+            // still flows through importItem and the same page transaction.
+            const parents = [...roots.values()].filter(root => root.kind === 'show' &&
+              !listedItems.has(root.id) && !missingItems.has(root.id));
+            if (parents.length > 1) {
+              await prepareMappings(parents);
+              for (const parent of parents) if (knownItems.has(parent.id)) {
+                lookedUp.add(parent.id);
+                await importItem(parent);
+              }
+            }
           }
         }
       }
@@ -1105,6 +1117,8 @@ async function runJellyfinScan(
       and jsonb_typeof(source->'coastUserData')='object'`);
     let reconciled = resume?.phase === 'reconciling' ? resume.stageProcessed ?? 0 : 0;
     await report(processed, total, 'reconciling', {playbackCursor: after, stageProcessed: reconciled, stageTotal: size.total});
+    // Use the existing playback batch maximum for a full ordered scan.
+    const playbackWindow = 200;
     observationPages: for (;;) {
     const observed: JellyfinPlaybackObservation[]=await db.execute<JellyfinPlaybackObservation>(sql`
       select a.media_id as id,m.kind,bool_or((a.source->'coastUserData'->>'played')::boolean) as played,
@@ -1118,14 +1132,14 @@ async function runJellyfinScan(
       where a.user_id=${userId} and a.connection_id=${connectionId} and a.scan_id=${scanId} and a.state='available'
         and jsonb_typeof(a.source->'coastUserData')='object'
         ${after === null ? sql`` : sql`and a.media_id > ${after}::uuid`}
-      group by a.media_id,m.kind order by a.media_id limit 100`) as JellyfinPlaybackObservation[];
+      group by a.media_id,m.kind order by a.media_id limit ${playbackWindow}`) as JellyfinPlaybackObservation[];
     if ((await ensureConnected()).settings.importPlayback === false) break observationPages;
     if (!await applyPlaybackPage(observed)) break observationPages;
     reconciled += observed.length;
     after = observed.at(-1)?.id ?? after;
     await report(processed, total, 'reconciling', {playbackCursor: after, stageProcessed: reconciled, stageTotal: size.total});
     if (observed.length) await jobCheckpoint();
-    if (observed.length < 100) break;
+    if (observed.length < playbackWindow) break;
     }
   }
   // Metadata and per-user access remain separate for music, within the same service task.
