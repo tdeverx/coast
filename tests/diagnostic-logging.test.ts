@@ -45,11 +45,22 @@ test('safe fields discard secrets, personal data, URLs, bodies and raw exception
   ).toEqual({ status: 503, durationMs: 1.23, failure: 'network', operation: 'collection', stage: 'card-hydration' });
   expect(correlationId('private arbitrary text')).not.toBe('private arbitrary text');
 });
-test('local provider admission pressure is logged distinctly from provider failures', () => {
+test('local provider admission pressure is logged distinctly from provider failures', async () => {
   expect(classifyFailure(new ProviderQueueBusyError())).toBe('local-busy');
   expect(classifyFailure(new ProviderQueueTimeoutError())).toBe('local-queue-timeout');
   expect(safeFields({failure:'local-busy',errorCode:'local.provider-busy',message:'private request'}))
     .toEqual({failure:'local-busy',errorCode:'local.provider-busy'});
+  const directory = await mkdtemp(join(tmpdir(), 'coast-queue-log-'));
+  const store = new DiagnosticStore(() => directory);
+  try {
+    for (const stage of ['provider-queue','provider-read','response-body'])
+      await store.write('warn', 'provider.failed', {failure:'timeout',stage});
+    const rows = await store.recent();
+    const message = (stage:string) => rows.find(row => row.detail.stage === stage)?.message;
+    expect(message('provider-queue')).toContain('before contacting');
+    expect(message('provider-read')).toContain('during the service request');
+    expect(message('response-body')).toContain('reading the service response');
+  } finally { await rm(directory, {recursive:true,force:true}); }
 });
 test('DNS and socket errors retain a safe network classification through wrappers', () => {
   const cause = Object.assign(new Error('private provider host'), { code: 'ENOTFOUND' });

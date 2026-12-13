@@ -411,7 +411,7 @@ export async function secureProviderFetch(
     void logDiagnostic(failure === 'aborted' ? 'debug' : 'warn', 'provider.failed', {
       provider: config.provider,
       failure, status, stage, errorCode: diagnosticErrorCode(error),
-      providerWaitMs: providerWaitMs ?? (failure === 'local-queue-timeout' ? durationMs : undefined),
+      providerWaitMs: providerWaitMs ?? (stage === 'provider-queue' ? durationMs : undefined),
       method: init.method || 'GET',
       stream: !!options.stream,
       durationMs,

@@ -205,6 +205,8 @@ export async function enqueueAction(input: {
 
 /** Safe, actionable descriptions without leaking provider response bodies. */
 export function jobFailureMessage(error: unknown, permanent: boolean) {
+  if (error instanceof ProviderQueueTimeoutError)
+    return 'Coast timed out waiting in its request queue. This request was not sent. Coast will retry automatically.';
   const metadataProvider=metadataFailureProvider(error);
   if(metadataProvider==='tmdb'){
     if(error instanceof ProviderHttpError&&[401,403].includes(error.status))

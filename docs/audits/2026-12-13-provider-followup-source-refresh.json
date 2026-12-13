@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "The shared Jellyfin worker checkpoints an Open Library transport failure separately and retries only the observed file. Invalid metadata stops for review. Controlled database coverage only.",
-    "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance."
+    "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance.",
+    "Diagnostic and job messages distinguish a queue deadline from service I/O. Request and retry limits are unchanged."
   ],
   "files": {
     "src/lib/diagnostics.ts": {
@@ -19,9 +20,17 @@
       "previous": "3609457cab69c06db802c12ae15e909fefefb4b888df627403de38970a20abed",
       "current": "92211172b3d83dab31dcb6b425e7b7079d62ad456963c1ae666cc6ad4686e5d8"
     },
+    "src/lib/server/diagnostics/index.ts": {
+      "previous": "cb6c0b0a8ac26a004a91ca668d9b4ae9cd0c2189b854174c1fd98b5058ef86a1",
+      "current": "30842d0b539f48a97126a1ba6d0a345c62f4ed7e8250e99a2feeecbe23c455ba"
+    },
     "src/lib/server/queue/index.ts": {
       "previous": "9b21583679bbe35c5f43098afadaa9484c277ec5ef184678fe3c65d39297c4f6",
-      "current": "3d82936466bc7b8ff4fa23b19f089303eda7a9d0f827324e1dc36a43b50a28b8"
+      "current": "4b73d98447c39ea16de81f2f0842f67f596d80990b151e2b66234848e377fce9"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "b07788565427218d106fd39ba59dc241ce1babe267dc5df3584deefb267bb044",
+      "current": "fe59279a19d657a694d0baf4f7e016810eae7ace2aec722d97d29c487a241ea6"
     },
     "src/lib/sync/jellyfin-reading.server.ts": {
       "previous": "ab8e170db8406d7b02878d4319af2611f2bc8a51e0058b826612545c36123ef3",
@@ -31,13 +40,17 @@
       "previous": "c4097afd360faa36f639a9d4f5818a654bf0012cecba49034b44c1ff3e564877",
       "current": "ab843643d487a15cf0a3fccd92306821f70c966f50c0a9313259d26f24ca0666"
     },
+    "tests/diagnostic-logging.test.ts": {
+      "previous": "ce72ff49533597234f78af9b5810be8de4172c4ffddddedcb7e78df4c47ac2ca",
+      "current": "5d0f6d41fd7e162ce4a2addc739f9f3b3d2fcb60878fd1365f557d097cbf4b82"
+    },
     "tests/performance-audit-register.test.ts": {
       "previous": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360",
       "current": "e5a900dbd8c9ed8801c25ed1461912e27ff2471331796239a2fed2ff5d25a7ca"
     },
     "tests/queue-diagnostics.test.ts": {
       "previous": "b062c9dd781d53b8c51e18fca7aa316c4dacd4e4eb80b86b936c850fef6ffa9c",
-      "current": "c56b0f4b0d5f01410b313974556f85399bfdb4b86a8f0fd76d23d9e28fb66eb8"
+      "current": "bde5a5ff154c51a5370b51a039a064f7b9a04ff6add8ae3091e14bd32b892fa6"
     },
     "tests/reading-sync-db.test.ts": {
       "previous": "f2d9f9d8fe051952fc1a2ba988f8f116a14cf0ee0da383fd55875af4baa2a8a7",

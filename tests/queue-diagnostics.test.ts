@@ -198,13 +198,16 @@ test('a duplicate database write is reported as a local error requiring review',
 });
 
 test('local provider admission saturation is retryable and does not claim a provider outage',async()=>{
- const {ProviderQueueBusyError}=await import('../src/lib/server/security/request-priority');
+ const {ProviderQueueBusyError,ProviderQueueTimeoutError}=await import('../src/lib/server/security/request-priority');
  const {jobFailureDetail}=await import('../src/lib/server/queue');
  const error=new ProviderQueueBusyError();
  expect(error).not.toBeInstanceOf(ProviderHttpError);
  expect(jobFailureDetail(error,false)).toEqual({code:'local.provider-busy',remedy:'retry',retryable:true});
  expect(jobFailureMessage(error,false)).toContain('Coast is busy');
  expect(jobFailureMessage(error,false)).not.toContain('cooldown');
+ const timeout=tagDiagnosticStage(new ProviderQueueTimeoutError(),'openlibrary-metadata');
+ expect(jobFailureDetail(timeout,false).code).toBe('local.provider-queue-timeout');
+ expect(jobFailureMessage(timeout,false)).toContain('request was not sent');
 });
 
 test('typed permanent denials retain their remedy without relying on exception text',async()=>{

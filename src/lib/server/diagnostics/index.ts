@@ -27,6 +27,17 @@ export const storageLimits = {
   errorReserve: 16,
 };
 type DiagnosticRow = {createdAt: string; level: DiagnosticLevel; kind: DiagnosticEvent; message: string; correlationId: string; requestId?: string; detail: ReturnType<typeof safeFields>};
+function diagnosticMessage(event: DiagnosticEvent, fields: Record<string, unknown>) {
+  if (event === 'provider.failed') {
+    if (fields.failure === 'local-queue-timeout' || (fields.failure === 'timeout' && fields.stage === 'provider-queue'))
+      return 'Timed out in the Coast request queue before contacting the service.';
+    if (fields.failure === 'timeout' && fields.stage === 'response-body')
+      return 'Timed out while reading the service response.';
+    if (fields.failure === 'timeout' && fields.stage === 'provider-read')
+      return 'Timed out during the service request.';
+  }
+  return eventMessages[event];
+}
 export type DiagnosticRetention = { maxSizeMiB: number; maxAgeDays: number };
 export class DiagnosticStore {
   retention: DiagnosticRetention = { maxSizeMiB: storageLimits.segments, maxAgeDays: 7 };
@@ -114,7 +125,7 @@ export class DiagnosticStore {
           createdAt: new Date().toISOString(),
           level,
           kind: event,
-          message: eventMessages[event],
+          message: diagnosticMessage(event, fields),
           correlationId: correlationId(id),
           requestId: knownDiagnosticId(requestId),
           detail: safeFields(fields),
@@ -181,7 +192,7 @@ export class DiagnosticStore {
               createdAt: new Date(row.createdAt).toISOString(),
               level: row.level,
               kind: row.kind,
-              message: eventMessages[row.kind as DiagnosticEvent],
+              message: diagnosticMessage(row.kind as DiagnosticEvent, row.detail ?? {}),
               correlationId: correlationId(row.correlationId),
               requestId: knownDiagnosticId(row.requestId),
               detail: safeFields(row.detail),
