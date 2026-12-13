@@ -409,7 +409,9 @@ export function catalogueDetails(adapter: Tmdb, kind: DiscoverKind, id: string, 
   return adapter.details(kind, id, recommendations, kind === 'show' ? [1, 2, 3, 4, 5, 0] : []);
 }
 
-export async function loadSeries(adapter: Tmdb, show: Metadata, concurrency = 3) {
+export async function loadSeries(
+  adapter: Tmdb, show: Metadata, concurrency = 3, onDirectSeason?: (season: Metadata) => void
+) {
   const numbers = new Set<number>();
   const ids = new Set<string>();
   for (const shell of show.children ?? []) {
@@ -418,7 +420,7 @@ export async function loadSeries(adapter: Tmdb, show: Metadata, concurrency = 3)
     numbers.add(number);
   }
   const bundled = await adapter.seriesSeasons(show);
-  return mapConcurrent([...numbers], concurrency, async number => {
+  const guide = await mapConcurrent([...numbers], concurrency, async number => {
     const season = bundled.get(number) ?? await adapter.season(show.externalId, number);
     if (season.externalId !== show.externalId + ':season:' + number || season.seasonNumber !== number)
       throw new CatalogueIdentityConflict();
@@ -432,6 +434,11 @@ export async function loadSeries(adapter: Tmdb, show: Metadata, concurrency = 3)
     }
     return season;
   });
+  // A bundled show response is not a standalone season request. Only expose
+  // direct results after the complete guide has passed slot and ID validation.
+  if (onDirectSeason) for (const season of guide)
+    if (!bundled.has(season.seasonNumber!)) onDirectSeason(season);
+  return guide;
 }
 
 // Compare the whole inventory before opening write transactions. A digest

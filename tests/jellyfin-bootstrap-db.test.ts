@@ -1,3 +1,5 @@
+import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import * as tmdbConnection from '../src/lib/providers/tmdb/connection.server';
 import {lockJellyfinItem,pageParentLookup} from '../src/lib/sync/jellyfin-catalogue.server';
 import { importCost } from './support/import-cost';
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
@@ -383,6 +385,49 @@ run('a Jellyfin season links by placement, projects both ancestors once and skip
   for (const row of parents) expect(row).toMatchObject({playCount:1,completedEpisodes:40,totalEpisodes:40,watched:true});
   expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(40);
   expect(Math.max(first,repeat)).toBeLessThan(60);
+});
+
+run('cold member bootstrap batches siblings only after the guide is linked and preserves conflict evidence', async () => {
+  const f = await fixture(), db = getDb();
+  const id = () => crypto.randomUUID().replaceAll('-', '');
+  const show = {...f.items[0], Id:id(), Name:'Cold guide', Type:'Series', ProviderIds:{Tmdb:'982000'}};
+  const episodes = Array.from({length:24}, (_, i) => ({
+    id:982100+i, name:'Episode '+i, season_number:2, episode_number:i+1, air_date:'2024-03-01',
+  }));
+  const page = episodes.map((episode, i) => ({
+    ...f.items[0], Id:id(), Name:i===5?'Translated episode':episode.name, Type:'Episode', SeriesId:show.Id,
+    ParentIndexNumber:2, IndexNumber:i===7?1:i+1, ProviderIds:i===9?undefined:{Tmdb:String(episode.id)},
+    UserData:{...f.items[0].UserData, Played:true, PlayCount:1, LastPlayedDate:'2025-01-01T00:00:00Z'},
+  }));
+  f.visible([show,...page]);
+  let seasons=0;
+  const tmdb = new TmdbAdapter(async path => {
+    if (path.startsWith('/3/tv/982000?')) return {id:982000,name:show.Name,
+      seasons:[{id:982010,season_number:2,episode_count:episodes.length}]};
+    if (path.startsWith('/3/tv/982000/season/2?')) {
+      seasons++;
+      return {id:982010,name:'Season 2',season_number:2,episodes};
+    }
+    throw new Error('Unexpected metadata request');
+  },'en-US','GB',id());
+  const configured=spyOn(tmdbConnection,'getTmdb').mockResolvedValue(tmdb);
+  try {
+    const calls = await importCost('Jellyfin cold member sibling page', () =>
+      bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context));
+    expect(seasons).toBe(1);
+    const issues = await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+    expect(issues).toContainEqual(expect.objectContaining({externalId:page[5].Id,reason:'episode-title',tmdbTitle:episodes[5].name}));
+    expect(issues).toContainEqual(expect.objectContaining({externalId:page[7].Id,reason:'episode-order'}));
+    const accessible = () => getSql()<{external_id:string}[]>`select pi.external_id from availability a join provider_items pi on pi.id=a.provider_item_id
+      where a.connection_id=${f.connection.id} and a.state='available' and pi.kind='episode'`;
+    expect(new Set((await accessible()).map(row=>row.external_id))).toEqual(new Set(page.filter((_,i)=>i!==7).map(item=>item.Id)));
+    expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(23);
+    page[7].IndexNumber=8;
+    await syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+    expect(await accessible()).toHaveLength(24);
+    expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(24);
+    expect(calls).toBeLessThan(240);
+  } finally { configured.mockRestore(); }
 });
 
 run('a screen page shares verified show aliases, keeps title warnings and retries conflicting placements',async()=>{

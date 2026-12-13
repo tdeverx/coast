@@ -14,6 +14,7 @@ type Candidate = Pick<AvailableItem, 'kind' | 'seasonNumber' | 'episodeNumber'> 
 };
 type VerifiedMatch = { saved: typeof media.$inferSelect; tmdbTitle?: string };
 type Match = VerifiedMatch | { reason: string };
+type DirectSeasons = ReturnType<typeof providerCache<Metadata>>;
 const remoteSeason = providerCache<Metadata | null>(80);
 export function loadCatalogueSeason(adapter: Tmdb, showId: string, number: number) {
   const load = () => missingIsNull(adapter.season(showId, number));
@@ -75,7 +76,7 @@ export function conflictingIds(item: Candidate, verifiedIds: unknown) {
   });
 }
 
-async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>): Promise<Match> {
+async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>, direct?: DirectSeasons): Promise<Match> {
   const kind = item.kind === 'movie' ? 'movie' : 'show';
   const claimed = item.metadata.externalIds?.tmdb;
   let id = claimed;
@@ -98,11 +99,15 @@ async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>): 
   if (conflictingIds(item, verified.externalIds)) return { reason: 'conflicting-ids' };
   // Catalogue scans skip existing identities. Resolve the entire inventory
   // before reserving a new parent so a failed provider read remains retryable.
-  const guide = kind === 'show' ? await loadSeries(tmdb,verified) : undefined;
-  return { saved: await importTmdbTitle(tmdb, kind, id, {includeRecommendations:false}, verified, guide) };
+  const fetched: Metadata[] = [];
+  const guide = kind === 'show' ? await loadSeries(tmdb, verified, undefined,
+    direct ? season => fetched.push(season) : undefined) : undefined;
+  const saved = await importTmdbTitle(tmdb, kind, id, {includeRecommendations:false}, verified, guide);
+  for (const season of fetched) direct?.store(season.externalId, season);
+  return { saved };
 }
 
-async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>): Promise<Match> {
+async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>, direct?: DirectSeasons): Promise<Match> {
   const number = item.seasonNumber;
   if (number === undefined || number < 0 || !Number.isSafeInteger(number)) return { reason: 'missing-number' };
   const episodeNumber = item.episodeNumber;
@@ -129,7 +134,10 @@ async function matchChild(item: Candidate, parent: Parent, adapter: () => Promis
   }
   const tmdb = await adapter();
   if (!tmdb) return { reason: 'tmdb-unconfigured' };
-  const season = await loadCatalogueSeason(tmdb, parent.tmdbId, number);
+  const prior = direct?.peek(`${parent.tmdbId}:season:${number}`);
+  const confirmed = prior?.children?.some(slot => slot.episodeNumber === episodeNumber &&
+    (!claimed || claimed === slot.externalId));
+  const season = confirmed ? prior : await loadCatalogueSeason(tmdb, parent.tmdbId, number);
   if (!season) return { reason: 'missing-tmdb-season' };
   const canonicalSeason = { ...season, children: undefined, seasonNumber: parent.seasonNumber };
   const slot = season.children?.find(child => child.episodeNumber === episodeNumber);
@@ -165,13 +173,18 @@ export async function tmdbShowIdentity(showId: string, hint: unknown) {
 }
 
 /** Each scan retains its adapter and verifies each new or changed Jellyfin identity. */
-export function createTmdbCatalogueMatcher(configured?: () => ReturnType<typeof getTmdb>) {
+export function createTmdbCatalogueMatcher(
+  configured?: () => ReturnType<typeof getTmdb>, options?: { reuseDirectSeasons: boolean }
+) {
+  // The matcher retains exactly one adapter, including language, region and
+  // credential scope. This extra cache holds only validated positive results.
+  const direct = !configured && options?.reuseDirectSeasons ? providerCache<Metadata>(16, 60_000) : undefined;
   let loading: ReturnType<typeof getTmdb> | undefined;
   const adapter = configured ?? (() => loading ??= getTmdb());
   return async (item: Candidate, parent?: Parent): Promise<Match> => {
     try {
-      if (item.kind === 'movie' || item.kind === 'show') return await matchRoot(item, adapter);
-      return parent ? await matchChild(item, parent, adapter) : { reason: 'missing-show' };
+      if (item.kind === 'movie' || item.kind === 'show') return await matchRoot(item, adapter, direct);
+      return parent ? await matchChild(item, parent, adapter, direct) : { reason: 'missing-show' };
     } catch (error) {
       if (error instanceof CatalogueIdentityConflict) return { reason: 'conflicting-ids' };
       throw error;

@@ -336,7 +336,7 @@ async function runJellyfinScan(
   const pendingAddedDates = new Map<string, string>();
   const availableTitles = new Map<string, string>();
   const expectedMembers = new Map<string, number>();
-  const matchCatalogue = createTmdbCatalogueMatcher();
+  const matchCatalogue = createTmdbCatalogueMatcher(undefined, { reuseDirectSeasons: userScope && !changes && !seed });
   async function ensureConnected(store: Pick<Database, 'select'> = db, lock = false) {
     const query = store
       .select({ settings: providerConnections.settings, signature })
@@ -941,9 +941,30 @@ async function runJellyfinScan(
       if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
       onStage?.('item-import');
       const items = page.items.map(item => hydratedItems.get(item.id) ?? item);
+      // Cold member pages can begin with an episode. Its first hierarchy
+      // lookup imports the series guide after prepareMappings has already run.
+      // Group only fresh, authenticated siblings of that newly hydrated show.
+      const siblings = new Map<string, AvailableItem[]>();
+      if (userScope && !seed) for (const child of items) {
+        const source = child.showId;
+        if (child.kind !== 'episode' || !source || knownItems.has(child.id) ||
+          !hydratedItems.has(child.id) || hydratedItems.get(source)?.kind !== 'show' ||
+          !/^\d+$/.test(child.metadata.externalIds?.tmdb ?? '')) continue;
+        const group = siblings.get(source) ?? [];
+        group.push(child);
+        siblings.set(source, group);
+      }
       const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items);
       for (const [index, item] of items.entries()) {
         await importItem(item, undefined, lookup);
+        const source = item.kind === 'show' ? item.id : item.showId;
+        if (source && siblings.has(source) && visited.has(source)) {
+          const group = siblings.get(source)!;
+          siblings.delete(source);
+          // The normal writer checks generation and lease under lock, then
+          // verifies parent, placement, aliases and ownership again in SQL.
+          await prepareMappings(group.filter(child => !visited.has(child.id) && !missingItems.has(child.id)));
+        }
         count++;
         if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
           await report(offset + index + 1, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
