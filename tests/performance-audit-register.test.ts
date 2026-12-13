@@ -99,6 +99,7 @@ import jobPerformanceRefresh from '../docs/audits/2026-12-11-job-performance-sou
 import dependencyUpgradeRefresh from '../docs/audits/2026-12-11-dependency-upgrade-source-refresh.json';
 
 import orderHistoryRefresh from '../docs/audits/2026-12-13-order-history-source-refresh.json';
+import fiveUiFixesRefresh from '../docs/audits/2026-12-13-five-ui-fixes-source-refresh.json';
 import providerParityRefresh from '../docs/audits/2026-12-13-provider-parity-source-refresh.json';
 import terminalPauseRefresh from '../docs/audits/2026-12-13-terminal-pause-source-refresh.json';
 import providerAcceptanceRefresh from '../docs/audits/2026-12-13-provider-acceptance-source-refresh.json';
@@ -109,7 +110,7 @@ import auditRepairsRefresh from '../docs/audits/2026-12-12-audit-repairs-source-
 
 type SourceRefresh = {previous: string; current: string};
 const sourceReceipts = [accountSourceRefresh, inviteFollowupSourceRefresh, housekeepingSourceRefresh, recommendationSourceRefresh, providerRowsSourceRefresh, viewportSourceRefresh, pausedTrackingSourceRefresh, progressFollowupSourceRefresh, menuReadRetrySourceRefresh, menuTrackingSourceRefresh, menuRolloutSourceRefresh, menuRolloutFollowupSourceRefresh, menuPlaybackEligibilitySourceRefresh, menuResolvedArtistSourceRefresh, menuStatusFeedbackSourceRefresh, subtitlePlaybackSourceRefresh, diagnosticsFollowupSourceRefresh, shelfSegmentsSourceRefresh, accessNotificationsSourceRefresh, legacyIntegritySourceRefresh, progressSegmentsSourceRefresh, unifiedProgressSourceRefresh, metadataPrioritySourceRefresh, tasteProfileEntrySourceRefresh, liveErrorSourceRefresh, clearGlassSourceRefresh, fullHistoryTasteSourceRefresh, providerDeliverySourceRefresh, traktFeatureSourceRefresh, tmdbOrderSetupSourceRefresh, playbackViewportCropSourceRefresh, playbackSystemMediaSourceRefresh, automaticAnthologiesSourceRefresh, anthologyReplaySourceRefresh, tasteWeightsSourceRefresh, tasteComparisonsSourceRefresh, tasteRatingClaritySourceRefresh, adminTasteBreakdownSourceRefresh, fixedTasteScaleSourceRefresh, tasteRatingInfluenceSourceRefresh, lightDarkGlassSourceRefresh];
-const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh, jobPerformanceRefresh, auditRepairsRefresh, followupRefresh, providerFollowupRefresh, comicSetupRefresh, providerAcceptanceRefresh, terminalPauseRefresh, providerParityRefresh, orderHistoryRefresh].map(receipt => receipt.files);
+const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh, jobPerformanceRefresh, auditRepairsRefresh, followupRefresh, providerFollowupRefresh, comicSetupRefresh, providerAcceptanceRefresh, terminalPauseRefresh, providerParityRefresh, orderHistoryRefresh, fiveUiFixesRefresh].map(receipt => receipt.files);
 
 const movedSources: Readonly<Record<string, SourceRefresh & { path: string }>> = { ...appHousekeepingRefresh.movedFiles, ...traktCatalogueReviewRefresh.movedFiles, ...seasonalReferenceRefresh.movedFiles };
 
@@ -548,4 +549,15 @@ test('audit repairs preserve historical receipts and keep provider acceptance op
   expect(auditRepairsRefresh.blanketAcceptance).toBe(false);
   for (const [path, pin] of Object.entries(auditRepairsRefresh.files))
     await expectCurrentSource(path, pin.current, 'Review account boundaries, occurrence identity and list accounting.');
+});
+
+test('five UI fixes retain consent, request lifetimes and scoped fixture evidence',async()=>{
+ const review=fiveUiFixesRefresh;
+ expect(review.blanketAcceptance).toBe(false);
+ expect(review.published).toBe('1b31f3b0289113e8508ebd78ea95a9b3a4afd5ec');
+ expect(review.uiEvidence.realProviderAcceptance).toBe(false);
+ for(const[path,pin]of Object.entries(review.files))
+  await expectCurrentSource(path,pin.current,'Review only the five UI changes and their lifecycle test repair.');
+ for(const[path,hash]of Object.entries(review.unchangedBoundaries))
+  await expectCurrentSource(path,hash,'Retain required connection, consent, menu lifetime and provider timing boundaries.');
 });

@@ -1,0 +1,88 @@
+{
+  "epoch": "five-ui-fixes-2026-12-13",
+  "baseline": "51ee74c8f21661ac7613e5240fd3d787a172e951",
+  "published": "1b31f3b0289113e8508ebd78ea95a9b3a4afd5ec",
+  "ciRepairBase": "1b31f3b0289113e8508ebd78ea95a9b3a4afd5ec",
+  "blanketAcceptance": false,
+  "review": [
+    "U07 fills only an absent audience with the existing Friends default. U12 reuses the portrait selection URL and existing PIN/access guards. Domain visibility, identity selection and provider authority are unchanged.",
+    "U04 opts search shelves into type/year identity captions and accessible names. The MediaCard default, request source, pagination, retention and cancellation owners are unchanged. Generated metadata records only the new optional prop and existing token use.",
+    "U02 reads applicable service setup before choosing a step; skipping requires no required service, no selected or provisioning connection, no applicable optional service and no reconnect. Required completion checks remain in the server domain. History invalidation is scoped to onboarding popstate; it does not poll connection consent or PKCE redirects.",
+    "J04 leaves toast feedback in its existing host while context/select menus own the top layer, then restores it on close. Menu focus/escape, command selection and nested-menu controllers remain unchanged. Inline select lifecycle signals include unmount cleanup.",
+    "The lifecycle harness now binds afterNavigate and exercises popstate separately from import polling. Fixture construction and disposal restore global time, interval and document hooks even if lifecycle registration throws. This repairs the test-global leak instead of changing provider rolling caps, native timers or production cache cleanup.",
+    "Historical source receipts retain their original epochs. This exact-predecessor refresh covers only the published five UI fixes and the CI harness/register changes; it does not promote provider parity, live playback, full-history transfer, real imports or the wider UI checklist."
+  ],
+  "uiEvidence": {
+    "scope": "Prior isolated Cloud walkthrough of the published five-fix source: 5 existing-fix cases and 7 new/baseline cases; synthetic catalogue/accounts/invites and generated video through real UI controls.",
+    "reportLibraryId": "libfile_fde3_f-a6255bab6b2c819182832d7105c08e2c_2b674d5127b0819192be1876b83cd663",
+    "realProviderAcceptance": false,
+    "limits": "Playback preparation/progress responses were deterministic browser fixtures; real Jellyfin negotiation/transcoding and real provider account flows were not verified."
+  },
+  "files": {
+    "src/lib/auth/ui/ProfilePicker.svelte": {
+      "previous": "b20eb85148f0ce90ee21af95339861bdfbe9bbe07209a2d9b8bea226276c8e3d",
+      "current": "1a8107700d00ab04dc053696c48b239e6ca3a2362facab72349a18d0a00cd70d"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "d21ca2a3b6b0871f6bb810bfd9558ecf8698960e6ed7d609ef669ae3ee99eb4d",
+      "current": "4c809b4acf2f6388b63579a8926fac54f434e2fdf6b54766dbaa7330dc521d46"
+    },
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": {
+      "previous": "e8914fb257217f4eda4361ab6b058bb9df8823446555b49a5f79794c19636e47",
+      "current": "495ad9465e22786cfc4dadc277d8b5b4afc0c2d174f3b2e1b085bfc2891218e8"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "e3644392ae1bcbde64f7182887c5f2322e2af7ace756b6c7bc334c48f8e4e19b",
+      "current": "3503d5c55b9ed64c56c9b76dadaffd61f8b16af8e4bd3b0e87915e3ab7b20f6c"
+    },
+    "src/lib/ui/components/Shelf.svelte": {
+      "previous": "c7d13326fda03a4ebc184969e5e91f1e06f8eade293ed5041833c70133ae9ab9",
+      "current": "b2131a3078f13d0556c15f14d3b83a3ea90144978d2bf74f68e2a26067682aef"
+    },
+    "src/lib/ui/controls/notification-toasts.ts": {
+      "previous": "5456bc6fe7a0909334d84fba01d40feffef2dd355b8352ac3ec509b0689d327f",
+      "current": "ac3157998521fb9448e7536e1bcfdf8d78e2e46986246164f3fd71585dd51192"
+    },
+    "src/lib/ui/shelves/search.svelte.ts": {
+      "previous": "fd34d7b002105402fc60eb10f6aa02933df162394e22d7a4ce2217b195100534",
+      "current": "84a6e4671907aa26a68a02039481e225f388e6d4dca90dc998aeb700f5e60491"
+    },
+    "src/lib/ui/shelves/types.ts": {
+      "previous": "2167cae5a1a416e8ea65a62eb07fc23645377407dcd224a961b3df9a8c38c589",
+      "current": "b4a41281df081c0c58cf1a77140b21bf475f16ca06b40449c3371f8071a656aa"
+    },
+    "src/routes/onboarding/+page.server.ts": {
+      "previous": "545ab451a6f51ab6462f92efbde63c36b500fb17de099ceef4e8fc764e8ccc8b",
+      "current": "4221964277618b4ce10a5072ab9878629ee73a40d357023ad4c2b75d5c49b78c"
+    },
+    "src/routes/onboarding/+page.svelte": {
+      "previous": "fadbb81d9f85509ee9d3c7e80ad536827a016b2f672e2a7bc455afb0719f67f3",
+      "current": "1734ae8bc7af0df33076c81b02324c47740e68e138c1cf13afd203c47eb8b68a"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "339697a293ebe45fecaa1914bc195b5a0cde6e5a2dfe27dff773b62f2dd9841d",
+      "current": "a91f62f4388d7183568efa4fb9f18d35aa2390d87627174d80ac5931ed0b3acc"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "968585699d08f560c5df2e6aff775dbcfaf3e9295710388517c0ac376715c833",
+      "current": "dd4ca36e2f276728d237a7b028b0d1417cd49fbfa20355977b8cc7769fe2a45f"
+    },
+    "tests/route-read-lifetimes.test.ts": {
+      "previous": "83cde40611f3235c7da54f34cefe059e1c6cebaae1f50e0406c505e28063356a",
+      "current": "a7e962a9128917f1c710852287e0b0d63dc1b456e88947130d8db8b85ba6ef08"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "156251a7f9657ffa5286d700b32d826b1ae3ae4c234991717c327d4705df3ace",
+      "current": "b251d4b18160aecf049c93dd7fad0e75829f9d4350e678f6191d1795b9750df1"
+    }
+  },
+  "unchangedBoundaries": {
+    "src/lib/server/auth/onboarding.ts": "0277f68fef2b05bf1ec27086cd73c4c23a26c1b7b320a6836e3eb80c4b683e2f",
+    "src/routes/onboarding/Services.svelte": "14ac34e10c2f898d24ebc4243b3b24e1ba1bd23b9fe219c2b1da2784d5df820b",
+    "src/lib/providers/trakt/access.ts": "571f3209a9be3e3faba963415d70a2a55b836d34917cb670a35c580e6433a5f8",
+    "src/lib/ui/controls/menu.svelte.ts": "25977c6818584f60ffc607f5bace9375db36df237b4e376d0e6285b17eb7ab47",
+    "src/lib/server/security/request-priority.ts": "085e54512bc2987585e9916e7cfb5c4ef621c78980620be1cae293ca7f13bcca",
+    "src/lib/server/security/provider-fetch.ts": "0f2da43ba19a0f965b2bd84d208f9c5d43c472b544978430382b813959918990",
+    "src/lib/reading/cache.server.ts": "9ab85e33b0ecbca8c5d21138573ced8d48e50f8f56d9a369e15cb4a46e22e3c1"
+  }
+}

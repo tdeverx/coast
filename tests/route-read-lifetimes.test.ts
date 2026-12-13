@@ -24,14 +24,15 @@ const {createProfile,createOnboarding}=await import(moduleUrl(compileRunes(`
    get favouriteLoading(){return favouriteLoading;},get insightLoading(){return insightLoading;},
    get favouriteError(){return favouriteError;},get insightError(){return insightError;}};
  }
- export function createOnboarding(initial,initialForm,refreshRouteDependencies){
+ export function createOnboarding(initial,initialForm,refreshRouteDependencies,registerNavigation){
   let data=$state(initial),form=$state(initialForm),readError;
+  const navigations=[],afterNavigate=callback=>{registerNavigation?.(callback);navigations.push(callback);};
   const reportFailure=()=>{},onMount=callback=>callback();
   const dispose=$effect.root(()=>{
    ${onboardingScript}
    readError=()=>pollError;
   });
-  return {get error(){return readError();},setForm(next){form=next;},setData(next){data=next;},mount:()=>dispose};
+  return {get error(){return readError();},setForm(next){form=next;},setData(next){data=next;},mount:()=>dispose,navigate(type){navigations.forEach(callback=>callback({type}));}};
  }
 `,'route-read-lifetimes.svelte.js')));
 
@@ -120,43 +121,72 @@ function browser(){
   restore(){globalThis.document=original.document;globalThis.setInterval=original.setInterval;globalThis.clearInterval=original.clearInterval;Date.now=original.now;}};
 }
 const onboardingData=(phase='connections')=>({profile:{avatar:null},requiredProvider:'none',traktLinked:false,linked:false,phase});
-test('onboarding polls imports only and never polls a pending PKCE redirect',()=>{
- const env=browser();let controller:any,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData(),null,()=>{}));
+function onboardingFixture(data:ReturnType<typeof onboardingData>, refresh:Function, registerNavigation?:Function){
+ const env=browser();let controller:any,dispose=()=>{},cleanup=()=>{},disposed=false;
  try{
-  runtime.flush();cleanup=controller.mount();expect(env.timers.size).toBe(0);
+  dispose=runtime.effect_root(()=>controller=createOnboarding(data,null,refresh,registerNavigation));
+  return {env,controller,mount(){cleanup=controller.mount();},dispose(){
+   if(disposed)return;disposed=true;
+   try{cleanup();dispose();}finally{env.restore();}
+  }};
+ }catch(cause){try{dispose();}finally{env.restore();}throw cause;}
+}
+
+test('onboarding fixture restores native globals when lifecycle registration throws',()=>{
+ const original={document:globalThis.document,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,now:Date.now};
+ expect(()=>onboardingFixture(onboardingData(),async()=>{},()=>{throw Error('registration failed');})).toThrow('registration failed');
+ expect(globalThis.document).toBe(original.document);expect(globalThis.setInterval).toBe(original.setInterval);
+ expect(globalThis.clearInterval).toBe(original.clearInterval);expect(Date.now).toBe(original.now);
+ const timer=setInterval(()=>{},60_000);
+ try{expect(typeof timer.unref).toBe('function');}finally{clearInterval(timer);}
+});
+
+test('onboarding history refresh is scoped to popstate and never polls connection consent',async()=>{
+ const refreshes:string[][]=[];
+ const f=onboardingFixture(onboardingData(),async(dependencies:string[])=>{refreshes.push(dependencies);});
+ try{
+  runtime.flush();f.mount();f.controller.navigate('enter');f.controller.navigate('goto');await settle();
+  expect(refreshes).toEqual([]);expect(f.env.timers.size).toBe(0);
+  f.controller.navigate('popstate');await settle();expect(refreshes).toEqual([['onboarding']]);
+  expect(f.env.timers.size).toBe(0);expect(f.env.listeners.size).toBe(0);
+ }finally{f.dispose();}
+});
+
+test('onboarding polls imports only and never polls a pending PKCE redirect',()=>{
+ const f=onboardingFixture(onboardingData(),()=>{});const {env,controller}=f;
+ try{
+  runtime.flush();f.mount();expect(env.timers.size).toBe(0);
   controller.setForm({authorization:{url:'https://auth.trakt.tv/oauth/authorize'}});runtime.flush();expect(env.timers.size).toBe(0);
   controller.setData(onboardingData('importing'));runtime.flush();expect(env.timers.size).toBe(1);
   controller.setData({...onboardingData('complete'),background:true,imports:[{state:'succeeded'}]});
   runtime.flush();expect(env.timers.size).toBe(0);expect(env.listeners.size).toBe(0);
- }finally{cleanup();dispose();env.restore();}
+ }finally{f.dispose();}
 });
 
 test('onboarding pauses hidden imports, bounds in-flight refreshes and ignores late teardown errors',async()=>{
- const env=browser(),wait=deferred<void>();let controller:any,refreshes=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,()=>{refreshes++;return wait.promise;}));
- try{runtime.flush();cleanup=controller.mount();env.visible(true);env.tick();await settle();expect(refreshes).toBe(0);
+ const wait=deferred<void>();let refreshes=0;
+ const f=onboardingFixture(onboardingData('importing'),()=>{refreshes++;return wait.promise;});const {env,controller}=f;
+ try{runtime.flush();f.mount();env.visible(true);env.tick();await settle();expect(refreshes).toBe(0);
   env.visible(false);expect(refreshes).toBe(1);env.tick();env.visible(false);expect(refreshes).toBe(1);
-  cleanup();wait.reject(Error('late invalidation'));await settle();expect(controller.error).toBe('');expect(refreshes).toBe(1);
+  f.dispose();wait.reject(Error('late invalidation'));await settle();expect(controller.error).toBe('');expect(refreshes).toBe(1);
   expect(env.timers.size).toBe(0);expect(env.listeners.size).toBe(0);env.tick();expect(refreshes).toBe(1);
- }finally{cleanup();dispose();env.restore();}
+ }finally{f.dispose();}
 });
 
 test('onboarding import refreshes use their scoped dependency and stop when imports finish',async()=>{
- const env=browser(),refreshes:string[][]=[];let controller:any,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,async(dependencies:string[])=>{refreshes.push(dependencies);}));
+ const refreshes:string[][]=[];
+ const f=onboardingFixture(onboardingData('importing'),async(dependencies:string[])=>{refreshes.push(dependencies);});const {env,controller}=f;
  try{
-  runtime.flush();cleanup=controller.mount();env.tick();await settle();expect(refreshes).toEqual([['onboarding']]);
+  runtime.flush();f.mount();env.tick();await settle();expect(refreshes).toEqual([['onboarding']]);
   env.tick();await settle();expect(refreshes).toEqual([['onboarding'],['onboarding']]);expect(controller.error).toBe('');
   controller.setData(onboardingData('complete'));runtime.flush();env.tick();await settle();expect(refreshes).toHaveLength(2);
- }finally{cleanup();dispose();env.restore();}
+ }finally{f.dispose();}
 });
 
 test('onboarding reports import refresh errors and clears them after a successful refresh',async()=>{
- const env=browser();let controller:any,calls=0,cleanup=()=>{};
- const dispose=runtime.effect_root(()=>controller=createOnboarding(onboardingData('importing'),null,async()=>{if(++calls===1)throw Error('network failed');}));
+ let calls=0;const f=onboardingFixture(onboardingData('importing'),async()=>{if(++calls===1)throw Error('network failed');});const {env,controller}=f;
  try{
-  runtime.flush();cleanup=controller.mount();env.tick();await settle();expect(controller.error).toBe('Connection interrupted. Try again.');
+  runtime.flush();f.mount();env.tick();await settle();expect(controller.error).toBe('Connection interrupted. Try again.');
   env.tick();await settle();expect(controller.error).toBe('');expect(calls).toBe(2);
- }finally{cleanup();dispose();env.restore();}
+ }finally{f.dispose();}
 });
