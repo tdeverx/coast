@@ -203,19 +203,27 @@ run('feedback is own-user idempotent plain text, already toast-hidden and visibl
  const db=getSql(),id=crypto.randomUUID(),notice={id,text:'Saving progress…',kind:'info' as const,pending:true};
  const managed:SessionUser={...user,access:{libraryOnly:true}};
  try{
-  await recordFeedbackNotifications(user,{viewerId:user.id,notices:[notice]});
-  const [first]=await db`select * from notifications where user_id=${user.id} and source_key=${'feedback:'+id}`;
-  await recordFeedbackNotifications(user,{viewerId:user.id,notices:[{...notice,text:'Progress could not be saved.',kind:'error',pending:false}]});
-  const rows=await db`select * from notifications where user_id=${user.id} and source_key=${'feedback:'+id}`;
-  expect(rows).toHaveLength(1);expect(rows[0].id).toBe(first.id);expect(rows[0].created_at).toEqual(first.created_at);
-  expect(rows[0]).toMatchObject({kind:'action-feedback',title:'Progress could not be saved.',read_at:null,dismissed_at:null,data:{feedback:{kind:'error',pending:false}}});
-  expect(rows[0].toast_hidden_at).not.toBeNull();expect((await notificationToasts(user)).some(row=>row.id===first.id)).toBe(false);
-  expect((await notificationInbox(managed)).items.find(row=>row.id===first.id)?.title).toBe('Progress could not be saved.');
+  const send=(...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const rows=()=>db`select * from notifications where user_id=${user.id} and kind='action-feedback' and dismissed_at is null`;
+  await send(notice,{...notice,text:'Saved.',pending:false});
+  expect(await rows()).toHaveLength(0);
+  const failure={...notice,text:'Progress could not be saved.',kind:'error',pending:false};
+  await send(failure);
+  const [first]=await rows();
+  const repeat={...failure,id:crypto.randomUUID()};
+  await send(repeat);await send({...failure,resolved:true});
+  const visible=await rows();
+  expect(visible).toHaveLength(1);expect(visible[0].id).toBe(first.id);expect(visible[0].created_at).toEqual(first.created_at);
+  expect(visible[0]).toMatchObject({kind:'action-feedback',title:failure.text,read_at:null,data:{feedback:{kind:'error',pending:false}}});
+  expect(first.toast_hidden_at).not.toBeNull();expect((await notificationToasts(user)).some(row=>row.id===first.id)).toBe(false);
+  expect((await notificationInbox(managed)).items.find(row=>row.id===first.id)?.title).toBe(failure.text);
+  await send({...repeat,resolved:true});expect(await rows()).toHaveLength(0);
+  await send({...failure,id:crypto.randomUUID()});expect((await rows())[0].id).not.toBe(first.id);
   await expect(recordFeedbackNotifications(other,{viewerId:user.id,notices:[notice]})).rejects.toMatchObject({status:409});
   await expect(recordFeedbackNotifications(user,{viewerId:user.id,notices:[{...notice,href:'https://actor.invalid'}]})).rejects.toThrow();
   await expect(recordFeedbackNotifications(user,{viewerId:user.id,notices:Array.from({length:21},()=>notice)})).rejects.toThrow();
-  expect((await db`select id from notifications where user_id=${other.id} and source_key=${'feedback:'+id}`)).toHaveLength(0);
- }finally{await db`delete from notifications where user_id=${user.id} and source_key=${'feedback:'+id}`;}
+  expect((await db`select id from notifications where user_id=${other.id} and kind='action-feedback'`)).toHaveLength(0);
+ }finally{await db`delete from notifications where user_id=${user.id} and kind='action-feedback'`;}
 });
 run('toast stamps retain actual screen and canonical music destinations',async()=>{
  const db=getSql(),track=crypto.randomUUID(),key='stamp-href-'+crypto.randomUUID();

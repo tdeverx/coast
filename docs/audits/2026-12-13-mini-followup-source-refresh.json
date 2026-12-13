@@ -1,0 +1,54 @@
+{
+  "epoch": "mini-followup-2026-12-13",
+  "baseline": "c2c49dffdc4462208b96c8bd119680b78a918a5e",
+  "blanketAcceptance": false,
+  "review": [
+    "Inbox visibility, paging, error ownership and transient feedback checked with isolated PostgreSQL and browser workloads. No provider acceptance is implied."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "160c44e79911cca0a8405c527e67103ebb7693089d9c7c2a8f111216269a8746",
+      "current": "cf4fa4c1bdb576f9b3161fcac1a36c3afdbb3d3bc9c14fbe143cba53a0c6c80b"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "45c55b5b7cd97bfba0d07da31c7240c3c7a3d4d83b6c548d7b31bb50f014bb7a",
+      "current": "8c5ac0b8dff582fb9309fb91a5bcbb44b8e2dee25c824d56af4fda47ad9b1a4c"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "f2cc6808b41220f3ed9483f8abb7e9ba65ccb9b81c416932cdc639d6c3054054",
+      "current": "10c063578f376c78a4dcf2c2d7ace4336390647dd2c32acc4e8206ef52c6b313"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "b7fa576a9fe3911b1cfc78a35f5f187f8a8c9dda73ba02f501cf97eaf329b342",
+      "current": "14df5e761d206f5b2722eefc35c331994b4bd86b73763be9259c5762af16e746"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "aec85daec3668094bd7bb1d255ab4e2317e9a8016fd3872dddc19b3796975b3c",
+      "current": "d3e751d29b576651bd2e1a64bc3627711af1b4a2d54e3745b50b370c26bf4579"
+    },
+    "src/lib/ui/action-feedback.svelte.ts": {
+      "previous": "b99e63a8d8cc4b0e098feaca335e35f4c833c8372f3b4e32fbb939f006bcadf6",
+      "current": "872ff691fd751c35dec165f49689c51c69d4be9778fe910e0e36c269c560a64d"
+    },
+    "src/lib/ui/components/JobSchedule.svelte": {
+      "previous": "a8c109e2bbfc0f7c32c8fd1b965edb210a5bb10c706d95ed68fac626d618a41c",
+      "current": "bba49d5e6eaf4069a4319b85cde027e3ec3840f4a54c3d6c2b3b15161c03d652"
+    },
+    "src/lib/ui/controls/feedback-notifications.ts": {
+      "previous": "ddefd0f4d4bf3e975ecaa2d036eb57b2a19760065a6c4dde7f7c8514171873b8",
+      "current": "943aff187703c16c380c8b353552c6342a238c4723425fe2e0f8e56eeafdfc25"
+    },
+    "tests/notifications-db.test.ts": {
+      "previous": "accdc0d40e9154d6b5f0edf4399e4323c1b329016e62151aa189cec690be263a",
+      "current": "8ebc4d5788a462ecc647a44969f8f8058afdd5794668d77f3c9858851d0f4805"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a8671b475232545cb5209ded8b00729674cb7960dc4f3eed5f0c95d00c404c2d",
+      "current": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360"
+    },
+    "tests/ui-feedback.test.ts": {
+      "previous": "3157d256d664f88f81027dee68f36c333b997580674ada668b239c2428dace88",
+      "current": "a61bdbc5bed4140cca2e9d4fde70dbdc374e4aff2cbc478ec775540b2fa0188b"
+    }
+  }
+}

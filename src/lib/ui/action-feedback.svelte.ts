@@ -24,7 +24,7 @@ export function createFeedback(record?:(notice:FeedbackRecord,viewerId?:string)=
     const notice = {...input, id: previous?.id ?? crypto.randomUUID(), viewerId};
     state.notices = [...state.notices.filter(value => value.viewerId !== viewerId || value.owner !== notice.owner ||
       !notice.owner && (value.kind !== notice.kind || !!value.undo !== !!notice.undo)), notice];
-    if(persist)record?.({id:notice.id,text:notice.text,kind:notice.kind,pending:notice.busy},notice.viewerId);
+    if(persist && notice.kind==='error')record?.({id:notice.id,text:notice.text,kind:notice.kind,pending:notice.busy},notice.viewerId);
   }
   function notify(text: string, undo?: () => Promise<void>) { publish({ text, undo, kind: 'info', busy: false, error: '' }); }
   function pending(text: string, owner: symbol) { publish({ text, owner, kind: 'info', busy: true, error: '' }); }
@@ -56,6 +56,10 @@ export function createFeedback(record?:(notice:FeedbackRecord,viewerId?:string)=
       if(viewer&&notice.viewerId!==viewer())return;
       if (result !== false) {
         const wasCurrent = current() === notice;
+        // Closing the toast is not recovery. A successful retry can retire
+        // only the exact failure that initiated it.
+        if (notice.retry && notice.kind === 'error' && (!notice.owner || !state.notices.includes(notice)))
+          record?.({id:notice.id,text:notice.text,kind:'error',pending:false,resolved:true},notice.viewerId);
         // Watched operations own their error lifetime. A retry that returns the
         // same failure must not silently dismiss it (including SSR refreshes).
         if (notice.undo || !notice.owner) state.notices = state.notices.filter(value => value !== notice);

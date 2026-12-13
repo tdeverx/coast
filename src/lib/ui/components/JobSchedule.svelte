@@ -186,7 +186,7 @@
       if (!preview) notifyAction(
         result.busy
           ? 'Maintenance is already being checked.'
-          : `${result.queued} jobs queued${result.active ? `; ${result.active} jobs already queued or running` : ''}${result.needsAttention ? `; ${result.needsAttention} failed jobs need Retry or review` : ''}.`
+          : `${result.queued} ${result.queued===1?'job':'jobs'} queued${result.active ? ` · ${result.active} already queued or running` : ''}${result.needsAttention ? ` · ${result.needsAttention} ${result.needsAttention===1?'failed job needs':'failed jobs need'} Retry or review` : ''}.`
       );
     } catch (cause) {
       error = message(cause);
