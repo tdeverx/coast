@@ -1,0 +1,40 @@
+{
+  "epoch": "provider-acceptance-2026-12-13",
+  "baseline": "9478987be8e703fc683c5d0b832d89e8a420e733",
+  "blanketAcceptance": false,
+  "review": [
+    "Trakt keeps only exact allowlisted OAuth errors and reports the rejection stage. No change to PKCE serialization or inference about earlier provider replies.",
+    "The Jellyfin worker reports the completed screen census total across folders before yielding. Unlisted duplicate series require fresh viewer evidence and never count toward folder coverage.",
+    "Controlled callback and sync regressions only. Real authorization and provider acceptance remain separate."
+  ],
+  "files": {
+    "src/lib/diagnostics.ts": {
+      "previous": "5ba1d978d704f621a15b7321e50c23434be82119c4850f1af03f11df81f7b52b",
+      "current": "33510320c909393bfc02838395c551c7e6d41890c713cd7ef2690a8637915614"
+    },
+    "src/lib/providers/trakt/connection.server.ts": {
+      "previous": "a59ac5a5509e8fc9bf67ca819ccf39d6b24a1ffe9e6c9d6fa24cb229bb096646",
+      "current": "40c8d516b183d3f996ac6b3ffe4c6921f5cf6b9bf9a02b2e93e0b870d88a648e"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "fe59279a19d657a694d0baf4f7e016810eae7ace2aec722d97d29c487a241ea6",
+      "current": "0f2da43ba19a0f965b2bd84d208f9c5d43c472b544978430382b813959918990"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "6fa7e52a9271699ee75b661ff95ce6d37ae7cda9eece34a4c4538972f29817b9",
+      "current": "3aba2ef71bfaf5e1a1858fddcaa505260ac12a5f3d302d9b84290eb5c8954513"
+    },
+    "tests/jellyfin-access-proof-db.test.ts": {
+      "previous": "cb2ef68ad9feb34eb8b5e8fd5805efdf69d0823b372ca99ad2f5cf38106a4b4a",
+      "current": "901e22833eb3d9dd89b7067222b2ca8df4fad7dd5222aa420c779a5142296e43"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ccbf55bdf6ca48db7fa7492948de89b12d71a10c17a829f8a4f1b4c126927685",
+      "current": "8ba344c1c83a76071b8564b1328b4f83a5fa30b9fdd09c5d7f65b746673d988b"
+    },
+    "tests/trakt-token-scope-db.test.ts": {
+      "previous": "7b135b7543346ae3f5864aedb5639c2b4f549b74af002e41b4cedd9a2640c81e",
+      "current": "d673d5a6a105b3549f9007d5e25e7ccbedec921cebe610746b24bf2eb0f458ba"
+    }
+  }
+}
