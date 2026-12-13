@@ -94,7 +94,7 @@
     "src/lib/ui/components/Avatar.svelte": 9,
     "src/lib/ui/components/AvatarPicker.svelte": 1,
     "src/lib/ui/components/Brand.svelte": 2,
-    "src/lib/ui/components/Button.svelte": 700,
+    "src/lib/ui/components/Button.svelte": 701,
     "src/lib/ui/components/CardExpansion.svelte": 2,
     "src/lib/ui/components/CheckInActions.svelte": 2,
     "src/lib/ui/components/ChoiceGroup.svelte": 6,

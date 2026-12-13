@@ -813,6 +813,13 @@
       "when": 1797169694885,
       "tag": "0116_notification_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797170058680,
+      "tag": "0117_personal_reading_shelf",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { readingGroups, readingGroupMembers, listItems, lists, media, providerIn
 import {readingCredits,readingCommunity,relatedReading} from '../src/lib/reading/detail.server';
 import {readingIssuesForWork,readingGroupData,readingGroupStatistics} from '../src/lib/reading/groups.server';
 import { importReading } from '../src/lib/catalogue/reading.server';
-import { ensureReadingSaved, updateReading } from '../src/lib/core/reading/service.server';
+import { ensureReadingSaved, updateReading, setReadingShelf } from '../src/lib/core/reading/service.server';
 import { readingCatalogue, readingDetails, readingStoredWorkId, readingProviderCards } from '../src/lib/reading/query.server';
 import { track } from '../src/lib/core/tracking/service.server';
 import { rate } from '../src/lib/core/ratings/service.server';
@@ -524,10 +524,30 @@ suite('experimental reading identity, private state and bounded local reads', ()
       const item = await importReading(metadata); fixtureIds.add(item.id);
       await updateReading(owner, item.id, { page: 8, totalPages: 30 });
       const identities=await getDb().select().from(workIdentifiers).where(eq(workIdentifiers.workId,item.id));
+      const alternate=kind==='book'?'comic':'book';
+      const choose={kind:alternate,externalId:metadata.externalId};
+      await expect(setReadingShelf(owner,item.id,{...choose,externalId:'OL1W'})).rejects.toMatchObject({status:409});
+      const [edition]=await getDb().insert(workEditions).values({workId:item.id,externalId:metadata.editionIds![0],format:'epub'}).returning();
+      await getDb().insert(trackingState).values({userId:owner,mediaId:item.id,collected:true});
+      const progress=await readingDetails(owner,item.id);
+      const journal=()=>getDb().execute(sql`select id,state,page from reading_history where user_id=${owner} and work_id=${item.id} order by id`);
+      const history=Array.from(await journal());
+      await setReadingShelf(owner,item.id,choose);
       const refreshed=await importReading({ ...metadata, kind: kind==='book'?'comic':'book', title:'Refreshed metadata', subjects:kind==='book'?['Graphic novels']:['Fantasy fiction'] });
       expect(refreshed).toMatchObject({id:item.id,kind,title:'Refreshed metadata'});
       expect((await readingDetails(owner, item.id)).item.kind).toBe(kind);
-      expect((await readingDetails(owner, item.id)).progress?.page).toBe(8);
+      await ensureReadingSaved(owner,item.id);
+      const details=await readingDetails(owner,item.id);
+      expect(details.shelfKind).toBe(alternate);
+      expect(details.relationships.collected).toBe(true);
+      expect(await getDb().select().from(workEditions).where(eq(workEditions.workId,item.id))).toEqual([edition]);
+      expect(details.progress).toEqual({...progress.progress!,shelfKind:alternate});
+      expect(Array.from(await journal())).toEqual(history);
+      expect((await readingDetails(other,item.id)).shelfKind).toBeNull();
+      expect((await readingCatalogue(owner,{kind:alternate,search:'Refreshed metadata'})).items.some(row=>row.id===item.id)).toBe(true);
+      expect((await readingCatalogue(owner,{kind,search:'Refreshed metadata'})).items.some(row=>row.id===item.id)).toBe(false);
+      await setReadingShelf(owner,item.id,{...choose,kind});
+      expect((await readingDetails(owner,item.id)).shelfKind).toBeNull();
       expect(await getDb().select().from(workIdentifiers).where(eq(workIdentifiers.workId,item.id))).toEqual(identities);
       expect((await getDb().select().from(works).where(eq(works.id,item.id)))[0]).toMatchObject({kind,category:kind});
     }
@@ -537,6 +557,7 @@ suite('experimental reading identity, private state and bounded local reads', ()
     const item=await importReading(metadata);fixtureIds.add(item.id);
     try{
       await saveConfig({...config,experimentalBooks:true,experimentalComics:false});
+      await expect(setReadingShelf(owner,item.id,{externalId:metadata.externalId,kind:'comic'})).rejects.toThrow();
       expect(await importReading({...metadata,kind:'comic',subjects:['Graphic novels']},owner)).toMatchObject({id:item.id,kind:'book'});
       await saveConfig({...config,experimentalBooks:false,experimentalComics:true});
       await expect(importReading({...metadata,kind:'comic'},owner)).rejects.toMatchObject({code:'feature_disabled'});

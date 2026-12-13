@@ -1243,6 +1243,7 @@ export const readingGroupMembers=pgTable('reading_group_members',{
 export const readingProgress = pgTable('reading_progress', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   workId: uuid('work_id').notNull().references(() => readingWorks.id, { onDelete: 'cascade' }),
+  shelfKind: text('shelf_kind').$type<ReadingKind>(),
   state: text('state').$type<ReadingState>().notNull().default('planned'),
   page: integer('page').notNull().default(0),
   totalPages: integer('total_pages'),
@@ -1254,6 +1255,7 @@ export const readingProgress = pgTable('reading_progress', {
 }, (t) => [
   primaryKey({ columns: [t.userId, t.workId] }),
   index('reading_progress_user_state_idx').on(t.userId, t.state, t.updatedAt, t.workId),
+  check('reading_progress_shelf_kind_check', sql`${t.shelfKind} in ('book','comic')`),
   check('reading_progress_state_check', sql`${t.state} in ('planned','reading','completed','paused','dropped')`),
   check('reading_progress_pages_check', sql`${t.page} between 0 and 1000000 and (${t.totalPages} is null or (${t.totalPages} between 1 and 1000000 and ${t.page}<=${t.totalPages}))`),
   check('reading_progress_completion_check', sql`(${t.state}='completed')=(${t.completedAt} is not null)`),
