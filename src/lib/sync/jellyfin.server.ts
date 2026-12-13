@@ -979,12 +979,42 @@ async function runJellyfinScan(
       if(inventoryProof&&libraryIndex<inventoryProof.libraryIds.length){offset=0;total=null;await report(0,null,'scanning');await jobCheckpoint();continue;}
       processed = inventoryProof?libraryCompleted:offset + page.items.length;
       if(inventoryProof)total=libraryCompleted;
-      await report(processed, page.total, 'reconciling');
+      await report(processed, total, 'reconciling');
       await jobCheckpoint();
       break;
     }
     offset = page.nextOffset;
     await jobCheckpoint();
+  }
+  // Jellyfin may group two series under one listing. A cold episode lookup
+  // can reveal its other parent, but a cached episode skips that lookup.
+  // Recheck just those unlisted sources with this viewer before inferring
+  // absence. A direct response never supplies folder census evidence.
+  if(scope==='user'&&inventoryProof&&phase==='reconciling'&&!resume?.playbackCursor){
+    const parents=await db.execute<{id:string;work:string}>(sql`
+      select distinct pi.external_id as id,pi.media_id as work
+      from availability a join provider_items pi on pi.id=a.provider_item_id and pi.media_id=a.media_id
+      where a.user_id=${userId} and a.connection_id=${connectionId} and pi.instance_id=${instance.id}
+        and pi.kind='show' and pi.snapshot ? 'catalogueMatch' and a.source->>'coastListed'='false'
+        and a.scan_id is distinct from ${scanId}::uuid and a.verified_at<=${startedAt}::timestamptz
+        and exists(select 1 from availability listed where listed.connection_id=a.connection_id and listed.user_id=a.user_id
+          and listed.media_id=a.media_id and listed.provider_item_id<>pi.id and listed.scan_id=${scanId}::uuid
+          and listed.state='available' and listed.source->>'coastListed'='true')`);
+    for(let start=0;start<parents.length;start+=100){
+      await ensureConnected();
+      const expected=new Map(parents.slice(start,start+100).map(row=>[row.id,row.work]));
+      const items=await adapter.items(connection.externalUserId!,[...expected.keys()]);
+      listedItems.clear();visited.clear();
+      await loadMappings(items);
+      for(const item of items){
+        const known=knownItems.get(item.id);
+        if(item.kind==='show'&&known&&!known.saved.catalogueExcluded&&known.saved.id===expected.get(item.id)
+          &&known.providerItem.catalogueMatch===jellyfinCatalogueIdentity(item)
+          &&item.access?.locationType==='FileSystem'&&(item.access.sourceType==null||item.access.sourceType==='Library'))
+          await importItem(item);
+      }
+      if(pendingAvailability.size)await flushPage();
+    }
   }
   // Multiple accessible editions may disagree. Apply one account-level observation
   // per canonical title after a complete traversal; persisted access snapshots also
