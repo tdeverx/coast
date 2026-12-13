@@ -90,9 +90,13 @@
   });
 
   $effect(() => {
-    if (!topLayer || !panel) return;
-    if (open && !panel.matches(':popover-open')) panel.showPopover();
-    else if (!open && panel.matches(':popover-open')) panel.hidePopover();
+    open;
+    if (panel) document.dispatchEvent(new Event('coast:select-toggle'));
+    if (topLayer && panel) {
+      if (open && !panel.matches(':popover-open')) panel.showPopover();
+      else if (!open && panel.matches(':popover-open')) panel.hidePopover();
+    }
+    return () => document.dispatchEvent(new Event('coast:select-toggle'));
   });
 
   function viewport() {
