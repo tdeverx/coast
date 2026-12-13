@@ -7,6 +7,8 @@ import { encryptCredential, decryptCredential } from '#lib/server/security/crede
 import { getConfig, parseConfig } from '#lib/server/config.js';
 import { TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
 import { getInstance, instanceTransport, instanceFetchConfig } from '#lib/providers/instances.server.js';
+import { traktOAuthError } from '#lib/diagnostics.js';
+import { logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { createProviderTransport, ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { initialTraktSync, traktAllows, traktPreferences, traktSyncSchema, type TraktDirection, type TraktFeature, type TraktTrackingPreferences } from './access';
 import { cancelDisabledTraktJobs, enqueueExistingTraktShowTracking, enqueueInitialTraktImports, traktFeatureAllowed } from './access.server';
@@ -93,6 +95,12 @@ export async function startTraktAuthorization(userId:string,instanceId:string,co
   return {url:'https://auth.trakt.tv/oauth/authorize?'+parameters};
 }
 
+function rejection(stage:'trakt-authorization'|'trakt-token-exchange'|'trakt-profile'|'trakt-token-refresh',value:unknown,status?:number){
+  const errorCode=traktOAuthError(value);
+  void logDiagnostic('warn','provider.failed',{provider:'trakt',stage,status,errorCode,failure:'http'});
+  return errorCode ? ` (${errorCode})` : '';
+}
+
 export async function finishTraktAuthorization(userId:string,url:URL,sessionId:string){
   for(const key of ['state','code','error'])if(url.searchParams.getAll(key).length>1)throw new AppError(400,'Invalid Trakt sign-in response.');
   if(url.searchParams.has('code')&&url.searchParams.has('error'))throw new AppError(400,'Invalid Trakt sign-in response.');
@@ -114,7 +122,12 @@ export async function finishTraktAuthorization(userId:string,url:URL,sessionId:s
     if(credentials)expectedCredential=credentials;
   };
   if(challenge.expiresAt<=Date.now()){await savePending(true);throw new AppError(410,'Trakt sign-in expired. Start linking again.');}
-  if(url.searchParams.has('error')){await savePending(true);throw new AppError(400,'Trakt sign-in was cancelled. Return to Coast and try again.');}
+  if(url.searchParams.has('error')){
+    await savePending(true);
+    const reason=url.searchParams.get('error'),detail=rejection('trakt-authorization',reason);
+    const message=reason==='access_denied'?'Trakt sign-in was cancelled':'Trakt did not authorize sign-in';
+    throw new AppError(400,`${message}${detail}. Return to Coast and try again.`);
+  }
   const code=url.searchParams.get('code');
   if(!code||code.length>2048)throw new AppError(400,'Trakt did not return a valid sign-in code.');
   if(challenge.claimUntil>Date.now())throw new AppError(409,'This Trakt sign-in is already being verified. Try again shortly.');
@@ -141,7 +154,12 @@ export async function finishTraktAuthorization(userId:string,url:URL,sessionId:s
     if(cause instanceof ProviderHttpError&&[400,401,403].includes(cause.status))await savePending(true);
     else {challenge.claimUntil=Date.now()+(cause instanceof ProviderHttpError?Math.max(0,cause.retryAfterSeconds??0)*1000:0);await savePending();}
     if(cause instanceof ProviderHttpError){
-      if([400,401,403].includes(cause.status))throw new AppError(400,'Trakt could not verify this sign-in. Check the application client ID and registered redirect URI, then start linking again.');
+      if([400,401,403].includes(cause.status)){
+        const profile=!!challenge.tokens;
+        const detail=rejection(profile?'trakt-profile':'trakt-token-exchange',profile?undefined:cause.responseBody,cause.status);
+        const message=profile?'Trakt rejected the profile request':'Trakt rejected the sign-in code exchange';
+        throw new AppError(400,`${message}${detail}. Return to Coast and start linking again.`);
+      }
       if(cause.status===429)throw new AppError(429,'Trakt is busy. Wait a moment, then reload to retry this sign-in.');
       if(cause.status>=500)throw new AppError(503,'Trakt is temporarily unavailable. Reload to retry this sign-in.');
     }
@@ -184,7 +202,11 @@ export async function getTrakt(userId: string, connectionId: string, direction: 
       const refreshed = await new TraktAdapter(
         instanceTransport(context.instance),
         app.clientId
-      ).refresh(saved.refresh_token,saved.redirect_uri);
+      ).refresh(saved.refresh_token,saved.redirect_uri).catch(cause=>{
+        if(cause instanceof ProviderHttpError&&[400,401,403].includes(cause.status))
+          rejection('trakt-token-refresh',cause.responseBody,cause.status);
+        throw cause;
+      });
       saved={...refreshed,redirect_uri:saved.redirect_uri};
       await tx
         .update(providerConnections)

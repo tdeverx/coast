@@ -52,6 +52,10 @@ export const browserDiagnosticLevels = {
   'playback.seek': 'debug',
   'playback.timing': 'trace',
 } as const satisfies Partial<Record<DiagnosticEvent, DiagnosticLevel>>;
+// OAuth responses may echo sensitive request details. Accept only exact standard names.
+const traktOAuthErrors = ['invalid_request','invalid_client','invalid_grant','unauthorized_client',
+  'unsupported_grant_type','invalid_scope','access_denied','unsupported_response_type','server_error','temporarily_unavailable'] as const;
+export const traktOAuthError = (value: unknown) => traktOAuthErrors.find(name => name === value);
 export const networkDiagnosticCodes = [
   'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH',
   'ConnectionRefused', 'ConnectionReset', 'ConnectionClosed', 'FailedToOpenSocket', 'UnableToConnect',
@@ -197,6 +201,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
       'identity',
       'checkpoint-read', 'reading-access', 'openlibrary-metadata', 'comic-vine-metadata',
       'library-page',
+      'trakt-authorization', 'trakt-token-exchange', 'trakt-token-refresh', 'trakt-profile',
       'trakt-scrobble-start', 'trakt-scrobble-pause', 'trakt-scrobble-stop',
       'provider-read', 'provider-write', 'metadata-refresh', 'metadata-read',
       'source-negotiation', 'response-body', 'player', 'crop', 'subtitle-options', 'subtitle-search', 'subtitle-download', 'subtitle-confirmation',
@@ -224,6 +229,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
       'provider.permission',
       'provider.item-unavailable',
       'provider.rate-limit',
+      ...traktOAuthErrors,
       'trakt.scrobble-conflict', 'trakt.scrobble-rejected',
       'seerr.request-quota', 'seerr.request-covered',
       'provider.unavailable',

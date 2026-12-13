@@ -1,5 +1,6 @@
 import { assertJobFeaturePolicy, JobYield } from '#lib/server/queue/execution.js';
 import { logDiagnostic, classifyFailure, context, diagnosticRequest, diagnosticErrorCode } from '../diagnostics';
+import { traktOAuthError } from '#lib/diagnostics.js';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { AppError } from './errors';
@@ -322,11 +323,18 @@ export function createProviderTransport(config: ProviderFetchConfig) {
     const response = await secureProviderFetch(config, path, init);
     if (!response.ok) {
       let body: unknown;
-      if (response.status === 403 && response.headers.get('content-type')?.includes('application/json')) {
+      const token = config.provider === 'trakt' && path === '/oauth/token' && init.method === 'POST';
+      const denial = token ? [400, 401, 403].includes(response.status)
+        : config.provider !== 'trakt' && response.status === 403;
+      if (denial && response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
         // secureProviderFetch has already buffered and bounded this response.
         const bytes = await response.arrayBuffer();
         if (bytes.byteLength <= 16_384) {
-          try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* Keep the HTTP failure. */ }
+          try {
+            const parsed = JSON.parse(new TextDecoder().decode(bytes));
+            // Never attach the OAuth payload or description to an exception.
+            body = token ? traktOAuthError(parsed?.error) : parsed;
+          } catch { /* Keep the HTTP failure. */ }
         }
       } else await response.body?.cancel();
       throw new ProviderHttpError(
