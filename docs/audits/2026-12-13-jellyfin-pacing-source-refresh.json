@@ -1,0 +1,35 @@
+{
+  "epoch": "jellyfin-pacing-2026-12-13",
+  "baseline": "06aea6a5ea2a28ddb2fd38376a861af30e9f4f93",
+  "blanketAcceptance": false,
+  "review": [
+    "An idle ordinary pacing interval can admit complete Jellyfin screen pages under the same queued scan. Existing dispatch arbitration, Retry-After, account checks and checkpoint limits remain authoritative.",
+    "Both access traversals precede omission reconciliation. Controlled checks cover interruption and resumption. Full real-provider timing and query budgets require separate acceptance."
+  ],
+  "files": {
+    "src/lib/server/security/request-priority.ts": {
+      "previous": "085e54512bc2987585e9916e7cfb5c4ef621c78980620be1cae293ca7f13bcca",
+      "current": "b1f7335024a175ff733cbd2a99b43bdb4d9f0ffa9cbe463ed64036632ac622c2"
+    },
+    "src/lib/sync/jellyfin-reading.server.ts": {
+      "previous": "371614c8d1eb3cebe3133afb3dda0b6ffb7ba947e7d3e160872fbae2ce1452f8",
+      "current": "1dae44a58337d960d6033134e63ae8ee66b65a18e52539819f674b9df125bbb9"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "74c576ec287771999c82b0fb2be0579bb860e30d85773b2e818d968f84a0c4ef",
+      "current": "9f1a22903091d60d8fb7da5e32cc9ed4b8d2d75125d3d209cb533f49cdbe0b5b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ba7112828898a04196b0557b928eb93d9de347227715941cb8274137bda05b24",
+      "current": "878b4b9a704e0183e289c5689ebab51f96c2a508bae249623d69424da56f9413"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "3c96356e46e372fc58f35b387c4f82be5cc491c4f28c9e3a8e508a75388fbe45",
+      "current": "0f9684ec95dc412a64900b75f0831b048aea7a7fafd402f5f43a0aa4333560bc"
+    },
+    "tests/request-priority.test.ts": {
+      "previous": "3979fb6461abf023a02326d612ca1dddbe1428c50f0b315630111d19745253b8",
+      "current": "c23efc0baf9d295a30d7c862b56c2a45c1465f05c4d801ed6a5117b214fa7379"
+    }
+  }
+}
