@@ -6,6 +6,7 @@ import type { AvailableItem, Metadata } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
 import { CatalogueIdentityConflict, ingestMetadata, importTmdbTitle, catalogueDetails, loadSeries } from './service.server';
+import { insertMovies, prepareShowGroups, freshGuide } from './fresh-titles.server';
 
 type Tmdb = NonNullable<Awaited<ReturnType<typeof getTmdb>>>;
 type Parent = { showId: string; tmdbId: string; seasonNumber: number };
@@ -107,6 +108,13 @@ async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>, d
   return { saved };
 }
 
+async function confirmsSlot(tmdb: Tmdb, item: Candidate, root: string, slot: Metadata) {
+  const resolved = await findExternalIds(tmdb, item, 'episode', root);
+  if (resolved.size) return resolved.size === 1 && resolved.has(slot.externalId);
+  return !idSources.some(source => item.metadata.externalIds?.[source]) &&
+    normalizedTitle(slot.title) === normalizedTitle(item.metadata.title);
+}
+
 async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>, direct?: DirectSeasons): Promise<Match> {
   const number = item.seasonNumber;
   if (number === undefined || number < 0 || !Number.isSafeInteger(number)) return { reason: 'missing-number' };
@@ -144,13 +152,8 @@ async function matchChild(item: Candidate, parent: Parent, adapter: () => Promis
   if (item.kind === 'episode') {
     if (!slot) return { reason: 'missing-tmdb-episode' };
     if (claimed && claimed !== slot.externalId) return { reason: 'episode-order' };
-    if (!claimed) {
-      const resolved = await findExternalIds(tmdb, item, 'episode', parent.tmdbId);
-      if (resolved.size ? resolved.size !== 1 || !resolved.has(slot.externalId)
-        : idSources.some(source => item.metadata.externalIds?.[source]) ||
-          normalizedTitle(slot.title) !== normalizedTitle(item.metadata.title))
-        return { reason: 'episode-identity' };
-    }
+    if (!claimed && !await confirmsSlot(tmdb, item, parent.tmdbId, slot))
+      return { reason: 'episode-identity' };
     const [occupant] = await getDb().execute<{ title: string; tmdbIds: string[] }>(sql`
       select m.title, array(select x.external_id from external_ids x
         where x.media_id=e.media_id and x.provider='tmdb' and x.media_kind='episode') as "tmdbIds"
@@ -181,7 +184,7 @@ export function createTmdbCatalogueMatcher(
   const direct = !configured && options?.reuseDirectSeasons ? providerCache<Metadata>(16, 60_000) : undefined;
   let loading: ReturnType<typeof getTmdb> | undefined;
   const adapter = configured ?? (() => loading ??= getTmdb());
-  return async (item: Candidate, parent?: Parent): Promise<Match> => {
+  const match = async (item: Candidate, parent?: Parent): Promise<Match> => {
     try {
       if (item.kind === 'movie' || item.kind === 'show') return await matchRoot(item, adapter, direct);
       return parent ? await matchChild(item, parent, adapter, direct) : { reason: 'missing-show' };
@@ -190,4 +193,71 @@ export function createTmdbCatalogueMatcher(
       throw error;
     }
   };
+
+  // Read only public metadata, using the same configured adapter and dispatch
+  // limits as serial resolution. No member mapping is accepted here.
+  async function prepareRoots(items: AvailableItem[]) {
+    const roots = items.filter(i => (i.kind === 'movie' || i.kind === 'show') &&
+      /^\d+$/.test(i.metadata.externalIds?.tmdb ?? ''));
+    if (roots.length < 2) return;
+    const keys = roots.map(i => sql`(${i.kind},${i.metadata.externalIds!.tmdb})`);
+    const owned = await getDb().execute<{kind:string; id:string}>(sql`
+      select media_kind as kind,external_id as id from external_ids where provider='tmdb'
+        and (media_kind,external_id) in (values ${sql.join(keys,sql`,`)})`);
+    const seen = new Set(owned.map(r => r.kind + ':' + r.id));
+    const fresh = roots.filter(i => {
+      const key = i.kind + ':' + i.metadata.externalIds!.tmdb;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (fresh.length < 2) return;
+    const tmdb = await adapter();
+    if (!tmdb) return;
+    type Row = {record: AvailableItem; metadata: Metadata};
+    const movies: Row[] = [];
+    const results = new Map<AvailableItem, () => Promise<typeof media.$inferSelect | null>>();
+    await prepareShowGroups(fresh, 1, results, async (record, batch) => {
+      const id = record.metadata.externalIds!.tmdb!;
+      const kind = record.kind === 'show' ? 'show' : 'movie';
+      try {
+        const metadata = await catalogueDetails(tmdb, kind, id);
+        if (metadata.kind !== kind || metadata.externalId !== id || metadata.provider !== 'tmdb' ||
+            conflictingIds(record, metadata.externalIds) || metadata.recommendations?.length) return;
+        if (kind === 'movie') {
+          if (!metadata.children?.length) movies.push({record, metadata});
+        } else if (freshGuide(metadata, id)) {
+          const fetched: Metadata[] = [];
+          const guide = await loadSeries(tmdb, metadata, 1, season => fetched.push(season));
+          batch.push({record, metadata, guide, fetched});
+        }
+      } catch (error) {
+        if (error instanceof CatalogueIdentityConflict ||
+            (error instanceof ProviderHttpError && [404,410].includes(error.status))) return;
+        throw error;
+      }
+    }, ({fetched}) => {
+      for (const season of fetched ?? []) direct?.store(season.externalId, season);
+    });
+    await insertMovies(movies, results);
+  }
+
+  async function verifySlot(item: AvailableItem, root: string) {
+    const number = item.seasonNumber, episode = item.episodeNumber;
+    if (item.kind !== 'episode' || item.metadata.externalIds?.tmdb || number === undefined ||
+        episode === undefined || !Number.isSafeInteger(number) || !Number.isSafeInteger(episode) ||
+        number <= 0 || episode <= 0) return;
+    const tmdb = await adapter();
+    if (!tmdb?.cacheScope) return;
+    const prior = direct?.peek(root + ':season:' + number);
+    const season = prior?.children?.some(slot => slot.episodeNumber === episode)
+      ? prior : await loadCatalogueSeason(tmdb, root, number);
+    const slot = season?.children?.find(child => child.episodeNumber === episode);
+    if (!season || !slot || slot.kind !== 'episode' || slot.provider !== 'tmdb' ||
+        season.kind !== 'season' || season.provider !== 'tmdb' || season.externalIds || slot.externalIds ||
+        season.externalId !== root + ':season:' + number || season.seasonNumber !== number ||
+        slot.seasonNumber !== number || !await confirmsSlot(tmdb, item, root, slot)) return;
+    return {slot, season:{...season, children:undefined}};
+  }
+  return Object.assign(match, {prepareRoots, verifySlot});
 }

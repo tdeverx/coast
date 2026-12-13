@@ -8,7 +8,7 @@ import {
   type CatalogueTransaction
 } from '#lib/catalogue/service.server.js';
 import { conflictingIds, jellyfinCatalogueIdentity, titleDifference } from '#lib/catalogue/tmdb-match.server.js';
-import type { AvailableItem } from '#lib/providers/contracts.js';
+import type { AvailableItem, Metadata } from '#lib/providers/contracts.js';
 import {
   externalIds,
   jellyfinCatalogueIssues,
@@ -108,6 +108,8 @@ export function catalogueIssue(instanceId: string, item: AvailableItem, reason: 
   };
 }
 
+export type VerifiedChild = PageParent & {slot?: Metadata; season?: Metadata};
+
 /** First mapping only. Keep changes of owner, edition or placement with the
  * full matcher. An exact episode identity can still carry a title warning. */
 export async function linkCataloguePage(
@@ -115,17 +117,21 @@ export async function linkCataloguePage(
   instanceId: string,
   items: AvailableItem[],
   library: boolean,
-  listed?: ReadonlySet<string>
+  listed?: ReadonlySet<string>,
+  evidence?: ReadonlyMap<string, VerifiedChild>
 ) {
   const provider = 'jellyfin:' + instanceId;
-  const inputs = items.map((item) => ({
-    id: item.id,
-    kind: item.kind,
-    tmdb: item.metadata.externalIds!.tmdb,
-    parent: item.showId,
-    season: item.seasonNumber,
-    episode: item.episodeNumber
-  }));
+  const inputs = items.map(item => {
+    const verified = evidence?.get(item.id);
+    const {slot, season} = verified ?? {};
+    return {
+      id: item.id, kind: item.kind, parent: item.showId, season: item.seasonNumber, episode: item.episodeNumber,
+      tmdb: item.kind === 'season' ? verified?.tmdbId + ':season:' + item.seasonNumber :
+        slot?.externalId ?? item.metadata.externalIds?.tmdb,
+      owner: verified?.showId, root: verified?.tmdbId,
+      slot, branch: season && snapshotPatch(season, undefined, true).raw
+    };
+  });
   if (new Set(inputs.map((item) => item.id)).size !== inputs.length) return [];
   await lockCatalogueIdentities(
     tx,
@@ -141,7 +147,8 @@ export async function linkCataloguePage(
   }>(sql`
     select i.id,m.id as work,pi.id is null as fresh,coalesce(meta.title,m.title) as title,meta.raw->'externalIds' as ids,
       case when i.kind='episode' then ${episodePlacement(sql`m.id`)} end as placement
-    from jsonb_to_recordset(${JSON.stringify(inputs)}::jsonb) i(id text,kind text,tmdb text,parent text,season int,episode int)
+    from jsonb_to_recordset(${JSON.stringify(inputs)}::jsonb) i(id text,kind text,tmdb text,parent text,season int,episode int,
+      owner uuid,root text,slot jsonb,branch jsonb)
     join external_ids x on x.provider='tmdb' and x.media_kind=i.kind and x.external_id=i.tmdb
     join media m on m.id=x.media_id and m.kind=i.kind and not m.catalogue_excluded
     join metadata_snapshots meta on meta.media_id=m.id and meta.provider='tmdb' and meta.raw->>'externalId'=i.tmdb
@@ -149,7 +156,17 @@ export async function linkCataloguePage(
     where (pi.id is null or (${library} and pi.media_id=m.id and pi.kind=i.kind
       and not (pi.snapshot ? 'catalogueMatch') and not (pi.snapshot ? 'screenAccess')))
       and not exists(select 1 from external_ids o where o.provider=${provider} and o.media_kind=i.kind and o.external_id=i.id)
-      and (i.kind in ('movie','show') or (i.kind='episode' and i.episode>0 and i.season>0 and exists(
+      and (i.kind in ('movie','show') or (i.kind='season' and i.season>0 and exists(
+        select 1 from seasons s join provider_items p on p.media_id=s.show_id
+          and p.instance_id=${instanceId} and p.kind='show' and p.external_id=i.parent
+        join media parent_show on parent_show.id=s.show_id and not parent_show.catalogue_excluded
+        join external_ids root on root.media_id=s.show_id and root.provider='tmdb' and root.media_kind='show'
+          and root.external_id=p.snapshot->'externalIds'->>'tmdb'
+        where s.media_id=m.id and s.season_number=i.season and s.show_id=i.owner and root.external_id=i.root
+          and p.snapshot ? 'catalogueMatch'
+          and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
+            and story.external_id=root.external_id and story.media_kind='season')
+      )) or (i.kind='episode' and i.episode>0 and i.season>0 and exists(
         select 1 from episodes ep join provider_items parent on parent.media_id=ep.show_id
           and parent.kind='show' and parent.instance_id=${instanceId} and parent.external_id=i.parent
         join media parent_show on parent_show.id=ep.show_id and not parent_show.catalogue_excluded
@@ -157,6 +174,19 @@ export async function linkCataloguePage(
           and root.external_id=parent.snapshot->'externalIds'->>'tmdb'
         where ep.media_id=m.id and ep.season_number=i.season and ep.episode_number=i.episode
           and parent.snapshot ? 'catalogueMatch'
+          and (i.slot is null or (ep.show_id=i.owner and root.external_id=i.root
+            and meta.instance_id is null and meta.language=coalesce(nullif(i.slot->>'language',''),'en-US')
+            and meta.region=coalesce(nullif(i.slot->>'region',''),'GB')
+            and meta.content_hash=coast_catalogue_content(i.slot) and exists(
+              select 1 from seasons s join media sm on sm.id=s.media_id and not sm.catalogue_excluded
+              join external_ids sx on sx.media_id=s.media_id and sx.provider='tmdb' and sx.media_kind='season'
+                and sx.external_id=i.branch->>'externalId'
+              join metadata_snapshots branch on branch.media_id=s.media_id and branch.provider='tmdb'
+                and branch.instance_id is null and branch.language=coalesce(nullif(i.branch->>'language',''),'en-US')
+                and branch.region=coalesce(nullif(i.branch->>'region',''),'GB')
+                and branch.content_hash=coast_catalogue_content(i.branch)
+              where s.media_id=ep.season_id and s.show_id=ep.show_id and s.season_number=i.season
+            )))
           and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
             and story.external_id=root.external_id and story.media_kind='season')
       )))`);

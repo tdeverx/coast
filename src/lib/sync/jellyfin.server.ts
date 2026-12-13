@@ -1,11 +1,11 @@
 import { mapConcurrent } from '#lib/server/utils/async.js';
-import { catalogueIssue, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
+import { type VerifiedChild, catalogueIssue, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
 import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
 import {saveJellyfinAddedDates} from '#lib/providers/jellyfin/added-date.server.js';
 import { COMIC_VINE_BASE_URL } from '#lib/providers/comic-vine/adapter.server.js';
-import { idlePacingUntil } from '#lib/server/security/request-priority.js';
+import { idlePacingUntil, tmdbReadConcurrency } from '#lib/server/security/request-priority.js';
 import {importJellyfinReading} from './jellyfin-reading.server';
 import { persistMusic, observeMusicPageAccess } from '#lib/music/persistence.server.js';
 import { applyImportedMusicCount } from '#lib/music/sync-count.server.js';
@@ -318,13 +318,13 @@ async function runJellyfinScan(
     for (const row of mapped) knownItems.set(row.providerItem.externalId, row);
     if (scope === 'library') await prepareMappings(items);
   }
-  async function prepareMappings(items:AvailableItem[]) {
+  async function prepareMappings(items:AvailableItem[], evidence?: ReadonlyMap<string, VerifiedChild>) {
     const eligible = items.filter(item => !knownItems.get(item.id)?.providerItem.catalogueMatch &&
-      item.kind!=='season' && /^\d+$/.test(item.metadata.externalIds?.tmdb??''));
+      (evidence?.has(item.id) || (item.kind!=='season' && /^\d+$/.test(item.metadata.externalIds?.tmdb??''))));
     if (eligible.length<2) return;
     const linked = await db.transaction(async tx=>{
       await ensureConnected(tx,true);
-      return linkCataloguePage(tx,instance.id,eligible,scope==='library', !changes && !seed ? listedItems : undefined);
+      return linkCataloguePage(tx,instance.id,eligible,scope==='library', !changes && !seed ? listedItems : undefined, evidence);
     });
     if (!linked.length) return;
     const saved = await sharedMappings().where(and(eq(providerItems.instanceId, instance.id),
@@ -373,6 +373,32 @@ async function runJellyfinScan(
     return item;
   }
   type ParentLookup = ReturnType<typeof pageParentLookup>;
+  async function prepareMemberMappings(items:AvailableItem[], lookup?:ParentLookup) {
+    if (changes || seed || items.length < 2 || !lookup) return prepareMappings(items);
+    const evidence = new Map<string, VerifiedChild>();
+    const pending = items.filter(item => !knownItems.has(item.id) && hydratedItems.has(item.id) &&
+      item.showId && (item.kind === 'season' || (item.kind === 'episode' && !item.metadata.externalIds?.tmdb)));
+    if (pending.length) {
+      // Resolve page parents once before starting independent metadata
+      // reads. The writer verifies all ownership and placement again.
+      const parents = new Map<string, VerifiedChild>();
+      for (const source of new Set(pending.map(item => item.showId!))) {
+        const parent = await lookup(source);
+        if (parent) parents.set(source, parent);
+      }
+      await mapConcurrent(pending, tmdbReadConcurrency, async item => {
+        const parent = parents.get(item.showId!);
+        if (!parent) return;
+        if (item.kind === 'season') {
+          if (Number.isSafeInteger(item.seasonNumber) && item.seasonNumber! > 0) evidence.set(item.id,parent);
+          return;
+        }
+        const proof = await matchCatalogue.verifySlot(item, parent.tmdbId);
+        if (proof) evidence.set(item.id,{...parent, slot:proof.slot, season:proof.season});
+      });
+    }
+    await prepareMappings(items, evidence);
+  }
   const importItem = async (item: AvailableItem, ancestry = new Set<string>(), lookup?: ParentLookup): Promise<string | null> => {
     if (missingItems.has(item.id)) return null;
     if (visited.has(item.id)) return visited.get(item.id)!;
@@ -920,13 +946,13 @@ async function runJellyfinScan(
       hydratedItems.clear();
       hierarchyItems.clear();
       missingItems.clear();
+      let details: AvailableItem[] = [];
       if (featureConfig.features.screen && page.items.length) {
         await loadMappings(page.items);
         const missing = page.items.filter(item => !knownItems.has(item.id));
         if (userScope && missing.length) {
-          const details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
+          details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
           for (const item of details) hydratedItems.set(item.id,item);
-          await prepareMappings(details);
           for (const item of missing) if(!hydratedItems.has(item.id))missingItems.set(item.id,'unavailable');
           const ancestorIds = [...new Set(details.flatMap(item => [item.showId,item.parentId].filter((id):id is string=>!!id)))];
           if (ancestorIds.length) {
@@ -935,26 +961,36 @@ async function runJellyfinScan(
             const unknown = ancestorIds.filter(id=>!knownParents.has(id)&&!hydratedItems.has(id));
             if(unknown.length)for(const item of await adapter.items(connection.externalUserId!,unknown))hydratedItems.set(item.id,item);
           }
+          if (!changes && !seed) {
+            // Only expand roots belonging to this authenticated page. A
+            // hierarchy-only show still needs the ordinary member access check.
+            const roots = new Map(details.map(item => [item.id, item]));
+            for (const item of details) {
+              const parent = item.showId && hydratedItems.get(item.showId);
+              if (parent && parent.kind === 'show' && !knownItems.has(parent.id)) roots.set(parent.id,parent);
+            }
+            await matchCatalogue.prepareRoots([...roots.values()]);
+          }
         }
       }
       total = page.total;
       if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
       onStage?.('item-import');
       const items = page.items.map(item => hydratedItems.get(item.id) ?? item);
+      const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items);
+      if (details.length) await prepareMemberMappings(details, lookup);
       // Cold member pages can begin with an episode. Its first hierarchy
       // lookup imports the series guide after prepareMappings has already run.
       // Group only fresh, authenticated siblings of that newly hydrated show.
       const siblings = new Map<string, AvailableItem[]>();
       if (userScope && !seed) for (const child of items) {
         const source = child.showId;
-        if (child.kind !== 'episode' || !source || knownItems.has(child.id) ||
-          !hydratedItems.has(child.id) || hydratedItems.get(source)?.kind !== 'show' ||
-          !/^\d+$/.test(child.metadata.externalIds?.tmdb ?? '')) continue;
+        if ((child.kind !== 'episode' && child.kind !== 'season') || !source || knownItems.has(child.id) ||
+          !hydratedItems.has(child.id) || hydratedItems.get(source)?.kind !== 'show') continue;
         const group = siblings.get(source) ?? [];
         group.push(child);
         siblings.set(source, group);
       }
-      const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items);
       for (const [index, item] of items.entries()) {
         await importItem(item, undefined, lookup);
         const source = item.kind === 'show' ? item.id : item.showId;
@@ -963,7 +999,8 @@ async function runJellyfinScan(
           siblings.delete(source);
           // The normal writer checks generation and lease under lock, then
           // verifies parent, placement, aliases and ownership again in SQL.
-          await prepareMappings(group.filter(child => !visited.has(child.id) && !missingItems.has(child.id)));
+          const remaining = group.filter(child => !visited.has(child.id) && !missingItems.has(child.id));
+          await prepareMemberMappings(remaining, pageParentLookup(instance.id, remaining));
         }
         count++;
         if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
