@@ -63,6 +63,12 @@ Discovery only: verify reliable PiP enter/leave signals for browser-native Zen/F
 
 ## Product and metadata follow-ups
 
+### Inline trailers — parked
+
+Use one trailer slot for movies, TV and games. Resolve YouTube IDs through TMDB or IGDB, reusing Coast’s existing Steam App ID → IGDB match. Prefer a playable local trailer. Preserve the local player’s crop, muted autoplay, controls and transitions for sources Coast can play natively; use an uncropped official YouTube embed with a watch-on-YouTube fallback otherwise. Trailers must never create watch history or sync to Trakt.
+
+If revisited, evaluate an opt-in, independently updateable yt-dlp backend only for sources where extraction and serving are authorized. Target 1080p SDR, fall back to 720p, and compare silent video-only playback (no FFmpeg needed for a compatible stream) with sound-enabled playback (FFmpeg for merging when needed). Keep extractor failures off the details-view critical path. No implementation or release target selected.
+
 - Comprehensive game cast and crew — partial principal-cast enrichment is implemented in the current gaming work using exact IGDB → Wikidata → IMDb IDs and IMDb → TMDB person IDs. Full cast, crew and role/language provenance remain parked pending a dependable source. No name-only matching. See the [20-game evidence and limitations](audits/2026-12-11-game-credits-research.md).
 
 - Seasonal scheduling. Define the dates, regions and precedence for automatically applying the themes a profile enables in Appearance → Seasonal effects. Profiles can already save a custom mix there.
