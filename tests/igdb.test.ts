@@ -101,7 +101,7 @@ test('401 renews an app token once and rate limits never become uncontrolled ret
   }, async () => ({ ...token, access_token: `token${++authCalls}` }));
   expect((await adapter.details('1942')).title).toBe(fixture.name);
   expect(authCalls).toBe(2);
-  expect(apiCalls).toBe(5); // Initial retry, completion estimate, gallery and separate logos.
+  expect(apiCalls).toBe(4); // Initial retry, completion estimate and separate logos; gallery shares games.
   let rateCalls = 0;
   const limited = new IgdbAdapter(credentials(), async () => {
     rateCalls++; throw new ProviderHttpError(429, 75);
@@ -169,4 +169,53 @@ test('similar games preserve provider ordering, omit self and validate IDs befor
  expect((await adapter.recommendations('1942')).map(game=>game.externalId)).toEqual(['7','8']);
  expect(requests[1]).toContain('id = (7,8)');
  await expect(adapter.recommendations('1; limit 500')).rejects.toThrow();expect(requests).toHaveLength(2);
+});
+
+
+test('details coalesce metadata and gallery fields without sharing identities or losing optional media',async()=>{
+ const calls:{path:string;body:string}[]=[];
+ const rich={...fixture,game_localizations:[{name:'Regional',cover:{image_id:'regional'}}],
+  artworks:[{image_id:'textless',image_type:{name:'Textless backdrop'}}],screenshots:[{image_id:'shot'}],
+  external_games:[{uid:'123',url:'https://store.steampowered.com/app/123/'}]};
+ const adapter=new IgdbAdapter(credentials(),async(path,init)=>{
+  calls.push({path,body:String(init?.body)});
+  if(path==='/v4/game_time_to_beats')return [{normally:7200,count:2}];
+  if(path==='/v4/logos')return [{image_id:'logo'}];
+  return [rich];
+ },async()=>token);
+ const detail=await adapter.details('1942');
+ expect(calls.map(call=>call.path)).toEqual(['/v4/games','/v4/game_time_to_beats','/v4/logos']);
+ for(const field of ['version_parent.name','screenshots.image_id','artworks.image_type.name','game_localizations.cover.image_id'])expect(calls[0].body).toContain(field);
+ expect(detail.identities).toEqual([{provider:'steam',externalId:'123'}]);
+ expect(detail.catalogueFacts?.gallery?.map(asset=>asset.label)).toEqual(expect.arrayContaining(['Fixture game · Cover','Regional · Regional cover','Fixture game · Logo 1']));
+ expect(detail.catalogueFacts).toMatchObject({detailsVersion:2,timeToBeat:{normally:7200,count:2}});
+});
+
+test('optional gallery validation and resource failures preserve details; cancelled coalesced reads stop',async()=>{
+ let games=0;
+ const adapter=new IgdbAdapter(credentials(),async(path)=>{
+  if(path!=='/v4/games')throw new ProviderHttpError(503);
+  games++;return [{...fixture,game_localizations:'invalid optional resource'}];
+ },async()=>token);
+ const detail=await adapter.details('1942');
+ expect(detail.title).toBe(fixture.name);expect(detail.catalogueFacts?.detailsVersion).toBe(2);
+ expect(detail.catalogueFacts?.gallery).toBeUndefined();expect(games).toBe(1);
+ const controller=new AbortController();
+ const aborted=new IgdbAdapter(credentials(),async()=>{controller.abort();return [fixture];},async()=>token);
+ await expect(aborted.details('1942',controller.signal)).rejects.toThrow();
+});
+
+
+test('coalesced gallery survives unavailable logos and time estimates without extra games requests',async()=>{
+ const calls:string[]=[];
+ const adapter=new IgdbAdapter(credentials(),async(path)=>{
+  calls.push(path);
+  if(path!=='/v4/games')throw new ProviderHttpError(503);
+  return [fixture];
+ },async()=>token);
+ const detail=await adapter.details('1942');
+ expect(calls).toEqual(['/v4/games','/v4/game_time_to_beats','/v4/logos']);
+ expect(detail.title).toBe(fixture.name);expect(detail.catalogueFacts?.detailsVersion).toBe(2);
+ expect(detail.catalogueFacts?.gallery?.some(asset=>asset.label==='Fixture game · Cover')).toBe(true);
+ expect(detail.catalogueFacts?.timeToBeat).toBeUndefined();
 });

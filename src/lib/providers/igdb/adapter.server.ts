@@ -5,7 +5,7 @@ import type { ProviderTransport } from '../contracts';
 import { AppError } from '../../server/security/errors';
 import { createProviderTransport, ProviderHttpError } from '../../server/security/provider-fetch';
 import { createSharedFlights } from '#lib/server/utils/shared-flights.js';
-import {igdbGallery} from './gallery.server';
+import {igdbGallery,igdbGalleryFields} from './gallery.server';
 import {gameArtwork} from '#lib/media/gallery.js';
 import {igdbEnrichment} from './enrichment.server';
 
@@ -172,8 +172,11 @@ export class IgdbAdapter {
     } catch (error) { signal?.throwIfAborted(); providerError(error); }
   }
   private async query(body: string, signal?: AbortSignal):Promise<IgdbGame[]> {
+    return this.mapQuery(await this.requestQuery(body,'games',signal),body,signal);
+  }
+  private async mapQuery(raw:unknown,body:string,signal?:AbortSignal):Promise<IgdbGame[]> {
     try {
-      const games=v.parse(v.pipe(v.array(remoteGame),v.maxLength(IGDB_PAGE_SIZE)),await this.requestQuery(body,'games',signal)).map(mapIgdbGame);
+      const games=v.parse(v.pipe(v.array(remoteGame),v.maxLength(IGDB_PAGE_SIZE)),raw).map(mapIgdbGame);
       const ports=games.filter(game=>/port/i.test(game.catalogueFacts?.gameType??'')&&!game.relationship);
       if(ports.length){
         const parents=v.parse(v.pipe(v.array(remoteGame),v.maxLength(IGDB_PAGE_SIZE)),await this.requestQuery(`fields ${expandedFields},ports; where ports = (${ports.map(game=>game.externalId).join(',')}); limit ${IGDB_PAGE_SIZE};`,'games',signal));
@@ -238,13 +241,17 @@ export class IgdbAdapter {
   }
   async details(id: string,signal?:AbortSignal) {
     v.parse(igdbIdSchema, id);
-    const [game] = await this.query(`fields ${detailFields}; where id = ${id}; limit 1;`,signal);
+    // Read the same title once. Keep gallery parsing optional and its logos
+    // resource separate; no cached identities or personal ownership are inferred.
+    const body=`fields ${[...new Set(`${detailFields},${igdbGalleryFields}`.split(','))].join(',')}; where id = ${id}; limit 1;`;
+    const raw=await this.requestQuery(body,'games',signal);
+    const [game] = await this.mapQuery(raw,body,signal);
     if (!game || game.externalId !== id) throw new AppError(404, 'IGDB game not found.', 'not_found');
     try{const times=await this.requestQuery(`fields hastily,normally,completely,count; where game_id = ${id}; limit 1;`,'game_time_to_beats',signal);
     const parsed=v.safeParse(v.array(v.object({hastily:v.optional(v.number()),normally:v.optional(v.number()),completely:v.optional(v.number()),count:v.optional(v.number())})),times);
     if(parsed.success&&parsed.output[0])game.catalogueFacts={...game.catalogueFacts,timeToBeat:parsed.output[0]};}catch{signal?.throwIfAborted();/* Completion estimates are optional. */}
     try{
-      const gallery=await this.gallery(id,signal),art=gameArtwork(gallery);
+      const gallery=await igdbGallery((query,endpoint)=>endpoint==='games'?Promise.resolve(raw):this.requestQuery(query,endpoint,signal),id),art=gameArtwork(gallery);
       game.catalogueFacts={...game.catalogueFacts,gallery,...art.logo?{artwork:{logo:art.logo}}:{}};
       if(art.backdrop)game.backdropPath=art.backdrop;
     }catch{signal?.throwIfAborted();/* Optional gallery resources never block the title. */}
