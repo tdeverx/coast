@@ -1,0 +1,31 @@
+{
+  "epoch": "jellyfin-parent-2026-12-13",
+  "baseline": "6cf2808b86aba431fb0a28d68a07fac03eabe431",
+  "blanketAcceptance": false,
+  "review": [
+    "Only verified, explicit show aliases outside the current page are shared across direct children. Writes check the parent again after taking the child lock. Missing hints, anthology mappings and indirect parents retain hierarchy resolution.",
+    "Fresh episode links with an exact identity and placement retain title warnings in the mapping transaction. Conflicting IDs and order still take the full matcher. Controlled SQL budgets do not establish real provider throughput."
+  ],
+  "files": {
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "a193f3ae1a39a037705f3af89a0875f5c6adfc8c4d2e8c6593aa0a0292de6da8",
+      "current": "28837fd5b944558c79db5a2f483eaa923aa4502772a1f24dfabda98e6c3345c2"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "6c1e00a0c578aeb8dd068eec8135e9e1c1945be60640749c048be4d7da9c51ea",
+      "current": "d8650008e87e26bb6f1dd57bd105ab0c66b79110fb9efc5ada3c5d57846d2702"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "9f1a22903091d60d8fb7da5e32cc9ed4b8d2d75125d3d209cb533f49cdbe0b5b",
+      "current": "5326d6cb50fc4bed525aa5f9a4e0b7fc5eee067018faede6d7218931fa9136c6"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "406236b6839f21ae06274ee9cd1e0ff768515376f668ced2c630ad22b4051f5e",
+      "current": "74c94f2c33c388bea3666dc9e0a5e3d952238cfcce967a9997ff98e9c78077d0"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "878b4b9a704e0183e289c5689ebab51f96c2a508bae249623d69424da56f9413",
+      "current": "54b52b064db2de7e010e788595b84ff9e9d1a3b354a4db0999ed8276c6c06c54"
+    }
+  }
+}
