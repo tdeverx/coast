@@ -1,4 +1,5 @@
 import {beforeAll,afterAll,test,expect} from 'bun:test';
+import {createFeedbackNotifications} from '../src/lib/ui/controls/feedback-notifications';
 import {getSql,getDb} from '../src/lib/server/db';
 import {sql} from 'drizzle-orm';
 import {notificationInbox,notificationToasts,notificationUnread,markNotification,markNotificationsRead,markNotificationsSeen} from '../src/lib/server/notifications/inbox';
@@ -268,6 +269,103 @@ run('dismissing feedback suppresses retries but leaves a new same-text failure u
   expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
  }finally{await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;}
 });
+run('a lost response in one tab cannot replace or resolve a newer same-text failure in another', async () => {
+  const db = getSql(), text = 'Could not update this list.';
+  const first = {id:crypto.randomUUID(),text,kind:'error' as const,pending:false};
+  const second = {...first,id:crypto.randomUUID()};
+  const save = (...notices:unknown[]) => recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const visible = async () => (await notificationInbox(user,{kind:'action-feedback'})).items.filter(row=>row.title===text);
+  const lost = Promise.withResolvers<void>();
+  let attempts = 0;
+  const tab = createFeedbackNotifications({
+    viewer:()=>user.id,
+    save:async (_,batch)=>{
+      await save(...batch);
+      if (++attempts === 1) throw Error('Response lost after commit');
+    },
+    failure:()=>lost.resolve(), recovered:()=>{}, changed:()=>{},
+  });
+  const disconnect = tab.connect();
+  try {
+    tab.record(first);
+    await lost.promise;
+    const before = await visible();
+    expect(before).toHaveLength(1);
+    await save(second);
+    expect(await tab.retry()).toBe(true);
+    expect(tab.pending).toBe(0);
+    await save({...first,resolved:true});
+    expect(await visible()).toEqual(before);
+    expect((await notificationToasts(user)).some(row=>row.title===text)).toBe(false);
+    await save({...second,resolved:true});
+    expect(await visible()).toHaveLength(0);
+    await save(first,second);
+    expect(await visible()).toHaveLength(0);
+  } finally {
+    disconnect();
+    await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+  }
+});
+
+run('concurrent batches retain all coalesced deliveries across dismissal and a new failure', async () => {
+  const db = getSql(), text = 'Failed to update playback.';
+  const reports = Array.from({length:4},()=>({id:crypto.randomUUID(),text,kind:'error',pending:false}));
+  const save = (...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const active = () => db`select id,read_at,data#>>'{feedback,occurrence}' as current from notifications
+    where user_id=${user.id} and kind='action-feedback' and title=${text} and dismissed_at is null`;
+  try {
+    await Promise.all([save(reports[0],reports[1]),save(reports[2],reports[3])]);
+    const current = await active();
+    expect(current).toHaveLength(1);
+    expect([reports[1].id,reports[3].id]).toContain(current[0].current);
+    const older = reports.filter(report=>report.id!==current[0].current);
+    await Promise.all([save(...older),save(...older.map(report=>({...report,resolved:true})))]);
+    expect(await active()).toEqual(current);
+    await markNotification(user,current[0].id,'dismiss');
+    await save(...older);
+    expect(await active()).toHaveLength(0);
+    const next = {...reports[0],id:crypto.randomUUID()};
+    await save(next);
+    await save(...reports);
+    const fresh = await active();
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]).toMatchObject({current:next.id,read_at:null});
+    expect(fresh[0].id).not.toBe(current[0].id);
+    await save({...next,resolved:true});
+    expect(await active()).toHaveLength(0);
+  } finally {
+    await db`delete from notifications where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+  }
+});
+run('feedback receipts stay bounded per viewer and text, including legacy active rows', async () => {
+  const db = getSql(), text = 'Could not change the selection.';
+  const reports = Array.from({length:220},()=>({id:crypto.randomUUID(),text,kind:'error',pending:false}));
+  const save = (...notices:unknown[])=>recordFeedbackNotifications(user,{viewerId:user.id,notices});
+  const rows = () => db`select data->'feedback' as feedback from notifications
+    where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+  try {
+    await save(reports[0]);
+    await db`update notifications set data=data #- '{feedback,previous}'
+      where user_id=${user.id} and kind='action-feedback' and title=${text}`;
+    await save(reports[1],reports[0]);
+    expect((await rows())[0].feedback).toMatchObject({occurrence:reports[1].id,previous:[reports[0].id]});
+    for (let i=0;i<reports.length;i+=20) await save(...reports.slice(i,i+20));
+    const stored = await rows();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].feedback.occurrence).toBe(reports.at(-1)!.id);
+    expect(stored[0].feedback.previous).toEqual(reports.slice(-200,-1).map(report=>report.id));
+    await save(reports[20],reports[218]);
+    expect(await rows()).toEqual(stored);
+    await recordFeedbackNotifications(other,{viewerId:other.id,notices:[reports[20]]});
+    expect((await notificationInbox(other,{kind:'action-feedback'})).items.some(item=>item.title===text)).toBe(true);
+    await save({...reports[20],text:text+' Again.'});
+    expect((await notificationInbox(user,{kind:'action-feedback'})).items.some(item=>item.title===text+' Again.')).toBe(true);
+  } finally {
+    await db`delete from notifications where user_id in (${user.id},${other.id}) and kind='action-feedback'
+      and title in (${text},${text+' Again.'})`;
+  }
+});
+
 run('toast stamps retain actual screen and canonical music destinations',async()=>{
  const db=getSql(),track=crypto.randomUUID(),key='stamp-href-'+crypto.randomUUID();
  await db`insert into works(id,category,kind) values(${track},'music','track')`;
