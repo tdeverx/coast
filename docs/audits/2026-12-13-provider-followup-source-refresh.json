@@ -6,12 +6,13 @@
     "The shared Jellyfin worker checkpoints an Open Library transport failure separately and retries only the observed file. Invalid metadata stops for review. Controlled database coverage only.",
     "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance.",
     "Diagnostic and job messages distinguish a queue deadline from service I/O. Request and retry limits are unchanged.",
-    "Jellyfin deltas count missing show matches separately from other catalogue issues without changing match or access decisions."
+    "Jellyfin deltas count missing show matches separately from other catalogue issues without changing match or access decisions.",
+    "Steam review skips carry bounded cause and stage. Worker yields propagate. No historical failure reason or account behavior is inferred."
   ],
   "files": {
     "src/lib/diagnostics.ts": {
       "previous": "885ef6c4938d27f27ea78a86f10618f44018b6663d398ba19adb32efffb578fa",
-      "current": "99baf9a5e74a709db083cf0d190e87cf2ca4e83878ed6250e9bc7efb3abc16ce"
+      "current": "5ba1d978d704f621a15b7321e50c23434be82119c4850f1af03f11df81f7b52b"
     },
     "src/lib/providers/actions.server.ts": {
       "previous": "f280be09804b75cdd711df52588f7c32143f6731ce034a43e7c422b14b16d792",
@@ -20,6 +21,10 @@
     "src/lib/providers/openlibrary/adapter.server.ts": {
       "previous": "3609457cab69c06db802c12ae15e909fefefb4b888df627403de38970a20abed",
       "current": "92211172b3d83dab31dcb6b425e7b7079d62ad456963c1ae666cc6ad4686e5d8"
+    },
+    "src/lib/providers/steam/sync.server.ts": {
+      "previous": "a7152c73ce7945a965eb68eda987c906ea76c3362b6dac81a37f891577ca96fa",
+      "current": "97cc90ccf2b92caf586bf8e4c7d895d3a8c6c55d6671a19dea32a941f8a8cfcf"
     },
     "src/lib/server/diagnostics/index.ts": {
       "previous": "cb6c0b0a8ac26a004a91ca668d9b4ae9cd0c2189b854174c1fd98b5058ef86a1",
@@ -64,6 +69,10 @@
     "tests/social-trakt-db.test.ts": {
       "previous": "4427b8f514801ca161c74cbd3ff4c0abceb793b82da80e957a0ce593567ccc57",
       "current": "22cf1cc8ce3998d9edf6f92bb7cf9c3bca89b69bfb5cedfe0dad9e6e54a230b4"
+    },
+    "tests/steam-db.test.ts": {
+      "previous": "a95485750b4263d54ac8b6653436cff7affffad3089277fbd21ab1752c265f3e",
+      "current": "b05cc252d37b5763e4e67804d6e753c72a64288c68bde83a0988d2e8144916f4"
     }
   }
 }

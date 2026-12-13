@@ -9,7 +9,7 @@ import { ProviderQueueBusyError } from '#lib/server/security/request-priority.js
 import { PermanentActionError, enqueueAction, tagDiagnosticStage, type OutboxAction } from '#lib/server/queue/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { DomainError } from '#lib/core/errors.js';
-import { logDiagnostic } from '#lib/server/diagnostics/index.js';
+import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { requireFeatureInTransaction, lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import { importIgdbMetadata } from '#lib/core/games/service.server.js';
 import { linkGameVariant } from '#lib/core/games/groups.server.js';
@@ -241,7 +241,18 @@ export async function syncSteamMetadata(action:OutboxAction){
    try{const saved=await importIgdbMetadata(await igdbDetails(instance.id,catalogueIds[next]));
     const enriched=await (await import('#lib/games/insights.server.js')).refreshGameEnrichment(saved.id,new AbortController().signal,instance.id);
     if('enrichmentFailures' in enriched&&Array.isArray(enriched.enrichmentFailures)&&enriched.enrichmentFailures.length)await getDb().execute(sql`update games set catalogue_facts=catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 hour')::text) where id=${saved.id}`);
-    try{await (await import('#lib/games/insights.server.js')).refreshGameReviews(saved.id,new AbortController().signal);}catch(cause){void logDiagnostic('warn','job.item-skipped',{jobKind:action.kind,stage:'game-reviews',retryable:true});await getDb().execute(sql`update games set catalogue_facts=catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 hour')::text) where id=${saved.id}`);}
+    try {
+      await (await import('#lib/games/insights.server.js')).refreshGameReviews(saved.id,new AbortController().signal);
+    } catch (cause) {
+      // A lease or policy yield must not mark this game attempted or advance the cursor.
+      if (cause instanceof JobYield) throw cause;
+      void logDiagnostic('warn','job.item-skipped',{
+        actionId:action.id,jobKind:action.kind,provider:'steam',stage:'game-reviews',retryable:true,
+        failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause),
+        status:cause instanceof ProviderHttpError?cause.status:undefined,
+      });
+      await getDb().execute(sql`update games set catalogue_facts=catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 hour')::text) where id=${saved.id}`);
+    }
     catalogueRefreshed++;}
    catch(error){
     if(!(error instanceof AppError&&error.status===404)&&!(error instanceof DomainError&&error.code==='identity_conflict'))throw error;

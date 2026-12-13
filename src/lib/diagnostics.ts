@@ -200,7 +200,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
       'trakt-scrobble-start', 'trakt-scrobble-pause', 'trakt-scrobble-stop',
       'provider-read', 'provider-write', 'metadata-refresh', 'metadata-read',
       'source-negotiation', 'response-body', 'player', 'crop', 'subtitle-options', 'subtitle-search', 'subtitle-download', 'subtitle-confirmation',
-      'item-import',
+      'item-import', 'game-reviews',
       'checkpoint-write',
       'reconcile',
       'complete',
