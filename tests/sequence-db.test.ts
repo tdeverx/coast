@@ -20,6 +20,7 @@ import { deleteListWithExports } from '../src/lib/sync/trakt-lists.server';
 import { bulkTrack } from '../src/lib/core/tracking/service.server';
 import { setRewatch } from '../src/lib/core/tracking/rewatch.server';
 import { mediaViewsForIds, sequenceNextView } from '../src/lib/server/queries/media';
+import { playbackContinuation } from '../src/lib/playback/continuation.server';
 import { continuationIds } from '../src/lib/server/queries/continuations';
 import { listsData } from '../src/lib/server/queries/lists';
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -118,6 +119,12 @@ run(
       includeSpecials: true,
     });
     expect((await sequenceEntries(owner, source)).every((entry) => entry.watched)).toBe(true);
+    const [playing,film]=await mediaViewsForIds(owner,[special,movie]);
+    const sequence={...source,entryId:entries[0].entryId};
+    expect(await playbackContinuation(owner,playing,sequence)).toMatchObject({id:movie,watched:true,available:false,sequence:{...source,entryId:entries[1].entryId}});
+    expect(await playbackContinuation(owner,playing,sequence,entries[1].entryId)).toMatchObject({id:ep1});
+    expect(await playbackContinuation(owner,film)).toBeNull();
+    expect(await sequenceNextView(owner,source)).toBeNull();
   }
 );
 run(

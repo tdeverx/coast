@@ -245,7 +245,7 @@ export async function startPlayback(userId: string,input: unknown,
 export async function verifyPlaybackResume(userId: string, sessionId: string, finished=false) {
   const policy = await requireFeature(userId, 'playback');
   const [session] = await getDb().select({
-    mediaType: playbackSessions.mediaType, mediaId: playbackSessions.mediaId,
+    mediaType: playbackSessions.mediaType, mediaId: playbackSessions.mediaId, sequence: playbackSessions.sequence,
     connectionId: playbackSessions.connectionId, itemId: playbackSessions.providerItemId,
     accountGeneration:playbackSessions.accountGeneration,durationSeconds:playbackSessions.durationSeconds,state:playbackSessions.state,
   }).from(playbackSessions)

@@ -7,12 +7,25 @@
     "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance.",
     "Diagnostic and job messages distinguish a queue deadline from service I/O. Request and retry limits are unchanged.",
     "Jellyfin deltas count missing show matches separately from other catalogue issues without changing match or access decisions.",
-    "Steam review skips carry bounded cause and stage. Worker yields propagate. No historical failure reason or account behavior is inferred."
+    "Steam review skips carry bounded cause and stage. Worker yields propagate. No historical failure reason or account behavior is inferred.",
+    "Post-play resolves the session occurrence independently of Progress. The handler and player checks cover watched successors and response ordering, without provider playback acceptance."
   ],
   "files": {
+    "docs/behaviour.md": {
+      "previous": "cf4fa4c1bdb576f9b3161fcac1a36c3afdbb3d3bc9c14fbe143cba53a0c6c80b",
+      "current": "7ebb3f758250d364e4ff177f3e25856ad8709420739f97cba1986907104022f0"
+    },
     "src/lib/diagnostics.ts": {
       "previous": "885ef6c4938d27f27ea78a86f10618f44018b6663d398ba19adb32efffb578fa",
       "current": "5ba1d978d704f621a15b7321e50c23434be82119c4850f1af03f11df81f7b52b"
+    },
+    "src/lib/playback/continuation.server.ts": {
+      "previous": "d378cf27d1d8aaa865da65e2835114f3f8a1c3c6321a602659df6f15b60c1092",
+      "current": "ed252d479e62d0ee0f66577c83e5abf02f49fb8b4a0f391488f6cab44cca058e"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "bc6ee611751c94c729d16d31b976b706dd85822874f3e797ce698f06a3ed1a56",
+      "current": "a2d7fbf4df5dca1f0b2a87f8ce53710652ddc6e6e8d2299cc651bf7ad3eccdd3"
     },
     "src/lib/providers/actions.server.ts": {
       "previous": "f280be09804b75cdd711df52588f7c32143f6731ce034a43e7c422b14b16d792",
@@ -25,6 +38,10 @@
     "src/lib/providers/steam/sync.server.ts": {
       "previous": "a7152c73ce7945a965eb68eda987c906ea76c3362b6dac81a37f891577ca96fa",
       "current": "97cc90ccf2b92caf586bf8e4c7d895d3a8c6c55d6671a19dea32a941f8a8cfcf"
+    },
+    "src/lib/server/api/playback.server.ts": {
+      "previous": "1a8216b4fbde21c1d10ab50a4f1cfb40736ed5e82235de1e184bc032886fce65",
+      "current": "3fc0a832487401dac7feca2bdedba2357250d427273d1256117ead8aa5b840ef"
     },
     "src/lib/server/diagnostics/index.ts": {
       "previous": "cb6c0b0a8ac26a004a91ca668d9b4ae9cd0c2189b854174c1fd98b5058ef86a1",
@@ -46,6 +63,10 @@
       "previous": "c4097afd360faa36f639a9d4f5818a654bf0012cecba49034b44c1ff3e564877",
       "current": "251325090f52a9c51748dcbe6ae671fd1492519a89be2b6f6cdde9f832cd1c0f"
     },
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "ab44890c0c7b0a58949443b807d204f67df7c25e92df099f7cd4dcc323fd2b7e",
+      "current": "0522ef54565b9e87723ae01caaaec94f20a0d83ed67767e0c3a0f8bfbfe4b249"
+    },
     "tests/diagnostic-logging.test.ts": {
       "previous": "ce72ff49533597234f78af9b5810be8de4172c4ffddddedcb7e78df4c47ac2ca",
       "current": "5d0f6d41fd7e162ce4a2addc739f9f3b3d2fcb60878fd1365f557d097cbf4b82"
@@ -58,6 +79,14 @@
       "previous": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360",
       "current": "e5a900dbd8c9ed8801c25ed1461912e27ff2471331796239a2fed2ff5d25a7ca"
     },
+    "tests/playback-continuation-db.test.ts": {
+      "previous": "cbc7df04a2fa47f3ecfb7f090973921fab1fe6ed099dbfc4455805a8ca127635",
+      "current": "e443d2579fcbf5d86a65ac67fff503721d645a348821d56408b532795560e30b"
+    },
+    "tests/player-stop-lifecycle.test.ts": {
+      "previous": "b7b8ca5b8a282d0ee8aabefd3c86f3ea3aa8483c609efff1c17d28ead264c8c2",
+      "current": "43dbfec59d30daf9aa18f4b65604c7da10675a516f98dd0ae11c55a071f263fa"
+    },
     "tests/queue-diagnostics.test.ts": {
       "previous": "b062c9dd781d53b8c51e18fca7aa316c4dacd4e4eb80b86b936c850fef6ffa9c",
       "current": "bde5a5ff154c51a5370b51a039a064f7b9a04ff6add8ae3091e14bd32b892fa6"
@@ -65,6 +94,10 @@
     "tests/reading-sync-db.test.ts": {
       "previous": "f2d9f9d8fe051952fc1a2ba988f8f116a14cf0ee0da383fd55875af4baa2a8a7",
       "current": "8986538d7096138429ab4a91ddac454cbd78dfddc18b482c50c9da16c8ec11ad"
+    },
+    "tests/sequence-db.test.ts": {
+      "previous": "79025f49d8e82b65848215b27dbc79b5c692f1c34c71683aa94e3a62a5d24c65",
+      "current": "9e3b6943638da5d25f98be9b9661f83966dd8783e94764f4ed17885de5c3129f"
     },
     "tests/social-trakt-db.test.ts": {
       "previous": "4427b8f514801ca161c74cbd3ff4c0abceb793b82da80e957a0ce593567ccc57",
