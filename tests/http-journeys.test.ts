@@ -61,7 +61,7 @@ suite('Coast HTTP journeys', () => {
           body:new URLSearchParams({tmdbCredential:credential}),redirect:'manual',
         });
         expect(configured.status).toBe(303);
-        expect(configured.headers.get('location')).toBe('/for-you');
+        expect(configured.headers.get('location')).toBe('/setup?step=start');
       }
     }
     const csrf = await fetch(`${base}/api/v1/media`, {

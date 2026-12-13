@@ -511,7 +511,8 @@
       "src/lib/ui/panels/BrowseSidebar.svelte",
       "src/lib/ui/work-menu/ScreenActions.svelte",
       "src/routes/onboarding/Services.svelte",
-      "src/routes/search/+page.svelte"
+      "src/routes/search/+page.svelte",
+      "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -543,7 +544,8 @@
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
       "src/lib/ui/components/AccountFields.svelte",
-      "src/routes/onboarding/Services.svelte"
+      "src/routes/onboarding/Services.svelte",
+      "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -971,7 +973,8 @@
       "src/lib/ui/components/StreamsPanel.svelte",
       "src/routes/games/+page.svelte",
       "src/routes/music/+page.svelte",
-      "src/routes/onboarding/+page.svelte"
+      "src/routes/onboarding/+page.svelte",
+      "src/routes/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },
