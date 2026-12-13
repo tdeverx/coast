@@ -250,7 +250,9 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
  ) select w.id,case when w.category in ('book','comic') then 'reading' else w.category end as category,w.kind,
   coalesce(m.title,g.title,a.title,b.title) as title,coalesce(m.genres,g.genres,a.genres,b.subjects,'{}'::text[]) as genres,p.weight,p.consumed,p.positive,p.updated
   from grouped p join works w on w.id=p.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
-  where w.kind in ('movie','show','game','album','track','book','comic')`}`;
+  where w.kind in ('movie','show','game','album','track','book','comic')
+  -- Joins can reorder the capped roots. Feed and provider callers consume ordered prefixes.
+  order by p.updated desc,p.id`}`;
 }
 
 export async function interestWorks(userId:string|null,category?:DynamicMedium){
