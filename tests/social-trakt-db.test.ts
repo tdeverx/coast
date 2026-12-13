@@ -114,6 +114,10 @@ run('playback scrobble evidence prevents feedback and unknown delivery cannot cr
  await track(userId,{mediaId:workId,action:'watch',source:'coast',sourceEventId:'playback:'+sessionId,rewatch:true});
  const before=await getSql()`select id from tracking_events where user_id=${userId} and action='watch'`;
  calls=[];const input={mediaId:workId,sessionId,event:'stop',progress:100};
+ const terminalPause={...input,event:'pause'};
+ expect(await executeLiveScrobbleToAdapter(userId,context.connection.id,terminalPause,context)).toEqual({skipped:1});
+ expect(calls).toEqual([]);
+ expect(await getSql()`SELECT session_id FROM social_scrobble_deliveries WHERE session_id=${sessionId}`).toHaveLength(0);
  await executeLiveScrobbleToAdapter(userId,context.connection.id,input,context);
  await executeLiveScrobbleToAdapter(userId,context.connection.id,input,context);
  expect(calls.filter(c=>c==='POST /scrobble/stop')).toHaveLength(1);

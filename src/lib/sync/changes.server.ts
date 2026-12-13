@@ -477,11 +477,13 @@ export async function enqueuePlaybackActionsInTransaction(
       input.jellyfinEvent === 'progress' ? `playback:${input.sessionId}:progress` : undefined,
   });
   if(input.operationalOnly)return;
-  const connections = await traktConnectionsForMedia(tx, userId, input.mediaId);
-  const [presence]=await tx.execute<{enabled:boolean}>(sql`select coast_feature_enabled(${userId}::uuid,'presence') as enabled`);
   const progress = input.durationSeconds
     ? (input.positionSeconds / input.durationSeconds) * 100
     : 0;
+  // Older players may report a paused position at EOF before sending the real stop.
+  if (input.traktEvent === 'pause' && progress === 100) return;
+  const connections = await traktConnectionsForMedia(tx, userId, input.mediaId);
+  const [presence]=await tx.execute<{enabled:boolean}>(sql`select coast_feature_enabled(${userId}::uuid,'presence') as enabled`);
   for (const { connection } of connections) {
     const sync = traktPreferences(connection.settings).export;
     if (sync?.scrobble && input.traktEvent && presence.enabled)

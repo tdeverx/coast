@@ -452,6 +452,8 @@ export async function executeLiveScrobbleToAdapter(userId:string,connectionId:st
   if (!sync.scrobble) return;
   await requireFeature(userId,'presence');
   await requireFeature(userId,'screen');
+  // Terminal pauses queued by older versions have no resumable position or watch receipt.
+  if (data.event === 'pause' && data.progress === 100) return { skipped: 1 };
   const [item] = await getDb().select().from(media).where(eq(media.id, data.mediaId));
   if (!item || (item.kind !== 'movie' && item.kind !== 'episode')) return;
   const ids = await exportIdentity(item.id, item.kind);

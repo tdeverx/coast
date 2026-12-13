@@ -173,7 +173,8 @@
     player.paused = true;
     publishSystemPosition();
     tracePlayback('playback.pause');
-    if (active && !closed && player.role !== 'postplay') void report('pause');
+    // At natural end the browser fires pause before ended. Let ended own the final report.
+    if (active && !closed && player.role !== 'postplay' && !media?.ended) void report('pause');
   }
   const active = $derived(player.role === 'playback' || player.role === 'postplay');
   const src = $derived(player.subtitlePrompt ? undefined : player.session?.url);
@@ -505,7 +506,7 @@
     checkStreamFailure();
     current = media.currentTime;
     duration = Number.isFinite(media.duration) ? media.duration : player.session?.durationSeconds ?? 0;
-    if (active && Date.now() - lastReport > 10000) {
+    if (active && !media.ended && Date.now() - lastReport > 10000) {
       lastReport = Date.now();
       void report();
     }
