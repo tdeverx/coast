@@ -4,6 +4,8 @@ import {getDb} from '#lib/server/db/index.js';
 import {workEditions,readingWorks,workIdentifiers} from '#lib/server/db/schema.js';
 import {getFeatureConfig,sharedProviderFeatures} from '#lib/server/features.js';
 import type {JellyfinBook} from '#lib/providers/jellyfin/reading.server.js';
+import {notifyAdministrators} from '#lib/server/notifications/index.js';
+import {comicSetupNotice} from '#lib/providers/comic-vine/adapter.server.js';
 import {readingProviderDetails} from '#lib/providers/reading.server.js';
 import {importReading} from '#lib/catalogue/reading.server.js';
 import {renewReadingFiles,observeReadingFile,ReadingFileIdentityConflict,readingFileReference} from '#lib/catalogue/reading-files.server.js';
@@ -23,7 +25,14 @@ class ReadingMetadataFailure {
  constructor(readonly cause:unknown,readonly provider:MetadataProvider){}
 }
 /** Exact plugin identifiers or the user's explicit file link; never a title/filename guess. */
-export async function importJellyfinReading(context:Context,books:JellyfinBook[],options:{access:boolean;scanId?:string;expectedResetId?:string|null;checkpoint?:(processed:number)=>Promise<void>;deferMetadata?:(book:JellyfinBook,provider:MetadataProvider)=>Promise<void>}){
+export async function importJellyfinReading(context:Context,books:JellyfinBook[],options:{
+ access:boolean;scanId?:string;expectedResetId?:string|null;
+ metadataState?:{comicSetup?:boolean};
+ preserveComic?:(id:string)=>Promise<void>;
+ checkpoint?:(processed:number)=>Promise<void>;
+ deferMetadata?:(book:JellyfinBook,provider:MetadataProvider)=>Promise<void>;
+}){
+ const state=options.metadataState??{};
  const userId=options.access ? context.connection.userId : null;
  const config=userId ? await getFeatureConfig(userId) : await sharedProviderFeatures(await getConfig());let imported=0;
  async function importBook(book:JellyfinBook):Promise<number>{
@@ -45,9 +54,25 @@ export async function importJellyfinReading(context:Context,books:JellyfinBook[]
      .where(and(eq(workIdentifiers.provider,provider),eq(workIdentifiers.externalId,externalId)));
    work=saved?.work;
    if(!work){
+    // Setup can block new remote lookups, never an exact local match.
+    if(provider==='comic-vine'&&state.comicSetup){
+     await options.preserveComic?.(book.Id);
+     return 0;
+    }
     let metadata;
     try{metadata=await readingProviderDetails(kind,externalId);}
-    catch(cause){throw new ReadingMetadataFailure(cause,provider);}
+    catch(cause){
+     const setup=cause instanceof AppError&&['comic_vine_not_configured','comic_vine_authentication'].includes(cause.code)
+       ||cause instanceof ProviderHttpError&&(cause.status===401||cause.status===403);
+     if(provider!=='comic-vine'||!setup)throw new ReadingMetadataFailure(cause,provider);
+     const missing=cause instanceof AppError&&cause.code==='comic_vine_not_configured';
+     await notifyAdministrators({sourceKey:comicSetupNotice,kind:'external-action',level:'persistent',
+      title:missing?'Comic Vine needs an API key':'Comic Vine rejected access',
+      body:'Check the Comic Vine API key in Integrations, then rescan Jellyfin to import new comics.'});
+     state.comicSetup=true;
+     await options.preserveComic?.(book.Id);
+     return 0;
+    }
     if(metadata.kind==='book'&&!config.experimentalBooks||metadata.kind==='comic'&&!config.experimentalComics)return 0;
     work=await importReading(metadata,userId);
    }

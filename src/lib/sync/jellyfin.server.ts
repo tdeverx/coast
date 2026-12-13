@@ -780,6 +780,7 @@ async function runJellyfinScan(
       await (await import('#lib/sync/changes.server.js')).enqueueCollectionProjectionInTransaction(tx,userId);
     });
     let deferred=0;
+    const metadataState={};
     if(featureConfig.experimentalBooks||featureConfig.experimentalComics)for(const id of changes.reading??[]){
       let book;
       try{book=await adapter.readingItem(connection.externalUserId!,id);}
@@ -797,7 +798,7 @@ async function runJellyfinScan(
         deferred++;
         continue;
       }
-      await importJellyfinReading({adapter,connection,instance},[book],{access:userScope,scanId});
+      await importJellyfinReading({adapter,connection,instance},[book],{access:userScope,scanId,metadataState});
     }
     return {checked:items.length+changes.music.length+(changes.reading?.length??0),count:touched.length,full:false,deferred,review};
   }
@@ -817,16 +818,29 @@ async function runJellyfinScan(
   if(!seed&&scope!=='personal'&&(featureConfig.experimentalBooks||featureConfig.experimentalComics)){
     onStage?.('reading-access');
     const saved=await readJobCheckpoint();
-    const point=v.safeParse(v.object({task:v.literal('jellyfin-reading-access'),scanId:v.pipe(v.string(),v.uuid()),
+    const point=v.safeParse(v.object({task:v.literal('jellyfin-reading-access'),comicSetup:v.optional(v.boolean()),scanId:v.pipe(v.string(),v.uuid()),
       offset:v.pipe(v.number(),v.integer(),v.minValue(0)),total:v.nullable(v.pipe(v.number(),v.integer(),v.minValue(0))),done:v.boolean()}),saved);
     let access=point.success&&point.output.scanId===scanId?point.output:{task:'jellyfin-reading-access' as const,scanId,offset:0,total:null as number|null,done:false};
+    const metadataState={comicSetup:access.comicSetup};
     await saveJobCheckpoint(access);
     while(!access.done){
       await ensureConnected();
       const page=await adapter.readingPage(connection.externalUserId!,access.offset);
       await validateStagePage('reading',{items:page.items.map(item=>({id:item.Id})),total:page.total},access.offset,access.total);
       const start=access.offset;
-      await importJellyfinReading({adapter,connection,instance},page.items,{access:scope==='user',scanId,
+      await importJellyfinReading({adapter,connection,instance},page.items,{access:scope==='user',scanId,metadataState,
+        // A setup failure is not evidence of removal. Keep only the census
+        // marker for this exact file, without granting or refreshing access.
+        preserveComic:async id=>{
+          if(scope!=='user')return;
+          await db.transaction(async tx=>{
+            await ensureConnected(tx,true);
+            await tx.execute(sql`update availability a set scan_id=${scanId}::uuid
+              from provider_items pi join reading_works r on r.id=pi.media_id
+              where a.provider_item_id=pi.id and a.connection_id=${connectionId} and pi.instance_id=${instance.id}
+                and r.kind='comic' and replace(lower(pi.external_id),'-','')=${id}`);
+          });
+        },
         deferMetadata:async(book)=>{
           // Retry only this observed file, independently of the multi-medium
           // census. A metadata outage is neither a Jellyfin disconnect nor
@@ -848,7 +862,7 @@ async function runJellyfinScan(
           });
         },
         expectedResetId:scope==='user'?resetId??null:undefined,checkpoint:async count=>{
-          access={...access,offset:start+count,total:page.total};
+          access={...access,...metadataState,offset:start+count,total:page.total};
           await jobCheckpoint(access);
         }});
       access={...access,offset:page.nextOffset??start+page.items.length,total:page.total,done:page.nextOffset===null};

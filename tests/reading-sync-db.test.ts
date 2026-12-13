@@ -6,7 +6,10 @@ import * as s from '../src/lib/server/db/schema';
 import {getConfig} from '../src/lib/server/config';
 import {JellyfinAdapter} from '../src/lib/providers/jellyfin/adapter.server';
 import type {JellyfinBook} from '../src/lib/providers/jellyfin/reading.server';
-import {syncJellyfinUser,syncJellyfinChanges} from '../src/lib/sync/jellyfin.server';
+import {seedTmdbCatalogue} from './support/tmdb-catalogue';
+import {configureInstance} from '../src/lib/providers/instances.server';
+import * as transport from '../src/lib/server/security/provider-fetch';
+import {scanJellyfinLibrary,syncJellyfinUser,syncJellyfinChanges} from '../src/lib/sync/jellyfin.server';
 import {jobExecution,JobYield} from '../src/lib/server/queue/execution';
 import {importReading} from '../src/lib/catalogue/reading.server';
 import {importJellyfinReading} from '../src/lib/sync/jellyfin-reading.server';
@@ -28,7 +31,7 @@ async function outageFixture(work:string){
  const [instance]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:tag,baseUrl:'https://fixture.invalid',serverIdentity:tag}).returning();
  const [connection]=await db.insert(s.providerConnections).values({userId:user.id,instanceId:instance.id,externalUserId:tag,credentials:'synthetic',settings:{importPlayback:false}}).returning();
  const book:JellyfinBook={Id:crypto.randomUUID().replaceAll('-',''),Type:'Book',Name:'Exact PDF',Path:'/books/exact.pdf',Etag:'v1',ProviderIds:{OpenLibrary:work}};
- const stages:string[]=[];
+ const stages:string[]=[],books=[book],screen:unknown[]=[];
  const adapter=new JellyfinAdapter(async path=>{
   const url=new URL(path,'https://fixture.invalid');
   if(url.pathname==='/System/Info/Public')return {Id:tag,ServerName:'Fixture',ProductName:'Jellyfin Server',Version:'10.11.0'};
@@ -36,9 +39,10 @@ async function outageFixture(work:string){
   if(url.pathname===`/Users/${tag}/Items/${book.Id}`)return book;
   if(url.pathname!=='/Items')throw Error(`Unexpected request: ${url.pathname}`);
   const reading=url.searchParams.get('IncludeItemTypes')==='Book';stages.push(reading?'reading':'screen');
-  return {Items:reading?[book]:[],TotalRecordCount:reading?1:0,StartIndex:0};
+  const items=reading?books:screen;
+  return {Items:items,TotalRecordCount:items.length,StartIndex:0};
  },user.id,'synthetic');
- return {db,user,instance,connection,book,adapter,stages};
+ return {db,user,instance,connection,book,adapter,stages,books,screen};
 }
 run('reading metadata outages do not block the screen census and retry only the affected file',async()=>{
  const {db,user,instance,connection,book,adapter,stages}=await outageFixture('OL9812390W');
@@ -85,6 +89,59 @@ run('reading metadata outages do not block the screen census and retry only the 
   });
   expect(await sql`select id from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`).toHaveLength(1);
  }finally{context.mockRestore();metadata.mockRestore();}
+});
+run('Comic Vine setup gates only new lookups while the Jellyfin census retains exact reading access',async()=>{
+ const {db,user,instance,connection,book,adapter,books,screen}=await outageFixture('OL9812376W');
+ const context={instance,connection,adapter},sql=getSql();
+ const [admin]=await db.insert(s.users).values({username:crypto.randomUUID(),role:'admin'}).returning();
+ const movie={id:crypto.randomUUID(),kind:'movie' as const,title:'Mixed census',runtimeMinutes:20};
+ await db.insert(s.media).values(movie);await db.insert(s.movies).values({mediaId:movie.id});
+ const [film]=await seedTmdbCatalogue([movie]);
+ screen.push({Id:crypto.randomUUID().replaceAll('-',''),Type:'Movie',Name:movie.title,ProviderIds:{Tmdb:film.tmdbId},RunTimeTicks:12000000000});
+ const comic=(id:number):JellyfinBook=>({...book,Id:crypto.randomUUID().replaceAll('-',''),Path:'/issue.cbz',ProviderIds:{ComicVine:'4000-'+id}});
+ const known=comic(9812377);
+ const original=await importReading({provider:'comic-vine',externalId:'4000-9812377',kind:'comic',title:'Known',sourceUrl:'https://comicvine.gamespot.com/known/4000-9812377/',authors:[],subjects:[]},user.id);
+ await importReading({provider:'openlibrary',externalId:'OL9812376W',kind:'book',title:'Known book',sourceUrl:'https://openlibrary.org/works/OL9812376W',authors:[],subjects:[]},user.id);
+ await importJellyfinReading(context,[known],{access:true});
+ await db.insert(s.readingProgress).values({userId:user.id,workId:original.id,state:'reading',page:15,totalPages:100});
+ books.unshift(comic(9812378),known,comic(9812379));
+ const scan=()=>syncJellyfinUser(user.id,connection.id,undefined,context);
+ const notices=()=>sql`select user_id,title from notifications where source_key='admin-attention:comic-vine:reading'`;
+ const available=()=>sql<{media_id:string}[]>`select media_id from availability where connection_id=${connection.id} and state='available'`;
+ let mode:'ready'|'rejected'|'offline'='ready',lookups=0;
+ const wire=spyOn(transport,'createProviderTransport').mockReturnValue(async path=>{
+  if(mode==='rejected'){lookups++;return {status_code:100};}
+  if(mode==='offline')throw new TypeError('private request',{cause:{code:'EAI_AGAIN'}});
+  const id=path.match(/issue\/(4000-(\d+))\//);
+  return id?{status_code:1,results:{id:Number(id[2]),name:'New comic',site_detail_url:'https://comicvine.gamespot.com/new/'+id[1]+'/'}}:
+   {status_code:1,results:[],number_of_total_results:0};
+ });
+ try{
+  await scanJellyfinLibrary(user.id,connection.id,true,undefined,context);
+  await scan();
+  expect([...await notices()]).toEqual([{user_id:admin.id,title:'Comic Vine needs an API key'}]);
+  expect(await available()).toHaveLength(3);
+  const setup={provider:'comic-vine',name:instance.name,apiKey:'controlled'};
+  const source=await configureInstance(admin.id,setup);
+  expect(await notices()).toHaveLength(0);
+  mode='rejected';await scan();
+  expect(lookups).toBe(1);
+  expect([...await notices()]).toEqual([{user_id:admin.id,title:'Comic Vine rejected access'}]);
+  expect((await available()).map(row=>row.media_id)).toContain(original.id);
+  expect(await sql`select id from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`).toHaveLength(0);
+  mode='ready';await configureInstance(admin.id,{...setup,id:source.id,apiKey:'replacement'});
+  mode='offline';await scan();
+  expect(await notices()).toHaveLength(0);
+  expect(await sql`select id from outbox_actions where connection_id=${connection.id} and kind='jellyfin.delta'`).toHaveLength(2);
+  mode='ready';await scan();await scan();
+  expect(await available()).toHaveLength(5);
+  expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toHaveLength(4);
+  expect((await sql`select page from reading_progress where user_id=${user.id} and work_id=${original.id}`)[0].page).toBe(15);
+ }finally{
+  wire.mockRestore();
+  await sql`delete from provider_instances where provider='comic-vine' and name=${instance.name}`;
+  await sql`delete from works where id in (select work_id from work_editions where instance_id=${instance.id})`;
+ }
 });
 run('personal reading metadata outages keep uncertain access and resume without progress changes',async()=>{
  const {db,user,instance,connection,book,adapter,stages}=await outageFixture('OL9812388W');
@@ -147,6 +204,8 @@ run('Jellyfin reading imports commit their cursor before yielding, including ski
   if(reading)offsets.push(offset);
   return {Items:reading?books.slice(offset,offset+60):[],TotalRecordCount:reading?books.length:0,StartIndex:offset};
  },user.id,'synthetic');
+ // A known file beyond the first yield must not look like a duplicate on resume.
+ await importJellyfinReading({adapter,connection,instance},books.slice(-1),{access:true});
  const [job]=await db.insert(s.outboxActions).values({userId:user.id,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,payload:{}}).returning();
  let complete=false;const checkpoints:number[]=[];
  for(let attempt=0;attempt<12&&!complete;attempt++){

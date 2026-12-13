@@ -20,7 +20,7 @@ import { encryptCredential, decryptCredential } from '#lib/server/security/crede
 import { getFeatureConfig } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import { JellyfinAdapter } from '#lib/providers/jellyfin/adapter.server.js';
-import { COMIC_VINE_BASE_URL, ComicVineAdapter, comicVineCredentialsSchema } from './comic-vine/adapter.server';
+import { COMIC_VINE_BASE_URL, comicSetupNotice, ComicVineAdapter, comicVineCredentialsSchema } from './comic-vine/adapter.server';
 import { authenticatedTmdbTransport } from './tmdb/connection.server';
 
 const uuid = v.pipe(v.string(), v.uuid());
@@ -230,6 +230,10 @@ export async function configureInstance(adminId: string, input: unknown, signal?
           ? sql`${providerInstances.credentials} is not distinct from ${previous?.credentials??null}`:undefined))
         .returning()
     : await tx.insert(providerInstances).values(values).returning();
+    // Only a verified key for the active metadata source resolves this warning.
+    if (saved?.provider === 'comic-vine' && saved.enabled)
+      await tx.execute(sql`delete from notifications where source_key=${comicSetupNotice}
+        and ${saved.id}::uuid=(select id from provider_instances where provider='comic-vine' and enabled order by created_at,id limit 1)`);
     return saved;
   });
   if (!row) throw new AppError(409,'The integration changed. Reload before saving again.');

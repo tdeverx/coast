@@ -59,7 +59,7 @@ export async function renewReadingFiles(account:ReadingAccount, files:{book:Jell
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'reading-file:'+instanceId+':'}||i.key,0))
     from ${source} order by i.key`);
   await lockReadingAccount(tx,account);
-  const matches=await tx.execute<{key:string;id:string;work:string;version:string;format:string}>(sql`
+  const candidates=await tx.execute<{key:string;id:string;work:string;version:string;format:string}>(sql`
     select i.key,p.id,p.media_id as work,i.version,i.format from ${source}
     join provider_items p on p.instance_id=${instanceId} and p.external_id=i.key
     join reading_works w on w.id=p.media_id and w.kind=p.kind
@@ -76,6 +76,17 @@ export async function renewReadingFiles(account:ReadingAccount, files:{book:Jell
         and replace(lower(other.external_id),'-','')=i.key and other.id<>e.id)
       and not exists(select 1 from provider_items other where other.instance_id=p.instance_id
         and replace(lower(other.external_id),'-','')=i.key and other.id<>p.id)`);
+  // A worker can yield at any gap. Publishing a later file's scan ID now
+  // would make the resumed page look like a duplicate during validation.
+  let matches=Array.from(candidates);
+  if(access&&scanId&&jobExecution.getStore()&&matches.length<files.length){
+   const known=new Set(matches.map(row=>row.key));
+   const gap=files.findIndex(({book})=>!known.has(jellyfinItemKey(book.Id)));
+   if(gap>=0){
+    const prefix=new Set(files.slice(0,gap).map(({book})=>jellyfinItemKey(book.Id)));
+    matches=matches.filter(row=>prefix.has(row.key));
+   }
+  }
   if(matches.length) {
    await tx.update(providerItems).set({lastSeenAt:new Date()}).where(inArray(providerItems.id,matches.map(row=>row.id)));
    if(access) {

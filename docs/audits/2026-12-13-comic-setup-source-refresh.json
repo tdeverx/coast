@@ -1,0 +1,40 @@
+{
+  "epoch": "comic-setup-2026-12-13",
+  "baseline": "7273323a98b583574fcd2e1bf3884ed38cceea8f",
+  "blanketAcceptance": false,
+  "review": [
+    "Jellyfin keeps exact matches and defers new Comic Vine imports until a configured rescan. A single administrator notice distinguishes missing or denied access from retryable transport failures.",
+    "Renew contiguous files only before the next unresolved item so worker resume retains duplicate detection.",
+    "Controlled mixed-library scans cover preserved reading progress, screen access, new issues and recovery. Live validation remains separate."
+  ],
+  "files": {
+    "src/lib/catalogue/reading-files.server.ts": {
+      "previous": "926ff1235a06dff27f48bff75c5b6d1b5db835ff18534cb96c0a05b490959115",
+      "current": "39cbfffe3f34b9ca957347b4a199aec317008aa50fa06dd7a7b8d5dc597c2628"
+    },
+    "src/lib/providers/comic-vine/adapter.server.ts": {
+      "previous": "8f36e51edd05b69929af61c27a45ac4964b3c71d897f553e350260137c9c6d23",
+      "current": "9ead2e2317728e01e27db3bac80d0555139ef84c70a8b2a3a7a6cc6ff0da1d7b"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "1a3aa22f4d016a77c02e8138390b078dc2b26905c6c2945a9e00b89ae5470fbb",
+      "current": "b0b7a69ae8e598dcc62dbb5cddf24aa456b6d7d102a34aa11238ccba20c088e6"
+    },
+    "src/lib/sync/jellyfin-reading.server.ts": {
+      "previous": "5fc0070c5c48226069423faf32daea53d2652e4116f7f4bc15256cca340a02e0",
+      "current": "371614c8d1eb3cebe3133afb3dda0b6ffb7ba947e7d3e160872fbae2ce1452f8"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "251325090f52a9c51748dcbe6ae671fd1492519a89be2b6f6cdde9f832cd1c0f",
+      "current": "6fa7e52a9271699ee75b661ff95ce6d37ae7cda9eece34a4c4538972f29817b9"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e5a900dbd8c9ed8801c25ed1461912e27ff2471331796239a2fed2ff5d25a7ca",
+      "current": "ccbf55bdf6ca48db7fa7492948de89b12d71a10c17a829f8a4f1b4c126927685"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "8986538d7096138429ab4a91ddac454cbd78dfddc18b482c50c9da16c8ec11ad",
+      "current": "3c96356e46e372fc58f35b387c4f82be5cc491c4f28c9e3a8e508a75388fbe45"
+    }
+  }
+}
