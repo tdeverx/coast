@@ -5,12 +5,13 @@
   "review": [
     "The shared Jellyfin worker checkpoints an Open Library transport failure separately and retries only the observed file. Invalid metadata stops for review. Controlled database coverage only.",
     "Trakt stop conflicts remain unconfirmed and pause rejections retain their operation. No delivery replay or provider acceptance.",
-    "Diagnostic and job messages distinguish a queue deadline from service I/O. Request and retry limits are unchanged."
+    "Diagnostic and job messages distinguish a queue deadline from service I/O. Request and retry limits are unchanged.",
+    "Jellyfin deltas count missing show matches separately from other catalogue issues without changing match or access decisions."
   ],
   "files": {
     "src/lib/diagnostics.ts": {
       "previous": "885ef6c4938d27f27ea78a86f10618f44018b6663d398ba19adb32efffb578fa",
-      "current": "af720399ee9dc6984ab1b9937ce46ad361671cbccc0b2834fc9966f8b417379c"
+      "current": "99baf9a5e74a709db083cf0d190e87cf2ca4e83878ed6250e9bc7efb3abc16ce"
     },
     "src/lib/providers/actions.server.ts": {
       "previous": "f280be09804b75cdd711df52588f7c32143f6731ce034a43e7c422b14b16d792",
@@ -38,11 +39,15 @@
     },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "c4097afd360faa36f639a9d4f5818a654bf0012cecba49034b44c1ff3e564877",
-      "current": "ab843643d487a15cf0a3fccd92306821f70c966f50c0a9313259d26f24ca0666"
+      "current": "251325090f52a9c51748dcbe6ae671fd1492519a89be2b6f6cdde9f832cd1c0f"
     },
     "tests/diagnostic-logging.test.ts": {
       "previous": "ce72ff49533597234f78af9b5810be8de4172c4ffddddedcb7e78df4c47ac2ca",
       "current": "5d0f6d41fd7e162ce4a2addc739f9f3b3d2fcb60878fd1365f557d097cbf4b82"
+    },
+    "tests/jellyfin-companion-db.test.ts": {
+      "previous": "1105530ead7ed35b7fcb69222bea7abd9ff5f7145dbbf6dd13990b1b6855dc62",
+      "current": "b13faf553ef39a1fe2ec297a692d318376327f832621417d8e64714f1e7bbd9e"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "ceb8d77f7885e1a26e075fe5c47396a22119b71f962890a26ceab0972c8aa360",

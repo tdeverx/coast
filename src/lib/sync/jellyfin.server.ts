@@ -284,7 +284,7 @@ async function runJellyfinScan(
   const visited = new Map<string, string>();
   const hydratedItems = new Map<string, AvailableItem>();
   const hierarchyItems = new Map<string, AvailableItem | null>();
-  const missingItems = new Set<string>();
+  const missingItems = new Map<string,string>();
   const listedItems = new Set<string>();
   // Per-member scans verify shared mappings in batches. Their cast, plots and artwork stay in the catalogue.
   const addedDate = sql<string | null>`${providerItems.snapshot}->>'addedAt'`;
@@ -393,7 +393,7 @@ async function runJellyfinScan(
       providerIds: item.metadata.externalIds ?? {}, reason, updatedAt: new Date(),
     });
     const recordIssue = async (reason: string) => {
-      missingItems.add(item.id);
+      missingItems.set(item.id,reason);
       const values = issueValues(reason);
       await db.transaction(async tx => {
         await ensureConnected(tx, true);
@@ -702,10 +702,15 @@ async function runJellyfinScan(
     await loadMappings(items);
     if(userScope)await prepareMappings(items.filter(item=>!knownItems.has(item.id)));
     for(const item of items)hydratedItems.set(item.id,item);
-    let review = 0;
-    for (const item of items) if (!await importItem(item)) review++;
-    if (review) void logDiagnostic('warn','job.item-skipped',{provider:'jellyfin',jobKind:'jellyfin.delta',
-      actionId:jobExecution.getStore()?.id,stage:'item-import',errorCode:'jellyfin.item-missing-show-identity',count:review});
+    // Only count requested items, not their recursively checked ancestors.
+    let review = 0, missingShow = 0;
+    for (const item of items) if (!await importItem(item)) {
+      review++;
+      if (missingItems.get(item.id) === 'missing-show') missingShow++;
+    }
+    for (const [errorCode,count] of [['jellyfin.item-missing-show-identity',missingShow],['jellyfin.catalogue-unmatched',review-missingShow]] as const)
+      if (count) void logDiagnostic('warn','job.item-skipped',{provider:'jellyfin',jobKind:'jellyfin.delta',
+        actionId:jobExecution.getStore()?.id,stage:'item-import',errorCode,count});
     const touched=[...visited.values()];
     const changedWorks=new Set(touched);
     const currentSources=[...pendingAvailability.values()];
@@ -892,7 +897,7 @@ async function runJellyfinScan(
         const details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
         for (const item of details) hydratedItems.set(item.id,item);
         await prepareMappings(details);
-        for (const item of missing) if(!hydratedItems.has(item.id))missingItems.add(item.id);
+        for (const item of missing) if(!hydratedItems.has(item.id))missingItems.set(item.id,'unavailable');
         const ancestorIds = [...new Set(details.flatMap(item => [item.showId,item.parentId].filter((id):id is string=>!!id)))];
         if (ancestorIds.length) {
           const existing = await db.select({id:providerItems.externalId}).from(providerItems).where(and(eq(providerItems.instanceId,instance.id),inArray(providerItems.externalId,ancestorIds)));

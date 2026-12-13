@@ -238,7 +238,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
       'jellyfin.invalid-library-offset',
       'jellyfin.changed-library-page',
       'jellyfin.cyclic-media-hierarchy',
-      'jellyfin.item-missing-show-identity',
+      'jellyfin.item-missing-show-identity', 'jellyfin.catalogue-unmatched',
       'catalogue.identity-conflict',
       'catalogue.season-missing-show',
       'catalogue.episode-missing-show',
