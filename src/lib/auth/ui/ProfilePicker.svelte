@@ -187,15 +187,16 @@
   <h1>{heading}</h1>
   <ul class="profile-grid" aria-label="Profiles" inert={!!highlighted} bind:this={grid}>
     {#each highlighted ? [highlighted] : activeProfiles as profile (profile.id)}
+      {@const profileHref = pickerUrl + (pickerUrl.includes('?') ? '&' : '?') + 'profile=' + profile.id}
       <li class:featured={profile.id === highlighted?.id} animate:move in:fadeCard out:fadeInPlace
         onpointerenter={event => { if (event.pointerType !== 'touch') hovered = profile; }}
         onpointerleave={() => { if (hovered?.id === profile.id) hovered = undefined; }}
         onfocusin={() => focused = profile} onfocusout={() => { if (focused?.id === profile.id) focused = undefined; }}>
         <MediaCard item={{ id: profile.id, kind: 'person', title: profile.name + (requiresPin(profile) ? ' · PIN required' : ''),
-          poster: profile.artwork?.image, href: pickerUrl + (pickerUrl.includes('?') ? '&' : '?') + 'profile=' + profile.id }}
+          poster: profile.artwork?.image, href: profileHref }}
           personalise={false} metric="none" showCaption={false} showArtworkMenu={false} showPrimaryAction={false} />
         {#if profile.id !== highlighted?.id}
-          <div class="profile-name">{profile.name}{#if requiresPin(profile)}<span class="muted" title="PIN required"><Icon name="key" size={14} /></span>{/if}</div>
+          <a class="profile-name" href={profileHref}>{profile.name}{#if requiresPin(profile)}<span class="muted" title="PIN required"><Icon name="key" size={14} /></span>{/if}</a>
         {/if}
       </li>
     {/each}
@@ -251,7 +252,7 @@
   @media (prefers-reduced-motion: reduce) {
     .profile-grid li :global(.media-card) { transition: none; }
   }
-  .profile-name { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--row-text-gap) var(--auth-action-gap); font-size: var(--text-md); font-weight: var(--weight-semibold); text-align: center; overflow-wrap: anywhere; }
+  .profile-name { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--row-text-gap) var(--auth-action-gap); color: inherit; text-decoration: none; border-radius: var(--menu-row-radius); font-size: var(--text-md); font-weight: var(--weight-semibold); text-align: center; overflow-wrap: anywhere; }
   .profile-name > span { display: inline-flex; }
   .profile-actions {
     position: fixed;

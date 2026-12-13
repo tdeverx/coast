@@ -433,7 +433,7 @@
     "--menu-max-height": 2,
     "--menu-radius": 4,
     "--menu-row-ink": 19,
-    "--menu-row-radius": 9,
+    "--menu-row-radius": 10,
     "--menu-rule-width": 4,
     "--metric-end-adjustment": 1,
     "--metric-shimmer": 1,
