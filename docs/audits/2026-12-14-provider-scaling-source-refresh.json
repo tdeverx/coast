@@ -279,7 +279,7 @@
     },
     "tests/trakt-history-recheck-db.test.ts": {
       "previous": "2dec9e4a46f18a7920823cb1de172976a7dd2ab3c46d2c172cbe746b90528b3b",
-      "current": "ee8d13a56a09e39759979fee016604ea47618e81a1bd49faa172e4b04b590c97"
+      "current": "b45d6c09dc83011df5a06eb19a925de64ad74f7529fb492f705996f2cc7bbae1"
     },
     "tests/trakt-staging-db.test.ts": {
       "previous": "8d97891f23c9df9c2b3026f80c8214537a30b7d46e7e9fb56908386ce8bf0aba",

@@ -112,6 +112,8 @@ run('history-only backfill keeps a rewatch resume through replay but a later pla
   } finally { await f.close(); }
 });
 
+// This correctness case includes the cold import and a second, interrupted
+// census of 2,040 plays. Allow for hosted PostgreSQL round trips on both passes.
 run('a repeated complete census acknowledges confirmed plays in batches without reconciling personal state again', async () => {
   const f = await fixture();
   try {
@@ -146,7 +148,7 @@ run('a repeated complete census acknowledges confirmed plays in batches without 
       expect(await proofs()).toEqual(originalProofs);
     } finally { spy.mockRestore(); }
   } finally { await f.close(); }
-}, 30_000);
+}, 90_000);
 
 run('fetch-time activity changes retain positive watches but withhold absence cleanup until a stable full recheck', async () => {
   const f = await fixture();
