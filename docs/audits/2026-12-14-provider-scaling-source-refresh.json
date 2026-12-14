@@ -6,7 +6,8 @@
     "Group catalogue, access and playback work within the current account and job lease. Preserve provider identity checks, scan completeness and conflict handling.",
     "Bind initial history approval to the account generation and local preview. Recheck the destination before sending, retain uncertain deliveries and verify receipts before advancing.",
     "Keep Steam enrichment on the import schedule, share IGDB reads and preserve manual Seerr decisions. Keep benchmark attribution separate from user data.",
-    "Local checks cover cancellation and isolated database scenarios. Live history delivery to fresh accounts and the remaining cold Jellyfin performance targets stay open."
+    "Local checks cover cancellation and isolated database scenarios. Live history delivery to fresh accounts and the remaining cold Jellyfin performance targets stay open.",
+    "Exercise real queue claim contention during the container outage using a future job in the disposable cluster. Verify that the worker is waiting on the transaction lock."
   ],
   "files": {
     "docs/behaviour.md": {
@@ -292,6 +293,10 @@
     "tests/trakt-token-scope-db.test.ts": {
       "previous": "d673d5a6a105b3549f9007d5e25e7ccbedec921cebe610746b24bf2eb0f458ba",
       "current": "7c5f52e971461294e6cf47688d811c84444438d3d97b76692a96f7410e6ee4a4"
+    },
+    "scripts/fixtures/container-runtime.ts": {
+      "previous": "9ef458f6e38f60d5b18b34c2910f35c7a5e24764f971f53a97c8e4f5b1e40a7a",
+      "current": "e47e5abc4ff2b832bd22615674dac94fd6e5b3ce5b7c1cef581e377a55547842"
     }
   }
 }

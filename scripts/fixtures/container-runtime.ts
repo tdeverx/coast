@@ -157,9 +157,16 @@ try {
   // Force actual queue-claim transactions to remain pending during disconnect.
   // This reproduces unawaited transaction-fragment rejection deterministically.
   const outage=front;
-  const holder=spawn(['gosu','postgres',pg+'/psql','-X','-h',socket,'-U','postgres','-d','coast_runtime_external','-v','ON_ERROR_STOP=1','-c',"SELECT pg_advisory_lock(hashtextextended('queue-claim',0)); SELECT pg_sleep(120)"],'queue-claim-holder');
+  // An empty queue skips the claim lock. Commit a future job while the
+  // session holds the lock so the worker enters the claim but cannot dispatch.
+  const holder=spawn(['gosu','postgres',pg+'/psql','-X','-h',socket,'-U','postgres','-d','coast_runtime_external','-v','ON_ERROR_STOP=1',
+    '-c',"SELECT pg_advisory_lock(hashtextextended('queue-claim',0))",
+    '-c',`WITH owner AS (INSERT INTO users(username) VALUES ('outage-fixture') RETURNING id)
+          INSERT INTO outbox_actions(user_id,kind,payload,next_attempt_at)
+          SELECT id,'trakt.import','{}',now()+interval '1 day' FROM owner`,
+    '-c','SELECT pg_sleep(120)'],'queue-claim-holder');
   let blocked=false;
-  for(let i=0;i<200;i++){if(Number(await sql("SELECT count(*) FROM pg_stat_activity WHERE datname='coast_runtime_external' AND wait_event='advisory'",socket,'postgres','postgres'))>0){blocked=true;break;}await Bun.sleep(20);}
+  for(let i=0;i<200;i++){if(Number(await sql("SELECT count(*) FROM pg_stat_activity WHERE datname='coast_runtime_external' AND wait_event='advisory' AND query LIKE '%pg_advisory_xact_lock%'",socket,'postgres','postgres'))>0){blocked=true;break;}await Bun.sleep(20);}
   assert(blocked,'queue claim did not block before outage');
   external.kill('SIGINT');await exit(external,0);
   assert(await holder.exited!==0,'queue lock holder was not cancelled');
