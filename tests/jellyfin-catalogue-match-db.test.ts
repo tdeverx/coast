@@ -166,3 +166,29 @@ run('legacy Jellyfin-only episodes leave the season without deleting their watch
     .from(s.media).where(eq(s.media.id, show.id));
   expect(new Date(recency.date)).toEqual(lastRealWatch);
 });
+
+run('negative episode evidence expires and changes with the source, slot and TMDB metadata',async()=>{
+ const {childEvidence,catalogueIssue,saveUnmappedIssues}=await import('../src/lib/sync/jellyfin-catalogue.server');
+ const db=getDb();
+ const [instance]=await db.insert(s.providerInstances).values({provider:'jellyfin',name:'Library',baseUrl:'https://fixture.invalid'}).returning();
+ const show=await ingestMetadata({provider:'tmdb',externalId:'987678',kind:'show',title:'Show'});
+ const item={kind:'episode' as const,id:crypto.randomUUID(),showId:crypto.randomUUID(),seasonNumber:1,episodeNumber:2,
+   metadata:{provider:'jellyfin',kind:'episode' as const,externalId:'1',title:'Unmapped',externalIds:{tvdb:'101'}},sources:[]};
+ const lookup=async()=>({source:item.showId,showId:show.id,tmdbId:'987678'});
+ const load=async()=>(await childEvidence(instance.id,[item],lookup))[0];
+ const first=await load();
+ expect(first.reason).toBeNull();
+ await db.transaction(tx=>saveUnmappedIssues(tx,instance.id,[{...catalogueIssue(instance.id,item,'missing-tmdb-episode'),
+   resolutionHash:first.hash,retryAt:new Date(Date.now()+3600000)}]));
+ expect((await load()).reason).toBe('missing-tmdb-episode');
+ item.metadata.externalIds.tvdb='102';
+ expect((await load()).reason).toBeNull();
+ item.metadata.externalIds.tvdb='101';
+ item.episodeNumber=3;
+ expect((await load()).reason).toBeNull();
+ item.episodeNumber=2;
+ await db.update(s.jellyfinCatalogueIssues).set({retryAt:new Date(0)}).where(eq(s.jellyfinCatalogueIssues.instanceId,instance.id));
+ expect((await load()).reason).toBeNull();
+ await db.update(s.metadataSnapshots).set({branchHash:'changed'}).where(eq(s.metadataSnapshots.mediaId,show.id));
+ expect((await load()).hash).not.toBe(first.hash);
+});

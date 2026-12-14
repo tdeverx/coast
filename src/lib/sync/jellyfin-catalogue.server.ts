@@ -28,32 +28,40 @@ type PageParent = { source: string; showId: string; tmdbId: string };
 
 // Only share positive, explicit parent aliases. A missing hint, anthology,
 // changed owner or indirect parent still needs the hierarchy-aware matcher.
-function verifiedParents(instanceId: string, sources: string[]) {
-  return sql`select p.external_id as source,p.media_id as "showId",root.external_id as "tmdbId"
-    from provider_items p join media m on m.id=p.media_id and not m.catalogue_excluded
-    join external_ids root on root.media_id=p.media_id and root.provider='tmdb' and root.media_kind='show'
-      and root.external_id=p.snapshot->'externalIds'->>'tmdb'
-    where p.instance_id=${instanceId} and p.kind='show' and p.snapshot ? 'catalogueMatch'
-      and p.external_id in (${sql.join(sources.map(source => sql`${source}`), sql`,`)})
-      and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
-        and story.external_id=root.external_id and story.media_kind='season')`;
+function pageAncestors(instanceId: string, sources: string[]) {
+  return sql`select p.external_id as source,p.media_id as "showId",(
+      select root.external_id from external_ids root join media m on m.id=root.media_id and not m.catalogue_excluded
+      where p.kind='show' and p.snapshot ? 'catalogueMatch'
+        and root.media_id=p.media_id and root.provider='tmdb' and root.media_kind='show'
+        and root.external_id=p.snapshot->'externalIds'->>'tmdb'
+        and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
+          and story.external_id=root.external_id and story.media_kind='season')
+    ) as "tmdbId" from provider_items p
+    where p.instance_id=${instanceId} and p.external_id in (${sql.join(sources.map(source => sql`${source}`), sql`,`)})`;
+}
+
+/** An existing item avoids a redundant hydration request. Only a verified
+ * show can additionally supply placement evidence for its children. */
+export async function loadPageAncestors(instanceId: string, sources: string[]) {
+  const rows = await getDb().execute<Omit<PageParent,'tmdbId'> & {tmdbId:string|null}>(pageAncestors(instanceId,sources));
+  return new Map(rows.map(({source,showId,tmdbId})=>[source,tmdbId ? {source,showId,tmdbId} : undefined]));
 }
 
 /** Scoped to one authenticated page. Defer the read until an unverified
  * child actually needs it. A parent on this page can itself be remapped. */
-export function pageParentLookup(instanceId: string, items: AvailableItem[]) {
+export function pageParentLookup(instanceId: string, items: AvailableItem[], known?: ReadonlyMap<string,PageParent|undefined>) {
   const listed = new Set(items.map(item => item.id));
   const sources = new Set<string>();
   for (const item of items) {
     if ((item.kind === 'episode' || item.kind === 'season') && item.showId && !listed.has(item.showId))
       sources.add(item.showId);
   }
-  let parents: Map<string, PageParent> | undefined;
+  let parents: Map<string, PageParent|undefined> | undefined;
   return async (source: string) => {
     if (!sources.has(source)) return;
+    if (known?.has(source)) return known.get(source);
     if (!parents) {
-      const rows = await getDb().execute<PageParent>(verifiedParents(instanceId, [...sources]));
-      parents = new Map(rows.map(({ source, showId, tmdbId }) => [source, { source, showId, tmdbId }]));
+      parents = await loadPageAncestors(instanceId, [...sources].filter(id=>!known?.has(id)));
     }
     return parents.get(source);
   };
@@ -67,7 +75,7 @@ export async function lockJellyfinItem(
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`jellyfin-match:${instanceId}:${id}`},0))`);
   if (!parent && !episodeId) return;
   // A separate statement sees changes committed while the lock was waiting.
-  const guard = parent ? sql`where exists (select 1 from (${verifiedParents(instanceId, [parent.source])}) p
+  const guard = parent ? sql`where exists (select 1 from (${pageAncestors(instanceId, [parent.source])}) p
     where p."showId"=${parent.showId} and p."tmdbId"=${parent.tmdbId})` : sql``;
   const placement = episodeId ? episodePlacement(sql`${episodeId}::uuid`) : sql`null`;
   const [current] = await tx.execute<{ value: string | null }>(sql`select ${placement} as value ${guard}`);
@@ -108,7 +116,73 @@ export function catalogueIssue(instanceId: string, item: AvailableItem, reason: 
   };
 }
 
-export type VerifiedChild = PageParent & {slot?: Metadata; season?: Metadata};
+// Several pages of episodes can all point to one unresolved show. A new
+// local TMDB identity always takes precedence over a prior remote miss.
+export async function unresolvedRoots(instanceId:string,items:AvailableItem[]){
+  const roots=items.flatMap(item=>{
+    const tmdb=item.metadata.externalIds?.tmdb;
+    return (item.kind==='show'||item.kind==='movie')&&tmdb&&/^\d+$/.test(tmdb)
+      ? [{id:item.id,kind:item.kind,tmdb,identity:jellyfinCatalogueIdentity(item)}] : [];
+  });
+  type Evidence={id:string;hash:string;reason:string|null};
+  if(!roots.length)return [] as Evidence[];
+  return await getDb().execute<Evidence>(sql`
+    with scope as (
+      select jsonb_agg(jsonb_build_array(id,base_url,enabled,settings) order by id) config
+      from provider_instances where provider='tmdb'
+    ), candidates as (
+      select i.id,md5(jsonb_build_array(i,scope.config)::text) hash
+      from jsonb_to_recordset(${JSON.stringify(roots)}::jsonb)
+        i(id text,kind text,tmdb text,identity text) cross join scope
+      where not exists(select 1 from provider_items p where p.instance_id=${instanceId} and p.external_id=i.id)
+        and not exists(select 1 from external_ids x where x.provider='tmdb' and x.media_kind=i.kind and x.external_id=i.tmdb)
+    )
+    select c.id,c.hash,j.reason from candidates c left join jellyfin_catalogue_issues j
+      on j.instance_id=${instanceId} and j.external_id=c.id and j.resolution_hash=c.hash and j.retry_at>now()
+      and j.reason in ('missing-tmdb-title','conflicting-ids')`) as Evidence[];
+}
+
+// Reuse a negative result only for the same authenticated, still unmapped
+// child. This is never evidence of ownership, access or a successful match.
+export async function childEvidence(instanceId:string,items:AvailableItem[],lookup:ReturnType<typeof pageParentLookup>){
+ const inputs=[];
+ for(const item of items){
+  if(!item.showId||!['season','episode'].includes(item.kind))continue;
+  const parent=await lookup(item.showId);
+  if(!parent)continue;
+  inputs.push({id:item.id,identity:jellyfinCatalogueIdentity(item),parent:parent.showId,
+    root:parent.tmdbId,season:item.seasonNumber,episode:item.episodeNumber,
+    imdb:item.metadata.externalIds?.imdb,tvdb:item.metadata.externalIds?.tvdb});
+ }
+ type Evidence={id:string;hash:string;reason:string|null;alias:string|null};
+ if(!inputs.length)return [] as Evidence[];
+ return await getDb().execute<Evidence>(sql`
+   with scope as (
+    select jsonb_agg(jsonb_build_array(id,base_url,enabled,settings) order by id) config
+    from provider_instances where provider='tmdb'
+   ), candidates as (
+    select i.id,md5(jsonb_build_array(i,scope.config,s.media_id,e.media_id,
+      (select jsonb_agg(jsonb_build_array(m.id,m.branch_hash,m.content_hash,m.updated_at) order by m.id)
+         from metadata_snapshots m where m.provider='tmdb' and m.media_id in (i.parent,s.media_id,e.media_id)),
+      (select jsonb_agg(jsonb_build_array(x.provider,x.external_id) order by x.id) from external_ids x
+         where x.media_id=e.media_id and x.provider in ('tvdb','imdb','tmdb')))::text) hash,
+      case when (i.imdb is not null or i.tvdb is not null)
+        and (i.imdb is null or exists(select 1 from external_ids x where x.media_id=e.media_id and x.media_kind='episode' and x.provider='imdb' and x.external_id=i.imdb))
+        and (i.tvdb is null or exists(select 1 from external_ids x where x.media_id=e.media_id and x.media_kind='episode' and x.provider='tvdb' and x.external_id=i.tvdb))
+        then (select min(x.external_id) from external_ids x where x.media_id=e.media_id and x.media_kind='episode'
+          and x.provider='tmdb' having count(*)=1) end alias
+    from jsonb_to_recordset(${JSON.stringify(inputs)}::jsonb)
+      i(id text,identity text,parent uuid,root text,season bigint,episode bigint,imdb text,tvdb text) cross join scope
+    left join seasons s on s.show_id=i.parent and s.season_number=i.season
+    left join episodes e on e.show_id=i.parent and e.season_number=i.season and e.episode_number=i.episode and e.season_id=s.media_id
+    where not exists(select 1 from provider_items p where p.instance_id=${instanceId} and p.external_id=i.id)
+   )
+   select c.id,c.hash,c.alias,j.reason from candidates c left join jellyfin_catalogue_issues j
+    on j.instance_id=${instanceId} and j.external_id=c.id and j.resolution_hash=c.hash and j.retry_at>now()
+    where not exists(select 1 from candidates b where b.id=c.id and b.hash<>c.hash)`) as Evidence[];
+}
+
+export type VerifiedChild = PageParent & {alias?:string;slot?: Metadata; season?: Metadata};
 
 /** First mapping only. Keep changes of owner, edition or placement with the
  * full matcher. An exact episode identity can still carry a title warning. */
@@ -128,7 +202,8 @@ export async function linkCataloguePage(
     return {
       id: item.id, kind: item.kind, parent: item.showId, season: item.seasonNumber, episode: item.episodeNumber,
       tmdb: item.kind === 'season' ? verified?.tmdbId + ':season:' + item.seasonNumber :
-        slot?.externalId ?? item.metadata.externalIds?.tmdb,
+        verified?.alias ?? slot?.externalId ?? item.metadata.externalIds?.tmdb,
+      claims:verified?.alias?{imdb:item.metadata.externalIds?.imdb,tvdb:item.metadata.externalIds?.tvdb}:undefined,
       owner: verified?.showId, root: verified?.tmdbId,
       slot, branch: season && snapshotPatch(season, undefined, true).raw
     };
@@ -149,7 +224,7 @@ export async function linkCataloguePage(
     select i.id,m.id as work,pi.id is null as fresh,coalesce(meta.title,m.title) as title,meta.raw->'externalIds' as ids,
       case when i.kind='episode' then ${episodePlacement(sql`m.id`)} end as placement
     from jsonb_to_recordset(${JSON.stringify(inputs)}::jsonb) i(id text,kind text,tmdb text,parent text,season int,episode int,
-      owner uuid,root text,slot jsonb,branch jsonb)
+      owner uuid,root text,slot jsonb,branch jsonb,claims jsonb)
     join external_ids x on x.provider='tmdb' and x.media_kind=i.kind and x.external_id=i.tmdb
     join media m on m.id=x.media_id and m.kind=i.kind and not m.catalogue_excluded
     join metadata_snapshots meta on meta.media_id=m.id and meta.provider='tmdb' and meta.raw->>'externalId'=i.tmdb
@@ -177,6 +252,10 @@ export async function linkCataloguePage(
           and root.external_id=parent.snapshot->'externalIds'->>'tmdb'
         where ep.media_id=m.id and ep.season_number=i.season and ep.episode_number=i.episode and (i.season<>0 or ep.is_special)
           and parent.snapshot ? 'catalogueMatch'
+          and (i.claims is null or (ep.show_id=i.owner and root.external_id=i.root and i.claims<>'{}'::jsonb
+            and not exists(select 1 from jsonb_each_text(i.claims) claim
+              where not exists(select 1 from external_ids a where a.media_id=m.id and a.media_kind='episode'
+                and a.provider=claim.key and a.external_id=claim.value))))
           and (i.slot is null or (ep.show_id=i.owner and root.external_id=i.root
             and meta.instance_id is null and meta.language=coalesce(nullif(i.slot->>'language',''),'en-US')
             and meta.region=coalesce(nullif(i.slot->>'region',''),'GB')
@@ -340,6 +419,7 @@ async function writeIssues(tx: CatalogueTransaction, pending: (typeof jellyfinCa
       title: sql`excluded.title`, kind: sql`excluded.kind`, showTitle: sql`excluded.show_title`,
       tmdbTitle: sql`excluded.tmdb_title`, seasonNumber: sql`excluded.season_number`,
       episodeNumber: sql`excluded.episode_number`, providerIds: sql`excluded.provider_ids`,
+      resolutionHash:sql`excluded.resolution_hash`,retryAt:sql`excluded.retry_at`,
       reason: sql`excluded.reason`, updatedAt: sql`excluded.updated_at`
     }
   });

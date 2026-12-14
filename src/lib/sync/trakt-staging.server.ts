@@ -7,6 +7,7 @@ import { PermanentActionError } from '#lib/server/queue/index.js';
 import { stagedHistoryLimit, type TraktAdapter, type TraktRecord, type TraktActivityCategory } from '#lib/providers/trakt/adapter.server.js';
 import { mapConcurrent } from '#lib/server/utils/async.js';
 import { localCatalogueWorkers } from '#lib/server/utils/catalogue-workers.server.js';
+import { traktWatchHash } from './watch-links.server';
 import { catalogueSlices, compactTraktHistory, historyGroupKey, traktItemKey } from './trakt-history';
 import { lockSyncUser, planSyncBatch, reconcileProviderValue, type ValueCategory } from './values.server';
 import { reconcileProviderList } from './list-values.server';
@@ -212,6 +213,36 @@ async function finishStage(tx: Tx, options: Pick<StageOptions,'userId'|'connecti
   // PostgreSQL evaluates the data-modifying CTEs against one snapshot,
   // so receipts see the applied observations even as cleanup consumes them.
   const cleanup: Parameters<Tx['with']> = verified && !options.stageKey ? readReceipts(tx,options,stage) : [];
+  if (verified && options.category === 'history' && stage.observationStartedAt) {
+    // The staged record is the original native identity. A later catalogue
+    // correction must never make the same play point to a different title.
+    const checkedAt = stage.observationStartedAt.toISOString();
+    const renewBefore = new Date(stage.observationStartedAt.getTime() - 12 * 3600_000).toISOString();
+    cleanup.push(tx.$with('play_proofs',{}).as(sql`
+      with observed as (
+        select l.account_id,l.reference,l.watch_id,
+          case when r.copies=1 and r.applied and r.observed_media_id=e.media_id
+            and e.source_event_id=c.id::text||':history:'||l.reference||':'||(r.record->>'watched_at')
+            and (r.record ? 'movie')<>(r.record ? 'episode') and r.record ? m.kind
+            and jsonb_typeof(r.record->m.kind->'ids'->'trakt')='number'
+          then jsonb_build_object('eventHash',${traktWatchHash(sql`(r.record->>'watched_at')::timestamptz`)},
+            'kind',m.kind,'checkedAt',${checkedAt}::text,
+            'ids',(r.record->m.kind->'ids')-'slug') end as proof
+        from (select *,count(*) over(partition by record->>'id') as copies
+          from trakt_import_records where stage_id=${stage.id}) r
+        join provider_connections c on c.id=${options.connectionId} and c.user_id=${options.userId}
+          and c.account_generation=${stage.accountGeneration} and c.status='connected'
+        join watch_provider_links l on l.account_id=c.sync_account_id and l.reference=r.record->>'id'
+          and l.reference ~ '^[0-9]+$'
+        join tracking_events e on e.id=l.watch_id and e.user_id=c.user_id and e.media_id=l.media_id
+          and e.source='trakt' and e.action='watch' and e.applied and e.merged_into is null and e.occurred_at_known
+        join media m on m.id=e.media_id and m.kind in ('movie','episode')
+      )
+      update watch_provider_links l set trakt_observation=o.proof from observed o
+      where l.account_id=o.account_id and l.watch_id=o.watch_id and l.reference=o.reference
+        and ((l.trakt_observation-'checkedAt') is distinct from (o.proof-'checkedAt')
+          or l.trakt_observation->>'checkedAt' < ${renewBefore})`));
+  }
   if (verified && !stage.review && fullHistory) {
     const values = {connectionId:options.connectionId,kind:'trakt-linked-history',
       scanId:stage.accountGeneration,cursor:stage.activity,completedAt:new Date()};
@@ -549,6 +580,9 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
   }
   if (needsHistoryRevalidation()) await restart(await readActivity());
   const scheduled = execution.purpose === 'scheduled';
+  // A forced import must read every remote page. It can still share the
+  // scheduled path's bounded fetches and exact local receipt checks.
+  const repeat = scheduled || execution.purpose === 'manual';
   const missingMovieLinks = () => sql`
     select 1 from provider_connections c join watch_provider_links l on l.account_id=c.sync_account_id
       join media m on m.id=l.media_id and m.kind='movie'
@@ -557,7 +591,7 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
   // After a successful write window, when its input did
   // not fill the SELECT, there cannot be another pending ordinal.
   let exhaustedPage = false;
-  let verifyWideBatch = scheduled && ['history','ratings','watchlist','collection'].includes(category);
+  let verifyWideBatch = repeat && !options.stageKey && ['history','ratings','watchlist','collection'].includes(category);
   for(;;){
     const scan = sourceScan(stage.activity);
     const movies = scan?.movies;
@@ -579,9 +613,8 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
     if(stage.phase==='fetching'){
       const page: TraktRecord[] = [];
       const started = performance.now();
-      const scheduledHistory = execution.purpose === 'scheduled' && category === 'history';
       let complete = false, nextPage = stage.nextPage;
-      const packReads = !apply || scheduledHistory || (scheduled && (category === 'ratings' ||
+      const packReads = !apply || (repeat && (category === 'history' || category === 'ratings' ||
         (category === 'collection' && Math.abs(nextPage) > 1) || (options.stageKey && nextPage > 1)));
       // Pack only short, bounded bursts. The cursor and every page in the burst
       // commit together, so retrying a failed read cannot lose observations.
@@ -643,7 +676,7 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
         if (!updated) throw new JobYield();
         return updated;
       };
-      const listId = scheduled && options.existingListId;
+      const listId = repeat && options.existingListId;
       stage = complete && (scan || listId) ? await db.transaction(async tx => {
         const updated = await persist(tx);
         if (scan) await confirmSources(tx,options,stage,scan);
@@ -663,7 +696,7 @@ async function runStage(options: StageOptions | Omit<StageOptions, 'apply'>, kno
     if(stage.phase==='applying'){
       // Keep each title’s dated plays together. Episodes can share catalogue
       // and projection writes without increasing the number of cold title lookups.
-      // A scheduled census usually has many exact receipts. Verify a wider
+      // A repeated census usually has many exact receipts. Verify a wider
       // window together, without enlarging the catalogue or write batch.
       const writeLimit = scheduled && !options.stageKey ? maxItems
         : execution.purpose==='bootstrap' && (category==='history' || category==='collection') ? stagedHistoryLimit : 100;

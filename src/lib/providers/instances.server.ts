@@ -278,6 +278,8 @@ export async function listProviders(userId: string, includeDisabled = false) {
       username: providerConnections.username,
       status: providerConnections.status,
       settings: providerConnections.settings,
+      historyApproved:sql<boolean>`exists(select 1 from history_previews h where h.connection_id=${providerConnections.id}
+        and h.account_id=${providerConnections.syncAccountId} and h.account_generation=${providerConnections.accountGeneration} and h.approved)`,
       updatedAt: providerConnections.updatedAt,
     }).from(providerConnections).where(eq(providerConnections.userId, userId)),
     includeDisabled ? db.select({
@@ -328,10 +330,11 @@ export async function listProviders(userId: string, includeDisabled = false) {
               settings: {
                 liveRead: connection.settings.liveRead,
                 sync: connection.settings.sync,
-                ...(instance.provider === 'trakt' ? { traktAccess: connection.settings.traktAccess, traktSync: connection.settings.traktSync } : {}),
+                ...(instance.provider === 'trakt' ? { traktAccess: connection.settings.traktAccess, historyPending:connection.settings.historyPending, traktSync: connection.settings.traktSync } : {}),
                 importOwned: connection.settings.importOwned,
                 importPlaytime: connection.settings.importPlaytime,
                 importAchievements: connection.settings.importAchievements,
+                historyApproved:connection.historyApproved,
                 reconcileTracking: connection.settings.reconcileTracking,
                 collectionProjection: connection.settings.collectionProjection,
                 collectionProjectionVersion: connection.settings.collectionProjectionVersion,
@@ -398,18 +401,30 @@ async function checkedInstanceConfig(instance: ServerInstance, current?: CoastCo
   };
 }
 
-// As for Trakt, read the live policy and lease together after queue admission.
-// Start with no allowed ports. Never reuse a completed decision across reads.
-function jellyfinJobRead(instance: typeof providerInstances.$inferSelect): ProviderFetchConfig | undefined {
+// Read the live policy and lease together after queue admission. Start with
+// no allowed ports and check account permission again for tracking deliveries.
+function jellyfinJobDispatch(instance: typeof providerInstances.$inferSelect): ProviderFetchConfig | undefined {
   const job = jobExecution.getStore();
-  if (!job?.userId || (job.kind!=='jellyfin.sync' && job.kind!=='jellyfin.bootstrap')) return;
+  const reconcile=job?.kind==='jellyfin.reconcile'||job?.kind==='jellyfin.user-state';
+  if (!job?.userId || (!reconcile&&job.kind!=='jellyfin.sync'&&job.kind!=='jellyfin.bootstrap'))return;
   const config: ProviderFetchConfig = {
     provider:'jellyfin', baseUrl:instanceServerUrl(instance), approved:false, allowedPorts:[],
     async beforeDispatch() {
       if (jobExecution.getStore()!==job) throw new JobYield();
       const [current] = await getDb().select({
         policy:sql<unknown>`(select value from system_settings where key='coast')`,
-        allowed:jobLeaseValidSql(),
+        allowed:reconcile?sql<boolean>`${jobLeaseValidSql()} and exists(
+          select 1 from outbox_actions a join provider_connections c on c.id=a.connection_id
+            and c.user_id=a.user_id and c.account_generation=a.account_generation and c.status='connected'
+          join users u on u.id=c.user_id and not u.disabled
+          where a.id=${job.id} and c.instance_id=${instance.id} and c.user_id=${job.userId}
+            and (a.kind='jellyfin.user-state' and coalesce(a.payload->>'backfill','false')='false'
+              and a.payload->>'field'<>'watched' or c.settings->>'reconcileTracking'='true')
+            and (not (a.payload ? 'historyBatch') or coast_feature_enabled(c.user_id,'screen'))
+            and (not (a.payload ? 'previewId') or exists(
+              select 1 from history_previews h where h.id::text=a.payload->>'previewId' and h.approved
+                and h.connection_id=c.id and h.account_id=c.sync_account_id and h.account_generation=c.account_generation))
+        )`:jobLeaseValidSql(),
         identity:providerInstances.serverIdentity,
         settings:providerInstances.settings,
       }).from(providerInstances).where(and(eq(providerInstances.id,instance.id),eq(providerInstances.enabled,true),
@@ -429,7 +444,10 @@ function jellyfinJobRead(instance: typeof providerInstances.$inferSelect): Provi
 export function instanceTransport(instance: typeof providerInstances.$inferSelect, signal?: AbortSignal) {
   return async (path: string, init?: RequestInit) => {
     signal?.throwIfAborted();
-    const queued = instance.provider==='jellyfin' && (init?.method??'GET')==='GET' ? jellyfinJobRead(instance) : undefined;
+    const kind = instance.provider === 'jellyfin' ? jobExecution.getStore()?.kind : undefined;
+    const queued = instance.provider==='jellyfin' &&
+      ((init?.method??'GET')==='GET'||kind==='jellyfin.reconcile'||kind==='jellyfin.user-state')
+      ? jellyfinJobDispatch(instance) : undefined;
     const config = queued ?? await instanceFetchConfig(instance);
     if (instance.provider === 'trakt' && ['/oauth/token', '/oauth/revoke'].includes(path)) {
       config.baseUrl = 'https://auth.trakt.tv';

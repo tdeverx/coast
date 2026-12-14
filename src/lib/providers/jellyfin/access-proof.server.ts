@@ -1,4 +1,4 @@
-import {and,eq,sql} from 'drizzle-orm';
+import {and,eq,inArray,sql} from 'drizzle-orm';
 import * as v from 'valibot';
 import {getDb,type Database} from '#lib/server/db/index.js';
 import {providerConnections,providerInstances,users} from '#lib/server/db/schema.js';
@@ -111,29 +111,49 @@ async function eligibleScreenLibraries(tx:Tx,instance:typeof providerInstances.$
   proof:Pick<ScreenAccessProof,'libraryIds'|'serverIdentity'|'serverVersion'>) {
   const raw=instance.settings.screenLibraryCensus as Record<string,unknown>|undefined;
   const maxAge=screenCensusMaxAgeMs(instance.settings.schedule);
-  const eligible:{libraryId:string;census:Census;availableTotal:number}[]=[];
-  if(!screenCensusVersion(proof.serverVersion))return eligible;
+  if(!screenCensusVersion(proof.serverVersion))return [];
+  const candidates=new Map<string,Census>();
   for(const libraryId of proof.libraryIds) {
     const parsed=v.safeParse(censusSchema,raw?.[libraryId]);
     if(!parsed.success)continue;
     const census=parsed.output,age=Date.now()-Date.parse(census.completedAt);
     if(age<0||age>maxAge||Date.parse(census.expiresAt)<=Date.now()||census.serverIdentity!==proof.serverIdentity||census.serverVersion!==proof.serverVersion)continue;
-    const [source]=await tx.select({connection:providerConnections,user:users}).from(providerConnections).innerJoin(users,eq(users.id,providerConnections.userId))
-      // Source identity and disabled state are read-only fences. An exclusive
-      // user lock here would recreate the reconciliation cycle across accounts.
-      .where(and(eq(providerConnections.id,census.sourceConnectionId),eq(providerConnections.instanceId,instance.id))).for('share');
-    if(!source||source.user.disabled||source.connection.status!=='connected'||!source.connection.credentials||source.connection.accountGeneration!==census.accountGeneration||source.connection.externalUserId!==census.externalUserId)continue;
-    const [size]=await tx.execute<{total:number;availableTotal:number}>(sql`select count(*)::integer as total,
-      count(*) filter(where
-        (snapshot->'screenAccess'->'libraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType'='Library') or
-        (snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'sourceType'='Library'))::integer as "availableTotal"
-      from provider_items where instance_id=${instance.id}
-      and kind in ('movie','show','season','episode') and (
-        (snapshot->'screenAccess'->'libraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'libraries'->${libraryId}->>'sourceType' in ('Library','Virtual')) or
-        (snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'scanId'=${census.scanId} and snapshot->'screenAccess'->'completedLibraries'->${libraryId}->>'sourceType' in ('Library','Virtual')))`);
-    if(size.total===census.total)eligible.push({libraryId,census,availableTotal:size.availableTotal});
+    candidates.set(libraryId,census);
   }
-  return eligible;
+  if(!candidates.size)return [];
+  // Lock each source account once, even when it published several libraries.
+  const sourceIds=[...new Set([...candidates.values()].map(c=>c.sourceConnectionId))];
+  const sources=await tx.select({id:providerConnections.id,generation:providerConnections.accountGeneration,
+      viewer:providerConnections.externalUserId})
+    .from(providerConnections).innerJoin(users,eq(users.id,providerConnections.userId))
+    .where(and(inArray(providerConnections.id,sourceIds),eq(providerConnections.instanceId,instance.id),
+      eq(providerConnections.status,'connected'),eq(users.disabled,false),sql`coalesce(${providerConnections.credentials},'')<>''`))
+    .orderBy(providerConnections.id).for('share');
+  const byId=new Map(sources.map(row=>[row.id,row]));
+  const valid=[...candidates].filter(([,census])=>{
+    const source=byId.get(census.sourceConnectionId);
+    return source && source.generation===census.accountGeneration && source.viewer===census.externalUserId;
+  });
+  if(!valid.length)return [];
+  // An interrupted refresh can leave two copies of the same evidence. Count
+  // each mapped item once per visible library, including virtual inventory.
+  const scans=Object.fromEntries(valid.map(([id,census])=>[id,census.scanId]));
+  const sizes=await tx.execute<{library:string;total:number;availableTotal:number}>(sql`
+    select e.key as library,count(distinct p.id)::int total,
+      count(distinct p.id) filter(where e.value->>'sourceType'='Library')::int as "availableTotal"
+    from provider_items p cross join lateral (
+      select key,value from jsonb_each(coalesce(p.snapshot->'screenAccess'->'libraries','{}'::jsonb))
+      union all select key,value from jsonb_each(coalesce(p.snapshot->'screenAccess'->'completedLibraries','{}'::jsonb))
+    ) e
+    where p.instance_id=${instance.id} and p.kind in ('movie','show','season','episode')
+      and e.value->>'scanId'=(${scans}::jsonb->>e.key)
+      and e.value->>'sourceType' in ('Library','Virtual')
+    group by e.key`);
+  const byLibrary=new Map(sizes.map(row=>[row.library,row]));
+  return valid.flatMap(([libraryId,census])=>{
+    const size=byLibrary.get(libraryId);
+    return (size?.total??0)===census.total?[{libraryId,census,availableTotal:size?.availableTotal??0}]:[];
+  });
 }
 /** A visible folder is grantable only with complete, fresh inventory from an unchanged source account. */
 export async function verifiedScreenLibraries(context:JellyfinAccessContext) {
@@ -175,7 +195,7 @@ export async function tryReuseScreenAccess(context:JellyfinAccessContext):Promis
     const eligible=await eligibleScreenLibraries(tx,instance,proof);
     if(!eligible.length)return null;
     const inheritedId=crypto.randomUUID(),verifiedAt=new Date(),libraries=Object.fromEntries(eligible.map(({libraryId,census})=>[libraryId,census.scanId]));
-    const granted=await tx.execute<{id:string}>(sql`insert into availability (user_id,connection_id,provider_item_id,media_id,source_id,state,source,verified_at,scan_id)
+    const [granted]=await tx.execute<{count:number}>(sql`with granted as (insert into availability (user_id,connection_id,provider_item_id,media_id,source_id,state,source,verified_at,scan_id)
       select ${context.connection.userId}::uuid,${context.connection.id}::uuid,pi.id,pi.media_id,'default','available',
         jsonb_build_object('coastAccessKind','library-cache','coastSourceType','Library','coastAccessGeneration',${context.connection.accountGeneration}::text,
           'coastMembershipCount',e.evidence->'expectedMembers','coastLibraryId',e.library_id,'coastLibraryScanId',e.evidence->>'scanId'),${verifiedAt},${inheritedId}::uuid
@@ -184,14 +204,14 @@ export async function tryReuseScreenAccess(context:JellyfinAccessContext):Promis
           select key,value from jsonb_each(coalesce(pi.snapshot->'screenAccess'->'libraries','{}'::jsonb))
           union all select key,value from jsonb_each(coalesce(pi.snapshot->'screenAccess'->'completedLibraries','{}'::jsonb))
         ) entry
-        where (${sql.join(eligible.map(({libraryId,census})=>sql`(entry.key=${libraryId} and entry.value->>'scanId'=${census.scanId})`),sql` or `)})
+        where entry.value->>'scanId'=(${libraries}::jsonb->>entry.key)
           and entry.value->>'sourceType'='Library' order by entry.key limit 1
       ) e where pi.instance_id=${instance.id} and pi.kind in ('movie','show','season','episode')
       on conflict(user_id,connection_id,provider_item_id,source_id) do update set state='available',verified_at=excluded.verified_at,scan_id=excluded.scan_id,
-        source=excluded.source where availability.source->>'coastAccessKind'='library-cache' returning id`);
+        source=excluded.source where availability.source->>'coastAccessKind'='library-cache' returning 1) select count(*)::int as count from granted`);
     await tx.update(providerConnections).set({settings:sql`${providerConnections.settings} || jsonb_build_object('screenAccessInherited',
-      ${{accountGeneration:context.connection.accountGeneration,verifiedAt:verifiedAt.toISOString(),scanId:inheritedId,libraries,count:granted.length}}::jsonb)`})
+      ${{accountGeneration:context.connection.accountGeneration,verifiedAt:verifiedAt.toISOString(),scanId:inheritedId,libraries,count:granted.count}}::jsonb)`})
       .where(eq(providerConnections.id,context.connection.id));
-    return granted.length;
+    return granted.count;
   });
 }

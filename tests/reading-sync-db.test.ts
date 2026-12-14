@@ -301,6 +301,16 @@ run('Jellyfin comic permalinks populate Library without Collection and keep unsu
   expect(await db.select().from(s.trackingState).where(eq(s.trackingState.userId,user.id))).toHaveLength(0);
   expect(await db.select().from(s.readingProgress).where(eq(s.readingProgress.userId,user.id))).toHaveLength(0);
   expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toHaveLength(4);
+  const copies=page.slice(0,4).map(item=>({...item,Id:crypto.randomUUID().replaceAll('-','')}));
+  const nextScan=crypto.randomUUID();
+  const firstLinks=await importCost('Reading 4 new files for existing works',async()=>{
+   expect(await importJellyfinReading({adapter,connection,instance},copies,{access:true,scanId:nextScan})).toBe(4);
+  });
+  const linked=await db.select().from(s.availability).where(eq(s.availability.scanId,nextScan));
+  expect(linked).toHaveLength(4);
+  expect(new Set(linked.map(row=>row.mediaId))).toEqual(new Set(available.items.map(item=>item.id)));
+  expect(metadata).toHaveBeenCalledTimes(5);
+  expect(firstLinks).toBeLessThan(12);
  } finally {metadata.mockRestore();}
 });
 

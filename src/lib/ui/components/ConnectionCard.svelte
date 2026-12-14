@@ -121,6 +121,9 @@
   let importPlayback = $state(
     untrack(() => provider.connection?.settings.importPlayback !== false)
   );
+  function direction(importing:boolean,exporting:boolean){
+    return importing ? exporting?'Two-way':'Import only' : exporting?'Export only':'Off';
+  }
   const savedSync = $derived(traktPreferences(provider.connection?.settings ?? {}));
   let linkSync = $state(initialTraktSync());
   let traktSync = $state(untrack(() => structuredClone(savedSync)));
@@ -129,6 +132,7 @@
     if (key === initialized) return;
     initialized = key;
     traktSync = structuredClone(savedSync);
+    if(provider.connection?.settings.historyPending===true)traktSync.export.history=true;
     if (provider.provider === 'trakt')
       linkSync = provider.connection?.username ? structuredClone(savedSync) : initialTraktSync();
     liveRead = provider.connection?.settings.liveRead !== false;
@@ -174,9 +178,32 @@
     }catch(cause){error=message(cause);}
     finally{busy=false;}
   }
-  function saveTraktSync() {
-    const account = provider.connection!;
-    return action(`providers/${account.id}/sync`, { traktSync, accountGeneration: account.accountGeneration }, 'Sync preferences saved.');
+  async function initialFill(service:'Trakt'|'Jellyfin') {
+    const account=provider.connection!;
+    const response=await action<{id:string;destination:string;eligible:number;existing:number;undated:number;conflicts:number;waiting:number}>(
+      `providers/${account.id}/history-preview`,{accountGeneration:account.accountGeneration});
+    if(!response)return;
+    const p=response.result;
+    const scope=service==='Trakt'
+      ? `${p.eligible} dated plays from all Coast sources to check. ${p.existing} linked plays and ${p.undated} undated plays will be skipped. Enable multiple plays in Trakt first. Otherwise a rewatch can replace an earlier play.`
+      : `${p.eligible} available titles to check. ${p.waiting} will wait for availability. Coast fills empty tracking fields and sends watched status, verified play count and the latest known date. Individual dates stay in Coast.`;
+    if(window.confirm(`Sync Coast history with ${service} account ${p.destination}?\n\n${scope}\n\n${p.conflicts} known conflicts. Coast checks the destination before writing, skips conflicts and syncs future changes automatically.`))return p.id;
+  }
+  async function saveJellyfinSync(){
+    const account=provider.connection!;
+    const enabled=reconcileTracking;
+    const initial=enabled&&account.settings.historyApproved!==true;
+    const previewId=initial?await initialFill('Jellyfin'):undefined;
+    if(initial&&!previewId)return;
+    return action(`providers/${account.id}/reconciliation`,{enabled,accountGeneration:account.accountGeneration,previewId},'Tracking preference saved.');
+  }
+  async function saveTraktSync() {
+    const account=provider.connection!;
+    const selection=$state.snapshot(traktSync);
+    const initial=selection.export.history&&account.settings.historyApproved!==true;
+    const previewId=initial?await initialFill('Trakt'):undefined;
+    if(initial&&!previewId)return;
+    return action(`providers/${account.id}/sync`,{traktSync:selection,accountGeneration:account.accountGeneration,previewId},'Sync preferences saved.');
   }
   reportFailure(()=>error);
   reportFailure(()=>scanStatus.error ? `Could not refresh scan progress: ${scanStatus.error}` : scan?.state === 'failed' ? scan.error : '');
@@ -186,6 +213,13 @@
 {#snippet controls()}
   {#if provider.connection?.status === 'connected'}<p class="settings-field-help">
       Connected as {provider.connection.username}
+      {#if provider.provider==='trakt'}
+        · {direction(Object.values(savedSync.import).some(Boolean),Object.values(savedSync.export).some(Boolean))}
+      {:else if provider.provider==='jellyfin'}
+        · {direction(provider.connection.settings.importPlayback!==false,provider.connection.settings.reconcileTracking===true)} for automatic tracking
+      {:else if provider.provider==='steam'}
+        · {Object.values(steamImports).some(Boolean)?'Import only':'Off'}
+      {/if}
     </p>
     {#if provider.provider === 'jellyfin'}<div class="stack">
         <SettingsSwitch descriptionBelow label="Import playback activity" icon="download" bind:checked={importPlayback} disabled={busy}
@@ -205,11 +239,11 @@
           >
         </div>
         <p class="settings-field-help">
-          The next scheduled sync imports existing playback activity. Review unresolved differences in Sync conflicts.
+          When enabled, scheduled sync imports playback activity. Review unresolved differences in Sync conflicts.
         </p>
         <SettingsSwitch descriptionBelow label="Fill missing tracking in Jellyfin" icon="jellyfin" bind:checked={reconcileTracking} disabled={busy}
-          description="Send Coast tracking to Jellyfin when a title becomes available and its tracking fields are empty. Your conflict preference handles differences." />
-        <div><Button  disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/reconciliation`,{enabled:reconcileTracking},'Tracking preference saved.')}>Save tracking preference</Button></div>
+          description="Send Coast tracking to Jellyfin when a title becomes available and its tracking fields are empty. Existing plays and resume positions are kept for review." />
+        <div><Button  disabled={busy} onclick={saveJellyfinSync}>Save tracking preference</Button></div>
         <SettingsSwitch descriptionBelow label="Sync confirmed watch removals to Jellyfin" icon="history" bind:checked={syncWatchRemovals} disabled={busy} />
         <div><Button disabled={busy} onclick={()=>action(`providers/${provider.connection!.id}/watch-removals`,
           {enabled:syncWatchRemovals,accountGeneration:provider.connection!.accountGeneration},
@@ -232,7 +266,7 @@
         <Button disabled={busy} onclick={saveTraktSync}>Save sync preferences</Button>
       </div>
       <p class="settings-field-help">
-        Coast keeps track of which activity came from Trakt.
+        {#if provider.connection.settings.historyPending || (savedSync.export.history && !provider.connection.settings.historyApproved)}Save to preview history for this account. History export is paused until you confirm.{:else}Coast keeps track of which activity came from Trakt.{/if}
       </p>
       {#if savedSync.export.collection && traktSync.export.collection}
         {#key provider.connection.accountGeneration}<CollectionProjectionSettings connectionId={provider.connection.id} settings={provider.connection.settings} {sources} />{/key}

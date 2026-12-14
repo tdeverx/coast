@@ -16,7 +16,7 @@ const enabled=process.env.COAST_DB_TEST==='1',run=enabled?test:test.skip;
 const tag=crypto.randomUUID(),albumExternal='a'.repeat(32),trackExternal='b'.repeat(32);
 const remote={Played:false,PlayCount:0,PlaybackPositionTicks:0,IsFavorite:false};
 const writes:Record<string,unknown>[]=[],reads:string[]=[];
-let screenCopies:Record<string,unknown>[]=[];
+let screenCopies:Record<string,unknown>[]=[],musicReads=0;
 let screenPageSize=1;
 let failure=false,userId:string,trackId:string,albumId:string,connection:typeof s.providerConnections.$inferSelect,instance:typeof s.providerInstances.$inferSelect,oldConfig:Record<string,unknown>|null=null;
 const album={Id:albumExternal,Type:'MusicAlbum',Name:'Reconciliation album',ChildCount:1,ProviderIds:{MusicBrainzReleaseGroup:crypto.randomUUID()}};
@@ -33,7 +33,7 @@ const adapter=new JellyfinAdapter(async(path,init)=>{
   const offset=Number(url.searchParams.get('startIndex')??0);
   return {Items:items===screenCopies?items.slice(offset,offset+screenPageSize):items,TotalRecordCount:items.length,StartIndex:offset};
  }
- if(url.pathname===`/Users/${tag}/Items/${trackExternal}`)return track;
+ if(url.pathname===`/Users/${tag}/Items/${trackExternal}`){musicReads++;return track;}
  if(url.pathname.startsWith('/UserItems/')){const body=JSON.parse(String(init?.body));writes.push(body);Object.assign(remote,body);return remote;}
  if(url.pathname.startsWith('/UserFavoriteItems/')){remote.IsFavorite=init?.method==='POST';writes.push({IsFavorite:remote.IsFavorite});return remote;}
  throw new Error(`Unexpected fixture request ${path}`);
@@ -61,6 +61,14 @@ run('late mappings deliver retained music intent independently of import opt-out
  const actions=await db.select().from(s.outboxActions).where(and(eq(s.outboxActions.connectionId,connection.id),eq(s.outboxActions.kind,'jellyfin.reconcile')));
  for(const action of actions)await executeJellyfinUserState(userId,connection.id,action.payload,context());
  expect(remote.PlayCount).toBe(2);expect(remote.IsFavorite).toBe(true);expect(writes.some(w=>'LastPlayedDate' in w)).toBe(false);
+ const before={writes:writes.length,reads:musicReads};
+ for(const action of actions)await executeJellyfinUserState(userId,connection.id,action.payload,context());
+ expect(writes).toHaveLength(before.writes);
+ expect(musicReads-before.reads).toBe(actions.length);
+ // An inconsistent Played flag still needs repair even with the right count.
+ remote.Played=false;
+ await executeJellyfinUserState(userId,connection.id,{mediaId:trackId,field:'watched',value:true,playCount:2},context());
+ expect(writes.slice(before.writes)).toEqual([{Played:true,PlayCount:2}]);
  expect(await db.select().from(s.reconciliationIntents).where(eq(s.reconciliationIntents.connectionId,connection.id))).toHaveLength(0);
  expect((await db.select().from(s.musicListens).where(eq(s.musicListens.userId,userId)))).toHaveLength(2);
 });

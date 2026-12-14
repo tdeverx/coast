@@ -100,16 +100,16 @@ export async function historyBackfillSource(db: Pick<Tx,'execute'>, userId: stri
 
 /** Seed existing native state once, in the same transaction as explicit export consent. */
 export async function enqueueExistingTraktShowTracking(
-  tx: Tx, connection: typeof providerConnections.$inferSelect, previous?: Record<string, unknown>
+  tx: Tx, connection: typeof providerConnections.$inferSelect, previous?: Record<string, unknown>,previewId?:string
 ) {
   const before = traktPreferences(previous ?? {}).export;
   const selected = traktPreferences(connection.settings).export;
   const { userId, id: connectionId, accountGeneration } = connection;
-  if (selected.history && !before.history && await canSeedHistory(tx,connectionId)) {
+  if (selected.history && (previewId||!before.history) && await canSeedHistory(tx,connectionId)) {
     if (!connection.syncAccountId) throw new AppError(409,'Verify the Trakt account before enabling history export.');
-    const sourceAccountId = await historyBackfillSource(tx,userId,connection.syncAccountId);
+    const sourceAccountId = previewId?null:await historyBackfillSource(tx,userId,connection.syncAccountId);
     await tx.insert(outboxActions).values({ userId, connectionId, accountGeneration, kind:'trakt.export',
-      payload:{category:'history', backfill:true, sourceAccountId, destinationAccountId:connection.syncAccountId, before:new Date().toISOString(), _jobPurpose:'scheduled'},
+      payload:{category:'history', backfill:true, previewId,sourceAccountId, destinationAccountId:connection.syncAccountId, before:new Date().toISOString(), _jobPurpose:'scheduled'},
       compactionKey:'trakt-history-backfill' });
   }
   const seedStatus = selected.trackingStatus && !before.trackingStatus;

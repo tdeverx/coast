@@ -53,8 +53,21 @@ const traversalKinds = serviceTraversalKinds.filter(kind => !kind.endsWith('.liv
 // SQL fragments use only internal aliases and constant job kinds. Display and
 // execution share the same urgency calculation, including completed setup work.
 const sqlKinds = (kinds: readonly string[]) => `(${kinds.map(kind => `'${kind}'`).join(',')})`;
+function initialImportSql(action: string, connection?: string) {
+  const generation = connection ? `coalesce(${action}.account_generation,${connection}.account_generation)::text`
+    : `coalesce(${action}.account_generation::text,'null')`;
+  return `${action}.kind IN ('jellyfin.bootstrap','jellyfin.sync','trakt.import','trakt.lists-import','steam.sync')
+    AND (${action}.kind<>'jellyfin.sync' OR NOT EXISTS(SELECT 1 FROM sync_checkpoints personal
+      WHERE personal.connection_id=${action}.connection_id AND personal.kind='jellyfin-personal'
+        AND personal.completed_at IS NOT NULL AND personal.scan_id IS NULL))
+    AND NOT EXISTS (SELECT 1 FROM sync_checkpoints checkpoint WHERE checkpoint.connection_id=${action}.connection_id
+      AND checkpoint.kind='initial:'||${action}.kind||':'||${generation} AND checkpoint.completed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM outbox_actions completed WHERE completed.connection_id=${action}.connection_id
+      AND completed.kind=${action}.kind AND completed.account_generation IS NOT DISTINCT FROM ${action}.account_generation
+      AND completed.state='succeeded')`;
+}
 function jobPrioritySql(action: string, connection: string) {
-  return `CASE WHEN ${action}.kind IN ('jellyfin.bootstrap','jellyfin.sync','trakt.import','trakt.lists-import','steam.sync') AND (${action}.kind<>'jellyfin.sync' OR NOT EXISTS(SELECT 1 FROM sync_checkpoints personal WHERE personal.connection_id=${action}.connection_id AND personal.kind='jellyfin-personal' AND personal.completed_at IS NOT NULL AND personal.scan_id IS NULL)) AND NOT EXISTS (SELECT 1 FROM sync_checkpoints checkpoint WHERE checkpoint.connection_id=${action}.connection_id AND checkpoint.kind='initial:'||${action}.kind||':'||coalesce(${action}.account_generation,${connection}.account_generation)::text AND checkpoint.completed_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM outbox_actions completed WHERE completed.connection_id=${action}.connection_id AND completed.kind=${action}.kind AND completed.account_generation IS NOT DISTINCT FROM ${action}.account_generation AND completed.state='succeeded') THEN 0 WHEN ${action}.payload->>'_jobPurpose' IN ('playback','bootstrap') THEN 0 WHEN ${action}.payload->>'_jobPurpose' IN ('interactive','manual') THEN 1 WHEN ${action}.payload->>'_jobPurpose'='live' THEN 2 WHEN ${action}.payload->>'_jobPurpose'='scheduled' THEN 3 WHEN ${action}.kind NOT IN ${sqlKinds(maintenanceKinds)} THEN 1 WHEN ${action}.kind LIKE '%.live' OR ${action}.kind='jellyfin.streams' THEN 2 ELSE 3 END`;
+  return `CASE WHEN ${initialImportSql(action,connection)} THEN 0 WHEN ${action}.payload->>'_jobPurpose' IN ('playback','bootstrap') THEN 0 WHEN ${action}.payload->>'_jobPurpose' IN ('interactive','manual') THEN 1 WHEN ${action}.payload->>'_jobPurpose'='live' THEN 2 WHEN ${action}.payload->>'_jobPurpose'='scheduled' THEN 3 WHEN ${action}.kind NOT IN ${sqlKinds(maintenanceKinds)} THEN 1 WHEN ${action}.kind LIKE '%.live' OR ${action}.kind='jellyfin.streams' THEN 2 ELSE 3 END`;
 }
 function agedPrioritySql(action: string, connection: string) {
   return `greatest(0,(${jobPrioritySql(action,connection)})-floor(extract(epoch from (now()-${action}.next_attempt_at))/30)::integer)`;
@@ -381,6 +394,22 @@ function metadataFailureProvider(error:unknown):JobFailure['provider']{
   return stage==='openlibrary-metadata'?'openlibrary':stage==='comic-vine-metadata'?'comic-vine':stage==='tmdb-metadata'?'tmdb':undefined;
 }
 
+// Coalesce only workers waiting in the same turn. Drop the shared promise
+// before issuing SQL. A new arrival must see any work enqueued since dispatch.
+const probes=new WeakMap<ReturnType<typeof getSql>,Promise<boolean>>();
+function queueMayNeedWork(database:ReturnType<typeof getSql>){
+  const pending=probes.get(database);
+  if(pending)return pending;
+  const probe=new Promise<void>(resolve=>setImmediate(resolve)).then(async()=>{
+    probes.delete(database);
+    const [possible]=await database`select 1 from outbox_actions
+      where state in ('pending','failed')
+        or (state='running' and locked_at < now() - interval '5 minutes') limit 1`;
+    return !!possible;
+  });
+  probes.set(database,probe);
+  return probe;
+}
 export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | null> {
   // Serialize claims, preserve mutable account ordering, and prioritize initial imports.
 
@@ -388,23 +417,21 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
   // Idle peers poll throughout long provider reads. Avoid opening a claim
   // transaction only when even its maintenance statements have nothing to do.
   // Never cache a negative probe or use a positive one to claim an action.
-  const [possible] = await database`select 1 from outbox_actions
-    where state in ('pending','failed')
-      or (state='running' and locked_at < now() - interval '5 minutes') limit 1`;
-  if (!possible) return null;
+  if(!await queueMayNeedWork(database))return null;
   return database.begin(async (sql) => {
-  // These are lazy SQL fragments, not standalone transaction queries. Bun
-  // registers tx.unsafe() in its pending set and rejects the unawaited fragment
-  // on disconnect, even when the containing query/transaction is caught.
     await sql`SELECT pg_advisory_xact_lock(hashtextextended('queue-claim', 0))`;
     await sql`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, next_attempt_at = NOW(), updated_at = NOW()
       WHERE state = 'running' AND locked_at < NOW() - INTERVAL '5 minutes'`;
     await sql`update outbox_actions set state='cancelled',last_error='Disabled in feature settings.',updated_at=now() where id in (select id from outbox_actions where state in ('pending','failed') and not coast_job_allowed(user_id,kind,payload) order by id limit 100 for update skip locked)`;
-    const [row] =
-      await sql`UPDATE outbox_actions SET state = 'running', attempts = attempts + 1, locked_at = NOW(), updated_at = NOW()
-        WHERE id = (${database.unsafe(queueSelectionSql(urgentOnly,true))}) RETURNING *, coalesce((SELECT instance_id FROM provider_connections WHERE id = connection_id), (SELECT id FROM provider_instances WHERE kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule') AND kind like provider||'.%' AND id::text=payload->>'instanceId')) AS instance_id`;
-    const initial = row && ['jellyfin.bootstrap','jellyfin.sync','trakt.import','trakt.lists-import','steam.sync'].includes(row.kind)
-      ? (await sql`SELECT NOT EXISTS(SELECT 1 FROM outbox_actions WHERE connection_id=${row.connection_id} AND kind=${row.kind} AND account_generation IS NOT DISTINCT FROM ${row.account_generation}::uuid AND state='succeeded') AND NOT EXISTS(SELECT 1 FROM sync_checkpoints WHERE connection_id=${row.connection_id} AND kind=${'initial:'+row.kind+':'+row.account_generation} AND completed_at IS NOT NULL) AND (${row.kind}<>'jellyfin.sync' OR NOT EXISTS(SELECT 1 FROM sync_checkpoints WHERE connection_id=${row.connection_id} AND kind='jellyfin-personal' AND completed_at IS NOT NULL AND scan_id IS NULL)) AS first`)[0].first : false;
+    // Read first-import evidence in the claim's snapshot. Only internal SQL
+    // fragments are interpolated and the complete transaction query is awaited.
+    const [row] = await sql.unsafe(`UPDATE outbox_actions SET state = 'running', attempts = attempts + 1,
+        locked_at = NOW(), updated_at = NOW() WHERE id = (${queueSelectionSql(urgentOnly,true)})
+        RETURNING *, (${initialImportSql('outbox_actions')}) AS initial_import,
+          coalesce((SELECT instance_id FROM provider_connections WHERE id = connection_id),
+            (SELECT id FROM provider_instances WHERE kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','igdb.steam-metadata','igdb.game-credits','trakt.air-schedule')
+              AND kind like provider||'.%' AND id::text=payload->>'instanceId')) AS instance_id`);
+    const initial = row?.initial_import;
     return row
       ? {
           id: row.id,
@@ -442,11 +469,13 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
       held.push(key);
     }
     await refreshDiagnosticConfig();
-    if(action.purpose==='bootstrap')await getSql()`UPDATE outbox_actions SET payload=payload||'{"_jobPurpose":"bootstrap"}'::jsonb WHERE id=${action.id} AND state='running' AND attempts=${action.attempts}`;
     // A promotion may arrive after the claim, before this worker is registered.
     // Read its current intent so the first provider request uses that priority.
     registerJobRequestPriority(action.id, action.priority ?? 1);
-    const [current]=await getSql()`SELECT payload FROM outbox_actions WHERE id=${action.id} AND state='running' AND attempts=${action.attempts}`;
+    const [current] = action.purpose === 'bootstrap' && action.payload._jobPurpose !== 'bootstrap'
+      ? await getSql()`UPDATE outbox_actions SET payload=payload||'{"_jobPurpose":"bootstrap"}'::jsonb
+          WHERE id=${action.id} AND state='running' AND attempts=${action.attempts} RETURNING payload`
+      : await getSql()`SELECT payload FROM outbox_actions WHERE id=${action.id} AND state='running' AND attempts=${action.attempts}`;
     if(!current)return true;
     action.payload=current.payload;
     action.purpose=readJobPurpose(current.payload,action.purpose ?? 'interactive');
@@ -463,9 +492,12 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
       }, 20_000);
       heartbeat.unref();
       try {
+        let allowed: boolean;
         if (action.connectionId) {
           const [connection] =
-            await getSql()`SELECT c.id, c.account_generation, c.credentials is not null as has_credentials, case when c.settings ? 'traktSync' then jsonb_build_object('traktSync',c.settings->'traktSync')
+            await getSql()`SELECT c.id, c.account_generation, c.credentials is not null as has_credentials,
+              coast_job_allowed(c.user_id,${action.kind},${action.payload}::jsonb) as allowed,
+              case when c.settings ? 'traktSync' then jsonb_build_object('traktSync',c.settings->'traktSync')
               when c.settings ? 'traktAccess' then jsonb_build_object('traktAccess',c.settings->'traktAccess') else '{}'::jsonb end as trakt_scope, i.provider FROM provider_connections c JOIN provider_instances i ON i.id = c.instance_id JOIN users u ON u.id = c.user_id
           WHERE c.id = ${action.connectionId} AND c.user_id = ${action.userId} AND c.status = 'connected' AND i.enabled AND NOT u.disabled`;
           if (
@@ -480,9 +512,12 @@ export async function runQueueOnce(urgentOnly=false): Promise<boolean> {
               where id=${action.id} and state='running' and attempts=${action.attempts}`;
             return true;
           }
+          allowed = connection.allowed;
+        } else {
+          const [admission]=await getSql()`select coast_job_allowed(${action.userId}::uuid,${action.kind},${action.payload}::jsonb) as allowed`;
+          allowed = admission.allowed;
         }
-        const [admission]=await getSql()`select coast_job_allowed(${action.userId}::uuid,${action.kind},${action.payload}::jsonb) as allowed`;
-        if(!admission.allowed)throw new AppError(403,'This task is disabled by Coast feature settings.','feature_disabled');
+        if(!allowed)throw new AppError(403,'This task is disabled by Coast feature settings.','feature_disabled');
         const handler = handlers.get(action.kind);
         if (!handler) throw new PermanentActionError('This action type is no longer supported.');
         const outcome = await handler(action);
@@ -686,7 +721,10 @@ async function actionDetails(ids: string[]) {
         phase?: string;
         stageProcessed?: number; stageTotal?: number | null; startedAt?: string;
       } | null>`case when ${outboxActions.kind} in ('jellyfin.sync','jellyfin.library') and ${outboxActions.payload}->'_checkpoint'->>'task'='jellyfin-reading-access' and ${outboxActions.payload}->'_checkpoint'->>'done'='false' then jsonb_build_object('phase','reading','processed',${outboxActions.payload}->'_checkpoint'->'offset','total',${outboxActions.payload}->'_checkpoint'->'total') when ${outboxActions.kind}='tmdb.refresh' and (${providerInstances.settings}->'metadataScan'->>'startedAt')::timestamptz >= ${outboxActions.createdAt} and (${outboxActions.state} in ('pending','running') or (${providerInstances.settings}->'metadataScan'->>'startedAt')::timestamptz <= ${outboxActions.updatedAt}) then ${providerInstances.settings}->'metadataScan' when ${outboxActions.kind}='jellyfin.library' and (${providerInstances.settings}->'libraryScan'->>'startedAt')::timestamptz >= ${outboxActions.createdAt} and (${outboxActions.state} in ('pending','running') or (${providerInstances.settings}->'libraryScan'->>'startedAt')::timestamptz <= ${outboxActions.updatedAt}) then ${providerInstances.settings}->'libraryScan' when ${outboxActions.kind}='jellyfin.bootstrap' and (${providerConnections.settings}->'initialSync'->>'startedAt')::timestamptz >= ${outboxActions.createdAt} and (${outboxActions.state} in ('pending','running') or (${providerConnections.settings}->'initialSync'->>'startedAt')::timestamptz <= ${outboxActions.updatedAt}) then ${providerConnections.settings}->'initialSync' when ${outboxActions.kind}='jellyfin.sync' and (${providerConnections.settings}->'userSync'->>'startedAt')::timestamptz >= ${outboxActions.createdAt} and (${outboxActions.state} in ('pending','running') or (${providerConnections.settings}->'userSync'->>'startedAt')::timestamptz <= ${outboxActions.updatedAt}) then ${providerConnections.settings}->'userSync'
-        when ${outboxActions.kind}='steam.sync' then (select jsonb_build_object('phase','owned-games','processed',j.data->'next','total',jsonb_array_length(j.data->'items')) from provider_job_snapshots j where j.action_id=${outboxActions.id})
+        when ${outboxActions.kind}='steam.sync' then (select jsonb_build_object('phase','owned-games','processed',
+          case when ${outboxActions.payload}->'_checkpoint'->>'task'='steam-ownership'
+            and ${outboxActions.payload}->'_checkpoint'->>'scanId'=j.data->>'scanId'
+            then ${outboxActions.payload}->'_checkpoint'->'next' else j.data->'next' end,'total',jsonb_array_length(j.data->'items')) from provider_job_snapshots j where j.action_id=${outboxActions.id})
         when ${outboxActions.kind}='steam.achievements' and ${outboxActions.payload}->'_checkpoint'->>'task'='steam-achievements' then jsonb_build_object('phase','achievements','processed',${outboxActions.payload}->'_checkpoint'->'next','total',jsonb_array_length(${outboxActions.payload}->'_checkpoint'->'titles'))
         when ${outboxActions.kind} in ('trakt.import','trakt.lists-import') then (select jsonb_build_object('phase','trakt-'||case when t.category like 'list:%' then 'list' else t.category end||'-'||t.phase,'processed',(select count(*) from trakt_import_records r where r.stage_id=t.id and (t.phase='fetching' or r.applied)),'total',case when t.phase='fetching' then null else (select count(*) from trakt_import_records r where r.stage_id=t.id) end) from trakt_import_stages t where t.action_id=${outboxActions.id} and t.phase<>'done' order by t.updated_at desc limit 1)
         else null end`,

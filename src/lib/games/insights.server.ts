@@ -1,32 +1,19 @@
+import { ProviderQueueBusyError } from '#lib/server/security/request-priority.js';
+import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
+import { JobYield, assertJobLease } from '#lib/server/queue/execution.js';
 import * as v from 'valibot';
 import {and,eq,sql,inArray} from 'drizzle-orm';
 import {getDb} from '#lib/server/db/index.js';
 import {games,gameExternalIds,providerInstances,gameAchievements as achievementDefinitions,gameAchievementStates} from '#lib/server/db/schema.js';
 import {gameDetails,gamePresentationMetadata} from '#lib/core/games/service.server.js';
 import {requireFeature} from '#lib/server/features.js';
-import {igdbEnrichment} from '#lib/providers/igdb/service.server.js';
+import {igdbEnrichmentBatch} from '#lib/providers/igdb/service.server.js';
 import {steamReviews} from '#lib/providers/steam/reviews.server.js';
 import {gameCard} from './presentation';
 import {storedGameCredits,storedProviderCredits} from './credits.server';
 import type {GameCatalogueFacts} from './model';
 import type {GameInsights} from './enrichment';
 import {AppError} from '#lib/server/security/errors.js';
-/** Shared, bounded provider enrichment. The page's hero never waits for this read. */
-export async function refreshGameEnrichment(gameId:string,signal:AbortSignal,instanceId?:string){
- const [record]=await getDb().select({facts:games.catalogueFacts}).from(games).where(eq(games.id,gameId));
- if(!record)return {} as GameCatalogueFacts;
- const [identity]=await getDb().select().from(gameExternalIds).where(and(eq(gameExternalIds.gameId,gameId),eq(gameExternalIds.provider,'igdb'))).limit(1);
- const failures:string[]=[];const patch:Partial<GameCatalogueFacts>={};
- let enrichment=record.facts.enrichment;
- const fresh=enrichment&&Date.parse(enrichment.checkedAt)>Date.now()-(enrichment.incomplete?.length?3600000:7*86400000);
- if(identity&&!fresh){
-  const [instance]=await getDb().select({id:providerInstances.id}).from(providerInstances).where(and(eq(providerInstances.provider,'igdb'),eq(providerInstances.enabled,true),sql`${providerInstances.credentials} is not null`,instanceId?eq(providerInstances.id,instanceId):undefined)).limit(1);
-  if(instance)try{enrichment=await igdbEnrichment(instance.id,identity.externalId,signal);patch.enrichment=enrichment;}catch(cause){signal.throwIfAborted();failures.push('IGDB details');}
- }
- signal.throwIfAborted();
- if(Object.keys(patch).length)await getDb().update(games).set({catalogueFacts:sql`${games.catalogueFacts} || ${patch}::jsonb`}).where(eq(games.id,gameId));
- return {...record.facts,...patch,enrichmentFailures:failures};
-}
 export async function gameInsights(userId:string,id:string,version:string|null,_signal:AbortSignal):Promise<GameInsights>{
  await requireFeature(userId,'game');
  const item=await gameDetails(userId,id,version);
@@ -55,15 +42,66 @@ function storedReviewPage(facts:GameCatalogueFacts,cursor:string){
  const saved=facts.reviews;if(!saved||saved.language!=='english')return {items:[],summary:undefined,cursor:undefined};
  return {items:saved.items.slice(offset,offset+20),summary:offset===0?saved.summary:undefined,cursor:saved.items.length>offset+20?String(offset+20):undefined};
 }
-export async function refreshGameReviews(gameId:string,signal:AbortSignal){
- const [game]=await getDb().select({facts:games.catalogueFacts}).from(games).where(eq(games.id,gameId));
- if(!game||game.facts.reviews&&Date.parse(game.facts.reviews.checkedAt)>Date.now()-86400000)return;
- const [steam]=await getDb().select().from(gameExternalIds).where(and(eq(gameExternalIds.gameId,gameId),eq(gameExternalIds.provider,'steam'))).limit(1);
- if(!steam)return;
+async function readReviews(appId:string,signal:AbortSignal){
  const items:import('#lib/media/details.js').Review[]=[],seen=new Set<string>();let cursor='*',summary:import('#lib/providers/steam/reviews.server.js').SteamReviews['summary'];
- for(let page=0;page<3&&cursor;page++){const result=await steamReviews(steam.externalId,signal,cursor);summary??=result.summary;for(const item of result.items)if(!seen.has(item.id)){seen.add(item.id);items.push(item);}cursor=result.cursor??'';}
- signal.throwIfAborted();const reviews={checkedAt:new Date().toISOString(),language:'english' as const,items,summary};
- await getDb().update(games).set({catalogueFacts:sql`${games.catalogueFacts} || ${{reviews}}::jsonb`}).where(eq(games.id,gameId));
+ for(let page=0;page<3&&cursor&&items.length<60;page++){const result=await steamReviews(appId,signal,cursor);summary??=result.summary;for(const item of result.items)if(items.length<60&&!seen.has(item.id)){seen.add(item.id);items.push(item);}cursor=result.cursor??'';}
+ signal.throwIfAborted();
+ return {checkedAt:new Date().toISOString(),language:'english' as const,items,summary};
+}
+
+// Reload aliases after details import. Match the previous component on commit so
+// concurrent refreshes and newly linked aliases cannot overwrite fresher data.
+export async function refreshGameInsightsBatch(instanceId:string,ids:string[],signal:AbortSignal,onReviewFailure:(cause:unknown)=>void){
+ if(!ids.length)return 0;
+ type Row={id:string;igdb:string;steam:string|null;enrich:boolean;reviews:boolean;prior:string};
+ const rows=await getDb().execute<Row>(sql`select g.id,x.external_id igdb,
+   (select min(external_id) from game_external_ids where game_id=g.id and provider='steam') steam,
+   coalesce((catalogue_facts#>>'{enrichment,checkedAt}')::timestamptz,'epoch')<now()-
+    case when jsonb_array_length(coalesce(catalogue_facts#>'{enrichment,incomplete}','[]'))>0
+      then interval '1 hour' else interval '7 days' end as enrich,
+   coalesce((catalogue_facts#>>'{reviews,checkedAt}')::timestamptz,'epoch')<now()-interval '1 day' as reviews,
+   md5(jsonb_build_array(catalogue_facts->'reviews',catalogue_facts->'enrichment')::text) prior
+   from games g join game_external_ids x on x.game_id=g.id and x.provider='igdb'
+   where x.external_id in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`);
+ const due=Array.from(rows as Row[]).filter(row=>row.enrich||row.reviews&&row.steam);
+ if(!due.length)return 0;
+ const patches=due.map(row=>({...row,patch:{} as Partial<GameCatalogueFacts>,failed:false}));
+ const igdb=due.filter(row=>row.enrich).map(row=>row.igdb);
+ async function enrich(){
+  if(!igdb.length)return;
+  const values=await igdbEnrichmentBatch(instanceId,igdb,signal);
+  for(const row of patches)if(row.enrich){
+   const facts=values.get(row.igdb);
+   if(facts)row.patch.enrichment=facts;
+   else row.failed=true;
+  }
+ }
+ async function reviews(){
+  for(const row of patches)if(row.reviews&&row.steam){
+   try{row.patch.reviews=await readReviews(row.steam,signal);}
+   catch(error){
+    signal.throwIfAborted();
+    if(error instanceof JobYield || error instanceof ProviderQueueBusyError ||
+      error instanceof ProviderHttpError && [401,403,429].includes(error.status))throw error;
+    onReviewFailure(error);
+    row.failed=true;
+   }
+  }
+ }
+ // Independent origins retain transport pacing. Drain both before yielding.
+ const finished=await Promise.allSettled([enrich(),reviews()]);
+ for(const result of finished)if(result.status==='rejected')throw result.reason;
+ signal.throwIfAborted();
+ await getDb().transaction(async tx=>{
+  await assertJobLease(tx,true);
+  await tx.execute(sql`update games g set catalogue_facts=g.catalogue_facts||p.patch||
+    case when p.failed then jsonb_build_object('metadataRetryAt',(now()+interval '1 hour')::text) else '{}'::jsonb end
+    from jsonb_to_recordset(${JSON.stringify(patches)}::jsonb) p(id uuid,igdb text,steam text,patch jsonb,prior text,failed boolean)
+    where g.id=p.id and md5(jsonb_build_array(g.catalogue_facts->'reviews',g.catalogue_facts->'enrichment')::text)=p.prior
+    and exists(select 1 from game_external_ids x where x.provider='igdb' and x.game_id=g.id and x.external_id=p.igdb)
+    and (p.steam is null or exists(select 1 from game_external_ids x where x.provider='steam' and x.game_id=g.id and x.external_id=p.steam))`);
+ });
+ return patches.filter(p=>p.failed).length;
 }
 export async function gameProviderInsights(userId:string,instanceId:string,id:string,_signal:AbortSignal):Promise<GameInsights>{
  await requireFeature(userId,'game');

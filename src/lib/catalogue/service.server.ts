@@ -4,7 +4,7 @@ import { searchFallback, searchScore } from '#lib/search.js';
 import { providerSingleFlight } from '#lib/server/utils/provider-single-flight.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import {
@@ -590,6 +590,7 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
           mediaRelationships.kind,
         ],
         set: { position: sql`excluded.position` },
+        setWhere: sql`${mediaRelationships.position} is distinct from excluded.position`,
       });
   if (snapshot.collection) {
     const collection = await ingestMetadata({
@@ -615,6 +616,8 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
     await mapConcurrent(existing, 3, async seasonSnapshot => {
       const season = await ingestMetadata({...seasonSnapshot,children:undefined}, {showId:saved.id,complete:true});
       const changed = await changedEpisodes(saved.id,season.id,seasonSnapshot.seasonNumber!,seasonSnapshot.children ?? []);
+      if (changed.length > 1 && await getDb().transaction(tx =>
+        saveTmdbParts(tx, changed, {showId:saved.id, seasonId:season.id}))) return;
       for (const episode of changed)
         await ingestMetadata(episode, { showId: saved.id, seasonId: season.id });
     });
@@ -623,9 +626,89 @@ export async function importTmdbTitle(adapter: Tmdb, kind: DiscoverKind, id: str
     await ingestMetadata(snapshot, { mediaId: saved.id, complete: true });
   return saved;
 }
+// A collection and its movie summaries, or changes to already placed episodes.
+// Unknown episode slots, conflicting aliases and restorations need the ordinary
+// resolver. Decline the whole batch before writing anything in those cases.
+async function saveTmdbParts(tx: CatalogueTransaction, parts: Metadata[], season?: {showId:string; seasonId:string}) {
+  const language = parts[0].language || 'en-US';
+  const region = parts[0].region || 'GB';
+  if (parts.length > branchIdentityLimit || parts.some((part,i) =>
+    part.provider !== 'tmdb' || !part.externalId || part.externalIds || part.tasteFeatures !== undefined ||
+    part.kind !== (season ? 'episode' : i === 0 ? 'collection' : 'movie') ||
+    (part.language || 'en-US') !== language || (part.region || 'GB') !== region)) return;
+  const keys = parts.map(part => `tmdb:${part.kind}:${part.externalId}`);
+  if (new Set(keys).size !== keys.length) return;
+  await lockCatalogueIdentities(tx, keys, season?.showId);
+  const owners = await tx.execute<{ordinal:number; id:string; valid:boolean}>(sql`
+    select i.ordinal, m.id, (m.kind=i.kind and not m.catalogue_excluded
+      ${season ? sql`and exists(select 1 from episodes e where e.media_id=m.id
+        and e.show_id=${season.showId} and e.season_id=${season.seasonId}
+        and e.season_number=i.season and e.episode_number=i.episode)` : sql``}) as valid
+    from jsonb_to_recordset(${JSON.stringify(parts.map((part, ordinal) => ({
+      ordinal, kind:part.kind, external:part.externalId, season:part.seasonNumber, episode:part.episodeNumber,
+    })))}::text::jsonb) i(ordinal int, kind text, external text, season int, episode int)
+    join external_ids x on x.provider='tmdb' and x.media_kind=i.kind and x.external_id=i.external
+    join media m on m.id=x.media_id`);
+  const ids = owners.map(row => row.id);
+  if (owners.some(row => !row.valid) || new Set(ids).size !== ids.length ||
+      (season && owners.length !== parts.length)) return;
+  const known = new Map(owners.map(row => [row.ordinal,row.id]));
+  if (!season && !known.has(0)) return;
+  // Metadata can be shared through another provider alias. Read after its
+  // lock, retaining richer detail fields omitted from this partial response.
+  await lockCatalogueIdentities(tx, ids.map(id => 'metadata:'+id));
+  const prior = await tx.select().from(metadataSnapshots).where(and(
+    inArray(metadataSnapshots.mediaId,ids), eq(metadataSnapshots.provider,'tmdb'),
+    isNull(metadataSnapshots.instanceId), eq(metadataSnapshots.language,language), eq(metadataSnapshots.region,region)
+  ));
+  const snapshots = new Map(prior.map(row => [row.mediaId,row]));
+  const saved = parts.map((part,i) => ({part,id:known.get(i) ?? crypto.randomUUID()}));
+  const fresh = saved.filter((_,i) => !known.has(i));
+  if (fresh.length) {
+    await tx.insert(media).values(fresh.map(({part,id}) => ({id,...mediaValues('movie',snapshotValues(part))})));
+    await tx.insert(movies).values(fresh.map(({id}) => ({mediaId:id})));
+    await tx.insert(externalIds).values(fresh.map(({part,id}) => ({
+      mediaId:id, provider:'tmdb', mediaKind:'movie' as const, externalId:part.externalId,
+    })));
+  }
+  await tx.insert(metadataSnapshots).values(saved.map(({part,id}) => {
+    const previous = snapshots.get(id);
+    return {...previous, mediaId:id, provider:'tmdb', language, region,
+      ...snapshotPatch(part, previous, part.kind === 'collection')};
+  })).onConflictDoUpdate({
+    target:metadataSnapshots.id,
+    set:{title:sql`excluded.title`,originalTitle:sql`excluded.original_title`,overview:sql`excluded.overview`,
+      posterPath:sql`excluded.poster_path`,backdropPath:sql`excluded.backdrop_path`,releaseDate:sql`excluded.release_date`,
+      runtimeMinutes:sql`excluded.runtime_minutes`,genres:sql`excluded.genres`,certificate:sql`excluded.certificate`,
+      raw:sql`excluded.raw`,updatedAt:sql`excluded.updated_at`},
+    setWhere:sql`(metadata_snapshots.title,metadata_snapshots.original_title,metadata_snapshots.overview,
+      metadata_snapshots.poster_path,metadata_snapshots.backdrop_path,metadata_snapshots.release_date,
+      metadata_snapshots.runtime_minutes,metadata_snapshots.genres,metadata_snapshots.certificate,metadata_snapshots.raw)
+      is distinct from (excluded.title,excluded.original_title,excluded.overview,excluded.poster_path,
+      excluded.backdrop_path,excluded.release_date,excluded.runtime_minutes,excluded.genres,excluded.certificate,excluded.raw)`,
+  });
+  return saved.map(row => row.id);
+}
+
 async function importTmdbCollection(id: string, adapter: Tmdb) {
-  const snapshot = await adapter.collection(id),
-    saved = await ingestMetadata(snapshot);
+  const snapshot = await adapter.collection(id);
+  if (snapshot.externalId !== id || snapshot.kind !== 'collection' || snapshot.provider !== 'tmdb')
+    throw new CatalogueIdentityConflict();
+  const refreshed = await getDb().transaction(async tx => {
+    const ids = await saveTmdbParts(tx, [snapshot,...(snapshot.children ?? [])]);
+    if (!ids) return;
+    const [parentId,...children] = ids;
+    if (children.length) await tx.insert(mediaRelationships).values(children.map((childId,position) =>
+      ({parentId,childId,kind:'collection' as const,position}))).onConflictDoUpdate({
+        target: [mediaRelationships.parentId, mediaRelationships.childId, mediaRelationships.kind],
+        set: {position:sql`excluded.position`},
+        setWhere:sql`${mediaRelationships.position} is distinct from excluded.position`,
+      });
+    const [parent] = await tx.select().from(media).where(eq(media.id,parentId));
+    return parent;
+  });
+  if (refreshed) return refreshed;
+  const saved = await ingestMetadata(snapshot);
   for (const [position, part] of (snapshot.children ?? []).entries()) {
     const child = await ingestMetadata(part);
     await getDb()
@@ -634,6 +717,7 @@ async function importTmdbCollection(id: string, adapter: Tmdb) {
       .onConflictDoUpdate({
         target: [mediaRelationships.parentId, mediaRelationships.childId, mediaRelationships.kind],
         set: { position },
+        setWhere: sql`${mediaRelationships.position} is distinct from excluded.position`,
       });
   }
   await ingestMetadata(snapshot, { mediaId: saved.id, complete: true });

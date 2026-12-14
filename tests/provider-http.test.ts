@@ -168,7 +168,10 @@ beforeAll(async () => {
         return json({user:{username:'fixture',ids:{uuid:traktAccountId,slug:'fixture'}}});
       }
       if (path === `/search/trakt/${traktId}`) return json([{ movie: historyRecords[0].movie }]);
-      if (path.startsWith('/sync/history/movies/')) return json(exportedHistory);
+      if (path.startsWith('/sync/history/movies/')) {
+        // Even a short page needs a terminal page to prove no second receipt.
+        return json(url.searchParams.get('page')==='1'?exportedHistory:[]);
+      }
       if (path === '/sync/history' && request.method === 'GET')
         return json(url.searchParams.get('page') === '1' ? historyRecords : []);
       if (path === '/sync/history' && request.method === 'POST') {
@@ -1038,7 +1041,8 @@ run(
     for (let i = 0; i < 15 && requestCalls === 0; i++) await runQueueOnce();
     expect(requestCalls).toBe(1);
     const [stored] = await getDb().select().from(mediaRequests).where(eq(mediaRequests.id, a.id));
-    expect(stored.state).toBe('approved');
+    // Seerr returned an approved request with active media processing (3).
+    expect(stored.state).toBe('processing');
     expect(stored.externalId).toBe('1');
   }
 );

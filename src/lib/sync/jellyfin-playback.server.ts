@@ -102,6 +102,7 @@ export async function applyJellyfinPlaybackBatch(
       .where(and(eq(syncValues.connectionId, connectionId), inArray(syncValues.mediaId, ids)));
     const previous = new Map(baselines.map((row) => [row.mediaId + ':' + row.category, row]));
     const candidates: JellyfinPlaybackObservation[] = [];
+    const parentReceipts: (typeof syncValues.$inferInsert)[] = [];
     const resume = new Set<string>();
     for (const row of observations) {
       const current = clean.get(row.id);
@@ -158,9 +159,15 @@ export async function applyJellyfinPlaybackBatch(
       if (checks.length && !changed.length && !countChanged) {
         handled.add(row.id);
       } else if (!countChanged && changed.length === 1 && changed[0].category === 'favourite') {
-        // Parent playback is derived. Only the explicitly observed favourite
-        // needs a receipt. Leave first empty values for the guarded seed batch.
-        if (!video && row.favourite === false && !state && !previous.has(row.id + ':favourite')) continue;
+        // Episode playback can create parent state before the first favourite
+        // observation. A matching flag only needs a receipt under the page lock.
+        if (!video && row.favourite !== null && row.favourite === (state?.favourite ?? false)
+          && !previous.has(row.id + ':favourite')) {
+          const value = { value: row.favourite };
+          parentReceipts.push({ connectionId, mediaId: row.id, category: 'favourite', remote: value, agreed: value });
+          handled.add(row.id);
+          continue;
+        }
         favouriteOnly.add(row.id);
         if (writes.length && previous.has(row.id + ':favourite')) candidates.push(row);
       } else if (
@@ -193,6 +200,7 @@ export async function applyJellyfinPlaybackBatch(
       )
         candidates.push(row);
     }
+    if (parentReceipts.length) await tx.insert(syncValues).values(parentReceipts);
     if (candidates.length) {
       const applied = await writePlaybackChanges(
         tx,

@@ -1,6 +1,7 @@
 import { fail, redirect, isRedirect } from '@sveltejs/kit';
 import * as v from 'valibot';
-import { initialTraktSync } from '#lib/providers/trakt/access.js';
+import { previewHistory } from '#lib/sync/history-preview.server.js';
+import { initialTraktSync, traktSyncSchema } from '#lib/providers/trakt/access.js';
 import { updateSyncPreferences } from '#lib/providers/trakt/connection.server.js';
 import { provisioningOffer, provisionOnboarding, reconnectAssignedJellyfin } from '#lib/providers/jellyfin/provisioning.server.js';
 import { disconnectProvider } from '#lib/application/provider-sources.server.js';
@@ -95,7 +96,14 @@ export const actions = {
     try {
       const user=await pendingMember(locals,false), fields=await request.formData(), connection=await onboardingConnections(user.id);
       if(!connection.traktId) throw new AppError(409,'Connect Trakt first.');
-      await updateSyncPreferences(user.id,connection.traktId,{accountGeneration:fields.get('generation'),traktSync:syncChoices(fields)});
+      const traktSync=v.parse(traktSyncSchema,syncChoices(fields));
+      const accountGeneration=v.parse(v.pipe(v.string(),v.uuid()),fields.get('generation'));
+      const previewId=fields.get('previewId')??undefined;
+      if(traktSync.export.history&&!connection.sync.export.history&&!previewId){
+        const historyPreview=await previewHistory(user.id,connection.traktId,accountGeneration);
+        return {historyPreview:{...historyPreview,traktSync,accountGeneration}};
+      }
+      await updateSyncPreferences(user.id,connection.traktId,{accountGeneration,traktSync,previewId});
       return {success:true};
     }catch(cause){return failure(cause);}
   },

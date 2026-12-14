@@ -34,6 +34,13 @@ export async function reconcileJellyfinBatch(tx: Transaction, userId: string, co
             where v.connection_id=${connectionId} and v.category='history'
               and v.media_id=any(${`{${watchedIds.join(',')}}`}::uuid[])
               and not v.conflict and v.agreed='{"value":true}'::jsonb and v.remote=v.agreed
+              and not exists(select 1 from history_previews h join tracking_state t on t.user_id=${userId} and t.media_id=v.media_id
+                join availability seen on seen.media_id=t.media_id and seen.user_id=t.user_id and seen.connection_id=h.connection_id
+                  and seen.state='available' and seen.scan_id=${scanId}
+                where h.connection_id=v.connection_id and h.approved and (
+                  (seen.source#>>'{coastUserData,playCount}')::int is distinct from t.play_count
+                  or coalesce((seen.source#>>'{coastUserData,positionSeconds}')::real,0)>0
+                  or (seen.source#>>'{coastUserData,lastPlayedAt}')::timestamptz is distinct from t.last_watched_at))
               and exists(select 1 from availability a where a.user_id=${userId} and a.connection_id=v.connection_id
                 and a.media_id=v.media_id and a.state='available' and a.scan_id=${scanId})
               and not exists(select 1 from availability a where a.user_id=${userId} and a.connection_id=v.connection_id

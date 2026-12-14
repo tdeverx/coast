@@ -8,6 +8,9 @@ import { getTrakt } from '#lib/providers/trakt/connection.server.js';
 import { createTraktResolver } from '#lib/catalogue/trakt-identity.server.js';
 import { exportTargets } from '#lib/sync/trakt-identity.server.js';
 import { anthologyTmdb } from '#lib/catalogue/anthology.server.js';
+import { ProviderActionError } from '#lib/providers/contracts.js';
+import type { WatchTransaction } from '#lib/sync/watch-links.server.js';
+import { assertJobLease } from '#lib/server/queue/execution.js';
 import { PermanentActionError } from '#lib/server/queue/index.js';
 import { enqueueInTransaction } from '#lib/sync/changes.server.js';
 import { collectionCTE, collectionRead } from './query.server';
@@ -42,8 +45,10 @@ export async function readProjectionRemote(adapter:TraktAdapter):Promise<Map<str
   const result=new Map<string,Entry>();
   for(let page=1;page<=10000;page++){
     const items=await adapter.read('collection',page);
+    if(!items.length)break;
+    await resolveTrakt.prepare(items);
     for(const record of items){const work=await resolveTrakt(record);if(!work||!record.movie)throw new Error('Trakt returned a collection movie that Coast could not match.');result.set(work.id,{workId:work.id,title:work.title,payload:{movies:[{ids:record.movie.ids}]},snapshot:{collectedAt:record.collected_at??null,metadata:record.metadata??null}});}
-    if(items.length<100)break;if(page===10000)throw new Error('Trakt collection exceeds the page bound.');
+    if(page===10000)throw new Error('Trakt collection exceeds the page bound.');
   }
   for await (const page of adapter.collectionEpisodePages()) {
     if (!page.length) continue;
@@ -140,10 +145,56 @@ export async function approveProjection(userId:string,connectionId:string,input:
   // Approved cleanup retains its own configuration even when export has been disabled.
   return {configuration,version:nextVersion};
 }
+
+const projectionBatchSize = 50;
+type Movie = { ids: Record<string, unknown>; collected_at?: string };
+type Episode = { number: number; collected_at?: string };
+type Show = { ids: Record<string, unknown>; seasons: { number: number; episodes: Episode[] }[] };
+
+/** Both directions address exact movie and episode leaves. Only additions receive a delivery stamp. */
+function projectionPayload(batch: Entry[], collectedAt?: string) {
+  const movies: Movie[] = [], shows = new Map<string, Show>();
+  const stamp = collectedAt ? { collected_at: collectedAt } : {};
+  for (const entry of batch) {
+    const payload = entry.payload as {movies?: Movie[]; shows?: Show[]};
+    for (const movie of payload.movies ?? []) movies.push({ ...movie, ...stamp });
+    for (const incoming of payload.shows ?? []) {
+      const key = JSON.stringify(canonical(incoming.ids));
+      const show: Show = shows.get(key) ?? {ids: incoming.ids, seasons: []};
+      for (const group of incoming.seasons) {
+        let season = show.seasons.find(row => row.number === group.number);
+        if (!season) {
+          season = {number: group.number, episodes: []};
+          show.seasons.push(season);
+        }
+        for (const episode of group.episodes) season.episodes.push({ ...episode, ...stamp });
+      }
+      shows.set(key, show);
+    }
+  }
+  return { movies, shows: [...shows.values()] };
+}
 export async function executeProjection(userId:string,connectionId:string,cleanup?:Record<string,unknown>,provided?:ProjectionContext){
-  const context=await verifiedContext(userId,connectionId,provided),accountId=context.connection.syncAccountId!,remote=await readProjectionRemote(context.adapter);
+  const context=await verifiedContext(userId,connectionId,provided),accountId=context.connection.syncAccountId!;
+  let remote=await readProjectionRemote(context.adapter);
   const config=projectionConfig(context.connection.settings),desired=await desiredProjection(userId,config),previous=await getDb().select().from(ledger).where(eq(ledger.accountId,accountId));
   const old=new Map(previous.map(e=>[e.workId,e]));
+
+  // Remote scans can span many pages. Recheck the account, export grant and
+  // projection version at each transaction boundary without holding a lock over HTTP.
+  const guarded = <T>(work: (tx: WatchTransaction) => Promise<T>) => getDb().transaction(async tx => {
+    const [current] = await tx.select({settings: providerConnections.settings}).from(providerConnections).where(and(
+      eq(providerConnections.id, connectionId), eq(providerConnections.userId, userId),
+      eq(providerConnections.status, 'connected'), eq(providerConnections.syncAccountId, accountId),
+      eq(providerConnections.accountGeneration, context.connection.accountGeneration)
+    )).for('share');
+    if (!current || !traktAllows(current.settings, 'export', 'collection') ||
+      current.settings.collectionProjectionVersion !== context.connection.settings.collectionProjectionVersion ||
+      !same(projectionConfig(current.settings), config))
+      throw new PermanentActionError('The connected account or Collection settings changed.');
+    await assertJobLease(tx, true);
+    return work(tx);
+  });
   let approved:typeof previews.$inferSelect|undefined;
   if(cleanup){
     [approved]=await getDb().select().from(previews).where(and(eq(previews.id,String(cleanup.previewId)),eq(previews.connectionId,connectionId),eq(previews.accountId,accountId),eq(previews.approved,true)));
@@ -159,52 +210,89 @@ export async function executeProjection(userId:string,connectionId:string,cleanu
     if(desired.blocked||!same(current.snapshot,entry.snapshot)||config.enabled&&desired.entries.has(entry.workId))throw new PermanentActionError('Collection/source state changed. Preview removals again.');
     eligible.push(entry);
   }
-  // Bound writes and confirmation traversals by batch, rather than by each leaf.
-  for(let offset=0;offset<eligible.length;offset+=50){
-    type ShowPayload={ids:Record<string,unknown>;seasons:{number:number;episodes:{number:number}[]}[]};
-    const batch=eligible.slice(offset,offset+50),movies:unknown[]=[],shows=new Map<string,ShowPayload>();
-    for(const entry of batch){
-      const payload=entry.payload as {movies?:unknown[];shows?:ShowPayload[]};
-      movies.push(...payload.movies??[]);
-      for(const incoming of payload.shows??[]){
-        const key=JSON.stringify(incoming.ids),show=shows.get(key)??{ids:incoming.ids,seasons:[]};
-        for(const incomingSeason of incoming.seasons??[]){
-          let season=show.seasons.find((value:{number:number})=>value.number===incomingSeason.number);
-          if(!season){season={number:incomingSeason.number,episodes:[]};show.seasons.push(season);}
-          season.episodes.push(...incomingSeason.episodes);
-        }
-        shows.set(key,show);
-      }
-    }
-    await context.adapter.write('collection',{movies,shows:[...shows.values()]},true);
-    const confirmed=await readProjectionRemote(context.adapter);
-    if(batch.some(entry=>confirmed.has(entry.workId)))throw new Error('Trakt did not confirm Collection removal.');
-    await getDb().update(ledger).set({desired:false}).where(and(eq(ledger.accountId,accountId),inArray(ledger.workId,batch.map(entry=>entry.workId))));
-    for(const entry of batch)remote.delete(entry.workId);
+
+  for (let offset = 0; offset < eligible.length; offset += projectionBatchSize) {
+    const batch = eligible.slice(offset, offset + projectionBatchSize);
+    if (batch.some(entry => !same(remote.get(entry.workId)?.snapshot, entry.snapshot)))
+      throw new PermanentActionError('Collection/source state changed. Preview removals again.');
+    await guarded(async () => {});
+    await context.adapter.write('collection', projectionPayload(batch), true);
+    remote = await readProjectionRemote(context.adapter);
+    if (batch.some(entry => remote.has(entry.workId))) throw new Error('Trakt did not confirm Collection removal.');
+    await guarded(tx => tx.update(ledger).set({desired:false}).where(and(eq(ledger.accountId,accountId),inArray(ledger.workId,batch.map(entry=>entry.workId)))));
   }
-  if(!config.enabled)return;
-  for(const entry of desired.entries.values()){
-    const current=remote.get(entry.workId),evidence=old.get(entry.workId);
-    if(evidence?.suppressed)continue;
-    if(evidence?.attribution==='uncertain'){
-      await notify({userId,kind:'sync',title:'Trakt Collection needs review',body:'Delivery attribution is uncertain. Review this entry in Collection export settings before managing it.',sourceKey:`projection-uncertain:${accountId}`});continue;
+  if (!config.enabled) return;
+  const candidates: Entry[] = [], existing: (typeof ledger.$inferInsert)[] = [], conflicts: string[] = [];
+  let uncertain = false;
+  for (const entry of desired.entries.values()) {
+    const current = remote.get(entry.workId), evidence = old.get(entry.workId);
+    if (evidence?.suppressed) continue;
+    if (evidence?.attribution === 'uncertain') {
+      uncertain = true;
+      continue;
     }
-    if(evidence?.attribution==='coast-added'&&(!current||!same(evidence.remote,current.snapshot))){
-      await getDb().update(ledger).set({conflict:true}).where(and(eq(ledger.accountId,accountId),eq(ledger.workId,entry.workId)));
-      await notify({userId,kind:'sync',title:'Trakt Collection changed remotely',body:'Review the changed entries in Collection export settings to choose the remote or Coast selection.',sourceKey:`projection-conflict:${accountId}`});continue;
+    if (evidence?.attribution === 'coast-added' && (!current || !same(evidence.remote,current.snapshot))) {
+      conflicts.push(entry.workId);
+      continue;
     }
-    if(current){if(!evidence)await getDb().insert(ledger).values({accountId,workId:entry.workId,attribution:'pre-existing',remote:current.snapshot});continue;}
-    const collectedAt=new Date().toISOString();
-    // Intent commits before delivery. A crash/lost response remains uncertain and cannot authorize cleanup.
-    await getDb().insert(ledger).values({accountId,workId:entry.workId,attribution:'uncertain',remote:{collectedAt},desired:true}).onConflictDoUpdate({target:[ledger.accountId,ledger.workId],set:{attribution:'uncertain',remote:{collectedAt},desired:true,updatedAt:new Date()}});
-    const payload=JSON.parse(JSON.stringify(entry.payload)) as Record<string,any>;
-    for(const movie of payload.movies??[])movie.collected_at=collectedAt;
-    for(const show of payload.shows??[])for(const season of show.seasons)for(const episode of season.episodes)episode.collected_at=collectedAt;
-    await context.adapter.write('collection',payload);
-    const confirmed=(await readProjectionRemote(context.adapter)).get(entry.workId);
-    if(!confirmed)throw new Error('Trakt did not confirm Collection delivery.');
-    const attributable=Date.parse(String(confirmed.snapshot.collectedAt))===Date.parse(collectedAt);
-    await getDb().update(ledger).set({attribution:attributable?'coast-added':'uncertain',remote:confirmed.snapshot,updatedAt:new Date()}).where(and(eq(ledger.accountId,accountId),eq(ledger.workId,entry.workId)));
+    if (!current) candidates.push(entry);
+    else if (!evidence) existing.push({accountId, workId: entry.workId, attribution: 'pre-existing', remote: current.snapshot});
+  }
+  if (uncertain) await notify({userId,kind:'sync',title:'Trakt Collection needs review',body:'Delivery attribution is uncertain. Review this entry in Collection export settings before managing it.',sourceKey:`projection-uncertain:${accountId}`});
+  if (conflicts.length) {
+    for (let offset = 0; offset < conflicts.length; offset += 500) {
+      await guarded(tx => tx.update(ledger).set({conflict:true}).where(and(eq(ledger.accountId,accountId),
+        inArray(ledger.workId, conflicts.slice(offset,offset+500)),eq(ledger.attribution,'coast-added'),
+        eq(ledger.suppressed,false),eq(ledger.conflict,false))));
+    }
+    await notify({userId,kind:'sync',title:'Trakt Collection changed remotely',body:'Review the changed entries in Collection export settings to choose the remote or Coast selection.',sourceKey:`projection-conflict:${accountId}`});
+  }
+  for (let offset = 0; offset < existing.length; offset += 500)
+    await guarded(tx => tx.insert(ledger).values(existing.slice(offset,offset+500)).onConflictDoNothing());
+
+  for (let offset = 0; offset < candidates.length; offset += projectionBatchSize) {
+    // A previous confirmation may have observed an independent remote addition.
+    const batch = candidates.slice(offset, offset + projectionBatchSize).filter(entry => !remote.has(entry.workId));
+    if (!batch.length) continue;
+    const collectedAt = new Date().toISOString();
+    await guarded(async tx => {
+      // A failed request or lost response leaves each leaf individually uncertain.
+      const claimed = await tx.insert(ledger).values(batch.map(({workId}) => ({
+        accountId, workId, attribution: 'uncertain' as const, remote: {collectedAt}, desired: true,
+      }))).onConflictDoUpdate({
+        target: [ledger.accountId, ledger.workId],
+        set: {attribution:'uncertain', remote:{collectedAt}, desired:true, updatedAt:new Date()},
+        setWhere: and(eq(ledger.attribution,'pre-existing'),eq(ledger.suppressed,false),eq(ledger.conflict,false)),
+      }).returning({id: ledger.workId});
+      if (claimed.length !== batch.length) throw new Error('Collection delivery evidence changed. Retry the projection.');
+    });
+    let rejected: ProviderActionError | undefined;
+    try {
+      await context.adapter.write('collection', projectionPayload(batch, collectedAt));
+    } catch (cause) {
+      if (!(cause instanceof ProviderActionError && cause.code === 'identity')) throw cause;
+      // A partial rejection can still contain successful additions.
+      rejected = cause;
+    }
+    remote = await readProjectionRemote(context.adapter);
+    const confirmed = batch.flatMap(({workId}) => {
+      const snapshot = remote.get(workId)?.snapshot;
+      if (!snapshot) return [];
+      const exact = Date.parse(String(snapshot.collectedAt)) === Date.parse(collectedAt);
+      return [{workId, snapshot, attribution: exact ? 'coast-added' : 'uncertain'}];
+    });
+    if (confirmed.length) await guarded(async tx => {
+      const saved = await tx.execute(sql`update collection_projection_entries e
+        set attribution=c.attribution, remote=c.snapshot, updated_at=now()
+        from jsonb_to_recordset(${JSON.stringify(confirmed)}::jsonb)
+          as c("workId" uuid,snapshot jsonb,attribution text)
+        where e.account_id=${accountId} and e.work_id=c."workId" and e.attribution='uncertain'
+          and e.remote->>'collectedAt'=${collectedAt} and not e.suppressed and not e.conflict
+        returning e.work_id`);
+      if (saved.length !== confirmed.length) throw new Error('Collection delivery evidence changed. Review the affected entries.');
+    });
+    if (rejected) throw rejected;
+    if (confirmed.length !== batch.length) throw new Error('Trakt did not confirm Collection delivery.');
   }
   if(!approved && [...remote.values()].some(e=>old.get(e.workId)?.attribution==='coast-added'&&!desired.entries.has(e.workId))&&!desired.blocked)await notify({userId,kind:'sync',title:'Trakt Collection cleanup available',body:'Preview obsolete Coast-added entries in Settings before removing them.',sourceKey:`projection-review:${accountId}`});
 }

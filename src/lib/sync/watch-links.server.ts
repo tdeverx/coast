@@ -4,6 +4,12 @@ import { providerConnections, watchProviderLinks } from '#lib/server/db/schema.j
 
 export type WatchTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+// Bind the receipt to the exact source play without retaining the watch
+// time after deletion. All three readers alias the tracking event as e.
+export const traktWatchHash = (when = sql`e.occurred_at`) =>
+  sql`encode(sha256(convert_to(e.id::text||':'||e.media_id::text||':'||e.source_event_id||':'||
+    to_char(${when} at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'UTF8')),'hex')`;
+
 export const traktPlayReference = (id: unknown) =>
   typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : undefined;
 

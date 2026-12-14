@@ -194,6 +194,24 @@ run('a replaced attempt cannot stamp a request page or its checkpoint',async()=>
  expect(after.count).toBe(before.count);expect((await f.checkpoint()).next).toBe(1);
 });
 
+run('manual Seerr review refreshes a page of conflicts once and preserves unchanged evidence',async()=>{
+ const db=getDb(),f=await fixture(80);
+ const requests=await db.select().from(s.mediaRequests).where(eq(s.mediaRequests.userId,scope.userId));
+ const [same]=await db.insert(s.syncValues).values(requests.map((request,index)=>({
+  connectionId:connection.id,mediaId,category:'request:'+request.id,conflict:true,
+  agreed:{value:'approved'},remote:{value:index===0?'pending':'approved'},updatedAt:old,
+ }))).returning();
+ try{
+  const calls=await importCost('Seerr 80 manual reviews',f.execute);
+  const pending=await db.select().from(s.syncValues).where(eq(s.syncValues.connectionId,connection.id));
+  expect(pending).toHaveLength(80);
+  expect(pending.every(row=>row.conflict&&row.remote.value==='pending'&&row.agreed?.value==='approved')).toBe(true);
+  expect(pending.find(row=>row.id===same.id)?.updatedAt).toEqual(old);
+  expect((await f.checkpoint()).phase).toBe('complete');
+  expect(calls).toBeLessThan(100);
+ }finally{await db.delete(s.syncValues).where(eq(s.syncValues.connectionId,connection.id));}
+});
+
 run('status notifications and the page checkpoint roll back and resume together',async()=>{
  const db=getDb(),f=await fixture(1,1,{status:2});
  await db.execute(sql`create function reject_fixture_notice() returns trigger language plpgsql as $$begin raise exception 'fixture notification failure'; end;$$`);

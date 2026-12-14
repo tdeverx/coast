@@ -1,6 +1,8 @@
+import { backfillTraktSource, pendingHistoryWrites, verifySourcePlay, type Scope as BackfillScope } from './trakt-history-backfill.server';
 import { historyBackfillSource } from '#lib/providers/trakt/access.server.js';
 import { requireFeature } from '#lib/server/features.js';
 import {
+  lockSyncUser,
   reconcileProviderValue,
   acknowledgeProviderValue,
   localSyncValue,
@@ -50,13 +52,25 @@ async function saveHistoryReceipt(tx: WatchTransaction, userId: string, connecti
   }});
 }
 
+type TraktValueCategory = Exclude<ValueCategory, 'history' | TraktShowTrackingFeature>;
+type ExportItem = Pick<typeof media.$inferSelect,'id'|'kind'|'runtimeMinutes'>;
+const exportFields = { id: media.id, kind: media.kind, runtimeMinutes: media.runtimeMinutes };
+
 /** Read the provider value before overwriting it; imports alone cannot detect edits made since the last sync. */
-export async function readTraktValue(adapter: TraktAdapter, mediaId: string, category: Exclude<ValueCategory, 'history' | TraktShowTrackingFeature>) {
-  const [item] = await getDb().select().from(media).where(eq(media.id, mediaId));
+export async function readTraktValue(adapter: TraktAdapter, mediaId: string, category: TraktValueCategory) {
+  const [item] = await getDb().select(exportFields).from(media).where(eq(media.id, mediaId));
   if (!item || item.kind === 'collection' || category === 'favourite')
     throw new PermanentActionError('Unsupported Trakt value.');
   const target = await exportTarget(mediaId, item.kind);
   if (!target) throw new PermanentActionError('This anthology has a Coast-only rating.');
+  return readTargetValue(adapter, item, category, target);
+}
+
+// Reuse the exact target already resolved by this observation. Dispatch still
+// rechecks ownership of the work and every history receipt independently.
+async function readTargetValue(adapter: TraktAdapter, item: ExportItem, category: Exclude<TraktValueCategory, 'favourite'>,
+  target: NonNullable<Awaited<ReturnType<typeof exportTarget>>>) {
+  const mediaId = item.id;
   const identity = target.ids;
   const matches = (record: TraktRecord) => {
     const entry = traktEntry(record);
@@ -138,8 +152,9 @@ export async function executeTraktExport(
     if (linked) return;
   }
   const mediaId = String(input.mediaId);
-  const [item] = await getDb().select({ kind: media.kind }).from(media).where(eq(media.id, mediaId));
-  if (item?.kind === 'show' && !(await exportTarget(mediaId, item.kind))) return;
+  const [item] = await getDb().select(exportFields).from(media).where(eq(media.id, mediaId));
+  const show = item?.kind === 'show' ? await exportTarget(mediaId, item.kind) : undefined;
+  if (show === null) return;
   const desired = {
     value: category === 'ratings' ? (input.remove ? null : input.value) : !input.remove,
   };
@@ -155,7 +170,10 @@ export async function executeTraktExport(
     if (!history) return {skipped:1};
     remote = { value: (await context.adapter.historyFor(history.kind, history.id)).length > 0 };
   } else {
-    remote = await readTraktValue(context.adapter, mediaId, category);
+    if (!item || item.kind === 'collection') throw new PermanentActionError('Unsupported Trakt value.');
+    const target = show ?? await exportTarget(mediaId, item.kind);
+    if (!target) throw new PermanentActionError('This anthology has a Coast-only rating.');
+    remote = await readTargetValue(context.adapter, item, category, target);
   }
   const decision = await reconcileProviderValue(
     userId,
@@ -186,13 +204,35 @@ async function backfillWatchHistory(userId: string, input: Record<string, unknow
   const db = getDb();
   if (!destination || input.destinationAccountId !== destination)
     throw new PermanentActionError('Verify the Trakt destination and enable a fresh history backfill.');
-  const source = await historyBackfillSource(db,userId,destination);
-  if (source !== input.sourceAccountId)
+  const previewId=v.parse(v.optional(v.pipe(v.string(),v.uuid())),input.previewId);
+  if(previewId&&(await context.adapter.profile()).id!==connection.externalUserId)
+    throw new PermanentActionError('The linked Trakt identity changed. Preview this destination again.');
+  const source = previewId?'coast':await historyBackfillSource(db,userId,destination);
+  if (!previewId && source !== input.sourceAccountId)
     throw new PermanentActionError('The Trakt history source changed. Review the accounts before retrying.');
   const checkpoint = await readJobCheckpoint();
   const sameScope = checkpoint?.task === 'trakt-history-backfill' && checkpoint.generation === connection.accountGeneration
     && checkpoint.destination === destination && checkpoint.source === source;
   let after: string | null = sameScope ? v.parse(v.pipe(v.string(),v.uuid()),checkpoint.after) : null;
+  const transfer = source ? {
+    userId, connectionId: connection.id, generation: connection.accountGeneration,
+    source, destination, before, previewId,adapter:context.adapter,
+  } : undefined;
+  async function single(event: {eventId:string;mediaId:string}) {
+    await assertJobLease(db);
+    const result = await dispatchTraktExport(userId, { category:'history', mediaId:event.mediaId, eventId:event.eventId }, {...context, backfill:transfer});
+    if(result && 'review' in result)return;
+    if (result && 'skipped' in result && result.skipped) throw new PermanentActionError('Trakt could not identify a history entry. Review its title before resuming.');
+    const [receipt] = await db.execute(sql`select 1 from watch_provider_links where account_id=${destination}
+      and watch_id=${event.eventId} and media_id=${event.mediaId} and reference ~ '^[0-9]+$'`);
+    if (!receipt) throw new Error('Waiting for a confirmed Trakt history receipt.');
+  }
+  // A previously saved UUID-only cursor uses its original ordering until completion.
+  if (transfer && (!after || checkpoint?.timestamp)) {
+    const timestamp = after ? v.parse(v.pipe(v.string(),v.isoTimestamp()),checkpoint?.timestamp) : null;
+    return backfillTraktSource(transfer, after, timestamp, single, (tx, play) =>
+      saveHistoryReceipt(tx,userId,connection,play.mediaId,play.eventId,Number(play.reference),play.action));
+  }
   for (;;) {
     const events = await db.execute<{ eventId: string; mediaId: string }>(sql`
       select w.event_id as "eventId",w.media_id as "mediaId" from (${recordedWatches(userId)}) w
@@ -210,12 +250,7 @@ async function backfillWatchHistory(userId: string, input: Record<string, unknow
       order by w.event_id limit 20`);
     if (!events.length) return;
     for (const event of events) {
-      await assertJobLease(db);
-      const result = await dispatchTraktExport(userId, { category:'history', mediaId:event.mediaId, eventId:event.eventId }, context);
-      if (result?.skipped) throw new PermanentActionError('Trakt could not identify a history entry. Review its title before resuming.');
-      const [receipt] = await db.execute(sql`select 1 from watch_provider_links where account_id=${destination}
-        and watch_id=${event.eventId} and media_id=${event.mediaId} and reference ~ '^[0-9]+$'`);
-      if (!receipt) throw new Error('Waiting for a confirmed Trakt history receipt.');
+      await single({eventId:event.eventId,mediaId:event.mediaId});
       after = event.eventId;
       await jobCheckpoint({ task:'trakt-history-backfill', source, destination, generation:connection.accountGeneration, after });
     }
@@ -265,7 +300,7 @@ export async function exportShowTracking(
 // Once claimed, only reads can resolve uncertainty for this account and minute.
 async function deliverWatch(userId: string, connection: TraktConnection, adapter: TraktAdapter,
   target: HistoryTarget, mediaId: string, watchId: string, occurredAt: string,
-  write: () => Promise<void>) {
+  write: () => Promise<void>, backfill?: BackfillScope) {
   const db = getDb();
   const accountId = connection.syncAccountId;
   if (!accountId) throw new PermanentActionError('Verify the Trakt account before exporting history.');
@@ -282,6 +317,42 @@ async function deliverWatch(userId: string, connection: TraktConnection, adapter
     if (exact.length > 1 || (!exact.length && rounded.length && rows.length > 1)) throw ambiguous();
     return { match:exact[0], rounded:rounded[0], empty:!rows.length };
   };
+  // A minute lookup alone cannot reveal an unrelated older play. Enumerate
+  // the whole title before a rewatch, and retain its receipt set until readback.
+  const titleHistory=async()=>{
+    const rows=new Map<string,number>();
+    for await(const page of adapter.historyWindow(undefined,undefined,target))
+      for(const row of page)rows.set(String(row.id),Date.parse(row.watched_at!));
+    return rows;
+  };
+  const grant=backfill?.previewId || (await db.execute(sql`select 1 from history_previews where connection_id=${connection.id}
+    and account_id=${accountId} and account_generation=${connection.accountGeneration} and approved`)).length>0;
+  const prior=grant?await titleHistory():undefined;
+  const review=async()=>{
+    await db.transaction(async tx=>{
+      await lockSyncUser(tx,userId);
+      await assertJobLease(tx,true);
+      await tx.execute(sql`insert into sync_values(connection_id,media_id,category,remote,conflict)
+       select c.id,${mediaId},'history',jsonb_build_object('value',true,'review','destination-history'),true
+       from provider_connections c where c.id=${connection.id} and c.account_generation=${connection.accountGeneration}
+         and c.user_id=${userId} and c.sync_account_id=${accountId}
+       on conflict(connection_id,media_id,category) do update set conflict=true,remote=excluded.remote,updated_at=now()`);
+    });
+    return {review:1,skipped:1};
+  };
+  if(prior){
+    const local=await db.execute<{reference:string|null;stamp:number}>(sql`select l.reference,
+      floor(extract(epoch from w.occurred_at)*1000)::float8 stamp from (${recordedWatches(userId,mediaId)}) w
+      join tracking_events e on e.id=w.event_id and e.merged_into is null
+      left join watch_provider_links l on l.account_id=${accountId} and l.watch_id=w.event_id and l.reference ~ '^[0-9]+$'
+      where w.media_id=${mediaId} and w.occurred_at_known`);
+    const byTime=new Set(local.map(row=>row.stamp));
+    const linked=new Map(local.filter(row=>row.reference).map(row=>[row.reference,row.stamp]));
+    const pending=await db.select().from(syncCheckpoints).where(scope);
+    if([...linked].some(([ref,stamp])=>prior.get(ref!)!==stamp&&prior.get(ref!)!==Math.floor(stamp/60000)*60000)
+      || [...prior].some(([ref,stamp])=>!linked.has(ref)&&!byTime.has(stamp)&&!(pending.length&&stamp===minute))
+      || new Set(prior.values()).size!==prior.size)return review();
+  }
   let observation = await lookup();
   const intentState = await db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
@@ -292,7 +363,8 @@ async function deliverWatch(userId: string, connection: TraktConnection, adapter
         and date_trunc('milliseconds',e.occurred_at)=${occurredAt}::timestamptz for share of c,e`);
     if (!active) throw new PermanentActionError('The Trakt account or Coast watch changed.');
     await assertJobLease(tx,true);
-    const [intent] = await tx.select().from(syncCheckpoints).where(scope);
+    if (backfill) await verifySourcePlay(tx,backfill,watchId,target.id,mediaId);
+    const intent = (await pendingHistoryWrites(tx,connection.id,[{eventId:watchId,key:key.kind}])).get(key.kind);
     if (intent) {
       if (intent.scanId !== connection.accountGeneration || (intent.cursor !== cursor && intent.cursor !== 'empty:'+cursor))
         throw ambiguous();
@@ -311,6 +383,13 @@ async function deliverWatch(userId: string, connection: TraktConnection, adapter
   if (!intentState.pending && !observation.match) {
     await write();
     observation = await lookup();
+  }
+  if(prior?.size){
+    const after=await titleHistory();
+    if([...prior].some(([ref,stamp])=>after.get(ref)!==stamp)){
+      await review();
+      throw new PermanentActionError('Trakt changed a previous play. Review multiple plays before continuing.');
+    }
   }
   const match = observation.match ?? observation.rounded;
   if (!match) throw new Error('Waiting for a confirmed Trakt history receipt. Retry will only check history.');
@@ -343,7 +422,7 @@ export function exportTraktToAdapter(
 async function dispatchTraktExport(
   userId: string,
   input: Record<string, unknown>,
-  { adapter, sync, connection }: { adapter: TraktAdapter; sync: SyncPreferences; connection?: TraktConnection },
+  { adapter, sync, connection, backfill }: { adapter: TraktAdapter; sync: SyncPreferences; connection?: TraktConnection; backfill?: BackfillScope },
   history?: HistoryTarget
 ) {
   const data = v.parse(
@@ -420,7 +499,7 @@ async function dispatchTraktExport(
   if (history && !data.remove && occurredAt) {
     const write = () => adapter.write('history', { [plural]: [record] });
     if (connection && data.eventId)
-      return deliverWatch(userId,connection,adapter,history,item.id,data.eventId,occurredAt,write);
+      return deliverWatch(userId,connection,adapter,history,item.id,data.eventId,occurredAt,write,backfill);
     if (connection) throw new PermanentActionError('This Trakt watch needs a Coast event ID before export.');
     const matches = await adapter.historyMinute(history.kind,history.id,Date.parse(occurredAt));
     if (!matches.length) await write();
@@ -514,7 +593,7 @@ export async function executeProgressExport(
       localSyncValue(tx, userId, item.id, 'progress')
     );
     if (!sameValue(local, desired)) return;
-    const remote = await readTraktValue(adapter, item.id, 'progress');
+    const remote = await readTargetValue(adapter, item, 'progress', {kind:item.kind, ids});
     const decision = await reconcileProviderValue(
       userId,
       connectionId,

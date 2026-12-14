@@ -26,7 +26,7 @@ const capabilities = featureValues(config,{homeProfiles:true,analyticsDashboard:
 const connection = {
   id, username:'alex', accountGeneration:id, status:'connected' as const,
   settings:{
-    importOwned:undefined,importPlaytime:undefined,importAchievements:undefined,reconcileTracking:undefined,
+    importOwned:undefined,importPlaytime:undefined,importAchievements:undefined,historyApproved:false,reconcileTracking:undefined,
     collectionProjection:undefined,collectionProjectionVersion:undefined,importPlayback:true,liveRead:true,sync:undefined,
   },
   updatedAt:new Date(today),

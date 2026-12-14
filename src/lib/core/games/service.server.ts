@@ -1,3 +1,4 @@
+import { mergedIgdbFacts } from './igdb-batch.server';
 import { linkGameVariant } from './groups.server';
 import {gameArtwork,type GalleryAsset} from '#lib/media/gallery.js';
 import {librarySegmentCondition} from '#lib/server/queries/library-segments.js';
@@ -113,7 +114,8 @@ export async function gameDetails(userId: string | null, gameId: string, selecte
     .where(and(eq(gamePlaythroughs.userId, userId), eq(gamePlaythroughs.gameId, gameId)))
     .orderBy(desc(gamePlaythroughs.createdAt), desc(gamePlaythroughs.id)).limit(PAGE_SIZE) : [];
   const steam = userId ? await db.execute<{username:string;owned:boolean;minutes_played:number;recent_minutes:number;observed_at:Date;achievements_at:Date|null;unlocked:number;total:number}>(sql`
-    select c.username,a.owned,a.minutes_played,a.recent_minutes,a.observed_at,a.achievements_at,
+    select c.username,a.owned,a.minutes_played,a.recent_minutes,
+      case when a.owned then greatest(a.observed_at,scan.completed_at) else a.observed_at end as observed_at,a.achievements_at,
       (select count(*)::int from game_achievement_progress p join game_achievements g on g.id=p.achievement_id where p.account_id=a.account_id and g.game_id=a.game_id and g.app_id=any(a.achievement_apps) and p.unlocked) as unlocked,
       (select count(*)::int from game_achievements g where g.game_id=a.game_id and g.provider='steam' and g.app_id=any(a.achievement_apps)) as total
     from (select account_id,game_id,bool_or(owned) as owned,
@@ -123,6 +125,7 @@ export async function gameDetails(userId: string | null, gameId: string, selecte
       array_agg(app_id) as achievement_apps
       from game_account_state where game_id=${gameId} group by account_id,game_id) a
     join provider_connections c on c.sync_account_id=a.account_id join provider_instances i on i.id=c.instance_id
+    left join sync_checkpoints scan on scan.connection_id=c.id and scan.kind='steam-user'
     where c.user_id=${userId} and c.status='connected' and i.provider='steam' and i.enabled and a.game_id=${gameId}`) : [];
   const root=versions.find(version=>version.id===rootId)!;
   const enriched=(await gamePresentationMetadata([rootId],[root],userId)).get(rootId)??root;
@@ -297,7 +300,7 @@ export async function importIgdbMetadata(metadata: import('../../providers/igdb/
     const identity=known[0];
     let game: typeof games.$inferSelect;
     if (identity) {
-      [game] = await tx.update(games).set({ ...values, ...(catalogueFacts ? {catalogueFacts:sql`${games.catalogueFacts} || ${catalogueFacts}::jsonb`} : {}), updatedAt: new Date() })
+      [game] = await tx.update(games).set({ ...values, ...(catalogueFacts ? {catalogueFacts:mergedIgdbFacts(sql`${catalogueFacts}::jsonb`)} : {}), updatedAt: new Date() })
         .where(eq(games.id, identity.gameId)).returning();
     } else {
       [game] = await tx.insert(games).values({...values,catalogueFacts}).returning();

@@ -133,13 +133,13 @@ run('a scheduled list edit reads only the changed list and preserves untouched m
       return (id==='1'?order:[0,1,2,4]).map(index=>({movie:{title:'Membership '+index,
         ids:{trakt:963100+index,tmdb:963000+index}}}));
     },'fixture');
-    const sync = async () => {
+    const sync = async (purpose: 'scheduled' | 'manual' = 'scheduled') => {
       const [job]=await f.db.insert(s.outboxActions).values({userId:f.user.id,connectionId:f.connection.id,
         accountGeneration:f.connection.accountGeneration,kind:f.job.kind,payload:{},state:'running',attempts:1}).returning();
       for (let i=0; i<20; i++) {
         try {
           return await jobExecution.run({id:job.id,userId:f.user.id,kind:job.kind,payload:{},attempts:1,
-            purpose:'scheduled',started:performance.now(),checkpoints:0},()=>stagedTraktLists(
+            purpose,started:performance.now(),checkpoints:0},()=>stagedTraktLists(
               f.user.id,f.connection.id,adapter,async row=>{
                 const index=row.movie!.ids.trakt-963100;
                 matched.push(index);
@@ -180,6 +180,14 @@ run('a scheduled list edit reads only the changed list and preserves untouched m
     await sync();
     expect(reads).toEqual(['1','2']);
     expect(matched).toContain(4);
+    // A forced census visits both lists even with unchanged activity. Exact
+    // identities need no rematching, while a new member and a prior miss do.
+    reads.length=matched.length=0;
+    order=[2,1,3];
+    await sync('manual');
+    expect(reads).toEqual(['1','2']);
+    expect(matched).toEqual([1,4]);
+    expect((await members()).map(row=>row.mediaId)).toEqual(order.map(index=>titles[index].id));
   } finally {
     await f.close();
     for (const item of titles) await f.db.delete(s.works).where(eq(s.works.id,item.id));

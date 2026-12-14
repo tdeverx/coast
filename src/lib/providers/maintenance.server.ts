@@ -241,7 +241,12 @@ export async function scheduleProviderMaintenance(
       const source=instance.settings.companion as import('./jellyfin/companion').CompanionState|undefined;
       const validSource=linked.some(c=>c.id===source?.connectionId&&c.accountGeneration===source?.generation&&c.role==='admin');
       const effectiveSettings=validSource?instance.settings:{...instance.settings,companion:undefined};
-      for (const task of serviceTasks(instance.provider)) {
+      const tasks = serviceTasks(instance.provider);
+      // Queue ownership before app-info so its follow-up can reuse the pending
+      // job. Keep independent manual app-info requests and the UI order intact.
+      if (instance.provider === 'steam') tasks.sort((a,b) =>
+        Number(b.kinds[0] === 'steam.sync') - Number(a.kinds[0] === 'steam.sync'));
+      for (const task of tasks) {
         const kind = task.kinds[0];
         if (!kind || !task.scope || (!recurringTask(kind) && options.kind !== kind) || (options.kind && options.kind !== kind)
           || (options.task && options.task !== 'all' && options.task !== task.scope)

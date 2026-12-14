@@ -12,5 +12,5 @@ export function mapSteamReviews(raw:unknown,appId:string):SteamReviews{
 }
 export function steamReviews(appId:string,signal:AbortSignal,cursor='*'){
  if(!/^[1-9][0-9]{0,9}$/.test(appId)||Number(appId)>4294967295||cursor.length>2000)throw new AppError(400,'Invalid Steam review request.');
- return cache(`english:${appId}:${cursor}`,signal,upstream=>createProviderTransport({provider:'steam',baseUrl:'https://api.steampowered.com',approved:true,allowedPorts:[443],maxResponseBytes:4*1024*1024})('/IUserReviewsService/GetAppReviews/v1/?'+new URLSearchParams({input_json:JSON.stringify({appid:Number(appId),languages:['english'],purchase_type:1,filter:1,num_per_page:20,cursor})}),{signal:upstream}).then(raw=>mapSteamReviews(raw,appId)));
+ return cache(`english:${appId}:${cursor}`,signal,upstream=>createProviderTransport({provider:'steam',baseUrl:'https://api.steampowered.com',approved:true,allowedPorts:[443],maxResponseBytes:4*1024*1024})('/IUserReviewsService/GetAppReviews/v1/?'+new URLSearchParams({input_json:JSON.stringify({appid:Number(appId),languages:['english'],purchase_type:1,filter:1,num_per_page:60,cursor})}),{signal:upstream}).then(raw=>mapSteamReviews(raw,appId)));
 }

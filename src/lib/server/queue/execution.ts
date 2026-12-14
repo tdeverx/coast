@@ -37,13 +37,10 @@ export async function assertJobLease(store:Pick<Database,'select'>|Pick<ReturnTy
   const execution=jobExecution.getStore();
   if(!execution)return;
   if('unsafe' in store){
-    if(execution.userId&&execution.kind){
-      const [policy]=await store.unsafe('select coast_job_allowed($1::uuid,$2,$3::jsonb) as allowed',
-        [execution.userId,execution.kind,JSON.stringify(execution.payload??{})]);
-      if(!policy.allowed)throw new JobYield();
-    }
-    const [lease]=await store.unsafe(`select id from outbox_actions where id=$1::uuid and state='running' and attempts=$2${lock?' for update':''}`,
-      [execution.id,execution.attempts]);
+    const check=execution.userId && execution.kind;
+    const [lease]=await store.unsafe(`select id from outbox_actions where id=$1::uuid and state='running' and attempts=$2
+      ${check?'and coast_job_allowed($3::uuid,$4,$5::jsonb)':''}${lock?' for update':''}`,
+      [execution.id,execution.attempts,...(check?[execution.userId!,execution.kind!,JSON.stringify(execution.payload??{})]:[])]);
     if(!lease)throw new JobYield();
     return;
   }

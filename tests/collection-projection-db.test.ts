@@ -14,12 +14,13 @@ let userId:string,instanceId:string,connection:typeof s.providerConnections.$inf
 const movieIds:string[]=[],showIds:string[]=[],episodeIds:string[]=[],allIds:string[]=[];
 const remote=new Map<number,{title:string;ids:{trakt:number};collected_at:string;metadata?:Record<string,unknown>}>();
 let showPages=false,lostResponse=false,writes:{remove:boolean;id:number}[]=[];
+let moviePageSize=100,rejectedMovie:number|undefined;
 const paths:string[]=[];
 const adapter=new TraktAdapter(async(path,init)=>{
  paths.push(path);const url=new URL(path,'https://fixture.invalid');
  if(url.pathname==='/users/settings')return {user:{username:'fixture',ids:{uuid:connection.externalUserId}}};
  if(url.pathname==='/sync/collection/movies'){
-  const page=Number(url.searchParams.get('page')??1);return [...remote.entries()].slice((page-1)*100,page*100).map(([,m])=>({movie:{title:m.title,ids:m.ids},collected_at:m.collected_at,metadata:m.metadata}));
+  const page=Number(url.searchParams.get('page')??1);return [...remote.entries()].slice((page-1)*moviePageSize,page*moviePageSize).map(([,m])=>({movie:{title:m.title,ids:m.ids},collected_at:m.collected_at,metadata:m.metadata}));
  }
  if(url.pathname==='/sync/collection/episodes'){
   if(!showPages)return[];const page=Number(url.searchParams.get('page')??1);
@@ -31,7 +32,8 @@ const adapter=new TraktAdapter(async(path,init)=>{
  }
  if(url.pathname==='/sync/collection'||url.pathname==='/sync/collection/remove'){
   const body=JSON.parse(String(init?.body)),remove=url.pathname.endsWith('/remove');
-  for(const movie of body.movies??[]){const id=Number(movie.ids.trakt);writes.push({remove,id});if(remove)remote.delete(id);else remote.set(id,{title:`Movie ${id-base}`,ids:{trakt:id},collected_at:movie.collected_at??'2020-01-01T00:00:00.000Z'});}
+  for(const movie of body.movies??[]){const id=Number(movie.ids.trakt);writes.push({remove,id});if(id===rejectedMovie)continue;if(remove)remote.delete(id);else remote.set(id,{title:`Movie ${id-base}`,ids:{trakt:id},collected_at:movie.collected_at??'2020-01-01T00:00:00.000Z'});}
+  if(rejectedMovie!==undefined)return {added:{movies:body.movies.length-1},not_found:{movies:[{ids:{trakt:rejectedMovie}}]}};
   if(lostResponse){lostResponse=false;throw new Error('Delivery response lost');}
   return {[remove?'deleted':'added']:{movies:body.movies?.length??0,episodes:0},not_found:{}};
  }
@@ -62,7 +64,7 @@ beforeAll(async()=>{if(!enabled)return;
  const [mapping]=await getDb().insert(s.providerItems).values({instanceId:sourceInstance,mediaId:movieIds[0],externalId:tag,kind:'movie'}).returning();await getDb().insert(s.availability).values({userId,connectionId:sourceId,providerItemId:mapping.id,mediaId:movieIds[0]});
  await getDb().insert(s.syncCheckpoints).values({connectionId:sourceId,kind:'jellyfin-user',completedAt:new Date()});
 });
-beforeEach(async()=>{if(!enabled)return;remote.clear();writes=[];paths.length=0;showPages=false;lostResponse=false;
+beforeEach(async()=>{if(!enabled)return;remote.clear();moviePageSize=100;rejectedMovie=undefined;writes=[];paths.length=0;showPages=false;lostResponse=false;
  await getDb().delete(s.collectionProjectionEntries).where(eq(s.collectionProjectionEntries.accountId,connection.syncAccountId!));await getDb().delete(s.collectionProjectionPreviews).where(eq(s.collectionProjectionPreviews.connectionId,connection.id));await getDb().delete(s.outboxActions).where(eq(s.outboxActions.userId,userId));await getDb().delete(s.trackingState).where(eq(s.trackingState.userId,userId));
  await refresh({collectionProjection:config()});await getDb().update(s.providerConnections).set({settings:{},status:'connected'}).where(eq(s.providerConnections.id,sourceId));await getDb().update(s.syncCheckpoints).set({completedAt:new Date(),scanId:null}).where(eq(s.syncCheckpoints.connectionId,sourceId));await getDb().update(s.availability).set({state:'available',verifiedAt:new Date()}).where(eq(s.availability.connectionId,sourceId));
 });
@@ -82,6 +84,48 @@ run('movie and episode collections paginate completely and upgrade existing epis
  await importTraktFromAdapter(userId,connection.id,{adapter,sync:{history:false,progress:false,collection:true,ratings:false,watchlist:false,lists:false,scrobble:false}});
  const states=await getDb().select().from(s.trackingState).where(eq(s.trackingState.userId,userId));expect(states.some(s=>s.mediaId===movieIds[0])).toBe(false);expect(states.filter(s=>s.collected)).toHaveLength(201);expect(await isGeneratedProjection(connection.id,movieIds[0])).toBe(true);
 });
+
+run('projection follows short Collection pages until absence is proven', async () => {
+  await seedRemote();
+  moviePageSize=1;
+  const result=await readProjectionRemote(adapter);
+  expect([...result.keys()]).toEqual(movieIds.slice(0,3));
+  expect(paths.filter(path=>path.startsWith('/sync/collection/movies?'))).toHaveLength(4);
+});
+
+run('additions use 50-leaf batches, confirming every leaf once per batch', async () => {
+  const ids=movieIds.slice(0,51);
+  await getDb().insert(s.trackingState).values(ids.map(mediaId=>({userId,mediaId,collected:true})));
+  await executeProjection(userId,connection.id,undefined,context());
+  expect(writes).toHaveLength(51);
+  expect(paths.filter(path=>path==='/sync/collection')).toHaveLength(2);
+  expect(paths.filter(path=>path.startsWith('/sync/collection/movies?'))).toHaveLength(5);
+  const ledger=await getDb().select().from(s.collectionProjectionEntries).where(eq(s.collectionProjectionEntries.accountId,connection.syncAccountId!));
+  expect(new Set(ledger.filter(row=>row.attribution==='coast-added').map(row=>row.workId))).toEqual(new Set(ids));
+  await executeProjection(userId,connection.id,undefined,context());
+  expect(writes).toHaveLength(51);
+});
+
+run('a partial rejection retains uncertain evidence only for unmatched additions and never replays them',async()=>{
+  await getDb().insert(s.trackingState).values(movieIds.slice(0,3).map(mediaId=>({userId,mediaId,collected:true})));
+  rejectedMovie=base;
+  await expect(executeProjection(userId,connection.id,undefined,context())).rejects.toThrow('could not match every item');
+  const ledger=await getDb().select().from(s.collectionProjectionEntries).where(eq(s.collectionProjectionEntries.accountId,connection.syncAccountId!));
+  expect(ledger.filter(row=>row.attribution==='uncertain').map(row=>row.workId)).toEqual([movieIds[0]]);
+  expect(new Set(ledger.filter(row=>row.attribution==='coast-added').map(row=>row.workId))).toEqual(new Set(movieIds.slice(1,3)));
+  rejectedMovie=undefined;
+  await executeProjection(userId,connection.id,undefined,context());
+  expect(paths.filter(path=>path==='/sync/collection')).toHaveLength(1);
+});
+
+run('changing Collection settings during discovery prevents new writes',async()=>{
+  await getDb().insert(s.trackingState).values({userId,mediaId:movieIds[0],collected:true});
+  const stale=context();
+  await refresh({collectionProjection:config({enabled:false}),collectionProjectionVersion:crypto.randomUUID()});
+  await expect(executeProjection(userId,connection.id,undefined,stale)).rejects.toThrow('Collection settings changed');
+  expect(writes).toEqual([]);
+});
+
 run('uncertain delivery survives retry and requires explicit review',async()=>{
  await getDb().insert(s.trackingState).values({userId,mediaId:movieIds[0],collected:true});lostResponse=true;
  await expect(executeProjection(userId,connection.id,undefined,context())).rejects.toThrow('Delivery response lost');await executeProjection(userId,connection.id,undefined,context());expect(writes).toHaveLength(1);
@@ -102,7 +146,7 @@ for(const choice of ['leave','remove-managed','clear-all'] as const)run(`disabli
 run('Replace all removes obsolete external entries while keeping exact desired membership',async()=>{
  await seedRemote();await getDb().insert(s.trackingState).values({userId,mediaId:movieIds[0],collected:true});const {action}=await approve(config(),'replace-all');paths.length=0;await executeProjection(userId,connection.id,action.payload,context());expect([...remote.keys()]).toEqual([base]);
  expect(paths.filter(path=>path==='/sync/collection/remove')).toHaveLength(1);
- expect(paths.filter(path=>path.startsWith('/sync/collection/movies?'))).toHaveLength(2);
+ expect(paths.filter(path=>path.startsWith('/sync/collection/movies?'))).toHaveLength(4);
 });
 run('managed removal refuses direct remote changes and stale approval snapshots',async()=>{
  await seedRemote();remote.get(base)!.metadata={resolution:'1080p'};const {action}=await approve(config({enabled:false}),'remove-managed');await executeProjection(userId,connection.id,action.payload,context());expect(remote.size).toBe(3);

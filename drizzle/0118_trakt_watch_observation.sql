@@ -1,0 +1,1 @@
+ALTER TABLE "watch_provider_links" ADD COLUMN "trakt_observation" jsonb;

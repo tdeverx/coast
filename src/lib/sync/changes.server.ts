@@ -112,6 +112,21 @@ async function enqueueChanges(tx:Transaction, userId:string, connectionId:string
 
 export async function enqueueJellyfinIntents(tx:Transaction, userId:string, connectionId:string,
   intents: (typeof reconciliationIntents.$inferSelect)[]) {
+  const watches=intents.filter(i=>i.category==='history'&&i.value.value===true&&i.value.playCount===undefined);
+  if(watches.length){
+    const [approved]=await tx.execute(sql`select h.id from history_previews h join provider_connections c
+      on c.id=h.connection_id and c.account_generation=h.account_generation and c.sync_account_id=h.account_id
+      where h.connection_id=${connectionId} and c.user_id=${userId} and h.approved`);
+    if(approved){
+      const selected=new Set(watches);
+      intents=intents.filter(i=>!selected.has(i));
+      for(let i=0;i<watches.length;i+=50){
+        const historyBatch=watches.slice(i,i+50).map(row=>({workId:row.workId,version:row.version}));
+        await enqueueInTransaction(tx,{userId,connectionId,kind:'jellyfin.reconcile',
+          payload:{historyBatch,previewId:approved.id},compactionKey:`jellyfin-history:${historyBatch[0].version}`});
+      }
+    }
+  }
   await enqueueChanges(tx,userId,connectionId,intents.map(intent=>({
     kind:'jellyfin.reconcile',
     payload:{mediaId:intent.workId,field:intent.category==='history'?'watched':intent.category,
@@ -216,13 +231,13 @@ async function enqueueJellyfinChange(
         : action === 'progress'
           ? 'progress'
           : null;
-  if (!field) return;
+  if (!field || (excludeConnectionId&&action==='unwatch')) return;
   const [work]=await tx.select({category:works.category}).from(works).where(eq(works.id,mediaId));
   if (!work || !supportsProviderField('jellyfin', work.category as MediaCategory, field, 'write')) return;
   const connections = await tx.select({id:providerConnections.id, settings:providerConnections.settings}).from(providerConnections)
     .innerJoin(providerInstances,eq(providerInstances.id,providerConnections.instanceId))
     .where(and(eq(providerConnections.userId,userId),eq(providerConnections.status,'connected'),eq(providerInstances.provider,'jellyfin'),eq(providerInstances.enabled,true),
-      sql`(${providerConnections.settings}->>'reconcileTracking'='true' or exists(select 1 from availability a where a.connection_id=${providerConnections.id} and a.user_id=${userId} and a.media_id=${mediaId} and a.state='available'))`))
+      sql`(${providerConnections.settings}->>'reconcileTracking'='true' or (${!excludeConnectionId && field!=='history'} and exists(select 1 from availability a where a.connection_id=${providerConnections.id} and a.user_id=${userId} and a.media_id=${mediaId} and a.state='available')))`))
     .orderBy(asc(providerConnections.id));
   for (const connection of connections) {
     if (connection.id === excludeConnectionId) continue;
@@ -255,7 +270,7 @@ async function enqueueJellyfinChange(
       payload: {
         mediaId,
         intentVersion:version,
-        backfill:false,
+        backfill:!!excludeConnectionId,
         field:
           action === 'progress' ? 'progress' : action === 'favourite' ? 'favourite' : 'watched',
         ...(durationSeconds !== undefined ? { durationSeconds } : {}),

@@ -479,7 +479,11 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
       });
     }
     if(point.next>page.results.length)throw new PermanentActionError('The request scan cursor is invalid.');
-    const remaining=page.results.slice(point.next),externalIds=remaining.map(remote=>String(remote.id));
+    const remaining=page.results.slice(point.next);
+    // The commit reads all current requests under the account lock. Only
+    // metadata resolution and playback probes need a preliminary lookup.
+    const externalIds=remaining.filter(remote=>remote.media?.tmdbId||seerrRequestState(remote)==='available')
+      .map(remote=>String(remote.id));
     const known=externalIds.length?await db.select().from(mediaRequests).where(and(eq(mediaRequests.userId,userId),eq(mediaRequests.instanceId,instanceId),inArray(mediaRequests.externalId,externalIds))):[];
     const knownById=new Map(known.map(request=>[request.externalId,request]));
     const candidates = await requestPlaybackCandidates(scope, remaining.flatMap(remote => {
@@ -635,7 +639,25 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
       break;
     }
     const ids=pending.map(entry=>entry.category.slice('request:'.length)).filter(id=>v.safeParse(uuid,id).success);
-    const requests=ids.length?await db.select().from(mediaRequests).where(and(eq(mediaRequests.userId,userId),inArray(mediaRequests.id,ids))):[];
+    // Manual review only refreshes observed evidence. Keep the bounded
+    // page and its cursor together under the same linked-account fence.
+    // Automatic decisions still resolve each request and its effects separately.
+    const reviewed=await guarded(async tx=>{
+      if(await conflictPreference(tx,userId,connection.id)!=='manual')return false;
+      if(ids.length)await tx.execute(sql`
+        update sync_values v set remote=jsonb_build_object('value',r.state),updated_at=now()
+        from media_requests r
+        where v.connection_id=${connection.id} and v.conflict
+          and v.id=any(${'{' + pending.map(entry=>entry.id).join(',') + '}'}::uuid[])
+          and r.user_id=${userId} and r.instance_id=${instanceId}
+          and r.id=any(${'{' + ids.join(',') + '}'}::uuid[])
+          and v.media_id=r.media_id and v.category='request:'||r.id::text
+          and v.remote is distinct from jsonb_build_object('value',r.state)`);
+      await retain(tx,{...point,after:pending.at(-1)!.id});
+      return true;
+    });
+    if(reviewed){await jobCheckpoint();continue;}
+    const requests=ids.length?await db.select().from(mediaRequests).where(and(eq(mediaRequests.userId,userId),eq(mediaRequests.instanceId,instanceId),inArray(mediaRequests.id,ids))):[];
     const byId=new Map(requests.map(request=>[request.id,request]));
     for(const entry of pending){
       const request=byId.get(entry.category.slice('request:'.length));

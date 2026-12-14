@@ -1,5 +1,5 @@
 import { mapConcurrent } from '#lib/server/utils/async.js';
-import { type VerifiedChild, catalogueIssue, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
+import { type VerifiedChild, childEvidence, unresolvedRoots, catalogueIssue, episodePlacement, preparePresentation, linkCataloguePage, lockJellyfinItem, loadPageAncestors, pageParentLookup, saveUnmappedIssues } from './jellyfin-catalogue.server';
 import { getFeatureConfig, sharedProviderFeatures } from '#lib/server/features.js';
 import { getConfig } from '#lib/server/config.js';
 import {jellyfinItemKey} from '#lib/providers/jellyfin/paging.js';
@@ -288,6 +288,9 @@ async function runJellyfinScan(
   const hierarchyItems = new Map<string, AvailableItem | null>();
   const missingItems = new Map<string,string>();
   const orderConflicts = new Map<string,string>();
+  const identityConflicts = new Map<string, VerifiedChild>();
+  const evidenceHashes=new Map<string,string>();
+  const verifiedAliases=new Map<string,string>();
   const unmappedIssues = new Map<string, typeof jellyfinCatalogueIssues.$inferInsert>();
   const listedItems = new Set<string>();
   // Per-member scans verify shared mappings in batches. Their cast, plots and artwork stay in the catalogue.
@@ -405,10 +408,23 @@ async function runJellyfinScan(
             if (Number.isSafeInteger(item.seasonNumber) && item.seasonNumber! >= 0) evidence.set(item.id,parent);
             return;
           }
+          const alias=verifiedAliases.get(item.id);
+          if(alias){
+            evidence.set(item.id,{...parent,alias});
+            return;
+          }
           return await matchCatalogue.verifySlot(item, parent.tmdbId);
         });
-        for (const {item,slot,season} of await matchCatalogue.confirmSlots(slots.filter(value=>value!==undefined)))
-          evidence.set(item.id,{...parents.get(item.showId!)!, slot, season});
+        const checked=slots.filter(value=>value!==undefined);
+        const confirmed=new Set(await matchCatalogue.confirmSlots(checked));
+        for(const result of checked){
+          const {item,slot,season}=result;
+          const parent=parents.get(item.showId!)!;
+          if(confirmed.has(result))evidence.set(item.id,{...parent,slot,season});
+          // A completed identity check already rejected this slot. Repeating
+          // it after a large page can evict and refetch both external IDs.
+          else identityConflicts.set(item.id,parent);
+        }
       }
     }
     await prepareMappings(items, evidence);
@@ -449,7 +465,10 @@ async function runJellyfinScan(
       const values = catalogueIssue(instance.id, item, reason);
       // An unmapped item has no existing access or catalogue state to invalidate.
       if (!known) {
-        unmappedIssues.set(item.id,values);
+        const hash=evidenceHashes.get(item.id);
+        const cacheable=hash&&['episode-identity','missing-tmdb-season','missing-tmdb-episode',
+          'missing-tmdb-title','conflicting-ids'].includes(reason);
+        unmappedIssues.set(item.id,cacheable?{...values,resolutionHash:hash,retryAt:new Date(Date.now()+86400000)}:values);
         return null;
       }
       await db.transaction(async tx => {
@@ -491,8 +510,12 @@ async function runJellyfinScan(
           }
         }
       }
-      if (!sourceShowId) return recordIssue('missing-show');
+      if (!sourceShowId || (!known && missingItems.has(sourceShowId))) return recordIssue('missing-show');
       pageParent = item.showId && lookup ? await lookup(item.showId) : undefined;
+      const rejected=identityConflicts.get(item.id);
+      if (!known && rejected && pageParent && rejected.source===pageParent.source &&
+          rejected.showId===pageParent.showId && rejected.tmdbId===pageParent.tmdbId)
+        return recordIssue('episode-identity');
       if (!known && pageParent && orderConflicts.get(item.id)===pageParent.showId) return recordIssue('episode-order');
       const [parent] = pageParent ? [{mediaId:pageParent.showId,tmdbId:pageParent.tmdbId,storyNumber:null}] : await db.select({
         mediaId: providerItems.mediaId,
@@ -829,6 +852,15 @@ async function runJellyfinScan(
     if(userScope)await db.transaction(async tx=>{
       const current=await ensureConnected(tx,true);
       if(current.settings.reconcileTracking===true && changedWorks.size){
+        await tx.execute(sql`insert into reconciliation_intents(connection_id,work_id,category,value,account_generation)
+          select c.id,t.media_id,'history','{"value":true}'::jsonb,c.account_generation
+          from tracking_state t join media m on m.id=t.media_id and m.kind in ('movie','episode') and not m.catalogue_excluded
+          join provider_connections c on c.id=${connectionId} and c.user_id=t.user_id
+          join history_previews h on h.connection_id=c.id and h.account_id=c.sync_account_id
+            and h.account_generation=c.account_generation and h.approved
+          where t.user_id=${userId} and t.watched and t.media_id in
+            (select jsonb_array_elements_text(${JSON.stringify([...changedWorks])}::jsonb)::uuid)
+          on conflict do nothing`);
         const intents=await tx.select().from(reconciliationIntents).where(and(eq(reconciliationIntents.connectionId,connectionId),inArray(reconciliationIntents.workId,[...changedWorks]))).orderBy(reconciliationIntents.workId,reconciliationIntents.category).for('update');
         await enqueueJellyfinIntents(tx,userId,connectionId,intents);
       }
@@ -973,19 +1005,40 @@ async function runJellyfinScan(
       hierarchyItems.clear();
       missingItems.clear();
       orderConflicts.clear();
+      identityConflicts.clear();
+      evidenceHashes.clear();
+      verifiedAliases.clear();
       let details: AvailableItem[] = [];
+      let knownParents: Awaited<ReturnType<typeof loadPageAncestors>> | undefined;
       if (featureConfig.features.screen && page.items.length) {
         await loadMappings(page.items);
-        const missing = page.items.filter(item => !knownItems.has(item.id));
+        let missing = page.items.filter(item => !knownItems.has(item.id));
+        // A verified miss on this viewer's page needs no second Jellyfin
+        // detail read. A cache hit here can only withhold an unmapped item.
+        if (userScope && !changes && !seed && missing.length && page.items.length>1) {
+          const sources=[...new Set(missing.flatMap(item=>item.showId?[item.showId]:[]))];
+          if(sources.length){
+            knownParents=await loadPageAncestors(instance.id,sources);
+            const parents=pageParentLookup(instance.id,page.items,knownParents);
+            for(const row of await childEvidence(instance.id,missing,parents)){
+              if(row.reason&&!row.alias)missingItems.set(row.id,row.reason);
+            }
+            missing=missing.filter(item=>!missingItems.has(item.id));
+          }
+        }
         if (userScope && missing.length) {
           details = await adapter.items(connection.externalUserId!, [...new Set(missing.map(item=>item.id))]);
           for (const item of details) hydratedItems.set(item.id,item);
           for (const item of missing) if(!hydratedItems.has(item.id))missingItems.set(item.id,'unavailable');
-          const ancestorIds = [...new Set(details.flatMap(item => [item.showId,item.parentId].filter((id):id is string=>!!id)))];
+          // An explicit show ID already determines the hierarchy lookup.
+          // Hydrate a season as an intermediary only when that ID is absent.
+          const ancestorIds = [...new Set(details.map(item => item.showId || item.parentId).filter((id):id is string=>!!id))];
           if (ancestorIds.length) {
-            const existing = await db.select({id:providerItems.externalId}).from(providerItems).where(and(eq(providerItems.instanceId,instance.id),inArray(providerItems.externalId,ancestorIds)));
-            const knownParents = new Set(existing.map(item=>item.id));
-            const unknown = ancestorIds.filter(id=>!knownParents.has(id)&&!hydratedItems.has(id));
+            const additional=ancestorIds.filter(id=>!knownParents?.has(id));
+            const existing=knownParents??new Map<string,VerifiedChild|undefined>();
+            if(additional.length)for(const [id,value] of await loadPageAncestors(instance.id,additional))existing.set(id,value);
+            knownParents = existing;
+            const unknown = ancestorIds.filter(id=>!existing.has(id)&&!hydratedItems.has(id));
             if(unknown.length)for(const item of await adapter.items(connection.externalUserId!,unknown))hydratedItems.set(item.id,item);
           }
           if (!changes && !seed) {
@@ -995,6 +1048,13 @@ async function runJellyfinScan(
             for (const item of details) {
               const parent = item.showId && hydratedItems.get(item.showId);
               if (parent && parent.kind === 'show' && !knownItems.has(parent.id)) roots.set(parent.id,parent);
+            }
+            for(const row of await unresolvedRoots(instance.id,[...roots.values()])){
+              evidenceHashes.set(row.id,row.hash);
+              if(row.reason){
+                missingItems.set(row.id,row.reason);
+                roots.delete(row.id);
+              }
             }
             await matchCatalogue.prepareRoots([...roots.values()]);
             // Group only direct parents obtained by this viewer for an
@@ -1016,8 +1076,17 @@ async function runJellyfinScan(
       if(!seed)await report(offset, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
       onStage?.('item-import');
       const items = page.items.map(item => hydratedItems.get(item.id) ?? item);
-      const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items);
-      if (details.length) await prepareMemberMappings(details, lookup);
+      const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items, knownParents);
+      const unresolved=userScope?details:items.filter(item=>!knownItems.has(item.id));
+      if(!changes&&!seed&&unresolved.length&&lookup){
+        for(const row of await childEvidence(instance.id,unresolved,lookup)){
+          evidenceHashes.set(row.id,row.hash);
+          if(row.alias&&userScope)verifiedAliases.set(row.id,row.alias);
+          else if(row.reason)missingItems.set(row.id,row.reason);
+        }
+        details=details.filter(item=>!missingItems.has(item.id));
+      }
+      if (details.length) await prepareMemberMappings(details.filter(item=>!missingItems.has(item.id)), lookup);
       // Cold member pages can begin with an episode. Its first hierarchy
       // lookup imports the series guide after prepareMappings has already run.
       // Group only fresh, authenticated siblings of that newly hydrated show.
@@ -1298,6 +1367,10 @@ export async function executeJellyfinUserState(
   input: Record<string, unknown>,
   provided?: JellyfinSyncContext
 ) {
+  if(input.historyBatch){
+    const {fillJellyfinHistory}=await import('./jellyfin-history.server');
+    return fillJellyfinHistory(await jellyfinContext(userId,connectionId,provided),input);
+  }
   const data = v.parse(
     v.object({
       mediaId: v.pipe(v.string(), v.uuid()),
@@ -1312,7 +1385,11 @@ export async function executeJellyfinUserState(
     input
   );
   const { adapter, connection,instance } = await jellyfinContext(userId, connectionId,provided);
-  if(data.backfill && connection.settings.reconcileTracking!==true)return;
+  if((data.backfill && connection.settings.reconcileTracking!==true) ||
+     data.field==='watched' && connection.settings.reconcileTracking===false)return;
+  // A fill job may add missing data but can never propagate an unwatch.
+  // Explicit removals have their own permission and delivery job.
+  if(data.backfill&&data.field==='watched'&&!data.value)return;
   const category = data.field === 'watched' ? 'history' : data.field;
   const [work]=await getDb().select({kind:works.kind,category:works.category}).from(works).where(eq(works.id,data.mediaId));
   const intentFilter=data.intentVersion?and(eq(reconciliationIntents.connectionId,connectionId),eq(reconciliationIntents.workId,data.mediaId),
@@ -1320,6 +1397,16 @@ export async function executeJellyfinUserState(
   if(!work||data.field!=='favourite'&&!['movie','episode','track'].includes(work.kind)){
     if(intentFilter)await getDb().delete(reconciliationIntents).where(intentFilter);
     return;
+  }
+  if(data.field==='watched'&&data.value===true&&work.category==='screen'&&connection.settings.reconcileTracking===true){
+    const [approval]=await getDb().execute<{id:string}>(sql`select id from history_previews where connection_id=${connectionId}
+      and account_id=${connection.syncAccountId} and account_generation=${connection.accountGeneration} and approved`);
+    if(approval){
+      if(!data.intentVersion)return;
+      const {fillJellyfinHistory}=await import('./jellyfin-history.server');
+      return fillJellyfinHistory({adapter,connection,instance},{previewId:approval.id,
+        historyBatch:[{workId:data.mediaId,version:data.intentVersion}]});
+    }
   }
   await adapter.identity(instance.serverIdentity||undefined).catch(cause => { throw tagDiagnosticStage(cause, 'identity'); });
   const items = await getDb()
@@ -1348,9 +1435,10 @@ export async function executeJellyfinUserState(
   const itemUserData = work.kind === 'book' || work.kind === 'comic' || work.kind === 'collection';
   let deliveredWatch = false;
   for (const item of items) {
-    const music = work?.category === 'music'
-      ? await adapter.musicItem(connection.externalUserId!, item.id).catch(cause => { throw tagDiagnosticStage(cause, 'provider-read'); })
+    const observation = work.category === 'music'
+      ? await adapter.musicObservation(connection.externalUserId!, item.id).catch(cause => { throw tagDiagnosticStage(cause, 'provider-read'); })
       : null;
+    const music = observation?.item;
     const remote = music ? { played: !!music.playCount, favourite: music.favourite, positionSeconds: music.positionSeconds ?? 0 }
       : await (itemUserData
         ? adapter.itemUserData(connection.externalUserId!, item.id)
@@ -1388,11 +1476,14 @@ export async function executeJellyfinUserState(
         // write committed must acknowledge that position without writing again.
         if (!remote || Math.round(remote.positionSeconds * 1000) !== Math.round(Number(data.value) * 1000))
           await adapter.setProgress(connection.externalUserId!, item.id, Number(data.value));
-      } else if (music && data.field === 'watched')
-        await adapter.setListeningSummary(connection.externalUserId!, item.id, Number(desired.playCount));
-      else if (music && data.field === 'favourite')
-        await adapter.setMusicFavourite(connection.externalUserId!, item.id, Boolean(data.value));
-      else if ((data.field === 'watched' ? remote?.played : remote?.favourite) !== Boolean(data.value)) {
+      } else if (observation && data.field === 'watched') {
+        const count = Number(desired.playCount);
+        if (observation.playCount !== count || observation.played !== (count > 0))
+          await adapter.setListeningSummary(connection.externalUserId!, item.id, count);
+      } else if (music && data.field === 'favourite') {
+        if (music.favourite !== Boolean(data.value))
+          await adapter.setMusicFavourite(connection.externalUserId!, item.id, Boolean(data.value));
+      } else if ((data.field === 'watched' ? remote?.played : remote?.favourite) !== Boolean(data.value)) {
         if (data.field === 'watched' && data.value === false) {
           // Jellyfin's Mark Unplayed endpoint can also erase the play count and date.
           if (!remote || !('playCount' in remote) || typeof remote.playCount !== 'number') continue;

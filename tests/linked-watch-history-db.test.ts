@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
@@ -89,6 +90,10 @@ run('a nearby Trakt play links the Jellyfin watch, and exact removal preserves t
   let receipts = await links();
   const first = receipts.find(link=>link.reference === '101')!;
   expect(first.watchId).toBeTruthy();
+  expect(first.traktObservation).toBeNull();
+  const exact = receipts.find(link=>link.reference === '102')!;
+  expect(exact.traktObservation).toEqual({eventHash:expect.stringMatching(/^[a-f0-9]{64}$/),
+    kind:'movie',ids:{trakt:77},checkedAt:expect.any(String)});
   expect(receipts.find(link=>link.accountId===jellyfin.syncAccountId)?.watchId).toBe(first.watchId);
   expect((await getTracking(user.id,movie.id)).playCount).toBe(2);
   await importHistory();
@@ -360,4 +365,276 @@ run('unresolved titles and ambiguous minute or exact matches cannot advance back
     expect((await db.select().from(s.outboxActions).where(eq(s.outboxActions.id,job.id)))[0].payload._checkpoint).toBeUndefined();
     expect(await db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!))).toHaveLength(0);
   }finally{mock.mockRestore();}
+});
+
+async function transferFixture(count: number, sameMinute = false, approved=false) {
+  const f = await fixture();
+  const {db,user,trakt,traktSource,movie,episode} = f;
+  const [source] = await db.insert(s.syncAccounts).values({userId:user.id,instanceId:traktSource.id,
+    provider:'trakt',serverIdentity:traktSource.id,externalUserId:crypto.randomUUID()}).returning();
+  const events = await db.insert(s.trackingEvents).values(Array.from({length:count},(_,index)=>{
+    const occurredAt = new Date(Date.UTC(2025,2,3,6,sameMinute && index===8 ? 0 : index,sameMinute && index===8 ? 45 : 35,123));
+    return {userId:user.id,mediaId:index%2?episode.id:movie.id,action:'watch' as const,source:'trakt',
+      sourceEventId:`${trakt.id}:history:${index+1000}:${occurredAt.toISOString()}`,occurredAt};
+  })).returning();
+  await db.insert(s.watchProviderLinks).values(events.map((event,index)=>({
+    accountId:source.id,mediaId:event.mediaId,watchId:event.id,reference:String(index+1000),
+    traktObservation:{eventHash:createHash('sha256').update([event.id,event.mediaId,event.sourceEventId,event.occurredAt.toISOString()].join(':')).digest('hex'),
+      kind:event.mediaId===movie.id?'movie' as const:'episode' as const, ids:{trakt:event.mediaId===movie.id?77:78},
+      checkedAt:new Date().toISOString()},
+  })));
+  let previewId:string|undefined;
+  if(approved){
+    const {previewHistory,approveHistory}=await import('../src/lib/sync/history-preview.server');
+    const preview=await previewHistory(user.id,trakt.id,trakt.accountGeneration);
+    previewId=preview.id;
+    await db.transaction(tx=>approveHistory(tx,trakt,'trakt',preview.id));
+  }
+  await db.transaction(tx=>enqueueExistingTraktShowTracking(tx,trakt,undefined,previewId));
+  const [job]=await db.update(s.outboxActions).set({state:'running',attempts:1}).where(and(
+    eq(s.outboxActions.connectionId,trakt.id),eq(s.outboxActions.compactionKey,'trakt-history-backfill'))).returning();
+  const row = (kind:'movie'|'episode', watched_at:string, id:number) => ({
+    id, watched_at, action:'watch', [kind]: kind==='movie' ? {title:'Movie',ids:{trakt:77}} : {season:1,number:1,ids:{trakt:78}},
+  });
+  const state = {lost:false,visible:true,omit:'',beforeWrite:undefined as (()=>Promise<void>)|undefined};
+  const remote: ReturnType<typeof row>[] = [], writes:number[] = [];
+  const paths: string[] = [];
+  const adapter = new TraktAdapter(async(path,init)=>{
+    const url = new URL(path,'https://trakt.fixture.invalid');
+    paths.push(url.pathname);
+    if (url.pathname==='/users/settings')return {user:{username:'QA',ids:{uuid:trakt.externalUserId}}};
+    if (url.pathname==='/sync/last_activities') return {all:date(3)};
+    if (path==='/sync/history' && init?.method==='POST') {
+      const payload=JSON.parse(String(init.body));
+      writes.push((payload.movies?.length ?? 0)+(payload.episodes?.length ?? 0));
+      for (const kind of ['movie','episode'] as const) {
+        for (const entry of payload[kind+'s']??[]) {
+          expect(entry.ids).toEqual({trakt:kind==='movie'?77:78});
+          if (entry.watched_at!==state.omit) remote.push(row(kind,entry.watched_at,remote.length+2000));
+        }
+      }
+      if(state.lost)throw new Error('Lost history batch reply');
+      return {added:{movies:payload.movies?.length??0,episodes:payload.episodes?.length??0},not_found:{}};
+    }
+    if (url.pathname==='/search/trakt/77') return [row('movie',date(3),101)];
+    if (url.pathname==='/search/trakt/78') return [row('episode',date(3),102)];
+    const individual = url.pathname==='/sync/history/movies/77' ? 'movie'
+      : url.pathname==='/sync/history/episodes/78' ? 'episode' : null;
+    if (url.pathname==='/sync/history' || individual) {
+      const start=url.searchParams.has('start_at')?Date.parse(url.searchParams.get('start_at')!):-Infinity;
+      const end=url.searchParams.has('end_at')?Date.parse(url.searchParams.get('end_at')!):Infinity;
+      const page=Number(url.searchParams.get('page'));
+      if (state.beforeWrite) await state.beforeWrite();
+      // Simulate a server returning short pages despite the requested limit.
+      return state.visible ? remote.filter(play=>(!individual || individual in play)
+        && Date.parse(play.watched_at)>=start && Date.parse(play.watched_at)<=end)
+        .slice((page-1)*37,page*37) : [];
+    }
+    throw new Error(`Unexpected history transfer call ${path}`);
+  },'fixture');
+  const mock = spyOn(traktConnection,'getTrakt').mockResolvedValue({adapter,connection:trakt,instance:traktSource,sync:preferences});
+  const execute = () => finish(job.id,'scheduled',()=>executeTraktExport(user.id,trakt.id,job.payload));
+  const receipts = () => db.select().from(s.watchProviderLinks).where(eq(s.watchProviderLinks.accountId,trakt.syncAccountId!));
+  const intents = () => db.select().from(s.syncCheckpoints).where(eq(s.syncCheckpoints.connectionId,trakt.id));
+  const changeProof = async (index:number, patch: Partial<s.TraktWatchObservation> | null) => {
+    const match = and(eq(s.watchProviderLinks.accountId,source.id),eq(s.watchProviderLinks.watchId,events[index].id));
+    const [link] = await db.select().from(s.watchProviderLinks).where(match);
+    await db.update(s.watchProviderLinks).set({traktObservation:patch ? {...link.traktObservation!,...patch} : null}).where(match);
+  };
+  return {...f,events,remote,writes,paths,state,execute,receipts,intents,row,changeProof,restore:()=>mock.mockRestore()};
+}
+
+run('stale and unproven history identities require live individual resolution outside the proven batch',async()=>{
+  const f = await transferFixture(8);
+  try {
+    await f.changeProof(0,{checkedAt:new Date(Date.now()-25*3600_000).toISOString()});
+    await f.changeProof(1,null);
+    await f.execute();
+    expect(f.writes).toEqual([6,1,1]);
+    expect(f.paths.filter(p=>p.startsWith('/search/'))).toEqual(['/search/trakt/77','/search/trakt/78']);
+    expect(await f.receipts()).toHaveLength(8);
+  } finally { f.restore(); }
+});
+
+run('contradictory source and live catalogue identities block history delivery',async()=>{
+  const f = await transferFixture(7);
+  try {
+    await f.changeProof(1,{ids:{trakt:777}});
+    await expect(f.execute()).rejects.toThrow('ambiguous');
+    expect(f.writes).toHaveLength(0);
+    expect(await f.intents()).toHaveLength(0);
+  } finally { f.restore(); }
+});
+
+run('a corrected local date cannot reuse the original Trakt timestamp proof',async()=>{
+  const f = await transferFixture(7);
+  try {
+    const event = f.events[0];
+    await f.db.update(s.trackingEvents).set({occurredAt:new Date(event.occurredAt.getTime()+5000)})
+      .where(eq(s.trackingEvents.id,event.id));
+    await expect(f.execute()).rejects.toThrow('source play changed');
+    expect(f.writes).toHaveLength(0);
+    expect(await f.intents()).toHaveLength(0);
+  } finally { f.restore(); }
+});
+
+run('recheck the same identity proof on both sides of a bulk Trakt POST',async()=>{
+  for (const after of [false,true]) {
+    const f = await transferFixture(7);
+    try {
+      f.state.beforeWrite=async()=>{
+        if (Boolean(f.writes.length)===after) await f.changeProof(1,null);
+      };
+      await expect(f.execute()).rejects.toThrow('source play changed');
+      expect(f.writes).toEqual(after ? [7] : []);
+      expect(await f.receipts()).toHaveLength(0);
+      expect(await f.intents()).toHaveLength(after ? 7 : 0);
+    } finally { f.restore(); }
+  }
+});
+
+run('switched history batches chronological windows and confirms capped pages, rewatches and already-present plays',async()=>{
+  const f = await transferFixture(261);
+  try {
+    f.remote.push(f.row('movie',f.events[0].occurredAt.toISOString(),999));
+    await f.execute();
+    expect(f.writes).toEqual([249,11]);
+    const receipts = await f.receipts();
+    expect(receipts).toHaveLength(261);
+    const ids = new Map(receipts.map(link=>[link.watchId,link.reference]));
+    const received = new Map(f.remote.map(play=>[String(play.id),play.watched_at]));
+    expect(f.events.map(event=>received.get(ids.get(event.id)!))).toEqual(f.events.map(event=>event.occurredAt.toISOString()));
+    expect(await f.intents()).toHaveLength(0);
+    // 23 transfer requests plus 8 capped pages, an empty page and two activity checks.
+    expect(f.paths).toHaveLength(34);
+    await f.execute();
+    expect(f.writes).toEqual([249,11]);
+  } finally { f.restore(); }
+});
+
+run('a later play replacing a confirmed Trakt rewatch blocks success and never resends it',async()=>{
+  const f=await transferFixture(9);
+  try {
+    await f.execute();
+    const earlier=f.remote.shift()!;
+    await expect(f.execute()).rejects.toThrow('multiple plays');
+    expect(f.writes).toEqual([9]);
+    expect(await f.receipts()).toHaveLength(9);
+    f.remote.push(earlier);
+    await f.execute();
+    expect(f.writes).toEqual([9]);
+  } finally { f.restore(); }
+});
+
+run('lost history batch replies leave durable per-play intents and only reread until visible',async()=>{
+  const f = await transferFixture(9);
+  try {
+    f.state.lost=true;
+    await expect(f.execute()).rejects.toThrow('Lost history batch reply');
+    expect(await f.intents()).toHaveLength(9);
+    f.state.visible=false;
+    await expect(f.execute()).rejects.toThrow('Waiting for a confirmed');
+    f.state.visible=true;
+    await f.execute();
+    expect(await f.receipts()).toHaveLength(9);
+    expect(await f.intents()).toHaveLength(0);
+    expect(f.writes).toEqual([9]);
+  } finally { f.restore(); }
+});
+
+run('a delayed receipt is rechecked on its own without a second delivery',async()=>{
+  const f=await transferFixture(8);
+  try {
+    const late=f.events[3].occurredAt.toISOString();
+    f.state.omit=late;
+    let reads=0;
+    f.state.beforeWrite=async()=>{
+      // The first page after the POST sees seven plays. The eighth
+      // appears after that page, and is visible on its own window.
+      if (f.writes.length && ++reads===2) f.remote.push(f.row('episode',late,999));
+    };
+    await f.execute();
+    expect(f.writes).toEqual([8]);
+    expect(await f.receipts()).toHaveLength(8);
+    expect(await f.intents()).toHaveLength(0);
+  } finally { f.restore(); }
+});
+
+run('a partial history receipt cannot acknowledge an absent play',async()=>{
+  const f = await transferFixture(8);
+  try {
+    f.state.omit=f.events[3].occurredAt.toISOString();
+    await expect(f.execute()).rejects.toThrow('Waiting for a confirmed');
+    const receipts = await f.receipts();
+    expect(receipts).toHaveLength(7);
+    expect(receipts.some(link=>link.watchId===f.events[3].id)).toBe(false);
+    expect(await f.intents()).toHaveLength(1);
+    await expect(f.execute()).rejects.toThrow('Waiting for a confirmed');
+    f.remote.push(f.row('episode',f.state.omit,999));
+    await f.execute();
+    expect(await f.receipts()).toHaveLength(8);
+    expect(await f.intents()).toHaveLength(0);
+    expect(f.writes).toEqual([8]);
+  } finally { f.restore(); }
+});
+
+run('same-title same-minute rewatches retain exact individual checks outside a bulk transfer',async()=>{
+  const f = await transferFixture(9,true);
+  try {
+    await f.execute();
+    expect(f.writes).toEqual([7,1,1]);
+    expect(f.paths.filter(path=>path==='/search/trakt/77')).toHaveLength(2);
+    expect(f.remote.map(play=>play.watched_at).sort()).toEqual(f.events.map(event=>event.occurredAt.toISOString()).sort());
+    expect(await f.receipts()).toHaveLength(9);
+    expect(await f.intents()).toHaveLength(0);
+  } finally { f.restore(); }
+});
+
+run('a changed Trakt target cannot bypass a pending delivery for the same watch',async()=>{
+  const f = await transferFixture(7);
+  try {
+    f.state.lost=true;
+    await expect(f.execute()).rejects.toThrow('Lost history batch reply');
+    const [intent] = await f.intents();
+    const prior = intent.kind.replace(/:(77|78):/,':79:');
+    await f.db.update(s.syncCheckpoints).set({kind:prior}).where(and(
+      eq(s.syncCheckpoints.connectionId,f.trakt.id),eq(s.syncCheckpoints.kind,intent.kind)));
+    f.state.visible=false;
+    await expect(f.execute()).rejects.toThrow('ambiguous');
+    expect(f.writes).toEqual([7]);
+    expect(await f.intents()).toHaveLength(7);
+  } finally { f.restore(); }
+});
+
+run('withdrawing history export during a census stops the batch before any intent or delivery',async()=>{
+  const f = await transferFixture(8);
+  try {
+    f.state.beforeWrite=async()=>{
+      await f.db.update(s.providerConnections).set({settings:{traktSync:initialTraktSync()}})
+        .where(eq(s.providerConnections.id,f.trakt.id));
+    };
+    await expect(f.execute()).rejects.toThrow('history export settings changed');
+    expect(await f.intents()).toHaveLength(0);
+    expect(f.writes).toEqual([]);
+  } finally { f.restore(); }
+});
+
+run('approved Coast backfill batches only first plays and verifies every subsequent play',async()=>{
+ const f=await transferFixture(8,false,true);
+ try{
+  await f.execute();
+  expect(f.writes).toEqual([2,1,1,1,1,1,1]);
+  expect(await f.receipts()).toHaveLength(8);
+  await f.execute();
+  expect(f.writes).toHaveLength(7);
+ }finally{f.restore();}
+});
+
+run('a disappearing prior play stops the approved backfill before a third write',async()=>{
+ const f=await transferFixture(8,false,true);
+ try{
+  f.state.beforeWrite=async()=>{if(f.writes.length===2)f.remote.splice(0,1);};
+  await expect(f.execute()).rejects.toThrow('previous play');
+  expect(f.writes).toEqual([2,1]);
+ }finally{f.restore();}
 });

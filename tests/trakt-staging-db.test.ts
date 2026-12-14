@@ -144,7 +144,8 @@ run('history rechecks a legacy snapshot and keeps linked watches after a short p
   }
 }, 30_000);
 
-run('scheduled history packs full pages but checkpoints a short page before reading further',async()=>{
+for (const purpose of ['scheduled','manual'] as const)
+run(`${purpose} history packs full pages but checkpoints a short page before reading further`,async()=>{
   const db=getDb(),id=await action(),reads:number[]=[];
   const adapter=new TraktAdapter(async path=>{
     if(path==='/sync/last_activities')return {all:'packed'};
@@ -156,9 +157,11 @@ run('scheduled history packs full pages but checkpoints a short page before read
     }));
   },'client');
   try {
-    await expect(execute(id,adapter,4)).rejects.toBeInstanceOf(JobYield);
+    const resume = (checkpoints: number) => jobExecution.run({id,attempts:1,purpose,started:performance.now(),checkpoints},
+      () => importTraktFromAdapter(userId,connectionId,{adapter,sync}));
+    await expect(resume(4)).rejects.toBeInstanceOf(JobYield);
     expect(reads).toEqual([1,2,3]);
-    await expect(execute(id,adapter)).rejects.toThrow('Later page interrupted');
+    await expect(resume(0)).rejects.toThrow('Later page interrupted');
     expect(reads).toEqual([1,2,3,4]);
     const [stage]=await db.select().from(s.traktImportStages).where(eq(s.traktImportStages.actionId,id));
     expect(stage).toMatchObject({nextPage:4,phase:'fetching'});

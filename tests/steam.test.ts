@@ -16,7 +16,8 @@ test('Steam enrichment resolves source-scoped external records before bounded ga
   expect(ids.length).toBeLessThanOrEqual(60);
   return ids.map(id=>({id,name:`Fixture ${id}`}));
  },async()=>({access_token:'token',expires_in:3600,token_type:'bearer'}));
- const games=await adapter.steamMatches(['10','10']);
+ const {games,conflicts}=await adapter.steamMatches(['10','10']);
+ expect(conflicts).toEqual([{appId:'10',gameIds:Array.from({length:61},(_,i)=>String(i+1))}]);
  expect(games).toHaveLength(61);expect(requests).toEqual(['/v4/external_games','/v4/games','/v4/games']);
  expect(games.at(-1)?.identities).toEqual([{provider:'steam',externalId:'10'}]);
 });
