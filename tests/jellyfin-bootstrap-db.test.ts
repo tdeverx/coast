@@ -494,18 +494,19 @@ run('unmapped Jellyfin episodes share one page write and retry matching without 
   expect(Math.max(first,repeat)).toBeLessThan(40);
 });
 
-run('cold member page groups fresh shows and verifies external-only episodes before granting access', async () => {
+for (const season of [1,0]) run('cold member page groups fresh shows and verifies external-only episodes, season '+season, async () => {
   const f = await fixture(), db = getDb();
   const id = () => crypto.randomUUID().replaceAll('-', '');
-  const roots = [983101,983102].map(key => ({
+  const root = season ? 983101 : 984101;
+  const roots = [root,root+1].map(key => ({
     ...f.items[0], Id:id(), Type:'Series', Name:'Group '+key, ProviderIds:{Tmdb:String(key)}
   }));
   const episodes = Array.from({length:24}, (_, i) => ({
-    id:983200+i, name:'Episode '+i, season_number:1, episode_number:i+1
+    id:root+99+i, name:'Episode '+i, season_number:season, episode_number:i+1
   }));
   const page = episodes.map((ep,i) => ({
     ...f.items[0], Id:id(), Name:ep.name, Type:'Episode', SeriesId:roots[0].Id,
-    ParentIndexNumber:1, IndexNumber:i+1, ProviderIds:{Tvdb:String(ep.id)}
+    ParentIndexNumber:season, IndexNumber:i+1, ProviderIds:{Tvdb:String(ep.id)}
   }));
   let active = 0, peak = 0, lookups = 0;
   const tmdb = new TmdbAdapter(async path => {
@@ -516,12 +517,12 @@ run('cold member page groups fresh shows and verifies external-only episodes bef
       await Bun.sleep(5);
       active--;
       const key = Number(raw.split('/').pop());
-      return {tv_episode_results:[{id:key, show_id:key===983204 ? 983102 : 983101}]};
+      return {tv_episode_results:[{id:key, show_id:key===root+103 ? root+1 : root}]};
     }
-    if (raw === '/3/tv/983101/season/1') return {id:983110,season_number:1,name:'Season 1',episodes};
-    if (raw === '/3/tv/983101') return {id:983101,name:roots[0].Name,
-      seasons:[{id:983110,season_number:1,episode_count:episodes.length}]};
-    if (raw === '/3/tv/983102') return {id:983102,name:roots[1].Name,seasons:[]};
+    if (raw === '/3/tv/'+root+'/season/'+season) return {id:root+9,season_number:season,name:'Season 1',episodes};
+    if (raw === '/3/tv/'+root) return {id:root,name:roots[0].Name,
+      seasons:[{id:root+9,season_number:season,episode_count:episodes.length}]};
+    if (raw === '/3/tv/'+(root+1)) return {id:root+1,name:roots[1].Name,seasons:[]};
     throw new Error('Unexpected metadata request');
   },'en-US','GB',id());
   const configured = spyOn(tmdbConnection,'getTmdb').mockResolvedValue(tmdb);
@@ -535,6 +536,10 @@ run('cold member page groups fresh shows and verifies external-only episodes bef
       join provider_items pi on pi.id=a.provider_item_id
       where a.connection_id=${f.connection.id} and a.state='available' and pi.kind='episode'`;
     expect(new Set((await visible()).map(r=>r.external_id))).toEqual(new Set(page.filter((_,i)=>i!==4).map(i=>i.Id)));
+    const [placement] = await getSql()`select count(*)::int as n from provider_items pi
+      join episodes e on e.media_id=pi.media_id where pi.instance_id=${f.instance.id}
+      and e.season_number=${season} and e.is_special=${season===0}`;
+    expect(placement.n).toBe(23);
     expect(lookups).toBe(24);
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThanOrEqual(tmdbReadConcurrency);
@@ -605,4 +610,24 @@ run('cold grouped parents retain authenticated access without becoming listed ce
   expect([...rows]).toEqual([{kind:'episode',listed:'true',n:11},{kind:'show',listed:'false',n:11}]);
   const issues=await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
   expect(issues).toContainEqual(expect.objectContaining({externalId:children.at(-1)!.Id,reason:'missing-show'}));
+});
+
+run('member pages verify the final partial group and retry oversized reads at the same offset',async()=>{
+  const f=await fixture(251);
+  await syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  const pages=f.requests.filter(u=>u.searchParams.get('includeItemTypes')==='Movie,Series,Season,Episode'&&!u.searchParams.has('ids'));
+  expect(pages.map(u=>[u.searchParams.get('startIndex'),u.searchParams.get('limit')])).toEqual([['0','250'],['250','250']]);
+  expect(await getDb().select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(251);
+  const requests:string[][]=[];
+  const adapter=new JellyfinAdapter(async path=>{
+    const query=new URL(path,'https://fixture.invalid').searchParams;
+    const offset=Number(query.get('startIndex'));
+    requests.push([String(offset),query.get('limit')!]);
+    if(requests.length===1)throw new Error('Service response exceeded its size limit.');
+    return {Items:f.items.slice(offset,offset+100),StartIndex:offset,TotalRecordCount:f.items.length};
+  }, f.user.id, 'synthetic');
+  const page=await adapter.library(f.user.id,50,undefined,'user');
+  expect(page.nextOffset).toBe(150);
+  await adapter.library(f.user.id,page.nextOffset!,undefined,'user');
+  expect(requests).toEqual([['50','250'],['50','100'],['150','100']]);
 });

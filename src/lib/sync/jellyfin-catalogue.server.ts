@@ -156,7 +156,7 @@ export async function linkCataloguePage(
     where (pi.id is null or (${library} and pi.media_id=m.id and pi.kind=i.kind
       and not (pi.snapshot ? 'catalogueMatch') and not (pi.snapshot ? 'screenAccess')))
       and not exists(select 1 from external_ids o where o.provider=${provider} and o.media_kind=i.kind and o.external_id=i.id)
-      and (i.kind in ('movie','show') or (i.kind='season' and i.season>0 and exists(
+      and (i.kind in ('movie','show') or (i.kind='season' and i.season>=0 and exists(
         select 1 from seasons s join provider_items p on p.media_id=s.show_id
           and p.instance_id=${instanceId} and p.kind='show' and p.external_id=i.parent
         join media parent_show on parent_show.id=s.show_id and not parent_show.catalogue_excluded
@@ -166,13 +166,13 @@ export async function linkCataloguePage(
           and p.snapshot ? 'catalogueMatch'
           and not exists(select 1 from external_ids story where story.provider='tmdb:anthology'
             and story.external_id=root.external_id and story.media_kind='season')
-      )) or (i.kind='episode' and i.episode>0 and i.season>0 and exists(
+      )) or (i.kind='episode' and i.episode>0 and i.season>=0 and exists(
         select 1 from episodes ep join provider_items parent on parent.media_id=ep.show_id
           and parent.kind='show' and parent.instance_id=${instanceId} and parent.external_id=i.parent
         join media parent_show on parent_show.id=ep.show_id and not parent_show.catalogue_excluded
         join external_ids root on root.media_id=ep.show_id and root.provider='tmdb' and root.media_kind='show'
           and root.external_id=parent.snapshot->'externalIds'->>'tmdb'
-        where ep.media_id=m.id and ep.season_number=i.season and ep.episode_number=i.episode
+        where ep.media_id=m.id and ep.season_number=i.season and ep.episode_number=i.episode and (i.season<>0 or ep.is_special)
           and parent.snapshot ? 'catalogueMatch'
           and (i.slot is null or (ep.show_id=i.owner and root.external_id=i.root
             and meta.instance_id is null and meta.language=coalesce(nullif(i.slot->>'language',''),'en-US')

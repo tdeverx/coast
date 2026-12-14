@@ -246,7 +246,7 @@ export function createTmdbCatalogueMatcher(
     const number = item.seasonNumber, episode = item.episodeNumber;
     if (item.kind !== 'episode' || item.metadata.externalIds?.tmdb || number === undefined ||
         episode === undefined || !Number.isSafeInteger(number) || !Number.isSafeInteger(episode) ||
-        number <= 0 || episode <= 0) return;
+        number < 0 || episode <= 0) return;
     const tmdb = await adapter();
     if (!tmdb?.cacheScope) return;
     const prior = direct?.peek(root + ':season:' + number);

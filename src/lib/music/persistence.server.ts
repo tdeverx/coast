@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { getDb, type Database } from '#lib/server/db/index.js';
-import { works, musicWorks, workIdentifiers, providerItems, workEditions, workFeatures, mediaRelationships, musicArtists, musicCredits, musicListenBatches,musicProgress, availability, providerConnections, providerInstances, users } from '#lib/server/db/schema.js';
+import { works, musicWorks, workIdentifiers, providerItems, workEditions, workFeatures, musicArtists, musicCredits, musicListenBatches,musicProgress, availability, providerConnections, providerInstances, users } from '#lib/server/db/schema.js';
 import type { MusicItem } from './model';
 import { DomainError } from '#lib/core/errors.js';
 import * as v from 'valibot';
@@ -11,7 +11,8 @@ import { assertJobLease, JobYield } from '#lib/server/queue/execution.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { saveJellyfinAddedDates } from '#lib/providers/jellyfin/added-date.server.js';
 import { retainedMusicListenSql } from './history.server';
-import { musicAlbumMembers } from './editions.server';
+import { lockCatalogueIdentities } from '#lib/catalogue/service.server.js';
+import { musicAlbumMembers, musicAlbumMembersSql } from './editions.server';
 
 type Transaction=Parameters<Parameters<Database['transaction']>[0]>[0];
 const sameMetadata = (a: unknown, b: unknown) => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
@@ -30,10 +31,50 @@ function musicMetadataSnapshot(item: MusicItem) {
     year:item.year,genres:item.genres,overview:item.overview,primaryImageTag:item.primaryImageTag,
     externalIds:item.externalIds};
 }
+function normalizeMusic(item:MusicItem): MusicItem {
+  return {...item,id:jellyfinItemKey(item.id),albumId:item.albumId?jellyfinItemKey(item.albumId):undefined,
+    artists:item.artists.map(artist=>({...artist,id:jellyfinItemKey(artist.id)})),albumArtists:item.albumArtists.map(artist=>({...artist,id:jellyfinItemKey(artist.id)}))};
+}
+function musicIdentity(item:MusicItem) {
+    const identifier=item.externalIds[item.kind==='album'?'musicbrainzreleasegroup':'musicbrainztrack'];
+    const verified=identifier && v.safeParse(v.pipe(v.string(),v.uuid()),identifier).success?identifier.toLowerCase():null;
+    const provider=item.kind==='album'?'musicbrainz-release-group':'musicbrainz-recording';
+    return {verified,provider};
+}
+function musicData(item:MusicItem,id:string,kind:'album'|'track') {
+  return {id,title:item.title,kind,artistNames:item.artistNames.length?item.artistNames:(kind==='album'?item.albumArtists:item.artists).map(a=>a.name),releaseDate:item.releaseDate,year:item.year,durationSeconds:item.durationSeconds,overview:item.overview,genres:item.genres,updatedAt:new Date()};
+}
+function editionMetadata(item:MusicItem) {
+  return {externalIds:item.externalIds,albumExternalId:item.albumId??null,position:(item.discNumber??1)*10000+(item.trackNumber??0),discNumber:item.discNumber??null,trackNumber:item.trackNumber??null};
+}
+async function projectAlbums(tx: Transaction, albums: { id: string }[]) {
+  if (!albums.length) return;
+  const keys = sql.join(albums.map(album=>sql`${album.id}::uuid`),sql`,`);
+  await tx.execute(sql`select id from music_works where id in (${keys}) order by id for update`);
+  // Take the snapshot after locking, just as for a single release. Preserve
+  // the ordered member bound and first occurrence of each shared recording.
+  await tx.execute(sql`
+    with wanted as materialized (
+      select distinct on (album_row.id,entry.id) album_row.id as parent_id,entry.id as child_id,entry.position
+      from music_works album_row cross join lateral (
+        select * from (${musicAlbumMembersSql(sql`album_row.id`)}) members
+        order by position,"entryId" limit 10000
+      ) entry where album_row.id in (${keys})
+      order by album_row.id,entry.id,entry.position,entry."entryId"
+    ), removed as (
+      delete from media_relationships old where old.kind='contains' and old.parent_id in (${keys})
+        and not exists(select from wanted w where w.parent_id=old.parent_id and w.child_id=old.child_id)
+    )
+    insert into media_relationships (parent_id,child_id,kind,position)
+      select parent_id,child_id,'contains',position from wanted w
+      where not exists(select from media_relationships old where old.parent_id=w.parent_id and old.child_id=w.child_id
+        and old.kind='contains' and old.position=w.position)
+    on conflict (parent_id,child_id,kind) do update set position=excluded.position`);
+}
+
 /** Only MusicBrainz identifiers with explicit recording/release-group semantics merge works. */
 export async function persistMusic(instanceId: string, item: MusicItem): Promise<MusicItem & { providerItemId?: string }> {
-  item={...item,id:jellyfinItemKey(item.id),albumId:item.albumId?jellyfinItemKey(item.albumId):undefined,
-    artists:item.artists.map(artist=>({...artist,id:jellyfinItemKey(artist.id)})),albumArtists:item.albumArtists.map(artist=>({...artist,id:jellyfinItemKey(artist.id)}))};
+  item=normalizeMusic(item);
   if(item.kind==='artist') {
     return getDb().transaction(async tx => {
       const artist=await persistArtist(tx,instanceId,item.id,item.title,item.externalIds.musicbrainzartist);
@@ -56,9 +97,7 @@ export async function persistMusic(instanceId: string, item: MusicItem): Promise
   const kind=item.kind;
   return getDb().transaction(async tx=>{
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`music:${instanceId}:${item.id}`},0))`);
-    const identifier=item.externalIds[item.kind==='album'?'musicbrainzreleasegroup':'musicbrainztrack'];
-    const verified=identifier && v.safeParse(v.pipe(v.string(),v.uuid()),identifier).success?identifier.toLowerCase():null;
-    const provider=item.kind==='album'?'musicbrainz-release-group':'musicbrainz-recording';
+    const {verified,provider}=musicIdentity(item);
     if(verified) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${provider}:${verified}`},0))`);
     const mappings=await tx.select().from(providerItems).where(and(eq(providerItems.instanceId,instanceId),sql`${providerItems.kind} in ('album','track')`,sql`replace(lower(${providerItems.externalId}),'-','')=${item.id}`));
     if(new Set(mappings.map(mapping=>mapping.mediaId)).size>1)throw new DomainError('Conflicting music identities require review.',409);
@@ -67,7 +106,7 @@ export async function persistMusic(instanceId: string, item: MusicItem): Promise
     if(mapping && identity && mapping.mediaId!==identity.workId) throw new DomainError('Conflicting music identities require review.',409);
     const id=mapping?.mediaId??identity?.workId??crypto.randomUUID();
     await tx.insert(works).values({id,category:'music',kind}).onConflictDoNothing();
-    const data={id,title:item.title,kind,artistNames:item.artistNames.length?item.artistNames:(kind==='album'?item.albumArtists:item.artists).map(a=>a.name),releaseDate:item.releaseDate,year:item.year,durationSeconds:item.durationSeconds,overview:item.overview,genres:item.genres,updatedAt:new Date()};
+    const data=musicData(item,id,kind);
     await tx.insert(musicWorks).values(data).onConflictDoUpdate({target:musicWorks.id,set:data,
       setWhere:sql`(${musicWorks.title},${musicWorks.kind},${musicWorks.artistNames},${musicWorks.releaseDate},${musicWorks.year},${musicWorks.durationSeconds},${musicWorks.overview},${musicWorks.genres})
         is distinct from (excluded.title,excluded.kind,excluded.artist_names,excluded.release_date,excluded.year,excluded.duration_seconds,excluded.overview,excluded.genres)`});
@@ -76,7 +115,7 @@ export async function persistMusic(instanceId: string, item: MusicItem): Promise
     const snapshot={...musicMetadataSnapshot(item),addedAt:item.addedAt??mapping?.snapshot.addedAt};
     const externalId=mapping?.externalId??item.id;
     const [saved]=await tx.insert(providerItems).values({instanceId,externalId,mediaId:id,kind,snapshot,lastSeenAt:new Date()}).onConflictDoUpdate({target:[providerItems.instanceId,providerItems.externalId],set:{snapshot:sql`excluded.snapshot`,lastSeenAt:new Date()}}).returning();
-    const metadata={externalIds:item.externalIds,albumExternalId:item.albumId??null,position:(item.discNumber??1)*10000+(item.trackNumber??0),discNumber:item.discNumber??null,trackNumber:item.trackNumber??null};
+    const metadata=editionMetadata(item);
     const [knownEdition]=await tx.select().from(workEditions).where(and(eq(workEditions.instanceId,instanceId),sql`replace(lower(${workEditions.externalId}),'-','')=${item.id}`)).orderBy(workEditions.id).limit(1);
     const [edition]=knownEdition
       ? sameMetadata(knownEdition.metadata,metadata) ? [knownEdition] : await tx.update(workEditions).set({metadata}).where(eq(workEditions.id,knownEdition.id)).returning()
@@ -93,20 +132,7 @@ export async function persistMusic(instanceId: string, item: MusicItem): Promise
     const albumIds=[...new Set([item.albumId,typeof knownEdition?.metadata.albumExternalId==='string'?jellyfinItemKey(knownEdition.metadata.albumExternalId):undefined].filter((value):value is string=>!!value))];
     const projectionChanged=!knownEdition || knownEdition.workId!==id || knownEdition.metadata.albumExternalId!==metadata.albumExternalId || knownEdition.metadata.position!==metadata.position;
     const albums=kind==='album'?[{id}]:projectionChanged&&albumIds.length?await tx.select({id:musicWorks.id}).from(workEditions).innerJoin(musicWorks,eq(musicWorks.selectedEditionId,workEditions.id)).where(and(eq(workEditions.instanceId,instanceId),sql`replace(lower(${workEditions.externalId}),'-','') in (${sql.join(albumIds.map(albumId=>sql`${albumId}`),sql`,`)})`)).orderBy(musicWorks.id):[];
-    for(const album of albums){
-      await tx.select({id:musicWorks.id}).from(musicWorks).where(eq(musicWorks.id,album.id)).for('update');
-      const members=await musicAlbumMembers(album.id,tx),positions=new Map<string,number>();
-      for(const member of members)if(!positions.has(member.id))positions.set(member.id,member.position);
-      const previous=await tx.select({childId:mediaRelationships.childId,position:mediaRelationships.position}).from(mediaRelationships)
-        .where(and(eq(mediaRelationships.parentId,album.id),eq(mediaRelationships.kind,'contains')));
-      const existing=new Map(previous.map(member=>[member.childId,member.position]));
-      const removed=previous.filter(member=>!positions.has(member.childId)).map(member=>member.childId);
-      const changed=[...positions].filter(([childId,position])=>existing.get(childId)!==position)
-        .map(([childId,position])=>({parentId:album.id,childId,kind:'contains' as const,position}));
-      for(let offset=0;offset<removed.length;offset+=100)await tx.delete(mediaRelationships).where(and(eq(mediaRelationships.parentId,album.id),eq(mediaRelationships.kind,'contains'),sql`${mediaRelationships.childId} in (${sql.join(removed.slice(offset,offset+100).map(id=>sql`${id}::uuid`),sql`,`)})`));
-      for(let offset=0;offset<changed.length;offset+=100)await tx.insert(mediaRelationships).values(changed.slice(offset,offset+100))
-        .onConflictDoUpdate({target:[mediaRelationships.parentId,mediaRelationships.childId,mediaRelationships.kind],set:{position:sql`excluded.position`}});
-    }
+    await projectAlbums(tx,albums);
     return {...item,workId:id,providerItemId:saved.id};
   });
 }
@@ -173,6 +199,105 @@ export async function observeMusicAccess(userId:string,connectionId:string,insta
   return (await observeMusicLibraryAccess(userId,connectionId,instanceId,accountGeneration,[item],signal))[0];
 }
 
+
+/** The catalogue fresh-write pattern. Only untouched identities can take this
+ * path. A prior edition or recording always goes through the ordinary merger. */
+async function freshMusicPage(instanceId:string, page:MusicItem[]) {
+  const result = new Map<string,MusicItem & {providerItemId:string}>();
+  const kind = page[0]?.kind;
+  if (page.length<2 || page.length>100 || kind==='artist' || page.some(item=>item.kind!==kind)) return result;
+  const rows = page.map(normalizeMusic).map(item=>({item,...musicIdentity(item),id:crypto.randomUUID()}));
+  const keys = new Set(rows.map(r=>r.item.id));
+  if (keys.size!==rows.length) return result;
+  const provider = rows[0].provider;
+  const claims = rows.flatMap(row=>row.verified?[row.verified]:[]);
+  const counts = new Map<string,number>();
+  for (const claim of claims) counts.set(claim,(counts.get(claim)??0)+1);
+  const names = new Map<string,string>();
+  for (const {item} of rows) for (const artist of [...item.artists,...item.albumArtists]) {
+    // Canonical Jellyfin GUIDs have the same lock order in both writers.
+    if (!/^[0-9a-f]{32}$/.test(artist.id) || keys.has(artist.id) || (names.has(artist.id) && names.get(artist.id)!==artist.name)) return result;
+    names.set(artist.id,artist.name);
+  }
+  if (names.size>500) return result;
+  const source = (id:string) => 'music:'+instanceId+':'+id;
+  await getDb().transaction(async tx=>{
+    // Same three lock tiers as persistMusic. Inspect owners in a fresh statement after waiting.
+    await lockCatalogueIdentities(tx,[...keys].map(source));
+    if (counts.size) await lockCatalogueIdentities(tx,[...counts.keys()].map(id=>provider+':'+id));
+    const ids = sql.join([...keys].map(id=>sql`${id}`),sql`,`);
+    const occupied = await tx.execute<{id:string}>(sql`
+      select replace(lower(external_id),'-','') as id from provider_items
+        where instance_id=${instanceId} and replace(lower(external_id),'-','') in (${ids})
+      union select replace(lower(external_id),'-','') from work_editions
+        where instance_id=${instanceId} and replace(lower(external_id),'-','') in (${ids})`);
+    const existing = new Set(occupied.map(row=>row.id));
+    const identified = counts.size ? await tx.execute<{id:string}>(sql`select external_id as id from work_identifiers
+      where provider=${provider} and kind=${kind} and external_id in (${sql.join([...counts.keys()].map(id=>sql`${id}`),sql`,`)})`) : [];
+    for (const {id} of identified) counts.set(id,2);
+    const fresh = rows.filter(({item,verified})=>!existing.has(item.id) && (!verified || counts.get(verified)===1));
+    if (fresh.length<2) return;
+    const artists = new Set(fresh.flatMap(({item})=>[...item.artists,...item.albumArtists].map(a=>a.id)));
+    const aliases = new Map<string,string>();
+    const newArtists: (typeof musicArtists.$inferInsert)[] = [];
+    if (artists.size) {
+      await lockCatalogueIdentities(tx,[...artists].map(source));
+      const known = await tx.select().from(musicArtists).where(and(eq(musicArtists.instanceId,instanceId),
+        sql`replace(lower(${musicArtists.externalId}),'-','') in (${sql.join([...artists].map(id=>sql`${id}`),sql`,`)})`)).orderBy(musicArtists.id);
+      for (const row of known) {
+        const id = jellyfinItemKey(row.externalId);
+        if (names.get(id)!==row.name || aliases.has(id)) return;
+        aliases.set(id,row.workId);
+      }
+      for (const externalId of artists) if (!aliases.has(externalId)) {
+        const workId=crypto.randomUUID();
+        aliases.set(externalId,workId);
+        newArtists.push({instanceId,externalId,workId,name:names.get(externalId)!});
+      }
+    }
+    await tx.insert(works).values([
+      ...fresh.map(({id})=>({id,category:'music' as const,kind})),
+      ...newArtists.map(({workId:id})=>({id,category:'music' as const,kind:'artist' as const}))
+    ]);
+    await tx.insert(musicWorks).values([
+      ...fresh.map(({item,id})=>musicData(item,id,kind)),
+      ...newArtists.map(({workId:id,name:title})=>({id,kind:'artist' as const,title}))
+    ]);
+    if (newArtists.length) await tx.insert(musicArtists).values(newArtists);
+    const features = fresh.flatMap(({item,id})=>item.tasteFeatures?
+      [{workId:id,provider:'jellyfin:'+instanceId,features:item.tasteFeatures}]:[]);
+    if (features.length) await tx.insert(workFeatures).values(features);
+    const identities = fresh.flatMap(({verified,id})=>verified?[{workId:id,provider,externalId:verified,kind}]:[]);
+    if (identities.length) await tx.insert(workIdentifiers).values(identities);
+    const saved = await tx.insert(providerItems).values(fresh.map(({item,id})=>({
+      instanceId,externalId:item.id,mediaId:id,kind,snapshot:{...musicMetadataSnapshot(item),addedAt:item.addedAt},lastSeenAt:new Date()
+    }))).returning({externalId:providerItems.externalId,id:providerItems.id});
+    const editions = await tx.insert(workEditions).values(fresh.map(({item,id})=>({
+      workId:id,instanceId,externalId:item.id,format:'audio',metadata:editionMetadata(item)
+    }))).returning({id:workEditions.id,workId:workEditions.workId});
+    const credits = fresh.flatMap(({item,id})=>[
+      ...item.artists.map(a=>({workId:id,artistId:aliases.get(a.id)!,role:'artist'})),
+      ...item.albumArtists.map(a=>({workId:id,artistId:aliases.get(a.id)!,role:'album-artist'}))
+    ]);
+    for (let offset=0; offset<credits.length; offset+=500)
+      await tx.insert(musicCredits).values(credits.slice(offset,offset+500)).onConflictDoNothing();
+    if (kind==='album') {
+      await tx.execute(sql`update music_works m set selected_edition_id=e.id from work_editions e
+        where e.id in (${sql.join(editions.map(e=>sql`${e.id}::uuid`),sql`,`)}) and e.work_id=m.id and m.selected_edition_id is null`);
+      await projectAlbums(tx,editions.map(e=>({id:e.workId})));
+    } else {
+      const albums = new Set(fresh.flatMap(({item})=>item.albumId?[item.albumId]:[]));
+      if (albums.size) await projectAlbums(tx,await tx.select({id:musicWorks.id}).from(workEditions)
+        .innerJoin(musicWorks,eq(musicWorks.selectedEditionId,workEditions.id))
+        .where(and(eq(workEditions.instanceId,instanceId),
+          sql`replace(lower(${workEditions.externalId}),'-','') in (${sql.join([...albums].map(id=>sql`${id}`),sql`,`)})`)).orderBy(musicWorks.id));
+    }
+    const byId = new Map(saved.map(row=>[row.externalId,row.id]));
+    for (const {item,id} of fresh) result.set(item.id,{...item,workId:id,providerItemId:byId.get(item.id)!});
+  });
+  return result;
+}
+
 /** User sync reuses shared music metadata and grants only this authenticated page's access. */
 export async function observeMusicPageAccess(userId: string, connectionId: string, instanceId: string,
   accountGeneration: string, items: MusicItem[], scanId: string,
@@ -193,6 +318,10 @@ export async function observeMusicPageAccess(userId: string, connectionId: strin
   const hydrated=loadMissing && missing.length ? await loadMissing([...new Set(missing.map(item=>item.id))]) : missing;
   const details=new Map(hydrated.map(item=>[jellyfinItemKey(item.id),item]));
   const saved: (MusicItem & {providerItemId?: string})[] = [];
+  const grouped = await freshMusicPage(instanceId, missing.flatMap(item=>{
+    const detail=details.get(item.id);
+    return detail?.kind===item.kind ? [{...detail,addedAt:detail.addedAt??item.addedAt}] : [];
+  }));
   const addedDates = new Map<string,string>();
   for (const item of items) {
     const mapping = mappings.get(item.id);
@@ -205,7 +334,7 @@ export async function observeMusicPageAccess(userId: string, connectionId: strin
       // An item removed or denied between the page and detail query grants no access.
       if(!detail)continue;
       if(detail.kind!==item.kind)throw new Error('Jellyfin returned an unexpected music item type.');
-      saved.push({...await persistMusic(instanceId,{...detail,addedAt:detail.addedAt??item.addedAt}),favourite:item.favourite,playCount:item.playCount,positionSeconds:item.positionSeconds,expectedMembers:item.expectedMembers});
+      saved.push({...(grouped.get(item.id)??await persistMusic(instanceId,{...detail,addedAt:detail.addedAt??item.addedAt})),favourite:item.favourite,playCount:item.playCount,positionSeconds:item.positionSeconds,expectedMembers:item.expectedMembers});
     }
   }
   await db.transaction(async tx => {

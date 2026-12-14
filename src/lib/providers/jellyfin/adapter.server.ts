@@ -245,6 +245,7 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
   };
 }
 export class JellyfinAdapter {
+  private memberLimit = 250;
   async mediaSegments(itemId:string,signal?:AbortSignal) {
     const result = await this.call(`/MediaSegments/${encodeURIComponent(itemId)}`,{signal});
     const parsed=v.parse(v.object({Items:v.pipe(v.array(v.object({Type:v.string(),StartTicks:v.number(),EndTicks:v.number()})),v.maxLength(256))}),result);
@@ -342,7 +343,9 @@ export class JellyfinAdapter {
     };
   }
   async library(userId: string, offset = 0, since?: string, scope: 'library' | 'user' | 'seed' = 'library', filter?: 'IsPlayed' | 'IsResumable' | 'IsFavorite', parentId?: string): Promise<LibraryPage> {
-    const limit = scope === 'seed' ? 10 : 100;
+    // Match the bounded import group size on lightweight member pages. Detail
+    // lookups still use 100 IDs per URL, and advance by actual returned rows.
+    let limit = scope === 'seed' ? 10 : scope === 'user' && !filter ? this.memberLimit : 100;
     const query = new URLSearchParams({
       userId,
       recursive: 'true',
@@ -362,13 +365,22 @@ export class JellyfinAdapter {
       ...(filter ? {filters: filter} : {}),
       ...(parentId ? {parentId} : {}),
     });
+    const response = await this.call(`/Items?${query}`).catch(error => {
+      // A large edition list can exceed the transport cap. Retry only the
+      // same offset at the old bound, never malformed or denied responses.
+      if (limit<=100 || !(error instanceof Error) ||
+          !['The service response is too large.', 'Service response exceeded its size limit.'].includes(error.message)) throw error;
+      limit = this.memberLimit = 100;
+      query.set('limit','100');
+      return this.call(`/Items?${query}`);
+    });
     const page = v.parse(
       v.object({
         Items: v.array(itemSchema),
         TotalRecordCount: v.number(),
         StartIndex: v.optional(v.number()),
       }),
-      await this.call(`/Items?${query}`)
+      response
     );
     const items: AvailableItem[] = page.Items.map(mapLibraryItem);
     validateJellyfinPage(page, offset, limit, 'library');

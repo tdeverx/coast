@@ -385,6 +385,13 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
   // Serialize claims, preserve mutable account ordering, and prioritize initial imports.
 
   const database=getSql();
+  // Idle peers poll throughout long provider reads. Avoid opening a claim
+  // transaction only when even its maintenance statements have nothing to do.
+  // Never cache a negative probe or use a positive one to claim an action.
+  const [possible] = await database`select 1 from outbox_actions
+    where state in ('pending','failed')
+      or (state='running' and locked_at < now() - interval '5 minutes') limit 1`;
+  if (!possible) return null;
   return database.begin(async (sql) => {
   // These are lazy SQL fragments, not standalone transaction queries. Bun
   // registers tx.unsafe() in its pending set and rejects the unawaited fragment
