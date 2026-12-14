@@ -1,0 +1,53 @@
+{
+  "epoch": "grouped-member-2026-12-14",
+  "baseline": "6fe8aab913eee24b5c83e2e94723942df46058ab",
+  "blanketAcceptance": false,
+  "review": [
+    "Season zero still requires verified parent and episode placement. Keep conflict fallback and dispatch policy checks for every TMDB wave.",
+    "Only full unfiltered member pages use 250 rows. Keep the smaller metadata URLs, transport cap, actual returned offsets and separate access transaction.",
+    "Fresh music claims lock source identities before verified aliases and credits. Existing or repeated recordings retain ordinary resolution. Project the selected release after locking, with unchanged first-occurrence and membership semantics.",
+    "Poll for pending, failed and expired running work before taking the ordinary queue claim lock. Keep recovery, eligibility, retries and claim ordering inside the original transaction."
+  ],
+  "files": {
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "37f587c7f5753ace3a648429d3e33ba866cf8334e3c740352d8a416da92e8fe4",
+      "current": "b3b90c01d6e05b00cd4b1f1a03a4e84af76f94e985647b65a89247b273d93c83"
+    },
+    "src/lib/music/persistence.server.ts": {
+      "previous": "58b47b9ba4a5a7c4355974903c84129817f252e4c76663222790b5c3b248a5e0",
+      "current": "8f4928212e83c9887cc4352c98ec2ac954db2b8ae0bb1bd452653ce9fce95ca2"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "60f947a368fa9aa587d2ebbf4f0b954b1ab7c71b8bd7bc1726a3fd1b2925a8e1",
+      "current": "a8760e39f694ac4a18bf579f7a63931862ea0c948e4d6ca75a21eae496784036"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "4b73d98447c39ea16de81f2f0842f67f596d80990b151e2b66234848e377fce9",
+      "current": "ebd8daef196ef995feb27225d85281348736133ed8a29e39a25de93ca05f0203"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "2280ec53bea1b0132b902cd214e1d4752199238cad31fd7a3bd59085b5f18345",
+      "current": "cbe6997e221cb335eb1ee25dc84540963d905196ebd3e2a860cd327bf065986b"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "d947d73441fe79ccf51b66ef278baed9e6c1ee1f20fc25e011756d5154b8e772",
+      "current": "dbcf24714c41128224290e12fffc77ce0d70214af32cea5ba772a28870eb6417"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "dfaae0a3028e92f081671903e18ed4015024877cbb2c6bb645e97b665f2063b4",
+      "current": "7f56f268be7d9aae0e75aa007577388141c7855204cf380d908162eb7106d40b"
+    },
+    "tests/jellyfin-music-persistence-db.test.ts": {
+      "previous": "eb5ab8b7391e589fb47096e8e827d457f5b4affe6b0587f257dd9a2c0a10932f",
+      "current": "dc451ae42799e788222206630ba64296006ffc000ef361c8af38dbb5479d7ab9"
+    },
+    "tests/provider-cooldown-db.test.ts": {
+      "previous": "d2c41c9050fe533d1310c2c92f222d876fd54288f34cbb024c873f06f3b30a34",
+      "current": "f34310bc6d757be4f27c1919645cd9e485a956d7837ff5cbb54f0a3eda39a0e9"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f968b7df004089e327fbbdcda2402ad9ca99f71473d08ffe3ab34cc1eb9b29a8",
+      "current": "22eb840b1801547408fce19500cf875efba113cbbc8636ce7e9ad4391c5ed7e9"
+    }
+  }
+}

@@ -11,11 +11,12 @@ import { AppError } from '#lib/server/security/errors.js';
 import { DomainError } from '#lib/core/errors.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { requireFeatureInTransaction, lockFeaturePolicyInTransaction } from '#lib/server/features.js';
+import { importIgdbMatches } from '#lib/core/games/igdb-batch.server.js';
 import { importIgdbMetadata } from '#lib/core/games/service.server.js';
 import { linkGameVariant } from '#lib/core/games/groups.server.js';
 import { readSteamAppInfo, type SteamAppMetadata } from './pics.server';
 import {gameArtwork} from '#lib/media/gallery.js';
-import { igdbDetails,igdbSteamMatches } from '../igdb/service.server';
+import { igdbDetails,igdbDetailsBatch,igdbSteamMatches } from '../igdb/service.server';
 import { jobExecution, JobYield, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 async function assertAccount(tx:Tx, action:OutboxAction, accountId:string) {
@@ -29,9 +30,10 @@ async function assertAccount(tx:Tx, action:OutboxAction, accountId:string) {
       .where(and(eq(s.outboxActions.id,action.id),eq(s.outboxActions.state,'running'),eq(s.outboxActions.attempts,execution.attempts))).for('update');
     if(!lease)throw new JobYield();
   }
-  const [instance]=await tx.select().from(s.providerInstances).where(eq(s.providerInstances.id,connection.instanceId));
-  const [user]=await tx.select().from(s.users).where(eq(s.users.id,action.userId));
-  if(!instance?.enabled||!user||user.disabled)throw new PermanentActionError('This account or Steam integration is disabled.');
+  const [enabled]=await tx.select({id:s.providerInstances.id}).from(s.providerInstances)
+    .innerJoin(s.users,eq(s.users.id,action.userId)).where(and(eq(s.providerInstances.id,connection.instanceId),
+      eq(s.providerInstances.enabled,true),eq(s.users.disabled,false)));
+  if(!enabled)throw new PermanentActionError('This account or Steam integration is disabled.');
   return connection;
 }
 // Lock identities in a stable order, then read in a fresh statement so a
@@ -147,21 +149,37 @@ export async function syncSteam(action:OutboxAction) {
       set: {gameId:sql`excluded.game_id`,owned:true,observedAt:now,hasStats:sql`excluded.has_stats`,
         ...(current.settings.importPlaytime !== false ? {minutesPlayed:sql`excluded.minutes_played`,
           recentMinutes:sql`excluded.recent_minutes`,lastPlayedAt:sql`excluded.last_played_at`} : {})},
+      // The completion checkpoint establishes freshness. Never let a playtime
+      // opt-out erase, or make us continually rewrite, the last known values.
+      setWhere:sql`(game_account_state.game_id,game_account_state.owned,game_account_state.has_stats)
+        is distinct from (excluded.game_id,true,excluded.has_stats)
+        ${current.settings.importPlaytime !== false ? sql`or
+          (game_account_state.minutes_played,game_account_state.recent_minutes,game_account_state.last_played_at)
+          is distinct from (excluded.minutes_played,excluded.recent_minutes,excluded.last_played_at)` : sql``}`,
     });
-    const mappings = await tx.insert(s.providerItems).values(rows.map(({appId,gameId},i) => ({
-      instanceId:instance.id, mediaId:gameId, externalId:appId, kind:'game' as const,
-      snapshot:{title:items[i].name}, lastSeenAt:now,
-    }))).onConflictDoUpdate({target:[s.providerItems.instanceId,s.providerItems.externalId],
-      set:{mediaId:sql`excluded.media_id`,lastSeenAt:now}})
-      .returning({id:s.providerItems.id,mediaId:s.providerItems.mediaId});
-    const source = {ownership:true,installed:null,authoritative:true};
-    await tx.insert(s.availability).values(mappings.map(mapping => ({
-      userId:action.userId,connectionId:current.id,providerItemId:mapping.id,mediaId:mapping.mediaId,
-      sourceId:'steam-owned',state:'available' as const,source,scanId,verifiedAt:now,
-    }))).onConflictDoUpdate({
-      target:[s.availability.userId,s.availability.connectionId,s.availability.providerItemId,s.availability.sourceId],
-      set:{mediaId:sql`excluded.media_id`,state:'available',scanId,verifiedAt:now,source},
-    });
+    // Keep the exact AppID scan evidence, including unchanged games. Shared
+    // identity rows only change on a new mapping/title. Preserve retry facts.
+    const batch = rows.map(({appId,gameId},i) => ({appId,gameId,title:items[i].name}));
+    await tx.execute(sql`with incoming as (
+      select * from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) r("appId" text,"gameId" uuid,title text)
+    ), written as (
+      insert into provider_items(instance_id,media_id,external_id,kind,snapshot,last_seen_at)
+      select ${instance.id}::uuid,"gameId","appId",'game',jsonb_build_object('title',title),${now} from incoming
+      on conflict(instance_id,external_id) do update
+        set media_id=excluded.media_id,last_seen_at=excluded.last_seen_at,
+            snapshot=provider_items.snapshot || excluded.snapshot
+        where provider_items.media_id is distinct from excluded.media_id
+           or provider_items.snapshot->'title' is distinct from excluded.snapshot->'title'
+      returning id,external_id
+    )
+    insert into availability(user_id,connection_id,provider_item_id,media_id,source_id,state,source,scan_id,verified_at)
+    select ${action.userId}::uuid,${current.id}::uuid,coalesce(w.id,p.id),i."gameId",'steam-owned','available',
+      '{"ownership":true,"installed":null,"authoritative":true}'::jsonb,${scanId}::uuid,${now}
+    from incoming i left join written w on w.external_id=i."appId"
+    left join provider_items p on p.instance_id=${instance.id}::uuid and p.external_id=i."appId"
+    on conflict(user_id,connection_id,provider_item_id,source_id) do update
+      set media_id=excluded.media_id,state=excluded.state,scan_id=excluded.scan_id,
+          verified_at=excluded.verified_at,source=excluded.source`);
     // The complete census is immutable; advance only the small cursor in the
     // same fenced transaction as this chunk, preserving concurrent job intent.
     if(durable)await saveJobCheckpoint({task:'steam-ownership',scanId,next:Math.min(owned.length,start+100),added},tx);
@@ -172,7 +190,8 @@ export async function syncSteam(action:OutboxAction) {
     await assertAccount(tx,action,accountId);
     await tx.update(s.availability).set({state:'unavailable',verifiedAt:now,scanId,source:{ownership:false,installed:null,authoritative:true}})
       .where(and(eq(s.availability.connectionId,connection.id),eq(s.availability.sourceId,'steam-owned'),sql`${s.availability.state}<>'unavailable' and ${s.availability.scanId} is distinct from ${scanId}::uuid`));
-    await tx.update(s.gameAccountState).set({owned:false,observedAt:now}).where(and(eq(s.gameAccountState.accountId,accountId),eq(s.gameAccountState.owned,true),sql`${s.gameAccountState.observedAt}<${now}`));
+    await tx.update(s.gameAccountState).set({owned:false,observedAt:now}).where(and(eq(s.gameAccountState.accountId,accountId),eq(s.gameAccountState.owned,true),sql`${s.gameAccountState.observedAt}<${now}`,
+      sql`${s.gameAccountState.appId} not in (select jsonb_array_elements_text(${JSON.stringify(owned.map(x=>String(x.appid)))}::jsonb))`));
     await tx.insert(s.syncCheckpoints).values({connectionId:connection.id,kind:'steam-user',completedAt:now}).onConflictDoUpdate({target:[s.syncCheckpoints.connectionId,s.syncCheckpoints.kind],set:{completedAt:now,updatedAt:now}});
   });
   // Ownership is usable before optional shared game metadata is fetched.
@@ -190,7 +209,7 @@ export async function syncSteamMetadata(action:OutboxAction){
   if(!instance)throw new PermanentActionError('The IGDB service is unavailable.');
   const maxReviewExamples = 8;
   const schema=v.object({task:v.literal('steam-metadata'),ids:v.array(v.pipe(v.string(),v.regex(/^\d+$/))),next:v.pipe(v.number(),v.integer(),v.minValue(0)),refreshed:v.number(),deferred:v.number(),review:v.optional(v.number(),0),
-    catalogueIds:v.optional(v.array(v.string())),catalogueNext:v.optional(v.number(),0),catalogueRefreshed:v.optional(v.number(),0),catalogueDeferred:v.optional(v.number(),0),
+    incomplete:v.optional(v.number(),0),catalogueIds:v.optional(v.array(v.string())),catalogueNext:v.optional(v.number(),0),catalogueRefreshed:v.optional(v.number(),0),catalogueDeferred:v.optional(v.number(),0),
     reviewExamples:v.optional(v.pipe(v.array(v.string()),v.maxLength(maxReviewExamples)),[])});
   const saved=await readJobCheckpoint();
   const resume=saved?v.parse(schema,saved):null;
@@ -202,10 +221,29 @@ export async function syncSteamMetadata(action:OutboxAction){
   const reviewExamples=resume?.reviewExamples??[];
   for(let index=resume?.next??0;index<ids.length;index+=50){
     const batch=ids.slice(index,index+50);
-    const matches=await igdbSteamMatches(instance.id,batch).catch(cause => { throw tagDiagnosticStage(cause, 'provider-read'); });
+    const {games:matches,conflicts}=await igdbSteamMatches(instance.id,batch).catch(cause => { throw tagDiagnosticStage(cause, 'provider-read'); });
     const requested = new Set(batch);
     const matched = new Set<string>();
-    for(const match of matches){
+    // Two new IGDB IDs can each look valid in isolation. Never allow either
+    // claim through the single-item fallback, or refresh it later in this job.
+    const disputed=new Set(conflicts.flatMap(conflict=>conflict.gameIds));
+    if(disputed.size){
+      for(const {appId,gameIds} of conflicts){
+        review++;
+        matched.add(appId);
+        if(reviewExamples.length<maxReviewExamples)
+          reviewExamples.push(`Steam ${appId} has competing IGDB matches (${gameIds.slice(0,4).join(', ')})`);
+      }
+      await getDb().execute(sql`update games g set catalogue_facts=g.catalogue_facts ||
+        jsonb_build_object('metadataRetryAt',(now()+interval '1 day')::text)
+        from game_external_ids e where e.game_id=g.id and e.provider='igdb'
+          and e.external_id in (select jsonb_array_elements_text(${JSON.stringify([...disputed])}::jsonb))`);
+    }
+    const applicable = matches.filter(match=>!disputed.has(match.externalId)
+      && (!match.parent || !disputed.has(match.parent.externalId))
+      && match.identities.some(id=>id.provider==='steam' && requested.has(id.externalId)));
+    const grouped = await importIgdbMatches(applicable).catch(cause => { throw tagDiagnosticStage(cause,'item-import'); });
+    for(const match of applicable){
       let steamId: string | undefined;
       for (const identity of match.identities) {
         if (identity.provider !== 'steam' || !requested.has(identity.externalId)) continue;
@@ -214,7 +252,7 @@ export async function syncSteamMetadata(action:OutboxAction){
       }
       if (steamId === undefined) continue;
       try{
-        await importIgdbMetadata(match);
+        if(!grouped)await importIgdbMetadata(match);
         refreshed++;
       }catch(cause){
         if(!(cause instanceof DomainError)||cause.code!=='identity_conflict')throw tagDiagnosticStage(cause,'item-import');
@@ -233,36 +271,62 @@ export async function syncSteamMetadata(action:OutboxAction){
       from provider_instances i where i.id=pi.instance_id and i.provider='steam' and pi.external_id in (${sql.join(batch.map(id=>sql`${id}`),sql`,`)})`);
     await jobCheckpoint({task:'steam-metadata',ids,next:Math.min(ids.length,index+50),refreshed,deferred,review,reviewExamples});
   }
-  const catalogueIds=resume?.catalogueIds??(await getDb().execute<{id:string}>(sql`select e.external_id as id from game_external_ids e join games g on g.id=e.game_id
-   where e.provider='igdb' and (g.catalogue_facts->>'groupingVersion' is distinct from '1' or g.catalogue_facts->>'detailsVersion' is distinct from '2'
-    or g.catalogue_facts->'enrichment'->>'checkedAt' is null or (g.catalogue_facts->'enrichment'->>'checkedAt')::timestamptz<now()-interval '7 days' or (exists(select 1 from game_external_ids steam where steam.game_id=g.id and steam.provider='steam') and coalesce((g.catalogue_facts->'reviews'->>'checkedAt')::timestamptz,'epoch')<now()-interval '1 day')) and coalesce((g.catalogue_facts->>'metadataRetryAt')::timestamptz,now())<=now() order by e.external_id limit 100`)).map(row=>row.id);
+  // A stale Steam review does not invalidate IGDB identity, gallery or enrichment.
+  // Re-evaluate each component on resume. The checkpoint holds only the frozen IDs.
+  const candidates = sql`select e.external_id as id, g.id as game,
+    (g.catalogue_facts->>'groupingVersion' is distinct from '1'
+      or g.catalogue_facts->>'detailsVersion' is distinct from '2'
+      or coalesce((g.catalogue_facts->>'detailsCheckedAt')::timestamptz,'epoch') <
+        now() - case when jsonb_array_length(coalesce(g.catalogue_facts->'detailsIncomplete','[]'))>0
+                    then interval '1 hour' else interval '7 days' end) as details,
+    (coalesce((g.catalogue_facts->'enrichment'->>'checkedAt')::timestamptz,'epoch') <
+      now() - case when jsonb_array_length(coalesce(g.catalogue_facts->'enrichment'->'incomplete','[]'))>0
+                  then interval '1 hour' else interval '7 days' end) as enrich,
+    (coalesce((g.catalogue_facts->'reviews'->>'checkedAt')::timestamptz,'epoch') < now()-interval '1 day') as reviews,
+    exists(select 1 from game_external_ids steam where steam.game_id=g.id and steam.provider='steam') as steam
+    from game_external_ids e join games g on g.id=e.game_id
+    where e.provider='igdb' and coalesce((g.catalogue_facts->>'metadataRetryAt')::timestamptz,now())<=now()`;
+  type Target={id:string;game:string;details:boolean;enrich:boolean;reviews:boolean;steam:boolean};
+  const selection=await getDb().execute<Target>(sql`select * from (${candidates}) due
+    where (details or enrich or (reviews and steam))
+    ${resume?.catalogueIds ? sql`and id in (select jsonb_array_elements_text(${JSON.stringify(resume.catalogueIds)}::jsonb))` : sql``}
+    order by id limit 100`);
+  const targets=new Map(selection.map(row=>[row.id,row]));
+  const catalogueIds=resume?.catalogueIds??selection.map(row=>row.id);
   let catalogueRefreshed=resume?.catalogueRefreshed??0,catalogueDeferred=resume?.catalogueDeferred??0;
-  for(let next=resume?.catalogueNext??0;next<catalogueIds.length;next++){
-   try{const saved=await importIgdbMetadata(await igdbDetails(instance.id,catalogueIds[next]));
-    const enriched=await (await import('#lib/games/insights.server.js')).refreshGameEnrichment(saved.id,new AbortController().signal,instance.id);
-    if('enrichmentFailures' in enriched&&Array.isArray(enriched.enrichmentFailures)&&enriched.enrichmentFailures.length)await getDb().execute(sql`update games set catalogue_facts=catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 hour')::text) where id=${saved.id}`);
-    try {
-      await (await import('#lib/games/insights.server.js')).refreshGameReviews(saved.id,new AbortController().signal);
-    } catch (cause) {
-      // A lease or policy yield must not mark this game attempted or advance the cursor.
-      if (cause instanceof JobYield) throw cause;
-      void logDiagnostic('warn','job.item-skipped',{
-        actionId:action.id,jobKind:action.kind,provider:'steam',stage:'game-reviews',retryable:true,
-        failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause),
-        status:cause instanceof ProviderHttpError?cause.status:undefined,
-      });
-      await getDb().execute(sql`update games set catalogue_facts=catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 hour')::text) where id=${saved.id}`);
+  const insights=await import('#lib/games/insights.server.js');
+  let incomplete=Number(resume?.incomplete??0);
+  for(let start=resume?.catalogueNext??0;start<catalogueIds.length;start+=5){
+   const batch=catalogueIds.slice(start,start+5).filter(id=>targets.has(id));
+   const details=batch.filter(id=>targets.get(id)?.details);
+   const page=details.length>1 ? await igdbDetailsBatch(instance.id,details) : undefined;
+   const matches=details.flatMap(id=>page?.get(id)??[]);
+   const grouped=matches.length>0 && await importIgdbMatches(matches);
+   const ready:string[]=[];
+   for(const externalId of batch)try{
+    if(targets.get(externalId)?.details){
+      const cached=page?.get(externalId);
+      if(!grouped||!cached)await importIgdbMetadata(cached??await igdbDetails(instance.id,externalId));
     }
-    catalogueRefreshed++;}
+    ready.push(externalId);
+   }
    catch(error){
     if(!(error instanceof AppError&&error.status===404)&&!(error instanceof DomainError&&error.code==='identity_conflict'))throw error;
     catalogueDeferred++;
-    if(error instanceof DomainError){review++;if(reviewExamples.length<maxReviewExamples)reviewExamples.push(`Game relationship or identity conflict (IGDB ${catalogueIds[next]})`);}
-    await getDb().execute(sql`update games g set catalogue_facts=g.catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 day')::text) from game_external_ids e where e.game_id=g.id and e.provider='igdb' and e.external_id=${catalogueIds[next]}`);
+    if(error instanceof DomainError){review++;if(reviewExamples.length<maxReviewExamples)reviewExamples.push(`Game relationship or identity conflict (IGDB ${externalId})`);}
+    await getDb().execute(sql`update games g set catalogue_facts=g.catalogue_facts||jsonb_build_object('metadataRetryAt',(now()+interval '1 day')::text) from game_external_ids e where e.game_id=g.id and e.provider='igdb' and e.external_id=${externalId}`);
    }
-   await jobCheckpoint({task:'steam-metadata',ids,next:ids.length,refreshed,deferred,review,reviewExamples,catalogueIds,catalogueNext:next+1,catalogueRefreshed,catalogueDeferred});
+   incomplete+=await insights.refreshGameInsightsBatch(instance.id,ready,new AbortController().signal,cause=>{
+    void logDiagnostic('warn','job.item-skipped',{
+      actionId:action.id,jobKind:action.kind,provider:'steam',stage:'game-reviews',retryable:true,
+      failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause),
+      status:cause instanceof ProviderHttpError?cause.status:undefined,
+    });
+   });
+   catalogueRefreshed+=ready.length;
+   await jobCheckpoint({task:'steam-metadata',ids,next:ids.length,refreshed,deferred,review,reviewExamples,catalogueIds,incomplete,catalogueNext:Math.min(start+5,catalogueIds.length),catalogueRefreshed,catalogueDeferred});
   }
-  return {checked:ids.length,refreshed,deferred,review,catalogueRefreshed,catalogueDeferred,...(reviewExamples.length?{reviewExamples}:{})};
+  return {checked:ids.length,refreshed,deferred,review,catalogueRefreshed,catalogueDeferred,incomplete,...(reviewExamples.length?{reviewExamples}:{})};
 }
 
 export async function syncSteamAchievements(action:OutboxAction) {
@@ -367,23 +431,53 @@ export async function syncSteamAppInfo(action:OutboxAction,read=readSteamAppInfo
    // Match graph->account locks used by ownership relationship writes.
    await tx.execute(sql`select pg_advisory_xact_lock(73001621)`);
    await assertAccount(tx,action,connection.syncAccountId!);
-   for(const item of [...metadata,...fetchedParents]){
-    const {gallery,...values}=item;
-    await tx.insert(s.steamAppInfo).values(values).onConflictDoUpdate({target:s.steamAppInfo.appId,set:{...values,observedAt:new Date()}});
-    if(gallery?.length){const art=gameArtwork(gallery);
-     await tx.execute(sql`update games g set catalogue_facts=g.catalogue_facts||${{steamGallery:gallery}}::jsonb||jsonb_build_object('artwork',coalesce(g.catalogue_facts->'artwork','{}'::jsonb)||${art.logo?{logo:art.logo}:{}}::jsonb)
-      ${art.backdrop?sql`,backdrop_path=${art.backdrop}`:sql``}
-      where exists(select 1 from game_external_ids e where e.game_id=g.id and e.provider='steam' and e.external_id=${item.appId})`);
-    }
-   }
-   for(const item of metadata){
-    if(item.type?.toLowerCase()!=='beta'||!item.parentAppId)continue;
-    const parent=parents.get(item.parentAppId);
-    if(!parent?.name||parent.type?.toLowerCase()!=='game')continue;
-    const [child]=await tx.select().from(s.gameExternalIds).where(and(eq(s.gameExternalIds.provider,'steam'),eq(s.gameExternalIds.externalId,item.appId)));
-    if(!child)continue;
-    const parentId=(await steamGames(tx,[{appid:Number(parent.appId),name:parent.name,playtime_forever:0,playtime_2weeks:0,rtime_last_played:0,has_community_visible_stats:false}])).get(parent.appId)!;
-    if(await linkGameVariant(tx,child.gameId,parentId,'playtest','steam'))linked++;else{review++;void logDiagnostic('warn','job.item-skipped',{actionId:action.id,jobKind:action.kind,errorCode:'catalogue.relationship-conflict',stage:'playtest-parent',retryable:false});}
+   const products = [...new Map([...metadata,...fetchedParents].map(item=>[item.appId,item])).values()];
+   if(products.length)await tx.insert(s.steamAppInfo).values(products.map(({gallery,...item})=>item))
+     .onConflictDoUpdate({target:s.steamAppInfo.appId,set:{
+       name:sql`excluded.name`,type:sql`excluded.type`,parentAppId:sql`excluded.parent_app_id`,observedAt:new Date(),
+     }});
+   const artwork=products.flatMap(({appId,gallery},position)=>{
+     if(!gallery?.length)return [];
+     const {logo,backdrop}=gameArtwork(gallery);
+     return [{appId,position,gallery,logo,backdrop}];
+   });
+   // A game can have multiple Steam aliases. Preserve the previous ordered
+   // per-field last-write behaviour even when a later alias lacks a logo.
+   if(artwork.length)await tx.execute(sql`with incoming as (
+      select e.game_id id, a.* from jsonb_to_recordset(${JSON.stringify(artwork)}::jsonb)
+        a("appId" text,position int,gallery jsonb,logo text,backdrop text)
+      join game_external_ids e on e.provider='steam' and e.external_id=a."appId"
+    ), merged as (
+      select id,(array_agg(gallery order by position desc))[1] gallery,
+        (array_agg(logo order by position desc) filter(where logo is not null))[1] logo,
+        (array_agg(backdrop order by position desc) filter(where backdrop is not null))[1] backdrop
+      from incoming group by id
+    )
+    update games g set catalogue_facts=g.catalogue_facts || jsonb_build_object(
+      'steamGallery',m.gallery,'artwork',coalesce(g.catalogue_facts->'artwork','{}'::jsonb) ||
+      jsonb_strip_nulls(jsonb_build_object('logo',m.logo))),
+      backdrop_path=coalesce(m.backdrop,g.backdrop_path)
+    from merged m where g.id=m.id and (g.catalogue_facts->'steamGallery' is distinct from m.gallery
+      or m.logo is not null and g.catalogue_facts#>>'{artwork,logo}' is distinct from m.logo
+      or m.backdrop is not null and g.backdrop_path is distinct from m.backdrop)`);
+   const children=metadata.flatMap(item=>{
+     if(item.type?.toLowerCase()!=='beta'||!item.parentAppId)return [];
+     const parent=parents.get(item.parentAppId);
+     return parent?.name&&parent.type?.toLowerCase()==='game'?[{child:item.appId,parent:parent.appId,name:parent.name}]:[];
+   });
+   if(children.length){
+     const known=await tx.select().from(s.gameExternalIds).where(and(eq(s.gameExternalIds.provider,'steam'),
+       inArray(s.gameExternalIds.externalId,children.map(row=>row.child))));
+     const byApp=new Map(known.map(item=>[item.externalId,item.gameId]));
+     const needed=new Map(children.filter(row=>byApp.has(row.child)).map(row=>[row.parent,row.name]));
+     const roots=needed.size?await steamGames(tx,[...needed].map(([id,name])=>({appid:Number(id),name,
+       playtime_forever:0,playtime_2weeks:0,rtime_last_played:0,has_community_visible_stats:false}))):new Map<string,string>();
+     for(const row of children){
+       const child=byApp.get(row.child);
+       if(!child)continue;
+       if(await linkGameVariant(tx,child,roots.get(row.parent)!,'playtest','steam'))linked++;
+       else{review++;void logDiagnostic('warn','job.item-skipped',{actionId:action.id,jobKind:action.kind,errorCode:'catalogue.relationship-conflict',stage:'playtest-parent',retryable:false});}
+     }
    }
    await saveJobCheckpoint({task:'steam-appinfo',ids,next:Math.min(ids.length,next+50),linked,review},tx);
   });

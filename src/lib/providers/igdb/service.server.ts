@@ -47,11 +47,18 @@ export async function searchIgdb(instanceId: string, query: string, page = 1) {
 export async function igdbDetails(instanceId: string, externalId: string) {
   return (await igdbAdapter(instanceId)).details(externalId);
 }
+export async function igdbDetailsBatch(instanceId: string, ids: string[]):Promise<Map<string,IgdbGame>> {
+  return (await igdbAdapter(instanceId)).detailsBatch(ids);
+}
+export async function igdbEnrichmentBatch(instanceId:string,ids:string[],signal:AbortSignal){
+ return (await igdbAdapter(instanceId)).enrichmentBatch(ids,signal);
+}
 export async function igdbEnrichment(instanceId:string,id:string,signal:AbortSignal){
  const {adapter,cacheScope}=await igdbSource(instanceId);
  return enrichmentListings(`${cacheScope}:${id}`,signal,upstream=>adapter.enrichment(id,upstream));
 }
-const enrichmentListings=providerRowCache<import('#lib/games/enrichment.js').GameEnrichment>(80,86400000);
+// A partial response is eligible for a fresh provider read in one hour.
+const enrichmentListings=providerRowCache<import('#lib/games/enrichment.js').GameEnrichment>(80,30*60_000);
 export async function importIgdbGame(raw: unknown) {
   const input = v.parse(v.strictObject({ instanceId: uuid, externalId: v.string() }), raw);
   // Fetch before opening the transaction; a failed provider call leaves catalog and history intact.

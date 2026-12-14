@@ -1,3 +1,5 @@
+import {queueProviderRequest} from '../src/lib/server/security/request-priority';
+import {COMIC_VINE_BASE_URL} from '../src/lib/providers/comic-vine/adapter.server';
 import { importCost } from './support/import-cost';
 import {test,expect,spyOn} from 'bun:test';
 import {eq} from 'drizzle-orm';
@@ -40,7 +42,8 @@ async function outageFixture(work:string){
   if(url.pathname!=='/Items')throw Error(`Unexpected request: ${url.pathname}`);
   const reading=url.searchParams.get('IncludeItemTypes')==='Book';stages.push(reading?'reading':'screen');
   const items=reading?books:screen;
-  return {Items:items,TotalRecordCount:items.length,StartIndex:0};
+  const start=Number(url.searchParams.get('StartIndex')??0);
+  return {Items:items.slice(start),TotalRecordCount:items.length,StartIndex:start};
  },user.id,'synthetic');
  return {db,user,instance,connection,book,adapter,stages,books,screen};
 }
@@ -181,6 +184,49 @@ run('personal reading metadata outages keep uncertain access and resume without 
   }finally{editionLookup.mockRestore();}
  }finally{metadata.mockRestore();}
 });
+run('a paced issue lets screen inventory checkpoint without finishing the reading census',async()=>{
+ const {db,user,instance,connection,book,books,screen,adapter}=await outageFixture('OL9812301W');
+ const sql=getSql(),ctx={adapter,connection,instance};
+ const previous=await importReading({provider:'openlibrary',externalId:'OL9812301W',kind:'book',title:'Previous',sourceUrl:'https://openlibrary.org/works/OL9812301W',authors:[],subjects:[]});
+ await importJellyfinReading(ctx,[book],{access:true});
+ const previousState=async()=>(await sql`select state from availability where connection_id=${connection.id} and media_id=${previous.id}`)[0].state;
+ const movie={id:crypto.randomUUID(),kind:'movie' as const,title:'Paced scan',runtimeMinutes:20};
+ await db.insert(s.media).values(movie);await db.insert(s.movies).values({mediaId:movie.id});
+ const [film]=await seedTmdbCatalogue([movie]);
+ screen.push({Id:crypto.randomUUID().replaceAll('-',''),Type:'Movie',Name:movie.title,ProviderIds:{Tmdb:film.tmdbId},RunTimeTicks:12000000000});
+ books.splice(0,1,...[9812301,9812302].map(id=>({...book,Id:crypto.randomUUID().replaceAll('-',''),Path:'/issue.cbz',ProviderIds:{ComicVine:'4000-'+id}})));
+ const [job]=await db.insert(s.outboxActions).values({userId:user.id,connectionId:connection.id,accountGeneration:connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,payload:{}}).returning();
+ const scan=(checkpoints=0)=>jobExecution.run({id:job.id,attempts:1,purpose:'manual',started:performance.now(),checkpoints},()=>syncJellyfinUser(user.id,connection.id,undefined,ctx));
+ const events:string[]=[],original=adapter.library.bind(adapter);
+ const listing=spyOn(adapter,'library').mockImplementation(async(...args)=>{
+  events.push('screen');
+  if(events.length===2)throw new ProviderHttpError(404);
+  return original(...args);
+ });
+ const metadata=spyOn(readingProviders,'readingProviderDetails').mockImplementation(async(_,externalId)=>{
+  events.push(externalId);
+  if(events.length===1)await queueProviderRequest(COMIC_VINE_BASE_URL,5000,async()=>{});
+  return {provider:'comic-vine',externalId,kind:'comic',title:'Paced issue',sourceUrl:'https://comicvine.gamespot.com/paced/'+externalId+'/',authors:[],subjects:[]};
+ });
+ try{
+  // A screen error must never be classified as missing comic metadata.
+  await expect(scan()).rejects.toMatchObject({status:404});
+  expect(events).toEqual(['4000-9812301','screen']);
+  await expect(scan(4)).rejects.toBeInstanceOf(JobYield);
+  const [pending]=await sql`select payload->'_checkpoint' as point from outbox_actions where id=${job.id}`;
+  expect(pending.point).toMatchObject({offset:1,total:2,done:false});
+  expect(await previousState()).toBe('available');
+  expect(await sql`select id from availability where connection_id=${connection.id} and media_id=${movie.id} and state='available'`).toHaveLength(1);
+  await scan();
+  expect(events).toEqual(['4000-9812301','screen','screen','4000-9812302']);
+  expect(await previousState()).toBe('unavailable');
+  expect(await sql`select id from availability where connection_id=${connection.id} and state='available'`).toHaveLength(3);
+ }finally{
+  listing.mockRestore();metadata.mockRestore();
+  await sql`delete from works where id in (select work_id from work_editions where instance_id=${instance.id})`;
+ }
+});
+
 run('Jellyfin reading imports commit their cursor before yielding, including skipped files',async()=>{
  const db=getDb(),config=await getConfig(),tag=crypto.randomUUID();
  await db.insert(s.systemSettings).values({key:'coast',value:{...config,developerMode:true,experimentalMusic:false,experimentalBooks:true,experimentalComics:true}}).onConflictDoUpdate({target:s.systemSettings.key,set:{value:{...config,developerMode:true,experimentalMusic:false,experimentalBooks:true,experimentalComics:true}}});
@@ -255,6 +301,16 @@ run('Jellyfin comic permalinks populate Library without Collection and keep unsu
   expect(await db.select().from(s.trackingState).where(eq(s.trackingState.userId,user.id))).toHaveLength(0);
   expect(await db.select().from(s.readingProgress).where(eq(s.readingProgress.userId,user.id))).toHaveLength(0);
   expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toHaveLength(4);
+  const copies=page.slice(0,4).map(item=>({...item,Id:crypto.randomUUID().replaceAll('-','')}));
+  const nextScan=crypto.randomUUID();
+  const firstLinks=await importCost('Reading 4 new files for existing works',async()=>{
+   expect(await importJellyfinReading({adapter,connection,instance},copies,{access:true,scanId:nextScan})).toBe(4);
+  });
+  const linked=await db.select().from(s.availability).where(eq(s.availability.scanId,nextScan));
+  expect(linked).toHaveLength(4);
+  expect(new Set(linked.map(row=>row.mediaId))).toEqual(new Set(available.items.map(item=>item.id)));
+  expect(metadata).toHaveBeenCalledTimes(5);
+  expect(firstLinks).toBeLessThan(12);
  } finally {metadata.mockRestore();}
 });
 

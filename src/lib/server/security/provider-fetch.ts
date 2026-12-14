@@ -373,10 +373,11 @@ export async function secureProviderFetch(
     const perform = async (dispatch?: DispatchGate) => {
       providerWaitMs = performance.now() - started;
       stage = 'provider-read';
-      // Trakt checks the live job policy in its account/lease query. Other
-      // transports still need the separate check immediately before dispatch.
+      // The adapter must attest that the live policy and lease were checked
+      // at admission. Other transports still perform the separate check.
       const checked = await config.beforeDispatch?.();
-      if (config.provider !== 'trakt' || checked !== 'job-policy-checked') await assertJobFeaturePolicy(tmdbRead);
+      const combined = config.provider==='trakt' || config.provider==='jellyfin';
+      if (!combined || checked !== 'job-policy-checked') await assertJobFeaturePolicy(tmdbRead);
       const response = await providerFetch(config, path, init, options, dispatch);
       if (response.status === 429 && (!options.stream || tmdbRead))
         deferProviderRequests(new URL(config.baseUrl).origin,(retryAfterSeconds(response.headers.get('retry-after'))??60)*1000);

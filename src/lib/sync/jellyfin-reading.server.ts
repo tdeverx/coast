@@ -21,6 +21,11 @@ import {jobFailureDetail,tagDiagnosticStage} from '#lib/server/queue/index.js';
 import {jobExecution} from '#lib/server/queue/execution.js';
 type Context=Awaited<ReturnType<typeof import('#lib/providers/jellyfin/connection.server.js').getJellyfin>>;
 type MetadataProvider='openlibrary'|'comic-vine';
+// Keep errors from the independent screen traversal out of the book's
+// metadata/identity failure handling, including a screen-side 404.
+class ScreenTraversalFailure {
+ constructor(readonly cause:unknown){}
+}
 class ReadingMetadataFailure {
  constructor(readonly cause:unknown,readonly provider:MetadataProvider){}
 }
@@ -28,6 +33,7 @@ class ReadingMetadataFailure {
 export async function importJellyfinReading(context:Context,books:JellyfinBook[],options:{
  access:boolean;scanId?:string;expectedResetId?:string|null;
  metadataState?:{comicSetup?:boolean};
+ beforeComicLookup?:()=>Promise<void>;
  preserveComic?:(id:string)=>Promise<void>;
  checkpoint?:(processed:number)=>Promise<void>;
  deferMetadata?:(book:JellyfinBook,provider:MetadataProvider)=>Promise<void>;
@@ -58,6 +64,10 @@ export async function importJellyfinReading(context:Context,books:JellyfinBook[]
     if(provider==='comic-vine'&&state.comicSetup){
      await options.preserveComic?.(book.Id);
      return 0;
+    }
+    if(provider==='comic-vine'&&options.beforeComicLookup){
+     try{await options.beforeComicLookup();}
+     catch(cause){throw new ScreenTraversalFailure(cause);}
     }
     let metadata;
     try{metadata=await readingProviderDetails(kind,externalId);}
@@ -93,6 +103,7 @@ export async function importJellyfinReading(context:Context,books:JellyfinBook[]
   }
   try{imported+=await importBook(book);}
   catch(error){
+   if(error instanceof ScreenTraversalFailure)throw error.cause;
    const cause=error instanceof ReadingMetadataFailure?error.cause:error;
    const provider=error instanceof ReadingMetadataFailure?error.provider:'jellyfin';
    if(error instanceof ReadingMetadataFailure){

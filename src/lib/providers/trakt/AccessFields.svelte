@@ -12,7 +12,7 @@
   const id = $props.id();
   const rows = [
     { label: 'Watch history', icon: 'history', import: 'history', export: 'history',
-      detail: 'Enabling export sends future watches and queues dated history. After switching accounts, only plays imported from the other Trakt account with matching receipts qualify for backfill.' },
+      detail: 'Enable multiple plays in Trakt before exporting. Otherwise a new watch can replace an earlier play. Preview dated history from all Coast sources before enabling export. Existing plays are skipped and conflicting titles are held for review.' },
     { label: 'Viewing progress', icon: 'play', import: 'progress', export: 'progress' },
     { label: 'Paused and dropped shows', icon: 'pause', import: 'trackingStatus', export: 'trackingStatus',
       detail: 'Trakt records paused and dropped shows as dropped.' },

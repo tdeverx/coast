@@ -1,0 +1,38 @@
+{
+  "epoch": "cold-groups-2026-12-13",
+  "baseline": "4ad7d47449718b2b6c3ec3a285f3d01ffcdfb8ed",
+  "blanketAcceptance": false,
+  "review": [
+    "Trakt and Jellyfin share bounded public title reads, fresh series and movie transactions and alias checks. Only the Trakt resolver supplies native aliases or TVDB hints. Existing and ambiguous owners retain their original fallback.",
+    "Member page evidence is transient. Season and episode placement, parent, aliases and content are checked again in the guarded page writer. Unconfirmed identities keep the ordinary diagnostic path. The DB regression is separate from full provider acceptance."
+  ],
+  "files": {
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "5ba26363261c2f4731aa44f425d9b34acbbadafcd7807dc0a7718b7345f73c5c",
+      "current": "37f587c7f5753ace3a648429d3e33ba866cf8334e3c740352d8a416da92e8fe4"
+    },
+    "src/lib/catalogue/trakt-batch.server.ts": {
+      "previous": "f8f17d334c0e104770714f93a7d800d0d1309d31455d5f7d45206cfc0dc43426",
+      "current": "da6708a90b5ca59312d7ab53476b6cbb47e5960b00af2165d1a90f44cac41b91"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "af22ea0ccdffa1e8c8e4b3f9e48824be2e61e7409522db604cb8e8a62a2c915d",
+      "current": "3cf138cc15cc3007cb4f8759a38e54a1668172a998986b137e11b4b1624e258b"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "d8650008e87e26bb6f1dd57bd105ab0c66b79110fb9efc5ada3c5d57846d2702",
+      "current": "2280ec53bea1b0132b902cd214e1d4752199238cad31fd7a3bd59085b5f18345"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "e432bd6f00cfa88ee407afbbd038dc0856ceab8bb92e053b79fbbf18dc418763",
+      "current": "07d66c5fdef02514432fccb4574463ef7e26653193c7e4d17ded54d2e17867af"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6105c61267402b027e3ae8b69ecae1fa4faa49da01235ad56e62a6d71f4db6d7",
+      "current": "e055ed941d96a57a2e43e7e58cb258497ac5b80da88f1c5164056e66435e6ef3"
+    }
+  },
+  "supportingFiles": {
+    "src/lib/catalogue/fresh-titles.server.ts": "06bb847749d6fe50fd312d87d8ece72e2342cd93c79e1882b50fb25ca64c4b6d"
+  }
+}

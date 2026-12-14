@@ -1,3 +1,4 @@
+import { importCost } from './support/import-cost';
 import {afterAll,beforeAll,expect,test} from 'bun:test';
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {getDb,getSql} from '../src/lib/server/db';
@@ -197,4 +198,46 @@ run('detail children retain ordered repeats, private progress, artwork and effec
  await db.update(s.providerConnections).set({status:'disconnected'}).where(eq(s.providerConnections.id,connection.id));
  try{expect((await hydrateMusicItems(userId,[{...track,workId:saved.workId!}]))[0].available).toBe(false);}
  finally{await db.update(s.providerConnections).set({status:'connected'}).where(eq(s.providerConnections.id,connection.id));}
+});
+
+run('fresh music pages group credits, project selected releases once and preserve repeat recordings',async()=>{
+  const artist={id:crypto.randomUUID(),name:'Credit'};
+  const albums=[0,1].map(i=>({...item(crypto.randomUUID()),kind:'album' as const,title:'Album '+i,
+    albumArtists:[artist],externalIds:{musicbrainzreleasegroup:crypto.randomUUID()}}));
+  const observe=(items:MusicItem[])=>observeMusicPageAccess(userId,connection.id,instanceId,connection.accountGeneration,items,crypto.randomUUID());
+  const tracks=Array.from({length:50},(_,i)=>({...item(crypto.randomUUID()),artists:[artist],albumArtists:[artist],
+    albumId:albums[i%2].id,trackNumber:Math.floor(i/2)+1,playCount:i}));
+  // One real recording can occur on two releases. The identity owner decides.
+  tracks[1].externalIds=tracks[0].externalIds;
+  const releases=await observe(albums);
+  const calls=await importCost('Jellyfin 50 tracks, two albums and a shared recording',()=>observe(tracks));
+  expect(calls).toBeLessThan(100);
+  const again=await observe([...tracks].reverse());
+  expect(again[48].workId).toBe(again[49].workId);
+  expect(again[48].providerItemId).not.toBe(again[49].providerItemId);
+  expect(new Set(again.map(row=>row.workId)).size).toBe(49);
+  expect(again.map(row=>row.playCount)).toEqual([...tracks].reverse().map(row=>row.playCount));
+  workIds.push(...[...again,...releases].map(row=>row.workId!));
+  const db=getDb();
+  const [credit]=await db.select().from(s.musicArtists).where(and(eq(s.musicArtists.instanceId,instanceId),
+    eq(s.musicArtists.externalId,jellyfinItemKey(artist.id))));
+  workIds.push(credit.workId);
+  expect(await db.select().from(s.musicCredits).where(eq(s.musicCredits.artistId,credit.workId))).toHaveLength(100);
+  for(const release of releases){
+    const members=await db.select().from(s.mediaRelationships).where(eq(s.mediaRelationships.parentId,release.workId!));
+    expect(members.map(m=>m.position).sort((a,b)=>a-b)).toEqual(Array.from({length:25},(_,i)=>10001+i));
+  }
+});
+
+run('overlapping cold music pages converge on the same editions and artist',async()=>{
+  const artist={id:crypto.randomUUID(),name:'Concurrent credit'};
+  const tracks=Array.from({length:8},()=>({...item(crypto.randomUUID()),artists:[artist]}));
+  const [a,b]=await Promise.all([tracks,[...tracks].reverse()].map(page=>
+    observeMusicPageAccess(userId,connection.id,instanceId,connection.accountGeneration,page,crypto.randomUUID())));
+  expect(a.map(t=>t.workId)).toEqual(b.reverse().map(t=>t.workId));
+  expect(a.map(t=>t.providerItemId)).toEqual(b.map(t=>t.providerItemId));
+  const artists=await getDb().select().from(s.musicArtists).where(and(eq(s.musicArtists.instanceId,instanceId),
+    eq(s.musicArtists.externalId,jellyfinItemKey(artist.id))));
+  expect(artists).toHaveLength(1);
+  workIds.push(...a.map(t=>t.workId!),artists[0].workId);
 });

@@ -33,7 +33,7 @@ test('only sibling provider reads awaiting dispatch share a job policy decision'
 
 function raw(lease=true,allowed=true){
  const queries:{text:string;values:unknown[]}[]=[];
- const store={unsafe:async(text:string,values:unknown[])=>{queries.push({text,values});return text.includes('coast_job_allowed')?[{allowed}]:lease?[{id:execution.id}]:[];}};
+ const store={unsafe:async(text:string,values:unknown[])=>{queries.push({text,values});return lease&&(!text.includes('coast_job_allowed')||allowed)?[{id:execution.id}]:[];}};
  return {store:store as unknown as Parameters<typeof assertJobLease>[0],queries};
 }
 
@@ -52,7 +52,9 @@ test('raw transaction lease binds exact identity/attempt and locks only when req
 test('raw policy check retains exact job payload and denied work never takes its lease lock',async()=>{
  const context={...execution,userId:'20000000-0000-4000-8000-000000000002',kind:'feature.reconcile',payload:{cutoff:'2026-10-18T00:00:00Z',choices:{reader:false}}};
  const allowed=raw();await jobExecution.run(context,()=>assertJobLease(allowed.store,true));
- expect(allowed.queries).toHaveLength(2);expect(allowed.queries[0].values).toEqual([context.userId,context.kind,JSON.stringify(context.payload)]);
+ expect(allowed.queries).toHaveLength(1);
+ expect(allowed.queries[0].text).toContain('and coast_job_allowed($3::uuid,$4,$5::jsonb)');
+ expect(allowed.queries[0].values).toEqual([context.id,context.attempts,context.userId,context.kind,JSON.stringify(context.payload)]);
  const denied=raw(true,false);await expect(jobExecution.run(context,()=>assertJobLease(denied.store,true))).rejects.toBeInstanceOf(JobYield);expect(denied.queries).toHaveLength(1);
 });
 
@@ -70,7 +72,9 @@ function featureChunks(loseAt=Number.POSITIVE_INFINITY){
   if(strings[0].includes('pg_advisory_xact_lock')){events.push(`account:${chunk}`);return [];}
   events.push(`mutation:${chunk}`);
   return strings[0].includes('update synced_rooms')&&chunk===1?Array.from({length:100},()=>({id:'owned-room'})):[];
- },{unsafe:async(text:string)=>{events.push(`${text.includes('coast_job_allowed')?'policy':'lease'}:${chunk}`);return text.includes('coast_job_allowed')?[{allowed:true}]:chunk<loseAt?[{id:execution.id}]:[];}});
+ },{unsafe:async(text:string)=>{if(text.includes('coast_job_allowed'))events.push(`policy:${chunk}`);
+ if(text.includes('outbox_actions'))events.push(`lease:${chunk}`);
+ return chunk<loseAt?[{id:execution.id}]:[];}});
  const database=Object.assign(async()=>++reads===1?[{id:'owner',settings:{}}]:[],{begin:async(callback:(tx:typeof transaction)=>unknown)=>{chunk++;return callback(transaction);}});
  const run=new Function('getSql','featureValues','assertJobLease','readJobCheckpoint','saveJobCheckpoint','jobCheckpoint',featureBody+';return reconcileFeatures;')(
   ()=>database,()=>Object.fromEntries(['presence','parties','reader','book','comic','playback','music','screen','sharing','api','planning','game','personalisation','requests'].map(key=>[key,true])),assertJobLease,async()=>null,async()=>{},async()=>{});

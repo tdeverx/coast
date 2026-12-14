@@ -100,16 +100,26 @@ export async function historyBackfillSource(db: Pick<Tx,'execute'>, userId: stri
 
 /** Seed existing native state once, in the same transaction as explicit export consent. */
 export async function enqueueExistingTraktShowTracking(
-  tx: Tx, connection: typeof providerConnections.$inferSelect, previous?: Record<string, unknown>
+  tx: Tx, connection: typeof providerConnections.$inferSelect, previous?: Record<string, unknown>,previewId?:string
 ) {
   const before = traktPreferences(previous ?? {}).export;
   const selected = traktPreferences(connection.settings).export;
   const { userId, id: connectionId, accountGeneration } = connection;
-  if (selected.history && !before.history && await canSeedHistory(tx,connectionId)) {
+  if (selected.history && previewId) {
+    // Pre-preview backfills cannot run under the new approval. Retire only the
+    // superseded jobs. Delivery checkpoints still guard against duplicate plays.
+    await tx.update(outboxActions).set({
+      state: 'cancelled', lockedAt: null, updatedAt: new Date(), lastError: 'Superseded by a new Trakt history preview.',
+    }).where(and(eq(outboxActions.connectionId, connectionId), eq(outboxActions.accountGeneration, accountGeneration),
+      eq(outboxActions.kind, 'trakt.export'), eq(outboxActions.compactionKey, 'trakt-history-backfill'),
+      sql`${outboxActions.payload}->>'previewId' is distinct from ${previewId}`,
+      inArray(outboxActions.state, ['pending', 'running', 'failed'])));
+  }
+  if (selected.history && (previewId || !before.history) && await canSeedHistory(tx, connectionId, accountGeneration)) {
     if (!connection.syncAccountId) throw new AppError(409,'Verify the Trakt account before enabling history export.');
-    const sourceAccountId = await historyBackfillSource(tx,userId,connection.syncAccountId);
+    const sourceAccountId = previewId?null:await historyBackfillSource(tx,userId,connection.syncAccountId);
     await tx.insert(outboxActions).values({ userId, connectionId, accountGeneration, kind:'trakt.export',
-      payload:{category:'history', backfill:true, sourceAccountId, destinationAccountId:connection.syncAccountId, before:new Date().toISOString(), _jobPurpose:'scheduled'},
+      payload:{category:'history', backfill:true, previewId,sourceAccountId, destinationAccountId:connection.syncAccountId, before:new Date().toISOString(), _jobPurpose:'scheduled'},
       compactionKey:'trakt-history-backfill' });
   }
   const seedStatus = selected.trackingStatus && !before.trackingStatus;
@@ -135,9 +145,10 @@ export async function enqueueExistingTraktShowTracking(
     `);
 }
 
-async function canSeedHistory(tx: Tx, connectionId: string) {
+async function canSeedHistory(tx: Tx, connectionId: string, accountGeneration: string) {
   const [pending] = await tx.select({ id: outboxActions.id }).from(outboxActions).where(and(
-    eq(outboxActions.connectionId, connectionId),eq(outboxActions.compactionKey,'trakt-history-backfill'),
+    eq(outboxActions.connectionId, connectionId), eq(outboxActions.accountGeneration, accountGeneration),
+    eq(outboxActions.compactionKey,'trakt-history-backfill'),
     inArray(outboxActions.state,['pending','running','failed']))).limit(1);
   return !pending;
 }

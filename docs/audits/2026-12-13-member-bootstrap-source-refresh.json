@@ -1,0 +1,31 @@
+{
+  "epoch": "member-bootstrap-2026-12-13",
+  "baseline": "14cf8ec4297cfb1744267c4bcd5ac8850a991a05",
+  "blanketAcceptance": false,
+  "review": [
+    "Authenticated, hydrated siblings are reconsidered by the existing guarded page writer after first resolving the parent. Order, owner and identity conflicts retain the full matcher.",
+    "Reuse is local to a single member scan and its fixed metadata adapter. Only successfully imported standalone season reads with a matching slot qualify. No replay demonstrates full provider acceptance."
+  ],
+  "files": {
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "dd58da4c6a6cf7a95b1ba9c1b7d09f284c624f00b8b7812f9067bb43e4fe644e",
+      "current": "e8489a0735bf2c43acfc6c20eefdbe05917b57ca38dc5eb5bec79b6db165301b"
+    },
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "28837fd5b944558c79db5a2f483eaa923aa4502772a1f24dfabda98e6c3345c2",
+      "current": "5ba26363261c2f4731aa44f425d9b34acbbadafcd7807dc0a7718b7345f73c5c"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "5326d6cb50fc4bed525aa5f9a4e0b7fc5eee067018faede6d7218931fa9136c6",
+      "current": "af22ea0ccdffa1e8c8e4b3f9e48824be2e61e7409522db604cb8e8a62a2c915d"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "74c94f2c33c388bea3666dc9e0a5e3d952238cfcce967a9997ff98e9c78077d0",
+      "current": "e432bd6f00cfa88ee407afbbd038dc0856ceab8bb92e053b79fbbf18dc418763"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "54b52b064db2de7e010e788595b84ff9e9d1a3b354a4db0999ed8276c6c06c54",
+      "current": "6105c61267402b027e3ae8b69ecae1fa4faa49da01235ad56e62a6d71f4db6d7"
+    }
+  }
+}

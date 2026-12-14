@@ -1,0 +1,36 @@
+{
+  "epoch": "member-dispatch-2026-12-14",
+  "baseline": "8f7354d9e0b54215fa36f9117378303fcadc2b4f",
+  "blanketAcceptance": false,
+  "review": [
+    "Collect both external identity sources in bounded TMDB waves. Require all evidence before accepting a slot. Leave dispatch limits unchanged.",
+    "Reuse existing visible, correctly placed season and episode snapshots only on exact current content and ownership. Keep the ordinary repair path for changed data.",
+    "For member Jellyfin GET requests read current server settings and the active lease with job policy after queue admission. Preserve per-write checks and lock order, and fail closed on policy or endpoint changes."
+  ],
+  "files": {
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "b26b05a0b9a46d33cb2c4d057fc6d5a26d175091f7d6a667b14d5fb6c1b613bb",
+      "current": "caa4dfcf9b6d28f40a65440c049ac03d8773e01167d8ad4e0c5ac104d83694a7"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "b0b7a69ae8e598dcc62dbb5cddf24aa456b6d7d102a34aa11238ccba20c088e6",
+      "current": "45cbb66c192e02c1c5d7c0688ec44571a92489cfd0058c9846cfa46387100585"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "0f2da43ba19a0f965b2bd84d208f9c5d43c472b544978430382b813959918990",
+      "current": "390c291d053702c7bc5221a95e87c72f710220415c5b1bd5b4b270a499c393d2"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "881cfe5b1f3316c4b14d1632db6330768335a5cf280142b897e6dbb916315984",
+      "current": "d7d6f6a482291e8bc816c3c4f893054d5f75febfa6c056b873484e400abaf5d8"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "f5b4e4e17dd1d2d989eb619827dbd7cdd7347d6bff60a0bf2b8f0829c76cd9e7",
+      "current": "0829ea75ec76707ed4711da04b0b7edf7cd4a689d26d906782fea695b4fbb30d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e555351fdd36a3dd7bbaa453c91500d47a62911081d28053b3df890323ebaa8b",
+      "current": "c0f917eceaeb59128236ed7835feabcfa2e6a4ae4b47930fc176a002cfc8d506"
+    }
+  }
+}

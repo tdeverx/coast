@@ -13,28 +13,38 @@ export class JobYield extends Error {
   constructor() { super('Job yielded at a committed checkpoint.'); this.name = 'JobYield'; }
 }
 
+function leaseConditions(execution: Execution) {
+  const policy = execution.userId && execution.kind
+    ? sql`coast_job_allowed(${execution.userId}::uuid,${execution.kind},${execution.payload ?? {}}::jsonb)`
+    : undefined;
+  return and(
+    eq(outboxActions.id,execution.id), eq(outboxActions.state,'running'),
+    eq(outboxActions.attempts,execution.attempts), policy)!;
+}
+
+/** Include a live read check in the caller's statement. Locked writers must
+ * still take the account row first and then call assertJobLease separately. */
+export function jobLeaseValidSql() {
+  const execution = jobExecution.getStore();
+  return execution
+    ? sql<boolean>`exists(select 1 from ${outboxActions} where ${leaseConditions(execution)})`
+    : sql<boolean>`true`;
+}
+
 /** Fence writes in their committing transaction, after the existing connection
  * or account lock so reconnect/reset retains the same lock order. */
 export async function assertJobLease(store:Pick<Database,'select'>|Pick<ReturnType<typeof getSql>,'unsafe'>, lock=false) {
   const execution=jobExecution.getStore();
   if(!execution)return;
   if('unsafe' in store){
-    if(execution.userId&&execution.kind){
-      const [policy]=await store.unsafe('select coast_job_allowed($1::uuid,$2,$3::jsonb) as allowed',
-        [execution.userId,execution.kind,JSON.stringify(execution.payload??{})]);
-      if(!policy.allowed)throw new JobYield();
-    }
-    const [lease]=await store.unsafe(`select id from outbox_actions where id=$1::uuid and state='running' and attempts=$2${lock?' for update':''}`,
-      [execution.id,execution.attempts]);
+    const check=execution.userId && execution.kind;
+    const [lease]=await store.unsafe(`select id from outbox_actions where id=$1::uuid and state='running' and attempts=$2
+      ${check?'and coast_job_allowed($3::uuid,$4,$5::jsonb)':''}${lock?' for update':''}`,
+      [execution.id,execution.attempts,...(check?[execution.userId!,execution.kind!,JSON.stringify(execution.payload??{})]:[])]);
     if(!lease)throw new JobYield();
     return;
   }
-  const policy = execution.userId && execution.kind
-    ? sql`coast_job_allowed(${execution.userId}::uuid,${execution.kind},${execution.payload ?? {}}::jsonb)`
-    : undefined;
-  const query = store.select({id:outboxActions.id}).from(outboxActions).where(and(
-    eq(outboxActions.id,execution.id), eq(outboxActions.state,'running'),
-    eq(outboxActions.attempts,execution.attempts), policy));
+  const query = store.select({id:outboxActions.id}).from(outboxActions).where(leaseConditions(execution));
   const [lease]=await (lock?query.for('update'):query);
   if(!lease)throw new JobYield();
 }

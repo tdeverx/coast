@@ -4,7 +4,7 @@ import {vrchatDeviceProfile,type VrchatVideoCodec} from '#lib/sharing/vrchat-pro
 import { artworkKeys, artworkTypes } from '#lib/artwork.js';
 import {activeSessionsSchema,streamPresentation} from './streams';
 import * as v from 'valibot';
-import { browseMusic, musicItem, musicItems, type MusicBrowseOptions, type MusicScanOptions } from './music.server';
+import { browseMusic, musicObservation, musicItems, type MusicBrowseOptions, type MusicScanOptions } from './music.server';
 import { jellyfinItemKey, validateJellyfinItems, validateJellyfinPage } from './paging';
 import { jellyfinAddedDate } from './added-date.server';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
@@ -68,7 +68,8 @@ const remoteSubtitleSchema = v.object({
   DownloadCount: v.nullish(v.number()),
 });
 const userDataSchema = v.object({
-  Played: bool,
+  Played: v.optional(v.boolean()),
+  Key:v.nullish(v.string()), ItemId:v.nullish(v.string()),
   IsFavorite: v.optional(v.boolean()),
   PlaybackPositionTicks: num,
   PlayCount: num,
@@ -169,7 +170,7 @@ function source(data: v.InferOutput<typeof sourceSchema>): PlaybackSource {
 }
 function mapUserData(data: v.InferOutput<typeof userDataSchema>): NonNullable<AvailableItem['userData']> {
   return {
-    played: data.Played,
+    played: data.Played??false,
     favourite: data.IsFavorite,
     positionSeconds: Math.max(0, (data.PlaybackPositionTicks ?? 0) / 10000000),
     playCount: Math.max(0, Math.floor(data.PlayCount ?? 0)),
@@ -245,6 +246,7 @@ function mapLibraryItem(i: v.InferOutput<typeof itemSchema>): AvailableItem {
   };
 }
 export class JellyfinAdapter {
+  private memberLimit = 500;
   async mediaSegments(itemId:string,signal?:AbortSignal) {
     const result = await this.call(`/MediaSegments/${encodeURIComponent(itemId)}`,{signal});
     const parsed=v.parse(v.object({Items:v.pipe(v.array(v.object({Type:v.string(),StartTicks:v.number(),EndTicks:v.number()})),v.maxLength(256))}),result);
@@ -342,7 +344,9 @@ export class JellyfinAdapter {
     };
   }
   async library(userId: string, offset = 0, since?: string, scope: 'library' | 'user' | 'seed' = 'library', filter?: 'IsPlayed' | 'IsResumable' | 'IsFavorite', parentId?: string): Promise<LibraryPage> {
-    const limit = scope === 'seed' ? 10 : 100;
+    // A filtered bootstrap can hydrate an entire page of missing titles.
+    // Keep it smaller than a full inventory. Detail requests still use 100 IDs.
+    let limit = scope === 'seed' ? 10 : scope === 'user' ? Math.min(this.memberLimit, filter ? 250 : 500) : 100;
     const query = new URLSearchParams({
       userId,
       recursive: 'true',
@@ -362,13 +366,24 @@ export class JellyfinAdapter {
       ...(filter ? {filters: filter} : {}),
       ...(parentId ? {parentId} : {}),
     });
+    const response = await this.call(`/Items?${query}`).catch(error => {
+      // Retry a slow or oversized member page once at the same offset.
+      // Keep the lower limit for the rest of this scan. Denials, cancellation
+      // and invalid payloads must still fail without another request.
+      if (limit<=100 || !(error instanceof Error)) throw error;
+      const oversized=['The service response is too large.', 'Service response exceeded its size limit.'].includes(error.message);
+      if (!oversized && error.name!=='TimeoutError') throw error;
+      limit = this.memberLimit = oversized || limit<=250 ? 100 : 250;
+      query.set('limit',String(limit));
+      return this.call(`/Items?${query}`);
+    });
     const page = v.parse(
       v.object({
         Items: v.array(itemSchema),
         TotalRecordCount: v.number(),
         StartIndex: v.optional(v.number()),
       }),
-      await this.call(`/Items?${query}`)
+      response
     );
     const items: AvailableItem[] = page.Items.map(mapLibraryItem);
     validateJellyfinPage(page, offset, limit, 'library');
@@ -477,7 +492,7 @@ export class JellyfinAdapter {
     await this.call(`/Videos/${encodeURIComponent(itemId)}/Subtitles/${index}`,{method:'DELETE'});
   }
   /** Hydrate only missing shared mappings under this account's access policy. */
-  async items(userId: string, ids: string[]): Promise<AvailableItem[]> {
+  async items(userId: string, ids: string[], viewingKeys?:Map<string,string>): Promise<AvailableItem[]> {
     const requested = [...new Map(ids.map(id => [jellyfinItemKey(id), id])).values()];
     const result: AvailableItem[] = [];
     for (let offset = 0; offset < requested.length; offset += 100) {
@@ -492,6 +507,13 @@ export class JellyfinAdapter {
       validateJellyfinItems(page.Items, batch);
       if (page.TotalRecordCount !== page.Items.length) throw new Error('Jellyfin returned an incomplete item lookup.');
       const identities = new Map(batch.map(id => [jellyfinItemKey(id), id]));
+      if(viewingKeys)for(const item of page.Items){
+        const data=item.UserData, key=jellyfinItemKey(item.Id);
+        if(!data?.Key||data.ItemId&&jellyfinItemKey(data.ItemId)!==key||typeof data.Played!=='boolean'||
+           !Number.isSafeInteger(data.PlayCount)||data.PlayCount!<0||!Number.isSafeInteger(data.PlaybackPositionTicks)||
+           data.PlaybackPositionTicks!<0||data.LastPlayedDate!=null&&!Number.isFinite(Date.parse(data.LastPlayedDate)))continue;
+        viewingKeys.set(identities.get(key)!,data.Key);
+      }
       result.push(...page.Items.map(item => mapLibraryItem({...item, Id: identities.get(jellyfinItemKey(item.Id))!})));
     }
     return result;
@@ -506,7 +528,10 @@ export class JellyfinAdapter {
     return musicItems((path, init) => this.call(path, init), userId, ids);
   }
   async musicItem(userId: string, id: string,signal?:AbortSignal) {
-    return musicItem((path, init) => this.call(path, {...init,signal}), userId, id);
+    return (await this.musicObservation(userId,id,signal)).item;
+  }
+  async musicObservation(userId: string, id: string,signal?:AbortSignal) {
+    return musicObservation((path, init) => this.call(path, {...init,signal}), userId, id);
   }
   async setMusicFavourite(userId: string, id: string, value: boolean) {
     const item = await this.musicItem(userId, id);

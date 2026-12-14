@@ -17,7 +17,7 @@ import { track } from '../src/lib/core/tracking/service.server';
 import { workAssessments, collectionData } from '../src/lib/collection/query.server';
 import { scheduleProviderMaintenance, updateProviderSchedule, runProviderJob } from '../src/lib/providers/maintenance.server';
 import { enqueueAction, type OutboxAction } from '../src/lib/server/queue';
-import { mapIgdbGame } from '../src/lib/providers/igdb/adapter.server';
+import { IgdbAdapter, mapIgdbGame } from '../src/lib/providers/igdb/adapter.server';
 import { jobExecution, JobYield } from '../src/lib/server/queue/execution';
 const suite=process.env.TEST_DATABASE_URL?describe:describe.skip;
 suite('Steam account imports and ownership availability',()=>{
@@ -243,6 +243,34 @@ suite('Steam account imports and ownership availability',()=>{
     expect((await gameDetails(owner,gameId)).steam).toEqual([]);
     expect((await getDb().select().from(s.gameAccountState)).length).toBe(1);
   });
+  test('unchanged ownership advances scan proof without rewriting payloads and still notices time and absence',async()=>{
+    const previous=ownership;
+    const game={appid:980001,name:'Stable',playtime_forever:7};
+    const rows=()=>getDb().execute<{state:string;item:string;scan:string;owned:boolean;minutes:number}>(sq`
+      select a.xmin::text state,p.xmin::text item,v.scan_id scan,a.owned,a.minutes_played minutes
+      from game_account_state a join provider_items p on p.external_id=a.app_id
+      join availability v on v.provider_item_id=p.id and v.media_id=a.game_id
+      where a.app_id='980001' and v.connection_id=${connectionId}`);
+    try {
+      await updateSteamImports(owner,connectionId,{importOwned:true,importPlaytime:true,importAchievements:true});
+      ownership={response:{game_count:1,games:[game]}};
+      await syncSteam(await job());
+      const [first]=await rows();
+      await syncSteam(await job());
+      const [again]=await rows();
+      expect(again).toMatchObject({item:first.item,state:first.state,owned:true,minutes:7});
+      expect(again.scan).not.toBe(first.scan);
+      game.playtime_forever=15;
+      await syncSteam(await job());
+      expect((await rows())[0]).toMatchObject({item:first.item,owned:true,minutes:15});
+      ownership={response:{game_count:0,games:[]}};
+      await syncSteam(await job());
+      expect((await rows())[0].owned).toBe(false);
+      ownership={response:{game_count:1,games:[game]}};
+      await syncSteam(await job());
+      expect((await rows())[0].owned).toBe(true);
+    }finally{ownership=previous;}
+  });
   test('a later IGDB connection enriches an existing Steam-only record while another mapped game exists',async()=>{
     ownership={response:{game_count:1,games:[{appid:777,name:'Minimal Steam fixture',playtime_forever:30}]}};
     await syncSteam(await job());
@@ -258,6 +286,18 @@ suite('Steam account imports and ownership availability',()=>{
     expect((await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'556')))[0].gameId).toBe(minimal.gameId);
   });
 
+  test('expired reviews alone do not refetch IGDB details',async()=>{
+    const [metadataJob]=await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.kind,'igdb.steam-metadata'));
+    const [mapping]=await getDb().select().from(s.gameExternalIds).where(eq(s.gameExternalIds.externalId,'556'));
+    await getDb().execute(sq`update games set catalogue_facts=(catalogue_facts-'metadataRetryAt'-'reviews') ||
+      jsonb_build_object('groupingVersion',1,'detailsVersion',2,'detailsCheckedAt',now(),'enrichment',jsonb_build_object('checkedAt',now()))
+      where id=${mapping.gameId}`);
+    const before=igdbReads;
+    const result=await syncSteamMetadata({id:metadataJob.id,userId:owner,connectionId:null,kind:metadataJob.kind,
+      payload:metadataJob.payload,attempts:0,correlationId:crypto.randomUUID()});
+    expect(result.catalogueRefreshed).toBeGreaterThan(0);
+    expect(igdbReads).toBe(before);
+  });
   test('ambiguous IGDB matches identify the skipped game and preserve both catalogue entries',async()=>{
     const prior=ownership;
     try{
@@ -275,6 +315,40 @@ suite('Steam account imports and ownership availability',()=>{
     }finally{matchedSteamId='777';ownership=prior;}
   });
 
+  test('competing IGDB claims stay in review while unambiguous Steam ownership is enriched',async()=>{
+    const prior=ownership;
+    const igdb=await import('../src/lib/providers/igdb/service.server');
+    const claims=[['982001',9901],['982001',9902],['982002',9903],['982002',9904],['982003',9905]] as const;
+    const adapter=new IgdbAdapter({clientId:'fixture',clientSecret:'fixture'},async path=>
+      path==='/v4/external_games'
+        ? claims.map(([uid,game],i)=>({uid,game,id:i+1,external_game_source:1}))
+        // The second conflict is still real when the game detail page omits a claimant.
+        : [9901,9902,9903,9905].map(id=>({id,name:'IGDB '+id})),
+    async()=>({access_token:'fixture',expires_in:3600,token_type:'bearer'}));
+    const mappings=spyOn(igdb,'igdbSteamMatches').mockImplementation((_instance,ids)=>adapter.steamMatches(ids));
+    const details=spyOn(igdb,'igdbDetails').mockImplementation(async(_instance,id)=>mapIgdbGame({id:Number(id),name:'IGDB '+id}));
+    const accounts=async()=>Array.from(await getDb().execute(sq`
+      select a.game_id,a.app_id,a.owned,a.minutes_played,g.title from game_account_state a
+      join games g on g.id=a.game_id where a.app_id in ('982001','982002','982003') order by a.app_id`));
+    try{
+      ownership={response:{game_count:3,games:[982001,982002,982003].map(appid=>({appid,name:'Steam '+appid,playtime_forever:15}))}};
+      await syncSteam(await job());
+      const before=await accounts();
+      expect(before).toHaveLength(3);
+      await getDb().execute(sq`update games set catalogue_facts=jsonb_build_object(
+        'enrichment',jsonb_build_object('checkedAt',now()),'reviews',jsonb_build_object('checkedAt',now()))
+        where id=${before[2].game_id}`);
+      const [metadataJob]=await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.kind,'igdb.steam-metadata'));
+      const result=await syncSteamMetadata({id:metadataJob.id,userId:owner,connectionId:null,kind:metadataJob.kind,
+        payload:metadataJob.payload,attempts:0,correlationId:crypto.randomUUID()});
+      expect(result).toMatchObject({review:2,refreshed:1});
+      expect(result.reviewExamples).toEqual(['Steam 982001 has competing IGDB matches (9901, 9902)',
+        'Steam 982002 has competing IGDB matches (9903, 9904)']);
+      expect(await accounts()).toEqual([before[0],before[1],{...before[2],title:'IGDB 9905'}]);
+      expect(Array.from(await getDb().execute(sq`select external_id from game_external_ids
+        where provider='igdb' and external_id in ('9901','9902','9903','9904','9905')`))).toEqual([{external_id:'9905'}]);
+    }finally{mappings.mockRestore();details.mockRestore();ownership=prior;}
+  });
   test('a cancelled worker cannot apply an empty census or publish ownership removals',async()=>{
     const action={...await job(),attempts:1},original=ownership;
     const before=await getDb().select().from(s.availability).where(eq(s.availability.connectionId,connectionId));

@@ -112,11 +112,20 @@ run('history-only backfill keeps a rewatch resume through replay but a later pla
   } finally { await f.close(); }
 });
 
+// This correctness case includes the cold import and a second, interrupted
+// census of 2,040 plays. Allow for hosted PostgreSQL round trips on both passes.
 run('a repeated complete census acknowledges confirmed plays in batches without reconciling personal state again', async () => {
   const f = await fixture();
   try {
-    f.setRecords(Array.from({ length: 140 }, (_, index) => f.record(index + 1)));
+    // The fixture clamps pages to 100. Cross the wide verification boundary
+    // with distinct dated plays so a resumed worker still has 40 to confirm.
+    f.setRecords(Array.from({ length: 2040 }, (_, index) => f.record(index + 1)));
     await f.finish(await f.action());
+    const proofs = () => f.db.select({observation:s.watchProviderLinks.traktObservation}).from(s.watchProviderLinks)
+      .where(eq(s.watchProviderLinks.accountId,f.connection.syncAccountId!)).orderBy(asc(s.watchProviderLinks.reference));
+    const originalProofs = await proofs();
+    expect(originalProofs).toHaveLength(2040);
+    expect(originalProofs.every(row => row.observation?.ids.trakt === f.base+1 && row.observation.ids.tmdb === f.base)).toBe(true);
     const before = { watches: await f.watches(), state: await f.state(), values: await f.values() };
     const original = matching.createTraktImportMatcher; let calls = 0;
     const spy = spyOn(matching, 'createTraktImportMatcher').mockImplementation((...args) => {
@@ -124,20 +133,22 @@ run('a repeated complete census acknowledges confirmed plays in batches without 
     });
     try {
       const id = await f.action();
-      await expect(f.execute(id, 4)).rejects.toBeInstanceOf(JobYield); // First full page.
+      for (let page = 0; page < 20; page++)
+        await expect(f.execute(id, 4)).rejects.toBeInstanceOf(JobYield);
       await f.applying(id);
       await expect(f.execute(id, 4)).rejects.toBeInstanceOf(JobYield);
       const halfway = await f.staged(id);
-      expect(halfway.records.filter(record => record.applied)).toHaveLength(100);
+      expect(halfway.records.filter(record => record.applied)).toHaveLength(2000);
       expect(halfway.records.filter(record => !record.applied)).toHaveLength(40);
       expect(halfway.records.filter(record => record.applied).every(record => record.observedMediaId === f.saved.id)).toBe(true);
       expect(calls).toBe(0);
       expect((await f.finish(id)).imported).toBe(0);
       expect(calls).toBe(0);
       expect({ watches: await f.watches(), state: await f.state(), values: await f.values() }).toEqual(before);
+      expect(await proofs()).toEqual(originalProofs);
     } finally { spy.mockRestore(); }
   } finally { await f.close(); }
-});
+}, 90_000);
 
 run('fetch-time activity changes retain positive watches but withhold absence cleanup until a stable full recheck', async () => {
   const f = await fixture();

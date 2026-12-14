@@ -1,3 +1,5 @@
+import { approveHistory, revokeHistory } from '#lib/sync/history-preview.server.js';
+import { enqueueInTransaction } from '#lib/sync/changes.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { jellyfinItemKey } from './paging';
 import * as v from 'valibot';
@@ -96,9 +98,21 @@ export async function updateJellyfinPlaybackImport(
 
 export async function updateJellyfinReconciliation(userId:string,connectionId:string,input:unknown){
   await connectionFor(userId,connectionId,'jellyfin');
-  const {enabled}=v.parse(v.object({enabled:v.boolean()}),input);
-  await getDb().update(providerConnections).set({settings:sql`${providerConnections.settings} || jsonb_build_object('reconcileTracking', ${enabled}::boolean)`}).where(and(eq(providerConnections.id,connectionId),eq(providerConnections.userId,userId)));
-  if(enabled) await enqueueAction({userId,connectionId,kind:'jellyfin.sync',payload:{}});
+  const {enabled,previewId,accountGeneration}=v.parse(v.object({
+    enabled:v.boolean(),previewId:v.optional(uuid),accountGeneration:uuid,
+  }),input);
+  await getDb().transaction(async tx=>{
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
+    const [current]=await tx.select().from(providerConnections).where(and(eq(providerConnections.id,connectionId),
+      eq(providerConnections.userId,userId),eq(providerConnections.status,'connected'),
+      eq(providerConnections.accountGeneration,accountGeneration))).for('update');
+    if(!current)throw new AppError(409,'The Jellyfin account changed. Reload your settings.');
+    if(enabled&&(previewId||current.settings.reconcileTracking!==true))await approveHistory(tx,current,'jellyfin',previewId);
+    if(!enabled)await revokeHistory(tx,connectionId);
+    await tx.update(providerConnections).set({settings:{...current.settings,reconcileTracking:enabled}})
+      .where(eq(providerConnections.id,connectionId));
+    if(enabled)await enqueueInTransaction(tx,{userId,connectionId,kind:'jellyfin.sync',payload:{}});
+  });
   return {enabled};
 }
 

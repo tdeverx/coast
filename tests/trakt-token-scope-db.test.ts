@@ -1,10 +1,11 @@
 import {afterAll,beforeAll,expect,spyOn,test} from 'bun:test';
-import {eq,sql} from 'drizzle-orm';
+import {and,eq,sql} from 'drizzle-orm';
 import {getDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {decryptCredential,encryptCredential} from '../src/lib/server/security/credentials';
 import {finishTraktAuthorization,getTrakt,startTraktAuthorization,updateSyncPreferences} from '../src/lib/providers/trakt/connection.server';
 
+import {saveConnection} from '../src/lib/providers/connections.server';
 import * as instances from '../src/lib/providers/instances.server';
 import {GET as traktCallback} from '../src/routes/connections/trakt/callback/+server';
 import {context as diagnosticContext,diagnosticStore} from '../src/lib/server/diagnostics';
@@ -179,7 +180,13 @@ run('PKCE linking preserves account identities and the selected per-feature cons
   const same=await link(selected(false,false));expect(same.accountGeneration).toBe(first.accountGeneration);
   expect(same.settings.traktSync).toEqual(selected(false,false));
   expect((await db.select().from(s.outboxActions).where(eq(s.outboxActions.id,write.id)))[0].state).toBe('cancelled');
-  await disconnect();upstream.profileId=crypto.randomUUID();const other=await link(selected(false,true));
+  await disconnect();upstream.profileId=crypto.randomUUID();
+  const outgoing=selected(false,true);
+  outgoing.export.history=true;
+  const other=await link(outgoing);
+  expect(other.settings.historyPending).toBe(true);
+  expect((await db.select().from(s.outboxActions).where(and(eq(s.outboxActions.connectionId,other.id),
+    eq(s.outboxActions.compactionKey,'trakt-history-backfill'))))).toHaveLength(0);
   expect(other.accountGeneration).not.toBe(first.accountGeneration);expect(other.settings.traktSync).toEqual(selected(false,true));
   await disconnect();upstream.profileId=accountA;const restored=await link(chosen);
   expect(restored.syncAccountId).toBe(first.syncAccountId);expect(restored.settings.traktSync).toEqual(chosen);
@@ -315,4 +322,19 @@ run('PKCE respects provider cooldowns and invalidates a rejected code without li
   await expect(finishTraktAuthorization(owner,callback(authorization),authorizationContext.sessionId)).rejects.toMatchObject({status:400});
   expect((await db.select().from(s.providerConnections).where(eq(s.providerConnections.id,row.id)))[0]).toMatchObject({credentials:null,status:'disconnected'});
  });
+});
+
+run('switching Trakt accounts cannot discard an unconfirmed history write',async()=>{
+  const db=getDb();
+  const [user]=await db.insert(s.users).values({username:'uncertain-'+crypto.randomUUID()}).returning();
+  try {
+    const original=crypto.randomUUID();
+    const saved=await saveConnection(user.id,instanceId,original,'Original',{});
+    const kind='trakt-write:movie:23:1700000000000';
+    await db.insert(s.syncCheckpoints).values({connectionId:saved.id,kind,cursor:'unconfirmed'});
+    await expect(saveConnection(user.id,instanceId,crypto.randomUUID(),'Other',{})).rejects.toThrow('pending history writes');
+    await saveConnection(user.id,instanceId,original,'Original',{});
+    const [receipt]=await db.select().from(s.syncCheckpoints).where(eq(s.syncCheckpoints.connectionId,saved.id));
+    expect(receipt.kind).toBe(kind);
+  } finally {await db.delete(s.users).where(eq(s.users.id,user.id));}
 });

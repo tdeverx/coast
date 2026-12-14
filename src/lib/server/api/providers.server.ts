@@ -17,7 +17,11 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
  const { user, uid, path, method, request, url, body } = context;
  let result: unknown;
  if (path[0] === 'providers') {
-      if(path.length===2&&path[1]==='streams'&&method==='GET')result=await (await import('#lib/application/streams.server.js')).activeStreams(user,{view:url.searchParams.get('view')??'now',before:url.searchParams.get('before')??undefined});
+      if(path.length===3&&path[2]==='history-preview'&&method==='POST'){
+        const {previewHistory}=await import('#lib/sync/history-preview.server.js');
+        result=await previewHistory(uid,uuid(path[1]),uuid(body.accountGeneration));
+      }
+      else if(path.length===2&&path[1]==='streams'&&method==='GET')result=await (await import('#lib/application/streams.server.js')).activeStreams(user,{view:url.searchParams.get('view')??'now',before:url.searchParams.get('before')??undefined});
       else if(path.length===3&&path[1]==='streams'&&path[2]==='count'&&method==='GET')result=await (await import('#lib/application/streams.server.js')).streamCount(user);
       else if(path.length===3&&path[1]==='streams'&&path[2]==='refresh'&&method==='POST')result=await (await import('#lib/application/streams.server.js')).refreshStreams(user);
       else if(path.length===3&&path[2]==='subtitle-review'&&['GET','POST'].includes(method)){

@@ -33,9 +33,16 @@ run('an unsent cooldown releases a job until Retry-After without spending webhoo
   // unsent deferral retains its credit and the worker claim stays monotonic.
   await sql`update outbox_actions set next_attempt_at=now() where id=${job.id}`;
   expect(await runQueueOnce()).toBe(true);
-  [job] = await sql`select state,attempts,payload from outbox_actions where id=${job.id}`;
+  [job] = await sql`select id,state,attempts,payload from outbox_actions where id=${job.id}`;
   expect(job.state).toBe('pending');
   expect(job.attempts).toBe(2);
   expect(job.payload._webhookAttemptBase).toBe(1);
   expect(dispatched).toBe(2);
+  // With only a current lease in the queue, an idle poll does no work.
+  await sql`update outbox_actions set state='running',locked_at=now() where id=${job.id}`;
+  expect(await runQueueOnce()).toBe(false);
+  // The same probe must allow stale lease recovery even with no pending job.
+  await sql`update outbox_actions set locked_at=now()-interval '6 minutes' where id=${job.id}`;
+  expect(await runQueueOnce()).toBe(true);
+  expect(dispatched).toBe(3);
 });

@@ -183,18 +183,20 @@ export async function browseMusic(
   };
 }
 
-export async function musicItem(
+export async function musicObservation(
   call: ProviderTransport,
   userId: string,
   id: string
-): Promise<MusicItem> {
+) {
   v.parse(jellyfinMusicIdSchema, id);
   const item = v.parse(
       itemSchema,
       await call(`/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(id)}`)
     );
   validateJellyfinItems([item], [id]);
-  return mapItem({...item, Id:id});
+  // The display count can be inferred from Played. Only explicit values
+  // constitute proof that a previous listening summary reached this item.
+  return { item:mapItem({...item, Id:id}), played:item.UserData?.Played, playCount:item.UserData?.PlayCount };
 }
 
 /** Authenticated rich hydration for only the identities missing from shared metadata. */

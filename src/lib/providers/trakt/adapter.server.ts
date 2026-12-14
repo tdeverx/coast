@@ -494,6 +494,33 @@ export class TraktAdapter {
     }
     return traktId;
   }
+  /** Read a complete inclusive time window. A short page alone cannot prove absence. */
+  async *historyWindow(start?: number, end?: number, title?:{kind:'movie'|'episode';id:number}) {
+    const stamp = await this.lastActivity('history');
+    const seen = new Set<number>();
+    for (let page = 1; page <= 10000; page++) {
+      const query = new URLSearchParams({...(start!==undefined&&end!==undefined?{start_at:new Date(start).toISOString(),end_at:new Date(end).toISOString()}:{}),
+        page: String(page), limit: String(stagedHistoryLimit)});
+      const rows = v.parse(v.pipe(v.array(traktRecordSchema), v.maxLength(stagedHistoryLimit)),
+        await this.call(`/sync/history${title?`/${title.kind==='movie'?'movies':'episodes'}/${title.id}`:''}?${query}`));
+      if (!rows.length) {
+        if (stamp !== await this.lastActivity('history'))
+          throw new Error('Trakt history changed during verification. Retry the window.');
+        return;
+      }
+      for (const row of rows) {
+        const id = row.id, media = row.movie ?? row.episode, when = Date.parse(row.watched_at ?? '');
+        if (!id || !Number.isSafeInteger(id) || id < 1 || seen.has(id) || !media ||
+            Boolean(row.movie) === Boolean(row.episode) || !Number.isSafeInteger(media.ids.trakt) || media.ids.trakt < 1 ||
+            !Number.isFinite(when) || start!==undefined && when < start || end!==undefined && when > end ||
+            title && row[title.kind]?.ids.trakt!==title.id)
+          throw new ProviderActionError('Trakt returned inconsistent history for this window.', 'identity');
+        seen.add(id);
+      }
+      yield rows;
+    }
+    throw new ProviderActionError('Trakt history exceeded the supported page limit.', 'identity');
+  }
   /** A short response alone cannot rule out a second matching play. */
   async historyMinute(kind: 'movie' | 'episode', traktId: number, instant: number) {
     const start = Math.floor(instant / 60_000) * 60_000;

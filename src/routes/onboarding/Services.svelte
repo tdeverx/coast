@@ -13,12 +13,16 @@
   import Toggle from '#lib/ui/components/Toggle.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import AccessFields from '#lib/providers/trakt/AccessFields.svelte';
-  let {data,setup,busy=$bindable(false),createRequested=$bindable(false)}:{
+  let {data,setup,historyPreview,busy=$bindable(false),createRequested=$bindable(false)}:{
+    historyPreview?:{id:string;destination:string;accountGeneration:string;eligible:number;existing:number;
+      conflicts:number;undated:number;traktSync:import('#lib/providers/trakt/access.js').TraktSync};
     data:PageData;setup:NonNullable<PageData['serviceSetup']>;busy?:boolean;createRequested?:boolean;
   }=$props();
   let hydrated=$state(false), jellyfinOpen=$state(false), traktOpen=$state(false);
   let name=$state(''), url=$state(''), traktForm=$state<HTMLFormElement>();
-  let sync=$state(untrack(()=>structuredClone(setup.connections.sync)));
+  const currentPreview=$derived(historyPreview?.accountGeneration===setup.connections.traktGeneration?historyPreview:undefined);
+  let sync=$state(untrack(()=>structuredClone(currentPreview?.traktSync??setup.connections.sync)));
+  $effect(()=>{if(currentPreview)traktOpen=true;});
   let server=$state(untrack(()=>setup.services[0]?.id ?? ''));
   const assigned=$derived(setup.provisioning?.state==='complete');
   const canCreate=$derived(setup.provisioning && !data.linked && !assigned);
@@ -137,7 +141,13 @@
           <AccessFields bind:sync form disabled={busy}>
             {#snippet group(rows)}<AuthSurface>{@render rows()}</AuthSurface>{/snippet}
           </AccessFields>
-          <div class="preferences-action"><AuthSurface anchor><Button type="submit" size="segment" disabled={busy}>Save preferences</Button></AuthSurface></div>
+          {#if currentPreview && sync.export.history}
+            <input type="hidden" name="previewId" value={currentPreview.id}/>
+            <p class="small">Coast will check {currentPreview.eligible} dated plays from all sources for {currentPreview.destination}.
+              It will skip {currentPreview.existing} linked plays, {currentPreview.undated} undated plays and {currentPreview.conflicts} known conflicts.
+              Enable multiple plays in Trakt first. Otherwise a rewatch can replace an earlier date. Future plays sync automatically.</p>
+          {/if}
+          <div class="preferences-action"><AuthSurface anchor><Button type="submit" size="segment" disabled={busy}>{currentPreview && sync.export.history?'Confirm history and save':'Save preferences'}</Button></AuthSurface></div>
         </form>
       {/if}
     </ServiceDisclosure>

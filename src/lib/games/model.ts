@@ -8,6 +8,8 @@ export interface GameCatalogueFacts {
   steamGallery?:import('#lib/media/gallery.js').GalleryAsset[];
   groupingVersion?:number;
   detailsVersion?:number;
+  detailsCheckedAt?:string;
+  detailsIncomplete?:('timeToBeat'|'gallery'|'logos')[];
   gameType?:string;
   editionTitle?:string;
   screenshots?:string[];

@@ -1,3 +1,4 @@
+import { approveHistory, revokeHistory } from '#lib/sync/history-preview.server.js';
 import * as v from 'valibot';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
@@ -264,7 +265,8 @@ export async function updateSyncPreferences(
   input: unknown
 ) {
   const {connection:expected}=await connectionFor(userId, connectionId, 'trakt');
-  const { traktSync, accountGeneration } = v.parse(v.object({
+  const { traktSync, accountGeneration,previewId } = v.parse(v.object({
+    previewId:v.optional(v.pipe(v.string(),v.uuid())),
     accountGeneration: v.pipe(v.string(), v.uuid()),
     traktSync: traktSyncSchema,
   }), input);
@@ -273,12 +275,15 @@ export async function updateSyncPreferences(
     const [current]=await tx.select().from(providerConnections).where(and(eq(providerConnections.id,connectionId),eq(providerConnections.userId,userId))).for('update');
     if(!current||current.accountGeneration!==accountGeneration||current.accountGeneration!==expected.accountGeneration||current.status!=='connected')
       throw new AppError(409,'The connected account changed. Reload before saving preferences.');
+    const enabling=traktSync.export.history&&(!!previewId||!traktPreferences(current.settings).export.history);
+    if(enabling)await approveHistory(tx,current,'trakt',previewId);
+    if(!traktSync.export.history)await revokeHistory(tx,connectionId);
     const [saved] = await tx.update(providerConnections).set({
-      settings: sql`(${providerConnections.settings} - 'sync' - 'traktAccess' - 'liveRead') || ${{ traktSync }}::jsonb`,
+      settings: sql`(${providerConnections.settings} - 'sync' - 'traktAccess' - 'liveRead' - 'historyPending') || ${{ traktSync }}::jsonb`,
       updatedAt: new Date(),
     }).where(eq(providerConnections.id,connectionId)).returning();
     await cancelDisabledTraktJobs(tx, saved, current.settings);
-    await enqueueExistingTraktShowTracking(tx, saved, current.settings);
+    await enqueueExistingTraktShowTracking(tx, saved, current.settings,enabling?previewId:undefined);
   });
   return { accountGeneration, traktSync };
 }

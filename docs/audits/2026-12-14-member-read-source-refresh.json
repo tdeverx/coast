@@ -1,0 +1,41 @@
+{
+  "epoch": "member-read-2026-12-14",
+  "baseline": "bd404d09e8ddad7d29d068b62868bf1c99ac626e",
+  "blanketAcceptance": false,
+  "review": [
+    "Group only already verified episode placement failures for stable direct parents. Preserve ordinary resolution of unknown claims and retry corrected placements on the next page.",
+    "Existing root links require the exact canonical owner without prior access proof. Do not ingest light user snapshots as rich presentation data.",
+    "Fold unlocked lease reads into the live feature and account check. Keep account then job lock order on writes and all durable checkpoint boundaries.",
+    "Reuse the locked playback transaction for untouched receipts. Preserve exclusion of prior events, intents, conflicts, remote baselines and pending writes."
+  ],
+  "files": {
+    "src/lib/catalogue/tmdb-match.server.ts": {
+      "previous": "b3b90c01d6e05b00cd4b1f1a03a4e84af76f94e985647b65a89247b273d93c83",
+      "current": "b26b05a0b9a46d33cb2c4d057fc6d5a26d175091f7d6a667b14d5fb6c1b613bb"
+    },
+    "src/lib/server/queue/execution.ts": {
+      "previous": "71e78b4aa6042a1243eb3599e79a03ccb9c861b4d1037b61e1479538ef498334",
+      "current": "6e222bbff492041fad38250dbfa086f9cc4f2cd0d5f7da02c02a398984c31102"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "cbe6997e221cb335eb1ee25dc84540963d905196ebd3e2a860cd327bf065986b",
+      "current": "027cfc9e639569baf5ff077e56816b46408d9b6633d8fa8cb8926f36a44f2a3b"
+    },
+    "src/lib/sync/jellyfin-playback.server.ts": {
+      "previous": "e3a90e2f751a02068302f38aff2b96d551514eaa1d8209728672590216af369e",
+      "current": "3df3e2cc310f0756a894bb4e1cd20d230dbff09305be6f0f0dba28a8f3894f03"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "dbcf24714c41128224290e12fffc77ce0d70214af32cea5ba772a28870eb6417",
+      "current": "881cfe5b1f3316c4b14d1632db6330768335a5cf280142b897e6dbb916315984"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "7f56f268be7d9aae0e75aa007577388141c7855204cf380d908162eb7106d40b",
+      "current": "f5b4e4e17dd1d2d989eb619827dbd7cdd7347d6bff60a0bf2b8f0829c76cd9e7"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "22eb840b1801547408fce19500cf875efba113cbbc8636ce7e9ad4391c5ed7e9",
+      "current": "e555351fdd36a3dd7bbaa453c91500d47a62911081d28053b3df890323ebaa8b"
+    }
+  }
+}

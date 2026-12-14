@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { eq, inArray } from 'drizzle-orm';
 import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
+import { galleryAsset } from '../src/lib/media/gallery';
 import { getConfig } from '../src/lib/server/config';
 import { configureInstance } from '../src/lib/providers/instances.server';
 import { saveConnection } from '../src/lib/providers/connections.server';
@@ -55,4 +56,17 @@ run('playtest batches reuse fresh public parent evidence without refreshing its 
   const [refreshed] = await db.select().from(s.steamAppInfo).where(eq(s.steamAppInfo.appId, parentAppId));
   expect(refreshed.observedAt.getTime()).toBeGreaterThan(expired.getTime());
   expect(await db.select().from(s.gameAccountState)).toEqual([]);
+
+  const [game] = await db.insert(s.games).values({title:'Shared game'}).returning();
+  const aliases = ['910000400','910000401'];
+  await db.insert(s.gameExternalIds).values(aliases.map(externalId=>({gameId:game.id,provider:'steam',externalId})));
+  const logo = galleryAsset('https://example.invalid/logo.png','logo','Logo','Steam');
+  const hero = galleryAsset('https://example.invalid/hero.jpg','screenshot','Hero','Steam');
+  const grouped=await syncSteamAppInfo(action,async ids=>ids.map(appId=>({
+    appId,name:'Shared game',type:'Game',parentAppId:null,gallery:[appId===aliases[0]?logo:hero],
+  })));
+  expect(grouped.checked).toBe(2);
+  const [updated]=await db.select().from(s.games).where(eq(s.games.id,game.id));
+  expect(updated.backdropPath).toBe(hero.url);
+  expect(updated.catalogueFacts).toMatchObject({artwork:{logo:logo.url},steamGallery:[hero]});
 });

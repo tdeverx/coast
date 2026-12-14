@@ -54,7 +54,7 @@
       <div class="stage">
         <h1 class="sr-only">{options[index].label}</h1>
         {#if step==='services'}
-          {#if data.serviceSetup}<Services {data} setup={data.serviceSetup} bind:busy bind:createRequested/>{/if}
+          {#if data.serviceSetup}<Services {data} setup={data.serviceSetup} historyPreview={form?.historyPreview} bind:busy bind:createRequested/>{/if}
         {:else if step==='profile'}
           <form id="onboarding-profile" action="?/picture" method="POST" use:enhance={({cancel})=>{
             if(busy){cancel();return;}busy=true;return async({update})=>{try{await update({reset:false});}finally{busy=false;}};

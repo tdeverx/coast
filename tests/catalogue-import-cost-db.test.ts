@@ -2,12 +2,54 @@ import { expect, spyOn, test } from 'bun:test';
 import { and, eq, inArray } from 'drizzle-orm';
 import { getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
-import { importTmdb } from '../src/lib/catalogue/service.server';
+import { importTmdb, ingestMetadata, refreshMedia } from '../src/lib/catalogue/service.server';
 import { resolveTrakt } from '../src/lib/catalogue/trakt-identity.server';
 import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
 import * as tmdb from '../src/lib/providers/tmdb/connection.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
+
+run('collection refresh keeps rich details, batches new movies and skips unchanged snapshots and positions', async () => {
+  const db = getDb(), sql = getSql();
+  const collection = await ingestMetadata({provider:'tmdb',kind:'collection',externalId:'98124001',title:'Collection'});
+  const existing = await ingestMetadata({provider:'tmdb',kind:'movie',externalId:'98124001',title:'First',
+    genres:['Drama'],runtimeMinutes:97,artwork:{logo:'existing-logo'},externalIds:{imdb:'tt98124001'}}, {complete:true});
+  const parts = [1,2,3].map(i => ({id:98124000+i, title:'Part '+i}));
+  const fake = spyOn(tmdb,'getTmdb').mockResolvedValue(new TmdbAdapter(async path => {
+    expect(path).toStartWith('/3/collection/98124001?');
+    return {id:98124001,name:'Collection',parts};
+  },'en-US','GB',crypto.randomUUID()));
+  type Version = {child_id:string;relation:string;snapshot:string;title:string;raw:Record<string,unknown>};
+  const versions = () => sql<Version[]>`select link.child_id, link.xmin::text as relation, m.xmin::text as snapshot,
+    m.title,m.runtime_minutes,m.genres,m.raw from media_relationships link
+    join metadata_snapshots m on m.media_id=link.child_id and m.provider='tmdb'
+    where link.parent_id=${collection.id} and link.kind='collection' order by link.position`;
+  const transactions = spyOn(db,'transaction');
+  try {
+    expect((await refreshMedia(collection.id)).id).toBe(collection.id);
+    expect(transactions.mock.calls.length).toBe(1);
+    const first = await versions();
+    expect(first.map(item => item.title)).toEqual(['Part 1','Part 2','Part 3']);
+    expect(first[0]).toMatchObject({child_id:existing.id,runtime_minutes:97,genres:['Drama'],
+      raw:{detailLoaded:true,artwork:{logo:'existing-logo'},externalIds:{imdb:'tt98124001'}}});
+    expect(first[1].raw.detailLoaded).toBeUndefined();
+    await refreshMedia(collection.id);
+    expect(await versions()).toEqual(first);
+    [parts[0],parts[1]]=[parts[1],parts[0]];
+    parts[2].title='Updated';
+    await refreshMedia(collection.id);
+    const last = await versions();
+    expect(last.map(item=>item.child_id)).toEqual([first[1].child_id,existing.id,first[2].child_id]);
+    expect(last[0].snapshot).toBe(first[1].snapshot);
+    expect(last[2].relation).toBe(first[2].relation);
+    expect(last[2].title).toBe('Updated');
+  } finally {
+    transactions.mockRestore();
+    fake.mockRestore();
+    const ids = (await versions()).map(row=>row.child_id);
+    await db.delete(s.media).where(inArray(s.media.id,[collection.id,existing.id,...ids]));
+  }
+});
 
 run('a cold Trakt movie import and repeated TMDB refresh publish complete metadata without losing identities', async () => {
   const db = getDb(), sql = getSql();

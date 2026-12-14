@@ -1,3 +1,10 @@
+import { createTmdbCatalogueMatcher } from '../src/lib/catalogue/tmdb-match.server';
+import { instanceTransport } from '../src/lib/providers/instances.server';
+import * as providerFetch from '../src/lib/server/security/provider-fetch';
+import { tmdbReadConcurrency } from '../src/lib/server/security/request-priority';
+import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
+import * as tmdbConnection from '../src/lib/providers/tmdb/connection.server';
+import {lockJellyfinItem,pageParentLookup} from '../src/lib/sync/jellyfin-catalogue.server';
 import { importCost } from './support/import-cost';
 import { seedTmdbCatalogue } from './support/tmdb-catalogue';
 import {beforeAll, expect, spyOn, test} from 'bun:test';
@@ -32,7 +39,7 @@ beforeAll(async () => {
   await getDb().insert(s.systemSettings).values({key: 'coast', value: {experimentalMusic: true, developerMode: true}})
     .onConflictDoUpdate({target: s.systemSettings.key, set: {value: {experimentalMusic: true, developerMode: true}}});
 });
-type RemoteItem = {ProviderIds?:{Tmdb:string};Id: string; Type: string; Name: string; UserData: {Played: boolean; IsFavorite: boolean; PlaybackPositionTicks: number; PlayCount: number}; RunTimeTicks: number; MediaSources?: object[]};
+type RemoteItem = {ProviderIds?:{Tmdb:string}|{Tvdb:string};Id: string; Type: string; Name: string; UserData: {Played: boolean; IsFavorite: boolean; PlaybackPositionTicks: number; PlayCount: number}; RunTimeTicks: number; MediaSources?: object[]};
 async function fixture(count = 1) {
   const db = getDb(), tag = crypto.randomUUID();
   const [user] = await db.insert(s.users).values({username: `bootstrap-${tag}`}).returning();
@@ -55,6 +62,8 @@ async function fixture(count = 1) {
     if (failure === filter && failure !== null) throw new Error('Fixture interruption');
     const kind = url.searchParams.get('includeItemTypes') ?? '';
     let rows: any[] = kind === 'MusicAlbum' ? music.filter(item => item.Type === 'MusicAlbum') : kind === 'Audio' ? music.filter(item => item.Type === 'Audio') : visible;
+    const ids = url.searchParams.get('ids')?.split(',');
+    if (ids) rows = rows.filter(item => ids.includes(item.Id));
     rows = rows.filter(item => !filter || filter === 'IsPlayed' && item.UserData?.Played || filter === 'IsFavorite' && item.UserData?.IsFavorite || filter === 'IsResumable' && item.UserData?.PlaybackPositionTicks > 0);
     const offset = Number(url.searchParams.get('startIndex') ?? 0);
     return {Items: rows.slice(offset, offset + Number(url.searchParams.get('limit') ?? 100)), StartIndex: offset, TotalRecordCount: rows.length};
@@ -192,7 +201,7 @@ run('personal bootstrap opens onboarding without a full inventory and grants no 
 });
 
 run('targeted bootstrap resumes between filters without repeating committed history pages', async () => {
-  const f = await fixture(101); f.items.forEach(item => {item.UserData.Played = true; item.UserData.PlayCount = 1;});
+  const f = await fixture(251); f.items.forEach(item => {item.UserData.Played = true; item.UserData.PlayCount = 1;});
   f.fail('IsResumable');
   await expect(bootstrapJellyfinUser(f.user.id, f.connection.id, undefined, f.context)).rejects.toThrow('Fixture interruption');
   expect((await onboardingStatus(f.user.id)).complete).toBe(false);
@@ -202,7 +211,7 @@ run('targeted bootstrap resumes between filters without repeating committed hist
   await bootstrapJellyfinUser(f.user.id, f.connection.id, undefined, f.context);
   expect(f.requests.filter(url => url.searchParams.get('filters') === 'IsPlayed' && url.searchParams.get('includeItemTypes') === 'Movie,Series,Season,Episode')).toHaveLength(2);
   const watches = await getDb().select().from(s.trackingEvents).where(and(eq(s.trackingEvents.userId, f.user.id), eq(s.trackingEvents.action, 'watch')));
-  expect(watches).toHaveLength(101);
+  expect(watches).toHaveLength(251);
   expect((await onboardingStatus(f.user.id)).complete).toBe(false);
   await acknowledgeBootstrap(f.connection.id,f.connection.accountGeneration);
   expect((await onboardingStatus(f.user.id)).complete).toBe(true);
@@ -382,6 +391,93 @@ run('a Jellyfin season links by placement, projects both ancestors once and skip
   expect(Math.max(first,repeat)).toBeLessThan(60);
 });
 
+run('cold member bootstrap batches siblings only after the guide is linked and preserves conflict evidence', async () => {
+  const f = await fixture(), db = getDb();
+  const id = () => crypto.randomUUID().replaceAll('-', '');
+  const show = {...f.items[0], Id:id(), Name:'Cold guide', Type:'Series', ProviderIds:{Tmdb:'982000'}};
+  const episodes = Array.from({length:24}, (_, i) => ({
+    id:982100+i, name:'Episode '+i, season_number:2, episode_number:i+1, air_date:'2024-03-01',
+  }));
+  const page = episodes.map((episode, i) => ({
+    ...f.items[0], Id:id(), Name:i===5?'Translated episode':episode.name, Type:'Episode', SeriesId:show.Id,
+    ParentIndexNumber:2, IndexNumber:i===7?1:i+1, ProviderIds:i===9?undefined:{Tmdb:String(episode.id)},
+    UserData:{...f.items[0].UserData, Played:true, PlayCount:1, LastPlayedDate:'2025-01-01T00:00:00Z'},
+  }));
+  f.visible([show,...page]);
+  let seasons=0;
+  const tmdb = new TmdbAdapter(async path => {
+    if (path.startsWith('/3/tv/982000?')) return {id:982000,name:show.Name,
+      seasons:[{id:982010,season_number:2,episode_count:episodes.length}]};
+    if (path.startsWith('/3/tv/982000/season/2?')) {
+      seasons++;
+      return {id:982010,name:'Season 2',season_number:2,episodes};
+    }
+    throw new Error('Unexpected metadata request');
+  },'en-US','GB',id());
+  const configured=spyOn(tmdbConnection,'getTmdb').mockResolvedValue(tmdb);
+  try {
+    const calls = await importCost('Jellyfin cold member sibling page', () =>
+      bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context));
+    expect(seasons).toBe(1);
+    const issues = await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+    expect(issues).toContainEqual(expect.objectContaining({externalId:page[5].Id,reason:'episode-title',tmdbTitle:episodes[5].name}));
+    expect(issues).toContainEqual(expect.objectContaining({externalId:page[7].Id,reason:'episode-order'}));
+    const accessible = () => getSql()<{external_id:string}[]>`select pi.external_id from availability a join provider_items pi on pi.id=a.provider_item_id
+      where a.connection_id=${f.connection.id} and a.state='available' and pi.kind='episode'`;
+    expect(new Set((await accessible()).map(row=>row.external_id))).toEqual(new Set(page.filter((_,i)=>i!==7).map(item=>item.Id)));
+    expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(23);
+    page[7].IndexNumber=8;
+    await syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+    expect(await accessible()).toHaveLength(24);
+    expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(24);
+    expect(calls).toBeLessThan(240);
+  } finally { configured.mockRestore(); }
+});
+
+run('a screen page shares verified show aliases, keeps title warnings and retries conflicting placements',async()=>{
+  const f=await fixture(),db=getDb();
+  const show={id:crypto.randomUUID(),kind:'show' as const,title:'Page parent'};
+  const episodes=Array.from({length:48},(_,i)=>({id:crypto.randomUUID(),title:'Canonical '+i,kind:'episode' as const}));
+  await db.insert(s.media).values([show,...episodes]);
+  await db.insert(s.shows).values({mediaId:show.id});
+  await db.insert(s.episodes).values(episodes.map((episode,i)=>({
+    mediaId:episode.id,showId:show.id,seasonNumber:2,episodeNumber:i+1,
+  })));
+  const [root,...titles]=await seedTmdbCatalogue([show,...episodes]);
+  const parent=crypto.randomUUID().replaceAll('-','');
+  const [mapping]=await db.insert(s.providerItems).values({instanceId:f.instance.id,externalId:parent,mediaId:show.id,kind:'show',
+    snapshot:{catalogueMatch:'matched',externalIds:{tmdb:root.tmdbId}}}).returning();
+  const page=titles.map((episode,i)=>({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),Type:'Episode',
+    SeriesId:parent,SeriesName:show.title,ParentIndexNumber:2,IndexNumber:i<24?i+1:i,Name:'Localized '+i,
+    ProviderIds:{Tmdb:episode.tmdbId}}));
+  f.visible(page);
+  const scan=()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  const cold=await importCost('Jellyfin 48 mixed episode matches',scan);
+  const issues=()=>db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+  const active=()=>db.select().from(s.availability).where(and(eq(s.availability.connectionId,f.connection.id),
+    eq(s.availability.state,'available')));
+  const first=await issues();
+  expect(first.filter(issue=>issue.reason==='episode-order')).toHaveLength(24);
+  expect(first.filter(issue=>issue.reason==='episode-title')).toHaveLength(24);
+  expect(first.find(issue=>issue.externalId===page[0].Id)).toMatchObject({title:page[0].Name,tmdbTitle:titles[0].title});
+  expect(new Set((await active()).map(row=>row.mediaId))).toEqual(new Set(episodes.slice(0,24).map(e=>e.id)));
+  page[0].Name=titles[0].title;
+  page[24].IndexNumber=25;
+  await scan();
+  expect(await issues()).toHaveLength(47);
+  expect(await active()).toHaveLength(25);
+  expect(cold).toBeLessThan(100);
+
+  const children=await f.context.adapter.items(f.connection.externalUserId!,page.map(item=>item.Id));
+  const lookup=pageParentLookup(f.instance.id,children);
+  const evidence=await lookup(parent);
+  expect(evidence).toMatchObject({showId:show.id,tmdbId:root.tmdbId});
+  await db.update(s.providerItems).set({snapshot:{catalogueMatch:'changed',externalIds:{tmdb:'123'}}})
+    .where(eq(s.providerItems.id,mapping.id));
+  await expect(db.transaction(tx=>lockJellyfinItem(tx,f.instance.id,page[0].Id,evidence))).rejects.toThrow('parent mapping changed');
+  expect(await pageParentLookup(f.instance.id,children)(parent)).toBeUndefined();
+});
+
 run('unmapped Jellyfin episodes share one page write and retry matching without granting access',async()=>{
   const f=await fixture(),db=getDb();
   const page=Array.from({length:40},(_,index)=>({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),
@@ -399,4 +495,324 @@ run('unmapped Jellyfin episodes share one page write and retry matching without 
   expect(issues.find(issue=>issue.externalId===page[0].Id)).toMatchObject({title:page[0].Name,reason:'missing-show'});
   expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(0);
   expect(Math.max(first,repeat)).toBeLessThan(40);
+});
+
+for (const season of [1,0]) run('cold member page groups fresh shows and verifies external-only episodes, season '+season, async () => {
+  const f = await fixture(), db = getDb();
+  const id = () => crypto.randomUUID().replaceAll('-', '');
+  const root = season ? 983101 : 984101;
+  const roots = [root,root+1].map(key => ({
+    ...f.items[0], Id:id(), Type:'Series', Name:'Group '+key, ProviderIds:{Tmdb:String(key)}
+  }));
+  // The first disagreement must survive a page larger than the lookup cache.
+  const count=season?160:24;
+  const episodes = Array.from({length:count}, (_, i) => ({
+    id:root+99+i, name:'Episode '+i, season_number:season, episode_number:i+1
+  }));
+  const page = episodes.map((ep,i) => ({
+    ...f.items[0], Id:id(), Name:ep.name, Type:'Episode', SeriesId:roots[0].Id,
+    ParentIndexNumber:season, IndexNumber:i+1, ProviderIds:{Tvdb:String(ep.id),Imdb:"tt"+ep.id}
+  }));
+  let active = 0, peak = 0, lookups = 0;
+  const tmdb = new TmdbAdapter(async path => {
+    const raw = path.split('?')[0];
+    if (raw.startsWith('/3/find/')) {
+      lookups++;
+      peak = Math.max(peak, ++active);
+      await Bun.sleep(5);
+      active--;
+      const source = raw.split('/').pop()!;
+      const key = Number(source.replace(/^tt/,''));
+      if (source.startsWith('tt') && key===root+103) return {tv_episode_results:[{id:key+1,show_id:root}]};
+      return {tv_episode_results:[{id:key, show_id:root}]};
+    }
+    if (raw === '/3/tv/'+root+'/season/'+season) return {id:root+9,season_number:season,name:'Season 1',episodes};
+    if (raw === '/3/tv/'+root) return {id:root,name:roots[0].Name,
+      seasons:[{id:root+9,season_number:season,episode_count:episodes.length}]};
+    if (raw === '/3/tv/'+(root+1)) return {id:root+1,name:roots[1].Name,seasons:[]};
+    throw new Error('Unexpected metadata request');
+  },'en-US','GB',id());
+  const configured = spyOn(tmdbConnection,'getTmdb').mockResolvedValue(tmdb);
+  try {
+    const scan = () => syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+    f.visible(roots);
+    await scan();
+    // A second file for the same canonical pair can reuse the exact
+    // current guide. A missing or changed snapshot must still be repaired.
+    const [parent]=await getSql()`select media_id as id from provider_items where instance_id=${f.instance.id} and external_id=${roots[0].Id}`;
+    const match=createTmdbCatalogueMatcher(undefined,{reuseDirectSeasons:true});
+    const single=()=>match({kind:'episode',seasonNumber:season,episodeNumber:1,
+      metadata:{title:episodes[0].name,externalIds:{tvdb:String(episodes[0].id)}}},
+      {showId:parent.id,tmdbId:String(root),seasonNumber:season});
+    const pair=await single();
+    if ('reason' in pair) throw Error(pair.reason);
+    const reused=await importCost('verified duplicate episode',single);
+    expect(reused).toBe(1);
+    await getSql()`update metadata_snapshots set raw=jsonb_set(raw,'{title}','"stale"'::jsonb)
+      where media_id=${pair.saved.id} and provider='tmdb'`;
+    const repaired=await single();
+    expect(repaired).toMatchObject({saved:{id:pair.saved.id}});
+    const [fixed]=await getSql()`select raw->>'title' as title from metadata_snapshots
+      where media_id=${pair.saved.id} and provider='tmdb'`;
+    expect(fixed.title).toBe(episodes[0].name);
+    f.visible(page);
+    const cost = await importCost('cold external episode page',scan);
+    const visible = () => getSql()<{external_id:string}[]>`select pi.external_id from availability a
+      join provider_items pi on pi.id=a.provider_item_id
+      where a.connection_id=${f.connection.id} and a.state='available' and pi.kind='episode'`;
+    expect(new Set((await visible()).map(r=>r.external_id))).toEqual(new Set(page.filter((_,i)=>i!==4).map(i=>i.Id)));
+    const [placement] = await getSql()`select count(*)::int as n from provider_items pi
+      join episodes e on e.media_id=pi.media_id where pi.instance_id=${f.instance.id}
+      and e.season_number=${season} and e.is_special=${season===0}`;
+    expect(placement.n).toBe(count-1);
+    expect(lookups).toBe(count*2);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(tmdbReadConcurrency);
+    expect(cost).toBeLessThan(180);
+    const issues = await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+    expect(issues).toContainEqual(expect.objectContaining({externalId:page[4].Id,reason:'episode-identity'}));
+    await scan();
+    expect(await visible()).toHaveLength(count-1);
+    expect(lookups).toBe(count*2);
+  } finally { configured.mockRestore(); }
+});
+
+run('first empty parent favourites batch without inventing playback or reviving a conflict', async () => {
+  const f = await fixture(), db = getDb();
+  const shows = Array.from({length:40},(_,i) => ({id:crypto.randomUUID(),kind:'show' as const,title:'Parent '+i}));
+  await db.insert(s.media).values(shows);
+  await db.insert(s.shows).values(shows.map(show=>({mediaId:show.id})));
+  // A previous episode batch already projected playback onto these parents.
+  await db.insert(s.trackingState).values(shows.slice(0,30).map(show=>({
+    mediaId:show.id,userId:f.user.id,watched:true,playCount:1,
+  })));
+  const titles = await seedTmdbCatalogue(shows);
+  const page = titles.map((row,i) => ({...f.items[0],Id:crypto.randomUUID().replaceAll('-',''),
+    Name:shows[i].title, Type:'Series',ProviderIds:{Tmdb:row.tmdbId},
+    UserData:{...f.items[0].UserData,Played:i%2===0,PlayCount:i%2===0?1:0}}));
+  f.visible(page);
+  const sync = () => syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  const cold = await importCost('Jellyfin empty series favourite receipts',sync);
+  const values = () => db.select().from(s.syncValues).where(eq(s.syncValues.connectionId,f.connection.id));
+  const initial = await values();
+  expect(initial).toHaveLength(40);
+  for (const row of initial) expect(row).toMatchObject({category:'favourite',remote:{value:false},agreed:{value:false}});
+  expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(0);
+  await db.update(s.syncValues).set({conflict:true,agreed:null}).where(and(eq(s.syncValues.connectionId,f.connection.id),eq(s.syncValues.mediaId,shows[0].id)));
+  const observations:JellyfinPlaybackObservation[] = shows.map(show=>({id:show.id,kind:'show',played:false,
+    favourite:false,position:0,playCount:0,lastPlayedAt:null,duration:null}));
+  expect((await seedEmptyJellyfinPlayback(f.user.id,f.connection.id,f.connection.accountGeneration,observations)).size).toBe(0);
+  expect((await values()).find(v=>v.mediaId===shows[0].id)?.conflict).toBe(true);
+  page[1].UserData.IsFavorite=true;
+  await sync();
+  expect(await values()).toHaveLength(40);
+  const states = await db.select().from(s.trackingState).where(eq(s.trackingState.userId,f.user.id));
+  expect(states.filter(x=>x.favourite).map(x=>x.mediaId)).toEqual([shows[1].id]);
+  expect(states.filter(x=>x.watched && x.playCount===1)).toHaveLength(30);
+  expect(cold).toBeLessThan(120);
+});
+
+run('cold grouped parents retain authenticated access without becoming listed census rows',async()=>{
+  const f=await fixture(), db=getDb(), id=()=>crypto.randomUUID().replaceAll('-','');
+  const roots=Array.from({length:12},(_,i)=>({id:crypto.randomUUID(),kind:'show' as const,title:'Grouped '+i}));
+  const seasons=roots.map(()=>({id:crypto.randomUUID(),kind:'season' as const,title:'Season 1'}));
+  const episodes=roots.map((_,i)=>({id:crypto.randomUUID(),kind:'episode' as const,title:'Pilot '+i}));
+  await db.insert(s.media).values([...roots,...seasons,...episodes]);
+  await db.insert(s.shows).values(roots.map(root=>({mediaId:root.id})));
+  await db.insert(s.seasons).values(seasons.map((season,i)=>({mediaId:season.id,showId:roots[i].id,seasonNumber:1})));
+  await db.insert(s.episodes).values(episodes.map((ep,i)=>({mediaId:ep.id,showId:roots[i].id,
+    seasonId:seasons[i].id,seasonNumber:1,episodeNumber:1})));
+  const parents=(await seedTmdbCatalogue(roots)).map(row=>({...f.items[0],Id:id(),Type:'Series',
+    Name:row.title,ProviderIds:{Tmdb:row.tmdbId}}));
+  const children=(await seedTmdbCatalogue(episodes)).map((row,i)=>({...f.items[0],Id:id(),Type:'Episode',
+    Name:row.title,ProviderIds:{Tmdb:row.tmdbId},SeriesId:parents[i].Id,IndexNumber:1,ParentIndexNumber:1,
+    UserData:{...f.items[0].UserData,Played:true,PlayCount:1,LastPlayedDate:'2025-01-01T00:00:00Z'}}));
+  f.visible([...parents.slice(0,-1),...children]);
+  const missing=spyOn(f.context.adapter,'itemIfAvailable').mockResolvedValue(null);
+  try {
+    await bootstrapJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+    expect(missing).toHaveBeenCalledTimes(1);
+    expect(missing.mock.calls[0][1]).toBe(parents.at(-1)!.Id);
+  } finally { missing.mockRestore(); }
+  const rows=await getSql()<{kind:string; listed:string; n:number}[]>`select pi.kind,a.source->>'coastListed' as listed,count(*)::int as n
+    from provider_items pi join availability a on a.provider_item_id=pi.id
+    where a.connection_id=${f.connection.id} and a.state='available' group by 1,2 order by 1`;
+  expect([...rows]).toEqual([{kind:'episode',listed:'true',n:11},{kind:'show',listed:'false',n:11}]);
+  const issues=await db.select().from(s.jellyfinCatalogueIssues).where(eq(s.jellyfinCatalogueIssues.instanceId,f.instance.id));
+  expect(issues).toContainEqual(expect.objectContaining({externalId:children.at(-1)!.Id,reason:'missing-show'}));
+});
+
+run('member pages verify the final partial group and retry oversized reads at the same offset',async()=>{
+  const f=await fixture(501);
+  await getDb().delete(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  const cost=await importCost('Jellyfin 501 verified member items',()=>
+    syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context));
+  expect(cost).toBeLessThan(108);
+  const pages=f.requests.filter(u=>u.searchParams.get('includeItemTypes')==='Movie,Series,Season,Episode'&&!u.searchParams.has('ids'));
+  expect(pages.map(u=>[u.searchParams.get('startIndex'),u.searchParams.get('limit')])).toEqual([['0','500'],['500','500']]);
+  expect(await getDb().select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(501);
+  const requests:string[][]=[];
+  const adapter=new JellyfinAdapter(async path=>{
+    const query=new URL(path,'https://fixture.invalid').searchParams;
+    const offset=Number(query.get('startIndex'));
+    requests.push([String(offset),query.get('limit')!]);
+    if(requests.length===1)throw new Error('Service response exceeded its size limit.');
+    return {Items:f.items.slice(offset,offset+100),StartIndex:offset,TotalRecordCount:f.items.length};
+  }, f.user.id, 'synthetic');
+  const page=await adapter.library(f.user.id,50,undefined,'user');
+  expect(page.nextOffset).toBe(150);
+  await adapter.library(f.user.id,page.nextOffset!,undefined,'user');
+  expect(requests).toEqual([['50','500'],['50','100'],['150','100']]);
+  requests.length=0;
+  const slow=new JellyfinAdapter(async path=>{
+    const query=new URL(path,'https://fixture.invalid').searchParams;
+    const offset=Number(query.get('startIndex'));
+    requests.push([String(offset),query.get('limit')!]);
+    if(requests.length===1)throw new DOMException('Timed out','TimeoutError');
+    return {Items:f.items.slice(offset,offset+250),StartIndex:offset,TotalRecordCount:f.items.length};
+  },f.user.id,'synthetic');
+  const smaller=await slow.library(f.user.id,50,undefined,'user');
+  expect(smaller.nextOffset).toBe(300);
+  await slow.library(f.user.id,smaller.nextOffset!,undefined,'user');
+  expect(requests).toEqual([['50','500'],['50','250'],['300','250']]);
+});
+
+run('worker checks a live lease on cold and replayed member pages and rejects an obsolete attempt',async()=>{
+  const f=await fixture(200),db=getDb(),id=crypto.randomUUID();
+  await db.delete(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  await db.insert(s.outboxActions).values({id,userId:f.user.id,connectionId:f.connection.id,
+    accountGeneration:f.connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,lockedAt:new Date(),payload:{}});
+  const scan=async()=>{
+    for(let attempt=0;attempt<4;attempt++){
+      try{return await jobExecution.run({id,userId:f.user.id,kind:'jellyfin.sync',attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},
+        ()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context));}
+      catch(e){if(!(e instanceof JobYield))throw e;}
+    }
+    throw new Error('Member scan did not finish');
+  };
+  const cold=await importCost('Jellyfin 200 worker cold',scan);
+  const values=()=>db.select().from(s.syncValues).where(eq(s.syncValues.connectionId,f.connection.id));
+  expect(await values()).toHaveLength(600);
+  const repeat=await importCost('Jellyfin 200 worker repeat',scan);
+  expect(cold).toBeLessThan(90);
+  expect(repeat).toBeLessThan(74);
+  expect(await values()).toHaveLength(600);
+  await db.update(s.outboxActions).set({attempts:2}).where(eq(s.outboxActions.id,id));
+  f.visible([]);
+  await expect(jobExecution.run({id,userId:f.user.id,kind:'jellyfin.sync',attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},
+    ()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context))).rejects.toBeInstanceOf(JobYield);
+  expect(await db.select().from(s.availability).where(and(eq(s.availability.connectionId,f.connection.id),
+    eq(s.availability.state,'available')))).toHaveLength(200);
+  expect(await values()).toHaveLength(600);
+  expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(0);
+});
+
+run('member verification groups existing mappings without granting unseen rows or rewriting rich metadata',async()=>{
+  const f=await fixture(201),db=getDb();
+  f.visible(f.items.slice(0,200));
+  const [first,second]=f.mappings;
+  await db.update(s.providerItems).set({snapshot:{addedAt:'2025-12-12T00:00:00Z'}})
+    .where(and(eq(s.providerItems.instanceId,f.instance.id),eq(s.providerItems.externalId,first.externalId)));
+  await db.update(s.providerItems).set({snapshot:{screenAccess:{proof:true}}})
+    .where(and(eq(s.providerItems.instanceId,f.instance.id),eq(s.providerItems.externalId,second.externalId)));
+  const cost=await importCost('Jellyfin 200 existing unverified member roots',()=>
+    syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context));
+  expect(cost).toBeLessThan(110);
+  const access=await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id));
+  expect(new Set(access.map(row=>row.mediaId))).toEqual(new Set(f.titles.slice(0,200).map(row=>row.id)));
+  const mappings=await db.select().from(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  expect(mappings.filter(row=>row.snapshot.catalogueMatch)).toHaveLength(200);
+  expect(mappings.find(row=>row.externalId===first.externalId)?.snapshot.addedAt).toBe('2025-12-12T00:00:00Z');
+  expect(mappings.find(row=>row.externalId===f.mappings[200].externalId)?.snapshot).toEqual({sharedMetadata:true});
+  expect(await db.select().from(s.metadataSnapshots).where(eq(s.metadataSnapshots.instanceId,f.instance.id))).toHaveLength(0);
+});
+
+run('losing the lease during a member read stops the page before detail fetch or grants',async()=>{
+  const f=await fixture(2),db=getDb(),id=crypto.randomUUID();
+  await db.delete(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  await db.insert(s.outboxActions).values({id,userId:f.user.id,connectionId:f.connection.id,
+    accountGeneration:f.connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,lockedAt:new Date(),payload:{}});
+  const read=f.context.adapter.library.bind(f.context.adapter);
+  const interrupted=spyOn(f.context.adapter,'library').mockImplementation(async(...args)=>{
+    const page=await read(...args);
+    await db.update(s.outboxActions).set({attempts:2}).where(eq(s.outboxActions.id,id));
+    return page;
+  });
+  try {
+    await expect(jobExecution.run({id,userId:f.user.id,kind:'jellyfin.sync',attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},
+      ()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context))).rejects.toBeInstanceOf(JobYield);
+    expect(interrupted).toHaveBeenCalledTimes(1);
+    expect(f.requests.some(u=>u.searchParams.has('ids'))).toBe(false);
+    expect(await db.select().from(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id))).toHaveLength(0);
+    expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(0);
+  } finally {interrupted.mockRestore();}
+});
+
+
+run('queued Jellyfin reads check current lease and server policy together on every dispatch',async()=>{
+  const f=await fixture(),db=getDb(),id=crypto.randomUUID();
+  const [instance]=await db.update(s.providerInstances).set({settings:{approved:true}}).where(eq(s.providerInstances.id,f.instance.id)).returning();
+  const context={id,kind:'jellyfin.sync',userId:f.user.id,attempts:1,purpose:'scheduled' as const,started:performance.now(),checkpoints:0};
+  await db.insert(s.outboxActions).values({id,kind:context.kind,userId:f.user.id,connectionId:f.connection.id,accountGeneration:f.connection.accountGeneration,state:'running',attempts:1,payload:{}});
+  const captured:providerFetch.ProviderFetchConfig[]=[];
+  const setup=spyOn(providerFetch,'createProviderTransport').mockImplementation(config=>async()=>{
+    captured.push(config);
+    return null;
+  });
+  try {
+    await jobExecution.run(context,async()=>{
+      const read=instanceTransport(instance);
+      for(let i=0;i<5;i++)await read('/Items');
+      expect(captured.every(c=>c.approved===false && c.allowedPorts?.length===0)).toBe(true);
+      const cost=await importCost('queued Jellyfin read authority',async()=>{
+        expect(await captured[0].beforeDispatch!()).toBe('job-policy-checked');
+      });
+      expect(cost).toBe(1);
+      expect(captured[0].approved).toBe(true);
+      await getSql()`update system_settings set value=jsonb_set(value,'{serverAllowlist}','["other.invalid"]'::jsonb) where key='coast'`;
+      await expect(captured[1].beforeDispatch!()).rejects.toThrow('allowlist');
+      await getSql()`update system_settings set value=value-'serverAllowlist' where key='coast'`;
+      await db.update(s.providerInstances).set({settings:{approved:false}}).where(eq(s.providerInstances.id,f.instance.id));
+      await expect(captured[2].beforeDispatch!()).rejects.toBeInstanceOf(JobYield);
+      await db.update(s.providerInstances).set({settings:{approved:true}}).where(eq(s.providerInstances.id,f.instance.id));
+      await db.update(s.users).set({disabled:true}).where(eq(s.users.id,f.user.id));
+      await expect(captured[3].beforeDispatch!()).rejects.toBeInstanceOf(JobYield);
+      await db.update(s.users).set({disabled:false}).where(eq(s.users.id,f.user.id));
+      await db.update(s.outboxActions).set({state:'cancelled'}).where(eq(s.outboxActions.id,id));
+      await expect(captured[4].beforeDispatch!()).rejects.toBeInstanceOf(JobYield);
+      expect(captured.slice(1).every(c=>c.approved===false)).toBe(true);
+    });
+  }finally{setup.mockRestore()}
+});
+
+run('unresolved shows skip repeat lookups until identity or local evidence changes',async()=>{
+  const f=await fixture(),db=getDb(),id=()=>crypto.randomUUID().replaceAll('-','');
+  const show={...f.items[0],Id:id(),Type:'Series',Name:'Pending show',ProviderIds:{Tmdb:'988833'}};
+  const children=[1,2].map(number=>({...f.items[0],Id:id(),Type:'Episode',Name:'Pending episode',
+    SeriesId:show.Id,ParentIndexNumber:1,IndexNumber:number,ProviderIds:undefined}));
+  f.visible([show,...children]);
+  let reads=0;
+  const {ProviderHttpError}=await import('../src/lib/server/security/provider-fetch');
+  const tmdb=new TmdbAdapter(async()=>{reads++;throw new ProviderHttpError(404)},'en-US','GB',id());
+  const configured=spyOn(tmdbConnection,'getTmdb').mockResolvedValue(tmdb);
+  const scan=()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  try{
+    await scan();
+    expect(reads).toBe(1);
+    await scan();
+    expect(reads).toBe(1);
+    expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(0);
+    show.ProviderIds.Tmdb='988834';
+    await scan();
+    expect(reads).toBe(2);
+    const local={id:crypto.randomUUID(),kind:'show' as const,title:show.Name};
+    await db.insert(s.media).values(local);
+    await db.insert(s.shows).values({mediaId:local.id});
+    await seedTmdbCatalogue([{...local,tmdbId:show.ProviderIds.Tmdb}]);
+    f.visible([show]);
+    await scan();
+    expect(reads).toBe(2);
+    expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id)))
+      .toContainEqual(expect.objectContaining({mediaId:local.id,state:'available'}));
+  }finally{configured.mockRestore()}
 });

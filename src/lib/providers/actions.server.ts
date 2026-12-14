@@ -110,13 +110,13 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
     if(!action.connectionId)throw new PermanentActionError('The connection is unavailable.');
     const {connection}=await connectionFor(action.userId,action.connectionId,'jellyfin');
     if(connection.settings.reconcileTracking!==true)return;
-    const {executeJellyfinUserState}=await import('#lib/sync/jellyfin.server.js');await executeJellyfinUserState(action.userId,action.connectionId,action.payload);
+    const {executeJellyfinUserState}=await import('#lib/sync/jellyfin.server.js');return executeJellyfinUserState(action.userId,action.connectionId,action.payload);
   });
   register('jellyfin.user-state', async (action) => {
     if (!action.connectionId)
       throw new PermanentActionError('The Jellyfin connection is unavailable.');
     const { executeJellyfinUserState } = await import('#lib/sync/jellyfin.server.js');
-    await executeJellyfinUserState(action.userId, action.connectionId, action.payload);
+    return executeJellyfinUserState(action.userId, action.connectionId, action.payload);
   });
   register('jellyfin.scrobble', async (action) => {
     if (!action.connectionId)
@@ -198,6 +198,8 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
   register('trakt.export', async (action) => {
     if (!action.connectionId)
       throw new PermanentActionError('The Trakt connection is unavailable.');
+    if(action.payload.category==='history' && action.payload.backfill===true && !action.payload.previewId)
+      throw new PermanentActionError('Preview Coast history for this Trakt destination before backfilling.');
     const { executeTraktExport } = await import('#lib/sync/trakt-export.server.js');
     return executeTraktExport(action.userId, action.connectionId, action.payload);
   });

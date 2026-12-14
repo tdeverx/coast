@@ -5,9 +5,10 @@ import type { ProviderTransport } from '../contracts';
 import { AppError } from '../../server/security/errors';
 import { createProviderTransport, ProviderHttpError } from '../../server/security/provider-fetch';
 import { createSharedFlights } from '#lib/server/utils/shared-flights.js';
-import {igdbGallery} from './gallery.server';
+import {JobYield} from '#lib/server/queue/execution.js';
+import {igdbGallery,igdbGalleryFields,optionalIgdbResource} from './gallery.server';
 import {gameArtwork} from '#lib/media/gallery.js';
-import {igdbEnrichment} from './enrichment.server';
+import {igdbEnrichment,igdbEnrichmentBatch} from './enrichment.server';
 
 export const IGDB_BASE_URL = 'https://api.igdb.com';
 export const TWITCH_BASE_URL = 'https://id.twitch.tv';
@@ -59,6 +60,9 @@ const fields = 'game_type.type,version_title,game_status.status,rating,rating_co
 const cardFields = 'game_type.type,name,first_release_date,cover.image_id,artworks.image_id,platforms.name,genres.name';
 const expandedFields=fields+',parent_game.'+fields.split(',').join(',parent_game.')+',version_parent.'+fields.split(',').join(',version_parent.');
 const detailFields=expandedFields+',ports,screenshots.image_id,videos.name,videos.video_id,age_ratings.rating_category.rating,age_ratings.organization.name';
+const fullFields=[...new Set(`${detailFields},${igdbGalleryFields}`.split(','))].join(',');
+const timeFields='hastily,normally,completely,count';
+const timeToBeat=v.object({hastily:v.optional(v.number()),normally:v.optional(v.number()),completely:v.optional(v.number()),count:v.optional(v.number())});
 const pageSchema = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1000));
 export const IGDB_PAGE_SIZE = 60;
 
@@ -122,6 +126,7 @@ export type IgdbGame = ReturnType<typeof mapGame> & {parent?:ReturnType<typeof m
 
 function providerError(error: unknown): never {
   // Preserve provider status and Retry-After for the common queue failure policy.
+  if (error instanceof JobYield || error instanceof Error && error.name==='AbortError') throw error;
   if (error instanceof ProviderHttpError) throw error;
   if (error instanceof AppError) throw error;
   throw new AppError(502, 'IGDB could not return valid game metadata. Try again later.', 'igdb_unavailable');
@@ -168,12 +173,16 @@ export class IgdbAdapter {
         signal?.throwIfAborted();
         raw = await send();
       }
+      signal?.throwIfAborted();
       return raw;
     } catch (error) { signal?.throwIfAborted(); providerError(error); }
   }
   private async query(body: string, signal?: AbortSignal):Promise<IgdbGame[]> {
+    return this.mapQuery(await this.requestQuery(body,'games',signal),body,signal);
+  }
+  private async mapQuery(raw:unknown,body:string,signal?:AbortSignal):Promise<IgdbGame[]> {
     try {
-      const games=v.parse(v.pipe(v.array(remoteGame),v.maxLength(IGDB_PAGE_SIZE)),await this.requestQuery(body,'games',signal)).map(mapIgdbGame);
+      const games=v.parse(v.pipe(v.array(remoteGame),v.maxLength(IGDB_PAGE_SIZE)),raw).map(mapIgdbGame);
       const ports=games.filter(game=>/port/i.test(game.catalogueFacts?.gameType??'')&&!game.relationship);
       if(ports.length){
         const parents=v.parse(v.pipe(v.array(remoteGame),v.maxLength(IGDB_PAGE_SIZE)),await this.requestQuery(`fields ${expandedFields},ports; where ports = (${ports.map(game=>game.externalId).join(',')}); limit ${IGDB_PAGE_SIZE};`,'games',signal));
@@ -203,9 +212,9 @@ export class IgdbAdapter {
     const byId=new Map(games.map(g=>[Number(g.externalId),g]));
     return ids.flatMap(id=>byId.has(id)?[byId.get(id)!]:[]);
   }
-  async steamMatches(ids:string[]) {
+  async steamMatches(ids:string[]): Promise<{games:IgdbGame[];conflicts:{appId:string;gameIds:string[]}[]}> {
     const selected=[...new Set(ids.slice(0,50).map(id=>v.parse(v.pipe(v.string(),v.regex(/^[1-9][0-9]*$/)),id)))];
-    if(!selected.length)return [];
+    if(!selected.length)return {games:[],conflicts:[]};
     // Filter the external record itself: conditions on two expanded game-array
     // fields can otherwise match a Steam entry and another store's UID.
     const mappingSchema=v.pipe(v.array(v.object({id:v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(Number.MAX_SAFE_INTEGER)),uid:v.string(),game:v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(Number.MAX_SAFE_INTEGER)),external_game_source:v.literal(1)})),v.maxLength(500));
@@ -221,7 +230,23 @@ export class IgdbAdapter {
       if(result.some(game=>!page.includes(Number(game.externalId))))throw new AppError(502,'IGDB returned unrelated Steam game metadata.','igdb_unavailable');
       for(const game of result)games.push({...game,identities:[...new Map([...game.identities,...mappings.filter(row=>row.game===Number(game.externalId)).map(row=>({provider:'steam',externalId:row.uid}))].map(identity=>[`${identity.provider}:${identity.externalId}`,identity])).values()]});
     }
-    return games;
+    // Keep claims from the mapping page even if the detail read omitted a
+    // rival root. Expanded aliases and embedded parents can also compete.
+    const owners=new Map<string,Set<string>>();
+    const claim=(appId:string,id:string)=>{
+      const ids=owners.get(appId)??new Set<string>();
+      ids.add(id);
+      owners.set(appId,ids);
+    };
+    for(const row of mappings)claim(row.uid,String(row.game));
+    for(const game of games)for(const item of [game,game.parent]){
+      if(item)for(const id of item.identities)if(id.provider==='steam')claim(id.externalId,item.externalId);
+    }
+    const conflicts=[...owners].flatMap(([appId,ids])=>ids.size>1?[{appId,gameIds:[...ids]}]:[]);
+    return {games,conflicts};
+  }
+  async enrichmentBatch(ids:string[],signal:AbortSignal) {
+    return igdbEnrichmentBatch((query,endpoint)=>this.requestQuery(query,endpoint,signal),ids);
   }
   async enrichment(id:string,signal?:AbortSignal) {
     v.parse(igdbIdSchema,id);
@@ -236,20 +261,89 @@ export class IgdbAdapter {
     const items = await this.query(`fields ${expandedFields}; search ${JSON.stringify(search)}; limit ${IGDB_PAGE_SIZE}; offset ${(page - 1) * IGDB_PAGE_SIZE};`);
     return { items, page, hasMore: items.length === IGDB_PAGE_SIZE };
   }
-  async details(id: string,signal?:AbortSignal) {
-    v.parse(igdbIdSchema, id);
-    const [game] = await this.query(`fields ${detailFields}; where id = ${id}; limit 1;`,signal);
-    if (!game || game.externalId !== id) throw new AppError(404, 'IGDB game not found.', 'not_found');
-    try{const times=await this.requestQuery(`fields hastily,normally,completely,count; where game_id = ${id}; limit 1;`,'game_time_to_beats',signal);
-    const parsed=v.safeParse(v.array(v.object({hastily:v.optional(v.number()),normally:v.optional(v.number()),completely:v.optional(v.number()),count:v.optional(v.number())})),times);
-    if(parsed.success&&parsed.output[0])game.catalogueFacts={...game.catalogueFacts,timeToBeat:parsed.output[0]};}catch{signal?.throwIfAborted();/* Completion estimates are optional. */}
+  private async completeDetails(game:IgdbGame,raw:unknown,times:unknown,
+    logos:(query:string)=>Promise<unknown>,signal?:AbortSignal) {
+    const detailsIncomplete:NonNullable<GameCatalogueFacts['detailsIncomplete']>=[];
+    const parsed=v.safeParse(v.pipe(v.array(timeToBeat),v.maxLength(1)),times);
+    if(!parsed.success)detailsIncomplete.push('timeToBeat');
+    if(parsed.success&&parsed.output[0])game.catalogueFacts={...game.catalogueFacts,timeToBeat:parsed.output[0]};
     try{
-      const gallery=await this.gallery(id,signal),art=gameArtwork(gallery);
+      const gallery=await igdbGallery((query,endpoint)=>endpoint==='games'?Promise.resolve(raw):logos(query),
+        game.externalId,()=>detailsIncomplete.push('logos'));
+      const art=gameArtwork(gallery);
       game.catalogueFacts={...game.catalogueFacts,gallery,...art.logo?{artwork:{logo:art.logo}}:{}};
       if(art.backdrop)game.backdropPath=art.backdrop;
-    }catch{signal?.throwIfAborted();/* Optional gallery resources never block the title. */}
-    game.catalogueFacts={...game.catalogueFacts,detailsVersion:2};
+    }catch(error){signal?.throwIfAborted();optionalIgdbResource(error);detailsIncomplete.push('gallery');}
+    signal?.throwIfAborted();
+    game.catalogueFacts={...game.catalogueFacts,detailsVersion:2,detailsCheckedAt:new Date().toISOString(),detailsIncomplete};
     return game;
+  }
+  async details(id: string,signal?:AbortSignal) {
+    v.parse(igdbIdSchema, id);
+    const body=`fields ${fullFields}; where id = ${id}; limit 1;`;
+    const raw=await this.requestQuery(body,'games',signal);
+    const [game] = await this.mapQuery(raw,body,signal);
+    if (!game || game.externalId !== id) throw new AppError(404, 'IGDB game not found.', 'not_found');
+    let times:unknown;
+    try{times=await this.requestQuery(`fields ${timeFields}; where game_id = ${id}; limit 1;`,'game_time_to_beats',signal);}
+    catch(error){signal?.throwIfAborted();optionalIgdbResource(error);}
+    return this.completeDetails(game,raw,times,query=>this.requestQuery(query,'logos',signal),signal);
+  }
+  private async optionalBatch(body:string,endpoint:'game_time_to_beats'|'logos',signal?:AbortSignal) {
+    try{return await this.requestQuery(body,endpoint,signal);}
+    catch(error){
+      signal?.throwIfAborted();
+      // A rejected multi-ID predicate needs the ordinary per-game read.
+      if(error instanceof ProviderHttpError && [400,413,414,422].includes(error.status))throw error;
+      optionalIgdbResource(error);
+      // Distinguish an unavailable endpoint from an authoritative empty page.
+      return undefined;
+    }
+  }
+  /** Resolve only proven IDs. The worker retains its per-title fallback for
+   * omissions, ambiguous rows and unsupported multi-title queries. */
+  async detailsBatch(ids:string[],signal?:AbortSignal):Promise<Map<string,IgdbGame>> {
+    signal?.throwIfAborted();
+    const selected=new Set(v.parse(v.pipe(v.array(igdbIdSchema),v.maxLength(10)),ids));
+    const result=new Map<string,IgdbGame>();
+    if(!selected.size)return result;
+    try{
+      const body=`fields ${fullFields}; where id = (${[...selected].join(',')}); limit ${selected.size};`;
+      const rows=await this.requestQuery(body,'games',signal);
+      if(!Array.isArray(rows)||rows.length>selected.size)return result;
+      const raw=new Map<string,unknown>();
+      for(const row of rows){
+        const id=String(row?.id);
+        if(!selected.has(id)||raw.has(id))return result;
+        raw.set(id,row);
+      }
+      const valid=[...raw.values()].filter(row=>v.is(remoteGame,row));
+      if(!valid.length)return result;
+      const games=await this.mapQuery(valid,body,signal);
+      const keys=games.map(game=>game.externalId).join(',');
+      // Read the parent key explicitly on both secondary resources.
+      // A full page may truncate another title's logos or estimates.
+      const timeRows=await this.optionalBatch(`fields game_id,${timeFields}; where game_id = (${keys}); limit 500;`,'game_time_to_beats',signal);
+      const times=v.safeParse(v.pipe(v.array(v.looseObject({game_id:gameFields.id})),v.maxLength(499)),timeRows??[]);
+      if(!times.success||times.output.some(row=>!raw.has(String(row.game_id))))return result;
+      const imageRows=await this.optionalBatch(`fields game,image_id,image_type.name; where game = (${keys}); limit 500;`,'logos',signal);
+      const images=v.safeParse(v.pipe(v.array(v.looseObject({game:gameFields.id})),v.maxLength(499)),imageRows??[]);
+      if(!images.success||images.output.some(row=>!raw.has(String(row.game))))return result;
+      const estimates=Map.groupBy(times.output,row=>String(row.game_id));
+      const logos=Map.groupBy(images.output,row=>String(row.game));
+      for(const game of games){
+        const id=game.externalId,values=estimates.get(id)??[],art=logos.get(id)??[];
+        if(values.length>1||art.length>100)continue;
+        result.set(id,await this.completeDetails(game,[raw.get(id)],timeRows==null?undefined:values,
+          async()=>imageRows==null?undefined:art,signal));
+      }
+      return result;
+    }catch(error){
+      signal?.throwIfAborted();
+      if(error instanceof ProviderHttpError && error.retryAfterSeconds===null && !error.localDeferred &&
+        [400,404,413,414,422].includes(error.status))return new Map();
+      throw error;
+    }
   }
   async editions(id:string,signal?:AbortSignal){
     v.parse(igdbIdSchema,id);

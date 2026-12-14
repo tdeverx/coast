@@ -14,7 +14,8 @@ import {
 import { encryptCredential } from '#lib/server/security/credentials.js';
 import { jellyfinItemKey } from './jellyfin/paging';
 import { maintenanceKinds } from '#lib/providers/tasks.js';
-import type { TraktSync } from './trakt/access';
+import { revokeHistory } from '#lib/sync/history-preview.server.js';
+import { traktPreferences, type TraktSync } from './trakt/access';
 import { cancelDisabledTraktJobs, enqueueExistingTraktShowTracking } from './trakt/access.server';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -109,11 +110,22 @@ export async function saveConnection(
     // trigger preserves its generation and existing availability.
     const storedUserId = sameAccount ? previousId : externalUserId;
     if (previous && !sameAccount) {
+      // Switching accounts clears generation-scoped checkpoints. An uncertain
+      // Trakt POST must remain recoverable when reconnecting its original owner.
+      if (previousId !== null) {
+        const [unconfirmed] = await tx.select({kind:syncCheckpoints.kind}).from(syncCheckpoints)
+          .where(and(eq(syncCheckpoints.connectionId,previous.id),sql`${syncCheckpoints.kind} like 'trakt-write:%'`))
+          .limit(1);
+        if (unconfirmed) throw new AppError(409,
+          'Reconnect the previous Trakt account and verify its pending history writes before switching accounts.');
+      }
       await tx.delete(syncCheckpoints).where(eq(syncCheckpoints.connectionId, previous.id));
       await tx.update(availability).set({ state: 'unknown' }).where(eq(availability.connectionId, previous.id));
       await tx.update(outboxActions).set({ state: 'cancelled', updatedAt: new Date() })
         .where(and(eq(outboxActions.connectionId, previous.id), sql`${outboxActions.state} in ('pending','failed')`));
     }
+    if(jellyfinIdentity&&!sameAccount)settings={...settings,reconcileTracking:false};
+    if(previous&&!sameAccount)await revokeHistory(tx,previous.id);
     let [connection] = await tx
       .insert(providerConnections)
       .values({
@@ -137,13 +149,24 @@ export async function saveConnection(
         },
       })
       .returning();
+    // The account trigger can restore the previous user's settings. An old
+    // fill preference cannot confer approval on a new connection generation.
+    if(jellyfinIdentity&&!sameAccount&&connection.settings.reconcileTracking===true){
+      [connection]=await tx.update(providerConnections).set({settings:{...connection.settings,reconcileTracking:false}})
+        .where(eq(providerConnections.id,connection.id)).returning();
+    }
     if (device) {
       // A restored account keeps its sync history. The completed authorization
       // challenge supplies the permissions for this link.
+      const requested=structuredClone(device.sync);
+      const historyPending=requested.export.history&&!traktPreferences(previousSettings??{}).export.history;
+      if(historyPending)requested.export.history=false;
+      if(!requested.export.history)await revokeHistory(tx,connection.id);
       const [restored] = await tx.update(providerConnections).set({
-        settings: sql`(${providerConnections.settings} - 'sync' - 'traktAccess' - 'liveRead') || ${{ traktSync: device.sync }}::jsonb`,
+        settings: sql`(${providerConnections.settings} - 'sync' - 'traktAccess' - 'liveRead') || ${{ traktSync: requested,historyPending }}::jsonb`,
       }).where(and(eq(providerConnections.id, connection.id), sql`(
-        ${providerConnections.settings}->'traktSync' is distinct from ${device.sync}::jsonb
+        ${providerConnections.settings}->'traktSync' is distinct from ${requested}::jsonb
+        or coalesce(${providerConnections.settings}->>'historyPending','false')<>${String(historyPending)}
         or ${providerConnections.settings} ?| array['sync','traktAccess','liveRead']
       )`)).returning();
       if (restored) connection = restored;

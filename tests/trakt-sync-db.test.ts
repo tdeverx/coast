@@ -419,19 +419,19 @@ run('mixed-list reconciliation scopes matching and rank to media kind, including
     if(init?.method==='POST'){
       calls.push({path,body:JSON.parse(String(init.body))});
       if(path.endsWith('/reorder'))return {updated:4,skipped_ids:[]};
-      return path.endsWith('/remove')?{deleted:{shows:1},not_found:{}}:{added:{movies:2,shows:1,seasons:1},not_found:{}};
+      return path.endsWith('/remove')?{deleted:{shows:1},not_found:{}}:{added:{movies:1},not_found:{}};
     }
     if (path.includes('page=2')) return [];
     if(path.split('?')[0]===`/users/me/lists/${remoteListId}/items/movie,show,season,episode`)return[
       remoteItems[2],remoteItems[1],remoteItems[0],
       {id:400,type:'show',show:{title:'Unwanted show sharing a wanted movie ID',ids:{trakt:numericId+9}}},
-      {id:500,type:'movie',movie:{title:'Wanted movie',ids:{trakt:numericId+9}}},
+      ...(calls.length ? [{id:500,type:'movie',movie:{title:'Wanted movie',ids:{trakt:numericId+9}}}] : []),
     ];
     throw new Error(`Unexpected fixture call ${path}`);
   },'fixture-client');
   await exportTraktListToAdapter(userId,connection.id,{listId:list.id},{adapter,sync,connection});
   expect(calls).toEqual([
-    {path:`/users/me/lists/${remoteListId}/items`,body:{movies:[{ids:{trakt:numericId}},{ids:{trakt:numericId+9}}],shows:[{ids:{tmdb:numericId,trakt:numericId}}],seasons:[{ids:{trakt:numericId}}],episodes:[]}},
+    {path:`/users/me/lists/${remoteListId}/items`,body:{movies:[{ids:{trakt:numericId+9}}],shows:[],seasons:[],episodes:[]}},
     {path:`/users/me/lists/${remoteListId}/items/remove`,body:{movies:[],shows:[{ids:{trakt:numericId+9}}],seasons:[],episodes:[]}},
     {path:`/users/me/lists/${remoteListId}/items/reorder`,body:{rank:[300,200,100,500]}},
   ]);
@@ -461,7 +461,10 @@ run('an export-only account delivers native history and a private list without i
         if (path.includes('page=2')) return [];
         return writes.some(row=>row.path==='/sync/history') ? [{ id:729, watched_at:occurredAt, movie:remoteItems[1].movie }] : [];
       }
-      if(route==='/users/me/lists')return [];
+      if(route==='/users/me/lists'){
+        const exported=writes.find(row=>row.path===route)?.body;
+        return !exported || path.includes('page=2') ? [] : [{...exported,ids:{trakt:45,slug:'fixture-list'}}];
+      }
       if(route==='/users/me/lists/45/items/movie,show,season,episode')return path.includes('page=2') ? [] : [remoteItems[1]];
     }else if(init.method==='POST'){
       writes.push({path:route,body:JSON.parse(String(init.body))});
@@ -478,7 +481,9 @@ run('an export-only account delivers native history and a private list without i
     expect(queued.map(job=>job.kind).sort()).toEqual(['trakt.export','trakt.list-export']);
     await executeTraktExport(otherId,account.id,queued.find(job=>job.kind==='trakt.export')!.payload);
     await executeTraktListExport(otherId,account.id,{listId:list.id});
-    expect(writes.map(row=>row.path)).toEqual(['/sync/history','/users/me/lists','/users/me/lists/45/items','/users/me/lists/45/items/reorder']);
+    // The confirmed order already matches. A second complete read must make no writes.
+    await executeTraktListExport(otherId,account.id,{listId:list.id});
+    expect(writes.map(row=>row.path)).toEqual(['/sync/history','/users/me/lists','/users/me/lists/45/items']);
     expect(writes[0].body.movies).toEqual([{ids:{trakt:numericId},watched_at:occurredAt}]);
     const historyPath = `/sync/history/movies/${numericId}`;
     const dates = (page:string) => new URLSearchParams({ start_at: occurredAt, end_at: '2025-03-08T12:00:59.999Z', page, limit: '100' });
@@ -501,7 +506,7 @@ run('an export-only account delivers native history and a private list without i
     await expect(deliverCheckin(otherId,account.id,checkin.id)).rejects.toThrow('verified Trakt mapping');
     expect(await db.select().from(socialScrobbleDeliveries).where(eq(socialScrobbleDeliveries.sessionId,sessionId))).toHaveLength(0);
     expect(await db.select().from(socialLiveDeliveries).where(eq(socialLiveDeliveries.checkinId,checkin.id))).toHaveLength(0);
-    expect(writes).toHaveLength(4);
+    expect(writes).toHaveLength(3);
     expect((await db.select().from(trackingEvents).where(eq(trackingEvents.userId,otherId))).map(event=>event.source)).toEqual(['coast','coast']);
   }finally{transport.mockRestore();}
 });

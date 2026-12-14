@@ -1,7 +1,8 @@
-import { readFile, writeFile, appendFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, appendFile, mkdir, rename } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { providerMeter } from './provider-meter';
 
 const controlPath=resolve(process.argv[2]??'');
 if(!controlPath.startsWith('/private/tmp/coast-real-cold/'))throw new Error('Use a private prepared cold-import control.');
@@ -112,12 +113,13 @@ globalThis.fetch=Object.assign(async(input:RequestInfo|URL,init?:RequestInit)=>{
   }catch(error){row.failed++;throw error;}
 },{preconnect:nativeFetch.preconnect});
 
+const attribution=providerMeter();
 const dbModule=await source('src/lib/server/db/index.ts');
 const raw=dbModule.getSql();
 const wrappers=new WeakMap<object,any>();
 function wrapSql(client:any):any{
   if(wrappers.has(client))return wrappers.get(client);
-  const count=(kind:string)=>{sqlCalls++;sqlMethods[kind]=(sqlMethods[kind]??0)+1;};
+  const count=(kind:string)=>{attribution.count(kind);sqlCalls++;sqlMethods[kind]=(sqlMethods[kind]??0)+1;};
   const proxy=new Proxy(client,{
     apply(target,_receiver,args){count('tag');return Reflect.apply(target,target,args);},
     get(target,key){
@@ -133,6 +135,7 @@ function wrapSql(client:any):any{
 (globalThis as any)[Symbol.for('coast.database.pool')]=wrapSql(raw);
 const sql=dbModule.getSql();
 const {jobExecution,JobYield}=await source('src/lib/server/queue/execution.ts');
+attribution.bind(()=>jobExecution.getStore());
 const {requestPriority}=await source('src/lib/server/security/request-priority.ts');
 const {decryptCredential}=await source('src/lib/server/security/credentials.ts');
 const observer=new Bun.SQL(control.databaseUrl,{max:1,connection:{default_transaction_read_only:'on'}});
@@ -175,8 +178,10 @@ async function progress(){
     const checkpoints=await observer`select kind,cursor is not null as has_cursor,completed_at is not null as complete from sync_checkpoints order by kind`;
     const probeAt=performance.now();await sql`select 1`;probes.push(performance.now()-probeAt);
     const used=process.cpuUsage(cpuStarted);
-    const report={at:new Date().toISOString(),provider:control.provider,baseline:control.baselineCommit,status:finished?'finished':lastError?'failed':'running',stage,currentJob,elapsedMs:performance.now()-started,cpuMs:(used.user+used.system)/1000,peakRssBytes:maxRss,sqlCalls,sqlMethods,yields,attempts,retries,backoffs,additionalTraktPacingMs,blockedWrites,blockedOrigins,capture:{completed:captured,pending:captures.size,failed:captureErrors,bytes:capturedBytes,writeMs:captureWriteMs},counts,stages,checkpoints,completedJobs,payloadComparison,error:lastError,foreground:{samples:probes.length,medianMs:median(probes),p95Ms:p95(probes)},http:Object.fromEntries(Object.entries(requests).map(([name,row])=>[name,{count:row.count,statuses:row.statuses,bytes:row.bytes,headerMedianMs:median(row.headerMs),bodyMedianMs:median(row.bodyMs),bodyP95Ms:p95(row.bodyMs),failed:row.failed,rateSamples:row.rateSamples??[],errorBodySamples:row.errorBodySamples??[]}])),providerTiming:Object.fromEntries(Object.entries(diagnostic).map(([name,row])=>[name,{count:row.count,statuses:row.statuses,durationMedianMs:median(row.durationMs),durationP95Ms:p95(row.durationMs),waitMedianMs:median(row.waitMs),waitP95Ms:p95(row.waitMs)}])),spans,requestIdentities:{unique:requestKeys.size,total:[...requestKeys.values()].reduce((a,b)=>a+b,0),repeated:[...requestKeys.values()].filter(n=>n>1).length}};
-    await writeFile(join(control.runDirectory,'progress.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});
+    const report={at:new Date().toISOString(),provider:control.provider,baseline:control.baselineCommit,status:finished?'finished':lastError?'failed':'running',stage,currentJob,elapsedMs:performance.now()-started,cpuMs:(used.user+used.system)/1000,peakRssBytes:maxRss,sqlCalls,sqlMethods,attribution:attribution.finish(sqlCalls),yields,attempts,retries,backoffs,additionalTraktPacingMs,blockedWrites,blockedOrigins,capture:{completed:captured,pending:captures.size,failed:captureErrors,bytes:capturedBytes,writeMs:captureWriteMs},counts,stages,checkpoints,completedJobs,payloadComparison,error:lastError,foreground:{samples:probes.length,medianMs:median(probes),p95Ms:p95(probes)},http:Object.fromEntries(Object.entries(requests).map(([name,row])=>[name,{count:row.count,statuses:row.statuses,bytes:row.bytes,headerMedianMs:median(row.headerMs),bodyMedianMs:median(row.bodyMs),bodyP95Ms:p95(row.bodyMs),failed:row.failed,rateSamples:row.rateSamples??[],errorBodySamples:row.errorBodySamples??[]}])),providerTiming:Object.fromEntries(Object.entries(diagnostic).map(([name,row])=>[name,{count:row.count,statuses:row.statuses,durationMedianMs:median(row.durationMs),durationP95Ms:p95(row.durationMs),waitMedianMs:median(row.waitMs),waitP95Ms:p95(row.waitMs)}])),spans,requestIdentities:{unique:requestKeys.size,total:[...requestKeys.values()].reduce((a,b)=>a+b,0),repeated:[...requestKeys.values()].filter(n=>n>1).length}};
+    const next=join(control.runDirectory,'progress.next.json');
+    await writeFile(next,JSON.stringify(report,null,2)+'\n',{mode:0o600});
+    await rename(next,join(control.runDirectory,'progress.json'));
     await appendFile(join(control.runDirectory,'timeline.jsonl'),JSON.stringify({at:report.at,stage,currentJob,elapsedMs:report.elapsedMs,sqlCalls,yields,counts,stages,httpCount:report.requestIdentities.total})+'\n',{mode:0o600});
     console.log(JSON.stringify({at:report.at,stage,currentJob,elapsedMs:Math.round(report.elapsedMs),works:counts.works,watches:counts.watches,requests:report.requestIdentities.total,yields,blockedWrites,error:lastError}));
   }catch(error){console.log(JSON.stringify({progressError:error instanceof Error?error.name:'unknown'}));}

@@ -38,8 +38,9 @@ function openLibraryEdition(book:JellyfinBook) {
  return id?.endsWith('M')?id:undefined;
 }
 
-/** Only renew exact, unambiguous file links. Replacements and conflicting
- * identifiers go through observeReadingFile, including its durable quarantine. */
+/** Batch exact renewals and first files for unambiguous shared works.
+ * Replacements, partial links and conflicting identifiers still require
+ * observeReadingFile, including its durable quarantine. */
 export async function renewReadingFiles(account:ReadingAccount, files:{book:JellyfinBook;version:string}[],
   access:boolean, scanId:string|undefined, kinds:string[]) {
  const {instanceId,userId,connectionId}=account;
@@ -59,23 +60,26 @@ export async function renewReadingFiles(account:ReadingAccount, files:{book:Jell
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'reading-file:'+instanceId+':'}||i.key,0))
     from ${source} order by i.key`);
   await lockReadingAccount(tx,account);
-  const candidates=await tx.execute<{key:string;id:string;work:string;version:string;format:string}>(sql`
-    select i.key,p.id,p.media_id as work,i.version,i.format from ${source}
-    join provider_items p on p.instance_id=${instanceId} and p.external_id=i.key
-    join reading_works w on w.id=p.media_id and w.kind=p.kind
-    join work_editions e on e.instance_id=p.instance_id and e.external_id=i.key and e.work_id=w.id
-    join work_identifiers x on x.work_id=w.id and x.kind=w.kind and x.provider=i.provider and x.external_id=i.external
+  const candidates=await tx.execute<{key:string;id:string;fresh:boolean;work:string;kind:'book'|'comic';version:string;format:string}>(sql`
+    select i.key,coalesce(p.id,gen_random_uuid()) as id,p.id is null as fresh,w.id as work,w.kind,i.version,i.format
+    from ${source}
+    join work_identifiers x on x.provider=i.provider and x.external_id=i.external
+    join reading_works w on w.id=x.work_id and w.kind=x.kind
+    left join provider_items p on p.instance_id=${instanceId} and p.external_id=i.key
+    left join work_editions e on e.instance_id=${instanceId} and e.external_id=i.key
     where w.kind in (${sql.join(kinds.map(k=>sql`${k}`),sql`,`)})
-      and e.metadata->>'version'=i.version and e.metadata->>'identityConflict'='false' and e.format=i.format
-      and e.metadata->>'openLibraryEditionId' is not distinct from i."editionId"
-      and p.snapshot->>'version'=i.version and p.snapshot->>'title'=i.title and p.snapshot->>'format'=i.format
-      and (i.added is null or p.snapshot->>'addedAt'=i.added)
+      and ((p.id is null and e.id is null) or (
+        p.media_id=w.id and p.kind=w.kind and e.work_id=w.id
+        and e.metadata->>'version'=i.version and e.metadata->>'identityConflict'='false' and e.format=i.format
+        and e.metadata->>'openLibraryEditionId' is not distinct from i."editionId"
+        and p.snapshot->>'version'=i.version and p.snapshot->>'title'=i.title and p.snapshot->>'format'=i.format
+        and (i.added is null or p.snapshot->>'addedAt'=i.added)))
       and not exists(select 1 from work_identifiers other where other.provider=i.provider and other.external_id=i.external
         and other.kind in ('book','comic') and other.work_id<>w.id)
-      and not exists(select 1 from work_editions other where other.instance_id=p.instance_id
-        and replace(lower(other.external_id),'-','')=i.key and other.id<>e.id)
-      and not exists(select 1 from provider_items other where other.instance_id=p.instance_id
-        and replace(lower(other.external_id),'-','')=i.key and other.id<>p.id)`);
+      and not exists(select 1 from work_editions other where other.instance_id=${instanceId}
+        and replace(lower(other.external_id),'-','')=i.key and other.id is distinct from e.id)
+      and not exists(select 1 from provider_items other where other.instance_id=${instanceId}
+        and replace(lower(other.external_id),'-','')=i.key and other.id is distinct from p.id)`);
   // A worker can yield at any gap. Publishing a later file's scan ID now
   // would make the resumed page look like a duplicate during validation.
   let matches=Array.from(candidates);
@@ -88,7 +92,20 @@ export async function renewReadingFiles(account:ReadingAccount, files:{book:Jell
    }
   }
   if(matches.length) {
-   await tx.update(providerItems).set({lastSeenAt:new Date()}).where(inArray(providerItems.id,matches.map(row=>row.id)));
+   const known=matches.filter(row=>!row.fresh),fresh=matches.filter(row=>row.fresh);
+   if(known.length)await tx.update(providerItems).set({lastSeenAt:new Date()}).where(inArray(providerItems.id,known.map(row=>row.id)));
+   if(fresh.length){
+    const filesByKey=new Map(incoming.map(file=>[file.key,file]));
+    await tx.insert(workEditions).values(fresh.map(row=>({
+     instanceId,workId:row.work,externalId:row.key,format:row.format,
+     metadata:{version:row.version,identityConflict:false,openLibraryEditionId:filesByKey.get(row.key)!.editionId},
+    })));
+    await tx.insert(providerItems).values(fresh.map(row=>{
+     const file=filesByKey.get(row.key)!;
+     return {id:row.id,instanceId,mediaId:row.work,externalId:row.key,kind:row.kind,
+      snapshot:{format:row.format,title:file.title,version:row.version,addedAt:file.added}};
+    }));
+   }
    if(access) {
     const source={reading:true,identityConflict:false};
     await tx.insert(availability).values(matches.map(row=>({userId,connectionId,mediaId:row.work,providerItemId:row.id,

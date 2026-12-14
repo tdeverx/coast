@@ -1,0 +1,302 @@
+{
+  "epoch": "provider-scaling-2026-12-14",
+  "baseline": "aabb34c9821ca1e40f8d3f8b03991c7890dfc466",
+  "blanketAcceptance": false,
+  "review": [
+    "Group catalogue, access and playback work within the current account and job lease. Preserve provider identity checks, scan completeness and conflict handling.",
+    "Bind initial history approval to the account generation and local preview. Recheck the destination before sending, retain uncertain deliveries and verify receipts before advancing.",
+    "Keep Steam enrichment on the import schedule, share IGDB reads and preserve manual Seerr decisions. Keep benchmark attribution separate from user data.",
+    "Local checks cover cancellation and isolated database scenarios. Live history delivery to fresh accounts and the remaining cold Jellyfin performance targets stay open.",
+    "Exercise real queue claim contention during the container outage using a future job in the disposable cluster. Verify that the worker is waiting on the transaction lock."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "7ebb3f758250d364e4ff177f3e25856ad8709420739f97cba1986907104022f0",
+      "current": "68b2f3a0162cad62381f749ae85473c9e8e87dac0d99b51ee4606f61162981c3"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "e8f3324c9932a429d9497f4d5217a7df91b58c012f55dd68f3940645a7725756",
+      "current": "7c3e6e357c71411481bad6ddb2063c3ef4cdd86f08bf2fb08bea3184729554c5"
+    },
+    "scripts/benchmarks/job-performance/real-cold-case.ts": {
+      "previous": "3a59da5fe4eef2cb8659f785fd96199ee56fa92c99523abb6a69ea6ac17dbec9",
+      "current": "1400a6af175428a2f4df465accaba96f0e9a484e820f8e7db6027e40f0605c05"
+    },
+    "src/lib/catalogue/reading-files.server.ts": {
+      "previous": "39cbfffe3f34b9ca957347b4a199aec317008aa50fa06dd7a7b8d5dc597c2628",
+      "current": "673d7269de0dc11d05e15238278702e03b2d4aeaaafe9119f4fe3645303468eb"
+    },
+    "src/lib/catalogue/service.server.ts": {
+      "previous": "e8489a0735bf2c43acfc6c20eefdbe05917b57ca38dc5eb5bec79b6db165301b",
+      "current": "253b5576adf263337c18091d0aaa71845609053f21e28d43b975dcd12b19b42c"
+    },
+    "src/lib/collection/projection.server.ts": {
+      "previous": "ff98995b4c007ed532adfbf850ec04692ccb1fb1ca1c38d296de4e9cf3bbe455",
+      "current": "9ba03efdad5563d2817379a6c2540b15a4ed2b38f62b217d3d34e51edc4d41a1"
+    },
+    "src/lib/core/games/service.server.ts": {
+      "previous": "873ef37521430958b7504d29df731c10827acb7c0e4380aa91891c9548057f21",
+      "current": "c792fc484e58644a78cb2e1fb561c3e2a1addc15b266741cbc70a900b2f07622"
+    },
+    "src/lib/core/tracking/recorded-watches.server.ts": {
+      "previous": "339fe6e8bd014837155ce936c0832f6f41aedba33f5dfd419e2d691a80fc40fd",
+      "current": "6d57386aa64cc69596d2bdc6697073709d3fc06e06cd8badbfe37f93ce4392de"
+    },
+    "src/lib/games/insights.server.ts": {
+      "previous": "74acba178aaa326111e5d23d285ffdb7cf6eeafcd1e44de2373378b1f0834d8b",
+      "current": "d2929c2a7e770a144289d46752d7f37fcf46e4a2f6137c7c4c8d5a59fdf8ee22"
+    },
+    "src/lib/games/model.ts": {
+      "previous": "f81bcfe93d34b211fd45ae7b04b7ba6db5e67ae23eb834026e69e84e756cfa48",
+      "current": "a7b37ffa74d294155c9964213657ae9df5207c47513202f482c6855de3d5afe6"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "60a5f0034307b1b68d8cb7c2be7574c5bf13c8c4e6983bddf1677f69bd8f8770",
+      "current": "6d6ac40229ece358cdea5f13e8069a3fb16d97baf489bd66a8332edf10a9300a"
+    },
+    "src/lib/providers/connections.server.ts": {
+      "previous": "0370ec228c4aea5b96624a5d25e5f1545877dafda9fe0b77416761a63c0ff86c",
+      "current": "823d85a1bcba99d0e3945dca6c44329e34445b1c2c97d854b352e645c56c2303"
+    },
+    "src/lib/providers/igdb/adapter.server.ts": {
+      "previous": "f00c5e8c8f5460726d1fe3bc4b9c00e7a6810ef9a16c0b5634320d328f66a0c3",
+      "current": "ce6eb89a0d89897de4bb5726c7d89f84d9af5c6be5ea6e1aed551c9120536b50"
+    },
+    "src/lib/providers/igdb/enrichment.server.ts": {
+      "previous": "3f55624db05e62fbb1e7dc466290a82df89011756ebdae67d4829a6202b7ff49",
+      "current": "cb7e2e13bbdfa8ff027ad23ad854e237b4559bc4855f76f2ef0f3dcee4cc8abb"
+    },
+    "src/lib/providers/igdb/gallery.server.ts": {
+      "previous": "4688d7fe147b391f2fe1fe8e1970d84082cf5748129addba229f5e10b4f0dd63",
+      "current": "505a7d830c007e9060be5e1bae5ba6f8ea9b0580740304bfd819c0231411a848"
+    },
+    "src/lib/providers/igdb/service.server.ts": {
+      "previous": "4c9ecc99d49e28e3c91ce6f1ac5bfadbacf6ceb16365c86c276ef8d69439af31",
+      "current": "4b506c28d2c70326c99bd4f8ce4c5d74594ccc1a64fd3ee170ca150d9149df98"
+    },
+    "src/lib/providers/instances.server.ts": {
+      "previous": "45cbb66c192e02c1c5d7c0688ec44571a92489cfd0058c9846cfa46387100585",
+      "current": "912ef401e9af979a26d007efb8b215e2598b0f0e6fe5468c95462785306ac36b"
+    },
+    "src/lib/providers/jellyfin/access-proof.server.ts": {
+      "previous": "eb02d9e76f553e53b51ce32d8684ff4f663ae92bd0c20a122597a5e4b4ee5973",
+      "current": "fa19e8a38e504671768e43d2c657c2ee742a429dce57f81ffed573a551a22fba"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "a8760e39f694ac4a18bf579f7a63931862ea0c948e4d6ca75a21eae496784036",
+      "current": "648e8fc91ae784dd2fe3966ed901d4fc80dbb076ff0d19e4f5fa886334f8eee4"
+    },
+    "src/lib/providers/jellyfin/connection.server.ts": {
+      "previous": "7ac353c1db7686423fb972308751bee9939c4cb860cb1d11087d95e211b6d416",
+      "current": "750d984210df735b4f7d4cdcdb3356e604e778fed596cf671cec0ea5e2aa73cf"
+    },
+    "src/lib/providers/jellyfin/music.server.ts": {
+      "previous": "7e1b14b3d16bfab22e513e0836e94ff5ce6f9ec85e78c42ca58a84550a641e62",
+      "current": "dafd1ac1ef7ff82606e3e811058c7af3e707399453fc3194dc647b8240413306"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "71ea81c20faf0180766f517176fc935b9c7b3f084b0750504499b64d317eeb4d",
+      "current": "c69568f721d538e1bd075d75cbc117996988a3c337c281f64b38927cbdb5f614"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "267e78635223eb0d1e10fab399410d41c1f611da00da94aff30dc061db7e7ce1",
+      "current": "518a2a76d392ec7f5d7f6fcc7094101a99e580e855b8525bbc8c41bf795a6092"
+    },
+    "src/lib/providers/steam/reviews.server.ts": {
+      "previous": "5c3806f83b6a368587f0c01260dd8940592b76367eaa31acdabc00a7dba77e6b",
+      "current": "32da70b3a5c85ab4a21c4938ae134c906cf22504468e7773be642f0cfc5c31ed"
+    },
+    "src/lib/providers/steam/sync.server.ts": {
+      "previous": "97cc90ccf2b92caf586bf8e4c7d895d3a8c6c55d6671a19dea32a941f8a8cfcf",
+      "current": "4c8cf26af8f8a19d43e71e051cfbafbea6bbdc8431887818b67614ed9297c58d"
+    },
+    "src/lib/providers/trakt/AccessFields.svelte": {
+      "previous": "8e5a47f3a011c2be1cfa81f539e84fd5660f42b7abb23bef56e7cbb121d52e21",
+      "current": "cfa3a38f2d360b39dd26e9b33c73f2bc5f4e61dfa4f2f6822492498b74293e8a"
+    },
+    "src/lib/providers/trakt/access.server.ts": {
+      "previous": "d2092ab3cf3331bf13c73f42d09e9351ad051a3efb52142bac7611adea9a584d",
+      "current": "8a13d524723b4ecb513de5a742b84a4577ad8bb952de745db7883ed2298d8a46"
+    },
+    "src/lib/providers/trakt/adapter.server.ts": {
+      "previous": "befa1c1565dda6bc1a04882b9adac7298907fdd6959581bd461f2d1fef41d5aa",
+      "current": "9960d203907de61c0e18171c9d50969975bd73f5d1b458a3aadb3dfdb2de8eae"
+    },
+    "src/lib/providers/trakt/connection.server.ts": {
+      "previous": "40c8d516b183d3f996ac6b3ffe4c6921f5cf6b9bf9a02b2e93e0b870d88a648e",
+      "current": "83c65e8e3a127d255c943c747f277d1720e521cb42728d92402e1326f9f28c7e"
+    },
+    "src/lib/server/api/providers.server.ts": {
+      "previous": "2fa6c355be0ffc2b1d8dea715c5b21bc7a1e720943c259666ac1f58f44c57b72",
+      "current": "5e9bfd78ecaa03a016452a6d4869a1c8be3495783808c9377944cc6082607a5d"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "1c76ce86aafd2d39581d63bf3246a78fc746ae5adee9f4d0b69730876f5bc0f3",
+      "current": "12b1031398bf7c7c57d6d57ae93e3bc46eff2b2c6f1eb5d5d358ebe2cecfda82"
+    },
+    "src/lib/server/queue/execution.ts": {
+      "previous": "6e222bbff492041fad38250dbfa086f9cc4f2cd0d5f7da02c02a398984c31102",
+      "current": "b9e2f01ed03ee6788b7c7165d8f75bbdcc676cb5a53ce1bd1f687f7e2b0f27ca"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "ebd8daef196ef995feb27225d85281348736133ed8a29e39a25de93ca05f0203",
+      "current": "02fbecb84923595a02b57964b7dff66efd81812d044266ba404f807b41314ab3"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "390c291d053702c7bc5221a95e87c72f710220415c5b1bd5b4b270a499c393d2",
+      "current": "03b4964e0d75c96a27b1502f978a979b04f8d4b54512264af9c5bcaeb69e0f58"
+    },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "491eb04d78ac9ee0c7517313fe4746b8f0aaf010f467cdac15d6566092028adf",
+      "current": "9d30143f49bc4d606717104b48286f6e94b0f0067ad0cb8a6bfd3c79e8a30d3b"
+    },
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "027cfc9e639569baf5ff077e56816b46408d9b6633d8fa8cb8926f36a44f2a3b",
+      "current": "8d55842d4f4fd8eb217412a2703abecc2b187e1d052ec26fbd9d1c804dd8f241"
+    },
+    "src/lib/sync/jellyfin-finalization.server.ts": {
+      "previous": "098d5bd02b4b265313b80bf0be523a8e04b8273a2427a7853cd619486a12efc5",
+      "current": "a45df09c079f34cd5a7f27f76f85e1a89239fbe11a824d5e0ea1e56250444bc7"
+    },
+    "src/lib/sync/jellyfin-playback.server.ts": {
+      "previous": "3df3e2cc310f0756a894bb4e1cd20d230dbff09305be6f0f0dba28a8f3894f03",
+      "current": "d21997c3831640da1ac53e32dc32a2d8746c1fc8c8692669d8da03730f744062"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "d7d6f6a482291e8bc816c3c4f893054d5f75febfa6c056b873484e400abaf5d8",
+      "current": "2b6c195d882b3dbbc71085400f9a40d12d4c54ffcb71600dfd90c7be2d0b6725"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "d345ad5268045ab45968c62db65a2d21e95fa2a2a3a646c62cae1574d6ceeab2",
+      "current": "427da3928bdb9813b5ba52a734ff4d939475652396f396afbc35ab1480132589"
+    },
+    "src/lib/sync/trakt-lists.server.ts": {
+      "previous": "3f907570a7d717024af7203963ecb76a5a0b535c96ad2d44717ed0b2ca0bd5f1",
+      "current": "097c3459ef931ee2a2e7327048893823fbee6b3d1152784c0ebaaa3fdacd60f1"
+    },
+    "src/lib/sync/trakt-staging.server.ts": {
+      "previous": "f63b4da87339389efbd2aa1cf680eeef48f20453ae4353aba160dc08ca3e0d17",
+      "current": "160c840aba6831866efa208c8aae5a137bd0842926083a6ab7f0ce2d52f6d936"
+    },
+    "src/lib/sync/watch-links.server.ts": {
+      "previous": "f2bf023d3e4b026d6bb6fe709742b4c03e9e116de4dee21eeb093e4a2744bbeb",
+      "current": "bf1e50a51a5a0eba93f45c332b5cea1890bf106a954a9866727646f6dbc4b059"
+    },
+    "src/lib/ui/components/ConnectionCard.svelte": {
+      "previous": "6c557d84b564aa72bf2bfe1088841613c5ad43de49e8bdeacf161b1777a0bd43",
+      "current": "e121008077d1a56b9c552c2c48ffe5540d1b46bf753d3b83b73004ae821ff27f"
+    },
+    "src/routes/onboarding/+page.server.ts": {
+      "previous": "4221964277618b4ce10a5072ab9878629ee73a40d357023ad4c2b75d5c49b78c",
+      "current": "4442f97ee6f192e41d1d5887ea8ba5e4ccbec2600117a28a7f9b4f15cd0019f7"
+    },
+    "src/routes/onboarding/+page.svelte": {
+      "previous": "1734ae8bc7af0df33076c81b02324c47740e68e138c1cf13afd203c47eb8b68a",
+      "current": "44cc0d106bebc02e2945f31db27dc42c242080fe5c7932caed237b4f1eeb8e1b"
+    },
+    "src/routes/onboarding/Services.svelte": {
+      "previous": "14ac34e10c2f898d24ebc4243b3b24e1ba1bd23b9fe219c2b1da2784d5df820b",
+      "current": "f455122112d52d50ed4e0ba6be19ee1ce1cc90ebb9b173a07da419a473a37425"
+    },
+    "src/routes/ui-preview/demo/settings.ts": {
+      "previous": "0ded64d10dec1a1faed153a99a70d41e9c2883668d92892e5b37db62b1bd9c14",
+      "current": "9a810ba2b631e5447a8570289adf0ad416eb53068fedab44605e22eef4714558"
+    },
+    "tests/catalogue-import-cost-db.test.ts": {
+      "previous": "48931e4ca2106b3882d9d265b7bb1c4f45e15f42474099485f66e82c82c04252",
+      "current": "132f698bae607651f107738648036b89d7693503831d95284093b9c13afd59da"
+    },
+    "tests/collection-projection-db.test.ts": {
+      "previous": "9021907dc488a2690fd34356b153b3021a4710f4511ce80aafdaf4ba9c0bd273",
+      "current": "742c0c7a524cee7e8f3a80ecf1d323aba68e0741a7b0178e35452e6313cde6f9"
+    },
+    "tests/game-enrichment.test.ts": {
+      "previous": "067de5521f841e6adba4d97c6c4ceaf43160c92dae638919eea406c392728a0c",
+      "current": "abc8edd6049cce7b8fa37e2ff20c2a25097bec3eef66ea1b5dde1321cff8f43a"
+    },
+    "tests/igdb.test.ts": {
+      "previous": "550930de00766b584ac287a984c6a127717ebe29d0ea6a039ca6ed325eb1b3a4",
+      "current": "6bf3be0adbb372e284b1842f1e549847e60b8ef2d4572e44330f6bc48719208e"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "0829ea75ec76707ed4711da04b0b7edf7cd4a689d26d906782fea695b4fbb30d",
+      "current": "4d9d0ec683d15520013d6a87f6412ceac63c608600a5c3f3323134282f334fb8"
+    },
+    "tests/jellyfin-catalogue-match-db.test.ts": {
+      "previous": "8a0fcdfdcf02e581f88295934a7083a9e9cbc9786726b2563f7f64766f05ac7b",
+      "current": "69ed4e14416a0c150c4b8804ecbf5f496bf8c5adfc46a47ed6c71a3c624e9fca"
+    },
+    "tests/jellyfin-reconciliation-db.test.ts": {
+      "previous": "fdde2d9b2aea0e015b5d0681e3cf635e64ea03fe7f793493b978f36b40b930cd",
+      "current": "e6f7a5e1ccd9961a671adb0d65d7e57e535dc7c2a35a2eb33b39c8c19be3530e"
+    },
+    "tests/job-lease.test.ts": {
+      "previous": "6d6bd30902856dd85327f5c0594e61af7ab036bc2b6bb3de83b26a629560c5da",
+      "current": "46fbb07ce322789f88ab8e0b36c4be54751213cccafd6adbb0aae6c0cb2e66fc"
+    },
+    "tests/jobs-list-delivery-db.test.ts": {
+      "previous": "411ad98b89145df4b74514fe2d4d66259592e0f7d45355b299238c22ff12a53a",
+      "current": "857abcc5161b374f9ea4ac6e82b3f490ab88d95fa1966dbf08e2f12f48dd98f2"
+    },
+    "tests/linked-watch-history-db.test.ts": {
+      "previous": "b839063503788881d0d2f83eeb114430076c7bec9730faef1dd20ff003205711",
+      "current": "931a28f5269d85241e742550fb85f2047e4a42d8d0542ddbcffc3286bbd28f49"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c0f917eceaeb59128236ed7835feabcfa2e6a4ae4b47930fc176a002cfc8d506",
+      "current": "ae665d67aa234624f70c3376a22358dad5177632c0c926694a0924c738684307"
+    },
+    "tests/provider-http.test.ts": {
+      "previous": "c45368982b8ff57a199f36ff6bd0a13aa67605fc34a1856828216be22d21c1f9",
+      "current": "3786bfcc3a88f2612bb1f90c17d054e3c5a63865f332f4b6211c7e4c9ed06a89"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "0f9684ec95dc412a64900b75f0831b048aea7a7fafd402f5f43a0aa4333560bc",
+      "current": "257e58265a9c420cb8af479ba3f919995d15a8bf5e51e1520ed25d2e90581054"
+    },
+    "tests/seerr-refresh-db.test.ts": {
+      "previous": "8612a3b35287fe2cb56994db9b0838a16c3c8059259a7deacc1f282e8bab67a7",
+      "current": "c973ffad60b80c24bbcb054dc7052982e1e6fed01cdc7de100fcc9a6d4045102"
+    },
+    "tests/steam-appinfo-cost-db.test.ts": {
+      "previous": "6e6b1c1a0f40797344a7da20061a8536b4af389b185a5e99c6be7062e78b88ea",
+      "current": "d519ccacdd81b6f8f72e3b95a8d29d7fe5a601e3be11c812933d5e18d2eb4b3b"
+    },
+    "tests/steam-db.test.ts": {
+      "previous": "97d9cd55f31df309e9717a3832af4447df340e195beb8332f24e902705d309b8",
+      "current": "c0aa97bf770e80875a0b7547afe3132cbf4d85287fab6e312627240c9e5018cf"
+    },
+    "tests/steam.test.ts": {
+      "previous": "3f526d20ec0ea88e1817b80a8a77fcf8bf8a6eca7102686807f754b35a5c54fd",
+      "current": "0adc79688dac963ca1b03fd95e4fba06ab179d591fa78213e21d2203f8bd0ca7"
+    },
+    "tests/sync-hashes-db.test.ts": {
+      "previous": "799c3e982f8567b908169e4344ce2301530564d2af9acede625ceb2de25b1f27",
+      "current": "182f4deba02d0489725a8031ffca7f7d903d31ffe18f7be900d37ea8ecd41e63"
+    },
+    "tests/trakt-activity-staging-db.test.ts": {
+      "previous": "302840795548082fd46b752eeea5382134bda40041dd3958d56b0ff491e1600f",
+      "current": "e879de51b66d5ca29c1dae14652fa564661bf327fd4fc64c1d0cc95db82addbe"
+    },
+    "tests/trakt-history-recheck-db.test.ts": {
+      "previous": "2dec9e4a46f18a7920823cb1de172976a7dd2ab3c46d2c172cbe746b90528b3b",
+      "current": "b45d6c09dc83011df5a06eb19a925de64ad74f7529fb492f705996f2cc7bbae1"
+    },
+    "tests/trakt-staging-db.test.ts": {
+      "previous": "8d97891f23c9df9c2b3026f80c8214537a30b7d46e7e9fb56908386ce8bf0aba",
+      "current": "e0b587c1fc0bf45e7074b7eeb3c16a29711af2e3a1415c81c674cd0afc3b3f5e"
+    },
+    "tests/trakt-sync-db.test.ts": {
+      "previous": "b6638f28e3ed224b3fbf667a8cc7eb59499f5881c8bbd3ef03622ec3fc868801",
+      "current": "00835051b70e4cb5ccc0a8c57e3a4adee6693c36dc2b7fb838bc8ba9c4b2b364"
+    },
+    "tests/trakt-token-scope-db.test.ts": {
+      "previous": "d673d5a6a105b3549f9007d5e25e7ccbedec921cebe610746b24bf2eb0f458ba",
+      "current": "7c5f52e971461294e6cf47688d811c84444438d3d97b76692a96f7410e6ee4a4"
+    },
+    "scripts/fixtures/container-runtime.ts": {
+      "previous": "9ef458f6e38f60d5b18b34c2910f35c7a5e24764f971f53a97c8e4f5b1e40a7a",
+      "current": "e47e5abc4ff2b832bd22615674dac94fd6e5b3ce5b7c1cef581e377a55547842"
+    }
+  }
+}

@@ -98,6 +98,15 @@ import finalIntegrationRefresh from '../docs/audits/2026-12-11-final-integration
 import jobPerformanceRefresh from '../docs/audits/2026-12-11-job-performance-source-refresh.json';
 import dependencyUpgradeRefresh from '../docs/audits/2026-12-11-dependency-upgrade-source-refresh.json';
 
+import providerScalingRefresh from '../docs/audits/2026-12-14-provider-scaling-source-refresh.json';
+import memberDispatchRefresh from '../docs/audits/2026-12-14-member-dispatch-source-refresh.json';
+import memberReadRefresh from '../docs/audits/2026-12-14-member-read-source-refresh.json';
+import groupedMemberRefresh from '../docs/audits/2026-12-14-grouped-member-source-refresh.json';
+import parentReceiptsRefresh from '../docs/audits/2026-12-13-parent-receipts-source-refresh.json';
+import coldGroupsRefresh from '../docs/audits/2026-12-13-cold-groups-source-refresh.json';
+import memberBootstrapRefresh from '../docs/audits/2026-12-13-member-bootstrap-source-refresh.json';
+import jellyfinParentRefresh from '../docs/audits/2026-12-13-jellyfin-parent-source-refresh.json';
+import jellyfinPacingRefresh from '../docs/audits/2026-12-13-jellyfin-pacing-source-refresh.json';
 import orderHistoryRefresh from '../docs/audits/2026-12-13-order-history-source-refresh.json';
 import fiveUiFixesRefresh from '../docs/audits/2026-12-13-five-ui-fixes-source-refresh.json';
 import adminSetupRefresh from '../docs/audits/2026-12-13-admin-setup-source-refresh.json';
@@ -117,7 +126,7 @@ import auditRepairsRefresh from '../docs/audits/2026-12-12-audit-repairs-source-
 
 type SourceRefresh = {previous: string; current: string};
 const sourceReceipts = [accountSourceRefresh, inviteFollowupSourceRefresh, housekeepingSourceRefresh, recommendationSourceRefresh, providerRowsSourceRefresh, viewportSourceRefresh, pausedTrackingSourceRefresh, progressFollowupSourceRefresh, menuReadRetrySourceRefresh, menuTrackingSourceRefresh, menuRolloutSourceRefresh, menuRolloutFollowupSourceRefresh, menuPlaybackEligibilitySourceRefresh, menuResolvedArtistSourceRefresh, menuStatusFeedbackSourceRefresh, subtitlePlaybackSourceRefresh, diagnosticsFollowupSourceRefresh, shelfSegmentsSourceRefresh, accessNotificationsSourceRefresh, legacyIntegritySourceRefresh, progressSegmentsSourceRefresh, unifiedProgressSourceRefresh, metadataPrioritySourceRefresh, tasteProfileEntrySourceRefresh, liveErrorSourceRefresh, clearGlassSourceRefresh, fullHistoryTasteSourceRefresh, providerDeliverySourceRefresh, traktFeatureSourceRefresh, tmdbOrderSetupSourceRefresh, playbackViewportCropSourceRefresh, playbackSystemMediaSourceRefresh, automaticAnthologiesSourceRefresh, anthologyReplaySourceRefresh, tasteWeightsSourceRefresh, tasteComparisonsSourceRefresh, tasteRatingClaritySourceRefresh, adminTasteBreakdownSourceRefresh, fixedTasteScaleSourceRefresh, tasteRatingInfluenceSourceRefresh, lightDarkGlassSourceRefresh];
-const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh, jobPerformanceRefresh, auditRepairsRefresh, followupRefresh, providerFollowupRefresh, comicSetupRefresh, providerAcceptanceRefresh, terminalPauseRefresh, providerParityRefresh, orderHistoryRefresh, fiveUiFixesRefresh, adminSetupRefresh, socialArtworkRefresh, feedbackOccurrenceRefresh, traktResumeRefresh, feedbackReceiptsRefresh, guestInvitationsRefresh, invitationDetailsRefresh].map(receipt => receipt.files);
+const sourceRefreshes: readonly Readonly<Record<string, SourceRefresh>>[] = [...sourceReceipts, personalMatchSourceRefresh, loginReworkSourceRefresh, mainFollowupSourceRefresh, traktAncestorStatusRefresh, readerLibraryReviewRefresh, mergedReviewSourceRefresh, mediaCardPersonaliseSourceRefresh, cardHoverSourceRefresh, settingsSourceRefresh, settingsRedesignGateRefresh, appHousekeepingRefresh, referenceEditorRefresh, inlineFieldRefresh, progressContinuationRefresh, loadingPlaybackRefresh, catalogueAuthorityRefresh, traktCatalogueReviewRefresh, linkedWatchHistoryRefresh, settingsSidebarDesignRefresh, settingsSidebarPerformanceRefresh, comicAndInboxRecoveryRefresh, homeProfilesRefresh, settingsDefaultRefresh, detailRouteRefresh, paginationAndScrimsRefresh, shelfBulkSelectionRefresh, playbackDeliveryRefresh, progressAirtimeRefresh, requestDatesCardEdgeRefresh, heroGradientSettingsSidebarRefresh, analyticsFoundationRefresh, analyticsNoticeRefresh, quickAccessPlaybackRefresh, profileSwitchRefresh, settingsCleanupRefresh, seasonalReferenceRefresh, rowArtworkReflectionsRefresh, gameGroupsRefresh, backendQaRefresh, pkcePlaybackRefresh, initialSyncContinuationReadingRefresh, postplayUpcomingRefresh, backendIntegrationRefresh, providerDeadlinesRefresh, finalIntegrationRefresh, dependencyUpgradeRefresh, jobPerformanceRefresh, auditRepairsRefresh, followupRefresh, providerFollowupRefresh, comicSetupRefresh, providerAcceptanceRefresh, terminalPauseRefresh, providerParityRefresh, orderHistoryRefresh, fiveUiFixesRefresh, adminSetupRefresh, socialArtworkRefresh, feedbackOccurrenceRefresh, traktResumeRefresh, feedbackReceiptsRefresh, guestInvitationsRefresh, invitationDetailsRefresh, jellyfinPacingRefresh, jellyfinParentRefresh, memberBootstrapRefresh, coldGroupsRefresh, parentReceiptsRefresh, groupedMemberRefresh, memberReadRefresh, memberDispatchRefresh, providerScalingRefresh].map(receipt => receipt.files);
 
 const movedSources: Readonly<Record<string, SourceRefresh & { path: string }>> = { ...appHousekeepingRefresh.movedFiles, ...traktCatalogueReviewRefresh.movedFiles, ...seasonalReferenceRefresh.movedFiles };
 
@@ -532,6 +541,35 @@ test('job throughput evidence retains the scoped TMDB scheduling change and expe
 });
 
 test('audit repairs preserve historical receipts and keep provider acceptance open', async () => {
+  expect(providerScalingRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(providerScalingRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review provider batching, account-bound consent and verified history delivery.');
+  expect(memberDispatchRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(memberDispatchRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review fresh dispatch policy, aligned TMDB identity reads and verified season/episode reuse.');
+  expect(memberReadRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(memberReadRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review member placement checks, existing root ownership, lease fences and empty playback receipts.');
+  expect(groupedMemberRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(groupedMemberRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review special placements, bounded member reads, fresh music ownership and queue recovery.');
+  expect(parentReceiptsRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(parentReceiptsRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review grouped direct parents, member proof and first empty favourite receipts.');
+  expect(coldGroupsRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(coldGroupsRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review common TMDB and Trakt groups, member access proofs and canonical episode slots.');
+  for (const [path, hash] of Object.entries(coldGroupsRefresh.supportingFiles))
+    await expectCurrentSource(path, hash, 'Review the shared guarded fresh catalogue writer.');
+  expect(memberBootstrapRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(memberBootstrapRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review authenticated cold sibling batches and confirmed standalone season responses.');
+  expect(jellyfinParentRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(jellyfinParentRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review page-local parent evidence, verified title warnings and fallback matching.');
+  expect(jellyfinPacingRefresh.blanketAcceptance).toBe(false);
+  for (const [path, pin] of Object.entries(jellyfinPacingRefresh.files))
+    await expectCurrentSource(path, pin.current, 'Review bounded screen inventory during Comic Vine pacing and independent census checkpoints.');
   expect(orderHistoryRefresh.blanketAcceptance).toBe(false);
   for (const [path, pin] of Object.entries(orderHistoryRefresh.files))
     await expectCurrentSource(path, pin.current, 'Review stable interest order, episode evidence and incomplete history guards.');

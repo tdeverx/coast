@@ -7,7 +7,7 @@ import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
 
-async function series(id: number) {
+async function series(id: number, changeAll = false) {
   const db = getDb();
   let edit = false;
   const adapter = new TmdbAdapter(async path => {
@@ -15,7 +15,7 @@ async function series(id: number) {
     if (!season) return { id, name: 'Series', seasons: [1, 2].map(season_number => ({id:id+season_number, season_number})) };
     return { id:id+season, season_number:season, episodes:[1, 2].map(n => ({
       id:id+10*season+n, season_number:season, episode_number:n,
-      name:edit && season===1 && n===2 ? 'Updated' : 'Original',
+      name:edit && season===1 && (changeAll || n===2) ? 'Updated' : 'Original',
     })) };
   });
   const refresh = () => importTmdbTitle(adapter, 'show', String(id), {includeRecommendations:false});
@@ -47,6 +47,24 @@ run('TMDB updates only changed episode content and propagates the digest to its 
   expect((await snapshot(c.seasonId!)).updatedAt).toEqual(second.updatedAt);
   expect((await snapshot(root.id)).contentHash).toBe(before.contentHash);
   expect((await snapshot(root.id)).branchHash).not.toBe(before.branchHash);
+});
+
+run('a group of changed episodes shares one refresh and retains its identities and parent hashes',async()=>{
+  const {db,episodes,root,snapshot,refresh,edit}=await series(9911001,true);
+  const [a,b,c]=episodes;
+  const before=await snapshot(root.id);
+  const sibling=await snapshot(c.mediaId);
+  edit();
+  await refresh();
+  const changed=await db.execute<{writes:number; titles:number}>(sql`
+    select count(distinct xmin::text)::int as writes, count(*)::int as titles from metadata_snapshots
+    where media_id in (${a.mediaId},${b.mediaId}) and provider='tmdb' and title='Updated'`);
+  expect(changed[0]).toEqual({writes:1,titles:2});
+  expect(await snapshot(c.mediaId)).toEqual(sibling);
+  const after=await snapshot(root.id);
+  expect(after.branchHash).not.toBe(before.branchHash);
+  await refresh();
+  expect((await snapshot(root.id)).branchHash).toBe(after.branchHash);
 });
 
 run('private changes propagate up one branch, survive rebuilds and leave other profiles and shared data alone',async()=>{

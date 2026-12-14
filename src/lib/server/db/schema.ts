@@ -405,6 +405,8 @@ export const providerItems = pgTable(
   ]
 );
 export const jellyfinCatalogueIssues = pgTable('jellyfin_catalogue_issues', {
+  resolutionHash: text('resolution_hash'),
+  retryAt: timestamp('retry_at', {withTimezone:true}),
   instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
   externalId: text('external_id').notNull(),
   title: text('title').notNull(),
@@ -583,6 +585,12 @@ export const removedTrackingSources = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.source, t.sourceEventId] })]
 );
+/** Exact, account-scoped identity seen on a dated Trakt history play. */
+export type TraktWatchObservation = {
+  eventHash: string; kind: 'movie' | 'episode'; checkedAt: string;
+  ids: { trakt: number; tmdb?: number | null; tvdb?: number | null; imdb?: string | null };
+};
+
 /** A null watch ID retains the provider identity after a confirmed removal. */
 export const watchProviderLinks = pgTable('watch_provider_links', {
   accountId: uuid('account_id').notNull().references(() => syncAccounts.id, { onDelete: 'cascade' }),
@@ -591,6 +599,7 @@ export const watchProviderLinks = pgTable('watch_provider_links', {
   watchId: uuid('watch_id').references(() => trackingEvents.id, { onDelete: 'set null' }),
   jellyfinObservation: jsonb('jellyfin_observation').$type<{ playCount: number; positionSeconds: number }>(),
   traktAction: text('trakt_action'),
+  traktObservation: jsonb('trakt_observation').$type<TraktWatchObservation>(),
   linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 }, (t) => [
   primaryKey({ columns: [t.accountId, t.mediaId, t.reference] }),
@@ -1327,6 +1336,8 @@ export const musicProgress = pgTable('music_progress', {
 }, (t) => [primaryKey({ columns: [t.userId, t.trackId] })]);
 /** Intent survives unavailable mappings; only confirmed successful delivery clears it. */
 export const reconciliationIntents = pgTable('reconciliation_intents', {
+  accountGeneration: uuid('account_generation'),
+  delivery: jsonb('delivery').$type<JsonObject>(),
   connectionId: uuid('connection_id').notNull().references(() => providerConnections.id, { onDelete: 'cascade' }),
   workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
   category: text('category').notNull(),
@@ -1344,6 +1355,17 @@ export const collectionProjectionEntries = pgTable('collection_projection_entrie
   suppressed: boolean('suppressed').notNull().default(false),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.accountId, t.workId] })]);
+// At most one pending or active history grant per destination. Kept out
+// of public connection settings and invalidated by an account change.
+export const historyPreviews = pgTable('history_previews', {
+  connectionId: uuid('connection_id').primaryKey().references(() => providerConnections.id,{onDelete:'cascade'}),
+  accountGeneration: uuid('account_generation').notNull(),
+  accountId: uuid('account_id').notNull().references(() => syncAccounts.id,{onDelete:'cascade'}),
+  id: uuid('id').notNull().defaultRandom(),
+  fingerprint: text('fingerprint').notNull(),
+  approved: boolean('approved').notNull().default(false),
+  createdAt: createdAt(),
+});
 export const collectionProjectionPreviews = pgTable('collection_projection_previews', {
   id: uuid('id').primaryKey().defaultRandom(),
   connectionId: uuid('connection_id').notNull().references(() => providerConnections.id, { onDelete: 'cascade' }),

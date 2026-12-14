@@ -1,0 +1,27 @@
+{
+  "epoch": "parent-receipts-2026-12-13",
+  "baseline": "6b3e574f46108d7f90e4ffd52b171d9d03ab6389",
+  "blanketAcceptance": false,
+  "review": [
+    "Group hydrated show parents through the existing identity-locked page path. Keep unlisted parents out of the library census. The existing authenticated access and availability transaction remains required.",
+    "Only explicit false parent favourites without prior state qualify for guarded first receipt seeding. Keep the current 200 observation maximum and retain the ordinary resolver for dirty or disputed state."
+  ],
+  "files": {
+    "src/lib/sync/jellyfin-playback.server.ts": {
+      "previous": "74623a43606a1b2982d896660e96b4d0f0791738e116978dd53456a100dc8b53",
+      "current": "e3a90e2f751a02068302f38aff2b96d551514eaa1d8209728672590216af369e"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "3cf138cc15cc3007cb4f8759a38e54a1668172a998986b137e11b4b1624e258b",
+      "current": "d947d73441fe79ccf51b66ef278baed9e6c1ee1f20fc25e011756d5154b8e772"
+    },
+    "tests/jellyfin-bootstrap-db.test.ts": {
+      "previous": "07d66c5fdef02514432fccb4574463ef7e26653193c7e4d17ded54d2e17867af",
+      "current": "dfaae0a3028e92f081671903e18ed4015024877cbb2c6bb645e97b665f2063b4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e055ed941d96a57a2e43e7e58cb258497ac5b80da88f1c5164056e66435e6ef3",
+      "current": "f968b7df004089e327fbbdcda2402ad9ca99f71473d08ffe3ab34cc1eb9b29a8"
+    }
+  }
+}

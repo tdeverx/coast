@@ -18,6 +18,10 @@ Adapters implement only supported capabilities: authentication, catalogue, metad
 
 Jellyfin scans checkpoint pages, publish per-user availability and reconcile disappearance only after a complete successful scan. An interrupted scan never removes the rest of a library. Trakt is explicit import/export after optional account linking; Coast remains authoritative. Imports keep source identities, survive disconnects and are idempotent. Seerr is linked to its destination media-server instance and enforces its own request permissions as well as Coast policy.
 
+Coast uses its recorded watches across sources for initial history sync. Enabling Trakt history export or Jellyfin **Fill missing tracking** requires a preview for the destination account. The preview uses local observations. Coast rechecks the destination before delivery. Changing accounts or turning the option off invalidates that approval.
+
+Jellyfin receives watched status, the verified play count and the latest known watch date for an empty, available title. Coast keeps individual rewatch dates and revisits titles as they become available. Existing history or resume positions are left for review when they differ. Trakt backfills skip matching plays and flag unrelated history. Coast checks delivery before continuing with rewatches and reconciles uncertain replies before retrying.
+
 ## Playback
 
 The title player survives route navigation. Each hero owns its inline trailer video, with its own source, position and play/pause state. The Coast companion provides crop metadata before playback. Trailers apply it automatically, and title playback starts fitted to the full frame. The Home button in the navigation bar brings Coast forward and changes to a Play icon that returns to the current video. Navigating to a different page pauses personal video playback. Artwork remains visible until the trailer and its crop are ready. Trailer pause or end returns to artwork, and a hero-to-details handoff keeps the trailer position. Trailer audio starts muted. Explicitly unmuting either player mutes the other.
