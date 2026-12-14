@@ -394,19 +394,21 @@ async function runJellyfinScan(
         const parent = await lookup(source);
         if (parent) parents.set(source, parent);
       }
-      // Use the same bounded waves as fresh guide reads. Siblings enter the
-      // existing dispatch policy check together, still under the TMDB lane.
-      for (let start=0; start<pending.length; start+=tmdbReadConcurrency) {
-        await mapConcurrent(pending.slice(start,start+tmdbReadConcurrency), tmdbReadConcurrency, async item => {
+      // Bound each season group and its independent external-ID lookups.
+      // Keep all evidence private to this authenticated page.
+      const size = tmdbReadConcurrency * 4;
+      for (let start=0; start<pending.length; start+=size) {
+        const slots = await mapConcurrent(pending.slice(start,start+size), tmdbReadConcurrency, async item => {
           const parent = parents.get(item.showId!);
           if (!parent) return;
           if (item.kind === 'season') {
             if (Number.isSafeInteger(item.seasonNumber) && item.seasonNumber! >= 0) evidence.set(item.id,parent);
             return;
           }
-          const proof = await matchCatalogue.verifySlot(item, parent.tmdbId);
-          if (proof) evidence.set(item.id,{...parent, slot:proof.slot, season:proof.season});
+          return await matchCatalogue.verifySlot(item, parent.tmdbId);
         });
+        for (const {item,slot,season} of await matchCatalogue.confirmSlots(slots.filter(value=>value!==undefined)))
+          evidence.set(item.id,{...parents.get(item.showId!)!, slot, season});
       }
     }
     await prepareMappings(items, evidence);

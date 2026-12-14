@@ -1,3 +1,6 @@
+import { createTmdbCatalogueMatcher } from '../src/lib/catalogue/tmdb-match.server';
+import { instanceTransport } from '../src/lib/providers/instances.server';
+import * as providerFetch from '../src/lib/server/security/provider-fetch';
 import { tmdbReadConcurrency } from '../src/lib/server/security/request-priority';
 import { TmdbAdapter } from '../src/lib/providers/tmdb/adapter.server';
 import * as tmdbConnection from '../src/lib/providers/tmdb/connection.server';
@@ -506,7 +509,7 @@ for (const season of [1,0]) run('cold member page groups fresh shows and verifie
   }));
   const page = episodes.map((ep,i) => ({
     ...f.items[0], Id:id(), Name:ep.name, Type:'Episode', SeriesId:roots[0].Id,
-    ParentIndexNumber:season, IndexNumber:i+1, ProviderIds:{Tvdb:String(ep.id)}
+    ParentIndexNumber:season, IndexNumber:i+1, ProviderIds:{Tvdb:String(ep.id),Imdb:"tt"+ep.id}
   }));
   let active = 0, peak = 0, lookups = 0;
   const tmdb = new TmdbAdapter(async path => {
@@ -516,8 +519,10 @@ for (const season of [1,0]) run('cold member page groups fresh shows and verifie
       peak = Math.max(peak, ++active);
       await Bun.sleep(5);
       active--;
-      const key = Number(raw.split('/').pop());
-      return {tv_episode_results:[{id:key, show_id:key===root+103 ? root+1 : root}]};
+      const source = raw.split('/').pop()!;
+      const key = Number(source.replace(/^tt/,''));
+      if (source.startsWith('tt') && key===root+103) return {tv_episode_results:[{id:key+1,show_id:root}]};
+      return {tv_episode_results:[{id:key, show_id:root}]};
     }
     if (raw === '/3/tv/'+root+'/season/'+season) return {id:root+9,season_number:season,name:'Season 1',episodes};
     if (raw === '/3/tv/'+root) return {id:root,name:roots[0].Name,
@@ -530,6 +535,24 @@ for (const season of [1,0]) run('cold member page groups fresh shows and verifie
     const scan = () => syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
     f.visible(roots);
     await scan();
+    // A second file for the same canonical pair can reuse the exact
+    // current guide. A missing or changed snapshot must still be repaired.
+    const [parent]=await getSql()`select media_id as id from provider_items where instance_id=${f.instance.id} and external_id=${roots[0].Id}`;
+    const match=createTmdbCatalogueMatcher(undefined,{reuseDirectSeasons:true});
+    const single=()=>match({kind:'episode',seasonNumber:season,episodeNumber:1,
+      metadata:{title:episodes[0].name,externalIds:{tvdb:String(episodes[0].id)}}},
+      {showId:parent.id,tmdbId:String(root),seasonNumber:season});
+    const pair=await single();
+    if ('reason' in pair) throw Error(pair.reason);
+    const reused=await importCost('verified duplicate episode',single);
+    expect(reused).toBe(1);
+    await getSql()`update metadata_snapshots set raw=jsonb_set(raw,'{title}','"stale"'::jsonb)
+      where media_id=${pair.saved.id} and provider='tmdb'`;
+    const repaired=await single();
+    expect(repaired).toMatchObject({saved:{id:pair.saved.id}});
+    const [fixed]=await getSql()`select raw->>'title' as title from metadata_snapshots
+      where media_id=${pair.saved.id} and provider='tmdb'`;
+    expect(fixed.title).toBe(episodes[0].name);
     f.visible(page);
     const cost = await importCost('cold external episode page',scan);
     const visible = () => getSql()<{external_id:string}[]>`select pi.external_id from availability a
@@ -540,7 +563,7 @@ for (const season of [1,0]) run('cold member page groups fresh shows and verifie
       join episodes e on e.media_id=pi.media_id where pi.instance_id=${f.instance.id}
       and e.season_number=${season} and e.is_special=${season===0}`;
     expect(placement.n).toBe(23);
-    expect(lookups).toBe(24);
+    expect(lookups).toBe(48);
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThanOrEqual(tmdbReadConcurrency);
     expect(cost).toBeLessThan(180);
@@ -548,7 +571,7 @@ for (const season of [1,0]) run('cold member page groups fresh shows and verifie
     expect(issues).toContainEqual(expect.objectContaining({externalId:page[4].Id,reason:'episode-identity'}));
     await scan();
     expect(await visible()).toHaveLength(23);
-    expect(lookups).toBe(24);
+    expect(lookups).toBe(48);
   } finally { configured.mockRestore(); }
 });
 
@@ -704,4 +727,41 @@ run('losing the lease during a member read stops the page before detail fetch or
     expect(await db.select().from(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id))).toHaveLength(0);
     expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(0);
   } finally {interrupted.mockRestore();}
+});
+
+
+run('queued Jellyfin reads check current lease and server policy together on every dispatch',async()=>{
+  const f=await fixture(),db=getDb(),id=crypto.randomUUID();
+  const [instance]=await db.update(s.providerInstances).set({settings:{approved:true}}).where(eq(s.providerInstances.id,f.instance.id)).returning();
+  const context={id,kind:'jellyfin.sync',userId:f.user.id,attempts:1,purpose:'scheduled' as const,started:performance.now(),checkpoints:0};
+  await db.insert(s.outboxActions).values({id,kind:context.kind,userId:f.user.id,connectionId:f.connection.id,accountGeneration:f.connection.accountGeneration,state:'running',attempts:1,payload:{}});
+  const captured:providerFetch.ProviderFetchConfig[]=[];
+  const setup=spyOn(providerFetch,'createProviderTransport').mockImplementation(config=>async()=>{
+    captured.push(config);
+    return null;
+  });
+  try {
+    await jobExecution.run(context,async()=>{
+      const read=instanceTransport(instance);
+      for(let i=0;i<5;i++)await read('/Items');
+      expect(captured.every(c=>c.approved===false && c.allowedPorts?.length===0)).toBe(true);
+      const cost=await importCost('queued Jellyfin read authority',async()=>{
+        expect(await captured[0].beforeDispatch!()).toBe('job-policy-checked');
+      });
+      expect(cost).toBe(1);
+      expect(captured[0].approved).toBe(true);
+      await getSql()`update system_settings set value=jsonb_set(value,'{serverAllowlist}','["other.invalid"]'::jsonb) where key='coast'`;
+      await expect(captured[1].beforeDispatch!()).rejects.toThrow('allowlist');
+      await getSql()`update system_settings set value=value-'serverAllowlist' where key='coast'`;
+      await db.update(s.providerInstances).set({settings:{approved:false}}).where(eq(s.providerInstances.id,f.instance.id));
+      await expect(captured[2].beforeDispatch!()).rejects.toBeInstanceOf(JobYield);
+      await db.update(s.providerInstances).set({settings:{approved:true}}).where(eq(s.providerInstances.id,f.instance.id));
+      await db.update(s.users).set({disabled:true}).where(eq(s.users.id,f.user.id));
+      await expect(captured[3].beforeDispatch!()).rejects.toBeInstanceOf(JobYield);
+      await db.update(s.users).set({disabled:false}).where(eq(s.users.id,f.user.id));
+      await db.update(s.outboxActions).set({state:'cancelled'}).where(eq(s.outboxActions.id,id));
+      await expect(captured[4].beforeDispatch!()).rejects.toBeInstanceOf(JobYield);
+      expect(captured.slice(1).every(c=>c.approved===false)).toBe(true);
+    });
+  }finally{setup.mockRestore()}
 });

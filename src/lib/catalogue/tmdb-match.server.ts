@@ -5,7 +5,9 @@ import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import type { AvailableItem, Metadata } from '#lib/providers/contracts.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { providerCache } from '#lib/server/utils/provider-cache.js';
-import { CatalogueIdentityConflict, ingestMetadata, importTmdbTitle, catalogueDetails, loadSeries } from './service.server';
+import { mapConcurrent } from '#lib/server/utils/async.js';
+import { tmdbReadConcurrency } from '#lib/server/security/request-priority.js';
+import { CatalogueIdentityConflict, snapshotPatch, ingestMetadata, importTmdbTitle, catalogueDetails, loadSeries } from './service.server';
 import { insertMovies, prepareShowGroups, freshGuide } from './fresh-titles.server';
 
 type Tmdb = NonNullable<Awaited<ReturnType<typeof getTmdb>>>;
@@ -45,16 +47,22 @@ async function missingIsNull<T>(load: Promise<T>) {
 // Several episodes can name the same parent with only IMDb and TVDB
 // identities. Share the public lookup across pages, never the private match.
 const externalLookup = providerCache<Awaited<ReturnType<Tmdb['findExternalId']>> | null>(256);
+function externalReads(adapter: Tmdb, item: Candidate, kind: 'movie' | 'show' | 'episode', matches: Set<string>, showId?: string) {
+  return idSources.flatMap(source => {
+    const id = item.metadata.externalIds?.[source];
+    if (!id || !(source === 'imdb' ? /^tt\d+$/.test(id) : /^\d+$/.test(id))) return [];
+    return [async () => {
+      const load = () => missingIsNull(adapter.findExternalId(source, id, kind));
+      const found = await (adapter.cacheScope
+        ? externalLookup(JSON.stringify([adapter.cacheScope,kind,source,id]), load) : load());
+      for (const result of found ?? []) if (!showId || result.showId === showId) matches.add(result.id);
+    }];
+  });
+}
+
 async function findExternalIds(adapter: Tmdb, item: Candidate, kind: 'movie' | 'show' | 'episode', showId?: string) {
   const matches = new Set<string>();
-  for (const source of idSources) {
-    const id = item.metadata.externalIds?.[source];
-    if (!id || !(source === 'imdb' ? /^tt\d+$/.test(id) : /^\d+$/.test(id))) continue;
-    const load = () => missingIsNull(adapter.findExternalId(source, id, kind));
-    const found = await (adapter.cacheScope
-      ? externalLookup(JSON.stringify([adapter.cacheScope,kind,source,id]), load) : load());
-    for (const result of found ?? []) if (!showId || result.showId === showId) matches.add(result.id);
-  }
+  for (const read of externalReads(adapter,item,kind,matches,showId)) await read();
   return matches;
 }
 
@@ -109,7 +117,10 @@ async function matchRoot(item: Candidate, adapter: () => Promise<Tmdb | null>, d
 }
 
 async function confirmsSlot(tmdb: Tmdb, item: Candidate, root: string, slot: Metadata) {
-  const resolved = await findExternalIds(tmdb, item, 'episode', root);
+  return slotMatches(item,slot,await findExternalIds(tmdb, item, 'episode', root));
+}
+
+function slotMatches(item: Candidate, slot: Metadata, resolved: Set<string>) {
   if (resolved.size) return resolved.size === 1 && resolved.has(slot.externalId);
   return !idSources.some(source => item.metadata.externalIds?.[source]) &&
     normalizedTitle(slot.title) === normalizedTitle(item.metadata.title);
@@ -130,6 +141,29 @@ export async function misplacedEpisodes(rows: {
       and meta.raw->>'externalId'=i.claim
     join episodes e on e.media_id=m.id
     where (e.show_id,e.season_number,e.episode_number) is distinct from (i.parent,i.season,i.episode)`);
+}
+
+// The source can contain a second file for an already materialized episode.
+// Reuse only a complete, still-visible TMDB pair at the verified position.
+// Missing aliases, changed metadata and exclusions go through ordinary ingest.
+function sameGuidePair(parent: Parent, branch: Metadata, slot: Metadata) {
+  if (branch.externalIds || slot.externalIds || branch.kind!=='season' || slot.kind!=='episode' ||
+      slot.provider!=='tmdb' || branch.provider!=='tmdb' || branch.seasonNumber!==slot.seasonNumber ||
+      branch.externalId!==parent.tmdbId+':season:'+parent.seasonNumber) return sql<boolean>`false`;
+  return sql<boolean>`not ${media.catalogueExcluded} and ${media.kind}='episode'
+    and (${episodes.seasonNumber}<>0 or ${episodes.isSpecial})
+    and exists (
+      select 1 from seasons s join media sm on sm.id=s.media_id and not sm.catalogue_excluded and sm.kind='season'
+        join external_ids x on x.media_id=s.media_id and x.provider='tmdb' and x.media_kind='season'
+          and x.external_id=${branch.externalId}
+        join metadata_snapshots b on b.media_id=s.media_id and b.provider='tmdb' and b.instance_id is null
+          and b.language=${branch.language||'en-US'} and b.region=${branch.region||'GB'}
+          and b.content_hash=coast_catalogue_content(${JSON.stringify(snapshotPatch(branch,undefined,true).raw)}::jsonb)
+        join metadata_snapshots e on e.media_id=${episodes.mediaId} and e.provider='tmdb' and e.instance_id is null
+          and e.language=${slot.language||'en-US'} and e.region=${slot.region||'GB'}
+          and e.content_hash=coast_catalogue_content(${JSON.stringify(slot)}::jsonb)
+      where s.media_id=${episodes.seasonId} and s.show_id=${episodes.showId} and s.season_number=${episodes.seasonNumber}
+    )`;
 }
 
 async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>, direct?: DirectSeasons): Promise<Match> {
@@ -171,13 +205,17 @@ async function matchChild(item: Candidate, parent: Parent, adapter: () => Promis
     if (claimed && claimed !== slot.externalId) return { reason: 'episode-order' };
     if (!claimed && !await confirmsSlot(tmdb, item, parent.tmdbId, slot))
       return { reason: 'episode-identity' };
-    const [occupant] = await getDb().execute<{ title: string; tmdbIds: string[] }>(sql`
-      select m.title, array(select x.external_id from external_ids x
-        where x.media_id=e.media_id and x.provider='tmdb' and x.media_kind='episode') as "tmdbIds"
-      from episodes e join media m on m.id=e.media_id where e.show_id=${parent.showId}
-        and e.season_number=${parent.seasonNumber} and e.episode_number=${episodeNumber}`);
+    const [occupant] = await getDb().select({
+      saved:media,
+      tmdbIds:sql<string[]>`array(select x.external_id from external_ids x
+        where x.media_id=${episodes.mediaId} and x.provider='tmdb' and x.media_kind='episode')`,
+      same:direct && !claimed ? sameGuidePair(parent,canonicalSeason,slot) : sql<boolean>`false`
+    }).from(episodes).innerJoin(media,eq(media.id,episodes.mediaId)).where(and(eq(episodes.showId,parent.showId),
+      eq(episodes.seasonNumber,parent.seasonNumber),eq(episodes.episodeNumber,episodeNumber!)));
     if (occupant && (occupant.tmdbIds.length ? !occupant.tmdbIds.includes(slot.externalId)
-      : normalizedTitle(occupant.title) !== normalizedTitle(slot.title))) return { reason: 'episode-order' };
+      : normalizedTitle(occupant.saved.title) !== normalizedTitle(slot.title))) return { reason: 'episode-order' };
+    if (occupant?.same && occupant.tmdbIds.includes(slot.externalId))
+      return {saved:occupant.saved,tmdbTitle:titleDifference(item.metadata.title,slot.title)};
   }
   const savedSeason = await ingestMetadata(canonicalSeason, { showId: parent.showId });
   if (item.kind === 'season') return { saved: savedSeason };
@@ -273,8 +311,20 @@ export function createTmdbCatalogueMatcher(
     if (!season || !slot || slot.kind !== 'episode' || slot.provider !== 'tmdb' ||
         season.kind !== 'season' || season.provider !== 'tmdb' || season.externalIds || slot.externalIds ||
         season.externalId !== root + ':season:' + number || season.seasonNumber !== number ||
-        slot.seasonNumber !== number || !await confirmsSlot(tmdb, item, root, slot)) return;
-    return {slot, season:{...season, children:undefined}};
+        slot.seasonNumber !== number) return;
+    const resolved = new Set<string>();
+    return {item, slot, season:{...season, children:undefined}, resolved,
+      reads:externalReads(tmdb,item,'episode',resolved,root)};
   }
-  return Object.assign(match, {prepareRoots, verifySlot});
+
+  // Wait for independent season reads first. Admit both identity sources in
+  // bounded waves so siblings can share the existing pre-dispatch SQL check.
+  // Never accept a slot until all claims, including disagreements, have settled.
+  async function confirmSlots(slots: NonNullable<Awaited<ReturnType<typeof verifySlot>>>[]) {
+    const reads = slots.flatMap(slot => slot.reads);
+    for (let i=0; i<reads.length; i+=tmdbReadConcurrency)
+      await mapConcurrent(reads.slice(i,i+tmdbReadConcurrency), tmdbReadConcurrency, read => read());
+    return slots.filter(({item,slot,resolved}) => slotMatches(item,slot,resolved));
+  }
+  return Object.assign(match, {prepareRoots, verifySlot, confirmSlots});
 }

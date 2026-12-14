@@ -18,7 +18,8 @@ import {
 } from '#lib/server/security/provider-fetch.js';
 import { encryptCredential, decryptCredential } from '#lib/server/security/credentials.js';
 import { getFeatureConfig } from '#lib/server/features.js';
-import { getConfig } from '#lib/server/config.js';
+import { getConfig, parseConfig, type CoastConfig } from '#lib/server/config.js';
+import { jobExecution, jobLeaseValidSql, JobYield } from '#lib/server/queue/execution.js';
 import { JellyfinAdapter } from '#lib/providers/jellyfin/adapter.server.js';
 import { COMIC_VINE_BASE_URL, comicSetupNotice, ComicVineAdapter, comicVineCredentialsSchema } from './comic-vine/adapter.server';
 import { authenticatedTmdbTransport } from './tmdb/connection.server';
@@ -359,9 +360,12 @@ export function instanceServerUrl(instance: Pick<typeof providerInstances.$infer
     ? instance.settings.lanUrl : instance.baseUrl;
 }
 
-export async function instanceFetchConfig(
-  instance: Pick<typeof providerInstances.$inferSelect, 'provider' | 'baseUrl' | 'settings'>
-): Promise<ProviderFetchConfig> {
+type ServerInstance = Pick<typeof providerInstances.$inferSelect, 'provider' | 'baseUrl' | 'settings'>;
+export function instanceFetchConfig(instance: ServerInstance) {
+  return checkedInstanceConfig(instance);
+}
+
+async function checkedInstanceConfig(instance: ServerInstance, current?: CoastConfig): Promise<ProviderFetchConfig> {
   const fixed = ['tmdb', 'trakt', 'igdb', 'steam', 'comic-vine'].includes(instance.provider);
   if (
     fixed &&
@@ -378,7 +382,7 @@ export async function instanceFetchConfig(
     throw new Error('Approve private network access to use the Jellyfin LAN URL.');
   // Fixed providers use the exact origin above and HTTPS port 443. Only
   // configurable servers consult the administrator's host and port lists.
-  const config = fixed ? null : await getConfig();
+  const config = fixed ? null : current ?? await getConfig();
   if (
     config &&
     config.serverAllowlist.length &&
@@ -394,10 +398,39 @@ export async function instanceFetchConfig(
   };
 }
 
+// As for Trakt, read the live policy and lease together after queue admission.
+// Start with no allowed ports. Never reuse a completed decision across reads.
+function jellyfinJobRead(instance: typeof providerInstances.$inferSelect): ProviderFetchConfig | undefined {
+  const job = jobExecution.getStore();
+  if (!job?.userId || (job.kind!=='jellyfin.sync' && job.kind!=='jellyfin.bootstrap')) return;
+  const config: ProviderFetchConfig = {
+    provider:'jellyfin', baseUrl:instanceServerUrl(instance), approved:false, allowedPorts:[],
+    async beforeDispatch() {
+      if (jobExecution.getStore()!==job) throw new JobYield();
+      const [current] = await getDb().select({
+        policy:sql<unknown>`(select value from system_settings where key='coast')`,
+        allowed:jobLeaseValidSql(),
+        identity:providerInstances.serverIdentity,
+        settings:providerInstances.settings,
+      }).from(providerInstances).where(and(eq(providerInstances.id,instance.id),eq(providerInstances.enabled,true),
+        eq(providerInstances.provider,'jellyfin'),eq(providerInstances.baseUrl,instance.baseUrl)));
+      if (!current?.allowed || !current.policy || current.identity!==instance.serverIdentity || instance.settings.approved!==true || current.settings.approved!==true ||
+          current.settings.lanUrl!==instance.settings.lanUrl ||
+          current.settings.allowPrivateNetwork!==instance.settings.allowPrivateNetwork) throw new JobYield();
+      const verified = await checkedInstanceConfig(instance,parseConfig(current.policy));
+      if (verified.baseUrl!==config.baseUrl) throw new JobYield();
+      Object.assign(config,verified);
+      return 'job-policy-checked';
+    },
+  };
+  return config;
+}
+
 export function instanceTransport(instance: typeof providerInstances.$inferSelect, signal?: AbortSignal) {
   return async (path: string, init?: RequestInit) => {
     signal?.throwIfAborted();
-    const config = await instanceFetchConfig(instance);
+    const queued = instance.provider==='jellyfin' && (init?.method??'GET')==='GET' ? jellyfinJobRead(instance) : undefined;
+    const config = queued ?? await instanceFetchConfig(instance);
     if (instance.provider === 'trakt' && ['/oauth/token', '/oauth/revoke'].includes(path)) {
       config.baseUrl = 'https://auth.trakt.tv';
       config.allowPrivateNetwork = false;
