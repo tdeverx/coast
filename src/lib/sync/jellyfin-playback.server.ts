@@ -205,6 +205,10 @@ export async function applyJellyfinPlaybackBatch(
       );
       for (const id of applied) handled.add(id);
     }
+    // Retain the user, connection and job locks acquired above. The fresh
+    // receipt query still excludes every local edit, conflict and pending action.
+    const empty = emptyObservations(observations.filter(row=>!handled.has(row.id) && !favouriteOnly.has(row.id)));
+    if (empty.length) for (const id of await seedUnderLock(tx,userId,connectionId,empty)) handled.add(id);
     return { handled, favouriteOnly };
   });
 }
@@ -495,7 +499,17 @@ export async function seedEmptyJellyfinPlayback(
   accountGeneration: string,
   observations: JellyfinPlaybackObservation[]
 ) {
-  const candidates = observations.filter(
+  const candidates = emptyObservations(observations);
+  if (!candidates.length) return new Set<string>();
+  return getDb().transaction(async (tx) => {
+    const connection = await lockPlaybackConnection(tx, userId, connectionId, accountGeneration);
+    if (connection.settings.importPlayback === false) return new Set<string>();
+    return seedUnderLock(tx,userId,connectionId,candidates);
+  });
+}
+
+function emptyObservations(observations: JellyfinPlaybackObservation[]) {
+  return observations.filter(
     (row) =>
       row.kind === 'show' || row.kind === 'season'
         ? row.favourite === false
@@ -508,56 +522,54 @@ export async function seedEmptyJellyfinPlayback(
           (row.duration ?? 0) >= 0 &&
           (row.duration ?? 0) <= 2592000
   );
-  if (!candidates.length) return new Set<string>();
-  return getDb().transaction(async (tx) => {
-    const connection = await lockPlaybackConnection(tx, userId, connectionId, accountGeneration);
-    if (connection.settings.importPlayback === false) return new Set<string>();
-    const eligible = await tx.execute<{ id: string }>(sql`
-      select m.id from media m where m.id in (${sql.join(
-        candidates.map((row) => sql`${row.id}::uuid`),
-        sql`,`
-      )})
-      and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=m.id)
-      and not exists(select 1 from tracking_events t where t.user_id=${userId} and t.media_id=m.id)
-      and not exists(select 1 from sync_values v join provider_connections c on c.id=v.connection_id
-        where c.user_id=${userId} and v.media_id=m.id)
-      and not exists(select 1 from reconciliation_intents r join provider_connections c on c.id=r.connection_id
-        where c.user_id=${userId} and r.work_id=m.id)
-      and not exists(select 1 from outbox_actions a where a.user_id=${userId} and a.state in ('pending','running','failed')
-        and a.payload->>'mediaId'=m.id::text)`);
-    const ids = new Set(eligible.map((row) => row.id));
-    const baselines: (typeof syncValues.$inferInsert)[] = [];
-    for (const row of candidates) {
-      if (!ids.has(row.id)) continue;
-      if (row.favourite !== null)
-        baselines.push({
+}
+
+async function seedUnderLock(tx: WatchTransaction,userId:string,connectionId:string,candidates:JellyfinPlaybackObservation[]) {
+  const eligible = await tx.execute<{ id: string }>(sql`
+    select m.id from media m where m.id in (${sql.join(
+      candidates.map((row) => sql`${row.id}::uuid`),
+      sql`,`
+    )})
+    and not exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=m.id)
+    and not exists(select 1 from tracking_events t where t.user_id=${userId} and t.media_id=m.id)
+    and not exists(select 1 from sync_values v join provider_connections c on c.id=v.connection_id
+      where c.user_id=${userId} and v.media_id=m.id)
+    and not exists(select 1 from reconciliation_intents r join provider_connections c on c.id=r.connection_id
+      where c.user_id=${userId} and r.work_id=m.id)
+    and not exists(select 1 from outbox_actions a where a.user_id=${userId} and a.state in ('pending','running','failed')
+      and a.payload->>'mediaId'=m.id::text)`);
+  const ids = new Set(eligible.map((row) => row.id));
+  const baselines: (typeof syncValues.$inferInsert)[] = [];
+  for (const row of candidates) {
+    if (!ids.has(row.id)) continue;
+    if (row.favourite !== null)
+      baselines.push({
+        connectionId,
+        mediaId: row.id,
+        category: 'favourite',
+        remote: { value: false },
+        agreed: { value: false }
+      });
+    if (row.kind === 'movie' || row.kind === 'episode')
+      baselines.push(
+        {
           connectionId,
           mediaId: row.id,
-          category: 'favourite',
+          category: 'history',
           remote: { value: false },
           agreed: { value: false }
-        });
-      if (row.kind === 'movie' || row.kind === 'episode')
-        baselines.push(
-          {
-            connectionId,
-            mediaId: row.id,
-            category: 'history',
-            remote: { value: false },
-            agreed: { value: false }
-          },
-          {
-            connectionId,
-            mediaId: row.id,
-            category: 'progress',
-            remote: { positionSeconds: 0, durationSeconds: Math.round(row.duration ?? 0) },
-            agreed: { positionSeconds: 0, durationSeconds: 0 }
-          }
-        );
-    }
-    if (baselines.length) await tx.insert(syncValues).values(baselines);
-    return ids;
-  });
+        },
+        {
+          connectionId,
+          mediaId: row.id,
+          category: 'progress',
+          remote: { positionSeconds: 0, durationSeconds: Math.round(row.duration ?? 0) },
+          agreed: { positionSeconds: 0, durationSeconds: 0 }
+        }
+      );
+  }
+  if (baselines.length) await tx.insert(syncValues).values(baselines);
+  return ids;
 }
 
 /** Import current user state, retaining a baseline so remote removals and conflicts are detectable. */

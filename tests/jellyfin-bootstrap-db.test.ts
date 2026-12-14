@@ -463,7 +463,7 @@ run('a screen page shares verified show aliases, keeps title warnings and retrie
   await scan();
   expect(await issues()).toHaveLength(47);
   expect(await active()).toHaveLength(25);
-  expect(cold).toBeLessThan(140);
+  expect(cold).toBeLessThan(100);
 
   const children=await f.context.adapter.items(f.connection.externalUserId!,page.map(item=>item.Id));
   const lookup=pageParentLookup(f.instance.id,children);
@@ -614,7 +614,10 @@ run('cold grouped parents retain authenticated access without becoming listed ce
 
 run('member pages verify the final partial group and retry oversized reads at the same offset',async()=>{
   const f=await fixture(251);
-  await syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  await getDb().delete(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  const cost=await importCost('Jellyfin 251 verified member items',()=>
+    syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context));
+  expect(cost).toBeLessThan(108);
   const pages=f.requests.filter(u=>u.searchParams.get('includeItemTypes')==='Movie,Series,Season,Episode'&&!u.searchParams.has('ids'));
   expect(pages.map(u=>[u.searchParams.get('startIndex'),u.searchParams.get('limit')])).toEqual([['0','250'],['250','250']]);
   expect(await getDb().select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(251);
@@ -630,4 +633,75 @@ run('member pages verify the final partial group and retry oversized reads at th
   expect(page.nextOffset).toBe(150);
   await adapter.library(f.user.id,page.nextOffset!,undefined,'user');
   expect(requests).toEqual([['50','250'],['50','100'],['150','100']]);
+});
+
+run('worker checks a live lease on cold and replayed member pages and rejects an obsolete attempt',async()=>{
+  const f=await fixture(200),db=getDb(),id=crypto.randomUUID();
+  await db.delete(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  await db.insert(s.outboxActions).values({id,userId:f.user.id,connectionId:f.connection.id,
+    accountGeneration:f.connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,lockedAt:new Date(),payload:{}});
+  const scan=async()=>{
+    for(let attempt=0;attempt<4;attempt++){
+      try{return await jobExecution.run({id,userId:f.user.id,kind:'jellyfin.sync',attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},
+        ()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context));}
+      catch(e){if(!(e instanceof JobYield))throw e;}
+    }
+    throw new Error('Member scan did not finish');
+  };
+  const cold=await importCost('Jellyfin 200 worker cold',scan);
+  const values=()=>db.select().from(s.syncValues).where(eq(s.syncValues.connectionId,f.connection.id));
+  expect(await values()).toHaveLength(600);
+  const repeat=await importCost('Jellyfin 200 worker repeat',scan);
+  expect(cold).toBeLessThan(90);
+  expect(repeat).toBeLessThan(74);
+  expect(await values()).toHaveLength(600);
+  await db.update(s.outboxActions).set({attempts:2}).where(eq(s.outboxActions.id,id));
+  f.visible([]);
+  await expect(jobExecution.run({id,userId:f.user.id,kind:'jellyfin.sync',attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},
+    ()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context))).rejects.toBeInstanceOf(JobYield);
+  expect(await db.select().from(s.availability).where(and(eq(s.availability.connectionId,f.connection.id),
+    eq(s.availability.state,'available')))).toHaveLength(200);
+  expect(await values()).toHaveLength(600);
+  expect(await db.select().from(s.trackingEvents).where(eq(s.trackingEvents.userId,f.user.id))).toHaveLength(0);
+});
+
+run('member verification groups existing mappings without granting unseen rows or rewriting rich metadata',async()=>{
+  const f=await fixture(201),db=getDb();
+  f.visible(f.items.slice(0,200));
+  const [first,second]=f.mappings;
+  await db.update(s.providerItems).set({snapshot:{addedAt:'2025-12-12T00:00:00Z'}})
+    .where(and(eq(s.providerItems.instanceId,f.instance.id),eq(s.providerItems.externalId,first.externalId)));
+  await db.update(s.providerItems).set({snapshot:{screenAccess:{proof:true}}})
+    .where(and(eq(s.providerItems.instanceId,f.instance.id),eq(s.providerItems.externalId,second.externalId)));
+  const cost=await importCost('Jellyfin 200 existing unverified member roots',()=>
+    syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context));
+  expect(cost).toBeLessThan(110);
+  const access=await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id));
+  expect(new Set(access.map(row=>row.mediaId))).toEqual(new Set(f.titles.slice(0,200).map(row=>row.id)));
+  const mappings=await db.select().from(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  expect(mappings.filter(row=>row.snapshot.catalogueMatch)).toHaveLength(200);
+  expect(mappings.find(row=>row.externalId===first.externalId)?.snapshot.addedAt).toBe('2025-12-12T00:00:00Z');
+  expect(mappings.find(row=>row.externalId===f.mappings[200].externalId)?.snapshot).toEqual({sharedMetadata:true});
+  expect(await db.select().from(s.metadataSnapshots).where(eq(s.metadataSnapshots.instanceId,f.instance.id))).toHaveLength(0);
+});
+
+run('losing the lease during a member read stops the page before detail fetch or grants',async()=>{
+  const f=await fixture(2),db=getDb(),id=crypto.randomUUID();
+  await db.delete(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id));
+  await db.insert(s.outboxActions).values({id,userId:f.user.id,connectionId:f.connection.id,
+    accountGeneration:f.connection.accountGeneration,kind:'jellyfin.sync',state:'running',attempts:1,lockedAt:new Date(),payload:{}});
+  const read=f.context.adapter.library.bind(f.context.adapter);
+  const interrupted=spyOn(f.context.adapter,'library').mockImplementation(async(...args)=>{
+    const page=await read(...args);
+    await db.update(s.outboxActions).set({attempts:2}).where(eq(s.outboxActions.id,id));
+    return page;
+  });
+  try {
+    await expect(jobExecution.run({id,userId:f.user.id,kind:'jellyfin.sync',attempts:1,purpose:'manual',started:performance.now(),checkpoints:0},
+      ()=>syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context))).rejects.toBeInstanceOf(JobYield);
+    expect(interrupted).toHaveBeenCalledTimes(1);
+    expect(f.requests.some(u=>u.searchParams.has('ids'))).toBe(false);
+    expect(await db.select().from(s.providerItems).where(eq(s.providerItems.instanceId,f.instance.id))).toHaveLength(0);
+    expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,f.connection.id))).toHaveLength(0);
+  } finally {interrupted.mockRestore();}
 });

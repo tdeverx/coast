@@ -115,6 +115,23 @@ async function confirmsSlot(tmdb: Tmdb, item: Candidate, root: string, slot: Met
     normalizedTitle(slot.title) === normalizedTitle(item.metadata.title);
 }
 
+/** Batch only conclusive placement failures of already verified TMDB
+ * episode claims. Unknown claims still need the ordinary remote lookup. */
+export async function misplacedEpisodes(rows: {
+  id: string; claim: string; parent: string; season: number; episode: number;
+}[]) {
+  if (rows.length<2) return [];
+  return getDb().execute<{id:string}>(sql`
+    select distinct i.id from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
+      i(id text,claim text,parent uuid,season integer,episode integer)
+    join external_ids x on x.provider='tmdb' and x.media_kind='episode' and x.external_id=i.claim
+    join media m on m.id=x.media_id and m.kind='episode' and not m.catalogue_excluded
+    join metadata_snapshots meta on meta.media_id=m.id and meta.provider='tmdb'
+      and meta.raw->>'externalId'=i.claim
+    join episodes e on e.media_id=m.id
+    where (e.show_id,e.season_number,e.episode_number) is distinct from (i.parent,i.season,i.episode)`);
+}
+
 async function matchChild(item: Candidate, parent: Parent, adapter: () => Promise<Tmdb | null>, direct?: DirectSeasons): Promise<Match> {
   const number = item.seasonNumber;
   if (number === undefined || number < 0 || !Number.isSafeInteger(number)) return { reason: 'missing-number' };

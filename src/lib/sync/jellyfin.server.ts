@@ -17,9 +17,9 @@ import {
   localSyncValue,
   sameValue,
 } from '#lib/sync/values.server.js';
-import { prepareMusicPlayback, importJellyfinPlayback, seedEmptyJellyfinPlayback, applyJellyfinPlaybackBatch, type JellyfinPlaybackObservation } from '#lib/sync/jellyfin-playback.server.js';
+import { prepareMusicPlayback, importJellyfinPlayback, applyJellyfinPlaybackBatch, type JellyfinPlaybackObservation } from '#lib/sync/jellyfin-playback.server.js';
 import { jellyfinScanProgressSchema, type JellyfinScanProgress } from './jellyfin-progress';
-import { jobCheckpoint, jobExecution, assertJobLease, JobYield, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
+import { jobCheckpoint, jobExecution, assertJobLease, jobLeaseValidSql, JobYield, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
 import { logDiagnostic } from '#lib/server/diagnostics/index.js';
 import * as v from 'valibot';
 import { and, eq, isNull, ne, or, sql, inArray, lte } from 'drizzle-orm';
@@ -43,7 +43,7 @@ import { notifyMany } from '#lib/server/notifications/index.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { ingestMetadata, refreshEpisodeMembership } from '#lib/catalogue/service.server.js';
 import { linkWatch } from './watch-links.server';
-import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity } from '#lib/catalogue/tmdb-match.server.js';
+import { createTmdbCatalogueMatcher, jellyfinCatalogueIdentity, tmdbShowIdentity, misplacedEpisodes } from '#lib/catalogue/tmdb-match.server.js';
 import { anthologySeason, anthologyTmdb } from '#lib/catalogue/anthology.server.js';
 import type { AvailableItem } from '#lib/providers/contracts.js';
 import {captureScreenAccessProof,observeScreenLibraryPage,publishScreenLibraryCensus,sameScreenAccessProof,tryReuseScreenAccess,type ScreenAccessProof} from '#lib/providers/jellyfin/access-proof.server.js';
@@ -287,6 +287,7 @@ async function runJellyfinScan(
   const hydratedItems = new Map<string, AvailableItem>();
   const hierarchyItems = new Map<string, AvailableItem | null>();
   const missingItems = new Map<string,string>();
+  const orderConflicts = new Map<string,string>();
   const unmappedIssues = new Map<string, typeof jellyfinCatalogueIssues.$inferInsert>();
   const listedItems = new Set<string>();
   // Per-member scans verify shared mappings in batches. Their cast, plots and artwork stay in the catalogue.
@@ -317,14 +318,19 @@ async function runJellyfinScan(
       inArray(providerItems.externalId, [...lookedUp])));
     for (const row of mapped) knownItems.set(row.providerItem.externalId, row);
     if (scope === 'library') await prepareMappings(items);
+    else if (!changes && !seed) {
+      const existing = items.filter(item=>knownItems.has(item.id) && (item.kind==='movie' || item.kind==='show'));
+      await prepareMappings(existing,undefined,'existing');
+    }
   }
-  async function prepareMappings(items:AvailableItem[], evidence?: ReadonlyMap<string, VerifiedChild>) {
+  async function prepareMappings(items:AvailableItem[], evidence?: ReadonlyMap<string, VerifiedChild>,
+    mode: 'library'|'member'|'existing' = scope==='library' ? 'library' : 'member') {
     const eligible = items.filter(item => !knownItems.get(item.id)?.providerItem.catalogueMatch &&
       (evidence?.has(item.id) || (item.kind!=='season' && /^\d+$/.test(item.metadata.externalIds?.tmdb??''))));
     if (eligible.length<2) return;
     const linked = await db.transaction(async tx=>{
       await ensureConnected(tx,true);
-      return linkCataloguePage(tx,instance.id,eligible,scope==='library', !changes && !seed ? listedItems : undefined, evidence);
+      return linkCataloguePage(tx,instance.id,eligible,mode, !changes && !seed ? listedItems : undefined, evidence);
     });
     if (!linked.length) return;
     const saved = await sharedMappings().where(and(eq(providerItems.instanceId, instance.id),
@@ -339,7 +345,8 @@ async function runJellyfinScan(
   const matchCatalogue = createTmdbCatalogueMatcher(undefined, { reuseDirectSeasons: userScope && !changes && !seed });
   async function ensureConnected(store: Pick<Database, 'select'> = db, lock = false) {
     const query = store
-      .select({ settings: providerConnections.settings, signature })
+      .select({ settings: providerConnections.settings, signature,
+        lease: lock ? sql<boolean>`true` : jobLeaseValidSql() })
       .from(providerConnections)
       .innerJoin(users, eq(users.id, providerConnections.userId))
       .innerJoin(providerInstances, eq(providerInstances.id, providerConnections.instanceId))
@@ -361,7 +368,8 @@ async function runJellyfinScan(
     if (!current) throw new PermanentActionError('The connected account changed during this task.');
     if(current.signature!==featureSignature)throw new JobYield();
     if(scope==='user'&&!changes&&current.settings.userSyncResetId!==resetId)throw new JobYield();
-    await assertJobLease(store,lock);
+    if (!current.lease) throw new JobYield();
+    if (lock) await assertJobLease(store,true);
     return current;
   }
   let importPlayback = connection.settings.importPlayback !== false;
@@ -402,6 +410,19 @@ async function runJellyfinScan(
       }
     }
     await prepareMappings(items, evidence);
+    // Group remaining direct claims only for stable off-page show mappings.
+    // This negative evidence never creates a mapping or grants access.
+    const claims = [];
+    for (const item of items) {
+      const claim = item.metadata.externalIds?.tmdb;
+      if (item.kind!=='episode' || knownItems.has(item.id) || !item.showId || !claim ||
+          !Number.isSafeInteger(item.seasonNumber) || !Number.isSafeInteger(item.episodeNumber) ||
+          item.seasonNumber!<0 || item.episodeNumber!<0 || item.seasonNumber!>2147483647 || item.episodeNumber!>2147483647) continue;
+      const parent = await lookup(item.showId);
+      if (parent) claims.push({id:item.id,claim,parent:parent.showId,season:item.seasonNumber!,episode:item.episodeNumber!});
+    }
+    const rejected = new Set((await misplacedEpisodes(claims)).map(row=>row.id));
+    for (const row of claims) if (rejected.has(row.id)) orderConflicts.set(row.id,row.parent);
   }
   const importItem = async (item: AvailableItem, ancestry = new Set<string>(), lookup?: ParentLookup): Promise<string | null> => {
     if (missingItems.has(item.id)) return null;
@@ -470,6 +491,7 @@ async function runJellyfinScan(
       }
       if (!sourceShowId) return recordIssue('missing-show');
       pageParent = item.showId && lookup ? await lookup(item.showId) : undefined;
+      if (!known && pageParent && orderConflicts.get(item.id)===pageParent.showId) return recordIssue('episode-order');
       const [parent] = pageParent ? [{mediaId:pageParent.showId,tmdbId:pageParent.tmdbId,storyNumber:null}] : await db.select({
         mediaId: providerItems.mediaId,
         tmdbId: sql<string | null>`provider_items.snapshot->'externalIds'->>'tmdb'`,
@@ -657,10 +679,8 @@ async function runJellyfinScan(
   // rules as a full scan. Only the full census can infer absent items.
   async function applyPlaybackPage(observed: JellyfinPlaybackObservation[]) {
     const { handled, favouriteOnly } = await applyJellyfinPlaybackBatch(userId, connectionId, connection.accountGeneration, observed);
-    const untouched = await seedEmptyJellyfinPlayback(userId, connectionId, connection.accountGeneration,
-      observed.filter(row => !handled.has(row.id) && !favouriteOnly.has(row.id)));
     for(const row of observed) {
-      if (untouched.has(row.id) || handled.has(row.id)) continue;
+      if (handled.has(row.id)) continue;
       if ((await ensureConnected()).settings.importPlayback === false) return false;
       if (favouriteOnly.has(row.id)) {
         await reconcileProviderValue(userId,connectionId,row.id,'favourite',{value:row.favourite},
@@ -950,6 +970,7 @@ async function runJellyfinScan(
       hydratedItems.clear();
       hierarchyItems.clear();
       missingItems.clear();
+      orderConflicts.clear();
       let details: AvailableItem[] = [];
       if (featureConfig.features.screen && page.items.length) {
         await loadMappings(page.items);
@@ -1007,6 +1028,9 @@ async function runJellyfinScan(
         group.push(child);
         siblings.set(source, group);
       }
+      // Keep the first and last update of every page. Coalesce rapid UI
+      // updates between them without changing any durable scan checkpoints.
+      let lastProgress = performance.now();
       for (const [index, item] of items.entries()) {
         await importItem(item, undefined, lookup);
         const source = item.kind === 'show' ? item.id : item.showId;
@@ -1019,8 +1043,10 @@ async function runJellyfinScan(
           await prepareMemberMappings(remaining, pageParentLookup(instance.id, remaining));
         }
         count++;
-        if (!seed && ((index + 1) % 25 === 0 || index === page.items.length - 1))
+        if (!seed && (index===page.items.length-1 || ((index+1)%25===0 && performance.now()-lastProgress>=500))) {
           await report(offset + index + 1, page.total, scope === 'personal' ? filterPhases[filterIndex] : 'scanning');
+          lastProgress = performance.now();
+        }
       }
       await flushPage();
       if(seed)return publishSeed();

@@ -116,11 +116,12 @@ export async function linkCataloguePage(
   tx: CatalogueTransaction,
   instanceId: string,
   items: AvailableItem[],
-  library: boolean,
+  mode: 'library' | 'member' | 'existing',
   listed?: ReadonlySet<string>,
   evidence?: ReadonlyMap<string, VerifiedChild>
 ) {
   const provider = 'jellyfin:' + instanceId;
+  const library = mode==='library', existingMember = mode==='existing';
   const inputs = items.map(item => {
     const verified = evidence?.get(item.id);
     const {slot, season} = verified ?? {};
@@ -153,7 +154,9 @@ export async function linkCataloguePage(
     join media m on m.id=x.media_id and m.kind=i.kind and not m.catalogue_excluded
     join metadata_snapshots meta on meta.media_id=m.id and meta.provider='tmdb' and meta.raw->>'externalId'=i.tmdb
     left join provider_items pi on pi.instance_id=${instanceId} and pi.external_id=i.id
-    where (pi.id is null or (${library} and pi.media_id=m.id and pi.kind=i.kind
+    where ((pi.id is null and ${!existingMember}) or (
+      (${library} or (${existingMember} and i.kind in ('movie','show')))
+      and pi.media_id=m.id and pi.kind=i.kind
       and not (pi.snapshot ? 'catalogueMatch') and not (pi.snapshot ? 'screenAccess')))
       and not exists(select 1 from external_ids o where o.provider=${provider} and o.media_kind=i.kind and o.external_id=i.id)
       and (i.kind in ('movie','show') or (i.kind='season' and i.season>=0 and exists(
@@ -239,7 +242,7 @@ export async function linkCataloguePage(
           addedAt: item.addedAt,
           libraryHash,
           catalogueMatch: jellyfinCatalogueIdentity(item),
-          cataloguePlacement: row.placement
+          cataloguePlacement: existingMember ? undefined : row.placement
         }
       };
     });
@@ -262,36 +265,45 @@ export async function linkCataloguePage(
       then jsonb_build_object('addedAt',provider_items.snapshot->'addedAt') else '{}'::jsonb end`,
         lastSeenAt: new Date()
       },
-      setWhere: sql`provider_items.media_id=excluded.media_id and provider_items.kind=excluded.kind`
+      setWhere: sql`provider_items.media_id=excluded.media_id and provider_items.kind=excluded.kind
+        and (${!existingMember} or not (provider_items.snapshot ?| array['catalogueMatch','screenAccess']))`
     })
     .returning({ id: providerItems.id });
   if (written.length !== fresh.length) throw new Error('A Jellyfin catalogue mapping changed. Retry the page.');
   await tx
     .insert(externalIds)
     .values(fresh.map(({ item, mediaId }) => ({ mediaId, provider, externalId: item.id, mediaKind: item.kind })));
-  await tx.insert(metadataSnapshots).values(
-    fresh.map(({ item, mediaId }) => ({
-      mediaId,
-      provider: 'jellyfin',
-      instanceId,
-      language: item.metadata.language || 'en-US',
-      region: item.metadata.region || 'GB',
-      ...snapshotPatch({ ...item.metadata, externalIds: undefined })
-    }))
-  );
-  const features = fresh.flatMap(({ item, mediaId }) =>
-    item.metadata.tasteFeatures
-      ? [{ workId: mediaId, provider: 'jellyfin', features: item.metadata.tasteFeatures }]
-      : []
-  );
-  if (features.length)
-    await tx
-      .insert(workFeatures)
-      .values(features)
-      .onConflictDoUpdate({
-        target: [workFeatures.workId, workFeatures.provider],
-        set: { features: sql`excluded.features`, updatedAt: new Date() }
-      });
+  if (existingMember) {
+    // An authenticated light page confirms ownership only. As in the
+    // single-item path, leave the shared presentation and taste data alone.
+    await tx.execute(sql`update availability a set state='unavailable' from provider_items pi
+      where a.provider_item_id=pi.id and a.state='available' and a.media_id<>pi.media_id
+        and pi.id in (${sql.join(written.map(row=>sql`${row.id}::uuid`),sql`,`)})`);
+  } else {
+    await tx.insert(metadataSnapshots).values(
+      fresh.map(({ item, mediaId }) => ({
+        mediaId,
+        provider: 'jellyfin',
+        instanceId,
+        language: item.metadata.language || 'en-US',
+        region: item.metadata.region || 'GB',
+        ...snapshotPatch({ ...item.metadata, externalIds: undefined })
+      }))
+    );
+    const features = fresh.flatMap(({ item, mediaId }) =>
+      item.metadata.tasteFeatures
+        ? [{ workId: mediaId, provider: 'jellyfin', features: item.metadata.tasteFeatures }]
+        : []
+    );
+    if (features.length)
+      await tx
+        .insert(workFeatures)
+        .values(features)
+        .onConflictDoUpdate({
+          target: [workFeatures.workId, workFeatures.provider],
+          set: { features: sql`excluded.features`, updatedAt: new Date() }
+        });
+  }
   const ids = fresh.map(({ item }) => item.id);
   await tx
     .delete(jellyfinCatalogueIssues)

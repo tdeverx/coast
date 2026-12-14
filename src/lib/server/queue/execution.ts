@@ -13,6 +13,24 @@ export class JobYield extends Error {
   constructor() { super('Job yielded at a committed checkpoint.'); this.name = 'JobYield'; }
 }
 
+function leaseConditions(execution: Execution) {
+  const policy = execution.userId && execution.kind
+    ? sql`coast_job_allowed(${execution.userId}::uuid,${execution.kind},${execution.payload ?? {}}::jsonb)`
+    : undefined;
+  return and(
+    eq(outboxActions.id,execution.id), eq(outboxActions.state,'running'),
+    eq(outboxActions.attempts,execution.attempts), policy)!;
+}
+
+/** Include a live read check in the caller's statement. Locked writers must
+ * still take the account row first and then call assertJobLease separately. */
+export function jobLeaseValidSql() {
+  const execution = jobExecution.getStore();
+  return execution
+    ? sql<boolean>`exists(select 1 from ${outboxActions} where ${leaseConditions(execution)})`
+    : sql<boolean>`true`;
+}
+
 /** Fence writes in their committing transaction, after the existing connection
  * or account lock so reconnect/reset retains the same lock order. */
 export async function assertJobLease(store:Pick<Database,'select'>|Pick<ReturnType<typeof getSql>,'unsafe'>, lock=false) {
@@ -29,12 +47,7 @@ export async function assertJobLease(store:Pick<Database,'select'>|Pick<ReturnTy
     if(!lease)throw new JobYield();
     return;
   }
-  const policy = execution.userId && execution.kind
-    ? sql`coast_job_allowed(${execution.userId}::uuid,${execution.kind},${execution.payload ?? {}}::jsonb)`
-    : undefined;
-  const query = store.select({id:outboxActions.id}).from(outboxActions).where(and(
-    eq(outboxActions.id,execution.id), eq(outboxActions.state,'running'),
-    eq(outboxActions.attempts,execution.attempts), policy));
+  const query = store.select({id:outboxActions.id}).from(outboxActions).where(leaseConditions(execution));
   const [lease]=await (lock?query.for('update'):query);
   if(!lease)throw new JobYield();
 }
