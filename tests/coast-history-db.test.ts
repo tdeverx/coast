@@ -123,3 +123,26 @@ for(const collision of [true,false])run('Coast Trakt preview across sources, unr
    expect(conflicts).toHaveLength(collision?1:0);
  }finally{mock.mockRestore();}
 });
+
+run('preview replaces unapproved Trakt backfills without losing uncertain deliveries', async () => {
+ const {db,user,connection,preview,generation}=await setup('trakt');
+ const sync=initialTraktSync();
+ sync.export.history=true;
+ await db.update(s.providerConnections).set({settings:{traktSync:sync}}).where(eq(s.providerConnections.id,connection.id));
+ const key='trakt-history-backfill';
+ const scope={userId:user.id,connectionId:connection.id,accountGeneration:generation,kind:'trakt.export'};
+ await db.insert(s.outboxActions).values((['pending','failed'] as const).map(state=>({
+   ...scope,state,compactionKey:key,payload:{category:'history',backfill:true},
+ })));
+ const [marker]=await db.insert(s.syncCheckpoints).values({
+   connectionId:connection.id,kind:'trakt-write:movie:177:1704067200000',cursor:'uncertain',
+ }).returning();
+ const ready=await preview();
+ const save=()=>trakt.updateSyncPreferences(user.id,connection.id,{traktSync:sync,accountGeneration:generation,previewId:ready.id});
+ await save();
+ await expect(save()).rejects.toThrow('Preview');
+ const jobs=await db.select().from(s.outboxActions).where(and(eq(s.outboxActions.connectionId,connection.id),eq(s.outboxActions.compactionKey,key)));
+ expect(jobs.filter(job=>job.state==='cancelled')).toHaveLength(2);
+ expect(jobs.filter(job=>job.state!=='cancelled').map(job=>[job.state,job.payload.previewId])).toEqual([['pending',ready.id]]);
+ expect(await db.select().from(s.syncCheckpoints).where(and(eq(s.syncCheckpoints.connectionId,connection.id),eq(s.syncCheckpoints.kind,marker.kind)))).toEqual([marker]);
+});

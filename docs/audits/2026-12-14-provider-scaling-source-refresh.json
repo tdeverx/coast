@@ -116,7 +116,7 @@
     },
     "src/lib/providers/trakt/access.server.ts": {
       "previous": "d2092ab3cf3331bf13c73f42d09e9351ad051a3efb52142bac7611adea9a584d",
-      "current": "5619c0359f0cd6f5c3c6077a92f7bc14e0832145f98807c5c29e1632360e6969"
+      "current": "8a13d524723b4ecb513de5a742b84a4577ad8bb952de745db7883ed2298d8a46"
     },
     "src/lib/providers/trakt/adapter.server.ts": {
       "previous": "befa1c1565dda6bc1a04882b9adac7298907fdd6959581bd461f2d1fef41d5aa",
