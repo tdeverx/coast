@@ -10,6 +10,7 @@
 
   const query = new URLSearchParams(location.search);
   const gallery = query.get('view') === 'components';
+  const presentation = query.get('timing') === 'stock' ? undefined : 'direct';
 
   let backdrop = $state<'coast' | 'photo' | 'light' | 'dark'>('coast');
   const stageImage = $derived(backdrop === 'coast' ? coastArtwork : dunes);
@@ -57,11 +58,14 @@
     <nav aria-label="lab views">
       <a href="?" aria-current={gallery ? undefined : 'page'}>material</a>
       <a href="?view=components" aria-current={gallery ? 'page' : undefined}>component gallery</a>
+      {#if !gallery}
+        <a href={presentation === 'direct' ? '?timing=stock' : '?'}>{presentation === 'direct' ? 'compare original timing' : 'return to synced timing'}</a>
+      {/if}
     </nav>
   </header>
 
   {#if !gallery}
-  <MaterialScene class="stage" data-backdrop={backdrop} style={'--demo-photo: ' + 'url("' + stageImage + '")'} {appearance} {adaptive} {tintAmount}>
+  <MaterialScene class="stage" data-backdrop={backdrop} style={'--demo-photo: ' + 'url("' + stageImage + '")'} {appearance} {adaptive} {tintAmount} options={{ presentation }}>
     <div class="stage-fill" bind:this={stage}>
       <Material
         dragWithin={stage}
