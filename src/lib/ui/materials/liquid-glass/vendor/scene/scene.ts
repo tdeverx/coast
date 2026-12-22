@@ -72,6 +72,8 @@ import { RESTING_ANGLE, approachAngle, lightAngle, subscribeLight } from "./ligh
 import type { Telemetry } from "./telemetry";
 
 export interface GlassSceneOptions {
+  /** Coast preview experiment. Default keeps the upstream presentation path. */
+  readonly presentation?: "direct";
   /** The element whose content glass refracts. Default: `document.body`. */
   readonly root?: HTMLElement;
   /** Default material for surfaces. Default: "regular". */
@@ -1296,6 +1298,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     if (restyled) for (const surface of surfaces.values()) surface.styleDirty = true;
     measureAll = true;
     scene.requestFrame();
+    if (options.presentation === "direct") scheduleImmediateDraw();
   });
   mutations.observe(root, {
     subtree: true,
@@ -2628,7 +2631,12 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   };
 
   pacer.wake();
-  if (loadedModules) {
+  if (options.presentation === "direct") {
+    Promise.all([import("../render/direct"), import("../capture")]).then(
+      ([render, capturing]) => startEngine(render.createDirectRenderClient, capturing.createCapture),
+      (thrown: unknown) => fail(`The direct glass renderer failed to load: ${String(thrown)}`),
+    );
+  } else if (loadedModules) {
     startEngine(loadedModules.createRenderClient, loadedModules.createCapture);
   } else {
     Promise.all([import("../render/client"), import("../capture")]).then(

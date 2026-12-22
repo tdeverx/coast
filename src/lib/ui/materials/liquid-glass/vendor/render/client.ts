@@ -134,13 +134,13 @@ function drop(message: WorkerMessage): void {
   for (const { bitmap } of message.pictures ?? []) bitmap.close();
 }
 
-type Canvases = Map<
+export type Canvases = Map<
   number,
   { readonly glass: HTMLCanvasElement | null; readonly cast: HTMLCanvasElement | null }
 >;
 
 /** Put what the worker drew on the canvases it is for, all of it in one task. */
-function show(pictures: readonly Picture[], canvases: Canvases): void {
+export function showPictures(pictures: readonly Picture[], canvases: Canvases): void {
   for (const { bitmap, parts } of pictures) {
     for (const part of parts) {
       const canvas = canvases.get(part.surface)?.[part.cast ? "cast" : "glass"];
@@ -251,7 +251,7 @@ export function createRenderClient(options: {
         if (message.epoch !== undefined && message.epoch !== clientEpoch) return drop(message);
         switch (message.type) {
           case "presented": {
-            if (message.pictures) show(message.pictures, canvases);
+            if (message.pictures) showPictures(message.pictures, canvases);
             while (pending.length && (pending[0] ?? Infinity) <= message.sequence) pending.shift();
             if (pending.length) expectResponse();
             else clearTimeout(watchdog);

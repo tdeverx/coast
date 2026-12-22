@@ -5,7 +5,9 @@ type Engine = typeof createGlassScene;
 let loading: Promise<Engine> | undefined;
 let loaded: Engine | undefined;
 
-export function getGlassEngine() { return loaded; }
+export function getGlassEngine(presentation?: "direct") {
+  return presentation === "direct" ? createGlassScene : loaded;
+}
 
 export function loadGlassEngine() {
   return loading ??= Promise.all([

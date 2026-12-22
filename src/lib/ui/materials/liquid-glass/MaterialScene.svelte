@@ -56,7 +56,7 @@
     const fail = (error: unknown) => {
       if (active) console.error('liquid-glass: the engine failed to load', error);
     };
-    const create = getGlassEngine();
+    const create = getGlassEngine(untrack(() => effective.presentation));
     if (create) {
       try { mount(create); } catch (error) { fail(error); }
     } else {
