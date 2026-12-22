@@ -1,0 +1,100 @@
+// Adapted from upstream useActionPress (MIT; see vendor/LICENSE).
+import { createPressMachine, type GlassScene, type Rect } from './vendor';
+import { forecast, lookAhead } from './vendor/scene/ios/forecast';
+
+function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
+  if (!w || !h || (!x && !y && width === w && height === h)) return '';
+  return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
+}
+
+/** Apply the upstream elastic surface response without changing native click or scroll. */
+export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
+  const machine = createPressMachine({ reducedMotion: () => scene.reducedMotion });
+  const view = node.ownerDocument.defaultView;
+  let pointer: number | undefined;
+  let stop: (() => void) | undefined;
+  let play = false;
+  let box: DOMRect;
+  let w = 0;
+  let h = 0;
+  const point = (event: Pick<PointerEvent, 'clientX' | 'clientY'>) => ({
+    x: ((event.clientX - box.left) * w) / box.width,
+    y: ((event.clientY - box.top) * h) / box.height,
+  });
+  const move = (event: PointerEvent) => {
+    if (event.pointerId !== pointer) return;
+    machine.move(point(event));
+    scene.requestFrame();
+  };
+  const touch = (event: TouchEvent) => {
+    if (pointer === undefined || event.targetTouches.length !== 1) return;
+    const sample = event.targetTouches[0];
+    if (sample) {
+      machine.move(point(sample));
+      scene.requestFrame();
+    }
+  };
+  const cancelMotion = () => {
+    stop?.();
+    stop = undefined;
+    if (play) {
+      scene.glide(node, null);
+      node.style.removeProperty('transform');
+    }
+    node.style.removeProperty('--_lg-action-transform');
+  };
+  const release = () => {
+    if (pointer === undefined) return;
+    pointer = undefined;
+    view?.removeEventListener('pointermove', move, true);
+    view?.removeEventListener('pointerup', end, true);
+    view?.removeEventListener('pointercancel', end, true);
+    view?.removeEventListener('blur', release);
+    node.removeEventListener('touchmove', touch);
+    machine.release();
+    scene.requestFrame();
+  };
+  function end(event: PointerEvent) {
+    if (event.pointerId === pointer) release();
+  }
+
+  const down = (event: PointerEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || pointer !== undefined || scene.reducedMotion) return;
+    if (node.matches(':disabled,[aria-disabled=true]')) return;
+    const inner = event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[role=button]');
+    if (inner && inner !== node && node.contains(inner)) return;
+    cancelMotion();
+    box = node.getBoundingClientRect();
+    w = node.offsetWidth;
+    h = node.offsetHeight;
+    if (!box.width || !box.height || !w || !h) return;
+    pointer = event.pointerId;
+    machine.size(w, h);
+    machine.press(point(event));
+    view?.addEventListener('pointermove', move, true);
+    view?.addEventListener('pointerup', end, true);
+    view?.addEventListener('pointercancel', end, true);
+    view?.addEventListener('blur', release);
+    if (scene.controllers && event.pointerType === 'touch') node.addEventListener('touchmove', touch, { passive: true });
+    play = scene.controllers && !node.style.transform && !node.closest('[data-lg-menu-submenu],[data-lg-menu-subpanel]');
+    stop = scene.animate((_now, dt) => {
+      const frame = machine.advance(dt);
+      const transform = transformFor(frame.body, w, h);
+      if (play) {
+        const ahead = frame.moving ? lookAhead(machine.revision, () => forecast(machine, (t) => machine.advance(t))) : undefined;
+        scene.glide(node, { transform }, ahead?.plan((f) => ({ transform: transformFor(f.body, w, h) })));
+      } else if (transform) {
+        node.style.setProperty('--_lg-action-transform', transform);
+      } else {
+        node.style.removeProperty('--_lg-action-transform');
+      }
+      if (!machine.pressed && !frame.moving) cancelMotion();
+      return frame.moving;
+    }, { movesLayout: true });
+  };
+
+  return { down, destroy() {
+    release();
+    cancelMotion();
+  } };
+}
