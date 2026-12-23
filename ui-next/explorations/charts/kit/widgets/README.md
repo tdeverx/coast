@@ -13,3 +13,19 @@ takes plain values, and picks its shape from the space it gets. Motion comes fro
 | `YearTiles` | `values`, `big`, `note` | small, wide, large |
 | `Mix` | `parts` with `name`, `value`, `colour` | all |
 | `Match` | `a`, `b` (faces), `value` from 0 to 1, `big`, `note` | all |
+
+## Instruments and badges
+
+`Instrument` puts anything round on the dash. Small shows only the object, wide sets the
+number beside it, tall and large put it underneath. Pass the object as the child:
+
+```svelte
+<Instrument big="10:46 PM" note="3 episodes before bed"><Gauge … /></Instrument>
+```
+
+Works with `../Gauge`, `../Record` (pass `arm={false}`), `../Rings` and `../Badge`.
+What is inside is inert, so the widget keeps its own press and drag.
+
+`../Badge` is the award itself: `art`, `shape` (`round` finished, `soft` went back to,
+`hex` across media, `scallop` out exploring), `progress` 0 to 1, `count` for repeats, `turn`
+to spin in when it is earned, `held` to pick it up and turn it over with a `back` snippet.

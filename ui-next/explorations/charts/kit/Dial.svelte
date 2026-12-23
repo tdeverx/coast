@@ -1,6 +1,6 @@
 <!-- A day as a clock face. Turn it: the lens clicks from hour to hour and the arms say how much. -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte'; import { Spring } from 'svelte/motion';
+  import { untrack, type Snippet } from 'svelte'; import { Spring } from '../../../system/spring.svelte';
   import { scrubbing, type Scrub } from './scrub.svelte'; import { ticks, minutes } from './scale'; import { reduced, useMoves } from '../../shared/feel';
   let { values, names, marks, scrub, format = minutes, label, hub }: { values: number[]; names: string[]; marks: Record<number, string>; scrub: Scrub; format?: (v: number) => string; label: string; hub?: Snippet<[number]> } = $props();
   const moves = useMoves(), n = $derived(values.length);

@@ -4,7 +4,7 @@
   export type Spine = { id: string; group: number; name: string; done: boolean; here: boolean; score?: number; others?: number };
 </script>
 <script lang="ts">
-  import { untrack } from 'svelte'; import { Spring } from 'svelte/motion'; import { fade } from 'svelte/transition';
+  import { untrack } from 'svelte'; import { Spring } from '../../../system/spring.svelte'; import { fade } from 'svelte/transition';
   import { scrubbing, type Scrub } from './scrub.svelte'; import Lens from './Lens.svelte'; import { reduced, useMoves } from '../../shared/feel'; import { clamp } from './scale';
   let { items, groups, art, scored = false, top = 5, scrub, height = 240, label }: { items: Spine[]; groups: string[]; art: string; scored?: boolean; top?: number; scrub: Scrub; height?: number; label: string } = $props();
   const moves = useMoves(); let width = $state(700), ready = $state(false);
@@ -14,7 +14,7 @@
   const room = $derived(inner - breaks * Math.min(12, inner / items.length)), slot = $derived(room / items.length), seam = $derived(slot > 12 ? 4 : slot > 6 ? 2 : 1);
   const at = $derived(scrub.at);
   // The finger's place among the spines, and how much they lean towards it.
-  const place = new Spring(untrack(() => items.length / 2), untrack(() => moves.spring)), swell = new Spring(0, untrack(() => moves.spring));
+  const place = new Spring(untrack(() => items.length / 2), untrack(() => moves.spring)), swell = new Spring<number>(0, untrack(() => moves.spring));
   let was = false;
   $effect(() => { const to = at; untrack(() => { if (to !== null) place.set(to, { instant: !was || reduced() }); swell.set(to === null || reduced() ? 0 : 1); was = to !== null; }); });
   const boxes = $derived.by(() => {

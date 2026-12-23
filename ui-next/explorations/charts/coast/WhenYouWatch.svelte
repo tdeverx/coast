@@ -3,7 +3,7 @@
   let { amount = 'normal' }: { amount?: Amount } = $props();
   let set = $state('all'); const scrub = new Scrub(), v = $derived(hours(amount, set)), total = $derived(sum(v));
   const short = (h: number) => h === 0 || h === 12 ? hourName(h) : hourName(h);
-  const peak = $derived(v.indexOf(Math.max(...v))), at = $derived(scrub.at);
+  const at = $derived(scrub.at);
   const days = { all: 'a day', week: 'a weekday', end: 'a weekend day' } as Record<string, string>;
   const evening = $derived(Math.round(sum([...v.slice(18), ...v.slice(0, 2)]) / (total || 1) * 100));
 </script>
