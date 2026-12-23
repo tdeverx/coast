@@ -14,6 +14,6 @@
   .deck { position: relative; display: grid; grid-template-columns: 51% 51%; align-items: center; padding: 6px 48px 6px 0; } .sleeve { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; box-shadow: var(--chart-art-edge), 0 18px 40px rgb(0 0 0 / .6); grid-area: 1 / 1; z-index: 1; } .disc { grid-area: 1 / 2; margin-inline-start: -14%; width: 100%; animation: out var(--move) .2s both; } @keyframes out { from { translate: -70% 0; } }
   p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--chart-quiet); font: var(--chart-tick); } p i { width: 22px; height: 10px; border-radius: 3px; } .bright { background: linear-gradient(90deg, rgb(239 130 99 / .14), #ef8263); } .cut { background: linear-gradient(100deg, rgb(255 255 255 / .12) 46%, #fff 46% 56%, rgb(255 255 255 / .12) 56%); }
   .deck + :global(*) { display: flex; } :global(.foot):has(p) { display: flex; gap: 20px; flex-wrap: wrap; }
-  @container (max-width: 560px) { .deck { display: block; padding: 8px 30px 8px 0; } .sleeve { display: none; } .disc { margin: 0; width: 100%; } }
+  @container (max-width: 560px) { .deck { display: block; padding: 8px 40px 8px 0; } .sleeve { display: none; } .disc { margin: 0; width: 100%; } }
   @media (prefers-reduced-motion: reduce) { .disc { animation: none; } }
 </style>
