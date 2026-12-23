@@ -1,0 +1,23 @@
+/* Optional hints, native placeholders, and selected picker values share one secondary ink treatment. */
+.after .menu-row[data-field-row] {
+  --field-note-color:var(--white);
+  --field-note-opacity:calc(var(--control-disabled-opacity) + var(--field-ink-opacity,var(--control-ink-rest-opacity)) - var(--control-ink-rest-opacity));
+}
+.after .menu-row[data-field-row]:is(:disabled,[aria-disabled=true],[data-picker-disabled],[data-field-busy],:has(> :is(input,textarea):disabled)){
+  --field-note-opacity:var(--control-ink-inactive-opacity);
+}
+.after .menu-row[data-field-row] > .field-note,
+.after .menu-row[data-field] > :is(input,textarea)::placeholder {
+  font:var(--row-label)!important;
+  letter-spacing:var(--tracking-normal)!important;
+  color:var(--field-note-color);
+  opacity:var(--field-note-opacity);
+  -webkit-text-fill-color:currentColor;
+}
+.after .menu-row[data-field-choice] > .field-note {margin-inline-end:var(--field-value-end-breathing);}
+@media(forced-colors:active){
+  .after .menu-row[data-field-row]{
+    --field-note-color:GrayText;
+    --field-note-opacity:1;
+  }
+}
