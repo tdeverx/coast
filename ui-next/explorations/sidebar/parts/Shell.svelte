@@ -2,14 +2,14 @@
      exploration's spring: drag it from the edge, throw it shut, and it gives a little when pulled too far. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Spring } from 'svelte/motion';
+  import { Spring } from '../../../system/spring.svelte';
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
   import { Nav, setNav, useHub } from '../system/hub.svelte';
   import { reduced, useMoves } from '../../../system/feel';
   import Pager from './Pager.svelte';
-  let { side = 'right', label, children, foot, blur = true, tint = .9, pages = true, still = false }: { side?: 'left' | 'right'; label: string; children: Snippet; foot?: Snippet; blur?: boolean; tint?: number; pages?: boolean; still?: boolean } = $props();
+  let { onpage, side = 'right', label, children, foot, blur = true, tint = .9, pages = true, still = false }: { onpage?: (page: import('../system/hub.svelte').Page, e?: Event) => void; side?: 'left' | 'right'; label: string; children: Snippet; foot?: Snippet; blur?: boolean; tint?: number; pages?: boolean; still?: boolean } = $props();
   const hub = useHub(), moves = useMoves(), nav = new Nav();
-  setNav(nav);
+  setNav(nav); hub.nav[side] = nav; if (onpage) nav.go = onpage;
   const open = $derived(hub[side]);
   const at = new Spring(0, moves.spring); // 0 is away, 1 is open
   const dir = $derived(side === 'right' ? 1 : -1);
@@ -38,7 +38,7 @@
 <svelte:window onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={e => { if (e.key === 'Escape' && open) { if (nav.page) nav.back(); else hub[side] = false; } }} />
 {#if open || at.current > .002}
   <aside class="shell" class:still data-side={side} aria-label={label} inert={!open} bind:this={panel} style:--off={`${(1 - Math.min(1, at.current)) * 104 * dir}%`} style:--over={Math.max(0, at.current - 1)}>
-    {#if blur}
+    {#if blur && !(hub.dashed && innerWidth >= 768)}
       <div class="veil"><ProgressiveBlur edge={side} size="100%" radius={16} steps={5} trimBands /><ProgressiveBlur edge={side} size="100%" radius={0} tint="black" tintOpacity={tint} /></div>
     {/if}
     <div class="inside">{#if pages}<Pager {side} {foot}>{@render children()}</Pager>{:else}{@render children()}{/if}</div>

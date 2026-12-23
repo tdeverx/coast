@@ -1,6 +1,6 @@
 <!-- Tiles you own. Hold one and everything else makes room for it. -->
 <script lang="ts">
-  import { flip } from 'svelte/animate'; import { Spring } from 'svelte/motion';
+  import { flip } from 'svelte/animate'; import { Spring } from '../../../system/spring.svelte';
   import Shell from '../parts/Shell.svelte'; import WithNav from '../parts/WithNav.svelte'; import Plate from '../../shared/Plate.svelte'; import Face from '../../../system/Face.svelte'; import Faces from '../../../system/Faces.svelte'; import Bar from '../../../system/Bar.svelte'; import Count from '../../../system/Count.svelte'; import Button from '../../../components/Button.svelte'; import Icon, { type IconName } from '../../../components/internal/Icon.svelte';
   import { useHub, clock, type Nav, type Page } from '../system/hub.svelte'; import { useMoves } from '../../../system/feel'; import { titles, next, people, soon, week, tall, minutes, party } from '../../shared/data';
   const hub = useHub(), moves = useMoves();

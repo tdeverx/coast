@@ -25,7 +25,7 @@ export function makeMoves(feel: Feel) {
   return {
     feel, ease, duration, curve,
     /** The same spring for anything a finger or pointer can hold. */
-    spring: { stiffness: .01097 / feel.response ** 2, damping: Math.min(.95, .2094 * zeta / feel.response) },
+    spring: { response: feel.response, bounce: feel.bounce },
     css: `--move:${duration}ms ${curve};--move-time:${duration}ms;--move-curve:${curve};--travel:${feel.travel}px;--step:${feel.step}ms`,
     /** Arrive: rows and tiles, one after the other. */
     arrive(_node: Element, { i = 0, y = feel.travel, x = 0 }: { i?: number; y?: number; x?: number } = {}): TransitionConfig {

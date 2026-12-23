@@ -32,8 +32,14 @@ export class Hub {
   amount = $state({ left: 0, right: 0 });
   left = $state(false);
   right = $state(false);
+  /** On a phone there is no empty space, so the dash takes turns with the sidebar. */
+  dash = $state(new URLSearchParams(location.search).has('dash'));
   reacted = $state<Record<string, string>>({});
   nudged = $state<string[]>([]);
+  /** A dash is showing, and brings its own haze. */
+  dashed = $state(false);
+  /** The page stack of whichever sidebar is showing, so something outside it can open a page in it. */
+  nav: { left?: Nav; right?: Nav } = {};
   #undo: ReturnType<typeof setTimeout> | undefined;
   #tick: ReturnType<typeof setInterval>;
   constructor() {
