@@ -6,7 +6,7 @@
 </script>
 <div class="review">
   {#if open}<div class="card scroller" transition:slide={{ duration: 180 }}>
-    {#if all}<div class="all">{#each ['Instruments', 'Awards', 'Charts', 'Together'] as set}{#if explorations.some(x => x.set === set)}<h3>{set}</h3>{/if}{#each explorations as x, i}{#if x.set === set}<button aria-current={i === at} onclick={() => { go(i); all = false; }}><b>{x.name}</b><span>{x.asks}</span></button>{/if}{/each}{/each}</div>
+    {#if all}<div class="all">{#each ['Calendar', 'Instruments', 'Awards', 'Charts', 'Together'] as set}{#if explorations.some(x => x.set === set)}<h3>{set}</h3>{/if}{#each explorations as x, i}{#if x.set === set}<button aria-current={i === at} onclick={() => { go(i); all = false; }}><b>{x.name}</b><span>{x.asks}</span></button>{/if}{/each}{/each}</div>
     {:else}<p class="idea">{e.asks}</p><dl><dt>Try</dt><dd>{e.tryit}</dd><dt>Takes the place of</dt><dd>{e.replaces}</dd><dt>Coast has this today</dt><dd>{e.has}</dd><dt>Needs</dt><dd>{e.needs}</dd></dl>{/if}
     <div class="tools"><Button actionSize="badge" contentSpec={{ text: all ? 'This one' : 'All of them' }} onclick={() => all = !all} />{#each amounts as [v, name]}<Button actionSize="badge" activeMode="action" active={amount === v} contentSpec={{ text: name }} onclick={() => amount = v} />{/each}</div>
   </div>{/if}
