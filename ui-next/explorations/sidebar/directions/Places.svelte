@@ -1,6 +1,6 @@
 <!-- Left: where you go. Today's Browse sidebar, grown up. -->
 <script lang="ts">
-  import Shell from '../parts/Shell.svelte'; import Group from '../parts/Group.svelte'; import Rows from '../parts/Rows.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import Count from '../../shared/Count.svelte'; import Card from '../parts/Card.svelte'; import Strip from '../parts/Strip.svelte'; import Button from '../../../components/Button.svelte';
+  import Shell from '../parts/Shell.svelte'; import Group from '../parts/Group.svelte'; import Rows from '../parts/Rows.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import Count from '../../../system/Count.svelte'; import Card from '../parts/Card.svelte'; import Strip from '../parts/Strip.svelte'; import Button from '../../../components/Button.svelte';
   import { useHub, useNav, Nav } from '../system/hub.svelte'; import { next, recent } from '../../shared/data';
   const hub = useHub();
   const go = (place: string) => () => { hub.place = place; if (innerWidth < 768) hub.left = false; };

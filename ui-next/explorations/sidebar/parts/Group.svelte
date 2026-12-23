@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { useMoves } from '../../shared/feel';
+  import { useMoves } from '../../../system/feel';
   let { title, count, end, children, i = 0 }: { title?: string; count?: string | number; end?: Snippet; children: Snippet; i?: number } = $props();
   const moves = useMoves();
 </script>

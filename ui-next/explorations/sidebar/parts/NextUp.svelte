@@ -1,6 +1,6 @@
 <!-- NEW. The thing you are in the middle of, one press away. -->
 <script lang="ts">
-  import Plate from '../../shared/Plate.svelte'; import Bar from '../../shared/Bar.svelte'; import Button from '../../../components/Button.svelte'; import { titles, next } from '../../shared/data'; import { useNav } from '../system/hub.svelte';
+  import Plate from '../../shared/Plate.svelte'; import Bar from '../../../system/Bar.svelte'; import Button from '../../../components/Button.svelte'; import { titles, next } from '../../shared/data'; import { useNav } from '../system/hub.svelte';
   let { height = 200, item = next[0] }: { height?: number; item?: (typeof next)[number] } = $props(); const nav = useNav(); const t = $derived(titles[item.title]);
 </script>
 <div style:height={`${height}px`}><Plate art={item.title} fade="none" label={`${t.name}, ${item.line}`} onclick={e => nav.go({ kind: 'title', id: item.title }, e)}>

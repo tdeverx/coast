@@ -1,0 +1,33 @@
+<!-- One field that reaches everything. It answers before you type, and does things without leaving. -->
+<script lang="ts">
+  import { flip } from 'svelte/animate';
+  import Shell from '../parts/Shell.svelte'; import WithNav from '../parts/WithNav.svelte'; import Group from '../parts/Group.svelte'; import Plate from '../../shared/Plate.svelte'; import Face from '../../../system/Face.svelte'; import Field from '../../../components/Field.svelte'; import FieldItem from '../../../components/FieldItem.svelte'; import Button from '../../../components/Button.svelte'; import Icon, { type IconName } from '../../../components/internal/Icon.svelte'; import Asks from '../parts/Asks.svelte';
+  import { useHub, type Nav } from '../system/hub.svelte'; import { useMoves } from '../../../system/feel'; import { allTitles, friends, kindIcon, titles, wide } from '../../shared/data';
+  const hub = useHub(), moves = useMoves(); let q = $state(new URLSearchParams(location.search).get('q') ?? ''), pick = $state(0);
+  type Hit = { id: string; label: string; line: string; words: string; art?: string; face?: (typeof friends)[number]; icon?: IconName; flag?: 'share' | 'glass' | 'season' | 'reflections'; run?: (nav: Nav, e?: Event) => void; verb?: string };
+  const hits: Hit[] = [
+    { id: 'join', label: 'Join Joss and Devi', line: 'Night Ferry', words: 'party night ferry watch together', art: 'night-ferry', icon: 'party', run: n => { hub.joined = true; n.go({ kind: 'party' }); } },
+    { id: 'resume', label: 'Resume Saltglass', line: 'The Low Door', words: 'continue play', art: 'saltglass', icon: 'play', run: (n, e) => n.go({ kind: 'title', id: 'saltglass' }, e) },
+    ...friends.map(f => ({ id: f.id, label: f.name, line: f.title ? titles[f.title].name : 'Online', words: 'friend person ' + (f.title ? titles[f.title].name : ''), art: f.title, face: f, run: (n: Nav, e?: Event) => n.go({ kind: 'friend', id: f.id }, e) })),
+    ...allTitles.map(t => ({ id: t.id, label: t.name, line: t.meta, words: t.kind + ' ' + t.meta, art: t.id, icon: kindIcon[t.kind] as IconName, run: (n: Nav, e?: Event) => n.go({ kind: 'title', id: t.id }, e) })),
+    { id: 'glass', label: 'Liquid glass', line: '', words: 'look appearance personalise settings', icon: 'layers', flag: 'glass' }, { id: 'share', label: 'Share activity', line: '', words: 'privacy hide invisible friends settings', icon: 'friends', flag: 'share' }, { id: 'season', label: 'Seasonal effects', line: '', words: 'snow lights garland settings look personalise', icon: 'sparkle', flag: 'season' },
+    { id: 'profiles', label: 'Switch profile', line: 'Rowan, Pip', words: 'user account home', icon: 'user', run: n => n.go({ kind: 'profiles' }) }, { id: 'settings', label: 'Settings', line: '', words: 'preferences options personalise', icon: 'settings', run: n => n.go({ kind: 'settings' }) }, { id: 'week', label: 'Your week', line: '15h 51m', words: 'stats habits insights watching', icon: 'clock', run: n => n.go({ kind: 'week' }) }, { id: 'inbox', label: 'Inbox', line: '3 new', words: 'notifications', icon: 'bell', run: n => n.go({ kind: 'inbox' }) }
+  ];
+  const found = $derived.by(() => { const s = q.trim().toLowerCase(); if (!s) return hits.filter(h => ['resume', 'mira', 'week', 'settings', 'profiles'].includes(h.id)); return hits.map(h => ({ h, s: h.label.toLowerCase().startsWith(s) ? 3 : h.label.toLowerCase().includes(s) ? 2 : h.words.includes(s) ? 1 : 0 })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 7).map(x => x.h); });
+  $effect(() => { q; pick = 0; });
+  function keys(e: KeyboardEvent, nav: Nav) { if (e.key === 'ArrowDown') { pick = Math.min(found.length - 1, pick + 1); e.preventDefault(); } if (e.key === 'ArrowUp') { pick = Math.max(0, pick - 1); e.preventDefault(); } if (e.key === 'Enter') { const h = found[pick]; if (h?.flag) hub[h.flag] = !hub[h.flag]; else h?.run?.(nav); } }
+</script>
+<Shell label="Find anything"><WithNav>{#snippet children(nav)}
+  <div class="ask" role="search" onkeydowncapture={e => keys(e, nav)}><Field><FieldItem label="Find" icon="search" control={{ kind: 'text', format: 'search', value: q, placeholder: 'People, titles, settings', onvalue: v => q = v }} /></Field><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'close', label: 'Close' }} onclick={() => hub.right = false} /></div>
+  {#if !q && (hub.asks.length || hub.answered)}<Asks max={2} />{/if}
+  <div class="hits">{#each found as h, i (h.id)}<div animate:flip={moves.flip} in:moves.pop out:moves.fold class:lead={i === 0 && !!q && !h.flag}>
+    <Plate art={h.art} fade={i === 0 && q && h.art ? 'none' : 'end'} current={i === pick} label={h.label} onclick={e => h.flag ? hub[h.flag] = !hub[h.flag] : h.run?.(nav, e)}>
+      <div class="hit-row">{#if h.face}<Face person={h.face} size={i === 0 && q ? 56 : 36} ring />{:else}<span class="ic">{#if h.art && !(i === 0 && q)}<img src={wide(h.art)} alt="" />{:else}<Icon name={h.icon!} />{/if}</span>{/if}<span class="two"><strong>{h.label}</strong>{#if h.line}<span>{h.line}</span>{/if}</span>{#if h.flag}<i class="sw" class:on={hub[h.flag]}></i>{/if}</div></Plate></div>
+  {:else}<Plate><div class="none"><strong>Nothing called “{q}”</strong><Button actionSize="small" contentSpec={{ text: 'Request it', icon: 'request' }} /></div></Plate>{/each}</div>
+{/snippet}</WithNav></Shell>
+<style>
+  .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; } .hits { display: grid; gap: var(--hub-gap); }
+  .hit-row { display: flex; align-items: center; gap: 12px; height: 52px; padding-inline: 8px 14px; } .lead .hit-row { height: 136px; align-items: flex-end; padding: 14px; border-radius: var(--glass-surface-radius); background: linear-gradient(transparent, rgb(0 0 0 / .65)); } .lead strong { font: 850 20px/24px var(--font-sans); letter-spacing: -.02em; } .lead .two span { color: rgb(255 255 255 / .85); }
+  .two { flex: 1; text-shadow: 0 1px 6px rgb(0 0 0 / .5); } .ic { width: 36px; height: 36px; border-radius: 11px; overflow: hidden; display: grid; place-items: center; flex: none; background: rgb(255 255 255 / .1); } .ic img { width: 100%; height: 100%; object-fit: cover; } .ic :global(svg) { width: 18px; height: 18px; }
+  .sw { width: 40px; height: 24px; border-radius: 99px; background: rgb(255 255 255 / .18); padding: 3px; transition: background var(--action-feedback); } .sw::after { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: translate var(--move); } .sw.on { background: var(--live); } .sw.on::after { translate: 16px 0; } .none { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; font: var(--title); }
+</style>

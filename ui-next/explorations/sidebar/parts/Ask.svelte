@@ -3,11 +3,11 @@
 <script lang="ts">
   import { Spring } from 'svelte/motion';
   import Plate from '../../shared/Plate.svelte';
-  import Face from '../../shared/Face.svelte';
+  import Face from '../../../system/Face.svelte';
   import Button from '../../../components/Button.svelte';
   import { people } from '../../shared/data';
   import { clock, useHub, type Ask } from '../system/hub.svelte';
-  import { useMoves } from '../../shared/feel';
+  import { useMoves } from '../../../system/feel';
   let { ask, compact = false }: { ask: Ask; compact?: boolean } = $props();
   const hub = useHub(), moves = useMoves(), x = new Spring(0, moves.spring);
   const yes = $derived(ask.kind === 'party' ? 'Join' : 'Accept');
@@ -26,7 +26,7 @@
         <span class="two"><strong>{ask.text}</strong><span>{ask.line}</span></span>
         {#if ask.seconds !== undefined}<b class="nums">{clock(ask.seconds)}</b>{/if}
         <div class="acts">
-          <Button actionSize="small" contentSpec={{ text: yes, icon: ask.kind === 'party' ? 'party' : 'check' }} onclick={() => hub.answer(ask, true)} />
+          {#if compact}<Button actionSize="small" iconShape="circle" contentSpec={{ icon: ask.kind === 'party' ? 'party' : 'check', label: `${yes}, ${ask.text}` }} onclick={() => hub.answer(ask, true)} />{:else}<Button actionSize="small" contentSpec={{ text: yes, icon: 'party' }} onclick={() => hub.answer(ask, true)} />{/if}
           <Button actionSize="small" iconShape="circle" contentSpec={{ icon: 'close', label: `Decline, ${ask.text}` }} onclick={() => hub.answer(ask, false)} />
         </div>
       </div>
@@ -39,8 +39,8 @@
   .reveal { position: absolute; inset-block: 0; display: grid; place-items: center; font: var(--heading); opacity: 0; } .yes { left: 18px; color: var(--live); } .no { right: 18px; color: var(--alert); }
   .drain { position: absolute; inset: 0; border-radius: var(--glass-surface-radius); overflow: hidden; } .drain::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--left) * 100%); background: var(--invite-gold); transition: width 1s linear; }
   .body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px; }
-  .acts { grid-column: 1 / -1; display: flex; gap: 8px; } .acts > :global(:first-child) { flex: 1; } .acts :global(.button:first-child) { width: 100%; }
-  .compact { grid-template-columns: auto minmax(0, 1fr) auto auto; } .compact .acts { grid-column: auto; }
+  .acts { grid-column: 1 / -1; display: flex; gap: 8px; } .body:not(.compact) .acts { > :global(:first-child) { flex: 1; } :global(.button:first-child) { width: 100%; } }
+  .compact { grid-template-columns: auto minmax(0, 1fr) auto auto; } .compact .acts { grid-column: 3; gap: 4px; } .compact:has(b) .acts { grid-column: 4; }
   b { font: 750 14px/20px var(--font-sans); padding-right: 6px; color: #ffe2a6; }
   .two :is(strong, span) { text-shadow: 0 1px 6px rgb(0 0 0 / .4); }
 </style>

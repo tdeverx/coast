@@ -1,6 +1,6 @@
 <script lang="ts">
   import Plate from '../../shared/Plate.svelte';
-  import Face from '../../shared/Face.svelte';
+  import Face from '../../../system/Face.svelte';
   import { people, wide } from '../../shared/data';
   import { useNav, type Hub } from '../system/hub.svelte';
   let { item }: { item: Hub['news'][number] } = $props();
