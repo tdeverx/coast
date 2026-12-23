@@ -126,7 +126,7 @@ export function initialManagedAccess(): ManagedProfileAccess {
 }
 
 export type ProfileDraft = Profile & { pin?: string };
-export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork };
+export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork; /** The account already has a PIN, which it keeps. */ locked?: boolean };
 export type ProfileManagerActions = {
   save: (profile: ProfileDraft) => void | string | Promise<void | string>;
   verifyMember: (username: string, password: string) => HomeMemberProof | Promise<HomeMemberProof>;
@@ -136,7 +136,6 @@ export type ProfileManagerActions = {
   revokeSessions?: (id: string) => Promise<void>;
   cancelPromotion?: (id: string) => Promise<void>;
   promote: (profile: Profile) => string | void | Promise<string | void>;
-  setSkipPicker?: (skip: boolean) => Promise<void>;
   saveOwn?: (profile: OwnProfileDraft) => Promise<void>;
   leave?: (id: string) => Promise<void>;
   forgetDevices?: (id: string) => Promise<void>;

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { closeDb, getDb, getSql } from '../src/lib/server/db';
-import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures, updatePassword } from '../src/lib/server/auth';
+import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures, updatePassword, updateUser, updateUserSettings } from '../src/lib/server/auth';
 import {
-  forgetOwnHomeDevices, listOwnHomeProfiles, opensHomePicker, saveOwnHomeProfile, setSkipSingleProfilePicker,
+  forgetOwnHomeDevices, listOwnHomeProfiles, opensHomePicker, saveOwnHomeProfile,
   beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, linkHomeMember,
   offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember, listHomeLibraries,
 } from '../src/lib/server/auth/home-profiles.server';
@@ -422,7 +422,7 @@ async function linkMember(username:string, pin?:string) {
   const member = await createUser(owner,{username,password}), origin = await ownerSession();
   const verified = await verifyHomeMember(owner,origin.home.sessionId,{username,password},'link-'+username);
   await linkHomeMember(owner,origin.home.sessionId,{proof:verified.proof,...(pin ? {pin} : {})});
-  const [profile] = await listOwnHomeProfiles(member,{profileId:null});
+  const [profile] = await listOwnHomeProfiles(member);
   return {member,origin,profile};
 }
 
@@ -442,22 +442,63 @@ test.skipIf(!enabled)('a linked account without a PIN needs its password unless 
   const again = await chooseHomeProfile(opened.home,kept.token,profile.id,null);
   expect((await authenticateSession(again.token))?.user.id).toBe(member.id);
   expect(await picker(opened.home)).toMatchObject({passwordRequired:false});
-  expect((await listOwnHomeProfiles(member,{profileId:null}))[0].rememberedDevices).toBe(1);
+  expect((await listOwnHomeProfiles(member))[0].rememberedDevices).toBe(1);
 
   // Another signed-in device never inherits it.
   const other = await ownerSession();
   await expect(chooseHomeProfile(other.home,other.token,profile.id,null)).rejects.toMatchObject({status:403});
   // A PIN takes over, and removing it does not revive the remembered password.
-  await saveOwnHomeProfile(member,{profileId:null},{id:profile.id,name:'Member',locked:true,pin:'2468'});
+  await saveOwnHomeProfile(member,{id:profile.id,name:'Member',locked:true,pin:'2468'});
   await expect(chooseHomeProfile(opened.home,again.token,profile.id,null)).rejects.toMatchObject({status:403});
-  await saveOwnHomeProfile(member,{profileId:null},{id:profile.id,name:'Member',locked:false});
+  await saveOwnHomeProfile(member,{id:profile.id,name:'Member',locked:false});
   await expect(chooseHomeProfile(opened.home,again.token,profile.id,null)).rejects.toMatchObject({status:403});
   const restored = await chooseHomeProfile(opened.home,again.token,profile.id,null,password,true);
-  await forgetOwnHomeDevices(member,{profileId:null},profile.id);
+  await forgetOwnHomeDevices(member,profile.id);
   await expect(chooseHomeProfile(opened.home,restored.token,profile.id,null)).rejects.toMatchObject({status:403});
   await chooseHomeProfile(opened.home,restored.token,profile.id,null,password,true);
   await updatePassword(member,password,'Another-password1!');
-  expect(await getSql()`SELECT 1 FROM home_remembered_accounts WHERE user_id=${member.id}`).toHaveLength(0);
+  const rememberedRows = () => getSql()`SELECT 1 FROM home_remembered_accounts WHERE user_id=${member.id}`;
+  expect(await rememberedRows()).toHaveLength(0);
+
+  // An administrator's reset also ends it. The device itself belongs to the home owner and stays signed in.
+  const device = await ownerSession();
+  await chooseHomeProfile(device.home,device.token,profile.id,null,'Another-password1!',true);
+  await chooseHomeProfile(other.home,other.token,profile.id,null,'Another-password1!',true);
+  expect(await rememberedRows()).toHaveLength(2);
+  await updateUser(owner,member.id,{password:'Reset-password1!'});
+  expect(await rememberedRows()).toHaveLength(0);
+});
+
+test.skipIf(!enabled)('an account belongs to one home and takes its name, image and PIN to the next', async () => {
+  const {member,profile} = await linkMember('one-home-member');
+  const image = avatarPacks[0].artwork[1].image;
+  await saveOwnHomeProfile(member,{id:profile.id,name:'Sam',locked:true,pin:'6420',artwork:image});
+  expect((await authenticateSession((await newSession(member)).token))?.user.settings.profile).toMatchObject({displayName:'Sam',avatar:image});
+
+  const neighbour = await createUser(owner,{username:'next-home-owner',password});
+  await updateMemberFeatures(owner,neighbour.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  const token = (await newSession(neighbour)).token, sessionId = (await authenticateSession(token))!.sessionId!;
+  const verify = () => verifyHomeMember(neighbour,sessionId,{username:member.username,password},'one-home');
+  await expect(verify()).rejects.toMatchObject({status:409});
+  await expect((async () => { await getSql()`INSERT INTO home_profiles(owner_id,member_id) VALUES(${neighbour.id},${member.id})`; })()).rejects.toThrow();
+
+  // Someone in a home cannot also start their own.
+  await updateMemberFeatures(owner,member.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  await expect(saveHomeProfile(member,{name:'Second home'})).rejects.toMatchObject({status:409});
+
+  await unlinkHomeMember(member,profile.id,true);
+  const verified = await verify();
+  expect(verified).toMatchObject({name:'Sam',locked:true,artwork:{image}});
+  await linkHomeMember(neighbour,sessionId,{proof:verified.proof});
+  expect(await listOwnHomeProfiles(member)).toMatchObject([{name:'Sam',locked:true,artwork:{image}}]);
+  const [,moved] = await homeProfilePicker(neighbour.id);
+  const home = {sessionId,ownerId:neighbour.id,profileId:null,choosing:false,ownerVerified:true};
+  await expect(chooseHomeProfile(home,token,moved.id,null)).rejects.toMatchObject({status:403});
+  await chooseHomeProfile(home,token,moved.id,'6420');
+
+  // Someone with their own home cannot join another.
+  const device = await ownerSession();
+  await expect(verifyHomeMember(owner,device.home.sessionId,{username:neighbour.username,password},'one-home')).rejects.toMatchObject({status:409});
 });
 
 test.skipIf(!enabled)('an account can change only its own open profile and can leave from a shared device', async () => {
@@ -465,19 +506,11 @@ test.skipIf(!enabled)('an account can change only its own open profile and can l
   const active = await chooseHomeProfile(first.origin.home,first.origin.token,first.profile.id,'1357');
   const opened = await homeOf(active.token);
   for (const id of [second.profile.id,(await saveHomeProfile(owner,{name:'Someone else'})).id])
-    await expect(saveOwnHomeProfile(opened.user,opened.home,{id,name:'Taken',locked:false})).rejects.toMatchObject({status:404});
-  await expect(forgetOwnHomeDevices(opened.user,opened.home,second.profile.id)).rejects.toMatchObject({status:404});
+    await expect(saveOwnHomeProfile(opened.user,{id,name:'Taken',locked:false})).rejects.toMatchObject({status:404});
+  await expect(forgetOwnHomeDevices(opened.user,second.profile.id)).rejects.toMatchObject({status:404});
   await expect(saveHomeProfile(owner,{id:first.profile.id,name:'Renamed by owner'})).rejects.toMatchObject({status:404});
-  await saveOwnHomeProfile(opened.user,opened.home,{id:first.profile.id,name:'My name',locked:true,pin:'9753'});
-  expect(await listOwnHomeProfiles(opened.user,opened.home)).toMatchObject([{name:'My name',locked:true}]);
-
-  // The same account in a second home is out of reach from this one.
-  const neighbour = await createUser(owner,{username:'neighbour-owner',password});
-  await updateMemberFeatures(owner,neighbour.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
-  const [elsewhere] = await getSql()`INSERT INTO home_profiles(owner_id,member_id,name) VALUES(${neighbour.id},${first.member.id},'Elsewhere') RETURNING id`;
-  await expect(saveOwnHomeProfile(opened.user,opened.home,{id:elsewhere.id,name:'Reached'})).rejects.toMatchObject({status:404});
-  expect(await listOwnHomeProfiles(opened.user,opened.home)).toHaveLength(1);
-  expect(await listOwnHomeProfiles(first.member,{profileId:null})).toHaveLength(2);
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'My name',locked:true,pin:'9753'});
+  expect(await listOwnHomeProfiles(opened.user)).toMatchObject([{name:'My name',locked:true}]);
 
   await expect(unlinkHomeMember(opened.user,second.profile.id,true,opened.home.sessionId)).rejects.toMatchObject({status:404});
   await unlinkHomeMember(opened.user,first.profile.id,true,opened.home.sessionId);
@@ -490,9 +523,9 @@ test.skipIf(!enabled)('managed profiles manage their identity, and the owner can
   const origin = await ownerSession(), profile = await saveHomeProfile(owner,{name:'Robin'});
   const chosen = await chooseHomeProfile(origin.home,origin.token,profile.id,null), opened = await homeOf(chosen.token);
   const image = avatarPacks[0].artwork[0].image;
-  await saveOwnHomeProfile(opened.user,opened.home,{id:profile.id,name:'Rob',locked:true,pin:'1122',artwork:image,
+  await saveOwnHomeProfile(opened.user,{id:profile.id,name:'Rob',locked:true,pin:'1122',artwork:image,
     libraries:['x'],maximumRating:'none'});
-  expect(await listOwnHomeProfiles(opened.user,opened.home)).toMatchObject([{name:'Rob',locked:true,managed:true,artwork:{image}}]);
+  expect(await listOwnHomeProfiles(opened.user)).toMatchObject([{name:'Rob',locked:true,managed:true,artwork:{image}}]);
   await expect(unlinkHomeMember(opened.user,profile.id,true,opened.home.sessionId)).rejects.toMatchObject({status:404});
   await saveHomeProfile(owner,{id:profile.id,name:'Rob',locked:true,pin:'3344'});
   await expect(chooseHomeProfile(opened.home,chosen.token,profile.id,'1122')).rejects.toMatchObject({status:403});
@@ -506,9 +539,9 @@ test.skipIf(!enabled)('the owner password opens a profile whose PIN is forgotten
   const solo = await createUser(owner,{username:'solo-owner',password});
   await updateMemberFeatures(owner,solo.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
   expect(await opensHomePicker(solo.id)).toBe(false);
-  await setSkipSingleProfilePicker(solo,false);
+  await updateUserSettings(solo,{skipSingleProfilePicker:false});
   expect(await opensHomePicker(solo.id)).toBe(true);
-  await setSkipSingleProfilePicker(solo,true);
+  await updateUserSettings(solo,{skipSingleProfilePicker:true});
   await saveHomeProfile(solo,{id:'owner',name:'Solo',locked:true,pin:'4321'});
   await saveHomeProfile(solo,{name:'Kid'});
   expect(await opensHomePicker(solo.id)).toBe(true);

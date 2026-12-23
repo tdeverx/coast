@@ -74,7 +74,12 @@
 {/if}
 <dialog {id} class="sidebar-dialog" class:left={side === 'left'} aria-label={label} bind:this={dialog}
   data-sveltekit-preload-data="false" data-sveltekit-preload-code="false"
-  oncancel={event => { event.preventDefault(); onclose(); }}>
+  oncancel={event => {
+    // A file input inside the panel sends its own cancel event up here.
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    onclose();
+  }}>
   {#if open}
     {#if dashboard}
       <div class="dashboard-dock">{@render dashboard()}</div>

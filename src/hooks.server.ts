@@ -62,6 +62,9 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     } : undefined);
     if (session.token) setSessionCookie(event.cookies, session.token, session.expiresAt, event.url);
   }
+  // The server accepts bodies large enough for a profile image, which only signed-in people can send.
+  if (!session && Number(event.request.headers.get('content-length')) > 512 * 1024)
+    return Response.json({ error: 'This request is too large.' }, { status: 413 });
   const homeRoute = event.url.pathname === '/home-profiles' || event.url.pathname === '/api/v1/home-profiles';
   const pickerImage = event.request.method === 'GET' && event.url.pathname.startsWith('/api/v1/profile/avatar/');
   if (event.locals.home?.choosing && !homeRoute && !pickerImage && !['/logout','/setup'].includes(event.url.pathname)) {

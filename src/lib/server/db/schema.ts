@@ -111,27 +111,43 @@ export const userPresence = pgTable('user_presence', {
 export const homeProfiles = pgTable('home_profiles', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  memberId: uuid('member_id').references(() => users.id, { onDelete: 'cascade' }),
-  ownerProfile: boolean('owner_profile').notNull().default(false),
-  pinHash: text('pin_hash'),
+  memberId: uuid('member_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
   maximumRating: integer('maximum_rating'),
   hideUnrated: boolean('hide_unrated').notNull().default(false),
   policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'>>().notNull().default({jellyfin:{}}),
   adminSuspended: boolean('admin_suspended').notNull().default(false),
-  pinFailures: integer('pin_failures').notNull().default(0),
-  pinRetryAt: timestamp('pin_retry_at', { withTimezone: true }),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
   createdAt: createdAt(),
 }, t => [
   index('home_profiles_owner_order_idx').on(t.ownerId, t.createdAt, t.id),
-  uniqueIndex('home_profiles_member_owner_idx').on(t.ownerId,t.memberId),
-  index('home_profiles_member_idx').on(t.memberId),
-  uniqueIndex('home_profiles_primary_idx').on(t.ownerId).where(sql`${t.ownerProfile}`),
+  // An account can be in one home at a time.
+  uniqueIndex('home_profiles_member_idx').on(t.memberId),
   uniqueIndex('home_profiles_claim_idx').on(t.claimHash).where(sql`${t.claimHash} is not null`),
-  check('home_profiles_name_check', sql`char_length(${t.name}) between 1 and 32 and btrim(${t.name}) <> ''`),
+]);
+
+/** The PIN that opens an account's profile. It belongs to the account, whichever home it is in. */
+export const profilePins = pgTable('profile_pins', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  pinHash: text('pin_hash').notNull(),
+  failures: integer('failures').notNull().default(0),
+  retryAt: timestamp('retry_at', { withTimezone: true }),
+});
+
+/** Home links, names and images as they were before they moved to the account. Nothing reads this at runtime. */
+export const homeProfileLegacy = pgTable('home_profile_legacy', {
+  profileId: uuid('profile_id').primaryKey(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  artwork: text('artwork'),
+  ownerProfile: boolean('owner_profile').notNull(),
+  unlinked: boolean('unlinked').notNull(),
+  linkedAt: timestamp('linked_at', { withTimezone: true }).notNull(),
+}, t => [
+  index('home_profile_legacy_owner_idx').on(t.ownerId),
+  index('home_profile_legacy_member_idx').on(t.memberId),
 ]);
 
 export const sessions = pgTable(

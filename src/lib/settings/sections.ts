@@ -38,6 +38,7 @@ export const settingsTitles: Record<string, string> = Object.fromEntries(setting
 export type SettingsSection = (typeof settingsSections)[number][0];
 
 export const preferenceFields = {
+  account: ['skipSingleProfilePicker'],
   features: ['features'],
   collection: ['collection'],
   privacy: ['social', 'shareDemand'],

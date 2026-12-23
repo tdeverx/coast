@@ -335,10 +335,9 @@ run('Library-only browse and details admit only verified personal observations a
     (${seasonItem},${source},${season},${'e'.repeat(32)},'season'),(${showItem},${source},${show},${'f'.repeat(32)},'show')`;
   await db`insert into availability(user_id,connection_id,media_id,provider_item_id,verified_at) values
     (${member.id},${conn},${season},${seasonItem},now()),(${member.id},${conn},${show},${showItem},now())`;
-  // This member owns a home and has linked their password-backed account to another home.
+  // This member's password-backed account is linked to another home.
   await db`update users set password_hash='fixture' where id=${member.id}`;
-  await db`insert into home_profiles(owner_id,member_id,name,owner_profile) values
-    (${member.id},null,'Owner',true),(${admin.id},${member.id},'Linked',false)`;
+  await db`insert into home_profiles(owner_id,member_id) values(${admin.id},${member.id})`;
   const image=spyOn(transport,'secureProviderFetch').mockImplementation(async()=>new Response('RIFF1234WEBPposter',{headers:{'content-type':'image/webp'}}));
   const artwork=(digit:string)=>streamArtwork(member.id,source,digit.repeat(32),'primary',new Request('http://coast.local/artwork'),true);
   try {
@@ -350,7 +349,7 @@ run('Library-only browse and details admit only verified personal observations a
     expect((await artwork('f')).status).toBe(200);
     await db`update availability set verified_at=now()-interval '25 hours' where user_id=${member.id} and media_id=${allowed}`;
     for(const digit of ['c','f']) expect((await artwork(digit)).status).toBe(404);
-    // Passwordless members require their owner's source grant even if they also own a home.
+    // Passwordless members require their owner's source grant.
     await db`update availability set verified_at=now() where user_id=${member.id} and media_id=${allowed}`;
     await db`update users set password_hash=null where id=${member.id}`;
     expect((await artwork('c')).status).toBe(404);

@@ -1,8 +1,8 @@
 <script lang="ts">
- import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
  import ProfileArtworkPicker from '#lib/auth/ui/ProfileArtworkPicker.svelte';
- import Icon from './Icon.svelte';
+ import ProfilePortrait from '#lib/auth/ui/ProfilePortrait.svelte';
+ import Button from './Button.svelte';
  import {message} from '#lib/ui/client.js';
  import {useClient, reportFailure } from '#lib/ui/client-context.js';
  const {fetch:requestAvatar}=useClient();
@@ -87,10 +87,6 @@
       await prepareAvatar(image,version);
     }catch(cause){if(version===avatarVersion&&!controller.signal.aborted)error=message(cause);}finally{if(version===avatarVersion)reading=false;if(providerRequest===controller)providerRequest=undefined;}
   }
-  function clearAvatar() {
-    cancelRead();
-    avatar = null;
-  }
   function chooseImage() {
     if (!uploadInput) return;
     uploadInput.value = '';
@@ -100,29 +96,22 @@
 </script>
 
 <div class="avatar-sources">
-  <AuthSurface>
-    <div class="menu-row current"><AccountIdentity {name} {avatar} detail={reading ? 'Preparing image…' : avatar ? 'Current image' : 'No image'} /></div>
-    <button class="menu-row" type="button" disabled={busy || reading} onclick={chooseImage}>
-      <Icon name="image" size={20} /><span class="menu-row-copy"><span>Upload image</span><small>PNG, JPEG, WebP or GIF up to 5 MB</small></span>
-    </button>
+  <ProfilePortrait {name} image={avatar} />
+  <p class="sr-only" role="status">{reading ? 'Preparing image…' : avatar ? 'Current image' : 'No image'}</p>
+  <div class="source-actions" role="group" aria-label="Image source">
+    <AuthSurface anchor><Button size="segment" icon="image" disabled={busy || reading} title="PNG, JPEG, WebP or GIF up to 5 MB" onclick={chooseImage}>Upload</Button></AuthSurface>
     {#each iconChoices as choice (choice.id)}
-      <button class="menu-row" type="button" disabled={busy || reading} onclick={() => void selectProvider(choice.id)}>
-        <Icon name="link" size={20} /><span class="menu-row-copy"><span>Import from {choice.provider === 'jellyfin' ? 'Jellyfin' : 'Trakt'}</span><small>{choice.name}</small></span>
-      </button>
+      {@const provider = choice.provider === 'jellyfin' ? 'Jellyfin' : 'Trakt'}
+      <AuthSurface anchor><Button size="segment" icon={choice.provider === 'jellyfin' ? 'jellyfin' : 'trakt'} disabled={busy || reading}
+        title={`Import from ${choice.name}`} onclick={() => void selectProvider(choice.id)}>{provider}</Button></AuthSurface>
     {/each}
-    {#if avatar}
-      <button class="menu-row menu-row-danger" type="button" disabled={busy} onclick={clearAvatar}>
-        <Icon name="close" size={20} /><span class="menu-action-label">Remove image</span>
-      </button>
-    {/if}
-  </AuthSurface>
+  </div>
   <input hidden aria-label="Avatar file" type="file" bind:this={uploadInput}
     accept="image/png,image/jpeg,image/webp,image/gif" onchange={selectAvatar} disabled={busy || reading} />
 </div>
 <ProfileArtworkPicker current={avatar} {scrollRoot} onselect={image => { cancelRead(); avatar = image; onselect?.(); }} />
 
 <style>
-  .avatar-sources { display: grid; min-inline-size: 0; }
-  .avatar-sources .current { cursor: default; }
-  .menu-row-copy { flex: 1; min-inline-size: 0; }
+  .avatar-sources { display: grid; justify-items: stretch; min-inline-size: 0; }
+  .source-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--auth-action-gap); }
 </style>

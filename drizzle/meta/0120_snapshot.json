@@ -1,5 +1,5 @@
 {
-  "id": "bc243212-4b4c-48c6-a2b4-88cdc6b3be9d",
+  "id": "2e34af39-e7f2-4bb7-864c-4486a217c0b3",
   "prevId": "966a1b84-dec0-4a49-9b5f-dfc45fbbeaab",
   "version": "7",
   "dialect": "postgresql",
@@ -4523,6 +4523,125 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.home_profile_legacy": {
+      "name": "home_profile_legacy",
+      "schema": "",
+      "columns": {
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "artwork": {
+          "name": "artwork",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_profile": {
+          "name": "owner_profile",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unlinked": {
+          "name": "unlinked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "home_profile_legacy_owner_idx": {
+          "name": "home_profile_legacy_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "home_profile_legacy_member_idx": {
+          "name": "home_profile_legacy_member_idx",
+          "columns": [
+            {
+              "expression": "member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "home_profile_legacy_owner_id_users_id_fk": {
+          "name": "home_profile_legacy_owner_id_users_id_fk",
+          "tableFrom": "home_profile_legacy",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "home_profile_legacy_member_id_users_id_fk": {
+          "name": "home_profile_legacy_member_id_users_id_fk",
+          "tableFrom": "home_profile_legacy",
+          "tableTo": "users",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.home_profiles": {
       "name": "home_profiles",
       "schema": "",
@@ -4540,30 +4659,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "member_id": {
           "name": "member_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "owner_profile": {
-          "name": "owner_profile",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "pin_hash": {
-          "name": "pin_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "libraries": {
           "name": "libraries",
@@ -4598,19 +4698,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "pin_failures": {
-          "name": "pin_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "pin_retry_at": {
-          "name": "pin_retry_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "claim_hash": {
           "name": "claim_hash",
@@ -4660,27 +4747,6 @@
           "method": "btree",
           "with": {}
         },
-        "home_profiles_member_owner_idx": {
-          "name": "home_profiles_member_owner_idx",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "home_profiles_member_idx": {
           "name": "home_profiles_member_idx",
           "columns": [
@@ -4691,23 +4757,7 @@
               "nulls": "last"
             }
           ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "home_profiles_primary_idx": {
-          "name": "home_profiles_primary_idx",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
           "isUnique": true,
-          "where": "\"home_profiles\".\"owner_profile\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4760,12 +4810,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "home_profiles_name_check": {
-          "name": "home_profiles_name_check",
-          "value": "char_length(\"home_profiles\".\"name\") between 1 and 32 and btrim(\"home_profiles\".\"name\") <> ''"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.home_remembered_accounts": {
@@ -8597,6 +8642,58 @@
           "value": "\"playback_shares\".\"video_codec\" in ('h264','hevc') and (\"playback_shares\".\"target\"='vrchat' or \"playback_shares\".\"video_codec\"='h264')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.profile_pins": {
+      "name": "profile_pins",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pin_hash": {
+          "name": "pin_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failures": {
+          "name": "failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profile_pins_user_id_users_id_fk": {
+          "name": "profile_pins_user_id_users_id_fk",
+          "tableFrom": "profile_pins",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.provider_connections": {

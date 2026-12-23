@@ -13,7 +13,6 @@
   let libraryRecovery=$state<string>();
   let scope=$state<HomeAccessScope>();
   let own=$state<OwnProfile[]>([]);
-  let skipPicker=$state(true);
   let imageChoices=$state<{id:string;provider:string;name:string}[]>([]);
   let loading=$state(true);
   let failure=$state('');
@@ -31,7 +30,6 @@
       throw new Error(typeof message === 'string' ? message : 'Could not update profiles. Try again.');
     }
     if (Array.isArray(result.data?.own)) own=result.data.own as OwnProfile[];
-    if (typeof result.data?.skipPicker==='boolean') skipPicker=result.data.skipPicker;
     if (Array.isArray(result.data?.profiles)) publish(result.data.profiles as Profile[]);
     return result.data;
   }
@@ -50,7 +48,6 @@
       if (profile.id === primaryProfile) await refreshRouteDependencies(['session','home-profiles']);
       return typeof result?.warning==='string' ? result.warning : undefined;
     },
-    async setSkipPicker(skip) { await send({command:'skipPicker',skip:String(skip)}); },
     async saveOwn({id,name,locked,pin,artwork}) {
       await send({command:'saveOwn',profile:JSON.stringify({id,name,locked,pin,
         artwork:changedImage(artwork?.image,own.find(profile => profile.id === id)?.artwork?.image)})});
@@ -111,5 +108,5 @@
   </div>
 {:else}
   <ProfileManager {profiles} {libraries} {libraryRecovery} {scope} ownerId={primaryProfile} {actions} admin={!!adminOwner}
-    {own} {ownOnly} {imageChoices} {skipPicker} {onclose} />
+    {own} {ownOnly} {imageChoices} {onclose} />
 {/if}

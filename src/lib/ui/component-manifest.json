@@ -32,6 +32,7 @@
     "usedBy": [
       "src/lib/auth/ui/AccountIdentity.svelte",
       "src/lib/auth/ui/InviterField.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
       "src/lib/ui/components/ActivityHeader.svelte",
       "src/lib/ui/components/FriendRoster.svelte",
       "src/lib/ui/components/Header.svelte",
@@ -44,7 +45,7 @@
   "AvatarPicker": {
     "path": "src/lib/ui/components/AvatarPicker.svelte",
     "elements": [
-      "Icon"
+      "Button"
     ],
     "usedBy": [
       "src/lib/auth/ui/ProfileManager.svelte",
@@ -123,6 +124,7 @@
       "src/lib/ui/cards/editor/PreviewSelect.svelte",
       "src/lib/ui/cards/editor/PreviewToggle.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
+      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/AvatarSidebar.svelte",
       "src/lib/ui/components/CheckInActions.svelte",
       "src/lib/ui/components/ChoiceGroup.svelte",
@@ -494,7 +496,6 @@
       "src/lib/ui/cards/editor/PreviewSelect.svelte",
       "src/lib/ui/cards/editor/PreviewToggle.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
-      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/Button.svelte",
       "src/lib/ui/components/ConnectionCard.svelte",
       "src/lib/ui/components/DetailCard.svelte",
@@ -614,6 +615,7 @@
     "usedBy": [
       "src/lib/auth/ui/ProfileArtworkPicker.svelte",
       "src/lib/auth/ui/ProfilePicker.svelte",
+      "src/lib/auth/ui/ProfilePortrait.svelte",
       "src/lib/media/Gallery.svelte",
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",

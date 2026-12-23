@@ -41,6 +41,7 @@
 
   const activeProfiles = $derived(profiles.filter(profile => profile.promotion !== 'independent' && !profile.unavailable));
   const selected = $derived(activeProfiles.find(profile => profile.id === page.url.searchParams.get('profile')));
+  const selectedId = $derived(selected?.id);
   const owner = $derived(profiles.find(profile => profile.id === ownerId));
   const highlighted = $derived(verifyingOwner ? owner : selected);
   const needsPin = $derived(!!(highlighted && highlighted.locked && !usingPassword && (verifyingOwner || unlocked !== highlighted.id)));
@@ -48,9 +49,16 @@
   const heading = $derived(verifyingOwner ? 'Confirm it’s you' : (needsPin || needsPassword) ? 'Unlock ' + selected?.name : selected?.name ?? 'Who’s watching?');
 
   $effect(() => {
-    const profile = selected;
-    if (!previewPin && profile && !needsPin && !needsPassword)
-      untrack(() => { void selectProfile(profile.id); });
+    // Follow the id, so refreshed details for the same profile do not try to open it again.
+    const id = selectedId;
+    // Opening replaces the sign-in token, so a second attempt during the page change would sign this device out.
+    if (!previewPin && id && unlocked !== id && !needsPin && !needsPassword)
+      untrack(() => { void selectProfile(id); });
+  });
+  $effect.pre(() => {
+    // The browser's Back button changes the profile without using this page's buttons.
+    void selectedId;
+    untrack(resetPassword);
   });
   $effect(() => {
     if (managing) onmanage?.();
@@ -217,11 +225,18 @@
       {/if}
     </div>
   {:else if needsPassword}
-    <form class="auth-stack" onsubmit={unlockPassword}>
-      <AuthSurface><InlineField label="Account password" icon="key"><input name="password" type="password" placeholder="Account password" autocomplete="current-password" required /></InlineField></AuthSurface>
-      {#if !highlighted?.locked}<SettingsSwitch label="Remember password" icon="key" bind:checked={rememberPassword} descriptionBelow
-        description="Anyone using this device can open this profile until you sign out." />{/if}
-      <AuthSurface anchor><Button size="segment" type="submit" disabled={pending}>Continue</Button></AuthSurface>
+    <form class="auth-stack password-form" onsubmit={unlockPassword}>
+      <AuthSurface>
+        <InlineField label="Account password" icon="key"><input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required /></InlineField>
+        {#if !highlighted?.locked}<SettingsSwitch label="Remember on this device" icon="userCheck" bind:checked={rememberPassword} />{/if}
+      </AuthSurface>
+      {#if rememberPassword && !highlighted?.locked}
+        <p class="settings-field-help" role="status">Anyone here can open {highlighted?.name} until you sign out.</p>
+      {/if}
+      <div class="auth-actions">
+        {#if usingPassword && highlighted?.locked}<AuthSurface anchor><Button size="segment" onclick={resetPassword}>Use PIN instead</Button></AuthSurface>{/if}
+        <AuthSurface anchor><Button size="segment" type="submit" icon="arrow" label="Continue" title="Continue" disabled={pending} /></AuthSurface>
+      </div>
     </form>
   {:else if selected}
     <p class="selection-summary" role="status">{previewPin ? 'Profile selected' : pending ? 'Opening profile…' : ''}</p>
@@ -242,7 +257,7 @@
     --media-card-hover-dim: 0.12;
     gap: clamp(calc(2 * var(--auth-action-gap)), 4vw, var(--gutter));
   }
-  .profiles h1 { margin: 0; line-height: var(--leading-tight); }
+  .profiles h1 { margin: 0 0 var(--gutter); line-height: var(--leading-tight); }
   .profile-grid {
     --profile-column-gap: clamp(var(--auth-gap), 4vw, var(--gutter));
     position: relative;

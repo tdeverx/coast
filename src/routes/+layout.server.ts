@@ -41,7 +41,6 @@ export const load = (async ({ locals, depends,params,url }) => {
     settingsPolicy,
     activeHomeProfile:!!locals.home?.profileId,
     canSwitchProfile: !!user && !!home && (!!home.profileId || config.features.homeProfiles),
-    homeProfileName:locals.home?.name,
     linkedHomes:!!user && locals.linkedHomes === true,
     publicRead:config.siteAccess==='public-read-only',
     developerMode:user?.role==='admin'&&config.developerMode,

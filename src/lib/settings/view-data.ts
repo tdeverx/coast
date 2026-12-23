@@ -18,6 +18,7 @@ export function settingsDefaults(settings: Pick<UserSettings, 'collection'>, pol
     social: { audience: 'friends' as const, sections: {}, categories: {}, notifications: {} },
     syncConflictWinner: 'manual',
     clearPlaysOnUnwatch: false,
+    skipSingleProfilePicker: true,
     shareDemand: true,
     listenThreshold: 50,
     fullWidth: true,

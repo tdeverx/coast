@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  forgetOwnHomeDevices, listOwnHomeProfiles, saveOwnHomeProfile, setSkipSingleProfilePicker, skipsSingleProfilePicker,
+  forgetOwnHomeDevices, listOwnHomeProfiles, saveOwnHomeProfile,
   cancelHomePromotion, changeManagedHomeSuspension, chooseHomeProfile, homeAccessScope, homeProfilePicker, listHomeLibraries, linkHomeMember,
   offerHomePromotion, revokeManagedHomeSessions, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
 } from '#lib/server/auth/home-profiles.server.js';
@@ -50,7 +50,7 @@ export const actions = {
           return fail(403,{error:'Choose a managed profile to edit.'});
       }
       const ownerId = adminOwner || home.ownerId;
-      const managedProfiles = async () => (await homeProfilePicker(ownerId,true)).filter(profile=>!adminOwner || !!profile.access);
+      const managedProfiles = async () => (await homeProfilePicker(ownerId,true,home)).filter(profile=>!adminOwner || !!profile.access);
       if (command === 'choose') {
         const session = await chooseHomeProfile(home,token,fields.get('id'),fields.get('pin'),
           String(fields.get('password') ?? ''),fields.get('remember') === 'true');
@@ -61,27 +61,27 @@ export const actions = {
       }
       if (home.choosing && ['own','saveOwn','leave','forgetDevices'].includes(String(command)))
         return fail(403,{error:'Open your profile to manage it.'});
-      if (command === 'own') return {own:await listOwnHomeProfiles(user,home)};
+      if (command === 'own') return {own:await listOwnHomeProfiles(user)};
       if (command === 'saveOwn') {
-        await saveOwnHomeProfile(user,home,JSON.parse(String(fields.get('profile'))));
-        return {own:await listOwnHomeProfiles(user,home)};
+        await saveOwnHomeProfile(user,JSON.parse(String(fields.get('profile'))));
+        return {own:await listOwnHomeProfiles(user)};
       }
       if (command === 'forgetDevices') {
-        await forgetOwnHomeDevices(user,home,fields.get('id'));
-        return {own:await listOwnHomeProfiles(user,home)};
+        await forgetOwnHomeDevices(user,fields.get('id'));
+        return {own:await listOwnHomeProfiles(user)};
       }
       if (command === 'leave') {
         if (home.profileId && fields.get('id') !== home.profileId) return fail(403,{error:'Open that profile to leave its home.'});
         await unlinkHomeMember(user,fields.get('id'),true,home.profileId ? home.sessionId : undefined);
-        return home.profileId ? {destination:'/home-profiles'} : {own:await listOwnHomeProfiles(user,home)};
+        return home.profileId ? {destination:'/home-profiles'} : {own:await listOwnHomeProfiles(user)};
       }
       if (home.choosing || home.profileId || user.id !== home.ownerId || !home.ownerVerified)
         return fail(403,{ error:'Open the owner profile to manage this home.' });
       if (command === 'libraries') {
         const profiles = await managedProfiles();
-        const [libraries,scope,own,skipPicker] = await Promise.all([listHomeLibraries(ownerId),homeAccessScope(ownerId),
-          adminOwner ? [] : listOwnHomeProfiles(user,home),skipsSingleProfilePicker(ownerId)]);
-        return {profiles,libraries,scope,own,skipPicker,libraryRecovery:user.role==='admin'
+        const [libraries,scope,own] = await Promise.all([listHomeLibraries(ownerId),homeAccessScope(ownerId),
+          adminOwner ? [] : listOwnHomeProfiles(user)]);
+        return {profiles,libraries,scope,own,libraryRecovery:user.role==='admin'
           ? 'In Settings → Maintenance, run Jellyfin’s Shared library task, then reopen profiles. The server API key and your connected Jellyfin account must both be valid.'
           : 'Ask a Coast administrator to verify the server API key and run Jellyfin’s Shared library task in Maintenance, then reopen profiles. Keep your own Jellyfin account connected.'};
       }
@@ -111,10 +111,6 @@ export const actions = {
         if (command === 'syncJellyfin') await syncManagedHomeProfile(user,fields.get('id'),adminOwner ?? undefined);
         else await revokeManagedHomeSessions(user,fields.get('id'),adminOwner ?? undefined);
         return {profiles:await managedProfiles()};
-      }
-      if (command === 'skipPicker') {
-        await setSkipSingleProfilePicker(user,fields.get('skip') === 'true');
-        return {skipPicker:await skipsSingleProfilePicker(user.id)};
       }
       if (command === 'verify') return { member:await verifyHomeMember(user,home.sessionId,{
         username:fields.get('username'),password:fields.get('password'),

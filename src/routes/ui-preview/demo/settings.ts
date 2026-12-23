@@ -66,7 +66,7 @@ export function settingsPreviewData(href: string) {
     providers, config, integrationMedia:{gaming:true,comics:true}, allowNotificationSilencing:true,
     defaults:{
       features:{}, collection:collectionPreferences(), social:{audience:'friends',sections:{},categories:{},notifications:{}},
-      syncConflictWinner:'manual', clearPlaysOnUnwatch:false, shareDemand:true, listenThreshold:50,
+      syncConflictWinner:'manual', clearPlaysOnUnwatch:false, skipSingleProfilePicker:true, shareDemand:true, listenThreshold:50,
       fullWidth:true, liquidGlass:true, originalTitles:false, monochromeMissing:true, sanitizeOddReadingPages:true,
       region:'GB', subtitleLanguages:['en'], subtitlesAlways:false, subtitlePrompt:false, preferOriginalAudio:true, autoplayNext:true, autoplayCountdownSeconds:15, notificationLevel:null,
     },

@@ -172,8 +172,6 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
   home_owner_verified: boolean;
   home_enabled: boolean | null;
   linked_homes: boolean;
-  owner_profile: boolean | null;
-  home_name: string | null;
   active_member_id: string | null;
   member_username: string;
   member_email: string | null;
@@ -189,7 +187,7 @@ async function readSessionSnapshot(sql: SQL, tokenHash: string) {
       coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
         and u.access_defaults->>'libraryOnly' is distinct from 'true' end as home_enabled,
     CASE WHEN u.password_hash IS NOT NULL THEN EXISTS(SELECT 1 FROM home_profiles l WHERE l.member_id=u.id) ELSE false END AS linked_homes,
-    p.owner_profile, p.name as home_name, member.id as active_member_id, member.username as member_username, member.email as member_email,
+    member.id as active_member_id, member.username as member_username, member.email as member_email,
     member.settings as member_settings, member.access_defaults as member_access
     FROM sessions s JOIN users u ON u.id = s.user_id AND NOT u.disabled AND coalesce(u.membership_expires_at>now(),true)
     LEFT JOIN home_profiles p ON p.id=s.home_profile_id AND p.owner_id=u.id
@@ -207,7 +205,7 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   const owner = publicUser({ ...session, id: session.user_id });
   if (!session.home_picker && !session.home_profile_id)
     return { user: owner, sessionId: session.id, expiresAt, linkedHomes: session.linked_homes };
-  if (!session.home_enabled || session.home_profile_id && !session.owner_profile && !session.active_member_id)
+  if (!session.home_enabled || session.home_profile_id && !session.active_member_id)
     return null;
   const user = session.active_member_id ? publicUser({
     id: session.active_member_id, username: session.member_username, email: session.member_email,
@@ -216,7 +214,6 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   return { user, sessionId: session.id, expiresAt, home: {
     sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
     choosing: session.home_picker, ownerVerified: session.home_owner_verified,
-    name: session.home_name ?? undefined,
   } };
 }
 
@@ -406,6 +403,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     if (role !== target.role || disabled !== target.disabled || hash) {
       await transaction`DELETE FROM sessions WHERE user_id=${userId}
         OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${userId})`;
+      await transaction`DELETE FROM home_remembered_accounts WHERE user_id=${userId}`;
       await transaction`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;
     }
     return { ...publicUser(row), disabled: row.disabled, hasLocalPassword: !!row.password_hash };
@@ -419,6 +417,7 @@ const userSettingsPatchSchema = v.partial(v.object({
     v.pipe(v.string(), v.uuid()),
   ]),
   clearPlaysOnUnwatch: v.boolean(),
+  skipSingleProfilePicker: v.boolean(),
   features: featureChoicesSchema,
   social: socialSettingsSchema,
   socialNotifications: socialNotificationSettingsSchema,
@@ -542,7 +541,7 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
 
 const resettablePreferences = ['action','syncConflictWinner','clearPlaysOnUnwatch','collection','listenThreshold','fullWidth','liquidGlass',
   'seasonalEffects','originalTitles','monochromeMissing','sanitizeOddReadingPages','region','theme','notificationLevel','notificationsSilenced',
-  'subtitleLanguages','subtitlesAlways','subtitlePrompt','preferOriginalAudio','autoplayNext','autoplayCountdownSeconds'] as const;
+  'subtitleLanguages','subtitlesAlways','subtitlePrompt','preferOriginalAudio','autoplayNext','autoplayCountdownSeconds','skipSingleProfilePicker'] as const;
 
 export async function resetUserSettings(actor: SessionUser | null) {
   const user = requireUser(actor);
