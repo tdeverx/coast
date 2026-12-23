@@ -526,7 +526,7 @@ export async function verifyHomeMember(owner: SessionUser, sessionId: string, in
     throw new AppError(400,'Choose a different Coast member account.');
   await requireNoHome(getSql(),member.id);
   const [pin] = await getSql()`SELECT 1 FROM profile_pins WHERE user_id=${member.id}`;
-  const name = member.settings.profile?.displayName || member.username;
+  const name = member.settings.homeNickname || member.settings.profile?.displayName || member.username;
   const proof = await encryptCredential(JSON.stringify({ kind:'home-link', sessionId, memberId:member.id, expiresAt:Date.now()+300_000 }));
   await getSql()`UPDATE sessions SET home_link_hash=${await hashToken(proof)}
     WHERE id=${sessionId} AND user_id=${owner.id} AND NOT home_picker AND home_profile_id IS NULL`;

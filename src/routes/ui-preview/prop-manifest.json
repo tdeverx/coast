@@ -303,67 +303,6 @@
       }
     ]
   },
-  "AvatarSidebar": {
-    "path": "src/lib/ui/components/AvatarSidebar.svelte",
-    "props": [
-      {
-        "name": "open",
-        "type": "boolean",
-        "optional": false,
-        "bindable": true,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "$bindable(false)",
-        "defaultValue": false
-      },
-      {
-        "name": "avatar",
-        "type": "string | null",
-        "optional": true,
-        "bindable": true,
-        "kind": "text",
-        "nullable": true,
-        "defaultSource": "$bindable(null)",
-        "defaultValue": null
-      },
-      {
-        "name": "reading",
-        "type": "boolean",
-        "optional": true,
-        "bindable": true,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "$bindable(false)",
-        "defaultValue": false
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "optional": false,
-        "bindable": false,
-        "kind": "text",
-        "nullable": false
-      },
-      {
-        "name": "disabled",
-        "type": "boolean",
-        "optional": true,
-        "bindable": false,
-        "kind": "boolean",
-        "nullable": false,
-        "defaultSource": "false",
-        "defaultValue": false
-      },
-      {
-        "name": "choices",
-        "type": "{ id: string; provider: string; name: string }[]",
-        "optional": false,
-        "bindable": false,
-        "kind": "data",
-        "nullable": false
-      }
-    ]
-  },
   "Brand": {
     "path": "src/lib/ui/components/Brand.svelte",
     "props": [

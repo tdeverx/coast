@@ -32,7 +32,6 @@
     "usedBy": [
       "src/lib/auth/ui/AccountIdentity.svelte",
       "src/lib/auth/ui/InviterField.svelte",
-      "src/lib/auth/ui/ProfileManager.svelte",
       "src/lib/ui/components/ActivityHeader.svelte",
       "src/lib/ui/components/FriendRoster.svelte",
       "src/lib/ui/components/Header.svelte",
@@ -45,21 +44,11 @@
   "AvatarPicker": {
     "path": "src/lib/ui/components/AvatarPicker.svelte",
     "elements": [
-      "Button"
+      "Button",
+      "MediaCard"
     ],
     "usedBy": [
       "src/lib/auth/ui/ProfileManager.svelte",
-      "src/lib/ui/components/AvatarSidebar.svelte"
-    ],
-    "dynamicComposition": false
-  },
-  "AvatarSidebar": {
-    "path": "src/lib/ui/components/AvatarSidebar.svelte",
-    "elements": [
-      "AvatarPicker",
-      "Button"
-    ],
-    "usedBy": [
       "src/lib/ui/components/ProfileEditor.svelte"
     ],
     "dynamicComposition": false
@@ -125,7 +114,6 @@
       "src/lib/ui/cards/editor/PreviewToggle.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
       "src/lib/ui/components/AvatarPicker.svelte",
-      "src/lib/ui/components/AvatarSidebar.svelte",
       "src/lib/ui/components/CheckInActions.svelte",
       "src/lib/ui/components/ChoiceGroup.svelte",
       "src/lib/ui/components/CollectionProjectionSettings.svelte",
@@ -614,12 +602,13 @@
     ],
     "usedBy": [
       "src/lib/auth/ui/ProfileArtworkPicker.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
       "src/lib/auth/ui/ProfilePicker.svelte",
-      "src/lib/auth/ui/ProfilePortrait.svelte",
       "src/lib/media/Gallery.svelte",
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
+      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/NextEpisodeScreen.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PartyCard.svelte",
@@ -829,7 +818,7 @@
   "ProfileEditor": {
     "path": "src/lib/ui/components/ProfileEditor.svelte",
     "elements": [
-      "AvatarSidebar",
+      "AvatarPicker",
       "Button"
     ],
     "usedBy": [

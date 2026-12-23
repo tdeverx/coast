@@ -40,7 +40,7 @@
     },
     "src/lib/auth/ui/ProfileManager.svelte": {
       "previous": "46e25f5d1c4bd66267eefd7ab4da35ad82e61fa0b98d9f56356c9cd2e6a471f3",
-      "current": "82262f12389db6b86da3949eaa8d94174ea12dc743c8e26cfe25b56555e43e9c"
+      "current": "26a011fa7edbb8c16c4de3d76cef474f307cbc3f4c350c69f75824809f20b234"
     },
     "src/lib/auth/ui/ProfilePicker.svelte": {
       "previous": "1a8107700d00ab04dc053696c48b239e6ca3a2362facab72349a18d0a00cd70d",
@@ -64,7 +64,7 @@
     },
     "src/lib/server/auth/home-profiles.server.ts": {
       "previous": "4288ce22f8ee8a78a5b518a60a642c7700c57ef720042bc0084a7ddc6784e9b5",
-      "current": "fcc018e2849307483ad797fd7bc3f450a64de22c4acb072c2854c3c5ce0ef713"
+      "current": "f517fe9ec4ffa4faefdc958fa4caf7c8d46ad1c3665fee7ce448a3788c4d91a4"
     },
     "src/lib/server/auth/index.ts": {
       "previous": "8d9df635c75571f531c2adc21101eb7a2889b263a5dc147e0824a98ae6b52f3a",
@@ -77,6 +77,10 @@
     "src/lib/settings/HomeProfileSettings.svelte": {
       "previous": "1e6f71c68b810bf75069be4e7e7f3ad5236b645e1bff2b8920b724bbb848ba3d",
       "current": "af97a915f56c23f36e88f76419a28d913c121053fca5e79cddb0ed28738da3ca"
+    },
+    "src/lib/settings/SettingsField.svelte": {
+      "previous": "d1542d60ba07d401422164a9b9d8a5c33aafc36aa030f3a0787e8923ec705f03",
+      "current": "ddb9911bf84fef63c35218e69a1178be19747ffce30bc451fb4b9090b4a4a069"
     },
     "src/lib/settings/SettingsOverview.svelte": {
       "previous": "5e718990d3a474fb87f521be88576535d4110234f9532a7e544ef83c3fd3626f",
@@ -102,17 +106,21 @@
       "previous": "344945abbc2edc8eff6e6fb54eec521b14a10b2f647846af7035f719b132b3ed",
       "current": "bc6ce522c9a06c11918f0fdca867c6836a280e066189da6c28f6d61e328d477f"
     },
+    "src/lib/settings/settings-surface.css": {
+      "previous": "67800f63d5762597509004a4509c4fc27d8ecf5940cb946a0950ab75e2c195a8",
+      "current": "1a64d7e249a04f3c8c44de66d4d4f5bff19f5833a818676b0886d829370e0fc2"
+    },
     "src/lib/settings/view-data.ts": {
       "previous": "668c8dbb339095483938600ecaeb86fc486b675d00f811192a61e814280da849",
       "current": "f5b1d42d05954f44e7189faaca70bdfb6ffcd7702ce2e2a219cbfe8a3fec0182"
     },
     "src/lib/ui/component-manifest.json": {
       "previous": "beb5eeef5ff68d833745a6e74de2f6fb7836d0508bd05730f82df017b8283d9c",
-      "current": "289454d248bd2779cca3e0aadb80ca13367cf8cb5ed9be571daf16282619f450"
+      "current": "58f16756b4ee838b3bf2a1ecb770f48f826800e08bb786bf976f8b67a394a9bb"
     },
     "src/lib/ui/components/AvatarPicker.svelte": {
       "previous": "6809b20fa90b55cd284508ad788dd1052c9bcb41989aa5bfe1c6242d69a34e50",
-      "current": "997080317a49fd748932c15c15e2a8b1140665950c3f8b807997313c69532528"
+      "current": "26ab70b96a4c5a7b9e1db5bef52eab8c30d1e0cf5daba012b449f63b1b0c501e"
     },
     "src/lib/ui/components/Dialog.svelte": {
       "previous": "96984061f6f58d355a18940b9f0d148d4bbb29462b77563897508d744f2eeebe",
@@ -124,7 +132,7 @@
     },
     "src/lib/ui/components/ProfileEditor.svelte": {
       "previous": "e3af0f934ba875aa23e9ec02f1d98a7f54d026f06d4dea4f223c25fb036e7504",
-      "current": "33173bced6528aa5c5d7fe5644a3db8e6461c04e756e37802b1208fd660879e0"
+      "current": "bc5b589aea93d5c0f3a1cf0662e3326a3fe4720f2cc892ccae1ce2026fcecbf3"
     },
     "src/routes/+layout.server.ts": {
       "previous": "60b2c97dcd313be4eb3b59fbccc0bd13df0e04ae4944864dbbd6bce1db79d36b",
@@ -146,17 +154,9 @@
       "previous": "2bac9f5b6ebf14d9ab7d421a7e657616caeeec344d0070c1e79e1106a5ae24ed",
       "current": "508a3081e0dd3b618676d9cecb47bb818a9396512c50e61ce152caa3993de49c"
     },
-    "src/routes/ui-preview/ComponentSpecimen.svelte": {
-      "previous": "d988009f1be051534811ce06745138ad7033b5db8848c46b7860cad38e90c2c5",
-      "current": "f3328b42a092ebd65ca654b5f5fd8d310ca3237a914b16f4580cd5a874bba57d"
-    },
     "src/routes/ui-preview/Demo.svelte": {
       "previous": "443aa343095a29f0716e8496cd6bb894f13abd92201a42eaffe5b03a3f501381",
-      "current": "3974b5a3594d550e4dcb10bb6b60a0555bc00cb16da1bd4cca2363cf26dbe98f"
-    },
-    "src/routes/ui-preview/catalog.ts": {
-      "previous": "a19d5270f3900a5287935d6b34d204d0e54feaf93f6a12b0c6fd4e0e23f39844",
-      "current": "3612f77e740acb346c506b123769efce58a2aeef334825eeed815f88691d82e1"
+      "current": "54e0d929d0157604f94a2d3e9031b073956b895af70f0aa624a70c1da3907af1"
     },
     "src/routes/ui-preview/demo/settings.ts": {
       "previous": "9a810ba2b631e5447a8570289adf0ad416eb53068fedab44605e22eef4714558",
@@ -168,19 +168,15 @@
     },
     "src/routes/ui-preview/prop-manifest.json": {
       "previous": "df0ffc1e5e23e235bd122819fc9fe82c0ba3251f27cc0a3f068a5230d737ed7c",
-      "current": "0ae0b4d7a35a68173f3fc639c04233a8ac9b1f6fba4f7264edd8975791e98d57"
-    },
-    "src/routes/ui-preview/props.ts": {
-      "previous": "abb90b8308b5346747063eda11833965419905fb296444276943999d44e9b813",
-      "current": "6ace44094ff92a7eb1ebca12e543c1be494a0530e515b520bdda51cb752a5098"
+      "current": "6a22a1c2e3c17b195681a57b98bc4c7564860319e173c32f3d43583c52c4f3e4"
     },
     "src/routes/ui-preview/reference.ts": {
       "previous": "c9faebecc7c32988653b2b8bc45f27f9050ab70d5aad3a9834957417d7115891",
-      "current": "844ebcce10be68418701ddc13513bcd432b63aa7814d4e1aeabb5b9a990e137a"
+      "current": "14534236d58e4908f7d2c3deeb3831298d404209ee3d78e40976674995e46f0c"
     },
     "src/routes/ui-preview/usage.json": {
       "previous": "e578f85384bfe2e3b302d69bbd63491791b4c82f3d91f6aacf2c4e55418f93c6",
-      "current": "33d558076245e55e4fbe6b2a1346440233cdcf53d4f8351dc5c330821cbb0a27"
+      "current": "343368df25f51436d8ec8540d6448f4e1a078f72a06191bbb6330e0322f90d9c"
     },
     "tests/avatar-picker-lifetime.test.ts": {
       "previous": "b706d2b9825363b4f81b43a0b8f2b063d1fc5a1a53d770ccf7367bb3aa7f4321",

@@ -314,3 +314,8 @@
 }
 
 .settings-frame .select-panel .current .field-value { text-align: end; }
+
+/* The profile picker's avatar and name, at the top of the panels that edit them. */
+.settings-portrait { display: grid; justify-items: center; gap: var(--auth-action-gap); padding-block: var(--auth-gap); }
+.settings-portrait > .media-card { inline-size: min(100%, calc(4 * var(--gutter))); }
+.settings-portrait-name { font-size: var(--text-md); font-weight: var(--weight-semibold); text-align: center; overflow-wrap: anywhere; }

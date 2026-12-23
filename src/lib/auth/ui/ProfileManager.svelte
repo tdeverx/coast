@@ -8,16 +8,17 @@
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
+  import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import ManagedHomeAccessFields from './ManagedHomeAccessFields.svelte';
   import { initialManagedAccess, ratings, profileArtwork, type HomeAccessScope, type OwnProfile, type OwnProfileDraft, type Profile, type ProfileLibrary, type ProfileDraft, type HomeMemberProof, type ProfileManagerActions } from '#lib/auth/home-profile.js';
-  import Avatar from '#lib/ui/components/Avatar.svelte';
   import AvatarPicker from '#lib/ui/components/AvatarPicker.svelte';
-  import ProfilePortrait from '#lib/auth/ui/ProfilePortrait.svelte';
-  import ProfilePin from './ProfilePin.svelte';
+  import MediaCard from '#lib/ui/components/MediaCard.svelte';
   import '#lib/settings/settings-surface.css';
   import { untrack } from 'svelte';
+
+  type PinChoice = { locked: boolean; pin?: string };
 
   // The drawer uses the composed page backdrop through the shared Settings glass.
   setArtworkSample(undefined);
@@ -27,13 +28,13 @@
     /** This account's profile in someone else's home. There is at most one. */
     own?: OwnProfile[]; ownOnly?: boolean; imageChoices?: { id: string; provider: string; name: string }[];
   } = $props();
-  let screen = $state<'list' | 'add' | 'editor' | 'artwork' | 'promote' | 'link' | 'link-pin' | 'link-confirm' | 'link-no-pin' | 'link-ready' | 'linked' | 'own' | 'profile-pin' | 'profile-confirm'>(untrack(() => ownOnly && own.length === 1 ? 'own' : 'list'));
+  let screen = $state<'list' | 'add' | 'editor' | 'artwork' | 'promote' | 'link' | 'link-setup' | 'linked' | 'own'>(untrack(() => ownOnly && own.length === 1 ? 'own' : 'list'));
   let ownDraft = $state<OwnProfileDraft | undefined>(untrack(() => ownOnly && own.length === 1 ? structuredClone($state.snapshot(own[0])) : undefined));
   let readingImage = $state(false);
   let leaving = $state(false);
   let draft = $state<ProfileDraft>();
   let member = $state<HomeMemberProof>();
-  let memberPin = $state('');
+  let memberPin = $state<PinChoice>({ locked: true });
   let signInReady = $state(false);
   let signInError = $state('');
   let scroll = $state<HTMLDivElement>();
@@ -47,11 +48,14 @@
   const ownOriginal = $derived(own.find(profile => profile.id === ownDraft?.id));
   // Both editors share the image and PIN screens.
   const editing = $derived(ownDraft ?? draft);
+  /** Whose profile these steps are about, shown as it is in the picker. */
+  const subject = $derived(editing ? { name: pickerName(editing) || 'New profile', image: editing.artwork?.image, username: draft?.linkedAccount?.username }
+    : member ? { name: member.name, image: member.artwork?.image, username: member.username } : undefined);
+  const chooseImage = $derived((screen === 'own' || screen === 'editor') && !working ? () => { screen = 'artwork'; } : undefined);
   const titles = $derived({
-    list: ownOnly ? 'Your profiles' : 'Manage profiles', own: 'Your profile', 'link-no-pin': 'Skip the PIN?', 'link-ready': 'Link account', add: 'Add profile', editor: original?.name ?? 'Create profile',
+    list: ownOnly ? 'Your profiles' : 'Manage profiles', own: 'Your profile', 'link-setup': 'Link account', add: 'Add profile', editor: original ? 'Edit profile' : 'Create profile',
     artwork: 'Choose image', promote: 'Promote to own account', link: 'Link a Coast account',
-    'profile-pin': 'Set a profile PIN', 'profile-confirm': 'Confirm the PIN',
-    'link-pin': 'Set a profile PIN', 'link-confirm': 'Confirm the PIN', linked: original?.name ?? 'Linked account',
+    linked: 'Linked account',
   });
   const formId = $props.id();
 
@@ -68,6 +72,17 @@
     failure = ''; leaving = false;
     screen = 'own';
   }
+
+  /** The name the picker will show once this draft is saved. */
+  function pickerName({name, account}: Profile | OwnProfileDraft) {
+    return account ? account.nickname.trim() || account.displayName.trim() || account.username : name.trim();
+  }
+
+  /** Asking for a PIN needs four digits here, or one that is already saved. */
+  const pinReady = (profile: PinChoice, saved?: boolean) => !profile.locked || (profile.pin ? profile.pin.length === 4 : !!saved);
+  const editReady = $derived(admin || !!previewPassword || !editing || pinReady(editing,(ownDraft ? ownOriginal : original)?.locked));
+  const linkReady = $derived(!!member && (member.locked || pinReady(memberPin)));
+  const chosenPin = (profile: PinChoice) => profile.locked && profile.pin ? profile.pin : undefined;
 
   function returnToEditor() {
     screen = ownDraft ? 'own' : 'editor';
@@ -86,13 +101,8 @@
       case 'editor': screen = original ? 'list' : 'add'; draft = undefined; break;
       case 'artwork': returnToEditor(); break;
       case 'promote': screen = 'editor'; break;
-      case 'link-no-pin': screen = 'link-pin'; break;
       case 'link': signInError = ''; signInReady = false; screen = 'add'; break;
-      case 'link-ready':
-      case 'link-pin': member = undefined; memberPin = ''; screen = 'link'; break;
-      case 'link-confirm': memberPin = ''; screen = 'link-pin'; break;
-      case 'profile-pin':
-      case 'profile-confirm': memberPin = ''; returnToEditor(); break;
+      case 'link-setup': member = undefined; screen = 'link'; break;
     }
   }
 
@@ -105,7 +115,8 @@
     try {
       member = await actions.verifyMember(String(fields.get('username') ?? ''), String(fields.get('password') ?? ''));
       signInReady = false;
-      screen = member.locked ? 'link-ready' : 'link-pin';
+      memberPin = { locked: true };
+      screen = 'link-setup';
     } catch (error) {
       signInError = error instanceof Error ? error.message : 'Could not verify this account.';
     } finally {
@@ -113,39 +124,12 @@
     }
   }
 
-  function setMemberPin(pin: string) {
-    memberPin = pin;
-    screen = screen === 'profile-pin' ? 'profile-confirm' : 'link-confirm';
-    return true;
-  }
-
-  async function confirmMemberPin(pin: string) {
-    if (!member || pin !== memberPin) return false;
-    try {
-      await actions.linkMember(member, pin);
-      member = undefined;
-      memberPin = '';
-      screen = 'list';
-      return true;
-    } catch (error) {
-      return error instanceof Error ? error.message : 'Could not link this account.';
-    }
-  }
-
-  function confirmProfilePin(pin: string) {
-    if (!editing || pin !== memberPin) return false;
-    editing.locked = true;
-    editing.pin = pin;
-    memberPin = '';
-    returnToEditor();
-    return true;
-  }
-
-  /** Links without choosing a PIN here. An account that already has one keeps it. */
-  function linkAccount() {
+  function linkAccount(event: SubmitEvent) {
+    event.preventDefault();
+    if (!member || !linkReady) return;
+    const linked = member, pin = linked.locked ? undefined : chosenPin(memberPin);
     void run(async () => {
-      if (!member) return;
-      await actions.linkMember(member);
+      await actions.linkMember(linked, pin);
       member = undefined;
       screen = 'list';
     });
@@ -155,13 +139,9 @@
     event.preventDefault();
     const profile = ownDraft;
     const save = actions.saveOwn;
-    if (!profile?.name.trim() || !save) return;
-    if (profile.locked && !profile.pin && !ownOriginal?.locked) {
-      screen = 'profile-pin';
-      return;
-    }
+    if (!profile?.name.trim() || !editReady || !save) return;
     void run(async () => {
-      await save({ ...profile, name: profile.name.trim() });
+      await save({ ...profile, name: profile.name.trim(), pin: chosenPin(profile) });
       if (ownOnly && own.length <= 1) onclose();
       else { ownDraft = undefined; screen = 'list'; }
     });
@@ -194,14 +174,10 @@
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!name || !draft) return;
+    if (!name || !draft || !pinReady) return;
     const profile = draft;
-    if (!admin && !previewPassword && profile.locked && !profile.pin && !original?.locked) {
-      screen = 'profile-pin';
-      return;
-    }
     void run(async () => {
-      const message = await actions.save({ ...profile, name, libraries:[...profile.libraries] });
+      const message = await actions.save({ ...profile, name, pin: chosenPin(profile), libraries:[...profile.libraries] });
       draft = undefined;
       screen = 'list';
       if (message) failure = message;
@@ -230,35 +206,29 @@
 </script>
 
 {#snippet identityFields(profile: Profile | OwnProfileDraft)}
-  <AuthSurface>
-    {#if profile.account}
-      <InlineField label="Display name" icon="user">
-        <input name="displayName" placeholder={profile.account.username} maxlength="60" autocomplete="off" bind:value={profile.account.displayName} />
-      </InlineField>
-      <InlineField label="Nickname" icon="smile">
-        <input name="nickname" placeholder="Nickname (optional)" maxlength="60" autocomplete="off" bind:value={profile.account.nickname} />
-      </InlineField>
-    {:else}
-      <InlineField label="Profile name" icon="user">
-        <input name="name" placeholder="Profile name" maxlength="60" required bind:value={profile.name} />
-      </InlineField>
-    {/if}
-  </AuthSurface>
-  {#if profile.account}<p class="settings-field-help">Your nickname only shows when switching profiles.</p>{/if}
-  <AuthSurface>
-    <button class="menu-row" type="button" onclick={() => screen = 'artwork'}>
-      <Avatar name={profile.name || '?'} src={profile.artwork?.image} size={28} />
-      <span class="menu-action-label menu-row-copy"><span>Profile image</span>{#if profile.artwork?.name}<small>{profile.artwork.name}</small>{/if}</span>
-      <span class="menu-chevron"><Icon name="right" /></span>
-    </button>
-  </AuthSurface>
+  {#if profile.account}
+    <SettingsField label="Display name" icon="user">
+      <input name="displayName" placeholder={profile.account.username} maxlength="60" autocomplete="off" bind:value={profile.account.displayName} />
+    </SettingsField>
+    <SettingsField label="Nickname" icon="smile" hint="Your nickname only shows when switching profiles.">
+      {#snippet children(help)}
+        <input name="nickname" placeholder="Optional" maxlength="60" autocomplete="off" aria-describedby={help} bind:value={() => profile.account?.nickname ?? '', value => { if (profile.account) profile.account.nickname = value; }} />
+      {/snippet}
+    </SettingsField>
+  {:else}
+    <SettingsField label="Name" icon="user">
+      <input name="name" placeholder="Required" maxlength="60" required bind:value={profile.name} />
+    </SettingsField>
+  {/if}
 {/snippet}
 
-{#snippet pinFields(profile: ProfileDraft | OwnProfileDraft, saved: boolean | undefined, managed: boolean)}
-  <SettingsSwitch label="Require a PIN" icon="key" bind:checked={profile.locked} descriptionBelow
-    description={managed || profile.locked ? undefined : ownDraft ? 'Without a PIN, anyone using this home can open your full account.' : 'Off, so your Coast password opens this profile.'} />
-  {#if !previewPassword && profile.locked && (saved || profile.pin)}
-    <AuthSurface anchor><Button size="segment" onclick={() => screen = 'profile-pin'}>{managed && !ownDraft ? 'Reset PIN' : 'Change PIN'}</Button></AuthSurface>
+{#snippet pinFields(profile: PinChoice, saved: boolean | undefined, warning?: string)}
+  <SettingsSwitch label="Require a PIN" icon="shield" bind:checked={profile.locked} descriptionBelow description={profile.locked ? undefined : warning} />
+  {#if profile.locked && (!previewPassword || screen === 'link-setup')}
+    <SettingsField label="PIN" icon="key">
+      <input name="pin" inputmode="numeric" autocomplete="off" maxlength="4" title="Four digits"
+        placeholder={saved ? '••••' : '4 digits'} bind:value={() => profile.pin ?? '', value => profile.pin = value.replace(/\D/g, '').slice(0, 4)} />
+    </SettingsField>
   {/if}
 {/snippet}
 
@@ -269,9 +239,11 @@
     </AuthSurface>
     {#key screen}<h1 class="settings-page-title" tabindex="-1" use:focusTitle>{titles[screen]}</h1>{/key}
     {#if screen === 'editor'}
-      <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!name || working || readingImage}>{original ? 'Save' : 'Add'}</Button></AuthSurface>
+      <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!name || !editReady || working || readingImage}>{original ? 'Save' : 'Add'}</Button></AuthSurface>
     {:else if screen === 'own'}
-      <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!ownDraft?.name.trim() || working || readingImage}>Save</Button></AuthSurface>
+      <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!ownDraft?.name.trim() || !editReady || working || readingImage}>Save</Button></AuthSurface>
+    {:else if screen === 'link-setup'}
+      <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!linkReady || working}>Link</Button></AuthSurface>
     {:else if screen === 'link'}
       <AuthSurface anchor><Button size="segment" type="submit" form={formId} disabled={!signInReady || working}>Continue</Button></AuthSurface>
     {/if}
@@ -279,6 +251,16 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard accessible.) -->
   <div class="settings-scroll" bind:this={scroll} role="region" aria-label={titles[screen]} tabindex="0" data-select-viewport>
     {#if failure}<p class="settings-field-help" role="alert">{failure}</p>{/if}
+    {#if subject && screen !== 'artwork'}
+      <!-- One header for every step, so it stays in place as the steps change. -->
+      <div class="settings-portrait">
+        <MediaCard item={{ id: 'portrait', kind: 'person', title: subject.name, poster: subject.image, href: null }} shape="circle"
+          personalise={false} metric="none" showCaption={false} showArtworkMenu={false} showPrimaryAction={!!chooseImage}
+          onopen={chooseImage} onprimaryaction={chooseImage} primaryActionLabel="Choose profile image" primaryActionIcon={chooseImage && 'image'} />
+        <span class="settings-portrait-name">{subject.name}</span>
+        {#if subject.username}<span class="muted">@{subject.username}</span>{/if}
+      </div>
+    {/if}
     {#if screen === 'list'}
       {#if !ownOnly}<AuthSurface>
         {#each profiles as profile (profile.id)}
@@ -331,55 +313,18 @@
         {#if previewPassword}<p class="settings-field-help">Preview sign-in uses <strong>riley</strong> or <strong>casey</strong> with <strong>{previewPassword}</strong>.</p>
         {:else}<p class="settings-field-help">Ask the member to sign in here. They can choose a PIN next.</p>{/if}
       </form>
-    {:else if member && (screen === 'link-pin' || screen === 'link-confirm')}
-      <AuthSurface>
-        <div class="menu-row independent"><AccountIdentity name={member.name} avatar={member.artwork?.image} detail="Coast account" /></div>
-      </AuthSurface>
-      {#key screen}
-        <div class="member-pin">
-          {#if screen === 'link-pin'}
-            <ProfilePin label="New profile PIN" hint="Choose the four digits you’ll use to open your profile." oncomplete={setMemberPin} />
-          {:else}
-            <ProfilePin label="Confirm profile PIN" hint="Enter the same four digits again to link your account."
-              error="Those PINs don’t match. Try again." oncomplete={confirmMemberPin} />
-          {/if}
-        </div>
-      {/key}
-      {#if screen === 'link-pin'}
-        <AuthSurface anchor><Button size="segment" onclick={() => screen = 'link-no-pin'}>Continue without a PIN</Button></AuthSurface>
-      {/if}
-    {:else if member && screen === 'link-no-pin'}
-      <ProfilePortrait name={member.name} image={member.artwork?.image} caption={member.name} />
-      <p class="settings-field-help centered">Without a PIN, anyone using this home can open {member.name}’s full account.</p>
-      <AuthSurface>
-        <button class="menu-row" type="button" disabled={working} onclick={() => screen = 'link-pin'}>
-          <Icon name="key" size={16} /><span class="menu-action-label">Set a PIN</span><span class="menu-chevron"><Icon name="right" /></span>
-        </button>
-        <button class="menu-row menu-row-danger" type="button" disabled={working} onclick={linkAccount}>
-          <Icon name="link" size={16} /><span class="menu-action-label">Link without a PIN</span>
-        </button>
-      </AuthSurface>
-    {:else if member && screen === 'link-ready'}
-      <ProfilePortrait name={member.name} image={member.artwork?.image} caption={member.name} />
-      <AuthSurface>
-        <div class="menu-row independent"><Icon name="key" size={16} /><span class="menu-action-label">PIN</span><span class="menu-row-note">Already set</span></div>
-        <button class="menu-row" type="button" disabled={working} onclick={linkAccount}>
-          <Icon name="link" size={16} /><span class="menu-action-label">Link account</span>
-        </button>
-      </AuthSurface>
-    {:else if screen === 'profile-pin' || screen === 'profile-confirm'}
-      {#key screen}
-        <div class="member-pin">
-          {#if screen === 'profile-pin'}
-            <ProfilePin label="New profile PIN" hint="Choose four digits to unlock this profile." oncomplete={setMemberPin} />
-          {:else}
-            <ProfilePin label="Confirm profile PIN" error="Those PINs don’t match. Try again." oncomplete={confirmProfilePin} />
-          {/if}
-        </div>
-      {/key}
+    {:else if member && screen === 'link-setup'}
+      <form id={formId} onsubmit={linkAccount}>
+        {#if member.locked}
+          <AuthSurface>
+            <div class="menu-row independent"><Icon name="key" size={16} /><span class="menu-action-label">PIN</span><span class="menu-row-note">Already set</span></div>
+          </AuthSurface>
+        {:else}
+          {@render pinFields(memberPin, false, `Without a PIN, anyone using this home can open ${member.name}’s full account.`)}
+        {/if}
+      </form>
     {:else if screen === 'linked' && draft?.linkedAccount}
       {@const linked = draft}
-      <ProfilePortrait name={linked.name} image={linked.artwork?.image} caption={'@' + linked.linkedAccount?.username} />
       <AuthSurface>
         <div class="menu-row independent"><Icon name="key" size={16} /><span class="menu-action-label">PIN</span><span class="menu-row-note">{linked.locked ? 'On' : 'Not set'}</span></div>
         <button class="menu-row menu-row-danger" type="button" disabled={working} onclick={() => void run(async () => { await actions.unlink(linked.id); draft = undefined; screen = 'list'; })}>
@@ -388,11 +333,11 @@
       </AuthSurface>
     {:else if screen === 'artwork' && editing}
       <AvatarPicker bind:avatar={() => editing.artwork?.image ?? null, image => editing.artwork = profileArtwork(image)} bind:reading={readingImage}
-        name={editing.name || 'New profile'} choices={ownDraft || draft?.id === ownerId ? imageChoices : []} scrollRoot={scroll} onselect={returnToEditor} />
+        name={pickerName(editing) || 'New profile'} choices={ownDraft || draft?.id === ownerId ? imageChoices : []} scrollRoot={scroll} onselect={returnToEditor} />
     {:else if screen === 'own' && ownDraft}
       <form id={formId} onsubmit={saveOwn}>
         {@render identityFields(ownDraft)}
-        {@render pinFields(ownDraft, ownOriginal?.locked, ownDraft.managed)}
+        {@render pinFields(ownDraft, ownOriginal?.locked, ownDraft.managed ? undefined : 'Without a PIN, anyone using this home can open your full account.')}
         {#if !ownDraft.managed}
           {#if actions.leave}
             {#if leaving}<p class="settings-field-help" role="alert">You’ll be removed from {ownDraft.home}’s home. Your Coast account and activity stay as they are.</p>{/if}
@@ -408,7 +353,7 @@
       {#if screen === 'editor'}
         <form id={formId} onsubmit={save}>
           {@render identityFields(draft)}
-          {#if !admin}{@render pinFields(draft, original?.locked, draft.id !== ownerId)}{/if}
+          {#if !admin}{@render pinFields(draft, original?.locked, draft.id === ownerId ? 'Off, so your Coast password opens this profile.' : undefined)}{/if}
           {#if draft.id !== ownerId}
             <GlassSeparator />
             <SettingsGroup label="Library access" icon="library" reveal={!original}
@@ -462,11 +407,6 @@
           {/if}
         </form>
       {:else if original}
-        <AuthSurface>
-          <div class="menu-row independent">
-            <AccountIdentity name={original.name} avatar={original.artwork?.image} detail={original.promotion === 'pending' ? 'Claim invite pending' : undefined} />
-          </div>
-        </AuthSurface>
         <p class="settings-field-help">{original.name} keeps their history, ratings, lists, and progress. They’ll set up their own sign-in. Their household library access ends when they claim the account.</p>
         <AuthSurface anchor>
           <Button size="segment" disabled={working} onclick={changePromotion}>{previewPassword && original.promotion === 'pending'
@@ -501,8 +441,8 @@
     padding-block: var(--auth-gap) var(--gutter);
     scroll-padding-block: var(--auth-gap) var(--gutter);
   }
-  .member-pin { margin-block-start: var(--auth-action-gap); }
   .independent { cursor: default; }
+  /* Empty values read as notes, like the other optional rows. */
+  .manager :global(.settings-field label.menu-row > input::placeholder) { opacity: var(--control-disabled-opacity); }
   .menu-row-copy { flex: 1; }
-  .centered { text-align: center; }
 </style>

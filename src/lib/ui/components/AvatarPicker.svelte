@@ -1,7 +1,6 @@
 <script lang="ts">
- import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
  import ProfileArtworkPicker from '#lib/auth/ui/ProfileArtworkPicker.svelte';
- import ProfilePortrait from '#lib/auth/ui/ProfilePortrait.svelte';
+ import MediaCard from './MediaCard.svelte';
  import Button from './Button.svelte';
  import {message} from '#lib/ui/client.js';
  import {useClient, reportFailure } from '#lib/ui/client-context.js';
@@ -87,31 +86,31 @@
       await prepareAvatar(image,version);
     }catch(cause){if(version===avatarVersion&&!controller.signal.aborted)error=message(cause);}finally{if(version===avatarVersion)reading=false;if(providerRequest===controller)providerRequest=undefined;}
   }
+  const choiceLabel=(choice:(typeof choices)[number])=>`${choice.provider==='jellyfin'?'Jellyfin':'Trakt'}${choices.filter(other=>other.provider===choice.provider).length>1?` · ${choice.name}`:''}`;
   function chooseImage() {
-    if (!uploadInput) return;
+    if (!uploadInput || busy || reading) return;
     uploadInput.value = '';
     uploadInput.click();
   }
   reportFailure(()=>error);
 </script>
 
-<div class="avatar-sources">
-  <ProfilePortrait {name} image={avatar} />
+{#snippet imageMenu()}
+  <Button item icon="image" onclick={chooseImage}>Upload a file</Button>
+  {#each iconChoices as choice (choice.id)}
+    <Button item icon={choice.provider === 'jellyfin' ? 'jellyfin' : 'trakt'} onclick={() => void selectProvider(choice.id)}>{choiceLabel(choice)}</Button>
+  {/each}
+{/snippet}
+
+<div class="settings-portrait">
+  <MediaCard item={{ id: 'portrait', kind: 'person', title: name, poster: avatar, href: null }} shape="circle"
+    personalise={false} metric="none" showCaption={false} showArtworkMenu={false} showPrimaryAction={!busy && !reading}
+    primaryMenu={iconChoices.length ? imageMenu : undefined} primaryMenuLabel="Change image" primaryMenuIcon="image"
+    onopen={iconChoices.length ? undefined : chooseImage} onprimaryaction={iconChoices.length ? undefined : chooseImage}
+    primaryActionLabel={iconChoices.length ? undefined : 'Upload image'} primaryActionIcon="image" />
+  <span class="settings-portrait-name">{name}</span>
   <p class="sr-only" role="status">{reading ? 'Preparing image…' : avatar ? 'Current image' : 'No image'}</p>
-  <div class="source-actions" role="group" aria-label="Image source">
-    <AuthSurface anchor><Button size="segment" icon="image" disabled={busy || reading} title="PNG, JPEG, WebP or GIF up to 5 MB" onclick={chooseImage}>Upload</Button></AuthSurface>
-    {#each iconChoices as choice (choice.id)}
-      {@const provider = choice.provider === 'jellyfin' ? 'Jellyfin' : 'Trakt'}
-      <AuthSurface anchor><Button size="segment" icon={choice.provider === 'jellyfin' ? 'jellyfin' : 'trakt'} disabled={busy || reading}
-        title={`Import from ${choice.name}`} onclick={() => void selectProvider(choice.id)}>{provider}</Button></AuthSurface>
-    {/each}
-  </div>
   <input hidden aria-label="Avatar file" type="file" bind:this={uploadInput}
     accept="image/png,image/jpeg,image/webp,image/gif" onchange={selectAvatar} disabled={busy || reading} />
 </div>
 <ProfileArtworkPicker current={avatar} {scrollRoot} onselect={image => { cancelRead(); avatar = image; onselect?.(); }} />
-
-<style>
-  .avatar-sources { display: grid; justify-items: stretch; min-inline-size: 0; }
-  .source-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--auth-action-gap); }
-</style>

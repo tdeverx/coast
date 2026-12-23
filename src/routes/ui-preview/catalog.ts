@@ -28,7 +28,6 @@ const publicCategories = {
   ActivityHeader: 'components',
   Avatar: 'elements',
   AvatarPicker: 'components',
-  AvatarSidebar: 'compositions',
   Brand: 'elements',
   Button: 'elements',
   ChoiceGroup: 'components',
