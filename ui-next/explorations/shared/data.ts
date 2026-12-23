@@ -61,6 +61,11 @@ export const profiles = [
   { ...people.rowan, note: 'Linked', lock: true, art: 'kestrel-station' },
   { ...people.pip, note: 'Managed', lock: false, art: 'glasshouse-nine' }
 ];
+/** Everyone in the home, in an order that never changes. */
+export const household = [...profiles,
+  { id: 'june', name: 'June', face: portrait('#ffc6a8', '#d8576b', '#d9a07a', '#2a1a18', 'long', '#3b2a5c'), status: 'offline' as Status, taste: 61, hue: '#ff9c8a', note: 'Managed', lock: true, art: 'low-sun' },
+  { id: 'sol', name: 'Sol', face: portrait('#a8e6ff', '#3f7bd6', '#8a5a3f', '#17120f', 'curls', '#f0f2f6', glasses), status: 'offline' as Status, taste: 58, hue: '#7cc4ff', note: 'Managed', lock: false, art: 'winterkeep' }
+];
 export const next = [
   { title: 'saltglass', line: 'S2 E5, The Low Door', left: '23 min left', progress: .54 },
   { title: 'emberline', line: 'The Cinder Shelf', left: '31h played', progress: .4 },

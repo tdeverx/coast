@@ -1,7 +1,7 @@
 // What the made-up account looks like right now. One copy per exploration, so
 // answering a request in one never changes another.
 import { getContext, setContext } from 'svelte';
-import { news, people, profiles, type Status } from '../../shared/data';
+import { news, people, household, type Status } from '../../shared/data';
 
 export type Page =
   | { kind: 'friend'; id: string } | { kind: 'party' } | { kind: 'inbox' } | { kind: 'title'; id: string }
@@ -45,7 +45,7 @@ export class Hub {
   constructor() {
     this.#tick = setInterval(() => { for (const ask of this.asks) if (ask.seconds) ask.seconds--; }, 1000);
   }
-  get me() { return profiles.find(p => p.id === this.profile)!; }
+  get me() { return household.find(p => p.id === this.profile)!; }
   get friends() { return this.busy ? ['mira', 'joss', 'devi', 'ana', 'oskar', 'wren', 'theo'].map(id => people[id]) : [people.theo, { ...people.ana, status: 'offline' as const, seen: '1h ago' }]; }
   get online() { return this.friends.filter(f => f.status !== 'offline'); }
   get unread() { return this.news.filter(n => n.unread).length; }
