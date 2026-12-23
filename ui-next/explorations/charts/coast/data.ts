@@ -52,3 +52,21 @@ export function hours(amount: Amount, set: string) {
 export const hourTitle = (h: number) => ['night-ferry', 'hollow-tide', 'glasshouse-nine', 'paper-astronomers', 'low-sun', 'emberline', 'kestrel-station', 'saltglass'][h < 2 ? 0 : h < 5 ? 1 : h < 8 ? 2 : h < 11 ? 3 : h < 14 ? 4 : h < 18 ? 5 : h < 21 ? 6 : 7];
 export const hourName = (h: number) => h === 0 ? 'Midnight' : h === 12 ? 'Noon' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`;
 export { titles, tall };
+
+// Things you have rated or listened to. Twelve pieces of art stand in for many titles, so some are recoloured.
+export const look = (n: number) => { const k = Math.floor(n / 12) % 6; return k ? `hue-rotate(${[0, 24, -28, 48, -56, 172][k]}deg) saturate(.9)` : undefined; };
+const first = ['Quiet', 'Glass', 'Northern', 'Paper', 'Second', 'Hollow', 'Silver', 'Long', 'Last', 'Winter', 'Small', 'Burning'], second = ['Harbour', 'Orchard', 'Signal', 'Rooms', 'Summer', 'Machine', 'Garden', 'Weather', 'Letters', 'Coast', 'Parade', 'Island'];
+const rated = [['0.5', 1], ['1', 2], ['1.5', 2], ['2', 6], ['2.5', 9], ['3', 19], ['3.5', 31], ['4', 34], ['4.5', 18], ['5', 10]] as const;
+export const stars = rated.map(r => r[0]);
+export function ratings(amount: Amount) {
+  if (amount === 'none') return { tiles: [], each: 1 };
+  const r = seeded(9); let n = 0; const kinds = [0, 0, 0, 1, 1, 1, 1, 2, 3, 4, 5];
+  const tiles = rated.flatMap(([, c], pile) => Array.from({ length: amount === 'little' ? +(pile === 7 || pile === 9) : amount === 'loads' ? Math.max(1, Math.round(c * 1.1)) : c }, () => { const i = n++, k = kinds[Math.floor(r() * kinds.length)], set = allTitles, t = set[Math.floor(r() * 12)]; return { id: `r${i}`, pile, kind: media[k].id as string, name: i < 12 ? t.name : `${first[(i * 5) % 12]} ${second[(i * 7 + pile) % 12]}`, art: tall(t.id), look: look(Math.floor(r() * 60)) }; }));
+  return { tiles, each: amount === 'loads' ? 40 : 1 };
+}
+export const artists = ['Ines Vale', 'Tomo Arden', 'The Low Lamps', 'Kit Marrow', 'Saoirse Bloom', 'Night Bus', 'Odile & Finch', 'Paper Lanterns', 'Juno Hale', 'Field Radio'].map((name, i) => ({ id: `a${i}`, name, art: tall(allTitles[(i * 5 + 6) % 12].id), look: look(i * 7) }));
+export function plays(amount: Amount) {
+  const r = seeded(23), peak = [10.5, 1, 4, 8, 6, 2.5, 9, 5, 11, 3], wide = [2.4, 1.6, 2, 2.6, 1.5, 1.8, 1.4, 2.2, 1.3, 4], loud = [150, 128, 96, 120, 104, 70, 88, 64, 110, 34];
+  return Array.from({ length: 12 }, (_, m) => artists.map((_, i) => amount === 'none' ? 0 : amount === 'little' ? (m === 11 && i < 2 ? 4 - i * 3 : 0) : Math.round(([1.1, .8, .9, 1, .85, .7, .62, .4, .9, 1.15, 1.3, 1][m] * loud[i] * Math.exp(-(((m - peak[i]) / wide[i]) ** 2) / 2) + r() * 9) * (amount === 'loads' ? 38 : 1))));
+}
+export const genres = { mira: [['Slow drama', 88, 92], ['Science fiction', 81, 76], ['Mystery', 72, 80], ['Survival games', 66, 40], ['Ambient', 74, 78], ['Comedy', 38, 61], ['Horror', 22, 30]], oskar: [['Slow drama', 88, 34], ['Science fiction', 81, 84], ['Mystery', 72, 58], ['Survival games', 66, 95], ['Ambient', 74, 28], ['Comedy', 38, 70], ['Horror', 22, 81]], ana: [['Slow drama', 88, 79], ['Science fiction', 81, 90], ['Mystery', 72, 74], ['Survival games', 66, 52], ['Ambient', 74, 63], ['Comedy', 38, 44], ['Horror', 22, 15]] } as Record<string, [string, number, number][]>;

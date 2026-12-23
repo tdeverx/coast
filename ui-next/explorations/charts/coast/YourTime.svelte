@@ -10,7 +10,7 @@
   const parts = $derived(column ? column.parts : media.map((_, i) => level.columns.reduce((a, c) => a + c.parts[i], 0)));
   const total = $derived(pick === null ? sum(parts) : parts[pick]);
   const said = { week: 'This week', month: 'Last 30 days', year: 'This year' } as Record<string, string>;
-  const empty = $derived(amount === 'none' ? 'Play, read or listen to something and it shows up here' : undefined);
+  const empty = $derived(amount === 'none' ? 'Put something on and it shows up here' : undefined);
   const table = $derived({ head: ['', ...media.map(m => m.name), 'Total'], rows: level.columns.map(c => [c.name, ...c.parts.map(p => p ? minutes(p) : '0'), minutes(sum(c.parts))]) });
 </script>
 <Card title="Your time" value={minutes(total)} note={`${column?.name ?? said[range]}${pick === null ? '' : `, ${media[pick].name.toLowerCase()} only`}`} {empty} {table} ranges={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]} bind:range onrange={() => scrub.clear()}>

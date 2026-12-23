@@ -29,7 +29,7 @@
         <i style:height={`${ready ? Math.max(v ? 8 : 3, v / scale.top * reach) : 3}px`} class:nil={!v} style:--i={i}></i></span>
       {#if marks[i]}{@const p = on(i * 360 / n, face * .8)}<span class="hour" style:left={`${p.x}px`} style:top={`${p.y}px`} style:opacity={Math.hypot(p.x - lens.x, p.y - lens.y) < 34 ? 0 : 1}>{marks[i]}</span>{:else}{@const p = on(i * 360 / n, face * .8)}<span class="tick" style:left={`${p.x}px`} style:top={`${p.y}px`} style:opacity={Math.hypot(p.x - lens.x, p.y - lens.y) < 30 ? 0 : 1}></span>{/if}
     {/each}
-    {#each scale.steps.slice(-1) as t}{@const p = on(94, base + t / scale.top * reach)}<span class="ring" style:left={`${p.x}px`} style:top={`${p.y}px`}>{format(t)}</span>{/each}
+    {#each scale.steps.slice(-1) as t}{@const p = on(94, base + t / scale.top * reach)}<span class="reading" style:left={`${p.x}px`} style:top={`${p.y}px`}>{format(t)}</span>{/each}
     {#if hub}<div class="hub" style:width={`${face * .98}px`}>{@render hub(seat)}</div>{/if}
     <span class="lens" style:transform={`translate(-50%, -50%) translate(${lens.x}px, ${lens.y}px)`}>{names[seat]}</span>
   </div>
@@ -39,7 +39,7 @@
   svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--chart-hair); overflow: visible; } .face { fill: rgb(255 255 255 / .035); stroke: rgb(255 255 255 / .14); }
   .arm { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transition: opacity .16s; }
   .arm i { position: absolute; bottom: var(--base); left: 0; translate: -50% 0; width: 13px; border-radius: 99px; background: color-mix(in srgb, var(--chart-mark) 62%, #10131c); transition: height var(--move), background .2s; transition-delay: calc(var(--i) * var(--step) * .3), 0s; } .arm.lit i { background: var(--chart-mark); } .arm i.nil { width: 3px; background: rgb(255 255 255 / .25); }
-  .hour, .tick, .ring { position: absolute; translate: -50% -50%; color: var(--chart-quiet); transition: opacity .16s; white-space: nowrap; } .tick { width: 3px; height: 3px; border-radius: 9px; background: rgb(255 255 255 / .28); } .ring { font-size: 11px; background: rgb(15 17 23 / .9); border-radius: 9px; padding-inline: 4px; pointer-events: none; }
+  .hour, .tick, .reading { position: absolute; translate: -50% -50%; color: var(--chart-quiet); transition: opacity .16s; white-space: nowrap; } .tick { width: 3px; height: 3px; border-radius: 9px; background: rgb(255 255 255 / .28); } .reading { font-size: 11px; background: rgb(15 17 23 / .9); border-radius: 9px; padding-inline: 4px; pointer-events: none; }
   .hub { position: absolute; left: 50%; top: 50%; translate: -50% -50%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none; }
   .lens { position: absolute; left: 0; top: 0; z-index: 2; height: 32px; min-width: 56px; padding-inline: 12px; border-radius: 99px; display: grid; place-items: center; white-space: nowrap; font: 750 12px/16px var(--chart-family); color: #fff; background: rgb(255 255 255 / .16); backdrop-filter: blur(6px) saturate(1.4); box-shadow: var(--chart-glass-edge), 0 4px 14px rgb(0 0 0 / .4); pointer-events: none; }
   @container (max-width: 420px) { .arm i { width: 9px; } }

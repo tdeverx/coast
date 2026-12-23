@@ -7,7 +7,7 @@
   const days = { all: 'a day', week: 'a weekday', end: 'a weekend day' } as Record<string, string>;
   const evening = $derived(Math.round(sum([...v.slice(18), ...v.slice(0, 2)]) / (total || 1) * 100));
 </script>
-<Card title="When you watch" value={minutes(at === null ? total : v[at])} note={at === null ? `${days[set]}, ${evening}% of it after 6 PM` : `${days[set]} between ${hourName(at)} and ${hourName((at + 1) % 24)}`} empty={amount === 'none' ? 'Your clock fills in as you watch' : undefined} ranges={[{ value: 'all', label: 'All' }, { value: 'week', label: 'Weekdays' }, { value: 'end', label: 'Weekends' }]} bind:range={set} table={{ head: ['Hour', `Minutes ${days[set]}`], rows: v.map((x, i) => [hourName(i), minutes(x)]) }}>
+<Card title="When you watch" value={minutes(at === null ? total : v[at])} note={at === null ? `${days[set]}, ${evening}% of it after 6 PM` : `${days[set]} between ${hourName(at)} and ${hourName((at + 1) % 24)}`} empty={amount === 'none' ? 'Your clock fills in as you watch' : undefined} ranges={[{ value: 'all', label: 'All' }, { value: 'week', label: 'Week' }, { value: 'end', label: 'Weekend' }]} bind:range={set} table={{ head: ['Hour', `Minutes ${days[set]}`], rows: v.map((x, i) => [hourName(i), minutes(x)]) }}>
   <Dial values={v} names={v.map((_, i) => short(i))} marks={{ 0: '12', 6: '6', 12: '12', 18: '6' }} {scrub} label="Minutes by hour of the day">
     {#snippet hub(h)}{#if v[h]}{#key hourTitle(h)}<img src={tall(hourTitle(h))} alt={titles[hourTitle(h)].name} transition:fade={{ duration: 260 }} />{/key}{/if}{/snippet}
   </Dial>

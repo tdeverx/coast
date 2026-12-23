@@ -12,7 +12,7 @@
   {:else}<div class="body" class:none={!!empty}>{@render children()}{#if foot}<div class="foot">{@render foot()}</div>{/if}</div>{/if}
 </section>
 <style>
-  .frame { position: relative; display: grid; gap: 16px; align-content: start; min-width: 0; padding: 20px; border-radius: 24px; background: var(--chart-surface); backdrop-filter: blur(28px) saturate(1.3); box-shadow: var(--chart-glass-edge), 0 18px 50px rgb(0 0 0 / .28); }
+  .frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; padding: 20px; border-radius: 24px; background: var(--chart-surface); backdrop-filter: blur(28px) saturate(1.3); box-shadow: var(--chart-glass-edge), 0 18px 50px rgb(0 0 0 / .28); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
   h2 { font: var(--chart-title); margin: 0; white-space: nowrap; } .tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .read { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; height: 68px; }
