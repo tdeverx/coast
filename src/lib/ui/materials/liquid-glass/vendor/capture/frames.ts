@@ -7,7 +7,7 @@
  * relative to that ("normalised"), and each frame sends how far each scroller has moved since.
  */
 
-import type { Clip, Radii, Rect, Scroller } from "../protocol";
+import { sameClipMask, sameClipPolygon, type Clip, type ClipMask, type ClipPolygon, type Radii, type Rect, type Scroller } from "../protocol";
 import { rectEqual } from "./css";
 import type { ElementRecord } from "./types";
 
@@ -38,6 +38,8 @@ interface ClipState {
   scroller: number;
   rect: Rect;
   radii: Radii;
+  polygon?: ClipPolygon;
+  mask?: ClipMask;
 }
 
 /** Where `movedFrom` writes the offsets it compares, grown as scrollers are found. */
@@ -51,6 +53,8 @@ export class Frames {
   private readonly scrollerOf = new WeakMap<Element, number>();
   private readonly clips = new Map<number, ClipState>();
   private readonly clipOf = new WeakMap<Element, number>();
+  private readonly maskOf = new WeakMap<Element, number>();
+  private readonly polygonOf = new WeakMap<Element, number>();
   private nextScroller = 2;
   private nextClip = 1;
   private readonly changedScrollers = new Set<number>();
@@ -162,27 +166,32 @@ export class Frames {
   }
 
   /** The clip an element creates; rect in the normalised coordinates of `scroller`. */
-  ensureClip(el: Element, parent: number, scroller: number, rect: Rect, radii: Radii): number {
-    const known = this.clipOf.get(el);
+  ensureClip(el: Element, parent: number, scroller: number, rect: Rect, radii: Radii, polygon?: ClipPolygon, mask?: ClipMask): number {
+    const keys = mask ? this.maskOf : polygon ? this.polygonOf : this.clipOf;
+    const known = keys.get(el);
     const state = known === undefined ? undefined : this.clips.get(known);
     if (state) {
       if (
         state.parent !== parent ||
         state.scroller !== scroller ||
         !rectEqual(state.rect, rect) ||
-        !radiiEqual(state.radii, radii)
+        !radiiEqual(state.radii, radii) ||
+        !sameClipPolygon(state.polygon, polygon) ||
+        !sameClipMask(state.mask, mask)
       ) {
         state.parent = parent;
         state.scroller = scroller;
         state.rect = rect;
         state.radii = radii;
+        state.polygon = polygon;
+        state.mask = mask;
         this.changedClips.add(state.id);
       }
       return state.id;
     }
     const id = this.nextClip++;
-    this.clips.set(id, { id, el, parent, scroller, rect, radii });
-    this.clipOf.set(el, id);
+    this.clips.set(id, { id, el, parent, scroller, rect, radii, polygon, mask });
+    keys.set(el, id);
     this.changedClips.add(id);
     return id;
   }
@@ -263,7 +272,7 @@ export class Frames {
     for (const [id, state] of this.clips) {
       if (!state.el.isConnected) {
         this.clips.delete(id);
-        this.clipOf.delete(state.el);
+        (state.mask ? this.maskOf : state.polygon ? this.polygonOf : this.clipOf).delete(state.el);
         this.changedClips.delete(id);
       }
     }
@@ -292,6 +301,8 @@ export class Frames {
           scroller: state.scroller,
           rect: state.rect,
           radii: state.radii,
+          ...(state.polygon ? { polygon: state.polygon } : {}),
+          ...(state.mask ? { mask: state.mask } : {}),
         });
     }
     this.changedScrollers.clear();

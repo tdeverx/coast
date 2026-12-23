@@ -12,7 +12,7 @@ export function sameSurfaceOptions(a: SurfaceOptions, b: SurfaceOptions) {
     surfaceKeys.every((key) => Object.is(a[key], b[key]));
 }
 
-const sceneKeys = ['material', 'appearance', 'tintAmount', 'backdrop', 'telemetry', 'adaptive', 'specular'] as const;
+const sceneKeys = ['material', 'appearance', 'tintAmount', 'backdrop', 'telemetry', 'adaptive', 'adaptiveTint', 'adaptiveBlur', 'specular'] as const;
 
 export function sameSceneOptions(a: GlassSceneOptions, b: GlassSceneOptions) {
   return sceneKeys.every((key) => Object.is(a[key], b[key]));

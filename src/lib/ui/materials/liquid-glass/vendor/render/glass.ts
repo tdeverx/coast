@@ -1,6 +1,10 @@
 import { backdropMargin, REFLECTION_REACH } from "../core/backdrop";
-import type { BoxShadow, Material, PreparedMotion, Shape, SurfaceFrame } from "../protocol";
-import type { Frost } from "./frost";
+import { DEFAULT_REFLECTION_EDGE, type BoxShadow, type Material, type PreparedMotion, type Shape, type SurfaceFrame } from "../protocol";
+import { PROGRESSIVE_SIGMAS, type Frost } from "./frost";
+
+const progressiveSamplers = PROGRESSIVE_SIGMAS.map((_, i) => `uProgressive${i}` as const);
+const progressiveMappings = PROGRESSIVE_SIGMAS.map((_, i) => `uLocalToProgressive${i}` as const);
+const UNIT_PROGRESSIVE = 6;
 import {
   abortProgram,
   beginProgram,
@@ -32,11 +36,22 @@ const UNIFORMS = [
   "uFragToLocal",
   "uLocalToBackdrop",
   "uLocalToFrost",
+  "uLocalToLowFrost",
   "uPixel",
   "uBackdrop",
   "uFrost",
   "uFrosted",
+  "uLowFrost",
+  "uLowFrosted",
+  "uReflectionFrost",
+  "uReflectionFrosted",
+  "uLocalToReflectionFrost",
+  "uInvReflectionGamma",
   "uInvFrostGamma",
+  "uProgressiveParams",
+  "uProgressiveCurve",
+  ...progressiveSamplers,
+  ...progressiveMappings,
   "uLabels",
   "uLabeled",
   "uLabelMap",
@@ -56,9 +71,17 @@ const UNIFORMS = [
   "uShapeLight",
   "uSmoothing",
   "uOptics",
+  "uRimProfile",
+  "uFrostSurface",
+  "uTextureScale",
   "uParams",
   "uFace",
   "uLighting",
+  "uReflectionTop",
+  "uReflectionBottom",
+  "uReflectionLeft",
+  "uReflectionRight",
+  "uReflectionMaxDepth",
   "uSharp",
   "uLight",
   "uTint",
@@ -79,6 +102,8 @@ const UNIT_BACKDROP = 0;
 const UNIT_FROST = 1;
 const UNIT_LABELS = 2;
 const UNIT_BAR = 3;
+const UNIT_LOW_FROST = 4;
+const UNIT_REFLECTION_FROST = 5;
 
 /** Shapes in the order the shader wants them: bodies, then lenses and thumbs, then pills. */
 export interface ShapeSet {
@@ -213,9 +238,10 @@ export const enum GlassVariant {
   CompactBar = 7,
   TabDispersion = 8,
   Shadow = 9,
+  Progressive = 10,
 }
 
-const VARIANT_COUNT = 10;
+const VARIANT_COUNT = 11;
 
 /**
  * The variants to link ahead of use, most wanted first, for a scene whose surfaces can show
@@ -252,6 +278,7 @@ const VARIANT_META: readonly {
   { name: "glass compact bar", macro: "GLASS_COMPACT_BAR" },
   { name: "tab dispersion", macro: "GLASS_TAB_DISPERSION", source: tabDispersion },
   { name: "glass shadow", macro: "GLASS_SHADOW" },
+  { name: "glass progressive blur", macro: "GLASS_PROGRESSIVE" },
 ];
 
 const VARIANT_SOURCES: readonly string[] = VARIANT_META.map(({ macro, source = glassFragment }) =>
@@ -290,7 +317,7 @@ export function isExtended(set: ShapeSet): boolean {
 
 /** Frost is averaged in a gamma that favours the lighter (light) or darker (dark) detail. */
 export function frostGamma(material: Material): number {
-  return material.appearance === "dark" ? 0.8 : 1.4;
+  return material.blurGamma ?? (material.appearance === "dark" ? 0.8 : 1.4);
 }
 
 export interface GlassDraw {
@@ -308,6 +335,9 @@ export interface GlassDraw {
   readonly backdrop: WebGLTexture;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly frost: Frost | null;
+  readonly lowFrost?: Frost | null;
+  readonly progressive?: readonly (Frost | null)[];
+  readonly reflectionFrost?: Frost | null;
   readonly labels: { texture: WebGLTexture; map: readonly [number, number, number, number] } | null;
   /** Blend over the target (composites) or replace it (the canvas, cleared first). */
   readonly blend: boolean;
@@ -452,15 +482,18 @@ export class GlassPass {
     drawState(gl).use(program);
     gl.uniform1i(u.uBackdrop, UNIT_BACKDROP);
     gl.uniform1i(u.uFrost, UNIT_FROST);
+    gl.uniform1i(u.uLowFrost, UNIT_LOW_FROST);
+    gl.uniform1i(u.uReflectionFrost, UNIT_REFLECTION_FROST);
+    progressiveSamplers.forEach((name, i) => gl.uniform1i(u[name], UNIT_PROGRESSIVE + i));
     gl.uniform1i(u.uLabels, UNIT_LABELS);
     if (u.uBar) gl.uniform1i(u.uBar, UNIT_BAR);
     return { program, u, held: unknownUniforms() };
   }
 
   /** Queue the programs needed together before the first blocking link check. */
-  prepare(set: ShapeSet, cast = false): void {
+  prepare(set: ShapeSet, cast = false, progressive = false): void {
     if (cast) this.begin(GlassVariant.Shadow);
-    this.begin(this.variant(set));
+    this.begin(this.variant(set, progressive));
     if (set.shapes[set.bodyEnd]?.selectionLens) this.begin(GlassVariant.TabDispersion);
   }
 
@@ -526,8 +559,9 @@ export class GlassPass {
     return variant;
   }
 
-  private variant(set: ShapeSet): GlassVariant {
-    return this.resolve(variantOf(set));
+  private variant(set: ShapeSet, progressive = false): GlassVariant {
+    const variant = variantOf(set);
+    return this.resolve(progressive && variant === GlassVariant.Single ? GlassVariant.Progressive : variant);
   }
 
   private programFor(variant: GlassVariant): GlassProgram {
@@ -542,6 +576,7 @@ export class GlassPass {
     if (
       variant !== GlassVariant.TabDispersion &&
       variant !== GlassVariant.Shadow &&
+      variant !== GlassVariant.Progressive &&
       general &&
       this.parallel &&
       (!started || !linkDone(this.gl, started, this.completion))
@@ -677,6 +712,23 @@ export class GlassPass {
       Math.max(0, material.pull),
       material.falloff === 0 ? 0 : Math.max(0.5, material.falloff),
     );
+    state.uniform1f(u.uRimProfile, material.rimProfile ?? 0);
+    state.uniform4f(u.uFrostSurface, material.frostSpread ?? -1, material.frostTexture ?? 0,
+      material.textureFollowsFrost ? 1 : 0, material.textureStyle ?? 0);
+    state.uniform1f(u.uTextureScale, material.textureScale ?? 1);
+    if (u.uReflectionMaxDepth) {
+      const top = material.reflectionEdges?.top ?? DEFAULT_REFLECTION_EDGE;
+      const bottom = material.reflectionEdges?.bottom ?? DEFAULT_REFLECTION_EDGE;
+      const left = material.reflectionEdges?.left ?? DEFAULT_REFLECTION_EDGE;
+      const right = material.reflectionEdges?.right ?? DEFAULT_REFLECTION_EDGE;
+      state.uniform4f(u.uReflectionTop, ...top);
+      state.uniform4f(u.uReflectionBottom, ...bottom);
+      state.uniform4f(u.uReflectionLeft, ...left);
+      state.uniform4f(u.uReflectionRight, ...right);
+      // Bound the interior shortcut using all spreads, including at interpolated corners.
+      state.uniform1f(u.uReflectionMaxDepth, [top, bottom, left, right].some((edge) => edge[0] > 0 || edge[1] > 0)
+        ? Math.max(12 * top[3], 12 * bottom[3], 12 * left[3], 12 * right[3], 1.2 * Math.max(top[2], bottom[2], left[2], right[2])) : 0);
+    }
     // Specular glass turns its highlights to the axis it is given; other glass is lit from above.
     const angle = material.lightAngle ?? null;
     state.uniform2f(
@@ -724,6 +776,32 @@ export class GlassPass {
     if (d.frost && u.uLocalToFrost) {
       const [fx, fy] = d.frost.uvScale;
       state.uniform4f(u.uLocalToFrost, sx * fx, sy * fy, ox * fx, oy * fy);
+    }
+    if (d.lowFrost && u.uLocalToLowFrost) {
+      const [fx, fy] = d.lowFrost.uvScale;
+      state.uniform4f(u.uLocalToLowFrost, sx * fx, sy * fy, ox * fx, oy * fy);
+    }
+    if (d.reflectionFrost && u.uLocalToReflectionFrost) {
+      const [fx, fy] = d.reflectionFrost.uvScale;
+      state.uniform4f(u.uLocalToReflectionFrost, sx * fx, sy * fy, ox * fx, oy * fy);
+    }
+    if (u.uProgressiveParams) {
+      const maximum = d.progressive?.length ? surface.material.progressiveBlur ?? 0 : 0;
+      const angle = (surface.material.progressiveAngle ?? 90) * Math.PI / 180;
+      state.uniform4f(u.uProgressiveParams, Math.cos(angle), Math.sin(angle), maximum, 1 / (d.progressive?.[0]?.gamma ?? 1));
+      if (u.uProgressiveCurve) state.uniform1f(u.uProgressiveCurve, surface.material.progressiveCurve ?? 0);
+      if (maximum > 0) {
+        progressiveMappings.forEach((name, i) => {
+          const level = d.progressive?.[i];
+          state.texture(UNIT_PROGRESSIVE + i, level?.texture ?? this.empty);
+          if (level) {
+            const [fx, fy] = level.uvScale;
+            state.uniform4f(u[name], sx * fx, sy * fy, ox * fx, oy * fy);
+          }
+        });
+      } else {
+        progressiveSamplers.forEach((_, i) => state.texture(UNIT_PROGRESSIVE + i, this.empty));
+      }
     }
     state.uniform1f(u.uPixel, d.pixel);
     state.texture(UNIT_BACKDROP, d.backdrop);
@@ -782,7 +860,7 @@ export class GlassPass {
     else this.gl.uniform4f(u.uBodyBounds, 0, 0, -1, -1);
   }
 
-  private drawGlass(d: GlassDraw, glass = this.programFor(this.variant(d.set)), face?: Box): void {
+  private drawGlass(d: GlassDraw, glass = this.programFor(this.variant(d.set, Boolean(d.progressive?.length))), face?: Box): void {
     const gl = this.gl;
     const { surface, set } = d;
     const material = surface.material;
@@ -793,6 +871,16 @@ export class GlassPass {
     state.texture(UNIT_FROST, frost);
     state.uniform1i(u.uFrosted, d.frost ? 1 : 0);
     if (d.frost) state.uniform1f(u.uInvFrostGamma, 1 / d.frost.gamma);
+    if (u.uLowFrosted) {
+      state.texture(UNIT_LOW_FROST, d.lowFrost?.texture ?? this.empty);
+      state.uniform1i(u.uLowFrosted, d.lowFrost ? 1 : 0);
+    }
+    if (u.uReflectionFrosted) {
+      const reflection = d.reflectionFrost;
+      state.texture(UNIT_REFLECTION_FROST, reflection?.texture ?? this.empty);
+      state.uniform1i(u.uReflectionFrosted, reflection ? 1 : 0);
+      if (reflection) state.uniform1f(u.uInvReflectionGamma, 1 / reflection.gamma);
+    }
     const labels = d.labels?.texture ?? this.empty;
     state.texture(UNIT_LABELS, labels);
     const bar = set.shapes[0];

@@ -105,6 +105,7 @@ export interface BoxDraft extends DraftBase {
   fill: Rgba;
   border: readonly [number, number, number, number];
   borderColor: Rgba;
+  overlay?: true;
   shadows: readonly BoxShadow[];
 }
 
@@ -139,6 +140,10 @@ export interface ElementRecord {
   /** Scroller the element's own box moves with. */
   boxScroller: number;
   drafts: Draft[];
+  /** The supported empty ::after edge paints at its own z-index, after the DOM children. */
+  afterEdge?: { draft: BoxDraft; z: number };
+  /** The supported empty ::before shade paints at its CSS z-index. */
+  beforeFill?: { draft: BoxDraft; z: number };
   children: (ElementRecord | TextRecord)[];
   /** Painted in its stacking context's layer lists (positioned, or a stacking context). */
   layered: boolean;
@@ -153,6 +158,9 @@ export interface ElementRecord {
   scroller: number;
   /** Clip created by this element for its children, or 0. */
   clip: number;
+  /** Clip-path clips this element as well as children; independent of overflow. */
+  shapeClip: number;
+  maskClip: number;
   /** For form fields: the value that was drawn, to notice programmatic changes. */
   value: string | null;
 }

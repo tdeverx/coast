@@ -1,0 +1,160 @@
+/* Button owns its geometry, ink, motion and focus. Shared tint and material tokens remain in proposal.css. */
+/* Button dimensions and ink scale. Keep both finishes on the same tokens. */
+.after [data-action]{
+  --action-size:var(--action-regular);
+  --action-pad:calc(var(--segment-padding-inline) + var(--segment-inset));
+  --button-label-size:var(--text-sm);
+  --button-label-weight:800;
+}
+.after [data-action=badge]{
+  --action-size:var(--action-badge);
+  --action-pad:var(--action-gap);
+  --action-pad-block:0px;
+  --button-label-size:11px;
+  --button-label-weight:700
+}
+.after [data-action=small]{
+  --action-size:var(--action-small);
+  --action-pad:var(--segment-padding-inline);
+  --button-label-size:11.5px;
+  --button-label-weight:750
+}
+.after [data-action=large]{
+  --action-size:var(--action-large);
+  --icon-pill-extra:0px;
+  --button-label-weight:850
+}
+.after [data-action]{
+  box-sizing:border-box;scale:none!important;gap:var(--action-gap)!important;border:0!important;
+  min-height:var(--action-size)!important;padding:var(--action-pad-block,var(--control-pad-block)) var(--action-pad)!important;border-radius:var(--action-radius)!important;
+  & svg:not(.shimmer-definition,[data-icon-size]){width:var(--glyph-size)!important;height:var(--glyph-size)!important}
+  &[data-glyph]{
+    --glyph-width:calc(var(--action-size) + var(--icon-pill-extra));
+    min-width:var(--glyph-width)!important;width:var(--glyph-width)!important;height:var(--action-size)!important;
+    padding:0!important;justify-content:center
+  }
+}
+/* The rail paints one shared surface behind these Clear Buttons. The
+   Button still owns the size, hit area, ink and actual activation. */
+.after [data-action][data-segment-option]{
+  flex:none;
+  background:transparent!important;
+  transform:none!important;
+  white-space:nowrap;
+}
+/* Content widths may grow. Keep the shell heights and icon-only geometry. */
+.after [data-action] :is(.action-copy-ink,.badge-value){
+  font-size:var(--button-label-size);font-weight:var(--button-label-weight);text-align:center
+}
+.after [data-action]:has(.button-ink :is(.with-action-icon,[data-label-content=both])){
+  gap:var(--button-icon-label-gap)!important;
+  padding-inline-start:calc(var(--action-size) * 2 / 7)!important
+}
+/* A text-only badge gets the same breathing room on both sides. */
+.after [data-action=badge]:has(.button-ink :is(.action-copy-ink,[data-label-content=text])):not(:has(.button-ink :is(.with-action-icon,[data-label-content=both]))){
+  padding-inline:calc(var(--action-pad) + var(--space-inset))!important
+}
+.after [data-action=badge]:has(.button-ink :is(.with-action-icon,[data-label-content=both])){
+  padding-inline-end:calc(var(--action-pad) + var(--space-inset))!important
+}
+.after [data-action] .button-ink svg:not(.coast-icon-filled,.shimmer-definition,[data-icon-size]){stroke-width:var(--button-glyph-stroke)}
+.after [data-action] svg:not(.coast-icon-filled,.shimmer-definition,[data-icon-size]) [stroke-width][stroke="currentColor"]{
+  stroke-width:var(--button-glyph-stroke)
+}
+
+/* A circle uses the same height as its pill with no extra width. */
+.after [data-action][data-glyph][data-icon-shape=circle]{--icon-pill-extra:0px}
+.after [data-action][data-glyph][data-icon-shape=pill]{--icon-pill-extra:calc(2 * var(--segment-inset))}
+/* A horizontal row action uses the Regular glyph without the padded Button
+   shell. The invisible 24px minimum target stays with the actual Button. */
+.after [data-owned-button][data-field-group-control][data-action=regular][data-glyph]{
+  --action-size:max(var(--glyph-size),var(--field-action-hit-size));
+  --action-pad:0px;
+  --action-pad-block:0px;
+}
+
+/* A held button keeps the same Glass highlights as hover and focus. */
+.after [data-action][data-finish=glass]:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static],[data-feedback=none]){
+  --edge-boost:var(--glass-hover-edge-boost)
+}
+/* Ink opacity lives here, not on the shell or its overlay. */
+.after [data-action] {
+  --button-ink-opacity:var(--control-ink-rest-opacity);
+  --button-grip-motion:var(--control-ink-release-motion);
+  opacity:1!important;
+  & > .glass-button-content {opacity:1!important}
+}
+.after [data-action][data-segment-option] {--button-ink-opacity:var(--segment-rest-ink,var(--control-ink-rest-opacity))}
+.after [data-action] .button-ink {
+  display:inline-flex;min-width:0;gap:inherit;align-items:center;justify-content:inherit;
+  transition:filter var(--button-grip-motion),opacity var(--action-feedback);
+  --label-standalone-opacity:1;
+  --content-ink-opacity:var(--button-ink-opacity);
+  &:not(:has(.content-shimmer)){opacity:var(--button-ink-opacity)}
+}
+.after [data-action]:is(:hover:not([data-field-star]),[data-field-star-hover],.pin-hover,:where([data-button-preview=pin-hover]) [data-owned-button],
+  :where([data-segment-track]) > [data-indicator][data-segment-option]):not(:disabled,[aria-disabled=true],[data-feedback=none]),
+.after [data-action]:is(:focus-visible,[aria-current=page],[data-segment-selected],.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button],[aria-pressed=true],[aria-expanded=true]:not([data-disclosure-motion=turn]),[data-button-active]):not(:disabled,[aria-disabled=true],[data-static]){
+  --button-ink-opacity:var(--control-ink-hover-opacity);
+}
+.after [data-action]:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button],
+  :where([data-segment-preview="pressed"]) [data-segment-copy="0"][data-segment-item="1"],
+  :where([data-pill-pressed]) > [data-indicator][data-segment-option],
+  :where(.menu-rating:active) [data-field-star-hover]):not(:disabled,[aria-disabled=true],[data-static],[data-feedback=none],[data-field-star]:not([data-field-star-hover],:focus-visible)){
+  --button-grip-motion:var(--control-ink-press-motion);
+  --button-ink-opacity:var(--control-ink-pressed-opacity);
+  & .button-ink {filter:blur(var(--control-ink-press-blur))}
+}
+.after [data-action]:is(:disabled,[aria-disabled=true],[aria-busy=true]){--button-ink-opacity:var(--control-ink-inactive-opacity)}
+/* A chosen reaction remains prominent. Other reactions still work normally. */
+.after :where([data-field-action-group]:not(:hover,:has(:focus-visible)):has([data-field-reaction]:is([aria-pressed=true],[aria-checked=true])))
+  [data-owned-button][data-field-reaction]:not(:is([aria-pressed=true],[aria-checked=true])){
+  --button-ink-opacity:var(--control-ink-inactive-opacity);
+}
+@media(prefers-reduced-motion:reduce){
+  .after [data-action] .button-ink{transition:none}
+}
+
+/* Standalone buttons use the hover treatment for focus, not a ring.
+   Keep a minimal foreground cue with feedback off and respect forced colours. */
+.after [data-action]:is(:focus-visible,.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static]){
+  outline:none!important
+}
+@media(forced-colors:active),(prefers-contrast:more){
+  .after [data-action]:is(:focus-visible,.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static]){
+    outline:2px solid currentColor!important
+  }
+}
+
+/* Persistent state is not hover: hold the fill without holding scale or press blur. */
+.after [data-owned-button] {
+  --button-state-color:var(--white);
+  &.control-danger {
+    --button-state-color:var(--danger);
+    --button-hover-fill:color-mix(in srgb,var(--danger) var(--button-state-opacity,var(--control-hover-opacity)),transparent);
+    --button-pressed-fill:color-mix(in srgb,var(--danger) var(--control-pressed-opacity),transparent);
+  }
+  &:is([aria-pressed=true],[aria-expanded=true]:not([data-disclosure-motion=turn]),[data-button-active]):not(:disabled,[aria-disabled=true]) {
+    --button-persistent-fill:color-mix(in srgb,var(--button-state-color) var(--button-state-opacity),transparent);
+    &[data-finish=clear]:not([data-field-group-control]) { background:var(--interaction-tint)!important }
+  }
+  &:is([aria-pressed=true],[aria-expanded=true]:not([data-disclosure-motion=turn]),[data-button-active]) {
+    --button-state-opacity:var(--control-hover-opacity);
+    --button-hover-fill:color-mix(in srgb,var(--button-state-color) var(--control-emphasized-hover-opacity),transparent);
+  }
+}
+
+
+/* Disclosure turns its glyph, never the glass face or the click target. */
+.after [data-disclosure-motion=turn] > .glass-button-content {
+  display:grid;place-items:center;inline-size:100%;block-size:100%;
+}
+.after [data-disclosure-motion=turn] .glass-button-content svg:not(.shimmer-definition) {
+  rotate:0deg; transform-origin:center;
+}
+.after [data-disclosure-motion=turn][aria-expanded=true] .glass-button-content svg:not(.shimmer-definition) {
+  rotate:90deg;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .after [data-disclosure-motion=turn] .glass-button-content svg:not(.shimmer-definition) {transition:rotate var(--fast) var(--ease)}
+}

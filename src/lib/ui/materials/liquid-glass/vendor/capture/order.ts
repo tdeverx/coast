@@ -19,6 +19,12 @@
 
 import type { Draft, ElementRecord } from "./types";
 
+type Layer = ElementRecord | NonNullable<ElementRecord["afterEdge"]>;
+
+function paintOwn(record: ElementRecord, out: Draft[]): void {
+  for (const draft of record.drafts) if (draft !== record.afterEdge?.draft && draft !== record.beforeFill?.draft) out.push(draft);
+}
+
 export function paintSequence(root: ElementRecord): Draft[] {
   const out: Draft[] = [];
   const top: ElementRecord[] = [];
@@ -31,24 +37,28 @@ export function paintSequence(root: ElementRecord): Draft[] {
 }
 
 function paintContext(context: ElementRecord, out: Draft[], top: ElementRecord[]): void {
-  for (const draft of context.drafts) out.push(draft);
-  const layers: ElementRecord[] = [];
+  paintOwn(context, out);
+  const layers: Layer[] = [];
   const normal: Draft[] = [];
   collect(context, normal, layers, top);
   if (layers.length > 1) layers.sort((a, b) => a.z - b.z);
   let index = 0;
   for (; index < layers.length && (layers[index]?.z ?? 0) < 0; index += 1)
-    paintLayer(layers[index] as ElementRecord, out, top);
+    paintLayer(layers[index]!, out, top);
   for (const draft of normal) out.push(draft);
-  for (; index < layers.length; index += 1) paintLayer(layers[index] as ElementRecord, out, top);
+  for (; index < layers.length; index += 1) paintLayer(layers[index]!, out, top);
 }
 
-function paintLayer(layer: ElementRecord, out: Draft[], top: ElementRecord[]): void {
+function paintLayer(layer: Layer, out: Draft[], top: ElementRecord[]): void {
+  if ("draft" in layer) {
+    out.push(layer.draft);
+    return;
+  }
   if (layer.context) {
     paintContext(layer, out, top);
     return;
   }
-  for (const draft of layer.drafts) out.push(draft);
+  paintOwn(layer, out);
   collect(layer, out, null, top);
 }
 
@@ -59,9 +69,10 @@ function paintLayer(layer: ElementRecord, out: Draft[], top: ElementRecord[]): v
 function collect(
   parent: ElementRecord,
   normal: Draft[],
-  layers: ElementRecord[] | null,
+  layers: Layer[] | null,
   top: ElementRecord[],
 ): void {
+  if (parent.beforeFill) layers?.push(parent.beforeFill);
   for (const child of parent.children) {
     if (child.kind === "text") {
       for (const draft of child.drafts) normal.push(draft);
@@ -79,13 +90,15 @@ function collect(
       }
       continue;
     }
-    for (const draft of child.drafts) normal.push(draft);
+    paintOwn(child, normal);
     collect(child, normal, layers, top);
   }
+  if (parent.afterEdge) layers?.push(parent.afterEdge);
 }
 
 /** Layered descendants of a positioned element that is not a stacking context. */
-function collectLayers(parent: ElementRecord, layers: ElementRecord[]): void {
+function collectLayers(parent: ElementRecord, layers: Layer[]): void {
+  if (parent.beforeFill) layers.push(parent.beforeFill);
   for (const child of parent.children) {
     if (child.kind === "text" || child.state !== "drawn" || child.top) continue;
     if (child.layered) {
@@ -95,6 +108,7 @@ function collectLayers(parent: ElementRecord, layers: ElementRecord[]): void {
       collectLayers(child, layers);
     }
   }
+  if (parent.afterEdge) layers.push(parent.afterEdge);
 }
 
 const STEP = 1024;

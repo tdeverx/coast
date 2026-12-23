@@ -54,6 +54,7 @@ export interface AdaptInput {
   readonly appearance: Appearance;
   /** Whether the surface may flip (regular, small, not floating, appearance not pinned). */
   readonly flips: boolean;
+  readonly adaptiveTint?: boolean;
   /** The tone a strong tint calls for (`tintTone`), which no backdrop overrides. */
   readonly tintTone?: Appearance | null;
 }
@@ -158,6 +159,7 @@ export function resolveTone(
   previous: Appearance,
 ): Appearance {
   if (input.tintTone) return input.tintTone;
+  if (input.adaptiveTint === false) return input.appearance;
   if (!levels) return input.kind === "clear" ? clearTone(input.appearance, null) : input.appearance;
   if (input.kind === "clear") return clearTone(previous, levels);
   if (!input.flips) return input.appearance;
@@ -392,20 +394,24 @@ export function adaptMaterial(
   tone: Appearance,
   /** How far the labels are light (see `AdaptState.labels`); the tone's by default. */
   labels: number = tone === "dark" ? 1 : 0,
+  adaptiveTint = true,
+  adaptiveBlur = true,
 ): Material {
-  if (!levels) return material;
+  if (!levels || (!adaptiveTint && !adaptiveBlur)) return material;
   // Fine detail (running text) is what makes glass hard to read through.
   const busy = busyOf(levels);
   if (material.kind === "clear") {
     // Clear glass over text diffuses it a little, so letters behind don't read as letters next
     // to the labels; bright content needs the dimming layer, dark content doesn't.
     const look = clearLook(levels);
-    const frost = Math.max(material.frost, frostSteps(look.frost));
+    const frost = adaptiveBlur ? Math.max(material.frost, frostSteps(look.frost)) : material.frost;
+    if (!adaptiveTint) return { ...material, frost };
     // Dark labels over flat light content (the "light" tone) need no dimming layer: it fades
     // with the labels, eased in and out like the glass's own flip.
     const fade = labels * labels * (3 - 2 * labels);
     return quantized({ ...material, frost, dim: look.dim * fade });
   }
+  if (!adaptiveTint) return material;
   // Keep the frost cache shared. Compress the face toward the label's opposite pole over
   // dense strokes, in small steps so settling readings don't redraw an otherwise still bar.
   const veil = Math.round(busy * 12) / 64;

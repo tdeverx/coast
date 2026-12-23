@@ -136,6 +136,7 @@ function toItem(draft: Draft): Item {
       fill: draft.fill,
       border: draft.border,
       borderColor: draft.borderColor,
+      ...(draft.overlay ? { overlay: true as const } : {}),
       shadows: draft.shadows,
     };
   }
@@ -171,6 +172,7 @@ function itemEqual(a: Item, b: Item): boolean {
   }
   if (a.kind === "box" && b.kind === "box") {
     return (
+      a.overlay === b.overlay &&
       a.fill.every((c, i) => c === b.fill[i]) &&
       a.borderColor.every((c, i) => c === b.borderColor[i]) &&
       a.border.every((w, i) => near(w, b.border[i] ?? 0)) &&

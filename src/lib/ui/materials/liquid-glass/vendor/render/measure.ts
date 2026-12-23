@@ -170,6 +170,11 @@ export class BackdropMeter {
     this.queued.push({ backdrop, box, viewport });
   }
 
+  /** Drop a queued measurement when the surface no longer uses the meter. */
+  cancelWaiting(id: number): void {
+    this.waiting.delete(id);
+  }
+
   /** Whether surface `id` has a measurement waiting, to be made on the backdrop it was asked for. */
   awaits(id: number): boolean {
     return this.waiting.has(id);

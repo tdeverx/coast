@@ -3,6 +3,7 @@ import {
   INSTANCE_FLOATS,
   KIND_BITMAP,
   KIND_BOX,
+  KIND_OVERLAY,
   KIND_SHADOW,
   PAGES_PER_DRAW,
   type DisplayList,
@@ -14,6 +15,7 @@ import {
   DataTexture,
   finishProgram,
   drawState,
+  setSampling,
   type GL,
   type PendingProgram,
   uniforms,
@@ -27,6 +29,8 @@ const UNIFORMS = [
   "uOwners",
   "uClips",
   "uPage",
+  "uOverlayBackdrop",
+  "uOverlayOrigin",
   "uSpace",
   "uLocalOrigin",
   "uScale",
@@ -40,6 +44,7 @@ const UNIT_SCROLL = 4;
 const UNIT_OWNERS = 5;
 const UNIT_CLIPS = 6;
 const UNIT_PAGE = 7;
+const UNIT_OVERLAY = UNIT_PAGE + PAGES_PER_DRAW;
 
 export interface PaintTarget {
   readonly framebuffer: WebGLFramebuffer;
@@ -102,7 +107,7 @@ export function visibleRuns(
       const kind = data[o + 20]!;
       // As far as the vertex shader grows the quad (see items.vert.glsl).
       let grow = 0;
-      if (kind === KIND_BOX) grow = 1 / scale;
+      if (kind === KIND_BOX || kind === KIND_OVERLAY) grow = 1 / scale;
       else if (kind === KIND_SHADOW)
         grow =
           data[o + 13]! +
@@ -118,6 +123,13 @@ export function visibleRuns(
         top + data[o + 3]! + 2 * grow <= y0
       )
         continue;
+      if (run.overlay) {
+        if (start >= 0) out.push({ start, count: end - start, page });
+        out.push(run);
+        start = -1;
+        page = -1;
+        continue;
+      }
       // Only bitmaps select pages. Other items can use any set of bindings.
       const needs = kind === KIND_BITMAP ? run.page : -1;
       if (start >= 0 && needs >= 0 && page >= 0 && needs !== page) {
@@ -149,6 +161,9 @@ export class ItemPainter {
   private readonly owners: DataTexture;
   private readonly clips: DataTexture;
   private readonly empty: WebGLTexture;
+  private overlayTexture: WebGLTexture | null = null;
+  private overlayWidth = 0;
+  private overlayHeight = 0;
   private groups: ReadonlyMap<number, Group> = new Map();
   /** The instance data last uploaded, to tell which items a paint can leave out. */
   private data: Float32Array = new Float32Array(0);
@@ -186,6 +201,7 @@ export class ItemPainter {
     gl.uniform1i(this.u.uScroll, UNIT_SCROLL);
     gl.uniform1i(this.u.uOwners, UNIT_OWNERS);
     gl.uniform1i(this.u.uClips, UNIT_CLIPS);
+    gl.uniform1i(this.u.uOverlayBackdrop, UNIT_OVERLAY);
     gl.uniform1iv(
       this.u.uPage,
       Int32Array.from({ length: PAGES_PER_DRAW }, (_, i) => UNIT_PAGE + i),
@@ -252,7 +268,7 @@ export class ItemPainter {
     }
     if (clipVersion !== this.clipVersion) {
       const clips = list.clipData();
-      this.clips.upload(clips.data, Math.max(1, clips.count) * 3);
+      this.clips.upload(clips, clips.length / 4);
       this.clipVersion = clipVersion;
     }
   }
@@ -291,7 +307,7 @@ export class ItemPainter {
     if (!runs.length) return;
     if (!this.beginPaint(owner !== 0, target, options)) return;
     const gl = this.gl;
-    for (const run of runs) this.drawRun(run, atlas);
+    for (const run of runs) this.drawRun(run, atlas, target, options, owner);
     gl.bindVertexArray(null);
   }
 
@@ -308,12 +324,13 @@ export class ItemPainter {
     for (let index = 0; index < owners.length; index += 1) {
       const group = this.groups.get(owners[index]!);
       if (!group || group.count === 0) continue;
-      for (const run of group.runs) this.drawRun(run, atlas);
+      for (const run of group.runs) this.drawRun(run, atlas, target, options, owners[index]!);
     }
     gl.bindVertexArray(null);
   }
 
-  private drawRun(run: Run, atlas: Atlas): void {
+  private drawRun(run: Run, atlas: Atlas, target: PaintTarget, options: PaintOptions, owner: number): void {
+    if (run.overlay && !this.copyOverlayBackdrop(run, target, options, owner)) return;
     const gl = this.gl;
     const state = drawState(gl);
     // Keep every sampler complete, even when the last group has fewer pages.
@@ -322,6 +339,40 @@ export class ItemPainter {
       state.texture(UNIT_PAGE + i, atlas.texture(first + i) ?? this.empty);
     gl.bindVertexArray(this.vaoFor(run.start));
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, run.count);
+  }
+
+  /** Copy only the visible painted area behind a single overlay stroke, without CPU readback. */
+  private copyOverlayBackdrop(run: Run, target: PaintTarget, options: PaintOptions, owner: number): boolean {
+    const [left, top, right, bottom] = options.region;
+    let x = left, y = top, endX = right, endY = bottom;
+    if (owner === 0 && options.space === 0) {
+      const data = this.data;
+      const o = run.start * INSTANCE_FLOATS;
+      const scroller = data[o + 22]! * 4;
+      const offsets = options.only ?? this.frameScroll;
+      const ox = (data[o]! + (offsets[scroller] ?? 0)) * options.scale;
+      const oy = (data[o + 1]! + (offsets[scroller + 1] ?? 0)) * options.scale;
+      x = Math.max(left, Math.floor(ox) - 2);
+      y = Math.max(top, Math.floor(oy) - 2);
+      endX = Math.min(right, Math.ceil(ox + data[o + 2]! * options.scale) + 2);
+      endY = Math.min(bottom, Math.ceil(oy + data[o + 3]! * options.scale) + 2);
+    }
+    const width = endX - x, height = endY - y;
+    if (width <= 0 || height <= 0) return false;
+    const gl = this.gl;
+    const state = drawState(gl);
+    const texture = this.overlayTexture ?? (this.overlayTexture = gl.createTexture());
+    state.texture(UNIT_OVERLAY, texture, true);
+    if (width > this.overlayWidth || height > this.overlayHeight) {
+      this.overlayWidth = Math.max(width, this.overlayWidth);
+      this.overlayHeight = Math.max(height, this.overlayHeight);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.overlayWidth, this.overlayHeight, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      setSampling(gl, gl.NEAREST);
+    }
+    state.readFrom(target.framebuffer);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, x, y, width, height);
+    state.uniform2f(this.u.uOverlayOrigin, x, y);
+    return true;
   }
 
   /** Drop scene VAOs and versions while keeping the compiled shader and GL buffers for pooling. */
@@ -340,6 +391,7 @@ export class ItemPainter {
     this.clearVaos();
     gl.deleteBuffer(this.buffer);
     gl.deleteTexture(this.empty);
+    gl.deleteTexture(this.overlayTexture);
     this.scroll.dispose();
     this.scrollOnly.dispose();
     this.owners.dispose();
@@ -381,6 +433,7 @@ export class ItemPainter {
     } else state.texture(UNIT_SCROLL, this.scroll.texture);
     state.texture(UNIT_OWNERS, this.owners.texture);
     state.texture(UNIT_CLIPS, this.clips.texture);
+    state.texture(UNIT_OVERLAY, this.overlayTexture ?? this.empty);
     return true;
   }
 }

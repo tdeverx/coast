@@ -11,6 +11,9 @@
 
 import { parseColor, TRANSPARENT } from "../core/color";
 import type { BoxShadow, Radii, Rect, Rgba } from "../protocol";
+import { readPseudoEdge, readPseudoFill } from "./pseudo-edge";
+import { resolveLinearMask } from "./linear-mask";
+import { resolveClipShape } from "./polygon";
 import { backgroundOf } from "./paint";
 import type { BitmapStore } from "./bitmaps";
 import {
@@ -63,6 +66,7 @@ import {
 } from "./text";
 import type {
   BitmapDraft,
+  BoxDraft,
   Decoration,
   Draft,
   ElementRecord,
@@ -160,6 +164,8 @@ interface PendingTextGroup {
 const PART_BOX = 0;
 const PART_BACKGROUND = 1;
 const PART_MARKER = 2;
+const PART_AFTER_EDGE = 4;
+const PART_BEFORE_FILL = 5;
 const partFragment = (index: number) => (index === 0 ? PART_BOX : 4 + index * 2);
 const partContent = (line: number) => 3 + line * 2;
 
@@ -472,6 +478,8 @@ export class Walker {
     const prevLayered = record?.layered;
     const prevContext = record?.context;
     const prevZ = record?.z;
+    const prevEdgeZ = record?.afterEdge?.z;
+    const prevFillZ = record?.beforeFill?.z;
     const prevTop = record?.top;
     const prevDraftKeys = record ? record.drafts.map((d) => d.key) : null;
     const prevTextKeys = record
@@ -499,12 +507,16 @@ export class Walker {
         fixed: false,
         scroller: 0,
         clip: 0,
+        shapeClip: 0,
+        maskClip: 0,
         value: null,
       };
       this.records.set(el, record);
     }
     record.drafts = [];
     record.children = [];
+    record.afterEdge = undefined;
+    record.beforeFill = undefined;
     record.layered = false;
     record.context = false;
     record.z = 0;
@@ -512,6 +524,8 @@ export class Walker {
     record.fixed = false;
     record.scroller = 0;
     record.clip = 0;
+    record.shapeClip = 0;
+    record.maskClip = 0;
     record.value = null;
     this.fill(record, deep);
     if (previous.length) {
@@ -528,6 +542,8 @@ export class Walker {
       prevLayered !== record.layered ||
       prevContext !== record.context ||
       prevZ !== record.z ||
+      prevEdgeZ !== (record as ElementRecord).afterEdge?.z ||
+      prevFillZ !== (record as ElementRecord).beforeFill?.z ||
       prevTop !== record.top ||
       !sameDraftKeys(prevDraftKeys!, record.drafts) ||
       !sameChildren(previous, prevTextKeys!, record.children)
@@ -564,6 +580,8 @@ export class Walker {
     record.rect = shift(record.rect, dx, dy);
     for (const draft of record.drafts) this.move(draft, dx, dy);
     if (record.clip) this.frames.shiftClip(record.clip, dx, dy);
+    if (record.shapeClip) this.frames.shiftClip(record.shapeClip, dx, dy);
+    if (record.maskClip) this.frames.shiftClip(record.maskClip, dx, dy);
     if (record.scroller) {
       const state = this.frames.scrollers.get(record.scroller);
       if (state?.cull) state.cull = shift(state.cull, dx, dy);
@@ -648,7 +666,7 @@ export class Walker {
     record.top =
       (tag === "DIALOG" && matches(el, ":modal")) ||
       (el.hasAttribute("popover") && matches(el, ":popover-open"));
-    const frame: Frame = record.top
+    let frame: Frame = record.top
       ? { scroller: FIXED, clip: 0 }
       : position === "absolute"
         ? input.abs
@@ -696,11 +714,30 @@ export class Walker {
       filter !== "none" ||
       style.isolation === "isolate" ||
       style.mixBlendMode !== "normal" ||
+      set(style.clipPath) ||
+      set(style.maskImage) ||
       paintContained;
     record.layered = el !== this.root && (positioned || record.context);
     record.z = zIndex ?? 0;
     if (position === "sticky") this.frames.scrollers.get(frame.scroller)?.sticky.add(record);
 
+    if (!record.top && set(style.clipPath)) {
+      const shape = resolveClipShape(style.clipPath, rect, zoom);
+      if (shape) {
+        record.shapeClip = this.frames.ensureClip(el, frame.clip, frame.scroller,
+          shape.rect, ZERO_RADII, shape.polygon);
+        frame = { ...frame, clip: record.shapeClip };
+      }
+    }
+    if (!record.top) {
+      const mask = resolveLinearMask(style, rect, zoom);
+      if (mask) {
+        record.maskClip = this.frames.ensureClip(el, frame.clip, frame.scroller,
+          mask.rect, ZERO_RADII, undefined, mask.mask);
+        frame = { ...frame, clip: record.maskClip };
+      }
+    }
+    const ownShape = record.maskClip || record.shapeClip;
     const alpha = input.opacity * opacity;
     const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha };
     const borders: [number, number, number, number] = [
@@ -801,8 +838,10 @@ export class Walker {
     const childInput: Walk = {
       owner: childOwner,
       flow: inner,
-      abs: positioned || record.top ? inner : input.abs,
-      fixed: transformed || filter !== "none" || paintContained || record.top ? inner : input.fixed,
+      abs: positioned || record.top ? inner :
+        ownShape ? { ...input.abs, clip: ownShape } : input.abs,
+      fixed: transformed || filter !== "none" || paintContained || record.top ? inner :
+        ownShape ? { ...input.fixed, clip: ownShape } : input.fixed,
       opacity: alpha,
       zoom,
       decorations,
@@ -811,6 +850,58 @@ export class Walker {
     };
     if (el.shadowRoot) this.host.shadow(el.shadowRoot);
     this.children(record, style, childInput, deep);
+    if (positioned && el.classList.contains("media-surface-edge")) {
+      const pseudo = getComputedStyle(el, "::before");
+      const fill = readPseudoFill(pseudo);
+      if (fill) {
+        const box = insetRect(rect, borders[0], borders[1], borders[2], borders[3]);
+        if (box.width > 0 && box.height > 0) {
+          const draft: BoxDraft = {
+            ...base,
+            owner: childOwner,
+            opacity: alpha * fill.opacity,
+            key: this.key(el, PART_BEFORE_FILL),
+            kind: "box",
+            order: Number.NaN,
+            rect: box,
+            radii: radiiOf(pseudo, box.width / zoom, box.height / zoom, zoom),
+            fill: fill.color,
+            border: ZERO_RADII,
+            borderColor: TRANSPARENT,
+            shadows: [],
+          };
+          record.beforeFill = { draft, z: fill.z };
+          this.adopt(draft, record);
+        }
+      }
+    }
+    if (el.classList.contains("media-surface-edge") || el.hasAttribute("data-lg-capture-edge")) {
+      const pseudo = getComputedStyle(el, "::after");
+      const edge = readPseudoEdge(pseudo, zoom);
+      if (edge && positioned) {
+        // An absolutely positioned edge inset to zero fills the containing padding box.
+        const box = insetRect(rect, borders[0], borders[1], borders[2], borders[3]);
+        if (box.width > 0 && box.height > 0) {
+          const draft: BoxDraft = {
+            ...base,
+            owner: childOwner,
+            opacity: alpha * edge.opacity,
+            key: this.key(el, PART_AFTER_EDGE),
+            kind: "box",
+            order: Number.NaN,
+            rect: box,
+            radii: radiiOf(pseudo, box.width / zoom, box.height / zoom, zoom),
+            fill: TRANSPARENT,
+            border: edge.widths,
+            borderColor: edge.color,
+            ...(pseudo.mixBlendMode === "overlay" ? { overlay: true as const } : {}),
+            shadows: [],
+          };
+          record.afterEdge = { draft, z: edge.z };
+          this.adopt(draft, record);
+        }
+      }
+    }
   }
 
   private children(

@@ -1,4 +1,6 @@
 import { lensReach } from "../core/backdrop";
+import { reflectionFrostOf } from "../core/material";
+import { DEFAULT_REFLECTION_EDGE, REFLECTION_EDGES } from "../protocol";
 import type {
   BackdropReading,
   BoxShadow,
@@ -14,7 +16,7 @@ import type {
 import { Atlas } from "./atlas";
 import { Backlog } from "./backlog";
 import { DisplayList, surfaceScale } from "./display-list";
-import { FrostCache, frostReach, type Frost } from "./frost";
+import { FrostCache, frostReach, progressiveSigmas, type Frost } from "./frost";
 import {
   abortProgram,
   completionQuery,
@@ -215,6 +217,9 @@ interface Job {
   readonly region: Box;
   readonly backdrop: Target;
   readonly frost: Frost | null;
+  readonly lowFrost: Frost | null;
+  readonly progressive?: readonly (Frost | null)[];
+  readonly reflectionFrost: Frost | null;
   readonly labels: { texture: WebGLTexture; map: readonly [number, number, number, number] } | null;
   /** Its backdrop's and frost's order of first use this frame (-1: no frost), to sort by. */
   readonly backdropKey: number;
@@ -231,6 +236,8 @@ interface MaterialFacts {
   readonly wholeHi: number;
   /** Frost sigma rounded to half px (0: none), its gamma, and how far past a read it reaches. */
   readonly sigma: number;
+  readonly lowSigma: number;
+  readonly reflectionSigma: number;
   readonly gamma: number;
   readonly frostReach: number;
   /** How far the shadow reaches past a body, CSS px (0: no shadow). */
@@ -288,6 +295,8 @@ interface Plan {
   readonly width: number;
   readonly height: number;
   readonly dpr: number;
+  /** CSS pixels per actual placeholder pixel, after rounding the backing dimensions. */
+  readonly sampleStep: readonly [number, number];
   level: number;
   /**
    * This frame's hashes: the surface itself where it is on screen, what its placeholder shows, and
@@ -696,7 +705,11 @@ export class Renderer {
       } else next = turn.slot.seenAt;
     }
     const hiddenDue = next === Infinity ? 0 : Math.max(HIDDEN_ALONE_MS, next + HIDDEN_MS - now);
-    for (const [id, slot] of this.slots) if (!planned.has(id)) forget(slot);
+    for (const [id, slot] of this.slots) {
+      if (planned.has(id)) continue;
+      forget(slot);
+      gpu.meter.cancelWaiting(id);
+    }
     plans.sort((a, b) => a.surface.rank - b.surface.rank || a.surface.id - b.surface.id);
     for (const plan of plans) {
       const { material, shapes } = plan.facts;
@@ -901,9 +914,13 @@ export class Renderer {
     }
     // Surfaces that keep what they show, but whose backdrop is still to be measured: it is about
     // to be painted over, so it is painted where they are now and measured with the rest.
-    const unmeasured = plans.filter(
-      (plan) => !regions.has(plan) && gpu.meter.awaits(plan.surface.id),
-    );
+    const unmeasured = plans.filter((plan) => {
+      if (plan.surface.meterBackdrop === false) {
+        gpu.meter.cancelWaiting(plan.surface.id);
+        return false;
+      }
+      return !regions.has(plan) && gpu.meter.awaits(plan.surface.id);
+    });
     // What each level's backdrop must hold this frame, for the surfaces drawn and the lower ones
     // drawn into the backdrops above them. The rest of a backdrop is painted when it is needed.
     const wanted: Region[] = groups.map(() => []);
@@ -911,6 +928,13 @@ export class Renderer {
     // another; surfaces far apart each get their own, so nothing between them is frosted.
     const frostNeed = this.frostNeed;
     frostNeed.clear();
+    const noteFrost = (plan: Plan, level: Level, sigma: number) => {
+      if (sigma <= 0) return;
+      const id = frostId(level, sigma, plan.gamma);
+      const boxes = frostNeed.get(id);
+      if (boxes) boxes.push(plan.read);
+      else frostNeed.set(id, [plan.read]);
+    };
     const active = this.active;
     active.clear();
     for (const plan of drawn) active.add(plan);
@@ -923,16 +947,18 @@ export class Renderer {
         if (!composed && !active.has(plan)) continue;
         region = withBox(region, plan.paint);
         const level = levels[index];
-        if (!level || plan.sigma <= 0) continue;
-        const id = frostId(level, plan.sigma, plan.gamma);
-        const boxes = frostNeed.get(id);
-        if (boxes) boxes.push(plan.read);
-        else frostNeed.set(id, [plan.read]);
+        if (!level) continue;
+        noteFrost(plan, level, plan.sigma);
+        for (const sigma of progressiveSigmas(plan.facts.material.material.progressiveBlur)) noteFrost(plan, level, sigma);
+        const low = plan.facts.material.lowSigma;
+        if (low !== plan.sigma) noteFrost(plan, level, low);
+        const reflection = plan.facts.material.reflectionSigma;
+        if (reflection !== plan.sigma && reflection !== low) noteFrost(plan, level, reflection);
       }
       wanted[index] = region;
     }
     // Let drivers compile the visible variants together, overlapping backdrop preparation.
-    for (const plan of drawn) if (plan.set.shapes.length) gpu.glass.prepare(plan.set);
+    for (const plan of drawn) if (plan.set.shapes.length) gpu.glass.prepare(plan.set, false, (plan.facts.material.material.progressiveBlur ?? 0) > 0);
     gpu.painter.sync(this.list, this.atlas, this.list.clipVersion);
     gpu.painter.setFrame(offsets, this.scrollVersion, () =>
       this.ownerTable(frame.surfaces, offsets),
@@ -944,10 +970,10 @@ export class Renderer {
     // 2-4, level by level.
     const frosts = this.frosts;
     frosts.clear();
-    const frostFor = (plan: Plan, level: Level): Frost | null => {
-      if (plan.sigma <= 0) return null;
+    const frostFor = (plan: Plan, level: Level, sigma = plan.sigma): Frost | null => {
+      if (sigma <= 0) return null;
       // One frost per backdrop, sigma and gamma, made at once for every surface reading it.
-      const id = frostId(level, plan.sigma, plan.gamma);
+      const id = frostId(level, sigma, plan.gamma);
       let frost = frosts.get(id);
       if (!frost) {
         const at = performance.now();
@@ -956,7 +982,7 @@ export class Renderer {
         frost = gpu.frost.ensure(
           level.key,
           { target, signature: level.signature, valid: level.layer.valid },
-          plan.sigma,
+          sigma,
           plan.gamma,
           frostNeed.get(id) ?? [plan.read],
           viewport,
@@ -1019,6 +1045,7 @@ export class Renderer {
         if (width !== plan.width || height !== plan.height) timings.partial += 1;
         timings.pixels += width * height;
         const frost = frostFor(plan, level);
+        const lowFrost = frostFor(plan, level, plan.facts.material.lowSigma);
         started = performance.now();
         let spot = spots.get(plan) ?? overflow.place(width, height);
         if (!spot) {
@@ -1041,6 +1068,9 @@ export class Renderer {
           region,
           backdrop: target,
           frost,
+          lowFrost,
+          progressive: progressiveSigmas(plan.facts.material.material.progressiveBlur).map(sigma => frostFor(plan, level, sigma)),
+          reflectionFrost: frostFor(plan, level, plan.facts.material.reflectionSigma),
           labels,
           backdropKey: this.textureKey(target.texture),
           frostKey: frost ? this.textureKey(frost.texture) : -1,
@@ -1304,11 +1334,10 @@ export class Renderer {
       }
     }
     const [top, , , left] = surface.bleed;
-    const region = toPixels(
-      expand([local[0] + left, local[1] + top, local[2] + left, local[3] + top], 1 / plan.dpr),
-      plan.dpr,
-      plan.width,
-      plan.height,
+    const region = placeholderPixels(
+      plan,
+      expand([local[0] + left, local[1] + top, local[2] + left, local[3] + top],
+        Math.max(...plan.sampleStep)),
     );
     // Splitting a placeholder that changed nearly everywhere saves nothing.
     return boxArea(region) > 0.7 * boxArea(full) ? full : region;
@@ -1368,7 +1397,7 @@ export class Renderer {
     scale: number,
     view: Box,
     viewport: { readonly width: number; readonly height: number },
-    frostFor: (plan: Plan, level: Level) => Frost | null,
+    frostFor: (plan: Plan, level: Level, sigma?: number) => Frost | null,
   ): void {
     const layer = level.layer;
     const source = below?.layer.target;
@@ -1391,7 +1420,7 @@ export class Renderer {
     }
     // Frost and labels are made before the layer is touched, so drawing into it is one pass, and
     // only for the surfaces drawn into it.
-    const prepared: { plan: Plan; labels: Job["labels"]; frost: Frost | null }[] = [];
+    const prepared: { plan: Plan; labels: Job["labels"]; frost: Frost | null; lowFrost: Frost | null; progressive?: readonly (Frost | null)[]; reflectionFrost: Frost | null }[] = [];
     for (const plan of lower) {
       if (isHidden(plan)) continue;
       if (!regions.some(({ region }) => intersects(plan.ink, region))) continue;
@@ -1400,6 +1429,9 @@ export class Renderer {
         plan,
         labels: slot ? this.labelsFor(gpu, plan, slot, scale) : null,
         frost: frostFor(plan, below),
+        lowFrost: frostFor(plan, below, plan.facts.material.lowSigma),
+        progressive: progressiveSigmas(plan.facts.material.material.progressiveBlur).map(sigma => frostFor(plan, below, sigma)),
+        reflectionFrost: frostFor(plan, below, plan.facts.material.reflectionSigma),
       });
     }
     for (const { region, pixels } of regions) {
@@ -1436,7 +1468,7 @@ export class Renderer {
       }
       if (disjoint) {
         const owners: number[] = [];
-        for (const { plan, labels, frost } of prepared) {
+        for (const { plan, labels, frost, lowFrost, reflectionFrost, progressive } of prepared) {
           if (!intersects(plan.ink, region)) continue;
           const surface = plan.surface;
           const [kx, ky] = plan.scale;
@@ -1462,6 +1494,9 @@ export class Renderer {
             backdrop: source.texture,
             viewport,
             frost,
+            lowFrost,
+            progressive,
+            reflectionFrost,
             labels,
             blend: true,
             opacity: surface.opacity,
@@ -1478,7 +1513,7 @@ export class Renderer {
           );
         }
       } else {
-        for (const { plan, labels, frost } of prepared) {
+        for (const { plan, labels, frost, lowFrost, reflectionFrost, progressive } of prepared) {
           if (!intersects(plan.ink, region)) continue;
           const surface = plan.surface;
           const [kx, ky] = plan.scale;
@@ -1504,6 +1539,9 @@ export class Renderer {
             backdrop: source.texture,
             viewport,
             frost,
+            lowFrost,
+            progressive,
+            reflectionFrost,
             labels,
             blend: true,
             opacity: surface.opacity,
@@ -1612,6 +1650,7 @@ export class Renderer {
     backdrop: Target,
     viewport: { readonly width: number; readonly height: number },
   ): void {
+    if (plan.surface.meterBackdrop === false) return;
     const body = bodyScreenBox(plan);
     if (!isEmpty(body)) gpu.meter.measure(plan.surface.id, backdrop.texture, body, viewport);
   }
@@ -1629,6 +1668,8 @@ export class Renderer {
   private hashOwn({ surface, facts, dpr }: Plan): void {
     const { material, shapes } = facts;
     hashLook(hash, surface, shapes.lo, shapes.hi, material.lo, material.hi);
+    // A stopped meter must get one fresh frame when it is enabled again.
+    if (surface.meterBackdrop === false) hash.flag(false);
     hash.exact(this.list.ownerVersion(surface.id));
     this.hashOwnerScroll(surface.id);
     hash.exact(dpr);
@@ -1655,11 +1696,11 @@ export class Renderer {
    */
   private drawPlaceholder(
     gpu: Gpu,
-    { plan, x, y, region, backdrop, frost, labels }: Job,
+    { plan, x, y, region, backdrop, frost, lowFrost, reflectionFrost, progressive, labels }: Job,
     viewport: { readonly width: number; readonly height: number },
   ): void {
     const surface = plan.surface;
-    const { width, height, dpr } = plan;
+    const [stepX, stepY] = plan.sampleStep;
     const [top, right, bottom, left] = surface.bleed;
     const canvasHeight = this.canvas.height;
     // The canvas's framebuffer is bottom-up: canvas row y is GL row (height - 1 - y).
@@ -1674,12 +1715,7 @@ export class Renderer {
       surface.size.height + bottom,
     ]);
     const local = intersect(
-      toPixels(
-        [drawn[0] + left, drawn[1] + top, drawn[2] + left, drawn[3] + top],
-        dpr,
-        width,
-        height,
-      ),
+      placeholderPixels(plan, [drawn[0] + left, drawn[1] + top, drawn[2] + left, drawn[3] + top]),
       region,
     );
     if (isEmpty(local)) return;
@@ -1695,11 +1731,16 @@ export class Renderer {
         x + local[2],
         canvasHeight - y - local[1],
       ],
-      fragToLocal: [1 / dpr, -1 / dpr, -x / dpr - left, (canvasHeight - y) / dpr - top],
-      pixel: 1 / dpr,
+      // CSS stretches the full rounded backing store back to the surface dimensions.
+      // Using nominal DPR here drifts as thin moving details cross fractional pixels.
+      fragToLocal: [stepX, -stepY, -x * stepX - left, (canvasHeight - y) * stepY - top],
+      pixel: Math.max(stepX, stepY),
       backdrop: backdrop.texture,
       viewport,
       frost,
+      lowFrost,
+      progressive,
+      reflectionFrost,
       labels,
       blend: false,
       opacity: 1,
@@ -1953,9 +1994,10 @@ function planSurface(
   const reads = toScreen(surface, scale, facts.shapes.read);
   const read = intersect(reads, view);
   const { sigma, gamma, frostReach } = facts.material;
-  // Frost reaches 2.5 sigma and a cell past what glass reads (see frost.ts).
-  const paint = sigma > 0 ? intersect(expand(read, frostReach), view) : read;
-  const reach = sigma > 0 ? expand(reads, frostReach) : reads;
+  // The reflected backdrop can be filtered even when the face's sigma is zero.
+  // Both need a fully painted apron on the first draw after entering the viewport.
+  const paint = frostReach > 0 ? intersect(expand(read, frostReach), view) : read;
+  const reach = frostReach > 0 ? expand(reads, frostReach) : reads;
   const [top, right, bottom, left] = surface.bleed;
   const around = ([t, r, b, l]: SurfaceFrame["bleed"]) =>
     intersect(
@@ -1964,6 +2006,10 @@ function planSurface(
     );
   const footprint = around(surface.bleed);
   const shows = surface.cast ? union(footprint, around(surface.cast)) : footprint;
+  const cssWidth = surface.size.width + left + right;
+  const cssHeight = surface.size.height + top + bottom;
+  const width = placeholderSize(cssWidth, dpr);
+  const height = placeholderSize(cssHeight, dpr);
   return {
     ink: span ? intersect(toScreen(surface, scale, union(facts.draw, span)), shows) : shows,
     shows,
@@ -1977,9 +2023,10 @@ function planSurface(
     footprint,
     sigma,
     gamma,
-    width: placeholderSize(surface.size.width + left + right, dpr),
-    height: placeholderSize(surface.size.height + top + bottom, dpr),
+    width,
+    height,
     dpr,
+    sampleStep: [cssWidth > 0 ? cssWidth / width : 1 / dpr, cssHeight > 0 ? cssHeight / height : 1 / dpr],
     level: 0,
     selfLo: 0,
     selfHi: 0,
@@ -2061,6 +2108,9 @@ function materialFacts(material: Material): MaterialFacts {
   hashShadow(part, material.shadow);
   part.finish();
   const sigma = material.frost >= 0.5 ? Math.round(material.frost * 2) / 2 : 0;
+  const lowSigma = (material.frostLow ?? 0) >= 0.5
+    ? Math.min(sigma, Math.round(material.frostLow! * 2) / 2) : 0;
+  const reflectionSigma = Math.round(reflectionFrostOf(material) * 2) / 2;
   const shadow = material.shadow;
   return {
     material,
@@ -2069,8 +2119,11 @@ function materialFacts(material: Material): MaterialFacts {
     wholeLo: part.lo,
     wholeHi: part.hi,
     sigma,
+    lowSigma,
+    reflectionSigma,
     gamma: frostGamma(material),
-    frostReach: frostReach(sigma),
+    frostReach: Math.max(frostReach(sigma), frostReach(lowSigma), frostReach(reflectionSigma),
+      frostReach(progressiveSigmas(material.progressiveBlur).at(-1) ?? 0)),
     shadowReach:
       shadow && shadow.color[3] > 0
         ? shadowFade(shadow) +
@@ -2150,6 +2203,12 @@ const placeholderOf = (
 /** Device px along one side of a placeholder `length` CSS px long. */
 const placeholderSize = (length: number, dpr: number): number =>
   Math.min(8192, Math.max(1, Math.ceil(length * dpr)));
+
+/** Convert local CSS coordinates with the same per-axis pixel mapping as the shader. */
+function placeholderPixels(plan: Plan, box: Box): Box {
+  const [x, y] = plan.sampleStep;
+  return toPixels([box[0] / x, box[1] / y, box[2] / x, box[3] / y], 1, plan.width, plan.height);
+}
 
 /** The placeholder shows nothing known: its next draw is whole. */
 function forget(slot: Slot): void {
@@ -2442,9 +2501,20 @@ function hashMaterial(h: Hash, material: Material): void {
   h.text(material.kind);
   h.text(material.appearance);
   h.json(material.frost);
+  h.json(material.progressiveBlur ?? 0);
+  h.json(material.progressiveAngle ?? 90);
+  h.json(material.progressiveCurve ?? 0);
+  h.optional(material.blurGamma);
+  h.json(material.frostSpread ?? -1);
+  h.json(material.frostLow ?? 0);
+  h.json(material.frostTexture ?? 0);
+  h.flag(!!material.textureFollowsFrost);
+  h.json(material.textureStyle ?? 0);
+  h.json(material.textureScale ?? 1);
   h.json(material.bezel);
   h.json(material.pull);
   h.json(material.falloff);
+  h.json(material.rimProfile ?? 0);
   h.json(material.dispersion);
   h.json(material.sharp);
   h.json(material.rimSharp);
@@ -2454,6 +2524,8 @@ function hashMaterial(h: Hash, material: Material): void {
   h.json(material.saturation);
   h.json(material.shine);
   h.json(material.sheen);
+  for (const side of REFLECTION_EDGES) h.numbers(material.reflectionEdges?.[side] ?? DEFAULT_REFLECTION_EDGE);
+  h.json(material.reflectionFrost ?? 0);
   h.json(material.hairline);
   h.json(material.hairlineCap);
   h.numbers(material.tint);

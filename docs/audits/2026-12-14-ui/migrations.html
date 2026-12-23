@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Old UI · Coast UI review</title>
+  <link rel="icon" href="../../../static/coast-mark.png">
+  <link rel="stylesheet" href="review.css">
+  <script defer src="field-preview.js"></script>
+  <script defer src="inventory.js"></script>
+  <script defer src="review-families.js"></script><script defer src="proposals.js"></script>
+  <script defer src="migrations.js"></script>
+</head>
+<body data-mode="migrations">
+  <a class="skip" href="#main-content">Skip to content</a>
+  <header class="top">
+    <select id="migration-groups" aria-label="Jump to migration group">
+      <option value="">Jump to group</option>
+    </select>
+    <nav id="modes" aria-label="Inventory views">
+      <a href="index.html?view=inventory#Button">New UI</a>
+      <a href="migrations.html" aria-current="page">Old UI</a>
+      <a href="register.html">Register</a>
+    </nav>
+  </header>
+  <main id="main-content" class="migration-main" tabindex="-1">
+    <div class="page-lead">
+    <p class="eyebrow">Original inventory</p>
+    <h1>Old UI</h1>
+    <p class="lede">What stays, what gets replaced, and where it goes. Open any item to preview the original.</p>
+    </div>
+    <section id="original" hidden class="original-block" aria-labelledby="original-title"></section>
+    <div id="migration-list"></div>
+    <noscript>Enable JavaScript to browse the migrations and original examples.</noscript>
+  </main>
+</body>
+</html>
