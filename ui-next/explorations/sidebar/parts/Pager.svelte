@@ -4,7 +4,7 @@
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
   import Detail from './Detail.svelte';
   import { useNav } from '../system/hub.svelte';
-  import { reduced, useMoves } from '../../shared/feel';
+  import { reduced, useMoves } from '../../../system/feel';
   let { children, side = 'right', foot }: { children: Snippet; side?: 'left' | 'right'; foot?: Snippet } = $props();
   const nav = useNav(), moves = useMoves();
   let box: HTMLElement, scrolled = $state(false);

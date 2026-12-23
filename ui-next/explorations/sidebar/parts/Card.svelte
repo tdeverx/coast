@@ -3,7 +3,7 @@
   import { tall, wide, titles } from '../../shared/data';
   import { useNav } from '../system/hub.svelte';
   import Icon, { type IconName } from '../../../components/internal/Icon.svelte';
-  let { id, shape = 'poster', name = true, line, progress, badge, icon, width }: { id: string; shape?: 'poster' | 'wide' | 'square' | 'circle' | 'banner'; name?: boolean; line?: string; progress?: number; badge?: string; icon?: IconName; width?: string } = $props();
+  let { id, shape = 'poster', name = shape !== 'poster' && shape !== 'banner', line, progress, badge, icon, width }: { id: string; shape?: 'poster' | 'wide' | 'square' | 'circle' | 'banner'; name?: boolean; line?: string; progress?: number; badge?: string; icon?: IconName; width?: string } = $props();
   const nav = useNav();
 </script>
 <button type="button" class="card" data-shape={shape} style:--w={width} onclick={e => nav.go({ kind: 'title', id }, e)} aria-label={line ? `${titles[id].name}, ${line}` : titles[id].name}>

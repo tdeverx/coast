@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { makeMoves, setMoves } from '../shared/feel';
+  import { makeMoves, setMoves } from '../../system/feel';
   import { Hub, setHub } from './system/hub.svelte';
   import type { Entry } from './explorations';
   import Stage from './Stage.svelte'; import Places from './directions/Places.svelte';
   let { entry, onready }: { entry: Entry; onready: (hub: Hub) => void } = $props();
-  const hub = new Hub(), moves = makeMoves(entry.feel);
+  const hub = new Hub(), moves = makeMoves({ ...entry.feel });
   setHub(hub); setMoves(() => moves); onready(hub);
   const query = new URLSearchParams(location.search);
   if (query.has('quiet')) hub.setBusy(false);

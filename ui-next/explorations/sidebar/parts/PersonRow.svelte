@@ -1,7 +1,7 @@
 <!-- NEW. A friend and what they are doing, lying on the art of it. -->
 <script lang="ts">
   import Plate from '../../shared/Plate.svelte';
-  import Face from '../../shared/Face.svelte';
+  import Face from '../../../system/Face.svelte';
   import Icon from '../../../components/internal/Icon.svelte';
   import Button from '../../../components/Button.svelte';
   import { titles, kindIcon, doing, type Person } from '../../shared/data';

@@ -1,7 +1,7 @@
 <!-- NEW. The profile picker, sidebar size. A locked profile asks for its PIN in place. -->
 <script lang="ts">
-  import Plate from '../../shared/Plate.svelte'; import Face from '../../shared/Face.svelte'; import Icon from '../../../components/internal/Icon.svelte';
-  import { profiles } from '../../shared/data'; import { useHub } from '../system/hub.svelte'; import { useMoves } from '../../shared/feel';
+  import Plate from '../../shared/Plate.svelte'; import Face from '../../../system/Face.svelte'; import Icon from '../../../components/internal/Icon.svelte';
+  import { profiles } from '../../shared/data'; import { useHub } from '../system/hub.svelte'; import { useMoves } from '../../../system/feel';
   let { compact = false }: { compact?: boolean } = $props();
   const hub = useHub(), moves = useMoves(); let asking = $state<string | null>(null), pin = $state('');
   function pick(p: (typeof profiles)[number]) { if (p.lock && hub.profile !== p.id) { asking = asking === p.id ? null : p.id; pin = ''; } else { asking = null; hub.profile = p.id; } }

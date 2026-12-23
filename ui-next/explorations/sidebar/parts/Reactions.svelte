@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Plate from '../../shared/Plate.svelte'; import { useHub } from '../system/hub.svelte'; import { useMoves } from '../../shared/feel';
+  import Plate from '../../shared/Plate.svelte'; import { useHub } from '../system/hub.svelte'; import { useMoves } from '../../../system/feel';
   let { id }: { id: string } = $props(); const hub = useHub(), moves = useMoves();
   const all = ['❤️', '😂', '😮', '😢', '🔥', '👏'];
   let burst = $state<{ n: number; e: string; x: number }[]>([]), n = 0;

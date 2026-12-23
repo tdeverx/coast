@@ -5,7 +5,9 @@ import { writeFileSync } from 'node:fs';
 const { chromium } = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : import.meta.url)('playwright');
 
 const names = ['saltglass','night-ferry','amber-route','understory','parallax-motel','kestrel-station','hollow-tide','emberline','paper-astronomers','glasshouse-nine','low-sun','winterkeep'];
-const shader = `precision highp float;uniform vec2 R;uniform int S;
+// Portrait crops look at the interesting part of the scene.
+const pans = { saltglass: .16, 'night-ferry': -.12, 'parallax-motel': -.26, 'kestrel-station': .04, 'low-sun': .2, winterkeep: -.14, 'amber-route': .03 };
+const shader = `precision highp float;uniform vec2 R;uniform int S;uniform float X;
 #define T(a,b,x) smoothstep(a,b,x)
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
@@ -14,7 +16,7 @@ float ridge(float x,float s,float r){float v=0.,a=.5;for(int i=0;i<7;i++){v+=a*(
 float box(vec2 p,vec2 b){vec2 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 float stars(vec2 p,float d){vec2 g=p*90.,i=floor(g);float r=h(i);vec2 o=fract(g)-.5-(vec2(h(i+3.),h(i+7.))-.5)*.6;return step(1.-d,r)*T(.16*h(i+9.)+.05,0.,length(o));}
 vec3 sky(vec3 a,vec3 b,vec3 c,float y){return mix(mix(a,b,T(0.,.45,y)),c,T(.4,1.,y));}
-void main(){vec2 u=gl_FragCoord.xy/R.y;float A=R.x/R.y;vec2 p=vec2(u.x-A*.5,u.y);vec3 c=vec3(0);float y=p.y;
+void main(){vec2 u=gl_FragCoord.xy/R.y;float A=R.x/R.y;vec2 p=vec2(u.x-A*.5+X,u.y);vec3 c=vec3(0);float y=p.y;
 if(S==0){ // sea, cliff, lighthouse
  c=sky(vec3(1.,.56,.47),vec3(.72,.33,.5),vec3(.09,.12,.33),(y-.38)/.62);
  float cl=f(vec2(p.x*2.2+4.,y*7.));c+=T(.45,.8,cl)*vec3(.55,.2,.2)*T(1.,.42,y);
@@ -77,7 +79,7 @@ const page = await browser.newPage();
 await page.setContent('<canvas></canvas>');
 const out = process.argv[2] ?? import.meta.dirname;
 for (const [i, name] of names.entries()) for (const [kind, w, h] of [['wide', 960, 540], ['tall', 480, 720]]) {
-  const url = await page.evaluate(({ shader, i, w, h }) => {
+  const url = await page.evaluate(({ shader, i, w, h, pan }) => {
     const v = document.createElement('canvas'); v.width = w; v.height = h;
     const g = v.getContext('webgl', { preserveDrawingBuffer: true }); const p = g.createProgram();
     for (const [t, s] of [[g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'], [g.FRAGMENT_SHADER, shader]]) {
@@ -85,9 +87,9 @@ for (const [i, name] of names.entries()) for (const [kind, w, h] of [['wide', 96
     }
     g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    g.viewport(0, 0, w, h); g.uniform2f(g.getUniformLocation(p, 'R'), w, h); g.uniform1i(g.getUniformLocation(p, 'S'), i); g.drawArrays(g.TRIANGLES, 0, 3);
+    g.viewport(0, 0, w, h); g.uniform2f(g.getUniformLocation(p, 'R'), w, h); g.uniform1i(g.getUniformLocation(p, 'S'), i); g.uniform1f(g.getUniformLocation(p, 'X'), w < h ? pan : 0); g.drawArrays(g.TRIANGLES, 0, 3);
     return v.toDataURL('image/webp', .8);
-  }, { shader, i, w, h });
+  }, { shader, i, w, h, pan: pans[name] ?? 0 });
   writeFileSync(`${out}/${name}-${kind}.webp`, Buffer.from(url.split(',')[1], 'base64'));
 }
 await browser.close();

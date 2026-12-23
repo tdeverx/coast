@@ -26,6 +26,8 @@ export class Hub {
   reflections = $state(true);
   season = $state(true);
   place = $state('For You');
+  preview = $state<string | null>(null);
+  rule = $state<'go' | 'mine' | 'kept'>('go');
   medium = $state<'watch' | 'listen' | 'read' | 'play'>('watch');
   amount = $state({ left: 0, right: 0 });
   left = $state(false);

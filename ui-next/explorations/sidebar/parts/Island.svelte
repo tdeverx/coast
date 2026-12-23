@@ -1,0 +1,9 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'; import { Spring } from 'svelte/motion'; import { liquidGlass } from '../../../components/internal/glass.ts'; import { useMoves } from '../../../system/feel';
+  let { children, onthrow }: { children: Snippet; onthrow: () => void; solid?: boolean } = $props(); const moves = useMoves(), at = new Spring({ x: 0, y: 0 }, moves.spring); let held = false, live = false, sx = 0, sy = 0, lx = 0, v = 0;
+  function down(e: PointerEvent) { held = true; live = false; sx = lx = e.clientX; sy = e.clientY; v = 0; } function move(e: PointerEvent) { if (!held) return; const x = e.clientX - sx, y = e.clientY - sy; if (!live && Math.hypot(x, y) < 6) return; live = true; v = e.clientX - lx; lx = e.clientX; at.set({ x: x < 0 ? x * .35 : x, y: y * .35 }, { instant: true }); }
+  function up() { if (!held) return; held = false; if (live && (at.current.x > 130 || v > 12)) { at.target = { x: 520, y: at.current.y }; setTimeout(onthrow, 160); } else at.target = { x: 0, y: 0 }; }
+</script>
+<svelte:window onpointermove={move} onpointerup={up} />
+<div class="island" role="group" onpointerdown={down} onclickcapture={e => { if (live) { e.preventDefault(); e.stopPropagation(); } }} style:transform={`translate3d(${at.current.x}px,${at.current.y}px,0) rotate(${at.current.x * .02}deg)`}><i use:liquidGlass={{ variant: 'clear' }}></i><div class="c">{@render children()}</div></div>
+<style>.island { position: relative; border-radius: 24px; cursor: grab; touch-action: pan-y; user-select: none; } i { position: absolute; inset: 0; border-radius: inherit; background: rgb(14 16 23 / .5); backdrop-filter: blur(16px) saturate(1.5) !important; box-shadow: 0 14px 40px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 1px -.5px rgb(255 255 255 / .5); } .c { position: relative; border-radius: inherit; }</style>

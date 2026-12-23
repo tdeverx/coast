@@ -1,0 +1,24 @@
+/* The rules every exploration shares. Colours, radii, spaces, label sizes and glass
+   come from the approved components; only what they do not cover is named here. */
+.after {
+  --hub-width: 408px; --hub-gutter: var(--space-dialog); --hub-gap: var(--space-action); --group-gap: var(--space-dialog);
+  --row: 56px; --quiet-ink: color-mix(in srgb, var(--white) 68%, transparent); --live: #34ee91; --alert: #ff626e;
+  --title: 650 14px/20px var(--font-sans); --detail: 500 12px/16px var(--font-sans); --heading: 800 14px/20px var(--font-sans); --page-title: 800 20px/28px var(--font-sans);
+  --art-edge: inset 0 0 0 1px rgb(255 255 255 / .12);
+  margin: 0; background: #000; color: var(--ink); overflow: hidden; height: 100dvh; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11';
+}
+.after button { font: inherit; color: inherit; }
+.after h1, .after h2, .after h3, .after p { margin: 0; }
+.group { display: grid; gap: var(--hub-gap); min-width: 0; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; padding-inline: 4px; }
+.group-head h2 { font: var(--heading); display: flex; align-items: center; gap: 8px; }
+.group-head h2 small { font: 650 12px/16px var(--font-sans); color: var(--quiet-ink); font-variant-numeric: tabular-nums; }
+.two { display: grid; min-width: 0; text-align: start; }
+.two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.two strong { font: var(--title); }
+.two span { font: var(--detail); color: var(--quiet-ink); }
+.nums { font-variant-numeric: tabular-nums; }
+.scroller { overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.scroller::-webkit-scrollbar { display: none; }
+.after :focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .after { --move: 0ms; --move-time: 0ms } }
