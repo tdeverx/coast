@@ -40,7 +40,7 @@
     },
     "src/lib/auth/ui/ProfileManager.svelte": {
       "previous": "46e25f5d1c4bd66267eefd7ab4da35ad82e61fa0b98d9f56356c9cd2e6a471f3",
-      "current": "26a011fa7edbb8c16c4de3d76cef474f307cbc3f4c350c69f75824809f20b234"
+      "current": "bf80da033933fede3968ba3b119432bfe8867e9c74305bb7c57662de9f09b3e6"
     },
     "src/lib/auth/ui/ProfilePicker.svelte": {
       "previous": "1a8107700d00ab04dc053696c48b239e6ca3a2362facab72349a18d0a00cd70d",
@@ -120,7 +120,7 @@
     },
     "src/lib/ui/components/AvatarPicker.svelte": {
       "previous": "6809b20fa90b55cd284508ad788dd1052c9bcb41989aa5bfe1c6242d69a34e50",
-      "current": "26ab70b96a4c5a7b9e1db5bef52eab8c30d1e0cf5daba012b449f63b1b0c501e"
+      "current": "816ae07df07b414f90432208958bc8a6b5c8e0d55ec30e09b54bcdc63326f392"
     },
     "src/lib/ui/components/Dialog.svelte": {
       "previous": "96984061f6f58d355a18940b9f0d148d4bbb29462b77563897508d744f2eeebe",
@@ -129,6 +129,10 @@
     "src/lib/ui/components/Header.svelte": {
       "previous": "5d1d134d177b94fc3a81dae8e685a6e5d18ad1379e23e964a4208f0dd8a6d185",
       "current": "ce68424d692269d081c0e03ae3deb6a94acd684f48fa854412145d573224cf61"
+    },
+    "src/lib/ui/components/Icon.svelte": {
+      "previous": "cc5e6188b5b6268ebfe517e4dc533b53774fb5986c783d74b5163cd668938883",
+      "current": "8fa61c14bee9e1bcdde9c50180dce25fb98346ec6232510e8175a9f4547dcaa2"
     },
     "src/lib/ui/components/ProfileEditor.svelte": {
       "previous": "e3af0f934ba875aa23e9ec02f1d98a7f54d026f06d4dea4f223c25fb036e7504",
@@ -168,7 +172,7 @@
     },
     "src/routes/ui-preview/prop-manifest.json": {
       "previous": "df0ffc1e5e23e235bd122819fc9fe82c0ba3251f27cc0a3f068a5230d737ed7c",
-      "current": "6a22a1c2e3c17b195681a57b98bc4c7564860319e173c32f3d43583c52c4f3e4"
+      "current": "ad9967fc5acdc5b1cedea49c363b3ff45894d53ff7adc1645a9cbc43a7780649"
     },
     "src/routes/ui-preview/reference.ts": {
       "previous": "c9faebecc7c32988653b2b8bc45f27f9050ab70d5aad3a9834957417d7115891",
@@ -176,7 +180,7 @@
     },
     "src/routes/ui-preview/usage.json": {
       "previous": "e578f85384bfe2e3b302d69bbd63491791b4c82f3d91f6aacf2c4e55418f93c6",
-      "current": "343368df25f51436d8ec8540d6448f4e1a078f72a06191bbb6330e0322f90d9c"
+      "current": "e791a0e6dec1782a1ec04a1ee634de33f4981a5911d638621a9f1e0d5d153b02"
     },
     "tests/avatar-picker-lifetime.test.ts": {
       "previous": "b706d2b9825363b4f81b43a0b8f2b063d1fc5a1a53d770ccf7367bb3aa7f4321",

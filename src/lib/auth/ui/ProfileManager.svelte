@@ -49,8 +49,8 @@
   // Both editors share the image and PIN screens.
   const editing = $derived(ownDraft ?? draft);
   /** Whose profile these steps are about, shown as it is in the picker. */
-  const subject = $derived(editing ? { name: pickerName(editing) || 'New profile', image: editing.artwork?.image, username: draft?.linkedAccount?.username }
-    : member ? { name: member.name, image: member.artwork?.image, username: member.username } : undefined);
+  const subject = $derived(editing ? { name: pickerName(editing) || 'New profile', image: editing.artwork?.image }
+    : member ? { name: member.name, image: member.artwork?.image } : undefined);
   const chooseImage = $derived((screen === 'own' || screen === 'editor') && !working ? () => { screen = 'artwork'; } : undefined);
   const titles = $derived({
     list: ownOnly ? 'Your profiles' : 'Manage profiles', own: 'Your profile', 'link-setup': 'Link account', add: 'Add profile', editor: original ? 'Edit profile' : 'Create profile',
@@ -226,7 +226,7 @@
   <SettingsSwitch label="Require a PIN" icon="shield" bind:checked={profile.locked} descriptionBelow description={profile.locked ? undefined : warning} />
   {#if profile.locked && (!previewPassword || screen === 'link-setup')}
     <SettingsField label="PIN" icon="key">
-      <input name="pin" inputmode="numeric" autocomplete="off" maxlength="4" title="Four digits"
+      <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" title="Four digits"
         placeholder={saved ? '••••' : '4 digits'} bind:value={() => profile.pin ?? '', value => profile.pin = value.replace(/\D/g, '').slice(0, 4)} />
     </SettingsField>
   {/if}
@@ -258,7 +258,6 @@
           personalise={false} metric="none" showCaption={false} showArtworkMenu={false} showPrimaryAction={!!chooseImage}
           onopen={chooseImage} onprimaryaction={chooseImage} primaryActionLabel="Choose profile image" primaryActionIcon={chooseImage && 'image'} />
         <span class="settings-portrait-name">{subject.name}</span>
-        {#if subject.username}<span class="muted">@{subject.username}</span>{/if}
       </div>
     {/if}
     {#if screen === 'list'}

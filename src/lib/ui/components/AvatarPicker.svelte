@@ -96,10 +96,12 @@
 </script>
 
 {#snippet imageMenu()}
-  <Button item icon="image" onclick={chooseImage}>Upload a file</Button>
-  {#each iconChoices as choice (choice.id)}
-    <Button item icon={choice.provider === 'jellyfin' ? 'jellyfin' : 'trakt'} onclick={() => void selectProvider(choice.id)}>{choiceLabel(choice)}</Button>
-  {/each}
+  <Button item icon="upload" onclick={chooseImage}>Upload a file</Button>
+  <Button menu label="Use from" icon="image">
+    {#each iconChoices as choice (choice.id)}
+      <Button item icon={choice.provider === 'jellyfin' ? 'jellyfin' : 'trakt'} onclick={() => void selectProvider(choice.id)}>{choiceLabel(choice)}</Button>
+    {/each}
+  </Button>
 {/snippet}
 
 <div class="settings-portrait">
