@@ -74,6 +74,12 @@
     padding-inline: max(var(--profile-gutter), env(safe-area-inset-left)) max(var(--profile-gutter), env(safe-area-inset-right));
     padding-block: calc(var(--segment-height) + var(--auth-gap) + max(var(--profile-gutter), env(safe-area-inset-top)));
   }
+  @media (max-width: 767px) {
+    /* The panel covers the picker on phones, so keep the picker from showing through it. */
+    .profiles-mode :global(.sidebar-effect) {
+      background: rgb(0 0 0 / calc(0.94 * var(--sidebar-blur-visibility, 1)));
+    }
+  }
   @media (max-height: 520px) {
     .profiles-mode { padding-block-end: max(var(--profile-gutter), env(safe-area-inset-bottom)); }
   }

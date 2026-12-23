@@ -540,7 +540,7 @@
     "--shimmer-bright": 2,
     "--shimmer-soft": 2,
     "--sidebar-blur-mode-visibility": 1,
-    "--sidebar-blur-visibility": 1,
+    "--sidebar-blur-visibility": 2,
     "--sidebar-preview-height": 2,
     "--sidebar-top-inset": 3,
     "--size": 2,

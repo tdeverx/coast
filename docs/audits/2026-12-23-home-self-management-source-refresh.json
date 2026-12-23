@@ -124,7 +124,7 @@
     },
     "src/routes/home-profiles/+page.svelte": {
       "previous": "4d1b473372d99bfe2148351547640b7c2bc92ebe66c8ee8d9c3e8d8d0f846d32",
-      "current": "c0b183bd12581d41822730f6358ccf519a5900e89a77d9615dc39b015a7759c7"
+      "current": "eb54ec4f6658e562929a155ab2c2da7b679f58e8cd9197a8a6a54ba713a9ee9c"
     },
     "src/routes/login/+page.server.ts": {
       "previous": "cd37f49be89649e7f1b70c4cdb0ba64fd9f8fcdc3acc69109a81a6989342db83",
@@ -164,7 +164,7 @@
     },
     "src/routes/ui-preview/usage.json": {
       "previous": "e578f85384bfe2e3b302d69bbd63491791b4c82f3d91f6aacf2c4e55418f93c6",
-      "current": "608defeb3249aa27f1b3b5ec99e93a7456b8886e87bec87894af9b8d83d55cc4"
+      "current": "b336ffa6c75eb6950809cb9f757271300aae8986c2c9bea19f53baabbd4311af"
     },
     "tests/avatar-picker-lifetime.test.ts": {
       "previous": "b706d2b9825363b4f81b43a0b8f2b063d1fc5a1a53d770ccf7367bb3aa7f4321",
