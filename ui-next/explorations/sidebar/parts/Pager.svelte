@@ -36,7 +36,7 @@
     const run = ghost.animate([{ left: `${to.left - base.left + dx}px`, top: `${to.top - base.top + dy}px`, width: `${from.rect.width}px`, height: `${from.rect.height}px`, borderRadius: from.radius }, { left: `${to.left - base.left}px`, top: `${to.top - base.top}px`, width: `${to.width}px`, height: `${to.height}px`, borderRadius: '0px' }], { duration: moves.duration, easing: moves.curve });
     await run.finished.catch(() => {}); hero.style.visibility = ''; ghost.animate([{ opacity: 1 }, { opacity: 0 }], 120).finished.finally(() => ghost.remove());
   }
-  function arrive(node: HTMLElement) { if (nav.page) { fly(node); node.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true }); } }
+  function arrive(node: HTMLElement) { if (nav.page) { fly(node); node.querySelector<HTMLElement>('[data-back-wrap] button')?.focus({ preventScroll: true }); } }
 </script>
 <div class="pager" bind:this={box}>
   {#key key}
@@ -44,8 +44,8 @@
       {#if nav.page}<Detail page={nav.page} />{:else}{@render children()}{/if}
     </div>
   {/key}
-  {#if scrolled}<div class="edge"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} tint="black" tintOpacity={.55} /></div>{/if}
-  <div class="edge low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} tint="black" tintOpacity={.5} /></div>
+  {#if scrolled}<div class="edge"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="edge shade" data-side={side}></div>{/if}
+  <div class="edge low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div><div class="edge low shade" data-side={side}></div>
   {#if foot && !nav.page}<div class="foot">{@render foot()}</div>{/if}
 </div>
 <style>
@@ -53,5 +53,7 @@
   .leaf { grid-area: 1 / 1; padding: 24px var(--hub-gutter) 104px; display: grid; gap: var(--group-gap); align-content: start; overflow-x: clip; }
   .deep { padding-top: 0; }
   .edge { position: absolute; inset: 0 0 auto; height: 76px; pointer-events: none; z-index: 1; } .low { inset: auto 0 0; height: 72px; }
+  /* The dark part of each edge fades towards the page too, so the sidebar never shows where it stops. A mask would switch the blur off, so it's its own layer. */
+  .shade { background: linear-gradient(rgb(0 0 0 / .55), transparent); mask-image: linear-gradient(to left, #000 72%, transparent); } .shade.low { background: linear-gradient(transparent, rgb(0 0 0 / .5)); } .shade[data-side=left] { mask-image: linear-gradient(to right, #000 72%, transparent); }
   .foot { position: absolute; inset: auto var(--hub-gutter) 20px; z-index: 3; }
 </style>
