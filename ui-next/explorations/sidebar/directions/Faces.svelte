@@ -1,6 +1,6 @@
 <!-- Who is holding the remote. Turn the dial and the whole sidebar becomes theirs. -->
 <script lang="ts">
-  import { Spring } from 'svelte/motion'; import { untrack } from 'svelte';
+  import { Spring } from '../../../system/spring.svelte'; import { untrack } from 'svelte';
   import Shell from '../parts/Shell.svelte'; import WithNav from '../parts/WithNav.svelte'; import Rows from '../parts/Rows.svelte'; import Group from '../parts/Group.svelte'; import Plate from '../../shared/Plate.svelte'; import Icon, { type IconName } from '../../../components/internal/Icon.svelte'; import Button from '../../../components/Button.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import Card from '../parts/Card.svelte'; import Strip from '../parts/Strip.svelte'; import Asks from '../parts/Asks.svelte';
   import { useHub } from '../system/hub.svelte'; import { useMoves } from '../../../system/feel'; import { profiles, tall, next } from '../../shared/data';
   const hub = useHub(), moves = useMoves(); let start = 0, base = 0, on = false, moved = false, v = 0, last = 0; const ring = new Spring(profiles.findIndex(p => p.id === hub.profile), moves.spring);

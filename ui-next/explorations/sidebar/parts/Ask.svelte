@@ -1,7 +1,7 @@
 <!-- NEW. Something that will not wait. Swipe right for yes, left for no, or press.
      A party's plate drains as its time runs out. -->
 <script lang="ts">
-  import { Spring } from 'svelte/motion';
+  import { Spring } from '../../../system/spring.svelte';
   import Plate from '../../shared/Plate.svelte';
   import Face from '../../../system/Face.svelte';
   import Button from '../../../components/Button.svelte';
