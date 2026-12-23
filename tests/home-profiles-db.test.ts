@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { closeDb, getDb, getSql } from '../src/lib/server/db';
-import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures } from '../src/lib/server/auth';
+import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures, updateUserSettings } from '../src/lib/server/auth';
 import {
+  listOwnHomeProfiles, opensHomePicker, saveOwnHomeProfile,
   beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, linkHomeMember,
   offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember, listHomeLibraries,
 } from '../src/lib/server/auth/home-profiles.server';
@@ -9,7 +10,7 @@ import { managedLibrary, managedDetails } from '../src/lib/server/auth/managed-l
 import { streamArtwork } from '../src/lib/providers/artwork.server';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { getFeatureConfig } from '../src/lib/server/features';
-import { initialManagedAccess } from '../src/lib/auth/home-profile';
+import { avatarPacks, initialManagedAccess } from '../src/lib/auth/home-profile';
 import { encryptCredential } from '../src/lib/server/security/credentials';
 import { startPlayback, progressPlayback, streamPlayback } from '../src/lib/playback/service.server';
 import { homePlaybackBudget } from '../src/lib/sharing/home-budget.server';
@@ -94,7 +95,7 @@ test.skipIf(!enabled)('linked homes require member credentials, restrict PIN att
   expect((await authenticateSession(direct.token))?.linkedHomes).toBe(true);
   await expect(linkHomeMember(owner,origin.home.sessionId,{proof:verified.proof,pin:'5942'}))
     .rejects.toMatchObject({status:403});
-  const profile = (await homeProfilePicker(owner.id)).find(item => item.linkedAccount?.username === member.username);
+  const profile = (await homeProfilePicker(owner.id,true)).find(item => item.linkedAccount?.username === member.username);
   if (!profile) throw new Error('Linked member not shown');
   const active = await chooseHomeProfile(origin.home,origin.token,profile.id,'5942');
   expect((await authenticateSession(active.token))?.user.id).toBe(member.id);
@@ -410,4 +411,132 @@ test('the shared bitrate divides even slots and reserves only one slot for link 
   expect(homeBandwidth(24_000_000,2,true)).toEqual({profile:6_800_000,links:8_000_000});
   expect(homeBandwidth(24_000_000,2,false)).toEqual({profile:10_200_000,links:0});
   expect(homeBandwidth(24_000_000,0,true)).toEqual({profile:0,links:24_000_000});
+});
+
+const homeOf = async (token:string) => {
+  const session = await authenticateSession(token);
+  if (!session?.home) throw new Error('Missing home session');
+  return {user:session.user,home:session.home,token};
+};
+async function linkMember(username:string, pin?:string) {
+  const member = await createUser(owner,{username,password}), origin = await ownerSession();
+  const verified = await verifyHomeMember(owner,origin.home.sessionId,{username,password},'link-'+username);
+  await linkHomeMember(owner,origin.home.sessionId,{proof:verified.proof,...(pin ? {pin} : {})});
+  const [profile] = await listOwnHomeProfiles(member);
+  return {member,origin,profile};
+}
+
+test.skipIf(!enabled)('a linked account opens with its PIN, or freely once its member skips one', async () => {
+  const {member,origin,profile} = await linkMember('no-pin-member');
+  expect(profile).toMatchObject({locked:false,managed:false});
+  const picker = async () => (await homeProfilePicker(owner.id,false,origin.home)).find(item => item.id===profile.id);
+  expect(await picker()).toMatchObject({locked:false});
+  expect(await picker()).not.toHaveProperty('passwordRequired');
+  const opened = await homeOf((await chooseHomeProfile(origin.home,origin.token,profile.id,null)).token);
+  expect(opened.user.id).toBe(member.id);
+
+  // Returning to the owner still needs the owner's password.
+  await expect(chooseHomeProfile(opened.home,opened.token,'owner',null)).rejects.toMatchObject({status:403});
+  await saveOwnHomeProfile(member,{id:profile.id,name:'Member',locked:true,pin:'2468'});
+  await expect(chooseHomeProfile(opened.home,opened.token,profile.id,null)).rejects.toMatchObject({status:403});
+  // The account password never opens a linked profile.
+  await expect(chooseHomeProfile(opened.home,opened.token,profile.id,null,password)).rejects.toMatchObject({status:400});
+  const again = await chooseHomeProfile(opened.home,opened.token,profile.id,'2468');
+  expect((await authenticateSession(again.token))?.user.id).toBe(member.id);
+});
+
+test.skipIf(!enabled)('an account belongs to one home and takes its name, image and PIN to the next', async () => {
+  const {member,profile} = await linkMember('one-home-member');
+  const image = avatarPacks[0].artwork[1].image;
+  await saveOwnHomeProfile(member,{id:profile.id,name:'Sam',account:{displayName:'Sam',nickname:''},locked:true,pin:'6420',artwork:image});
+  expect((await authenticateSession((await newSession(member)).token))?.user.settings.profile).toMatchObject({displayName:'Sam',avatar:image});
+
+  const neighbour = await createUser(owner,{username:'next-home-owner',password});
+  await updateMemberFeatures(owner,neighbour.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  const token = (await newSession(neighbour)).token, sessionId = (await authenticateSession(token))!.sessionId!;
+  const verify = () => verifyHomeMember(neighbour,sessionId,{username:member.username,password},'one-home');
+  await expect(verify()).rejects.toMatchObject({status:409});
+  await expect((async () => { await getSql()`INSERT INTO home_profiles(owner_id,member_id) VALUES(${neighbour.id},${member.id})`; })()).rejects.toThrow();
+
+  // Someone in a home cannot also start their own.
+  await updateMemberFeatures(owner,member.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  await expect(saveHomeProfile(member,{name:'Second home'})).rejects.toMatchObject({status:409});
+
+  await unlinkHomeMember(member,profile.id,true);
+  const verified = await verify();
+  expect(verified).toMatchObject({name:'Sam',locked:true,artwork:{image}});
+  await linkHomeMember(neighbour,sessionId,{proof:verified.proof});
+  expect(await listOwnHomeProfiles(member)).toMatchObject([{name:'Sam',locked:true,artwork:{image}}]);
+  const [,moved] = await homeProfilePicker(neighbour.id);
+  const home = {sessionId,ownerId:neighbour.id,profileId:null,choosing:false,ownerVerified:true};
+  await expect(chooseHomeProfile(home,token,moved.id,null)).rejects.toMatchObject({status:403});
+  await chooseHomeProfile(home,token,moved.id,'6420');
+
+  // Someone with their own home cannot join another.
+  const device = await ownerSession();
+  await expect(verifyHomeMember(owner,device.home.sessionId,{username:neighbour.username,password},'one-home')).rejects.toMatchObject({status:409});
+});
+
+test.skipIf(!enabled)('an account can change only its own open profile and can leave from a shared device', async () => {
+  const first = await linkMember('self-member','1357'), second = await linkMember('other-member','8642');
+  const active = await chooseHomeProfile(first.origin.home,first.origin.token,first.profile.id,'1357');
+  const opened = await homeOf(active.token);
+  for (const id of [second.profile.id,(await saveHomeProfile(owner,{name:'Someone else'})).id])
+    await expect(saveOwnHomeProfile(opened.user,{id,name:'Taken',locked:false})).rejects.toMatchObject({status:404});
+  await expect(saveHomeProfile(owner,{id:first.profile.id,name:'Renamed by owner'})).rejects.toMatchObject({status:404});
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'My name',account:{displayName:' My name ',nickname:'Switcher name'},locked:true,pin:'9753'});
+  const names = async () => (await homeProfilePicker(owner.id)).find(row => row.id === first.profile.id)?.name;
+  expect(await listOwnHomeProfiles(opened.user)).toMatchObject([{name:'Switcher name',locked:true,account:{displayName:'My name',nickname:'Switcher name'}}]);
+  expect(await names()).toBe('Switcher name');
+  // Without a nickname the display name shows, and without either the username does.
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'x',account:{displayName:'My name',nickname:''}});
+  expect(await names()).toBe('My name');
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'x',account:{displayName:'',nickname:''}});
+  expect(await names()).toBe('self-member');
+  // Only the owner's own panel carries the owner's names.
+  expect((await homeProfilePicker(owner.id))[0].account).toBeUndefined();
+  expect((await homeProfilePicker(owner.id,true))[0].account).toMatchObject({username:owner.username});
+
+  await expect(unlinkHomeMember(opened.user,second.profile.id,true,opened.home.sessionId)).rejects.toMatchObject({status:404});
+  await unlinkHomeMember(opened.user,first.profile.id,true,opened.home.sessionId);
+  const device = await authenticateSession(active.token);
+  expect(device?.home).toMatchObject({choosing:true,profileId:null,ownerVerified:false});
+  await expect(chooseHomeProfile(device!.home!,active.token,'owner',null)).rejects.toMatchObject({status:403});
+});
+
+test.skipIf(!enabled)('managed profiles manage their identity, and the owner can reset their PIN', async () => {
+  const origin = await ownerSession(), profile = await saveHomeProfile(owner,{name:'Robin'});
+  const chosen = await chooseHomeProfile(origin.home,origin.token,profile.id,null), opened = await homeOf(chosen.token);
+  const image = avatarPacks[0].artwork[0].image;
+  await saveOwnHomeProfile(opened.user,{id:profile.id,name:'Rob',locked:true,pin:'1122',artwork:image,
+    libraries:['x'],maximumRating:'none'});
+  expect(await listOwnHomeProfiles(opened.user)).toMatchObject([{name:'Rob',locked:true,managed:true,artwork:{image}}]);
+  await expect(unlinkHomeMember(opened.user,profile.id,true,opened.home.sessionId)).rejects.toMatchObject({status:404});
+  await saveHomeProfile(owner,{id:profile.id,name:'Rob',locked:true,pin:'3344'});
+  await expect(chooseHomeProfile(opened.home,chosen.token,profile.id,'1122')).rejects.toMatchObject({status:403});
+  await chooseHomeProfile(opened.home,chosen.token,profile.id,'3344');
+  await expect(saveHomeProfile(owner,{id:profile.id,name:'Rob',artwork:'https://example.com/a.png'})).rejects.toMatchObject({status:400});
+  const code = await offerHomePromotion(owner,profile.id);
+  expect((await claimHomeProfile({code,username:'robin-own',password})).user.settings.profile?.avatar).toBe(image);
+});
+
+test.skipIf(!enabled)('the owner password opens a profile whose PIN is forgotten, and one profile skips the picker', async () => {
+  const solo = await createUser(owner,{username:'solo-owner',password});
+  await updateMemberFeatures(owner,solo.id,{permissions:{homeProfiles:true},preferences:{homeProfiles:true}});
+  expect(await opensHomePicker(solo.id)).toBe(false);
+  await updateUserSettings(solo,{skipSingleProfilePicker:false});
+  expect(await opensHomePicker(solo.id)).toBe(true);
+  await updateUserSettings(solo,{skipSingleProfilePicker:true});
+  await saveHomeProfile(solo,{id:'owner',name:'Solo',locked:true,pin:'4321'});
+  await saveHomeProfile(solo,{name:'Kid'});
+  expect(await opensHomePicker(solo.id)).toBe(true);
+
+  const root = await newSession(solo);
+  await beginHomePicker(solo.id,root.token);
+  const {home} = await homeOf(root.token);
+  await expect(chooseHomeProfile(home,root.token,'owner',null)).rejects.toMatchObject({status:403});
+  const opened = await chooseHomeProfile(home,root.token,'owner',null,password);
+  expect((await authenticateSession(opened.token))?.home).toBeUndefined();
+  // Using the password once does not replace the PIN.
+  await expect(chooseHomeProfile(home,opened.token,'owner',null)).rejects.toMatchObject({status:403});
 });

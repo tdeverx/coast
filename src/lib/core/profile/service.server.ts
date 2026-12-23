@@ -4,7 +4,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { users, works, trackingState, type ProfileSettings } from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
-import { avatarRequestLimit, avatarImage, storeAvatar, pruneAvatars } from './avatar-storage.server';
+import { avatarRequestLimit, chosenAvatar, pruneAvatars, saveChosenAvatar } from './avatar-storage.server';
 const uuid = v.pipe(v.string(), v.uuid());
 const position = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100));
 const profileText = {
@@ -43,8 +43,7 @@ function setBackground(profile: ProfileSettings, mediaId: string | null) {
 }
 export async function updateProfile(userId: string, input: unknown) {
   const data = v.parse(profileInput, input);
-  const image=data.action==='edit'&&data.avatar&&!data.avatar.startsWith(`/api/v1/profile/avatar/${userId}/`)
-    ?avatarImage(data.avatar):undefined;
+  const chosen=data.action==='edit'?chosenAvatar(data.avatar):null;
   let previousAvatar:string|null|undefined;
   const result = await getDb().transaction(async (tx) => {
     const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
@@ -61,9 +60,7 @@ export async function updateProfile(userId: string, input: unknown) {
         } else setBackground(profile, null);
       }
       previousAvatar=profile.avatar;
-      if (data.avatar?.startsWith('/api/') && data.avatar !== profile.avatar)
-        throw new AppError(400, 'Choose your own profile icon.');
-      const avatar = image ? await storeAvatar(userId,image) : data.avatar;
+      const avatar = await saveChosenAvatar(userId,chosen,profile.avatar);
       Object.assign(profile, { displayName: data.displayName, bio: data.bio, avatar });
     }
     else if (data.action === 'details') Object.assign(profile,{displayName:data.displayName,bio:data.bio});

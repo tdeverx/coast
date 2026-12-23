@@ -19,6 +19,9 @@
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { useRetention } from '#lib/ui/retention.js';
   import type { ProfileSettings } from '#lib/server/db/schema.js';
+  import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
+  import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
+  import '#lib/settings/settings-surface.css';
   import AvatarPicker from './AvatarPicker.svelte';
   import Button from './Button.svelte';
 
@@ -29,14 +32,15 @@
     backgroundCleared?: boolean;
     profile: ProfileSettings;
     username: string;
-    avatarPreview?: Snippet<[string | null, Snippet]>;
+    avatarPreview?: Snippet<[string | null, () => void]>;
     children: Snippet<[ProfileEditFields | undefined]>;
   } = $props();
 
   const { api, change } = useClient();
   const operation = createOperation(useRetention());
   let displayName = $state(''), bio = $state(''), avatar = $state<string | null>(null);
-  let reading = $state(false), nameInput = $state<HTMLInputElement>();
+  let reading = $state(false), choosingAvatar = $state(false), nameInput = $state<HTMLInputElement>();
+  let scroll = $state<HTMLDivElement>();
   let backgroundMediaId: string | null | undefined;
   let backgroundPosition = $state<BackgroundPosition>();
   let iconChoices = $state<{id: string; provider: string; name: string}[]>([]);
@@ -82,14 +86,20 @@
     if (!operation.busy) backgroundPosition = position;
   }
 
+  function chooseAvatar() {
+    if (!operation.busy) choosingAvatar = true;
+  }
+
+  const closeAvatars = () => { choosingAvatar = false; };
+
   function clearBackground() {
     if (!operation.busy) backgroundCleared = true;
   }
 </script>
 
 {#snippet avatarField()}
-  <AvatarPicker bind:avatar bind:reading name={profile.displayName || username}
-    disabled={operation.busy} choices={iconChoices} preview={avatarPreview} />
+  {#if avatarPreview}{@render avatarPreview(avatar, chooseAvatar)}
+  {:else}<Button icon="image" onclick={chooseAvatar}>Choose image</Button>{/if}
 {/snippet}
 
 {#snippet titleField()}
@@ -117,8 +127,38 @@
     backgroundPosition, moveBackground, clearBackground,
   } : undefined)}
 </form>
+{#if open}
+  <SettingsSidebar open={choosingAvatar} label="Choose profile image" onclose={closeAvatars}>
+    <div class="settings-frame avatar-panel">
+      <header class="settings-chrome">
+        <AuthSurface anchor><Button size="segment" icon="arrowLeft" label="Close profile images" onclick={closeAvatars} /></AuthSurface>
+        <h1 class="settings-page-title" tabindex="-1">Choose image</h1>
+      </header>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard accessible.) -->
+      <div class="settings-scroll" bind:this={scroll} role="region" aria-label="Profile images" tabindex="0" data-select-viewport>
+        <AvatarPicker bind:avatar bind:reading name={displayName.trim() || username} disabled={operation.busy}
+          choices={iconChoices} scrollRoot={scroll} onselect={closeAvatars} />
+      </div>
+    </div>
+  </SettingsSidebar>
+{/if}
 
 <style>
+  .avatar-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    inline-size: min(100%, var(--auth-width));
+    block-size: 100%;
+    min-block-size: 0;
+  }
+  .settings-scroll {
+    display: grid;
+    align-content: start;
+    gap: var(--settings-group-gap);
+    min-inline-size: 0;
+    padding-block: var(--auth-gap) var(--gutter);
+    scroll-padding-block: var(--auth-gap) var(--gutter);
+  }
   input, textarea {
     field-sizing: content;
     width: auto;

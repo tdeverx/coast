@@ -2,7 +2,7 @@ import { authArtwork } from '#lib/auth/artwork.server.js';
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 import { login } from '#lib/server/auth/index.js';
-import { beginHomePicker } from '#lib/server/auth/home-profiles.server.js';
+import { beginHomePicker, opensHomePicker } from '#lib/server/auth/home-profiles.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { onboardingPending } from '#lib/server/auth/onboarding.js';
 import { AppError } from '#lib/server/security/errors.js';
@@ -18,7 +18,8 @@ export const actions = {
   catch(cause){return fail(cause instanceof AppError?cause.status:400,{error:cause instanceof AppError?cause.message:'Check your username and password.'});}
   setSessionCookie(cookies,session.token,session.expiresAt,url);
   const next=new URL(url.searchParams.get('next')||'/for-you',url);
-  if ((await getFeatureConfig(session.user.id)).features.homeProfiles && !await onboardingPending(session.user.id)) {
+  if ((await getFeatureConfig(session.user.id)).features.homeProfiles && !await onboardingPending(session.user.id) &&
+    await opensHomePicker(session.user.id)) {
     const selecting = await beginHomePicker(session.user.id,session.token).then(() => true).catch(cause => {
       if (cause instanceof AppError && cause.status === 403) return false;
       throw cause;

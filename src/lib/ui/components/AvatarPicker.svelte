@@ -1,14 +1,12 @@
 <script lang="ts">
- import type { Snippet } from 'svelte';
- import Field from './Field.svelte';
- import Avatar from './Avatar.svelte';
+ import ProfileArtworkPicker from '#lib/auth/ui/ProfileArtworkPicker.svelte';
+ import MediaCard from './MediaCard.svelte';
  import Button from './Button.svelte';
- import RowFilter from './RowFilter.svelte';
  import {message} from '#lib/ui/client.js';
  import {useClient, reportFailure } from '#lib/ui/client-context.js';
  const {fetch:requestAvatar}=useClient();
- let {avatar=$bindable(null),reading=$bindable(false),name,disabled=false,choices,preview}:{avatar?:string|null;reading?:boolean;name:string;disabled?:boolean;choices:{id:string;provider:string;name:string}[];preview?:Snippet<[string|null, Snippet]>}=$props();
- let error=$state(''),iconChoice=$state('');
+ let {avatar=$bindable(null),reading=$bindable(false),name,disabled=false,choices=[],scrollRoot,onselect}:{avatar?:string|null;reading?:boolean;name:string;disabled?:boolean;choices?:{id:string;provider:string;name:string}[];scrollRoot?:HTMLDivElement;onselect?:()=>void}=$props();
+ let error=$state('');
  let uploadInput = $state<HTMLInputElement>();
  const iconChoices=$derived(choices),busy=$derived(disabled);
  let avatarVersion=0;
@@ -24,7 +22,6 @@
   async function selectAvatar(event: Event) {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
     if (!file) return;
-    iconChoice='';
     await prepareAvatar(file,beginRead());
   }
   async function prepareAvatar(file:Blob,version:number){
@@ -50,7 +47,7 @@
           reader.onabort = () => reject(new DOMException('Avatar reading cancelled.','AbortError'));
           reader.readAsDataURL(file);
         });
-        if (version === avatarVersion) avatar = result;
+        if (version === avatarVersion) { avatar = result; onselect?.(); }
         return;
       }
       const canvas = document.createElement('canvas');
@@ -71,7 +68,7 @@
       );
       const result = canvas.toDataURL('image/webp', 0.85);
       if (result.length > 220000) throw new Error('Choose a smaller image.');
-      if (version === avatarVersion) avatar = result;
+      if (version === avatarVersion) { avatar = result; onselect?.(); }
     } catch (e) {
       if(version===avatarVersion)error = message(e);
     } finally {
@@ -80,7 +77,6 @@
     }
   }
   async function selectProvider(id:string){
-    iconChoice=id;if(!id){cancelRead();return;}
     const version=beginRead(),controller=new AbortController();providerRequest=controller;
     try{
       const response=await requestAvatar(`/api/v1/profile/avatars/${id}`,{signal:controller.signal});
@@ -90,84 +86,33 @@
       await prepareAvatar(image,version);
     }catch(cause){if(version===avatarVersion&&!controller.signal.aborted)error=message(cause);}finally{if(version===avatarVersion)reading=false;if(providerRequest===controller)providerRequest=undefined;}
   }
-  function clearAvatar() {
-    cancelRead();
-    iconChoice = '';
-    avatar = null;
-  }
+  const choiceLabel=(choice:(typeof choices)[number])=>`${choice.provider==='jellyfin'?'Jellyfin':'Trakt'}${choices.filter(other=>other.provider===choice.provider).length>1?` · ${choice.name}`:''}`;
   function chooseImage() {
-    if (!uploadInput) return;
+    if (!uploadInput || busy || reading) return;
     uploadInput.value = '';
     uploadInput.click();
   }
-  const choiceLabel = (choice: typeof choices[number]) =>
-    `${choice.provider === 'jellyfin' ? 'Jellyfin' : 'Trakt'} · ${choice.name}`;
   reportFailure(()=>error);
 </script>
-{#snippet avatarMenu()}
-  <Button item icon="image" disabled={busy || reading} onclick={chooseImage}>Upload image</Button>
-  {#if iconChoices.length}
-    <Button menu label="Import from" icon="link" disabled={busy || reading}>
-      {#each iconChoices as choice (choice.id)}
-        <Button item disabled={busy || reading} onclick={() => void selectProvider(choice.id)}>{choiceLabel(choice)}</Button>
-      {/each}
-    </Button>
-  {/if}
-  {#if avatar}
-    <div class="menu-divider" role="separator"></div>
-    <Button item icon="close" danger disabled={busy} onclick={clearAvatar}>Remove avatar</Button>
-  {/if}
+
+{#snippet imageMenu()}
+  <Button item icon="upload" onclick={chooseImage}>Upload a file</Button>
+  <Button menu label="Use from" icon="image">
+    {#each iconChoices as choice (choice.id)}
+      <Button item icon={choice.provider === 'jellyfin' ? 'jellyfin' : 'trakt'} onclick={() => void selectProvider(choice.id)}>{choiceLabel(choice)}</Button>
+    {/each}
+  </Button>
 {/snippet}
-{#if preview}
+
+<div class="settings-portrait">
+  <MediaCard item={{ id: 'portrait', kind: 'person', title: name, poster: avatar, href: null }} shape="circle"
+    personalise={false} metric="none" showCaption={false} showArtworkMenu={false} showPrimaryAction={!busy && !reading}
+    primaryMenu={iconChoices.length ? imageMenu : undefined} primaryMenuLabel="Change image" primaryMenuIcon="image"
+    onopen={iconChoices.length ? undefined : chooseImage} onprimaryaction={iconChoices.length ? undefined : chooseImage}
+    primaryActionLabel={iconChoices.length ? undefined : 'Upload image'} primaryActionIcon="image" />
+  <span class="settings-portrait-name">{name}</span>
+  <p class="sr-only" role="status">{reading ? 'Preparing image…' : avatar ? 'Current image' : 'No image'}</p>
   <input hidden aria-label="Avatar file" type="file" bind:this={uploadInput}
-    accept="image/png,image/jpeg,image/webp,image/gif" onchange={selectAvatar}
-    disabled={busy || reading} />
-  {@render preview(avatar, avatarMenu)}
-{:else}
-  <div class="avatar-row">
-    <Avatar name={name} src={avatar} label="Avatar preview" class="preview" size={80} />
-    <div class="stack">
-      <Field label="Avatar" class=""><input
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
-        onchange={selectAvatar}
-        disabled={busy || reading}
-      /></Field>
-      {#if avatar}<Button emphasis="subtle" disabled={busy} onclick={clearAvatar}>Remove avatar</Button>{/if}
-    </div>
-  </div>
-  {#if iconChoices.length}<RowFilter selection groups={[{label:"Connected profile icon", value:iconChoice, options:[{value:'',label:'Choose a connected service'},...iconChoices.map(choice=>({value:choice.id,label:choiceLabel(choice)}))], change:value=>{if(!busy&&!reading)void selectProvider(value);}}]} />{/if}
-  <p class="small">Saved locally in Coast. GIFs keep their animation; other images are cropped to a square. Visibility follows your privacy settings.</p>
-{/if}
-<style>
-  .avatar-row {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    min-width: 0;
-  }
-  .avatar-row > .stack {
-    min-width: 0;
-    flex: 1;
-  }
-  :global(.avatar.preview) {
-    width: 80px;
-    height: 80px;
-    flex: none;
-    border-radius: 50%;
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    background: color-mix(in srgb, var(--white) calc(18 / 255 * 100%), transparent);
-    font-size: var(--text-2xl);
-  }
-  :global(.avatar.preview img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  input[type='file'] {
-    max-width: 100%;
-    font-size: var(--text-sm);
-  }
-</style>
+    accept="image/png,image/jpeg,image/webp,image/gif" onchange={selectAvatar} disabled={busy || reading} />
+</div>
+<ProfileArtworkPicker current={avatar} {scrollRoot} onselect={image => { cancelRead(); avatar = image; onselect?.(); }} />

@@ -97,7 +97,7 @@ export const handler: RequestHandler = async (event) => {
       return Response.json({status:ready?'healthy':'unavailable'}, {status:ready?200:503, headers:{'Cache-Control':'no-store'}});
     }
     if(path[0]==='profile'&&path[1]==='avatar'&&path.length===4&&method==='GET')
-      return await streamAvatar(uuid(path[2]),path[3],locals.user?.id??null);
+      return await streamAvatar(uuid(path[2]),path[3],locals.user?.id??null,locals.user?locals.home:undefined);
     if (method === 'GET' && path[0] === 'discover' && (path.length === 1 || path.length === 2 &&
         (path[1] === 'feed' || path[1] === 'row' || path[1] === 'recommendations' || path[1] === 'browse'))) {
       if (!locals.user && !isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) requireUser(locals.user);

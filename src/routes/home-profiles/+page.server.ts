@@ -1,11 +1,13 @@
 import { error, fail } from '@sveltejs/kit';
 import {
+  listOwnHomeProfiles, saveOwnHomeProfile,
   cancelHomePromotion, changeManagedHomeSuspension, chooseHomeProfile, homeAccessScope, homeProfilePicker, listHomeLibraries, linkHomeMember,
   offerHomePromotion, revokeManagedHomeSessions, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
 } from '#lib/server/auth/home-profiles.server.js';
 import { SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookies.js';
 import { authArtwork } from '#lib/auth/artwork.server.js';
 import { requireAdmin } from '#lib/server/auth/index.js';
+import { getFeatureConfig } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -20,8 +22,12 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
       requireAdmin(locals.user);
       if (!mayManage || !/^[0-9a-f-]{36}$/i.test(adminOwner)) error(403,'Choose an account from Users.');
     }
-    const [profiles,artwork] = await Promise.all([homeProfilePicker(adminOwner ?? home.ownerId,mayManage),authArtwork()]);
-    return { profiles:adminOwner ? profiles.filter(profile=>!!profile.access) : profiles,artwork,mayManage,adminOwner,ownerPasswordRequired:!home.ownerVerified,
+    // A linked account manages itself without having Home profiles on its own account.
+    const ownOnly = mayManage && !adminOwner && url.searchParams.get('manage') === '1' && locals.linkedHomes === true &&
+      !(await getFeatureConfig(locals.user.id)).features.homeProfiles;
+    if (ownOnly) return { profiles:[],artwork:await authArtwork(),mayManage,ownOnly,ownerPasswordRequired:false,next:null };
+    const [profiles,artwork] = await Promise.all([homeProfilePicker(adminOwner ?? home.ownerId,mayManage,home),authArtwork()]);
+    return { profiles:adminOwner ? profiles.filter(profile=>!!profile.access) : profiles,artwork,mayManage,adminOwner,ownOnly,ownerPasswordRequired:!home.ownerVerified,
       next:url.searchParams.get('next') };
   } catch (cause) {
     if (cause instanceof AppError) error(cause.status, cause.message);
@@ -44,7 +50,7 @@ export const actions = {
           return fail(403,{error:'Choose a managed profile to edit.'});
       }
       const ownerId = adminOwner || home.ownerId;
-      const managedProfiles = async () => (await homeProfilePicker(ownerId,true)).filter(profile=>!adminOwner || !!profile.access);
+      const managedProfiles = async () => (await homeProfilePicker(ownerId,true,home)).filter(profile=>!adminOwner || !!profile.access);
       if (command === 'choose') {
         const session = await chooseHomeProfile(home,token,fields.get('id'),fields.get('pin'),
           String(fields.get('password') ?? ''));
@@ -53,12 +59,25 @@ export const actions = {
         return { destination:session.managed ? '/library' : next.origin===url.origin && !next.pathname.startsWith('/home-profiles')
           ? next.pathname+next.search : '/for-you' };
       }
+      if (home.choosing && ['own','saveOwn','leave'].includes(String(command)))
+        return fail(403,{error:'Open your profile to manage it.'});
+      if (command === 'own') return {own:await listOwnHomeProfiles(user)};
+      if (command === 'saveOwn') {
+        await saveOwnHomeProfile(user,JSON.parse(String(fields.get('profile'))));
+        return {own:await listOwnHomeProfiles(user)};
+      }
+      if (command === 'leave') {
+        if (home.profileId && fields.get('id') !== home.profileId) return fail(403,{error:'Open that profile to leave its home.'});
+        await unlinkHomeMember(user,fields.get('id'),true,home.profileId ? home.sessionId : undefined);
+        return home.profileId ? {destination:'/home-profiles'} : {own:await listOwnHomeProfiles(user)};
+      }
       if (home.choosing || home.profileId || user.id !== home.ownerId || !home.ownerVerified)
         return fail(403,{ error:'Open the owner profile to manage this home.' });
       if (command === 'libraries') {
         const profiles = await managedProfiles();
-        const [libraries,scope] = await Promise.all([listHomeLibraries(ownerId),homeAccessScope(ownerId)]);
-        return {profiles,libraries,scope,libraryRecovery:user.role==='admin'
+        const [libraries,scope,own] = await Promise.all([listHomeLibraries(ownerId),homeAccessScope(ownerId),
+          adminOwner ? [] : listOwnHomeProfiles(user)]);
+        return {profiles,libraries,scope,own,libraryRecovery:user.role==='admin'
           ? 'In Settings → Maintenance, run Jellyfin’s Shared library task, then reopen profiles. The server API key and your connected Jellyfin account must both be valid.'
           : 'Ask a Coast administrator to verify the server API key and run Jellyfin’s Shared library task in Maintenance, then reopen profiles. Keep your own Jellyfin account connected.'};
       }
@@ -92,7 +111,7 @@ export const actions = {
       if (command === 'verify') return { member:await verifyHomeMember(user,home.sessionId,{
         username:fields.get('username'),password:fields.get('password'),
       },getClientAddress()) };
-      if (command === 'link') await linkHomeMember(user,home.sessionId,{proof:fields.get('proof'),pin:fields.get('pin')});
+      if (command === 'link') await linkHomeMember(user,home.sessionId,{proof:fields.get('proof'),pin:fields.get('pin') ?? undefined});
       else if (command === 'unlink') await unlinkHomeMember(user,fields.get('id'));
       else if (command === 'cancelPromotion') await cancelHomePromotion(user,fields.get('id'));
       else if (command === 'promote') {

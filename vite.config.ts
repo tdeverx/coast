@@ -10,7 +10,8 @@ export default defineConfig({
     tailwindcss(),
     sveltekit({
       preprocess: vitePreprocess(),
-      adapter: adapter(),
+      // Fits a 5 MB profile image once encoded. Signed-out requests keep the usual 512 KB limit in hooks.server.ts.
+      adapter: adapter({ serverOptions: { maxRequestBodySize: 8 * 1024 * 1024 } }),
       output: { linkHeaderPreload: false }
     })
   ],

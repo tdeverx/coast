@@ -16,8 +16,8 @@
   let { location, quickAccount, appearanceNote, privacyNote, libraryOnly, showAnalytics, showAdmin, returnFromPersonalise = false,
     saveForm, busy, dirty, onclose, onback, children, footer, dialogs }: {
     location: Pick<SettingsPage, 'key' | 'title' | 'depth' | 'admin' | 'quick' | 'section'> & { parent?: string };
-    quickAccount: { name: string; avatar?: string | null; href?: string; canSwitch: boolean;
-      showStatus: boolean; linkedHomes: boolean; showPlanning: boolean };
+    quickAccount: { name: string; avatar?: string | null; href?: string; canSwitch: boolean; manageProfiles?: string;
+      showStatus: boolean; showPlanning: boolean };
     appearanceNote: string;
     privacyNote: string;
     libraryOnly: boolean;
@@ -94,8 +94,10 @@
       {#if quickAccount.href}{@render row('View profile', 'user', quickAccount.href)}{/if}
       {#if quickAccount.showStatus}<QuickAccessStatus />{/if}
       {#if quickAccount.canSwitch}
+        {#if quickAccount.manageProfiles}{@render row(quickAccount.manageProfiles, 'friends', '/home-profiles?manage=1')}{/if}
         {@render row('Switch profile', 'logout', '/home-profiles')}
       {:else}
+        {#if quickAccount.manageProfiles}{@render row(quickAccount.manageProfiles, 'friends', '/home-profiles?manage=1')}{/if}
         <form method="POST" action="/logout" onsubmit={event => { if (preview) event.preventDefault(); }}>
           <button class="menu-row menu-row-danger" type="submit"><Icon name="logout" size={16} /><span>Sign out</span></button>
         </form>
@@ -103,7 +105,6 @@
     </ServiceDisclosure>
   </AuthSurface>
   {#if quickAccount.showPlanning}{@render shortcut('Planning', 'list', '/planning')}{/if}
-  {#if quickAccount.linkedHomes}{@render shortcut('Linked homes', 'link', '/home-profiles/linked')}{/if}
 {/snippet}
 
 {#snippet personal()}

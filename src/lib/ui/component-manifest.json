@@ -33,7 +33,6 @@
       "src/lib/auth/ui/AccountIdentity.svelte",
       "src/lib/auth/ui/InviterField.svelte",
       "src/lib/ui/components/ActivityHeader.svelte",
-      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/FriendRoster.svelte",
       "src/lib/ui/components/Header.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
@@ -45,15 +44,14 @@
   "AvatarPicker": {
     "path": "src/lib/ui/components/AvatarPicker.svelte",
     "elements": [
-      "Avatar",
       "Button",
-      "Field",
-      "RowFilter"
+      "MediaCard"
     ],
     "usedBy": [
+      "src/lib/auth/ui/ProfileManager.svelte",
       "src/lib/ui/components/ProfileEditor.svelte"
     ],
-    "dynamicComposition": true
+    "dynamicComposition": false
   },
   "Brand": {
     "path": "src/lib/ui/components/Brand.svelte",
@@ -173,7 +171,6 @@
       "src/routes/for-you/+page.svelte",
       "src/routes/games/+page.svelte",
       "src/routes/home-profiles/claim/+page.svelte",
-      "src/routes/home-profiles/linked/+page.svelte",
       "src/routes/library/+page.svelte",
       "src/routes/lists/+page.svelte",
       "src/routes/media/[id]/+page.svelte",
@@ -360,7 +357,6 @@
     "usedBy": [
       "src/lib/planning/PlanAction.svelte",
       "src/lib/ui/components/AccountFields.svelte",
-      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/InlineField.svelte",
       "src/lib/ui/components/MetadataEditor.svelte",
       "src/lib/ui/components/RequestDialog.svelte",
@@ -606,11 +602,13 @@
     ],
     "usedBy": [
       "src/lib/auth/ui/ProfileArtworkPicker.svelte",
+      "src/lib/auth/ui/ProfileManager.svelte",
       "src/lib/auth/ui/ProfilePicker.svelte",
       "src/lib/media/Gallery.svelte",
       "src/lib/media/PersonDetails.svelte",
       "src/lib/profile/Details.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
+      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/NextEpisodeScreen.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/PartyCard.svelte",
@@ -932,7 +930,6 @@
     "usedBy": [
       "src/lib/profile/Details.svelte",
       "src/lib/profile/TasteComparison.svelte",
-      "src/lib/ui/components/AvatarPicker.svelte",
       "src/lib/ui/components/JobsSettings.svelte",
       "src/lib/ui/components/MediaDetailRows.svelte",
       "src/lib/ui/components/NotificationInbox.svelte",

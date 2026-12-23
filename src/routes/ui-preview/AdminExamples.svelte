@@ -39,8 +39,8 @@
       if (!account || password !== previewMemberPassword) throw new Error('Use a preview account.');
       return {...account,proof:account.username};
     },
-    linkMember(member) {
-      saveHomeProfile({id:member.username,name:member.name,artwork:member.artwork,locked:true,libraries:[],
+    linkMember(member, pin) {
+      saveHomeProfile({id:member.username,name:member.name,artwork:member.artwork,locked:!!pin,libraries:[],
         maximumRating:'none',hideUnrated:false,linkedAccount:{username:member.username}});
     },
     unlink(id) { homeProfiles = homeProfiles.filter(profile => profile.id !== id); },

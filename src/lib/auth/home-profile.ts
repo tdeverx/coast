@@ -56,6 +56,8 @@ export const ratings = [
   { id: '16', label: 'Up to 16+' },
 ] as const;
 
+/** A Coast account's names. The nickname replaces the display name in the profile picker only. */
+export type AccountNames = { username: string; displayName: string; nickname: string };
 export type ProfileLibrary = { id: string; name: string; ownerHasAccess: boolean };
 export type Profile = {
   id: string;
@@ -65,20 +67,43 @@ export type Profile = {
   libraries: string[];
   maximumRating: (typeof ratings)[number]['id'];
   hideUnrated: boolean;
+  /** The owner can use the account password instead of a PIN. */
+  hasPassword?: boolean;
+  /** The owner profile has no PIN, so it needs the account password. */
+  passwordRequired?: boolean;
   unavailable?: boolean;
   jellyfinStatus?: string;
   access?: ManagedProfileAccess;
   promotion?: 'pending' | 'independent';
   linkedAccount?: { username: string };
+  /** The owner's own names, sent only to the owner's panel. */
+  account?: AccountNames;
 };
 
-export function profileArtwork(image: string | null | undefined) {
-  if (!image) return undefined;
+export function packArtwork(image: string) {
   for (const pack of avatarPacks) {
     const artwork = pack.artwork.find(candidate => candidate.image === image);
     if (artwork) return artwork;
   }
 }
+
+export function profileArtwork(image: string | null | undefined): ProfileArtwork | undefined {
+  return image ? packArtwork(image) ?? { name: 'Custom image', image } : undefined;
+}
+
+/** What a person can change about their own profile in a home. */
+export type OwnProfile = {
+  id: string;
+  name: string;
+  /** The home owner's name. */
+  home: string;
+  artwork?: ProfileArtwork;
+  locked: boolean;
+  managed: boolean;
+  /** Unset for a managed profile, which only has one name. */
+  account?: AccountNames;
+};
+export type OwnProfileDraft = OwnProfile & { pin?: string };
 
 export const primaryProfile = 'owner';
 
@@ -105,14 +130,16 @@ export function initialManagedAccess(): ManagedProfileAccess {
 }
 
 export type ProfileDraft = Profile & { pin?: string };
-export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork };
+export type HomeMemberProof = { name: string; username: string; proof: string; artwork?: ProfileArtwork; /** The account already has a PIN, which it keeps. */ locked?: boolean };
 export type ProfileManagerActions = {
   save: (profile: ProfileDraft) => void | string | Promise<void | string>;
   verifyMember: (username: string, password: string) => HomeMemberProof | Promise<HomeMemberProof>;
-  linkMember: (member: HomeMemberProof, pin: string) => void | Promise<void>;
+  linkMember: (member: HomeMemberProof, pin?: string) => void | Promise<void>;
   unlink: (id: string) => void | Promise<void>;
   syncJellyfin?: (id: string) => Promise<void>;
   revokeSessions?: (id: string) => Promise<void>;
   cancelPromotion?: (id: string) => Promise<void>;
   promote: (profile: Profile) => string | void | Promise<string | void>;
+  saveOwn?: (profile: OwnProfileDraft) => Promise<void>;
+  leave?: (id: string) => Promise<void>;
 };

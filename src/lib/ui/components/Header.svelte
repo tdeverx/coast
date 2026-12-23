@@ -181,8 +181,8 @@
         ><Icon name="bell" size={21} />{#if unread}<i></i>{/if}</Button>
       <a class="icon-button avatar" href={quickAccessHome} aria-label="Quick access"
         aria-haspopup="dialog" onclick={event => { if (preview) event.preventDefault(); }}>
-        <Avatar name={page.data.homeProfileName ?? user.settings?.profile?.displayName ?? user.username}
-          src={page.data.homeProfileArtwork ?? user.settings?.profile?.avatar} size={28}
+        <Avatar name={user.settings?.profile?.displayName || user.username}
+          src={user.settings?.profile?.avatar} size={28}
           status={allowed('presence', page.data.capabilities?.presence === true) ? preview ? 'online' : userStatus.status : undefined}
           class="header-icon" />
       </a>

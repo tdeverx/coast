@@ -105,12 +105,13 @@
     avatar: viewer?.settings.profile?.avatar,
   });
   const quickAccount = $derived({
-    name: (!preview && page.data.homeProfileName) || identity.name,
-    avatar: (!preview && page.data.homeProfileArtwork) || identity.avatar,
+    name: identity.name,
+    avatar: identity.avatar,
     href: viewer && !viewer.access?.libraryOnly ? profilePath(viewer.username) : undefined,
     canSwitch: preview ? capabilities?.homeProfiles === true : page.data.canSwitchProfile === true,
     showStatus: !!viewer && !viewer.access?.libraryOnly && capabilities?.presence === true,
-    linkedHomes: !preview && page.data.linkedHomes === true,
+    manageProfiles: preview ? undefined : page.data.activeHomeProfile ? 'Your profile'
+      : page.data.canSwitchProfile ? 'Manage profiles' : page.data.linkedHomes ? 'Your profile' : undefined,
     showPlanning: !!viewer && !viewer.access?.libraryOnly && capabilities?.planning === true,
   });
   let undoReset = $state<Record<string, unknown>>();
@@ -251,11 +252,13 @@
   } | null>(null);
   let initializedPage = untrack(() => location.key);
   const systemPreferences = $derived(data.section === 'policies' || data.section === 'activity' || data.section === 'developer');
+  const ownsHome = $derived(!viewer?.access?.libraryOnly && data.capabilities?.homeProfiles === true);
   const fields = $derived.by(() => {
     if (!location.section) return [];
     switch (data.section) {
       case 'policies': return location.policy ? policyPages[location.policy].fields : [];
       case 'developer': return ['developerMode'];
+      case 'account': return !location.accountView && ownsHome ? preferenceFields.account : [];
       case 'activity': return ['diagnosticLevel', 'diagnosticMaxSizeMiB', 'diagnosticMaxAgeDays'];
       case 'privacy': return viewer?.access?.libraryOnly ? ['shareDemand'] : preferenceFields.privacy;
       case 'playback': return viewer?.access?.libraryOnly ? ['sanitizeOddReadingPages'] : preferenceFields.playback;
@@ -1063,7 +1066,7 @@
               {#if viewer?.access?.libraryOnly && data.initialImports}
                 {@render pageLink('Initial imports', '/onboarding?step=imports&view=background', 'history')}
               {/if}
-              {#if !viewer?.access?.libraryOnly && data.capabilities?.homeProfiles}
+              {#if ownsHome}
                 {@render pageLink('Home profiles', '/home-profiles?manage=1', 'friends')}
               {/if}
               {#if viewer?.role === 'admin' && !viewer.access?.libraryOnly}
@@ -1074,6 +1077,14 @@
               {@render pageLink(accountPages.advanced.label, '/settings/account?view=advanced', accountPages.advanced.icon)}
               {@render pageLink(accountPages.about.label, '/settings/account?view=about', accountPages.about.icon)}
             </AuthSurface>
+            {#if ownsHome}
+              <form id={draftForm} onsubmit={event => { event.preventDefault(); void saveDraft(); }}>
+                <SettingsGroup inline label="Signing in" disabled={busy}>
+                  <SettingsSwitch label="Skip the profile picker" icon="user" descriptionBelow bind:checked={prefs.skipSingleProfilePicker}
+                    description="Open your profile straight away when it’s the only one in your home. Switch profile still opens the picker." />
+                </SettingsGroup>
+              </form>
+            {/if}
           {/if}
         </div>
       {:else if data.section === 'connections'}

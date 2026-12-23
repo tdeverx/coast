@@ -38,8 +38,11 @@
   const href = $derived(target?.href);
   const viewer = $derived(page.data.user);
   const viewerId = $derived(viewer?.id);
+  // Inside a home, or without Home profiles, an account manages only itself.
+  const ownProfile = $derived(page.data.activeHomeProfile === true || page.data.linkedHomes === true);
+  const ownOnly = $derived(page.data.activeHomeProfile === true || page.data.capabilities?.homeProfiles !== true);
   const allowed = $derived(target && viewer && settingsTargetAllowed(target, viewer, page.data.capabilities) &&
-    (!target.profiles || target.admin || page.data.capabilities?.homeProfiles === true));
+    (!target.profiles || target.admin || page.data.capabilities?.homeProfiles === true || ownProfile));
   const profileOpen = $derived(!!target?.profiles && !!allowed && profileView?.href === href && profileView?.viewer === viewerId);
   const open = $derived(!!target && !target.profiles && !!allowed && view?.viewer === viewerId);
 
@@ -133,8 +136,8 @@
 
 {#if Profiles && profileView}
   <SettingsSidebar open={profileOpen}
-    label="Manage profiles" onclose={closeProfiles}
+    label={ownOnly && !profileView.owner ? 'Your profile' : 'Manage profiles'} onclose={closeProfiles}
     onclosed={() => { if (!target?.profiles) profileView=undefined; }}>
-    {#key profileView.href}<Profiles adminOwner={profileView.owner} onclose={closeProfiles} onprofiles={refreshProfiles} />{/key}
+    {#key profileView.href}<Profiles adminOwner={profileView.owner} ownOnly={ownOnly && !profileView.owner} onclose={closeProfiles} onprofiles={refreshProfiles} />{/key}
   </SettingsSidebar>
 {/if}

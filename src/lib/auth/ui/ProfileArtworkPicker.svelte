@@ -6,13 +6,13 @@
   import InlineField from '#lib/ui/components/InlineField.svelte';
   import MediaCard from '#lib/ui/components/MediaCard.svelte';
   import SegmentedControl from '#lib/ui/components/SegmentedControl.svelte';
-  import { avatarPacks, type ProfileArtwork } from '#lib/auth/home-profile.js';
+  import { avatarPacks } from '#lib/auth/home-profile.js';
 
   let { current, scrollRoot, onselect }: {
-    current?: ProfileArtwork; scrollRoot?: HTMLDivElement; onselect: (artwork?: ProfileArtwork) => void;
+    current?: string | null; scrollRoot?: HTMLDivElement; onselect: (image: string) => void;
   } = $props();
 
-  const initialPack = untrack(() => avatarPacks.find(option => option.artwork.some(artwork => artwork.image === current?.image)) ?? avatarPacks[0]);
+  const initialPack = untrack(() => avatarPacks.find(option => option.artwork.some(artwork => artwork.image === current)) ?? avatarPacks[0]);
   let pack = $state(initialPack.value);
   let packCarousel = $state<ReturnType<typeof SegmentedControl>>();
   let search = $state('');
@@ -49,19 +49,14 @@
       <input type="search" placeholder="Search artwork" bind:value={search} oninput={() => visibleArtwork = artworkPack.batchSize} />
     </InlineField>
   </AuthSurface>
-  {#if current}
-    <AuthSurface anchor>
-      <Button size="segment" icon="close" label="Remove artwork" title="Remove artwork" onclick={() => onselect()} />
-    </AuthSurface>
-  {/if}
 </div>
 {#if results.length}
   <div class="avatar-grid" role="group" aria-label="Preset avatars">
     {#each results as artwork (artwork.image)}
       <div class="avatar-tile">
         <MediaCard item={{ id: artwork.image, kind: 'person', title: artwork.name, poster: artwork.image, href: null }}
-          shape="circle" artworkSelection={{ select: () => onselect(artwork), selected: current?.image === artwork.image }} />
-        {#if current?.image === artwork.image}<span class="selected-avatar" aria-hidden="true"><Icon name="check" size={14} /></span>{/if}
+          shape="circle" artworkSelection={{ select: () => onselect(artwork.image), selected: current === artwork.image }} />
+        {#if current === artwork.image}<span class="selected-avatar" aria-hidden="true"><Icon name="check" size={14} /></span>{/if}
       </div>
     {/each}
   </div>
@@ -73,7 +68,7 @@
 
 <style>
   .pack-selector { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--auth-action-gap); }
-  .artwork-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--auth-action-gap); }
+  .artwork-search { display: grid; }
   .avatar-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

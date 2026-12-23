@@ -209,7 +209,8 @@
   bind:this={dialog}
   onclose={closed}
   oncancel={(event: Event) => {
-    if (!onrequestclose) return;
+    // A file input inside the dialog sends its own cancel event up here.
+    if (!onrequestclose || event.target !== event.currentTarget) return;
     event.preventDefault();
     requestClose();
   }}

@@ -279,17 +279,26 @@
       {
         "name": "choices",
         "type": "{id:string;provider:string;name:string}[]",
-        "optional": false,
+        "optional": true,
+        "bindable": false,
+        "kind": "data",
+        "nullable": false,
+        "defaultSource": "[]"
+      },
+      {
+        "name": "scrollRoot",
+        "type": "HTMLDivElement",
+        "optional": true,
         "bindable": false,
         "kind": "data",
         "nullable": false
       },
       {
-        "name": "preview",
-        "type": "Snippet<[string|null, Snippet]>",
+        "name": "onselect",
+        "type": "()=>void",
         "optional": true,
         "bindable": false,
-        "kind": "snippet",
+        "kind": "callback",
         "nullable": false
       }
     ]
@@ -402,6 +411,7 @@
           "gamepad",
           "arrow",
           "download",
+          "upload",
           "copy",
           "save",
           "shield",
@@ -750,6 +760,7 @@
           "gamepad",
           "arrow",
           "download",
+          "upload",
           "copy",
           "save",
           "shield",
@@ -1480,6 +1491,7 @@
           "gamepad",
           "arrow",
           "download",
+          "upload",
           "copy",
           "save",
           "shield",
@@ -1970,6 +1982,7 @@
           "gamepad",
           "arrow",
           "download",
+          "upload",
           "copy",
           "save",
           "shield",
@@ -2158,6 +2171,7 @@
           "gamepad",
           "arrow",
           "download",
+          "upload",
           "copy",
           "save",
           "shield",
@@ -3937,7 +3951,7 @@
       },
       {
         "name": "avatarPreview",
-        "type": "Snippet<[string | null, Snippet]>",
+        "type": "Snippet<[string | null, () => void]>",
         "optional": true,
         "bindable": false,
         "kind": "snippet",
@@ -4448,6 +4462,7 @@
           "gamepad",
           "arrow",
           "download",
+          "upload",
           "copy",
           "save",
           "shield",

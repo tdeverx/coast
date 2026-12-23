@@ -1,0 +1,210 @@
+{
+  "epoch": "home-self-management-2026-12-23",
+  "baseline": "3ad66a7911ab379a083860ab3d8ad14c639e376e",
+  "blanketAcceptance": false,
+  "review": [
+    "Every home profile opens the shared panel for itself. Owners edit managed profiles and only remove linked accounts. Managed profiles cannot change their own access rules.",
+    "Linked accounts may skip the PIN. Their Coast password then opens the profile, and a remembered device keeps only a session and account reference that ends with the session or a password change.",
+    "The account image replaces separate home artwork. Migration keeps an existing account image and copies home artwork only where none exists. People in the same open home can read each other's uploaded images.",
+    "The request body ceiling fits a 5 MB profile image after encoding. Routes keep their own limits.",
+    "Local checks cover isolated PostgreSQL 16 databases and desktop and mobile browsers with test accounts. PostgreSQL 19 runs in CI. The combined image panel awaits visual approval."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "68b2f3a0162cad62381f749ae85473c9e8e87dac0d99b51ee4606f61162981c3",
+      "current": "53218a4e32ffe52f4282a9c8a02a8ca045493ce7c6122d5cdc22ca8956253e7f"
+    },
+    "docs/experimental-features.md": {
+      "previous": "42d61a439850e4b78825cce2118b50441f1811518769041f7ae7f72cac6a1104",
+      "current": "cb9ab7d149d40d501c5a7eacbb375f2da07b630b18a108c70e3b2095f2c86fa1"
+    },
+    "docs/roadmap.md": {
+      "previous": "72fdbb736f4a5ee8badeafd147fc6e275aba4d04d0486a7c34d2bf8a9171c0b3",
+      "current": "a757b5d99428fa2c8ace4b79eea0ef04afcc550e616ca022b61b6314a2f5b199"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "7c3e6e357c71411481bad6ddb2063c3ef4cdd86f08bf2fb08bea3184729554c5",
+      "current": "10408cdec87d5a7233265ef8f1e49d39d189d80307ceb2dc6bedc6a95e5787d9"
+    },
+    "src/hooks.server.ts": {
+      "previous": "bac0e92497cb694d20cc6ffdcaba221176b7361a52936bf6cff8d7758cef96bd",
+      "current": "e6b2f71fc22aefb2cf8930c3fcee76e6ca8552ff0071890318f96a49ccab672c"
+    },
+    "src/lib/auth/home-profile.ts": {
+      "previous": "91594efede65e6af97a1f636634b736a61d12b26f4c506b137b929a817e790c3",
+      "current": "4d0e3825d810c0e8583b3a549382ffa4121b36413a33ad4f8748165e50953820"
+    },
+    "src/lib/auth/ui/ProfileArtworkPicker.svelte": {
+      "previous": "0d293dae24dac4f2830a26c8b0b5aaf3ad4c0ffb4f787a66babd0b4ee79f6315",
+      "current": "72b09b0866c42aa1fc776f018c6fa820a91e8cfc53697cc698f720912db78dfb"
+    },
+    "src/lib/auth/ui/ProfileManager.svelte": {
+      "previous": "46e25f5d1c4bd66267eefd7ab4da35ad82e61fa0b98d9f56356c9cd2e6a471f3",
+      "current": "136c4e4b583f72bbae414180bca3357eabaadc1bf707f6c800ca6e0301e287a7"
+    },
+    "src/lib/auth/ui/ProfilePicker.svelte": {
+      "previous": "1a8107700d00ab04dc053696c48b239e6ca3a2362facab72349a18d0a00cd70d",
+      "current": "2b35ef402dfed2e84f57f3fc1d1d27264b647feba006898fc7c7943f499e302c"
+    },
+    "src/lib/core/profile/avatar-storage.server.ts": {
+      "previous": "0fec4760ceda0a135ab43c1e6173971f0bcf196b3e1a1707efd026a4725770b0",
+      "current": "b7119db1f6cc7f264f595257f25f57948f3f8b28ca6ffd52db5a3198d1e37a7b"
+    },
+    "src/lib/core/profile/service.server.ts": {
+      "previous": "6466762fd17c467715fc2f053795969d442d2ce7988f8ed45da436dd0432bbc3",
+      "current": "6719bcd742c29e04e89ed62135d93ad5b0173c85e3e8031a9c77910793c1e63b"
+    },
+    "src/lib/profile/Details.svelte": {
+      "previous": "b332c6f096c9cc8b4077b60b3a28c3ffb019c8c1327d55819b7d0a947e1e4c42",
+      "current": "bde1721f7414011873fb9765a522288aa270cd4b4fe8300d3d3dca60a711e0c2"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "6b2dff04155a8f468a69ff61ae6b32c319c4370764bd868f1e5cee2f962053c6",
+      "current": "48fb0f09fa611ad3eddc03edfc365c7c1aaf7c33904ea80b746795b4e0b06750"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "4288ce22f8ee8a78a5b518a60a642c7700c57ef720042bc0084a7ddc6784e9b5",
+      "current": "f517fe9ec4ffa4faefdc958fa4caf7c8d46ad1c3665fee7ce448a3788c4d91a4"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "8d9df635c75571f531c2adc21101eb7a2889b263a5dc147e0824a98ae6b52f3a",
+      "current": "c658c81f4fc7cd68372e2420bb328ae24e29ccf26d28c642af0771b2c85a47d6"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "12b1031398bf7c7c57d6d57ae93e3bc46eff2b2c6f1eb5d5d358ebe2cecfda82",
+      "current": "a0ed4bf4e5500997a9f210c81d9f7374befb33c7cd2aca6b3186b2c28bca7e2c"
+    },
+    "src/lib/settings/HomeProfileSettings.svelte": {
+      "previous": "1e6f71c68b810bf75069be4e7e7f3ad5236b645e1bff2b8920b724bbb848ba3d",
+      "current": "c54a8af2a4efe2e45dee50ad2f12e672aa75b46a9349435f95b600c99105895a"
+    },
+    "src/lib/settings/SettingsField.svelte": {
+      "previous": "d1542d60ba07d401422164a9b9d8a5c33aafc36aa030f3a0787e8923ec705f03",
+      "current": "ddb9911bf84fef63c35218e69a1178be19747ffce30bc451fb4b9090b4a4a069"
+    },
+    "src/lib/settings/SettingsOverview.svelte": {
+      "previous": "5e718990d3a474fb87f521be88576535d4110234f9532a7e544ef83c3fd3626f",
+      "current": "5acc945d839555563a200bf83febc3236251fade5281e9a04e0b87688c1bf697"
+    },
+    "src/lib/settings/SettingsPanel.svelte": {
+      "previous": "1ef211fd283614b5587543ed99f7458d3adb17079bfb9c6b4083c6d845f34ab6",
+      "current": "ef7f15cc96cbde8ea2f8811d48270b9df7bec65edc1e6a286c6910b34ac66dae"
+    },
+    "src/lib/settings/SettingsSidebar.svelte": {
+      "previous": "f61756ecaae79903d0542bc32089d501ffc404cab5d9b07b70a97ed260b21d82",
+      "current": "7b596b154951bb03cb723171ea72ef257e90d701c19f45c54b1bc8a4f82c4c63"
+    },
+    "src/lib/settings/navigation.ts": {
+      "previous": "a8d5af209469cfcc9b78ebebff53406175f818f52d55a5c93d280b403b72567c",
+      "current": "a24e9f27e590879b30f8a04b769bda02c950f6e692d63d9d752b793f2940e598"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "4c809b4acf2f6388b63579a8926fac54f434e2fdf6b54766dbaa7330dc521d46",
+      "current": "81c2bf21002c7e561731891abc396d1fe3de393d9cf00c8cdefb35f0a20d5313"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "344945abbc2edc8eff6e6fb54eec521b14a10b2f647846af7035f719b132b3ed",
+      "current": "bc6ce522c9a06c11918f0fdca867c6836a280e066189da6c28f6d61e328d477f"
+    },
+    "src/lib/settings/settings-surface.css": {
+      "previous": "67800f63d5762597509004a4509c4fc27d8ecf5940cb946a0950ab75e2c195a8",
+      "current": "1a64d7e249a04f3c8c44de66d4d4f5bff19f5833a818676b0886d829370e0fc2"
+    },
+    "src/lib/settings/view-data.ts": {
+      "previous": "668c8dbb339095483938600ecaeb86fc486b675d00f811192a61e814280da849",
+      "current": "f5b1d42d05954f44e7189faaca70bdfb6ffcd7702ce2e2a219cbfe8a3fec0182"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "beb5eeef5ff68d833745a6e74de2f6fb7836d0508bd05730f82df017b8283d9c",
+      "current": "58f16756b4ee838b3bf2a1ecb770f48f826800e08bb786bf976f8b67a394a9bb"
+    },
+    "src/lib/ui/components/AvatarPicker.svelte": {
+      "previous": "6809b20fa90b55cd284508ad788dd1052c9bcb41989aa5bfe1c6242d69a34e50",
+      "current": "816ae07df07b414f90432208958bc8a6b5c8e0d55ec30e09b54bcdc63326f392"
+    },
+    "src/lib/ui/components/Dialog.svelte": {
+      "previous": "96984061f6f58d355a18940b9f0d148d4bbb29462b77563897508d744f2eeebe",
+      "current": "c9a20f90df2774281dc01ac51064e5a920e62050ac85a7ddfcb7122da8de2050"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "5d1d134d177b94fc3a81dae8e685a6e5d18ad1379e23e964a4208f0dd8a6d185",
+      "current": "ce68424d692269d081c0e03ae3deb6a94acd684f48fa854412145d573224cf61"
+    },
+    "src/lib/ui/components/Icon.svelte": {
+      "previous": "cc5e6188b5b6268ebfe517e4dc533b53774fb5986c783d74b5163cd668938883",
+      "current": "8fa61c14bee9e1bcdde9c50180dce25fb98346ec6232510e8175a9f4547dcaa2"
+    },
+    "src/lib/ui/components/ProfileEditor.svelte": {
+      "previous": "e3af0f934ba875aa23e9ec02f1d98a7f54d026f06d4dea4f223c25fb036e7504",
+      "current": "bc5b589aea93d5c0f3a1cf0662e3326a3fe4720f2cc892ccae1ce2026fcecbf3"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "60b2c97dcd313be4eb3b59fbccc0bd13df0e04ae4944864dbbd6bce1db79d36b",
+      "current": "0cce2626ef66b7ec648c7cf0009bf6b0ea799685ebdc96d2e7757cfc8e2c7557"
+    },
+    "src/routes/home-profiles/+page.server.ts": {
+      "previous": "68f3983371354b2e314f9fdd8ca794bf55c59fcc9e2bddf1723c05a16e94df87",
+      "current": "52ca3c61aeac361e0c5b27cec7d22c21058f6dcedea5ebc7bf6259089fc341c9"
+    },
+    "src/routes/home-profiles/+page.svelte": {
+      "previous": "4d1b473372d99bfe2148351547640b7c2bc92ebe66c8ee8d9c3e8d8d0f846d32",
+      "current": "433fb24edb356b87c9e537384a0191dfd75e508f36b40196a436e4f08d27b0fc"
+    },
+    "src/routes/login/+page.server.ts": {
+      "previous": "cd37f49be89649e7f1b70c4cdb0ba64fd9f8fcdc3acc69109a81a6989342db83",
+      "current": "54f7477fdb94f8fa7f2eed85072fad941ad8f2bcb9f7bbd003cb802b4129abb1"
+    },
+    "src/routes/ui-preview/AdminExamples.svelte": {
+      "previous": "2bac9f5b6ebf14d9ab7d421a7e657616caeeec344d0070c1e79e1106a5ae24ed",
+      "current": "508a3081e0dd3b618676d9cecb47bb818a9396512c50e61ce152caa3993de49c"
+    },
+    "src/routes/ui-preview/Demo.svelte": {
+      "previous": "443aa343095a29f0716e8496cd6bb894f13abd92201a42eaffe5b03a3f501381",
+      "current": "54e0d929d0157604f94a2d3e9031b073956b895af70f0aa624a70c1da3907af1"
+    },
+    "src/routes/ui-preview/demo/settings.ts": {
+      "previous": "9a810ba2b631e5447a8570289adf0ad416eb53068fedab44605e22eef4714558",
+      "current": "d9ac9e4f940c01eeb0af556749af9f82ccb2ac23a878f572a69948e36871b036"
+    },
+    "src/routes/ui-preview/login/ProfilesPreview.svelte": {
+      "previous": "f8ad33b7da78565d82a83321f9852fc6b0c44a39b456f4b808aa91d62f0ed4f9",
+      "current": "d37edcc39171dc90d2285ea3e6b42e43d309964fb9717989fcd1f74aa438ee1d"
+    },
+    "src/routes/ui-preview/prop-manifest.json": {
+      "previous": "df0ffc1e5e23e235bd122819fc9fe82c0ba3251f27cc0a3f068a5230d737ed7c",
+      "current": "ad9967fc5acdc5b1cedea49c363b3ff45894d53ff7adc1645a9cbc43a7780649"
+    },
+    "src/routes/ui-preview/reference.ts": {
+      "previous": "c9faebecc7c32988653b2b8bc45f27f9050ab70d5aad3a9834957417d7115891",
+      "current": "14534236d58e4908f7d2c3deeb3831298d404209ee3d78e40976674995e46f0c"
+    },
+    "src/routes/ui-preview/usage.json": {
+      "previous": "e578f85384bfe2e3b302d69bbd63491791b4c82f3d91f6aacf2c4e55418f93c6",
+      "current": "0832dee2ebddb5d6e5ba8fd0ba9b0dfd30a5ccf8ec899d14fac65cba9a0df3bd"
+    },
+    "tests/avatar-picker-lifetime.test.ts": {
+      "previous": "b706d2b9825363b4f81b43a0b8f2b063d1fc5a1a53d770ccf7367bb3aa7f4321",
+      "current": "567978d42acf1800fb238d4000d52e682a0a4c260ec917dbad525a89ce215c54"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "fb395b317c56a0408bbc0ddcf08a5ac0eacf1bfb7ed1c2189aed1926219128da",
+      "current": "4e07ae4a94fc06267d986b21fc77dc73fca45041830ed4462b178305426d3f14"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ae665d67aa234624f70c3376a22358dad5177632c0c926694a0924c738684307",
+      "current": "5e7f329a10d3fdcf503fd898264c399139749dab81639a28b96adffd41ceb6ef"
+    },
+    "tests/user-invites-db.test.ts": {
+      "previous": "128a9fb41ad5d3757a6ebabdbec673686f04144d1609c51a584ecee781fe859a",
+      "current": "cb07d91e99df564239cd8b03da860ff5b54ae2fcb2fd078bb2de91b5c8154a40"
+    },
+    "vite.config.ts": {
+      "previous": "bf95e6d3e178477750cb752d346449367814d4e72f24dd092f15d4ea1ba8b2db",
+      "current": "0f0e9ade751ad1a46c6a7c347e04c5507cefc434e23fddfa6216595f5ad66074"
+    }
+  },
+  "retiredFiles": {
+    "src/routes/home-profiles/linked/+page.server.ts": "f9fb884423c2566aa95798fe0dff22300ba744925b0a913eed27aad3764a3ff4",
+    "src/routes/home-profiles/linked/+page.svelte": "ae1debdbb5fb59527d5a5434a744495c2b7ca1e97942a89113b6614b49f102da"
+  }
+}

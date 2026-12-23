@@ -150,10 +150,12 @@ Investigate optional two-way synchronization separately from sharing the media U
 
 ## Profiles and playback without personal tracking
 
-- **Home profiles** is an opt-in account experiment. It includes the profile picker, managed profiles with verified Jellyfin video library grants, parental controls, profile artwork and optional PINs. A managed profile keeps its own progress in Coast and can claim an independent Coast account with its existing identity and activity.
-- Existing Coast members can sign in to join a home and set a PIN for opening their linked profile there. They keep their own library access, history, progress, recommendations and provider connections. Either account can revoke the link.
+- **Home profiles** is an opt-in account experiment. It includes the profile picker, managed profiles with verified Jellyfin video library grants, parental controls, account images and optional PINs. Each profile manages itself from the shared panel. A managed profile keeps its own progress in Coast and can claim an independent Coast account with its existing identity and activity.
+- Existing Coast members can sign in to join a home and choose whether to set a PIN for opening their linked profile there. Without one, anyone using the home can open it. They keep their own library access, history, progress, recommendations and provider connections. Either account can revoke the link.
 - Managed profiles use the invite provisioning pipeline to create their own Jellyfin user and play through that user’s connection. Owners and administrators share the scoped household editor. Coast checks library membership, access hours, tags and owner capabilities before serving content.
 - Link the provisioned Jellyfin identity to Seerr with owner-scoped request permissions and quotas.
+- Let an owner hand over a home to a linked Coast member. The previous owner stays as a linked profile. Managed profiles cannot own a home.
+- Let an owner promote a managed profile to a Coast account that stays in the home.
 - Extend managed library grants to music and reading when Coast has provider evidence for per-library membership in those media.
 - Add a watch-without-tracking mode that omits personal progress, watched history and recommendation activity and exports. Temporary playback sessions remain necessary to serve and control playback.
 
