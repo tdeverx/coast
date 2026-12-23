@@ -63,7 +63,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     if (session.token) setSessionCookie(event.cookies, session.token, session.expiresAt, event.url);
   }
   const homeRoute = event.url.pathname === '/home-profiles' || event.url.pathname === '/api/v1/home-profiles';
-  if (event.locals.home?.choosing && !homeRoute && !['/logout','/setup'].includes(event.url.pathname)) {
+  const pickerImage = event.request.method === 'GET' && event.url.pathname.startsWith('/api/v1/profile/avatar/');
+  if (event.locals.home?.choosing && !homeRoute && !pickerImage && !['/logout','/setup'].includes(event.url.pathname)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'Choose a profile first.'},{status:403});
     redirect(303,'/home-profiles');
   }

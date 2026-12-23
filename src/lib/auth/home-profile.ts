@@ -65,6 +65,10 @@ export type Profile = {
   libraries: string[];
   maximumRating: (typeof ratings)[number]['id'];
   hideUnrated: boolean;
+  /** Managed profiles have no password to use instead of a PIN. */
+  hasPassword?: boolean;
+  /** The Coast account password opens this profile when it has no PIN. */
+  passwordRequired?: boolean;
   unavailable?: boolean;
   jellyfinStatus?: string;
   access?: ManagedProfileAccess;
@@ -72,13 +76,30 @@ export type Profile = {
   linkedAccount?: { username: string };
 };
 
-export function profileArtwork(image: string | null | undefined) {
-  if (!image) return undefined;
+export function packArtwork(image: string) {
   for (const pack of avatarPacks) {
     const artwork = pack.artwork.find(candidate => candidate.image === image);
     if (artwork) return artwork;
   }
 }
+
+export function profileArtwork(image: string | null | undefined): ProfileArtwork | undefined {
+  return image ? packArtwork(image) ?? { name: 'Custom image', image } : undefined;
+}
+
+/** What a person can change about their own profile in a home. */
+export type OwnProfile = {
+  id: string;
+  name: string;
+  /** The home owner's name. */
+  home: string;
+  artwork?: ProfileArtwork;
+  locked: boolean;
+  managed: boolean;
+  /** Devices that remember this account's password in this home. */
+  rememberedDevices: number;
+};
+export type OwnProfileDraft = OwnProfile & { pin?: string };
 
 export const primaryProfile = 'owner';
 
@@ -109,10 +130,14 @@ export type HomeMemberProof = { name: string; username: string; proof: string; a
 export type ProfileManagerActions = {
   save: (profile: ProfileDraft) => void | string | Promise<void | string>;
   verifyMember: (username: string, password: string) => HomeMemberProof | Promise<HomeMemberProof>;
-  linkMember: (member: HomeMemberProof, pin: string) => void | Promise<void>;
+  linkMember: (member: HomeMemberProof, pin?: string) => void | Promise<void>;
   unlink: (id: string) => void | Promise<void>;
   syncJellyfin?: (id: string) => Promise<void>;
   revokeSessions?: (id: string) => Promise<void>;
   cancelPromotion?: (id: string) => Promise<void>;
   promote: (profile: Profile) => string | void | Promise<string | void>;
+  setSkipPicker?: (skip: boolean) => Promise<void>;
+  saveOwn?: (profile: OwnProfileDraft) => Promise<void>;
+  leave?: (id: string) => Promise<void>;
+  forgetDevices?: (id: string) => Promise<void>;
 };

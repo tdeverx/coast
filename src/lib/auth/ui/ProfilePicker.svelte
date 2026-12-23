@@ -12,14 +12,15 @@
   import ProfileManager from './ProfileManager.svelte';
   import ProfilePin from './ProfilePin.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
+  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import type { HomeAccessScope, Profile, ProfileLibrary, ProfileManagerActions } from '#lib/auth/home-profile.js';
 
   let { profiles, libraries, ownerId, actions, onreturn, returnUrl, pickerUrl, openManager = false,
-    previewPin, previewPassword, ownerPasswordRequired = false, onchoose, onmanage, onopenmanager, scope, background = $bindable() }: {
+    previewPin, previewPassword, onchoose, onmanage, onopenmanager, scope, background = $bindable() }: {
     profiles: Profile[]; libraries?: ProfileLibrary[]; ownerId: string; actions?: ProfileManagerActions;
     onreturn?: () => void; returnUrl?: string; pickerUrl: string; openManager?: boolean;
-    previewPin?: string; previewPassword?: string; ownerPasswordRequired?: boolean;
-    onchoose: (id: string, pin?: string, password?: string, manage?: boolean) => boolean | string | Promise<boolean | string>;
+    previewPin?: string; previewPassword?: string;
+    onchoose: (id: string, pin?: string, password?: string, manage?: boolean, remember?: boolean) => boolean | string | Promise<boolean | string>;
     onmanage?: () => void;
     onopenmanager?: () => void;
     scope?: HomeAccessScope;
@@ -29,6 +30,8 @@
   let focused = $state<Profile>();
   let unlocked = $state<string>();
   let verifyingOwner = $state(false);
+  let usingPassword = $state(false);
+  let rememberPassword = $state(false);
   let managing = $state(untrack(() => openManager));
   let grid = $state<HTMLUListElement>();
   let pending = $state(false);
@@ -40,8 +43,8 @@
   const selected = $derived(activeProfiles.find(profile => profile.id === page.url.searchParams.get('profile')));
   const owner = $derived(profiles.find(profile => profile.id === ownerId));
   const highlighted = $derived(verifyingOwner ? owner : selected);
-  const needsPin = $derived(!!(highlighted && requiresPin(highlighted) && (verifyingOwner || unlocked !== highlighted.id)));
-  const needsPassword = $derived(!!highlighted && highlighted.id === ownerId && ownerPasswordRequired && !needsPin);
+  const needsPin = $derived(!!(highlighted && highlighted.locked && !usingPassword && (verifyingOwner || unlocked !== highlighted.id)));
+  const needsPassword = $derived(!!highlighted && !needsPin && (usingPassword || !!highlighted.passwordRequired) && (verifyingOwner || unlocked !== highlighted.id));
   const heading = $derived(verifyingOwner ? 'Confirm it’s you' : (needsPin || needsPassword) ? 'Unlock ' + selected?.name : selected?.name ?? 'Who’s watching?');
 
   $effect(() => {
@@ -65,16 +68,12 @@
     if (unlocked && unlocked !== selected?.id) unlocked = undefined;
   });
 
-  function requiresPin(profile: Profile) {
-    return profile.locked || !!profile.linkedAccount;
-  }
-
-  async function selectProfile(id: string, pin?: string, password?: string, manage = false) {
+  async function selectProfile(id: string, pin?: string, password?: string, manage = false, remember = false) {
     if (pending) return false;
     pending = true;
     failure = '';
     try {
-      const result = await onchoose(id, pin, password, manage);
+      const result = await onchoose(id, pin, password, manage, remember);
       if (result === true) {
         if (manage) {
           verifyingOwner = false;
@@ -101,7 +100,7 @@
   function showManager() {
     if (!owner) return;
     if (selected?.id === ownerId && unlocked === ownerId) openProfileManager();
-    else if (requiresPin(owner) || ownerPasswordRequired) verifyingOwner = true;
+    else if (owner.locked || owner.passwordRequired) verifyingOwner = true;
     else void selectProfile(owner.id,undefined,undefined,true);
   }
 
@@ -109,10 +108,17 @@
     event.preventDefault();
     if (!(event.currentTarget instanceof HTMLFormElement)) return;
     const password = String(new FormData(event.currentTarget).get('password') || '');
-    void selectProfile(ownerId,undefined,password,verifyingOwner);
+    if (highlighted) void selectProfile(highlighted.id,undefined,password,verifyingOwner,rememberPassword && !highlighted.locked);
+  }
+
+  function resetPassword() {
+    usingPassword = false;
+    rememberPassword = false;
+    failure = '';
   }
 
   function clearSelection() {
+    resetPassword();
     unlocked = undefined;
     failure = '';
     hovered = undefined;
@@ -125,6 +131,7 @@
 
   function cancelVerification() {
     verifyingOwner = false;
+    resetPassword();
     void tick().then(focusManageProfiles);
   }
 
@@ -192,11 +199,11 @@
         onpointerenter={event => { if (event.pointerType !== 'touch') hovered = profile; }}
         onpointerleave={() => { if (hovered?.id === profile.id) hovered = undefined; }}
         onfocusin={() => focused = profile} onfocusout={() => { if (focused?.id === profile.id) focused = undefined; }}>
-        <MediaCard item={{ id: profile.id, kind: 'person', title: profile.name + (requiresPin(profile) ? ' · PIN required' : ''),
+        <MediaCard item={{ id: profile.id, kind: 'person', title: profile.name + (profile.locked ? ' · PIN required' : ''),
           poster: profile.artwork?.image, href: profileHref }}
           personalise={false} metric="none" showCaption={false} showArtworkMenu={false} showPrimaryAction={false} />
         {#if profile.id !== highlighted?.id}
-          <a class="profile-name" href={profileHref}>{profile.name}{#if requiresPin(profile)}<span class="muted" title="PIN required"><Icon name="key" size={14} /></span>{/if}</a>
+          <a class="profile-name" href={profileHref}>{profile.name}{#if profile.locked}<span class="muted" title="PIN required"><Icon name="key" size={14} /></span>{/if}</a>
         {/if}
       </li>
     {/each}
@@ -205,10 +212,15 @@
     <div in:fadeCard>
       <ProfilePin label={verifyingOwner ? 'Owner PIN' : 'PIN for ' + highlighted.name}
         hint={previewPin && (verifyingOwner || !highlighted.linkedAccount) ? `Preview PIN is ${previewPin}.` : undefined} oncomplete={unlock} />
+      {#if highlighted.hasPassword && !previewPin}
+        <div class="password-fallback"><AuthSurface anchor><Button size="segment" onclick={() => { failure = ''; usingPassword = true; }}>Use password instead</Button></AuthSurface></div>
+      {/if}
     </div>
   {:else if needsPassword}
     <form class="auth-stack" onsubmit={unlockPassword}>
-      <AuthSurface><InlineField label="Account password" icon="key"><input name="password" type="password" autocomplete="current-password" required /></InlineField></AuthSurface>
+      <AuthSurface><InlineField label="Account password" icon="key"><input name="password" type="password" placeholder="Account password" autocomplete="current-password" required /></InlineField></AuthSurface>
+      {#if !highlighted?.locked}<SettingsSwitch label="Remember password" icon="key" bind:checked={rememberPassword} descriptionBelow
+        description="Anyone using this device can open this profile until you sign out." />{/if}
       <AuthSurface anchor><Button size="segment" type="submit" disabled={pending}>Continue</Button></AuthSurface>
     </form>
   {:else if selected}
@@ -224,6 +236,8 @@
 
 <style>
   .profiles {
+    /* Keep the heading and help text above the artwork backdrop. */
+    position: relative;
     --media-card-hover-scale: 1.09;
     --media-card-hover-dim: 0.12;
     gap: clamp(calc(2 * var(--auth-action-gap)), 4vw, var(--gutter));
@@ -266,5 +280,6 @@
     pointer-events: none;
   }
   .profile-actions > :global(*) { pointer-events: auto; }
+  .password-fallback { display: grid; justify-items: center; margin-block-start: var(--auth-gap); }
   .selection-summary { margin: 0; text-align: center; color: var(--muted); }
 </style>

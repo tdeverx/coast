@@ -24,6 +24,7 @@ const remoteInTransaction = async (tx:Tx,userId:string) => [...await tx.execute<
 async function stopLocalSessions(tx:Tx,userId:string) {
   await tx.execute(sql`delete from sessions where user_id=${userId}
     or home_profile_id in (select id from home_profiles where member_id=${userId})`);
+  await tx.execute(sql`delete from home_remembered_accounts where user_id=${userId}`);
   await tx.execute(sql`update api_tokens set revoked_at=now() where user_id=${userId} and revoked_at is null`);
   await tx.execute(sql`update playback_sessions set state='stopped',cleanup_pending=true
     where user_id=${userId} and state in ('active','paused','prepared') and expires_at>now()`);

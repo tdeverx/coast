@@ -82,7 +82,8 @@
 
 {#snippet component()}
  {#if Current}
-  {#if bindings.includes('open')}<Current {...resolvedProps} bind:open={()=>Boolean(resolvedProps.open),value=>change('open',value)} bind:this={instance} />
+  {#if name==='AvatarSidebar'}<Current {...resolvedProps} bind:open={()=>Boolean(resolvedProps.open),value=>change('open',value)} bind:avatar={()=>resolvedProps.avatar??null,value=>change('avatar',value)} bind:reading={()=>Boolean(resolvedProps.reading),value=>change('reading',value)} />
+  {:else if bindings.includes('open')}<Current {...resolvedProps} bind:open={()=>Boolean(resolvedProps.open),value=>change('open',value)} bind:this={instance} />
   {:else if name==='AvatarPicker'}<Current {...resolvedProps} bind:avatar={()=>resolvedProps.avatar??null,value=>change('avatar',value)} bind:reading={()=>Boolean(resolvedProps.reading),value=>change('reading',value)} />
   {:else if name==='SegmentedControl'}<Current {...resolvedProps} bind:value={()=>resolvedProps.value,value=>change('value',value)} />
   {:else if name==='Toggle'}<Current {...resolvedProps} bind:checked={()=>Boolean(resolvedProps.checked),value=>change('checked',value)} />

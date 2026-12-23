@@ -106,11 +106,12 @@
   });
   const quickAccount = $derived({
     name: (!preview && page.data.homeProfileName) || identity.name,
-    avatar: (!preview && page.data.homeProfileArtwork) || identity.avatar,
+    avatar: identity.avatar,
     href: viewer && !viewer.access?.libraryOnly ? profilePath(viewer.username) : undefined,
     canSwitch: preview ? capabilities?.homeProfiles === true : page.data.canSwitchProfile === true,
     showStatus: !!viewer && !viewer.access?.libraryOnly && capabilities?.presence === true,
-    linkedHomes: !preview && page.data.linkedHomes === true,
+    manageProfiles: preview ? undefined : page.data.activeHomeProfile ? 'Your profile'
+      : page.data.canSwitchProfile ? 'Manage profiles' : page.data.linkedHomes ? 'Linked homes' : undefined,
     showPlanning: !!viewer && !viewer.access?.libraryOnly && capabilities?.planning === true,
   });
   let undoReset = $state<Record<string, unknown>>();

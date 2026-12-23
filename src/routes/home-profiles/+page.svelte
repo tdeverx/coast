@@ -14,7 +14,7 @@
   let refreshed = $state<Profile[]>();
   const profiles = $derived(refreshed ?? data.profiles);
   let fallbackClosed=$state(false);
-  const direct = $derived(!fallbackClosed && data.mayManage ? settingsTarget(page.url.pathname+page.url.search,page.url) : null);
+  const direct = $derived(!fallbackClosed && (data.mayManage || page.data.activeHomeProfile) ? settingsTarget(page.url.pathname+page.url.search,page.url) : null);
   let background = $state<string>();
   const pickerUrl = $derived('/home-profiles' + (data.next ? '?next=' + encodeURIComponent(data.next) : ''));
 
@@ -31,12 +31,12 @@
     return result.data;
   }
 
-  async function choose(id: string,pin?: string,password?: string,manage?: boolean) {
-    if (manage && data.mayManage && !data.ownerPasswordRequired && !pin) return true;
+  async function choose(id: string,pin?: string,password?: string,manage?: boolean,remember?: boolean) {
+    if (manage && data.mayManage && !data.ownerPasswordRequired && !pin && !password) return true;
     try {
       const {stopPlayback} = await import('#lib/playback/client.svelte.js');
       await stopPlayback().catch(() => {});
-      const result = await send({command:'choose',id,...(pin ? {pin} : {}),...(password ? {password} : {}),
+      const result = await send({command:'choose',id,...(pin ? {pin} : {}),...(password ? {password} : {}),...(remember ? {remember:'true'} : {}),
         ...(data.next ? {next:data.next} : {})});
       if (manage && data.mayManage && !data.ownerPasswordRequired) return true;
       window.location.replace(manage ? '/home-profiles?manage=1' : String(result?.destination || '/'));
@@ -54,8 +54,10 @@
     <div class="auth-card">
       {#if data.adminOwner}
         <SettingsPanel target={direct} onclose={() => void goto('/settings/users')} />
+      {:else if data.ownOnly}
+        <SettingsPanel target={direct} onclose={() => void goto('/for-you')} />
       {:else}
-        <ProfilePicker {profiles} ownerId={primaryProfile} {pickerUrl} ownerPasswordRequired={data.ownerPasswordRequired}
+        <ProfilePicker {profiles} ownerId={primaryProfile} {pickerUrl}
           onchoose={choose} onopenmanager={() => void navigateMedia('/home-profiles?manage=1')} bind:background />
         {#if direct}<SettingsPanel target={direct} onprofiles={value => refreshed=value}
           onclose={() => { fallbackClosed=true; void goto(pickerUrl,{replace:true}); }} />{/if}

@@ -21,7 +21,7 @@
   import { mediaTypeOptions } from '#lib/ui/filter-options.js';
   import RowFilter from '#lib/ui/components/RowFilter.svelte';
   import Heading from '#lib/ui/components/Heading.svelte';
-  import { untrack, setContext, onDestroy, tick, type Snippet } from 'svelte';
+  import { untrack, setContext, onDestroy, tick } from 'svelte';
   import { api, change, message } from '#lib/ui/client.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
   import Shelf from '#lib/ui/components/Shelf.svelte';
@@ -482,11 +482,11 @@
         </DetailCard>{/if}{/await}
   </Shelf>
 {/snippet}
-{#snippet profileAvatar(avatar = data.profile.avatar, avatarMenu?: Snippet)}
-  <div class="profile-avatar-card" class:editing={!!avatarMenu}>
+{#snippet profileAvatar(avatar = data.profile.avatar, chooseAvatar?: () => void)}
+  <div class="profile-avatar-card" class:editing={!!chooseAvatar}>
     <MediaCard item={{ id: data.username, kind: 'person', title: name, poster: avatar, href: null }}
-      personalise={false} showCaption={false} showPrimaryAction={!!avatarMenu} primaryMenu={avatarMenu}
-      primaryMenuLabel="Edit avatar" primaryMenuIcon="image" />
+      personalise={false} showCaption={false} showPrimaryAction={!!chooseAvatar} onopen={chooseAvatar} onprimaryaction={chooseAvatar}
+      primaryActionLabel={chooseAvatar && 'Choose profile image'} primaryActionIcon={chooseAvatar && 'image'} />
   </div>
 {/snippet}
 

@@ -19,7 +19,7 @@
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { useRetention } from '#lib/ui/retention.js';
   import type { ProfileSettings } from '#lib/server/db/schema.js';
-  import AvatarPicker from './AvatarPicker.svelte';
+  import AvatarSidebar from './AvatarSidebar.svelte';
   import Button from './Button.svelte';
 
   let {
@@ -29,14 +29,14 @@
     backgroundCleared?: boolean;
     profile: ProfileSettings;
     username: string;
-    avatarPreview?: Snippet<[string | null, Snippet]>;
+    avatarPreview?: Snippet<[string | null, () => void]>;
     children: Snippet<[ProfileEditFields | undefined]>;
   } = $props();
 
   const { api, change } = useClient();
   const operation = createOperation(useRetention());
   let displayName = $state(''), bio = $state(''), avatar = $state<string | null>(null);
-  let reading = $state(false), nameInput = $state<HTMLInputElement>();
+  let reading = $state(false), choosingAvatar = $state(false), nameInput = $state<HTMLInputElement>();
   let backgroundMediaId: string | null | undefined;
   let backgroundPosition = $state<BackgroundPosition>();
   let iconChoices = $state<{id: string; provider: string; name: string}[]>([]);
@@ -82,14 +82,18 @@
     if (!operation.busy) backgroundPosition = position;
   }
 
+  function chooseAvatar() {
+    if (!operation.busy) choosingAvatar = true;
+  }
+
   function clearBackground() {
     if (!operation.busy) backgroundCleared = true;
   }
 </script>
 
 {#snippet avatarField()}
-  <AvatarPicker bind:avatar bind:reading name={profile.displayName || username}
-    disabled={operation.busy} choices={iconChoices} preview={avatarPreview} />
+  {#if avatarPreview}{@render avatarPreview(avatar, chooseAvatar)}
+  {:else}<Button icon="image" onclick={chooseAvatar}>Choose image</Button>{/if}
 {/snippet}
 
 {#snippet titleField()}
@@ -117,6 +121,10 @@
     backgroundPosition, moveBackground, clearBackground,
   } : undefined)}
 </form>
+{#if open}
+  <AvatarSidebar bind:open={choosingAvatar} bind:avatar bind:reading name={profile.displayName || username}
+    disabled={operation.busy} choices={iconChoices} />
+{/if}
 
 <style>
   input, textarea {

@@ -53,6 +53,8 @@ export type UserSettings = {
   activityStatus?: import('../../social/status').StatusPreference;
   social?: import('../../social/model').SocialSettings;
   profile?: ProfileSettings;
+  /** Sign-in opens the only home profile directly unless this is false. */
+  skipSingleProfilePicker?: boolean;
   shareDemand?: boolean;
   allowPlaybackSharing?: boolean;
   personalBitrateMbps?: number;
@@ -113,7 +115,6 @@ export const homeProfiles = pgTable('home_profiles', {
   memberId: uuid('member_id').references(() => users.id, { onDelete: 'cascade' }),
   ownerProfile: boolean('owner_profile').notNull().default(false),
   pinHash: text('pin_hash'),
-  artwork: text('artwork'),
   libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
   maximumRating: integer('maximum_rating'),
   hideUnrated: boolean('hide_unrated').notNull().default(false),
@@ -158,6 +159,16 @@ export const sessions = pgTable(
     index('sessions_home_profile_idx').on(t.homeProfileId).where(sql`${t.homeProfileId} is not null`),
   ]
 );
+
+/** Accounts whose password was remembered on one signed-in device. Signing out removes them. */
+export const homeRememberedAccounts = pgTable('home_remembered_accounts', {
+  sessionId: uuid('session_id').notNull().references(() => sessions.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, t => [
+  primaryKey({ columns: [t.sessionId, t.userId] }),
+  index('home_remembered_accounts_user_idx').on(t.userId),
+]);
 export const apiTokens = pgTable('api_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

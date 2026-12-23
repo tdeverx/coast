@@ -37,7 +37,7 @@ export interface AuthenticatedSession {
   user: SessionUser;
   token?: string;
   expiresAt: Date;
-  home?: { sessionId: string; ownerId: string; profileId: string | null; choosing: boolean; ownerVerified: boolean; name?:string; artwork?:string };
+  home?: { sessionId: string; ownerId: string; profileId: string | null; choosing: boolean; ownerVerified: boolean; name?:string };
 }
 
 export const accountSchema = v.object({
@@ -174,7 +174,6 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
   linked_homes: boolean;
   owner_profile: boolean | null;
   home_name: string | null;
-  home_artwork: string | null;
   active_member_id: string | null;
   member_username: string;
   member_email: string | null;
@@ -190,7 +189,7 @@ async function readSessionSnapshot(sql: SQL, tokenHash: string) {
       coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
         and u.access_defaults->>'libraryOnly' is distinct from 'true' end as home_enabled,
     CASE WHEN u.password_hash IS NOT NULL THEN EXISTS(SELECT 1 FROM home_profiles l WHERE l.member_id=u.id) ELSE false END AS linked_homes,
-    p.owner_profile, p.name as home_name, p.artwork as home_artwork, member.id as active_member_id, member.username as member_username, member.email as member_email,
+    p.owner_profile, p.name as home_name, member.id as active_member_id, member.username as member_username, member.email as member_email,
     member.settings as member_settings, member.access_defaults as member_access
     FROM sessions s JOIN users u ON u.id = s.user_id AND NOT u.disabled AND coalesce(u.membership_expires_at>now(),true)
     LEFT JOIN home_profiles p ON p.id=s.home_profile_id AND p.owner_id=u.id
@@ -217,7 +216,7 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   return { user, sessionId: session.id, expiresAt, home: {
     sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
     choosing: session.home_picker, ownerVerified: session.home_owner_verified,
-    name: session.home_name ?? undefined, artwork: session.home_artwork ?? undefined,
+    name: session.home_name ?? undefined,
   } };
 }
 
@@ -299,6 +298,7 @@ export async function updatePassword(
     await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${user.id}`;
     await sql`DELETE FROM sessions WHERE user_id=${user.id}
       OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${user.id})`;
+    await sql`DELETE FROM home_remembered_accounts WHERE user_id=${user.id}`;
     await sql`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${user.id} AND revoked_at IS NULL`;
   });
 }

@@ -3,11 +3,12 @@ import { mkdir, writeFile, rename, unlink, opendir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { eq, inArray, asc, and, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
-import { users } from '#lib/server/db/schema.js';
+import { homeProfiles, users } from '#lib/server/db/schema.js';
 import { dataDirectory } from '#lib/server/security/credentials.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { avatarBackupLease } from '#lib/backups/model.js';
+import { packArtwork } from '#lib/auth/home-profile.js';
 
 export const avatarRequestLimit = 7 * 1024 * 1024;
 const directory = () => join(dataDirectory(), 'avatars');
@@ -65,6 +66,17 @@ export async function storeAvatar(userId:string,image:AvatarImage) {
   return avatarUrl(userId,hash);
 }
 
+/** Decode a chosen image before taking the account lock. Pack artwork and the current image keep their address. */
+export function chosenAvatar(avatar:string|null) {
+  return !avatar || avatar.startsWith('/api/') || packArtwork(avatar) ? avatar : avatarImage(avatar);
+}
+
+export async function saveChosenAvatar(userId:string,chosen:ReturnType<typeof chosenAvatar>,current:string|null|undefined) {
+  if (typeof chosen === 'object' && chosen) return storeAvatar(userId,chosen);
+  if (chosen?.startsWith('/api/') && chosen !== current) throw new AppError(400,'Choose your own profile icon.');
+  return chosen;
+}
+
 /** Delete only the known previous asset, serialized with any newer profile save.
  * Orphans from rolled-back writes belong to the bounded maintenance sweep. */
 export async function pruneAvatars(userId:string,previousAvatar:string|null|undefined) {
@@ -83,9 +95,19 @@ export async function pruneAvatars(userId:string,previousAvatar:string|null|unde
   });
 }
 
-export async function streamAvatar(userId:string,hash:string,viewerId:string|null) {
+async function sharesHome(userId:string,ownerId:string) {
+  const [shared]=await getDb().select({id:homeProfiles.id}).from(homeProfiles)
+    .where(and(eq(homeProfiles.ownerId,ownerId),eq(homeProfiles.memberId,userId))).limit(1);
+  return !!shared;
+}
+
+/** The profile picker shows everyone in the open home, whatever their social privacy. */
+export async function streamAvatar(userId:string,hash:string,viewerId:string|null,home?:{ownerId:string;choosing:boolean}) {
   if(!/^[0-9a-f]{64}$/.test(hash))throw new AppError(404,'Avatar not found.');
-  await requireVisible(userId,viewerId,'details');
+  if(!home||userId!==home.ownerId&&!await sharesHome(userId,home.ownerId)) {
+    if(home?.choosing)throw new AppError(404,'Avatar not found.');
+    await requireVisible(userId,viewerId,'details');
+  }
   const [user]=await getDb().select({id:users.id}).from(users).where(and(eq(users.id,userId),sql`(${users.settings}#>>'{profile,avatar}'=${avatarUrl(userId,hash)} or ${users.settings}#>>'{profile,backgroundImage}'=${avatarUrl(userId,hash)})`));
   if(!user)throw new AppError(404,'Avatar not found.');
   // The unchanged hash URL resolves at most four bounded format candidates.

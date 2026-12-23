@@ -42,7 +42,9 @@ export function settingsCapability(section: SettingsSection | undefined) {
 export function settingsTargetAllowed(target: NonNullable<ReturnType<typeof settingsTarget>>, viewer: {
   role: string; access?: { libraryOnly?: boolean };
 }, capabilities?: { cardLayouts?: boolean; analyticsDashboard?: boolean }) {
-  if (target.admin && (viewer.role !== 'admin' || viewer.access?.libraryOnly) || target.profiles && viewer.access?.libraryOnly) return false;
+  if (target.admin && (viewer.role !== 'admin' || viewer.access?.libraryOnly)) return false;
+  // The panel itself is limited to the open profile, including managed ones.
+  if (target.profiles) return true;
   const capability = settingsCapability(target.section);
   if (capability === 'analyticsDashboard') return canViewAnalytics(viewer) && capabilities?.analyticsDashboard === true;
   if (capability === 'cardLayouts') return capabilities?.cardLayouts === true;

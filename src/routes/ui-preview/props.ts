@@ -32,7 +32,7 @@ const room={id,createdAt:today+'T18:00:00Z',hostId:id,mediaId:movie.id,mediaType
 
 const choices=[{value:'all',label:'All'},{value:'saved',label:'Saved'},{value:'watching',label:'Watching'}];
 const examples:Record<string,Record<string,unknown>>={
-  AccountFields:{menuRows:true,progressive:true,signIn:true,showDisplayName:false},Avatar:{name:'Alice',size:64},AvatarPicker:{name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},
+  AccountFields:{menuRows:true,progressive:true,signIn:true,showDisplayName:false},Avatar:{name:'Alice',size:64},AvatarPicker:{name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},AvatarSidebar:{open:false,name:'Alice',avatar:null,reading:false,disabled:false,choices:[{id,provider:'jellyfin',name:'Preview Jellyfin'}]},
   ActivityHeader:{username:'Alice',avatar:null,status:'online',showAvatar:true,nonApproved:false},
   Brand:{compact:false,size:44},Button:{text:'Play',icon:'play',label:'Play',emphasis:'standard',size:'standard'},
   ChoiceGroup:{label:'Status',value:'all',options:choices},

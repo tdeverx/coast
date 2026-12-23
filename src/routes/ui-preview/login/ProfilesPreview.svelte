@@ -23,8 +23,8 @@
     },
     linkMember(member, pin) {
       const id = 'member-' + member.username;
-      pins.set(id,pin);
-      save({id,name:member.name,artwork:member.artwork,locked:true,libraries:[],maximumRating:'none',hideUnrated:false,
+      if (pin) pins.set(id,pin);
+      save({id,name:member.name,artwork:member.artwork,locked:!!pin,libraries:[],maximumRating:'none',hideUnrated:false,
         linkedAccount:{username:member.username}});
     },
     unlink(id) {
