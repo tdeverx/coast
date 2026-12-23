@@ -490,7 +490,7 @@ export function applyProposal(source, file) {
   import Label from '/docs/audits/2026-12-14-ui/Label.svelte';`);
     // Let Escape and the close button update the binding in the same turn.
     // A queued native close event can otherwise swallow an immediate reopen.
-    edit('if (!onrequestclose) return;', 'if (!framedDialog && !onrequestclose) return;');
+    edit('if (!onrequestclose || event.target', 'if ((!framedDialog && !onrequestclose) || event.target');
     edit('  const hostId = $props.id();', `  const hostId = $props.id();
   const framedDialog=$derived(!popover&&!unframed&&!expanding&&!edgeToEdge);`);
     edit('class:solid-surface={!popover}\n  class:glass={popover}', `data-coast-dialog={framedDialog?(wide?'wide':'standard'):undefined}
