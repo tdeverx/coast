@@ -1,6 +1,6 @@
 <!-- What is on each widget. A tap opens it in the sidebar; a control works where it stands. -->
 <script lang="ts">
-  import Frame from '../../../system/Widget.svelte'; import Dial from '../../../system/Dial.svelte'; import Face from '../../../system/Face.svelte'; import Faces from '../../../system/Faces.svelte'; import Bar from '../../../system/Bar.svelte'; import Button from '../../../components/Button.svelte'; import Icon from '../../../components/internal/Icon.svelte'; import Medal from '../parts/Medal.svelte'; import Reactions from '../parts/Reactions.svelte';
+  import Frame from '../../../system/Widget.svelte'; import Dial from '../../../system/Dial.svelte'; import Face from '../../../system/Face.svelte'; import Faces from '../../../system/Faces.svelte'; import Bar from '../../../system/Bar.svelte'; import Button from '../../../components/Button.svelte'; import Icon from '../../../components/internal/Icon.svelte'; import Medal from '../parts/Medal.svelte'; import Instrument from '../../charts/kit/widgets/Instrument.svelte'; import Gauge from '../../charts/kit/Gauge.svelte'; import Record from '../../charts/kit/Record.svelte'; import Rings from '../../charts/kit/Rings.svelte'; import { Scrub } from '../../charts/kit/scrub.svelte'; import Reactions from '../parts/Reactions.svelte';
   import '../../charts/kit/chart.css'; import WeekColumns from '../../charts/kit/widgets/WeekColumns.svelte'; import Goal from '../../charts/kit/widgets/Goal.svelte'; import Trend from '../../charts/kit/widgets/Trend.svelte'; import DayClock from '../../charts/kit/widgets/DayClock.svelte'; import YearTiles from '../../charts/kit/widgets/YearTiles.svelte'; import Mix from '../../charts/kit/widgets/Mix.svelte'; import Match from '../../charts/kit/widgets/Match.svelte'; import { media } from '../../charts/coast/media'; import { hours, sum as add, timeLevels, year } from '../../charts/coast/data';
   import type { Placed } from '../../../system/Tiles.svelte'; import { useMoves } from '../../../system/feel'; import { catalogue } from './catalogue'; import { useHub, clock, type Page } from '../system/hub.svelte'; import { people, titles, next, soon, week, tall, wide, minutes, allTitles, recent } from '../../shared/data';
   let { tile, about }: { tile: Placed; about?: Page } = $props();
@@ -15,6 +15,7 @@
   const reel = $derived.by(() => { spin; const pool = allTitles.filter(t => t.id !== pick).map(t => t.id).sort(() => Math.random() - .5).slice(0, 9); return [...pool, pick]; });
   function roll() { rolling = true; spin++; const pool = allTitles.filter(t => t.id !== pick && ['film', 'show'].includes(t.kind)); pick = pool[Math.floor(Math.random() * pool.length)].id; setTimeout(() => rolling = false, 1500); }
   const rows = $derived(['year', 'habit', 'hours', 'mix'].includes(id) ? year('normal') : []), past = $derived(rows.filter(d => !d.future)), totals = $derived(week.map((_, i) => sum(i)));
+  const still = new Scrub(), songs = [252, 208, 231, 74, 287, 196, 344, 219].map((length, i) => ({ name: '', length, value: [61, 44, 118, 9, 87, 36, 23, 96][i] })), weeks = Array.from({ length: 51 }, (_, i) => i % 11 === 4 ? 0 : 3 + 4 * Math.abs(Math.sin(i * .7)));
   const days = Array.from({ length: 35 }, (_, i) => i - 0), marks: Record<number, string> = { 4: 'understory', 9: 'glasshouse-nine', 12: 'amber-route', 18: 'night-ferry', 23: 'kestrel-station', 25: 'low-sun', 30: 'parallax-motel' };
 </script>
 {#snippet two(a: string, b?: string)}<span class="two"><strong>{a}</strong>{#if b}<span>{b}</span>{/if}</span>{/snippet}
@@ -42,6 +43,12 @@
   <div class="reel"><Frame icon="shuffle" title="Pick for me" shade label="Pick something for me" onclick={roll} tint="#000"><span class="strip">{#key spin}<span class="tape" class:rolling={spin > 0} style:--n={reel.length - 1}>{#each reel as r}<img src={tall(r)} alt="" />{/each}</span>{/key}</span><div class="over" class:hush={rolling}>{@render two(titles[pick].name, titles[pick].meta.split(', ')[1] ?? titles[pick].meta)}</div></Frame></div>
 {:else if id === 'clock'}
   <Frame><div class="face" role="img" aria-label="Clock">{#each { length: 12 } as _, i}<i style:rotate={`${i * 30}deg`}></i>{/each}<b class="h" style:rotate={`${now.getHours() * 30 + now.getMinutes() / 2}deg`}></b><b class="m" style:rotate={`${now.getMinutes() * 6 + now.getSeconds() / 10}deg`}></b>{#key now}<b class="s" style:--a={`${now.getSeconds() * 6}deg`}></b>{/key}</div></Frame>
+{:else if id === 'bed'}
+  <Frame icon="history" title="Before bed"><Instrument big="10:46 PM" note="3 episodes before bed"><Gauge value={22.77} from={20} to={26} red={[23.5, 26]} minor={.5} labels={[20, 23, 26].map(v => ({ v, text: String(v % 12 || 12) }))} label="Tonight" said="10:46 PM" /></Instrument></Frame>
+{:else if id === 'record'}
+  <Frame icon="volume" title="On repeat"><Instrument big="118 plays" note="Salt in the Wires"><Record tracks={songs} art={tall('hollow-tide')} tint="#ef8263" arm={false} scrub={still} said={() => ''} label="Tracks" /></Instrument></Frame>
+{:else if id === 'rings'}
+  <Frame icon="calendar" title="Your rings"><Instrument big="51 rings" note="one every week"><Rings values={weeks} name={() => ''} scrub={still} said={() => ''} label="Weeks" tint="#f2a566" /></Instrument></Frame>
 {:else if id === 'streak'}
   <Frame icon="calendar" title="Streak">{@render number(12, 'evenings')}<div class="dots">{#each { length: 7 } as _, i}<i class:on={i < 6}></i>{/each}</div></Frame>
 {:else if id === 'medal'}

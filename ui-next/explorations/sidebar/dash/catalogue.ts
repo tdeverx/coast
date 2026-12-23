@@ -12,6 +12,9 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
   clock: { name: 'Clock', icon: 'clock', sizes: ['1x1'] },
   streak: { name: 'Streak', icon: 'calendar', sizes: ['1x1', '2x1'] },
   medal: { name: 'Latest trophy', icon: 'trophy', sizes: ['1x1'] },
+  bed: { name: 'Before bed', icon: 'history', sizes: ['1x1', '2x1', '2x2'] },
+  record: { name: 'On repeat', icon: 'volume', sizes: ['1x1', '2x2', '2x1'] },
+  rings: { name: 'Your rings', icon: 'calendar', sizes: ['1x1', '2x1', '2x2'] },
   challenge: { name: 'Challenge', icon: 'trophy', sizes: ['2x1', '2x2'], art: 'winterkeep' },
   soon: { name: 'Tonight', icon: 'calendar', sizes: ['2x1', '1x1'], art: 'kestrel-station' },
   poll: { name: 'Movie night', icon: 'checklist', sizes: ['2x1', '2x2'] },
@@ -40,4 +43,4 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
 };
 const size = (id: string): Tile => { const [w, h] = catalogue[id].sizes[0].split('x').map(Number) as [1 | 2, 1 | 2]; return { id, w, h }; };
 export const lay = (...ids: string[]) => ids.map(size);
-export const everything = () => lay('next', 'week', 'dice', 'album', 'clock', 'streak', 'poll', 'medal', 'challenge', 'match', 'sleep', 'habit', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'later', 'book', 'month', 'mix', 'rate', 'streams', 'recap', 'score', 'hours', 'party', 'friends');
+export const everything = () => lay('next', 'week', 'dice', 'album', 'bed', 'medal', 'poll', 'rings', 'challenge', 'match', 'sleep', 'habit', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'later', 'book', 'month', 'mix', 'rate', 'streams', 'recap', 'score', 'hours', 'record', 'streak', 'clock', 'party', 'friends');
