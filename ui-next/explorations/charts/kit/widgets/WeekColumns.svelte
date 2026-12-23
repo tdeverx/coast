@@ -2,7 +2,7 @@
 <script lang="ts">
   import './widget.css';
   let { values, labels = [], big, note, art, parts, colours = [] }: { values: number[]; labels?: string[]; big: string; note?: string; art?: (string | undefined)[]; parts?: number[][]; colours?: string[] } = $props();
-  const most = $derived(Math.max(1, ...values)); let at = $state(-1), up = $state(false); $effect(() => { const t = setTimeout(() => up = true, 40); return () => clearTimeout(t); });
+  const most = $derived(Math.max(1, ...values)); let up = $state(false); $effect(() => { const t = setTimeout(() => up = true, 40); return () => clearTimeout(t); });
 </script>
 <div class="piece"><div class="in" role="img" aria-label={`${big}. ${values.map((v, i) => `${labels[i] ?? i + 1} ${v}`).join(', ')}`}><div class="words"><span class="big">{big}</span>{#if note}<span class="note">{note}</span>{/if}</div>
   <div class="cols">{#each values as v, i}<span class="col" class:last={i === values.length - 1}><span class="slot"><i style:height={up ? `${Math.max(v ? 10 : 5, v / most * 100)}%` : '5%'} class:nil={!v} style:--i={i} style:background-image={art?.[i] && v ? `url("${art[i]}")` : undefined}>{#if parts}{#each parts[i] as p, k}{#if p}<b style:flex={p} style:background={colours[k]}></b>{/if}{/each}{/if}</i></span>{#if labels[i]}<em>{labels[i]}</em>{/if}</span>{/each}</div></div></div>
