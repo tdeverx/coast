@@ -1,9 +1,9 @@
 <!-- The hero once you scroll past it: same cover, same name, same main action, same line. -->
 <script lang="ts">
-  import { liquidGlass } from '../../../components/internal/glass.ts';
-  import type { Hero } from '../model';
+  import { liquidGlass } from '../../components/internal/glass.ts';
+  import type { Hero } from './hero';
   import Cover from './Cover.svelte'; import Actions from './Actions.svelte'; import Meter from './Meter.svelte';
-  let { hero, show, phone }: { hero: Hero; show: boolean; phone: boolean } = $props();
+  let { hero, show }: { hero: Hero; show: boolean } = $props();
 </script>
 <div class="docked" class:show inert={!show} style:--tint={hero.tint}>
   <span class="face" use:liquidGlass={{ variant: 'clear' }}></span>

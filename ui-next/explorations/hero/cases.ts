@@ -1,63 +1,27 @@
-// One hero, one shape of data. Every medium, person, list and party is written into
-// these slots, and the hero never asks what kind of thing it was given.
-import type { IconName } from '../../components/internal/Icon.svelte';
-import { people, type Person } from '../shared/data';
+// What Coast puts in the hero. Made-up titles, one for every kind of page and every awkward case.
+import type { Action, Cover, Hero } from '../../system/hero/hero';
+import { people } from '../shared/data';
 
-export type Shape = 'poster' | 'square' | 'circle' | 'wide';
-export type Cover = { src?: string; shape: Shape; pieces?: string[] };
-export type Line = {
-  /** progress: part way. done: finished. live: happening now. date: not out yet. waiting: asked for, not here. */
-  state: 'none' | 'progress' | 'done' | 'live' | 'date' | 'waiting';
-  /** How full, 0 to 1. */
-  at?: number;
-  /** The thing's own divisions: seasons, tracks, chapters. Relative lengths. */
-  parts?: number[];
-  text?: string;
-  riders?: Person[];
-};
-export type Action = { icon: IconName; label: string; on?: boolean };
-export type Hero = {
-  id: string; case: string; group: 'Media' | 'People' | 'Hard cases';
-  title: string; logo?: string;
-  art?: string; focus?: string; cover?: Cover; tint?: string; muted?: boolean;
-  /** What it belongs to: the show, the author, the artist, the handle. */
-  path?: string[];
-  /** Short and most important first. Whatever does not fit on one line is left out. */
-  facts?: string[];
-  story?: string;
-  line: Line;
-  primary?: { text: string; icon?: IconName };
-  /** Most used first. Three stay out, the rest go in More. */
-  actions: Action[];
-  /** Views of the same thing. */
-  views?: string[];
-  /** Its neighbours: seasons, issues, records. */
-  near?: Partial<Hero>[]; here?: number;
-};
-/** The fixed rules. A direction may place slots differently, never change these. */
-export const rules = { titleLines: 2, storyLines: 3, actionsOut: 3 };
-export const split = (h: Hero, out = rules.actionsOut) => ({ out: h.actions.slice(0, out), more: h.actions.slice(out) });
-export const lineLabel = (h: Hero) => h.line.text ?? '';
-
+export type Case = Hero & { case: string; group: 'Media' | 'People' | 'Planned' | 'Hard cases' };
 const files = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const wide = (id: string) => files[`./art/${id}-wide.webp`], cover = (id: string) => files[`./art/${id}-cover.webp`], logo = (id: string) => files[`./art/${id}-logo.webp`];
 const poster = (id: string): Cover => ({ src: cover(id), shape: 'poster' });
 const face = (id: string): Cover => ({ src: people[id].face, shape: 'circle' });
 const save: Action = { icon: 'bookmark', label: 'Watchlist' }, love: Action = { icon: 'heart', label: 'Favourite' }, rate: Action = { icon: 'star', label: 'Rate' };
 const usual: Action[] = [save, love, rate, { icon: 'check', label: 'Mark as watched' }, { icon: 'list', label: 'Add to a list' }, { icon: 'share', label: 'Share' }];
-const season = (n: number, src: string, at: number): Partial<Hero> => ({ title: `Season ${n}`, cover: poster(src), facts: [`${n * 2 + 6} episodes`, String(2022 + n)], line: at >= 1 ? { state: 'done', at: 1, text: 'Watched' } : at ? { state: 'progress', at, parts: Array(n * 2 + 6).fill(1), text: `${Math.round(at * (n * 2 + 6))} of ${n * 2 + 6} episodes` } : { state: 'none' } });
+const season = (n: number, src: string, at: number): Partial<Hero> => ({ title: `Season ${n}`, cover: poster(src), facts: [`${n * 2 + 6} episodes`, String(2022 + n)], primary: { text: at >= 1 ? 'Play again' : `Play E${Math.round(at * (n * 2 + 6)) + 1}`, icon: at >= 1 ? 'replay' : 'play' }, line: at >= 1 ? { state: 'done', at: 1, text: 'Watched' } : at ? { state: 'progress', at, parts: Array(n * 2 + 6).fill(1), text: `${Math.round(at * (n * 2 + 6))} of ${n * 2 + 6} episodes` } : { state: 'none' } });
 
-export const heroes: Hero[] = [
+export const heroes: Case[] = [
   { id: 'film', case: 'Film', group: 'Media', title: 'Night Ferry', logo: logo('night-ferry'), art: wide('night-ferry'), focus: '50% 50%', cover: poster('night-ferry'), tint: '#4d93b0',
     path: ['Ana Ruiz'], facts: ['Thriller', '2024', '15', '1h 52m'], story: 'The last crossing of the winter leaves with forty passengers and arrives with forty-one. The purser has until morning to work out who wasn’t on the list.',
     line: { state: 'progress', at: .57, text: '48 min left' }, primary: { text: 'Resume', icon: 'play' }, actions: [{ ...save, on: true }, love, rate, ...usual.slice(3)] },
   { id: 'show', case: 'Show', group: 'Media', title: 'Saltglass', logo: logo('saltglass'), art: wide('saltglass'), focus: '60% 40%', cover: poster('saltglass'), tint: '#c4597c',
     facts: ['Drama', '2023', '12', '2 seasons'], story: 'A lighthouse keeper’s daughter comes home to sell the light, and finds it has been signalling to someone every night since she left.',
     line: { state: 'progress', at: .667, parts: [8, 10], text: 'Season 2, 6 episodes left' }, primary: { text: 'Play S2 E5', icon: 'play' }, actions: [save, { ...love, on: true }, rate, ...usual.slice(3)],
-    near: [season(1, 'saltglass', 1), {}, season(2, 'saltglass', .4)], here: 1 },
+    near: [season(1, 'saltglass-1', 1), {}, season(2, 'saltglass-2', .4)], here: 1 },
   { id: 'season', case: 'Season', group: 'Media', title: 'Season 3', art: wide('kestrel-station'), focus: '60% 40%', cover: poster('kestrel-station'), tint: '#3f86ad',
     path: ['Kestrel Station'], facts: ['Sci-fi', '2025', '12', '10 episodes'], story: 'The relay goes quiet, then answers in a voice the crew already buried.',
-    line: { state: 'progress', at: .5, parts: Array(10).fill(1), text: '5 of 10 episodes' }, primary: { text: 'Play E6', icon: 'play' }, actions: usual, near: [season(1, 'kestrel-station', 1), season(2, 'kestrel-station', 1), {}], here: 2 },
+    line: { state: 'progress', at: .5, parts: Array(10).fill(1), text: '5 of 10 episodes' }, primary: { text: 'Play E6', icon: 'play' }, actions: usual, near: [season(1, 'kestrel-station-1', 1), season(2, 'kestrel-station-2', 1), {}], here: 2 },
   { id: 'episode', case: 'Episode', group: 'Media', title: 'The Low Door', art: wide('saltglass'), focus: '60% 40%', cover: { src: wide('saltglass'), shape: 'wide' }, tint: '#c4597c',
     path: ['Saltglass', 'Season 2'], facts: ['Episode 5', '12', '51m'], story: 'The tide is out further than anyone can remember. Something has been left on the sand.',
     line: { state: 'progress', at: .54, text: '23 min left' }, primary: { text: 'Resume', icon: 'play' }, actions: [{ icon: 'check', label: 'Mark as watched' }, love, rate, { icon: 'list', label: 'Add to a list' }, { icon: 'share', label: 'Share' }] },
@@ -74,10 +38,11 @@ export const heroes: Hero[] = [
   { id: 'comic', case: 'Comic', group: 'Media', title: 'The Orchid Riot', cover: poster('glasshouse-nine'), tint: '#2f9d80',
     path: ['Glasshouse Nine', 'Issue 6'], facts: ['Comic', '2025', '32 pages'], story: 'The greenhouse votes. The gardeners lose.',
     line: { state: 'none' }, primary: { text: 'Read', icon: 'library' }, actions: [{ icon: 'bookmark', label: 'Want to read' }, love, rate, { icon: 'check', label: 'Mark as read' }],
-    near: [{ title: 'Root Rot', path: ['Glasshouse Nine', 'Issue 5'], cover: poster('glasshouse-nine'), line: { state: 'done', at: 1, text: 'Read' } }, {}], here: 1 },
+    near: [{ title: 'Night Soil', path: ['Glasshouse Nine', 'Issue 4'], cover: poster('glasshouse-nine-4'), primary: { text: 'Read again', icon: 'library' }, line: { state: 'done', at: 1, text: 'Read' } }, { title: 'Root Rot', path: ['Glasshouse Nine', 'Issue 5'], cover: poster('glasshouse-nine-5'), primary: { text: 'Read again', icon: 'library' }, line: { state: 'done', at: 1, text: 'Read' } }, {}], here: 2 },
   { id: 'album', case: 'Album', group: 'Media', title: 'Hollow Tide', cover: { src: cover('hollow-tide'), shape: 'square' }, tint: '#b5563a',
     path: ['Ines Vale'], facts: ['Ambient', '2024', '11 tracks', '46m'],
-    line: { state: 'live', at: .33, parts: [4, 5, 3, 6, 4, 5, 3, 4, 5, 4, 3], text: 'Playing Undertow, track 4' }, primary: { text: 'Pause', icon: 'pause' }, actions: [{ icon: 'shuffle', label: 'Shuffle' }, { ...love, on: true }, { icon: 'list', label: 'Add to a playlist' }, rate, { icon: 'share', label: 'Share' }] },
+    line: { state: 'live', at: .33, parts: [4, 5, 3, 6, 4, 5, 3, 4, 5, 4, 3], text: 'Playing Undertow, track 4' }, primary: { text: 'Pause', icon: 'pause' }, actions: [{ icon: 'shuffle', label: 'Shuffle' }, { ...love, on: true }, { icon: 'list', label: 'Add to a playlist' }, rate, { icon: 'share', label: 'Share' }],
+    near: [{ title: 'Slack Water', facts: ['Ambient', '2021', '9 tracks'], cover: { src: cover('hollow-tide-1'), shape: 'square' }, line: { state: 'none' }, primary: { text: 'Play', icon: 'play' } }, {}, { title: 'Neap', facts: ['Ambient', '2026', '8 tracks'], cover: { src: cover('hollow-tide-2'), shape: 'square' }, line: { state: 'none' }, primary: { text: 'Play', icon: 'play' } }], here: 1 },
   { id: 'person', case: 'Cast or crew', group: 'People', title: 'Ana Ruiz', cover: face('ana'), tint: '#c98b5a',
     facts: ['Director', '14 credits', '5 in your library'], line: { state: 'progress', at: .357, parts: Array(14).fill(1), text: 'You’ve seen 5 of 14' }, actions: [love, { icon: 'share', label: 'Share' }], views: ['Known for', 'In your library', 'All credits'] },
   { id: 'profile', case: 'Your profile', group: 'People', title: 'Morgan', art: wide('low-sun'), focus: '50% 60%', cover: face('morgan'), tint: '#c06a4e',
@@ -89,6 +54,16 @@ export const heroes: Hero[] = [
     path: ['Joss’s party'], facts: ['3 people', '1h 52m'], line: { state: 'live', at: .37, text: '41 min in', riders: [people.joss, people.devi, people.ana] }, primary: { text: 'Join', icon: 'party' }, actions: [{ icon: 'friends', label: 'Invite' }, { icon: 'volume', label: 'Sound' }, { icon: 'share', label: 'Copy link' }] },
   { id: 'list', case: 'List', group: 'People', title: 'Films with weather in them', cover: { shape: 'square', pieces: ['night-ferry', 'whiteout', 'amber-route', 'understory'].map(cover) }, tint: '#5c7f8f',
     path: ['Morgan'], facts: ['24 titles', '38h', 'Shared with friends'], line: { state: 'progress', at: .458, parts: Array(24).fill(1), text: '11 of 24 watched' }, primary: { text: 'Play', icon: 'play' }, actions: [{ icon: 'shuffle', label: 'Shuffle' }, love, { icon: 'settings', label: 'Edit list' }, { icon: 'share', label: 'Share' }] },
+  // Planned in docs/roadmap.md and docs/social.md, not built yet.
+  { id: 'achievement', case: 'Achievement', group: 'Planned', title: 'Night Owl', cover: { shape: 'circle', icon: 'sparkle' }, tint: '#6a5fd0', path: ['Achievements'], facts: ['Films', 'Level 3 of 5'], story: 'Finish films after midnight. It only counts if you make it to the credits.',
+    line: { state: 'progress', at: .52, parts: [5, 10, 20, 40, 60], text: '6 more to level 4' }, primary: { text: 'Pick a film', icon: 'film' }, actions: [{ icon: 'share', label: 'Share' }, { icon: 'friends', label: 'Friends who have it' }] },
+  { id: 'recap', case: 'Yearly recap', group: 'Planned', title: 'Your 2026', art: wide('low-sun'), focus: '50% 60%', cover: { shape: 'square', pieces: ['saltglass', 'hollow-tide', 'emberline', 'paper-astronomers'].map(cover) }, tint: '#c06a4e', path: ['Morgan', 'Recaps'], facts: ['412 hours', '96 films', '14 books'], story: 'Mostly after dark, mostly by the sea. March was the month you finished everything you started.',
+    line: { state: 'done', at: 1, parts: Array(12).fill(1), text: 'January to December' }, primary: { text: 'Play recap', icon: 'play' }, actions: [{ icon: 'share', label: 'Share' }, { icon: 'image', label: 'Save as picture' }, { icon: 'calendar', label: 'Other years' }] },
+  { id: 'club', case: 'Club', group: 'Planned', title: 'The Slow Film Club', art: wide('understory'), focus: '50% 40%', cover: { shape: 'square', pieces: ['joss', 'devi', 'ana', 'mira'].map(id => people[id].face) }, tint: '#5f8f45', path: ['Clubs'], facts: ['12 members', '31 films together', 'Thursdays'],
+    line: { state: 'date', at: 0, text: 'Understory, Thursday at 20:00' }, primary: { text: 'I’m in', icon: 'check' }, actions: [{ icon: 'bell', label: 'Remind me' }, { icon: 'friends', label: 'Invite' }, { icon: 'calendar', label: 'Plan a night' }, { icon: 'share', label: 'Copy link' }], views: ['Overview', 'Discussion', 'Films', 'Members'] },
+  { id: 'challenge', case: 'Challenge', group: 'Planned', title: 'Twelve Shores in Twelve Months', art: wide('saltglass'), focus: '60% 40%', cover: { shape: 'circle', icon: 'star' }, tint: '#c4597c', path: ['Challenges'], facts: ['4 friends', 'Ends 31 December'], story: 'One film set by the sea, every month.',
+    line: { state: 'progress', at: .75, parts: Array(12).fill(1), text: '9 of 12, you’re in second', riders: [{ ...people.joss, at: .5 }, { ...people.morgan, at: .75 }, { ...people.devi, at: .833 }] }, primary: { text: 'Pick the next', icon: 'film' }, actions: [{ icon: 'friends', label: 'Invite' }, { icon: 'share', label: 'Share' }] },
+  { id: 'shared', case: 'Shared list', group: 'Planned', title: 'Sunday Night Queue', cover: { shape: 'square', pieces: ['parallax-motel', 'low-sun', 'kestrel-station', 'understory'].map(cover) }, tint: '#a53c96', path: ['Joss, Devi and you'], facts: ['18 titles', '31h'], line: { state: 'progress', at: .278, parts: Array(18).fill(1), text: 'Devi picks next' }, primary: { text: 'Play', icon: 'play' }, actions: [{ icon: 'plus', label: 'Add something' }, { icon: 'checklist', label: 'Vote' }, { icon: 'friends', label: 'Invite' }, { icon: 'share', label: 'Share' }] },
   { id: 'nothing', case: 'No artwork at all', group: 'Hard cases', title: 'Harbour Lights (Super 8 transfer)', facts: ['Home video', '1987', '22m'], line: { state: 'none' }, primary: { text: 'Play', icon: 'play' }, actions: usual },
   { id: 'bare', case: 'Only a title', group: 'Hard cases', title: 'Untitled', line: { state: 'none' }, actions: [] },
   { id: 'poster', case: 'Only a poster', group: 'Hard cases', title: 'Understory', cover: poster('understory'), tint: '#5f8f45', facts: ['Mystery', '2022', '1h 41m'], story: 'A surveyor is paid to count the trees in a forest that keeps coming out one short.',
@@ -106,7 +81,3 @@ export const heroes: Hero[] = [
   { id: 'missing', case: 'Not in your library', group: 'Hard cases', title: 'Winterkeep', art: wide('winterkeep'), focus: '40% 50%', tint: '#5d7f92', muted: true, facts: ['Fantasy', '2025', '12', '1 season'], story: 'The castle has one winter left and no spare rooms.',
     line: { state: 'waiting', at: .5, text: 'Requested on Monday, downloading' }, primary: { text: 'Requested', icon: 'request' }, actions: [save, love, { icon: 'bell', label: 'Notify me' }, { icon: 'share', label: 'Share' }] }
 ];
-export const resolve = (h: Hero, i: number): Hero => {
-  const n = h.near?.[i]; if (!n || i === h.here) return h;
-  return { ...h, logo: undefined, story: undefined, views: undefined, primary: h.primary, path: h.path ?? [h.title], ...n, near: h.near, here: h.here };
-};

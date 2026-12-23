@@ -1,8 +1,8 @@
 <!-- The title slot. A logo if there is one, else the name in the largest of Coast's
      own sizes that fits in two lines. Past the smallest it ends in an ellipsis. -->
 <script lang="ts">
-  import type { Hero } from '../model';
-  import { rules } from '../model';
+  import type { Hero } from './hero';
+  import { rules } from './hero';
   let { hero, sizes = [58, 34, 28, 20], logoHeight = 112, centre = false }: { hero: Hero; sizes?: number[]; logoHeight?: number; centre?: boolean } = $props();
   let broken = $state(false);
   $effect(() => { hero.logo; broken = false; });

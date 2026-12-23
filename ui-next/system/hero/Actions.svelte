@@ -1,8 +1,8 @@
 <!-- One main action, up to three icons, then More. Nothing else is ever added to the row. -->
 <script lang="ts">
-  import Button from '../../../components/Button.svelte';
-  import Menu from '../../../components/internal/ButtonRenderer.svelte';
-  import { split, type Hero } from '../model';
+  import Button from '../../components/Button.svelte';
+  import Menu from '../../components/internal/ButtonRenderer.svelte';
+  import { split, type Hero } from './hero';
   let { hero, upward = false, only, out = 3 }: { hero: Hero; out?: number; upward?: boolean; only?: 'primary' | 'rest' } = $props();
   const sets = $derived(split(hero, out));
   let flipped = $state<Record<string, boolean>>({});
@@ -15,4 +15,4 @@
     {#if sets.more.length}<Menu menu actionSize="regular" finish="clear" iconShape="circle" icon="more" label="More" align="start" {upward}>{#each sets.more as action (action.label)}<Menu item icon={action.icon}>{action.label}</Menu>{/each}</Menu>{/if}
   {/if}
 </div>
-<style>.actions { display: flex; align-items: center; gap: 8px; min-width: 0; }</style>
+<style>.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }</style>

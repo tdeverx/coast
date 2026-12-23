@@ -3,8 +3,8 @@
   import Button from '../../components/Button.svelte'; import Label from '../../components/Label.svelte'; import Segment from '../../components/SegmentedControl.svelte';
   import { liquidGlass } from '../../components/internal/glass.ts';
   import { makeMoves, setMoves } from '../shared/feel'; import Face from '../shared/Face.svelte'; import { people } from '../shared/data';
-  import { directions } from './directions'; import { heroes } from './model';
-  import Cover from './parts/Cover.svelte'; import Docked from './parts/Docked.svelte'; import { takeOff } from './parts/flight';
+  import { directions } from './directions'; import { heroes } from './cases';
+  import Cover from '../../system/hero/Cover.svelte'; import Docked from '../../system/hero/Docked.svelte'; import { takeOff } from '../../system/hero/flight';
   const query = new URLSearchParams(location.search), bare = query.has('bare');
   const read = () => { const [d, c] = location.hash.slice(1).split('-'); return { d: Math.max(0, directions.findIndex(x => x.id === d)), c: Math.max(0, heroes.findIndex(x => x.id === c)) }; };
   let at = $state(read()), width = $state(innerWidth), past = $state(false), sheet: HTMLElement;
@@ -17,7 +17,7 @@
     takeOff(heroes[c].cover && card.querySelector('.cover')); sheet.scrollTop = 0; go(at.d, c); }
   // The small bar takes over only once the hero's own actions have gone.
   function scrolled() { const last = sheet.querySelector('.hero .actions') ?? sheet.querySelector('.hero'); past = !!last && last.getBoundingClientRect().bottom < 64; }
-  const groups = ['Media', 'People', 'Hard cases'] as const;
+  const groups = ['Media', 'People', 'Planned', 'Hard cases'] as const;
 </script>
 <svelte:window bind:innerWidth={width} onhashchange={() => at = read()} onkeydown={e => { if ((e.target as HTMLElement).closest('input, .segmented-control, [data-carousel]')) return; if (e.key === 'ArrowRight') go(at.d, at.c + 1); if (e.key === 'ArrowLeft') go(at.d, at.c - 1); }} />
 <main class="sheet scroller" bind:this={sheet} onscroll={scrolled}>
@@ -30,7 +30,7 @@
     </div></section>{/each}
   </div>
 </main>
-<Docked {hero} show={past} {phone} />
+<Docked {hero} show={past} />
 {#if !bare}<div class="review"><i use:liquidGlass={{ variant: 'clear' }}></i>
   {#if directions.length > 1}<Segment label="Direction" options={directions.map(d => ({ value: d.id, label: d.name }))} value={direction.id} onchange={v => go(directions.findIndex(d => d.id === v), at.c)} />{/if}
   <span class="case"><Button actionSize="small" finish="clear" iconShape="circle" contentSpec={{ icon: 'left', label: 'Previous case' }} onclick={() => go(at.d, at.c - 1)} /><b>{hero.case}</b><Button actionSize="small" finish="clear" iconShape="circle" contentSpec={{ icon: 'right', label: 'Next case' }} onclick={() => go(at.d, at.c + 1)} /></span></div>{/if}

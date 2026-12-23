@@ -1,8 +1,8 @@
 <!-- Path, title, facts and story: always these four, always in this order. An empty one leaves no gap. -->
 <script lang="ts">
-  import type { Hero } from '../model';
+  import type { Hero } from './hero';
   import Title from './Title.svelte';
-  import { useMoves } from '../../shared/feel';
+  import { useMoves } from '../feel';
   let { hero, sizes, logoHeight, centre = false, story = true }: { hero: Hero; sizes?: number[]; logoHeight?: number; centre?: boolean; story?: boolean } = $props();
   const moves = useMoves();
 </script>
@@ -19,6 +19,6 @@
   .path a + a { flex-shrink: 0; } .path a + a::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 9px 2px 7px; border: solid currentColor; border-width: 1.75px 1.75px 0 0; rotate: 45deg; opacity: .55; }
   .facts span { white-space: nowrap; }
   .story { color: var(--soft-ink); font: 500 14px/1.6 var(--font-sans); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-wrap: pretty; }
-  .centre { justify-items: center; text-align: center; } .centre .facts, .centre .path { justify-content: center; } .centre > div { width: 100%; }
+  .centre { justify-items: center; text-align: center; } .centre .facts, .centre .path { justify-content: center; } .centre > div { width: 100%; } .centre .path { max-width: 100%; }
   @media (max-width: 767px) { .words { gap: 8px; } .facts { column-gap: 12px; } }
 </style>

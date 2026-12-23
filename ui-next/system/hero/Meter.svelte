@@ -1,7 +1,7 @@
 <!-- The one line. How much of the thing you have been through, in the thing's own
      divisions. Green while it is happening now, hollow before it exists. -->
 <script lang="ts">
-  import type { Line } from '../model';
+  import type { Line } from './hero';
   let { line, thick = 3 }: { line: Line; thick?: number } = $props();
   const total = $derived((line.parts ?? [1]).reduce((a, b) => a + b, 0));
   const pieces = $derived.by(() => { let from = 0; return (line.parts ?? [1]).map(size => { const start = from / total, width = size / total; from += size; return { width, fill: Math.max(0, Math.min(1, ((line.at ?? 0) - start) / width)) }; }); });

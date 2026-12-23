@@ -3,11 +3,11 @@
 <script lang="ts">
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
   import Segment from '../../components/SegmentedControl.svelte';
-  import Face from '../shared/Face.svelte';
-  import { useMoves } from '../shared/feel';
+  import Face from '../Face.svelte';
+  import { useMoves } from '../feel';
   import { fade } from 'svelte/transition';
-  import type { Hero } from './model'; import { land } from './parts/flight';
-  import Cover from './parts/Cover.svelte'; import Words from './parts/Words.svelte'; import Actions from './parts/Actions.svelte'; import Meter from './parts/Meter.svelte';
+  import type { Hero } from './hero'; import { land } from './flight';
+  import Cover from './Cover.svelte'; import Words from './Words.svelte'; import Actions from './Actions.svelte'; import Meter from './Meter.svelte';
   let { hero, phone = false }: { hero: Hero; phone?: boolean } = $props();
   const moves = useMoves();
   let view = $state('');
@@ -29,7 +29,7 @@
     {/key}
   </div>
   <div class="line"><Meter line={hero.line} />
-    {#each hero.line.riders ?? [] as person, i (person.id)}<span class="rider" style:left={`calc(${(hero.line.at ?? 0) * 100}% + ${(i - 1) * 26}px)`}><Face {person} size={36} dot={false} /></span>{/each}
+    {#each hero.line.riders ?? [] as person, i (person.id)}<span class="rider" class:own={person.at !== undefined} style:left={person.at !== undefined ? `clamp(24px, ${person.at * 100}%, calc(100% - 24px))` : `calc(${(hero.line.at ?? 0) * 100}% + ${(i - 1) * 26}px)`}><Face {person} size={36} dot={false} /></span>{/each}
   </div>
   <div class="below">
     {#key hero.id}
@@ -59,7 +59,7 @@
   .above > :global(.words) { padding-bottom: 26px; }
   .stand { flex: none; } .stand > :global(.cover) { box-shadow: 0 -12px 60px -10px rgb(0 0 0 / .45); }
   .line { position: absolute; inset-inline: 0; top: calc(var(--line) - 1px); z-index: 1; }
-  .rider { position: absolute; top: 50%; translate: -50% -50%; transition: left var(--move); border-radius: 50%; box-shadow: 0 0 0 3px var(--live), 0 6px 18px rgb(0 0 0 / .5); }
+  .rider { position: absolute; top: 50%; translate: -50% -50%; transition: left var(--move); border-radius: 50%; box-shadow: 0 0 0 3px var(--live), 0 6px 18px rgb(0 0 0 / .5); } .rider.own { box-shadow: 0 0 0 3px #fff, 0 6px 18px rgb(0 0 0 / .5); }
   .below { position: absolute; inset: calc(var(--line) + 2px) var(--page) 0; display: flex; gap: 32px; }
   .mirror { flex: none; height: 112px; overflow: hidden; opacity: .42; mask-image: linear-gradient(#000, transparent); } .mirror > :global(.cover) { transform: scaleY(-1); filter: blur(1.5px); }
   .do { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 40px; margin-top: 26px; min-width: 0; }
