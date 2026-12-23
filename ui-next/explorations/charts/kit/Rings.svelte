@@ -17,6 +17,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="plot" style:--tint={tint} role="slider" tabindex="0" aria-label={label} aria-valuemin="1" aria-valuemax={values.length} aria-valuenow={(at ?? values.length - 1) + 1} aria-valuetext={said(at ?? values.length - 1)} {@attach scrubbing({ scrub, count: () => values.length, find })}>
     <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+      {#if edge.length}<path class="bark" d={loop(edge[Math.min(edge.length - 1, Math.max(0, Math.ceil(upto) - 1))].b + 4)} />{/if}
       {#each edge as e, i}{#if i < upto}<path d={loop(e.m)} class:quiet={!values[i]} style:stroke-width={Math.max(.8, e.b - e.a - (e.b - e.a > 3 ? 1.6 : .5))} style:opacity={(at === null ? 1 : at === i ? 1 : .38) * (values[i] ? .34 + .66 * (values[i] / most) ** .8 : .5)} class:lit={at === i} />{/if}{/each}
       <circle class="heart" cx={c} cy={c} r={c * .035} />
       {#if at === null}{#each marks as m}{#if m.at < upto && edge[m.at]}{@const p = polar(c, 0, wob(edge[m.at].b, 0))}<text x={p.x} y={p.y}>{m.text}</text>{/if}{/each}{/if}
@@ -26,7 +27,7 @@
   </div>
 </div>
 <style>
-  .tree { width: 100%; max-width: 430px; margin-inline: auto; } .tree .plot { aspect-ratio: 1; border-radius: 50%; } svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; overflow: visible; } path { stroke: var(--tint); stroke-linejoin: round; transition: opacity .16s; } .quiet { stroke: #fff; opacity: .3; } .lit { stroke: #fff; } .heart { fill: var(--tint); } line { stroke: rgb(255 255 255 / .55); stroke-width: 1.5; }
+  .tree { width: 100%; max-width: 430px; margin-inline: auto; } .tree .plot { aspect-ratio: 1; border-radius: 50%; } svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; overflow: visible; } path { stroke: var(--tint); stroke-linejoin: round; transition: opacity .16s; } .bark { fill: color-mix(in srgb, var(--tint) 20%, #140d09); stroke: color-mix(in srgb, var(--tint) 34%, #0c0705); stroke-width: 5; } .quiet { stroke: #fff; opacity: .3; } .lit { stroke: #fff; } .heart { fill: var(--tint); } line { stroke: rgb(255 255 255 / .55); stroke-width: 1.5; }
   text { fill: #fff; font: 700 12px/1 var(--chart-family); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: #0b0d13; stroke-width: 6px; stroke-linejoin: round; }
   .lens { position: absolute; z-index: 2; translate: -50% -50%; height: 28px; padding-inline: 12px; border-radius: 99px; display: grid; place-items: center; white-space: nowrap; font: 750 12px/16px var(--chart-family); color: #fff; background: rgb(20 23 32 / .72); backdrop-filter: blur(6px) saturate(1.4); box-shadow: var(--chart-glass-edge), 0 4px 14px rgb(0 0 0 / .4); pointer-events: none; }
 </style>

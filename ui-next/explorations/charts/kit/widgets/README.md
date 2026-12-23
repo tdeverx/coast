@@ -31,3 +31,11 @@ What is inside is inert, so the widget keeps its own press and drag.
 to spin in when it is earned, `held` to pick it up and turn it over with a `back` snippet.
 
 Calendar: MonthPiece (small, wide, large), DayPiece (small, wide, tall), WeekPiece (wide, large) and Agenda (tall, large). They take `days` ({ date, entries }) and `today`; the shape is in ../calendar/days.ts.
+
+Not everything sits on a plate. Drop the background when the piece is already an object, and hide the title:
+
+- No background: Gauge, Record, Rings and Badge through Instrument (small, large), DayPiece (small, tall), Match (small).
+- A round plate: DayClock (small, large) and Goal as a plain ring (small).
+- Everything else, and every wide size, keeps the plate, because it is text or small marks.
+
+`tile(..., 'loose' | 'round')` in coast/Widgets.svelte shows how. Text without a plate needs its shadow. The big charts do the same with `plain` on Frame.
