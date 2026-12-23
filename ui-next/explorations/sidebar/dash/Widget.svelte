@@ -1,6 +1,7 @@
 <!-- What is on each widget. A tap opens it in the sidebar; a control works where it stands. -->
 <script lang="ts">
   import Frame from '../../../system/Widget.svelte'; import Dial from '../../../system/Dial.svelte'; import Face from '../../../system/Face.svelte'; import Faces from '../../../system/Faces.svelte'; import Bar from '../../../system/Bar.svelte'; import Button from '../../../components/Button.svelte'; import Icon from '../../../components/internal/Icon.svelte'; import Medal from '../parts/Medal.svelte'; import Reactions from '../parts/Reactions.svelte';
+  import '../../charts/kit/chart.css'; import WeekColumns from '../../charts/kit/widgets/WeekColumns.svelte'; import Goal from '../../charts/kit/widgets/Goal.svelte'; import Trend from '../../charts/kit/widgets/Trend.svelte'; import DayClock from '../../charts/kit/widgets/DayClock.svelte'; import YearTiles from '../../charts/kit/widgets/YearTiles.svelte'; import Mix from '../../charts/kit/widgets/Mix.svelte'; import Match from '../../charts/kit/widgets/Match.svelte'; import { media } from '../../charts/coast/media'; import { hours, sum as add, timeLevels, year } from '../../charts/coast/data';
   import type { Placed } from '../../../system/Tiles.svelte'; import { useMoves } from '../../../system/feel'; import { catalogue } from './catalogue'; import { useHub, clock, type Page } from '../system/hub.svelte'; import { people, titles, next, soon, week, tall, wide, minutes, allTitles, recent } from '../../shared/data';
   let { tile, about }: { tile: Placed; about?: Page } = $props();
   const hub = useHub(), moves = useMoves(), id = $derived(tile.id), it = $derived(catalogue[id]), big = $derived(tile.w * tile.h === 4), high = $derived(tile.w === 1 && tile.h === 2), one = $derived(tile.w * tile.h === 1);
@@ -13,6 +14,7 @@
   const votes = [['low-sun', ['joss', 'ana']], ['parallax-motel', ['mira']], ['understory', ['devi']]] as const;
   const reel = $derived.by(() => { spin; const pool = allTitles.filter(t => t.id !== pick).map(t => t.id).sort(() => Math.random() - .5).slice(0, 9); return [...pool, pick]; });
   function roll() { rolling = true; spin++; const pool = allTitles.filter(t => t.id !== pick && ['film', 'show'].includes(t.kind)); pick = pool[Math.floor(Math.random() * pool.length)].id; setTimeout(() => rolling = false, 1500); }
+  const rows = $derived(['year', 'habit', 'hours', 'mix'].includes(id) ? year('normal') : []), past = $derived(rows.filter(d => !d.future)), totals = $derived(week.map((_, i) => sum(i)));
   const days = Array.from({ length: 35 }, (_, i) => i - 0), marks: Record<number, string> = { 4: 'understory', 9: 'glasshouse-nine', 12: 'amber-route', 18: 'night-ferry', 23: 'kestrel-station', 25: 'low-sun', 30: 'parallax-motel' };
 </script>
 {#snippet two(a: string, b?: string)}<span class="two"><strong>{a}</strong>{#if b}<span>{b}</span>{/if}</span>{/snippet}
@@ -24,8 +26,16 @@
   <Frame icon="party" title={hub.joined ? 'You’re in' : 'Joss saved you a seat'} src={wide('night-ferry')} onclick={open({ kind: 'party' })} label="Party, Night Ferry">{#snippet aside()}{hub.joined ? '' : clock(hub.asks.find(a => a.kind === 'party')?.seconds)}{/snippet}<div class="row"><Faces list={[people.joss, people.devi, ...(hub.joined ? [people.morgan] : [])]} size={36} /><i></i><Button actionSize="regular" contentSpec={{ text: hub.joined ? 'Leave' : 'Join' }} onclick={() => hub.joined = !hub.joined} /></div></Frame>
 {:else if id === 'friends'}
   <Frame icon="friends" title={`${hub.online.length} around`}>{#if one}<Faces list={hub.online} size={36} max={3} />{:else}<div class="crowd" class:big>{#each hub.friends.slice(0, big ? 6 : 4) as f (f.id)}<button type="button" onclick={open({ kind: 'friend', id: f.id })}><Face person={f} size={big ? 64 : 48} ring dim={f.status === 'offline'} /><span class="two"><strong>{f.name}</strong>{#if big}<span>{f.title && f.status !== 'offline' ? titles[f.title].name : f.seen}</span>{/if}</span></button>{/each}</div>{/if}</Frame>
-{:else if id === 'week' || id === 'hours'}
-  {#if one}<Frame icon={it.icon} title={it.name}>{@render number(about?.kind === 'friend' ? '41h' : '612h', about?.kind === 'friend' ? 'together' : 'so far')}</Frame>{:else}<Frame icon="clock" title="This week" onclick={open({ kind: 'week' })}>{#snippet aside()}{minutes(all)}{/snippet}<div class="cols">{#each week as d, i}<span><i style:height={`${sum(i) / most * 100}%`}>{#each d.items as [t, m]}<u style:flex={m} style:background-image={`url(${tall(t)})`}></u>{/each}</i><em class:today={i === 6}>{d.day}</em></span>{/each}</div></Frame>{/if}
+{:else if id === 'week'}
+  <Frame icon="clock" title="This week" onclick={open({ kind: 'week' })}><WeekColumns values={totals} labels={week.map(d => d.day)} big={minutes(all)} note="" art={week.map(d => tall(d.items[0][0]))} /></Frame>
+{:else if id === 'hours'}
+  {#if about?.kind === 'friend'}<Frame icon="clock" title="Together">{@render number('41h', 'this year')}</Frame>{:else}<Frame icon="clock" title="This year"><Trend values={timeLevels(rows)[2].columns.map(c => Math.round(add(c.parts) / 60))} big={`${Math.round(add(past.flatMap(d => d.parts)) / 60)}h`} note="so far" /></Frame>{/if}
+{:else if id === 'year'}
+  <Frame icon="calendar" title="Your year"><YearTiles values={past.map(d => add(d.parts))} big={`${past.filter(d => add(d.parts)).length}`} note="days" /></Frame>
+{:else if id === 'habit'}
+  <Frame icon="history" title="Your clock"><DayClock values={hours('normal', 'all')} big="9 PM" note="your usual hour" now={19.7} /></Frame>
+{:else if id === 'mix'}
+  <Frame icon="layers" title="What it was"><Mix parts={media.map((m, i) => ({ name: m.name, colour: m.colour, value: past.slice(-30).reduce((x, d) => x + d.parts[i], 0) }))} format={minutes} /></Frame>
 {:else if id === 'album'}
   <Frame src={wide('hollow-tide')} fade="soft" title="Undertow" icon="volume"><div class="disc" class:wide={!one}><button type="button" class:playing aria-label={playing ? 'Pause' : 'Play'} onclick={() => playing = !playing}><img src={wide('hollow-tide')} alt="" /><b><Icon name={playing ? 'pause' : 'play'} /></b></button>{#if !one}{@render two('Hollow Tide', 'Ines Vale')}{/if}</div></Frame>
 {:else if id === 'dice'}
@@ -55,7 +65,7 @@
 {:else if id === 'game'}
   <Frame src={wide('emberline')} icon="gamepad" title="Emberline" onclick={open({ kind: 'title', id: 'emberline' })}>{@render number('18', 'of 30')}<Bar value={.6} /></Frame>
 {:else if id === 'match'}
-  <Frame onclick={open({ kind: 'friend', id: who.id })} label={`Taste match with ${who.name}`}><div class="pair"><Face person={people.morgan} size={52} dot={false} /><Face person={who} size={52} dot={false} /></div>{@render number(`${who.taste}%`, who.name)}</Frame>
+  <Frame onclick={open({ kind: 'friend', id: who.id })} label={`Taste match with ${who.name}`} icon="heart" title={who.name}><Match a={people.morgan.face} b={who.face} value={who.taste / 100} big={`${who.taste}%`} note="" /></Frame>
 {:else if id === 'request'}
   <Frame src={wide('amber-route')} icon="download" title="Downloading" onclick={open({ kind: 'requests' })}>{#snippet aside()}{one ? '' : '64%'}{/snippet}{@render two('The Amber Route', one ? undefined : 'About 12 min')}<Bar value={.64} /></Frame>
 {:else if id === 'later' || id === 'loved'}
@@ -65,7 +75,7 @@
 {:else if id === 'streams'}
   <Frame icon="broadcast" title="Playing now">{@render number(3, '28 Mbps')}</Frame>
 {:else if id === 'storage'}
-  <Frame icon="server" title="Storage">{@render number('6.2', 'of 8 TB')}<Bar value={.775} /></Frame>
+  <Frame icon="server" title="Storage"><Goal value={.775} big="6.2" note="of 8 TB" /></Frame>
 {:else if id === 'now'}
   <Frame src={wide(topic)} icon={about?.kind === 'friend' ? 'user' : 'play'} title={about?.kind === 'friend' ? `${who.name}, right now` : 'Right now'} onclick={open({ kind: 'title', id: topic })}><div class="row"><span class="two" class:huge={big}><strong>{titles[topic].name}</strong><span>{about?.kind === 'friend' ? who.line : titles[topic].meta}</span></span><Button actionSize="regular" contentSpec={{ text: about?.kind === 'friend' ? 'Ask to join' : 'Play' }} /></div><Bar value={who.progress ?? .5} /></Frame>
 {:else if id === 'react'}

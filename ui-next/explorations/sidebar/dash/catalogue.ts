@@ -6,7 +6,7 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
   next: { name: 'Continue', icon: 'play', sizes: ['2x2', '2x1', '1x2'], art: 'saltglass' },
   party: { name: 'Party', icon: 'party', sizes: ['2x1', '2x2'], art: 'night-ferry' },
   friends: { name: 'Friends', icon: 'friends', sizes: ['2x2', '2x1', '1x1'] },
-  week: { name: 'This week', icon: 'clock', sizes: ['2x1', '2x2'] },
+  week: { name: 'This week', icon: 'clock', sizes: ['2x1', '2x2', '1x1'] },
   album: { name: 'Listening', icon: 'volume', sizes: ['1x1', '2x1'], art: 'hollow-tide' },
   dice: { name: 'Pick for me', icon: 'shuffle', sizes: ['1x2', '1x1'] },
   clock: { name: 'Clock', icon: 'clock', sizes: ['1x1'] },
@@ -26,15 +26,18 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
   later: { name: 'Later', icon: 'bookmark', sizes: ['2x1', '1x2'] },
   recap: { name: 'December in review', icon: 'sparkle', sizes: ['2x1'], art: 'low-sun' },
   streams: { name: 'Playing now', icon: 'broadcast', sizes: ['1x1'] },
-  storage: { name: 'Storage', icon: 'server', sizes: ['1x1'] },
+  storage: { name: 'Storage', icon: 'server', sizes: ['1x1', '2x1'] },
+  year: { name: 'Your year', icon: 'calendar', sizes: ['2x1', '2x2', '1x1'] },
+  habit: { name: 'Your clock', icon: 'history', sizes: ['2x2', '1x2', '1x1'] },
+  mix: { name: 'What it was', icon: 'layers', sizes: ['2x1', '1x1', '2x2'] },
   now: { name: 'Right now', icon: 'play', sizes: ['2x2', '2x1'] },
   react: { name: 'Send', icon: 'smile', sizes: ['2x1'] },
   loved: { name: 'Loved lately', icon: 'heart', sizes: ['2x1', '1x2'] },
   who: { name: 'Friends on it', icon: 'friends', sizes: ['2x1', '1x1'] },
   episodes: { name: 'Episodes', icon: 'list', sizes: ['2x2'] },
   score: { name: 'Your rating', icon: 'star', sizes: ['1x1'] },
-  hours: { name: 'This year', icon: 'clock', sizes: ['1x1'] }
+  hours: { name: 'This year', icon: 'clock', sizes: ['1x1', '2x1', '2x2'] }
 };
 const size = (id: string): Tile => { const [w, h] = catalogue[id].sizes[0].split('x').map(Number) as [1 | 2, 1 | 2]; return { id, w, h }; };
 export const lay = (...ids: string[]) => ids.map(size);
-export const everything = () => lay('next', 'week', 'dice', 'album', 'clock', 'streak', 'poll', 'medal', 'challenge', 'match', 'sleep', 'month', 'game', 'soon', 'request', 'ready', 'later', 'book', 'rate', 'storage', 'streams', 'recap', 'score', 'hours', 'party', 'friends');
+export const everything = () => lay('next', 'week', 'dice', 'album', 'clock', 'streak', 'poll', 'medal', 'challenge', 'match', 'sleep', 'habit', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'later', 'book', 'month', 'mix', 'rate', 'streams', 'recap', 'score', 'hours', 'party', 'friends');

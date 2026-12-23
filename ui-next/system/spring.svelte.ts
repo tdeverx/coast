@@ -1,6 +1,7 @@
 // The spring for anything held or thrown. It is worked out from the clock, not from the
 // number of frames, so it lands at the same moment on a slow machine as on a fast one,
 // and it carries on at the speed it was let go at.
+import { untrack } from 'svelte';
 type Value = number | Record<string, number>;
 type Options = { response: number; bounce: number };
 const each = <T extends Value>(a: T, f: (x: number, k: string) => number): T => typeof a === 'number' ? f(a, '') as T : Object.fromEntries(Object.entries(a).map(([k, x]) => [k, f(x, k)])) as T;
@@ -15,7 +16,9 @@ export class Spring<T extends Value> {
   get current() { return this.#now; }
   get target() { return this.#goal; }
   set target(v: T) { this.set(v); }
-  set(v: T, { instant = false }: { instant?: boolean } = {}) {
+  // Setting a spring never makes the effect that sets it depend on where the spring is.
+  set(v: T, how: { instant?: boolean } = {}) { return untrack(() => this.#set(v, how)); }
+  #set(v: T, { instant = false }: { instant?: boolean }) {
     const t = performance.now();
     if (instant) {
       cancelAnimationFrame(this.#frame); this.#frame = 0; const dt = (t - this.#last) / 1000, was = this.#now;
