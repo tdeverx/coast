@@ -18,7 +18,10 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
   challenge: { name: 'Challenge', icon: 'trophy', sizes: ['2x1', '2x2'], art: 'winterkeep' },
   soon: { name: 'Tonight', icon: 'calendar', sizes: ['2x1', '1x1'], art: 'kestrel-station' },
   poll: { name: 'Movie night', icon: 'checklist', sizes: ['2x1', '2x2'] },
-  month: { name: 'December', icon: 'calendar', sizes: ['2x2'] },
+  month: { name: 'Calendar', icon: 'calendar', sizes: ['2x2', '2x1', '1x1'] },
+  day: { name: 'Next', icon: 'calendar', sizes: ['1x1', '2x1', '1x2'] },
+  ahead: { name: 'This week', icon: 'calendar', sizes: ['2x1', '2x2'] },
+  agenda: { name: 'Coming up', icon: 'list', sizes: ['1x2', '2x2'] },
   ready: { name: 'Ready', icon: 'checkCircle', sizes: ['1x2', '1x1'], art: 'winterkeep' },
   rate: { name: 'Rate', icon: 'star', sizes: ['2x1'], art: 'night-ferry' },
   sleep: { name: 'Sleep timer', icon: 'history', sizes: ['1x1'] },
@@ -43,4 +46,4 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
 };
 const size = (id: string): Tile => { const [w, h] = catalogue[id].sizes[0].split('x').map(Number) as [1 | 2, 1 | 2]; return { id, w, h }; };
 export const lay = (...ids: string[]) => ids.map(size);
-export const everything = () => lay('next', 'week', 'dice', 'album', 'bed', 'medal', 'poll', 'rings', 'challenge', 'match', 'sleep', 'habit', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'later', 'book', 'month', 'mix', 'rate', 'streams', 'recap', 'score', 'hours', 'record', 'streak', 'clock', 'party', 'friends');
+export const everything = () => lay('next', 'week', 'dice', 'album', 'bed', 'medal', 'poll', 'rings', 'challenge', 'match', 'sleep', 'month', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'habit', 'later', 'book', 'mix', 'rate', 'streams', 'recap', 'agenda', 'score', 'hours', 'record', 'streak', 'clock', 'party', 'friends');

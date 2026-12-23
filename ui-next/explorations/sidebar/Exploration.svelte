@@ -10,7 +10,7 @@
   const query = new URLSearchParams(location.search);
   if (query.has('quiet')) hub.setBusy(false);
   const roomy = innerWidth >= 1180, open = entry.open ?? 'right';
-  requestAnimationFrame(() => { if (query.has('closed')) return; hub.right = open === 'right' || open === 'both' && roomy; hub.left = open !== 'right'; });
+  requestAnimationFrame(() => { if (query.has('closed')) return; hub.right = open === 'right' || open === 'both' && roomy; hub.left = open === 'left' || open === 'both'; });
   onDestroy(() => hub.stop());
   // A phone has room for one side.
   let was = { left: false, right: false };
