@@ -197,7 +197,7 @@
 
 <div class="auth-stack profiles">
   <h1>{heading}</h1>
-  <ul class="profile-grid" aria-label="Profiles" inert={!!highlighted} bind:this={grid}>
+  <ul class="profile-grid" class:peek={activeProfiles.length > 3} aria-label="Profiles" inert={!!highlighted} bind:this={grid}>
     {#each highlighted ? [highlighted] : activeProfiles as profile (profile.id)}
       {@const profileHref = pickerUrl + (pickerUrl.includes('?') ? '&' : '?') + 'profile=' + profile.id}
       <li class:featured={profile.id === highlighted?.id} animate:move in:fadeCard out:fadeInPlace
@@ -256,24 +256,35 @@
   .profiles h1 { margin: 0 0 var(--gutter); line-height: var(--leading-tight); }
   .profile-grid {
     --profile-column-gap: clamp(var(--auth-gap), 4vw, var(--gutter));
+    --profile-row-inset: max(var(--profile-gutter, var(--gutter)), env(safe-area-inset-left), env(safe-area-inset-right));
+    /* Three profiles fill the sign-in card. */
+    --profile-size: calc((min(420px, 100vw - 2 * var(--profile-row-inset)) - 2 * var(--profile-column-gap)) / 3);
     position: relative;
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: calc(var(--auth-gap) + var(--auth-action-gap)) var(--profile-column-gap);
-    margin: 0;
-    padding: 0;
+    justify-content: safe center;
+    gap: var(--profile-column-gap);
+    /* One row across the whole screen. The vertical padding leaves room for the hover size. */
+    margin: calc(-1 * var(--auth-gap)) calc(50% - 50vw);
+    padding: var(--auth-gap) var(--profile-row-inset);
+    scroll-padding-inline: var(--profile-row-inset);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     list-style: none;
   }
   .profile-grid li {
     display: grid;
-    flex: 0 0 calc((100% - 2 * var(--profile-column-gap)) / 3);
+    flex: 0 0 var(--profile-size);
     align-content: start;
     gap: var(--auth-action-gap);
     min-width: 0;
   }
   .profile-grid li :global(.media-card) { transition: scale var(--motion) var(--ease); }
   .profile-grid li.featured :global(.media-card) { scale: 1.10; }
+  @media (max-width: 767px) {
+    /* Show part of the fourth profile, so it is clear that the row scrolls. */
+    .profile-grid.peek { --profile-size: calc((100vw - var(--profile-row-inset) - 3 * var(--profile-column-gap)) / 3.5); }
+  }
   @media (prefers-reduced-motion: reduce) {
     .profile-grid li :global(.media-card) { transition: none; }
   }
