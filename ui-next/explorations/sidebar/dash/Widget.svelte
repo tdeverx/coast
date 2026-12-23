@@ -4,7 +4,7 @@
   import '../../charts/kit/chart.css'; import WeekColumns from '../../charts/kit/widgets/WeekColumns.svelte'; import Goal from '../../charts/kit/widgets/Goal.svelte'; import Trend from '../../charts/kit/widgets/Trend.svelte'; import DayClock from '../../charts/kit/widgets/DayClock.svelte'; import YearTiles from '../../charts/kit/widgets/YearTiles.svelte'; import Mix from '../../charts/kit/widgets/Mix.svelte'; import Match from '../../charts/kit/widgets/Match.svelte'; import MonthPiece from '../../charts/kit/widgets/MonthPiece.svelte'; import DayPiece from '../../charts/kit/widgets/DayPiece.svelte'; import WeekPiece from '../../charts/kit/widgets/WeekPiece.svelte'; import Agenda from '../../charts/kit/widgets/Agenda.svelte'; import { calendar, stretch } from '../../charts/coast/calendar'; import { media } from '../../charts/coast/media'; import { today, hours, sum as add, timeLevels, year } from '../../charts/coast/data';
   import type { Placed } from '../../../system/Tiles.svelte'; import { useMoves } from '../../../system/feel'; import { catalogue } from './catalogue'; import { useHub, clock, type Page } from '../system/hub.svelte'; import { people, titles, next, soon, week, tall, wide, minutes, allTitles, recent } from '../../shared/data';
   let { tile, about }: { tile: Placed; about?: Page } = $props();
-  const hub = useHub(), moves = useMoves(), id = $derived(tile.id), it = $derived(catalogue[id]), big = $derived(tile.w * tile.h === 4), high = $derived(tile.w === 1 && tile.h === 2), one = $derived(tile.w * tile.h === 1);
+  const hub = useHub(), moves = useMoves(), id = $derived(tile.id), it = $derived(catalogue[id]), big = $derived(tile.w * tile.h === 4), high = $derived(tile.w === 1 && tile.h === 2), one = $derived(tile.w * tile.h === 1), loose = $derived(tile.w > tile.h ? 'plate' as const : 'bare' as const);
   const open = (page: Page) => (e: MouseEvent) => { hub.right = true; hub.nav.right?.home(); hub.nav.right?.go(page, e); };
   const pic = (art: string) => high ? tall(art) : wide(art);
   const who = $derived(about?.kind === 'friend' ? people[about.id] : people.ana), topic = $derived(about?.kind === 'title' ? about.id : about?.kind === 'party' ? 'night-ferry' : who.title ?? 'saltglass');
@@ -34,7 +34,7 @@
 {:else if id === 'year'}
   <Frame icon="calendar" title="Your year"><YearTiles values={past.map(d => add(d.parts))} big={`${past.filter(d => add(d.parts)).length}`} note="days" /></Frame>
 {:else if id === 'habit'}
-  <Frame bare title="Your clock"><DayClock values={hours('normal', 'all')} big="9 PM" note="your usual hour" now={19.7} /></Frame>
+  <Frame shape={high ? 'plate' : 'round'} icon="history" title="Your clock"><DayClock values={hours('normal', 'all')} big="9 PM" note="your usual hour" now={19.7} /></Frame>
 {:else if id === 'mix'}
   <Frame icon="layers" title="What it was"><Mix parts={media.map((m, i) => ({ name: m.name, colour: m.colour, value: past.slice(-30).reduce((x, d) => x + d.parts[i], 0) }))} format={minutes} /></Frame>
 {:else if id === 'album'}
@@ -42,17 +42,17 @@
 {:else if id === 'dice'}
   <div class="reel"><Frame icon="shuffle" title="Pick for me" shade label="Pick something for me" onclick={roll} tint="#000"><span class="strip">{#key spin}<span class="tape" class:rolling={spin > 0} style:--n={reel.length - 1}>{#each reel as r}<img src={tall(r)} alt="" />{/each}</span>{/key}</span><div class="over" class:hush={rolling}>{@render two(titles[pick].name, titles[pick].meta.split(', ')[1] ?? titles[pick].meta)}</div></Frame></div>
 {:else if id === 'clock'}
-  <Frame bare title="Clock"><div class="face" role="img" aria-label="Clock">{#each { length: 12 } as _, i}<i style:rotate={`${i * 30}deg`}></i>{/each}<b class="h" style:rotate={`${now.getHours() * 30 + now.getMinutes() / 2}deg`}></b><b class="m" style:rotate={`${now.getMinutes() * 6 + now.getSeconds() / 10}deg`}></b>{#key now}<b class="s" style:--a={`${now.getSeconds() * 6}deg`}></b>{/key}</div></Frame>
+  <Frame shape="bare" title="Clock"><div class="face" role="img" aria-label="Clock">{#each { length: 12 } as _, i}<i style:rotate={`${i * 30}deg`}></i>{/each}<b class="h" style:rotate={`${now.getHours() * 30 + now.getMinutes() / 2}deg`}></b><b class="m" style:rotate={`${now.getMinutes() * 6 + now.getSeconds() / 10}deg`}></b>{#key now}<b class="s" style:--a={`${now.getSeconds() * 6}deg`}></b>{/key}</div></Frame>
 {:else if id === 'bed'}
-  <Frame bare title="Before bed"><Instrument big="10:46 PM" note="3 episodes before bed"><Gauge value={22.77} from={20} to={26} red={[23.5, 26]} minor={.5} labels={[20, 23, 26].map(v => ({ v, text: String(v % 12 || 12) }))} label="Tonight" said="10:46 PM" /></Instrument></Frame>
+  <Frame small={one} shape={loose} icon="history" title="Before bed"><Instrument big="10:46 PM" note="3 episodes before bed"><Gauge value={22.77} from={20} to={26} red={[23.5, 26]} minor={.5} labels={[20, 23, 26].map(v => ({ v, text: String(v % 12 || 12) }))} label="Tonight" said="10:46 PM" /></Instrument></Frame>
 {:else if id === 'record'}
-  <Frame bare title="On repeat"><Instrument big="118 plays" note="Salt in the Wires"><Record tracks={songs} art={tall('hollow-tide')} tint="#ef8263" arm={false} scrub={still} said={() => ''} label="Tracks" /></Instrument></Frame>
+  <Frame small={one} shape={loose} icon="volume" title="On repeat"><Instrument big="118 plays" note="Salt in the Wires"><Record tracks={songs} art={tall('hollow-tide')} tint="#ef8263" arm={false} scrub={still} said={() => ''} label="Tracks" /></Instrument></Frame>
 {:else if id === 'rings'}
-  <Frame bare title="Your rings"><Instrument big="51 rings" note="one every week"><Rings values={weeks} name={() => ''} scrub={still} said={() => ''} label="Weeks" tint="#f2a566" /></Instrument></Frame>
+  <Frame small={one} shape={loose} icon="calendar" title="Your rings"><Instrument big="51 rings" note="one every week"><Rings values={weeks} name={() => ''} scrub={still} said={() => ''} label="Weeks" tint="#f2a566" /></Instrument></Frame>
 {:else if id === 'streak'}
   <Frame icon="calendar" title="Streak">{@render number(12, 'evenings')}<div class="dots">{#each { length: 7 } as _, i}<i class:on={i < 6}></i>{/each}</div></Frame>
 {:else if id === 'medal'}
-  <Frame bare title="Latest trophy, Night owl"><div class="alone"><Medal art="hollow-tide" size="min(100cqw, 100cqh)" /></div></Frame>
+  <Frame shape="bare" title="Latest trophy, Night owl"><div class="alone"><Medal art="hollow-tide" size="min(100cqw, 100cqh)" /></div></Frame>
 {:else if id === 'challenge'}
   <Frame src={wide('winterkeep')} icon="trophy" title="Twelve before New Year">{#snippet aside()}8 days{/snippet}<div class="row"><Faces list={[people.morgan, people.mira, people.joss, people.ana]} size={30} /><i></i><b class="mid-number nums">9<small>/12</small></b></div><Bar value={.75} /></Frame>
 {:else if id === 'soon'}
@@ -62,7 +62,7 @@
 {:else if id === 'month'}
   <Frame icon="calendar" title={one ? undefined : 'Calendar'} onclick={open({ kind: 'soon' })}><div class="held-still" inert><MonthPiece days={stretch(dates, new Date(today.getFullYear(), today.getMonth(), 1), 31)} {today} name="December" note="1 thing planned tonight" /></div></Frame>
 {:else if id === 'day'}
-  <Frame icon="calendar" title="Next" onclick={open({ kind: 'soon' })}><div class="held-still" inert><DayPiece days={stretch(dates, today, 14)} {today} at={0} /></div></Frame>
+  <Frame small={one} shape={loose} icon="calendar" title="Next" onclick={open({ kind: 'soon' })}><div class="held-still" inert><DayPiece days={stretch(dates, today, 14)} {today} at={0} /></div></Frame>
 {:else if id === 'ahead'}
   <Frame icon="calendar" title="This week" onclick={open({ kind: 'soon' })}><div class="held-still" inert><WeekPiece days={stretch(dates, today, 7)} {today} /></div></Frame>
 {:else if id === 'agenda'}
@@ -72,13 +72,13 @@
 {:else if id === 'rate' || id === 'score'}
   {#if one}<Frame icon="star" title={it.name}>{@render number(9, 'of 10')}</Frame>{:else}<Frame src={wide('night-ferry')} icon="star" title={rated ? `Night Ferry, ${rated} of 10` : 'How was Night Ferry?'}><div class="stars" role="group" aria-label="Rating">{#each { length: 10 } as _, i}<button type="button" class:lit={i < rated} aria-label={`${i + 1} of 10`} onclick={() => rated = rated === i + 1 ? 0 : i + 1}><i style:height={`${26 + i * 7.6}%`}></i></button>{/each}</div></Frame>{/if}
 {:else if id === 'sleep'}
-  <Frame bare title="Sleep timer"><Dial bind:value={sleep} label="Sleep timer" text={sleep ? `${sleep}m` : 'Off'} /></Frame>
+  <Frame shape="bare" title="Sleep timer"><Dial bind:value={sleep} label="Sleep timer" text={sleep ? `${sleep}m` : 'Off'} /></Frame>
 {:else if id === 'book'}
   <Frame src={pic('paper-astronomers')} icon="library" title="118 pages left" onclick={open({ kind: 'title', id: 'paper-astronomers' })}>{@render two('Paper Astronomers', one ? undefined : 'Chapter 9')}<Bar value={.62} /></Frame>
 {:else if id === 'game'}
   <Frame src={wide('emberline')} icon="gamepad" title="Emberline" onclick={open({ kind: 'title', id: 'emberline' })}>{@render number('18', 'of 30')}<Bar value={.6} /></Frame>
 {:else if id === 'match'}
-  <Frame onclick={open({ kind: 'friend', id: who.id })} label={`Taste match with ${who.name}`} icon="heart" title={who.name}><Match a={people.morgan.face} b={who.face} value={who.taste / 100} big={`${who.taste}%`} note="" /></Frame>
+  <Frame shape={one ? 'bare' : 'plate'} onclick={open({ kind: 'friend', id: who.id })} label={`Taste match with ${who.name}`} icon="heart" title={who.name}><Match a={people.morgan.face} b={who.face} value={who.taste / 100} big={`${who.taste}%`} note="" /></Frame>
 {:else if id === 'request'}
   <Frame src={wide('amber-route')} icon="download" title="Downloading" onclick={open({ kind: 'requests' })}>{#snippet aside()}{one ? '' : '64%'}{/snippet}{@render two('The Amber Route', one ? undefined : 'About 12 min')}<Bar value={.64} /></Frame>
 {:else if id === 'later' || id === 'loved'}
@@ -88,7 +88,7 @@
 {:else if id === 'streams'}
   <Frame icon="broadcast" title="Playing now">{@render number(3, '28 Mbps')}</Frame>
 {:else if id === 'storage'}
-  <Frame icon="server" title="Storage"><Goal value={.775} big="6.2" note="of 8 TB" /></Frame>
+  <Frame shape={one ? 'round' : 'plate'} icon="server" title="Storage"><Goal value={.775} big="6.2" note="of 8 TB" /></Frame>
 {:else if id === 'now'}
   <Frame src={wide(topic)} icon={about?.kind === 'friend' ? 'user' : 'play'} title={about?.kind === 'friend' ? `${who.name}, right now` : 'Right now'} onclick={open({ kind: 'title', id: topic })}><div class="row"><span class="two" class:huge={big}><strong>{titles[topic].name}</strong><span>{about?.kind === 'friend' ? who.line : titles[topic].meta}</span></span><Button actionSize="regular" contentSpec={{ text: about?.kind === 'friend' ? 'Ask to join' : 'Play' }} /></div><Bar value={who.progress ?? .5} /></Frame>
 {:else if id === 'react'}

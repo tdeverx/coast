@@ -46,4 +46,4 @@ export const catalogue: Record<string, { name: string; icon: IconName; sizes: Si
 };
 const size = (id: string): Tile => { const [w, h] = catalogue[id].sizes[0].split('x').map(Number) as [1 | 2, 1 | 2]; return { id, w, h }; };
 export const lay = (...ids: string[]) => ids.map(size);
-export const everything = () => lay('next', 'week', 'dice', 'album', 'bed', 'medal', 'poll', 'rings', 'challenge', 'match', 'sleep', 'month', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'habit', 'later', 'book', 'mix', 'rate', 'streams', 'recap', 'agenda', 'score', 'hours', 'record', 'streak', 'clock', 'party', 'friends');
+export const everything = () => lay('next', 'week', 'dice', 'album', 'bed', 'day', 'medal', 'poll', 'rings', 'challenge', 'match', 'sleep', 'month', 'year', 'game', 'soon', 'storage', 'request', 'ready', 'habit', 'later', 'book', 'mix', 'rate', 'streams', 'recap', 'agenda', 'score', 'hours', 'record', 'streak', 'clock', 'party', 'friends');
