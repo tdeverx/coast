@@ -1,0 +1,18 @@
+<!-- One main action, up to three icons, then More. Nothing else is ever added to the row. -->
+<script lang="ts">
+  import Button from '../../../components/Button.svelte';
+  import Menu from '../../../components/internal/ButtonRenderer.svelte';
+  import { split, type Hero } from '../model';
+  let { hero, upward = false, only, out = 3 }: { hero: Hero; out?: number; upward?: boolean; only?: 'primary' | 'rest' } = $props();
+  const sets = $derived(split(hero, out));
+  let flipped = $state<Record<string, boolean>>({});
+  const on = (label: string, start?: boolean) => flipped[hero.id + label] ?? !!start;
+</script>
+<div class="actions" role="group" aria-label={`Actions for ${hero.title}`}>
+  {#if hero.primary && only !== 'rest'}<Button actionSize="regular" contentSpec={{ text: hero.primary.text, icon: hero.primary.icon }} />{/if}
+  {#if only !== 'primary'}
+    {#each sets.out as action (hero.id + action.label)}<Button actionSize="regular" finish="clear" iconShape="circle" active={on(action.label, action.on)} contentSpec={{ icon: action.icon, label: action.label }} onclick={() => flipped[hero.id + action.label] = !on(action.label, action.on)} />{/each}
+    {#if sets.more.length}<Menu menu actionSize="regular" finish="clear" iconShape="circle" icon="more" label="More" align="start" {upward}>{#each sets.more as action (action.label)}<Menu item icon={action.icon}>{action.label}</Menu>{/each}</Menu>{/if}
+  {/if}
+</div>
+<style>.actions { display: flex; align-items: center; gap: 8px; min-width: 0; }</style>
