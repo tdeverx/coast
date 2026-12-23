@@ -1,16 +1,15 @@
 <!-- The pages a hub opens. Same parts, same page change, wherever they are opened from. -->
 <script lang="ts">
-  import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
   import Button from '../../../components/Button.svelte';
   import Field from '../../../components/Field.svelte';
   import FieldItem from '../../../components/FieldItem.svelte';
   import SegmentedControl from '../../../components/SegmentedControl.svelte';
-  import Group from './Group.svelte'; import Rows from './Rows.svelte'; import Face from '../../shared/Face.svelte'; import Faces from '../../shared/Faces.svelte'; import Plate from '../../shared/Plate.svelte';
-  import Bar from '../../shared/Bar.svelte'; import Card from './Card.svelte'; import Strip from './Strip.svelte'; import NewsRow from './NewsRow.svelte'; import Asks from './Asks.svelte'; import WeekWeave from './WeekWeave.svelte'; import SwitchFaces from './SwitchFaces.svelte'; import Reactions from './Reactions.svelte';
+  import Group from './Group.svelte'; import Rows from './Rows.svelte'; import Face from '../../../system/Face.svelte'; import Faces from '../../../system/Faces.svelte'; import Plate from '../../shared/Plate.svelte';
+  import Bar from '../../../system/Bar.svelte'; import Card from './Card.svelte'; import Strip from './Strip.svelte'; import NewsRow from './NewsRow.svelte'; import Asks from './Asks.svelte'; import WeekWeave from './WeekWeave.svelte'; import SwitchFaces from './SwitchFaces.svelte'; import Reactions from './Reactions.svelte';
   import { doing, party, people, requested, soon, titles, wide, tall } from '../../shared/data';
   import { useHub, useNav, type Page } from '../system/hub.svelte';
   import { flip } from 'svelte/animate';
-  import { useMoves } from '../../shared/feel';
+  import { useMoves } from '../../../system/feel';
   let { page: given }: { page: Page } = $props();
   // A page keeps what it opened with while it is leaving.
   const page = $state.snapshot(given) as Page;
@@ -25,7 +24,6 @@
 
 {#if title && !heading}
   <header class="hero"><img data-hero src={page.kind === 'title' ? tall(title.id) : wide(title.id)} alt="" />
-    <ProgressiveBlur edge="bottom" size="62%" radius={14} steps={4} tint="black" tintOpacity={.86} />
     <div class="over">
       {#if who}<div class="who"><Face person={who} size={72} ring /></div><h1>{who.name}</h1><p>{who.status === 'offline' ? `Here ${who.seen}` : `${doing[title.kind]} ${title.name}`}</p>
       {:else if page.kind === 'party'}<Faces list={party.people.map(p => people[p])} size={40} /><h1>{title.name}</h1><p>Joss is hosting, {party.at} in</p>
@@ -71,7 +69,7 @@
 
 <style>
   .bar { position: sticky; top: 24px; z-index: 5; height: 0; } .bar.plain { height: 40px; display: grid; place-items: center; margin-block: 24px -4px; } .bar > span { position: absolute; left: 0; top: 0; } h1 { font: var(--page-title); }
-  .hero { position: relative; height: 344px; margin: calc(-1 * var(--group-gap)) calc(-1 * var(--hub-gutter)) 0; isolation: isolate; } .hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+  .hero { position: relative; height: 344px; margin: calc(-1 * var(--group-gap)) calc(-1 * var(--hub-gutter)) 0; isolation: isolate; } .hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; mask-image: linear-gradient(to right, transparent, #000 38%), linear-gradient(to top, transparent, rgb(0 0 0 / .5) 38%, #000 66%); mask-composite: intersect; } @media (max-width: 767px) { .hero > img { mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / .5) 38%, #000 66%); } }
   .over { position: absolute; z-index: 1; inset: auto var(--hub-gutter) 4px; display: grid; gap: 2px; } .over h1 { font: 850 28px/32px var(--font-sans); letter-spacing: -.025em; } .over p { font: var(--title); color: rgb(255 255 255 / .78); } .who { margin-bottom: 8px; }
   .actions { display: flex; gap: 8px; } .actions > :global(:first-child) { flex: 1; } .actions > :global(:first-child .button), .actions > :global(.button:first-child) { width: 100%; } .actions.centre { justify-content: center; } .actions.centre > :global(*) { flex: none; }
   .stack { display: grid; gap: var(--hub-gap); } .line { display: flex; align-items: center; gap: 12px; height: 52px; padding-inline: 12px; } .line.tall { height: 72px; padding-inline: 16px; } .two { flex: 1; text-shadow: 0 1px 6px rgb(0 0 0 / .5); } .line b { font: var(--title); text-shadow: 0 1px 6px rgb(0 0 0 / .6); }

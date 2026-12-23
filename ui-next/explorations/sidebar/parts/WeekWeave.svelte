@@ -1,6 +1,6 @@
 <!-- NEW. A week you can recognise: every bar is made of the art you spent it with. -->
 <script lang="ts">
-  import { week, wide, titles, minutes, tall } from '../../shared/data'; import { useHub, useNav } from '../system/hub.svelte'; import { useMoves } from '../../shared/feel'; import Plate from '../../shared/Plate.svelte';
+  import { week, wide, titles, minutes, tall } from '../../shared/data'; import { useHub, useNav } from '../system/hub.svelte'; import { useMoves } from '../../../system/feel'; import Plate from '../../shared/Plate.svelte';
   let { tallness = 200, list = true }: { tallness?: number; list?: boolean } = $props();
   const hub = useHub(), nav = useNav(), moves = useMoves(); let chosen = $state(6), grown = $state(false);
   const total = (i: number) => week[i].items.reduce((a, [, m]) => a + m, 0); const most = Math.max(...week.map((_, i) => total(i))); const all = week.reduce((a, _, i) => a + total(i), 0);

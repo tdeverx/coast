@@ -1,0 +1,9 @@
+<!-- One sidebar, five ways to change page. Only the page change differs. -->
+<script lang="ts">
+  import Shell from '../parts/Shell.svelte'; import WithNav from '../parts/WithNav.svelte'; import Group from '../parts/Group.svelte'; import Field from '../../../components/Field.svelte'; import FieldItem from '../../../components/FieldItem.svelte'; import PersonRow from '../parts/PersonRow.svelte'; import Card from '../parts/Card.svelte'; import Strip from '../parts/Strip.svelte'; import NextUp from '../parts/NextUp.svelte'; import Button from '../../../components/Button.svelte'; import { useHub } from '../system/hub.svelte'; import { useMoves, type PageMove } from '../../../system/feel'; const hub = useHub(), moves = useMoves(); let now = $state<PageMove>(moves.feel.page);
+  const kinds: [PageMove, string, 'right' | 'sparkle' | 'layers' | 'library' | 'fullscreen'][] = [['zoom', 'Carry the art', 'fullscreen'], ['push', 'Push', 'right'], ['focus', 'Refocus', 'sparkle'], ['lift', 'Lift over', 'layers'], ['turn', 'Turn the page', 'library']];
+</script>
+<Shell label="Page changes"><WithNav>{#snippet children(nav)}<header class="group-head"><h1>Page changes</h1><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'close', label: 'Close' }} onclick={() => hub.right = false} /></header>
+  <Field>{#each kinds as [id, name, icon]}<FieldItem label={name} {icon} choice={{ selected: now === id, onselect: () => { now = id; moves.feel.page = id; } }} />{/each}</Field>
+  <Group title="Press anything" i={1}><NextUp height={180} />{#each hub.friends.slice(0, 3) as person (person.id)}<PersonRow {person} />{/each}</Group><Group i={2}><Strip>{#each ['winterkeep', 'amber-route', 'understory', 'glasshouse-nine'] as id}<Card {id} />{/each}</Strip></Group>{/snippet}</WithNav></Shell>
+<style>h1 { font: var(--page-title); }</style>

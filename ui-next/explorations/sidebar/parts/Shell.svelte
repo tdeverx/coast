@@ -5,9 +5,9 @@
   import { Spring } from 'svelte/motion';
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
   import { Nav, setNav, useHub } from '../system/hub.svelte';
-  import { reduced, useMoves } from '../../shared/feel';
+  import { reduced, useMoves } from '../../../system/feel';
   import Pager from './Pager.svelte';
-  let { side = 'right', label, children, foot, blur = true, tint = .9, pages = true }: { side?: 'left' | 'right'; label: string; children: Snippet; foot?: Snippet; blur?: boolean; tint?: number; pages?: boolean } = $props();
+  let { side = 'right', label, children, foot, blur = true, tint = .9, pages = true, still = false }: { side?: 'left' | 'right'; label: string; children: Snippet; foot?: Snippet; blur?: boolean; tint?: number; pages?: boolean; still?: boolean } = $props();
   const hub = useHub(), moves = useMoves(), nav = new Nav();
   setNav(nav);
   const open = $derived(hub[side]);
@@ -37,18 +37,20 @@
 </script>
 <svelte:window onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={e => { if (e.key === 'Escape' && open) { if (nav.page) nav.back(); else hub[side] = false; } }} />
 {#if open || at.current > .002}
-  <aside class="shell" data-side={side} aria-label={label} inert={!open} bind:this={panel} style:--off={`${(1 - Math.min(1, at.current)) * 104 * dir}%`} style:--over={Math.max(0, at.current - 1)}>
+  <aside class="shell" class:still data-side={side} aria-label={label} inert={!open} bind:this={panel} style:--off={`${(1 - Math.min(1, at.current)) * 104 * dir}%`} style:--over={Math.max(0, at.current - 1)}>
     {#if blur}
-      <div class="veil"><ProgressiveBlur edge={side} size="100%" radius={5} steps={2} trimBands /><ProgressiveBlur edge={side} size="100%" radius={0} tint="black" tintOpacity={tint} /></div>
+      <div class="veil"><ProgressiveBlur edge={side} size="100%" radius={16} steps={5} trimBands /><ProgressiveBlur edge={side} size="100%" radius={0} tint="black" tintOpacity={tint} /></div>
     {/if}
     <div class="inside">{#if pages}<Pager {side} {foot}>{@render children()}</Pager>{:else}{@render children()}{/if}</div>
   </aside>
 {/if}
 <style>
   .shell { position: fixed; z-index: 20; inset-block: 0; width: min(100%, var(--hub-width)); color: #fff; }
-  [data-side=right] { right: 0; } [data-side=left] { left: 0; }
-  .veil { position: absolute; inset-block: 0; width: 200%; transform: translateX(var(--off)); pointer-events: none; }
+  [data-side=right] { right: 0; --to: left; } [data-side=left] { left: 0; --to: right; }
+  .veil::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to var(--to), rgb(0 0 0 / .6), rgb(0 0 0 / .52) 40%, transparent 84%); } .veil { position: absolute; inset-block: 0; width: 200%; transform: translateX(var(--off)); pointer-events: none; }
   [data-side=right] .veil { right: 0; } [data-side=left] .veil { left: 0; }
   .inside { position: absolute; inset: 0; transform: translateX(var(--off)) scaleX(calc(1 + var(--over) * .35)); transform-origin: right; } [data-side=left] .inside { transform-origin: left; }
-  @media (max-width: 767px) { .shell { --hub-gutter: 16px; } .veil { width: 100%; background: rgb(0 0 0 / .42); } }
+  /* Under the page: it does not travel, it is uncovered. */
+  .still { z-index: 0; } .still .inside { transform: none; }
+  @media (max-width: 767px) { .shell { --hub-gutter: 16px; } .veil { width: 100%; background: rgb(4 5 9 / .62); backdrop-filter: blur(22px) saturate(1.4); } }
 </style>
