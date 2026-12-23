@@ -5,7 +5,7 @@
   const active = $derived(weeks.filter(w => w.v).length), at = $derived(scrub.at), name = (i: number) => weeks[i].from.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), wide = $derived(weeks.reduce((b, w, i) => w.v > weeks[b].v ? i : b, 0));
   const note = (i: number) => weeks[i].v ? `the week of ${name(i)}` : `the week of ${name(i)}, a thin ring still counts`;
 </script>
-<Card title="Your rings" value={at !== null ? weeks[at].v ? minutes(weeks[at].v) : 'A rest' : `${weeks.length} rings`} note={at !== null ? note(at) : `one a week, widest the week of ${name(wide)}`} empty={amount === 'none' ? 'Your first ring starts this week' : undefined} table={{ head: ['Week of', 'Time'], rows: weeks.map((w, i) => [name(i), w.v ? minutes(w.v) : 'A rest']) }}>
+<Card plain title="Your rings" value={at !== null ? weeks[at].v ? minutes(weeks[at].v) : 'A rest' : `${weeks.length} rings`} note={at !== null ? note(at) : `one a week, widest the week of ${name(wide)}`} empty={amount === 'none' ? 'Your first ring starts this week' : undefined} table={{ head: ['Week of', 'Time'], rows: weeks.map((w, i) => [name(i), w.v ? minutes(w.v) : 'A rest']) }}>
   <Rings values={amount === 'none' ? [0] : weeks.map(w => w.v)} {name} {scrub} said={i => `${note(i)}, ${minutes(weeks[i].v)}`} label="Weeks, oldest in the middle" tint="#f2a566" />
   {#snippet foot()}{#if amount !== 'none'}<p>{active} of {weeks.length} weeks had something on. Weeks off grow a thin ring, and nothing resets.</p>{/if}{/snippet}
 </Card>
