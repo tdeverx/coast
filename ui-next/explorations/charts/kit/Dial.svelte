@@ -29,7 +29,7 @@
         <i style:height={`${ready ? Math.max(v ? 8 : 3, v / scale.top * reach) : 3}px`} class:nil={!v} style:--i={i}></i></span>
       {#if marks[i]}{@const p = on(i * 360 / n, face * .8)}<span class="hour" style:left={`${p.x}px`} style:top={`${p.y}px`} style:opacity={Math.hypot(p.x - lens.x, p.y - lens.y) < 34 ? 0 : 1}>{marks[i]}</span>{:else}{@const p = on(i * 360 / n, face * .8)}<span class="tick" style:left={`${p.x}px`} style:top={`${p.y}px`} style:opacity={Math.hypot(p.x - lens.x, p.y - lens.y) < 30 ? 0 : 1}></span>{/if}
     {/each}
-    {#each scale.steps as t}{@const p = on(94, base + t / scale.top * reach)}<span class="ring" style:left={`${p.x}px`} style:top={`${p.y}px`}>{format(t)}</span>{/each}
+    {#each scale.steps.slice(-1) as t}{@const p = on(94, base + t / scale.top * reach)}<span class="ring" style:left={`${p.x}px`} style:top={`${p.y}px`}>{format(t)}</span>{/each}
     {#if hub}<div class="hub" style:width={`${face * .98}px`}>{@render hub(seat)}</div>{/if}
     <span class="lens" style:transform={`translate(-50%, -50%) translate(${lens.x}px, ${lens.y}px)`}>{names[seat]}</span>
   </div>

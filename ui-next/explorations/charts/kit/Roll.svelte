@@ -9,7 +9,7 @@
   .roll { position: relative; display: inline-block; white-space: pre; font-variant-numeric: proportional-nums; }
   .gap { display: inline-block; width: .24em; }
   .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .cell { position: relative; display: inline-block; overflow: hidden; overflow-x: visible; overflow-y: clip; vertical-align: top; height: 1lh; }
+  .cell { position: relative; display: inline-block; overflow: hidden; padding-inline: .12em; margin-inline: -.12em; mask-image: linear-gradient(transparent 7%, #000 16%, #000 84%, transparent 93%); vertical-align: top; height: 1lh; }
   .cell > i { visibility: hidden; font-style: normal; }
   .cell > span { position: absolute; top: 0; left: 50%; margin-left: -1em; width: 2em; text-align: center; display: grid; transform: translateY(calc(var(--d) * -1lh)); transition: transform var(--move); }
   .cell b { font: inherit; height: 1lh; }

@@ -36,7 +36,7 @@
           </div>
         </div>{/each}{/each}
     </div>
-    {#if now.usual && ready}<div class="reference" style:bottom={`${now.usual / scale.top * 100}%`} style:opacity={only === null && !chosen ? 1 : only === null ? .35 : 0}><span>Usual {format(now.usual)}</span></div>{/if}
+    {#if now.usual && ready}<div class="reference" style:right={`${gutter}px`} style:bottom={`${now.usual / scale.top * 100}%`} style:opacity={only === null && !chosen ? 1 : only === null ? .35 : 0}><span>Usual {format(now.usual)}</span></div>{/if}
   </div>
   <div class="axis" aria-hidden="true">
     {#key level}{#each now.columns as c, i}{#if (now.columns.length - 1 - i) % every === 0}<span in:fade={{ duration: moves.duration, delay: 80 }} style:left={`${mid(c)}px`} style:opacity={chosen && Math.abs(mid(chosen) - mid(c)) < 46 ? 0 : 1}>{c.tick}</span>{/if}{/each}{/key}

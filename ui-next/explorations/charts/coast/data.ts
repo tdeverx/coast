@@ -47,7 +47,7 @@ export function hours(amount: Amount, set: string) {
   if (amount === 'little') return Array.from({ length: 24 }, (_, h) => h === 21 ? 26 : h === 22 ? 11 : 0);
   const week = [6, 2, 0, 0, 0, 0, 1, 7, 9, 2, 1, 1, 8, 5, 1, 1, 2, 5, 12, 19, 31, 44, 37, 19], end = [21, 14, 6, 1, 0, 0, 0, 2, 8, 17, 22, 18, 14, 19, 27, 30, 26, 21, 24, 29, 41, 48, 46, 34];
   const v = set === 'week' ? week : set === 'end' ? end : week.map((x, i) => (x * 5 + end[i] * 2) / 7);
-  return v.map(x => amount === 'loads' ? Math.min(60, x * 1.25) : x);
+  return v.map(x => amount === 'loads' ? Math.min(60, x * 1.25) : x * .56);
 }
 export const hourTitle = (h: number) => ['night-ferry', 'hollow-tide', 'glasshouse-nine', 'paper-astronomers', 'low-sun', 'emberline', 'kestrel-station', 'saltglass'][h < 2 ? 0 : h < 5 ? 1 : h < 8 ? 2 : h < 11 ? 3 : h < 14 ? 4 : h < 18 ? 5 : h < 21 ? 6 : 7];
 export const hourName = (h: number) => h === 0 ? 'Midnight' : h === 12 ? 'Noon' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`;
