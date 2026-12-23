@@ -174,7 +174,7 @@
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!name || !draft || !pinReady) return;
+    if (!name || !draft || !editReady) return;
     const profile = draft;
     void run(async () => {
       const message = await actions.save({ ...profile, name, pin: chosenPin(profile), libraries:[...profile.libraries] });
@@ -226,7 +226,7 @@
   <SettingsSwitch label="Require a PIN" icon="shield" bind:checked={profile.locked} descriptionBelow description={profile.locked ? undefined : warning} />
   {#if profile.locked && (!previewPassword || screen === 'link-setup')}
     <SettingsField label="PIN" icon="key">
-      <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" title="Four digits"
+      <input class="pin-input" name="pin" inputmode="numeric" autocomplete="off" maxlength="4" title="Four digits"
         placeholder={saved ? '••••' : '4 digits'} bind:value={() => profile.pin ?? '', value => profile.pin = value.replace(/\D/g, '').slice(0, 4)} />
     </SettingsField>
   {/if}
@@ -443,5 +443,14 @@
   .independent { cursor: default; }
   /* Empty values read as notes, like the other optional rows. */
   .manager :global(.settings-field label.menu-row > input::placeholder) { opacity: var(--control-disabled-opacity); }
+  /* Hidden without type="password", so password managers don't fill or save it. */
+  .pin-input:not(:placeholder-shown) { -webkit-text-security: disc; }
+  @media (hover: hover) {
+    .manager :global(label.menu-row:hover > .pin-input) { -webkit-text-security: none; }
+  }
+  /* Touch screens can't hover, so show the digits while typing. */
+  @media (hover: none) {
+    .pin-input:focus:not(:placeholder-shown) { -webkit-text-security: none; }
+  }
   .menu-row-copy { flex: 1; }
 </style>

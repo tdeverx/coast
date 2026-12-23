@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { deserialize } from '$app/forms';
   import ProfileManager from '#lib/auth/ui/ProfileManager.svelte';
   import Button from '#lib/ui/components/Button.svelte';
@@ -91,7 +92,9 @@
       loading=false;
     }
   }
-  $effect(() => { void load(); });
+  // The panel sends a new but equal owner after each load, so only reload when the owner really changes.
+  const target = $derived(adminOwner);
+  $effect(() => { void target; untrack(() => { void load(); }); });
 </script>
 
 {#if loading || failure}

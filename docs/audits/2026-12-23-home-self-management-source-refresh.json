@@ -40,7 +40,7 @@
     },
     "src/lib/auth/ui/ProfileManager.svelte": {
       "previous": "46e25f5d1c4bd66267eefd7ab4da35ad82e61fa0b98d9f56356c9cd2e6a471f3",
-      "current": "bf80da033933fede3968ba3b119432bfe8867e9c74305bb7c57662de9f09b3e6"
+      "current": "136c4e4b583f72bbae414180bca3357eabaadc1bf707f6c800ca6e0301e287a7"
     },
     "src/lib/auth/ui/ProfilePicker.svelte": {
       "previous": "1a8107700d00ab04dc053696c48b239e6ca3a2362facab72349a18d0a00cd70d",
@@ -76,7 +76,7 @@
     },
     "src/lib/settings/HomeProfileSettings.svelte": {
       "previous": "1e6f71c68b810bf75069be4e7e7f3ad5236b645e1bff2b8920b724bbb848ba3d",
-      "current": "af97a915f56c23f36e88f76419a28d913c121053fca5e79cddb0ed28738da3ca"
+      "current": "c54a8af2a4efe2e45dee50ad2f12e672aa75b46a9349435f95b600c99105895a"
     },
     "src/lib/settings/SettingsField.svelte": {
       "previous": "d1542d60ba07d401422164a9b9d8a5c33aafc36aa030f3a0787e8923ec705f03",
