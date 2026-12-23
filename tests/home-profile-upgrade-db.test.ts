@@ -49,13 +49,13 @@ test.skipIf(!enabled)('the upgrade leaves each account in one home and keeps eve
     expect(await db`SELECT owner_id,member_id FROM home_profiles ORDER BY created_at,member_id=${pictured}`).toEqual([
       {owner_id:first,member_id:shared},{owner_id:first,member_id:pictured},{owner_id:household,member_id:child},
     ]);
-    const profiles = await db`SELECT u.username,u.settings#>>'{profile,avatar}' AS avatar,u.settings#>>'{profile,displayName}' AS name,p.pin_hash AS pin
+    const profiles = await db`SELECT u.username,u.settings#>>'{profile,avatar}' AS avatar,u.settings#>>'{profile,displayName}' AS name,u.settings->>'homeNickname' AS nickname,p.pin_hash AS pin
       FROM users u LEFT JOIN profile_pins p ON p.user_id=u.id WHERE u.id IN (${shared},${pictured},${household},${child}) ORDER BY u.username`;
     expect(profiles).toEqual([
-      {username:'home-child',avatar:'child.png',name:'Child',pin:'child-pin'},
-      {username:'household',avatar:'head.png',name:'Head',pin:'head-pin'},
-      {username:'pictured',avatar:'account.png',name:'Chosen name',pin:null},
-      {username:'shared',avatar:'earlier.png',name:'Earlier',pin:'earlier-pin'},
+      {username:'home-child',avatar:'child.png',name:'Child',nickname:null,pin:'child-pin'},
+      {username:'household',avatar:'head.png',name:null,nickname:'Head',pin:'head-pin'},
+      {username:'pictured',avatar:'account.png',name:'Chosen name',nickname:'Home name',pin:null},
+      {username:'shared',avatar:'earlier.png',name:null,nickname:'Earlier',pin:'earlier-pin'},
     ]);
     expect(await db`SELECT profile_id,artwork,unlinked FROM home_profile_legacy WHERE member_id=${shared} ORDER BY linked_at`).toEqual([
       {profile_id:earlier,artwork:'earlier.png',unlinked:false},{profile_id:later,artwork:'later.png',unlinked:true},

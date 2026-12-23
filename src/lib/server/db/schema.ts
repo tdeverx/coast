@@ -53,6 +53,8 @@ export type UserSettings = {
   activityStatus?: import('../../social/status').StatusPreference;
   social?: import('../../social/model').SocialSettings;
   profile?: ProfileSettings;
+  /** Shown instead of the display name in the home profile picker. */
+  homeNickname?: string;
   /** Sign-in opens the only home profile directly unless this is false. */
   skipSingleProfilePicker?: boolean;
   shareDemand?: boolean;
@@ -176,15 +178,6 @@ export const sessions = pgTable(
   ]
 );
 
-/** Accounts whose password was remembered on one signed-in device. Signing out removes them. */
-export const homeRememberedAccounts = pgTable('home_remembered_accounts', {
-  sessionId: uuid('session_id').notNull().references(() => sessions.id, { onDelete: 'cascade' }),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  createdAt: createdAt(),
-}, t => [
-  primaryKey({ columns: [t.sessionId, t.userId] }),
-  index('home_remembered_accounts_user_idx').on(t.userId),
-]);
 export const apiTokens = pgTable('api_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

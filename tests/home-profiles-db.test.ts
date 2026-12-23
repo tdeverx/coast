@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { closeDb, getDb, getSql } from '../src/lib/server/db';
-import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures, updatePassword, updateUser, updateUserSettings } from '../src/lib/server/auth';
+import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures, updateUserSettings } from '../src/lib/server/auth';
 import {
-  forgetOwnHomeDevices, listOwnHomeProfiles, rememberOnDevice, opensHomePicker, saveOwnHomeProfile,
+  listOwnHomeProfiles, opensHomePicker, saveOwnHomeProfile,
   beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, linkHomeMember,
   offerHomePromotion, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember, listHomeLibraries,
 } from '../src/lib/server/auth/home-profiles.server';
@@ -418,12 +418,6 @@ const homeOf = async (token:string) => {
   if (!session?.home) throw new Error('Missing home session');
   return {user:session.user,home:session.home,token};
 };
-async function openRemembered(home:Parameters<typeof chooseHomeProfile>[0],token:string,id:string,secret:string) {
-  const session = await chooseHomeProfile(home,token,id,null,secret), opened = await authenticateSession(session.token);
-  if (!opened) throw new Error('Profile did not open');
-  await rememberOnDevice(opened.user,{...home,profileId:id === 'owner' ? null : id},true);
-  return session;
-}
 async function linkMember(username:string, pin?:string) {
   const member = await createUser(owner,{username,password}), origin = await ownerSession();
   const verified = await verifyHomeMember(owner,origin.home.sessionId,{username,password},'link-'+username);
@@ -432,63 +426,29 @@ async function linkMember(username:string, pin?:string) {
   return {member,origin,profile};
 }
 
-test.skipIf(!enabled)('a linked account without a PIN needs its password unless this device remembers it', async () => {
+test.skipIf(!enabled)('a linked account opens with its PIN, or freely once its member skips one', async () => {
   const {member,origin,profile} = await linkMember('no-pin-member');
-  expect(profile).toMatchObject({locked:false,managed:false,rememberedDevices:0});
-  await expect(chooseHomeProfile(origin.home,origin.token,profile.id,null)).rejects.toMatchObject({status:403});
-  await expect(chooseHomeProfile(origin.home,origin.token,profile.id,null,'Wrong-password1!')).rejects.toMatchObject({status:401});
-  const picker = async (home:NonNullable<Parameters<typeof homeProfilePicker>[2]>) => (await homeProfilePicker(owner.id,false,home)).find(item => item.id===profile.id);
-  expect(await picker(origin.home)).toMatchObject({passwordRequired:true,hasPassword:true});
-
-  const once = await chooseHomeProfile(origin.home,origin.token,profile.id,null,password);
-  const opened = await homeOf(once.token);
+  expect(profile).toMatchObject({locked:false,managed:false});
+  const picker = async () => (await homeProfilePicker(owner.id,false,origin.home)).find(item => item.id===profile.id);
+  expect(await picker()).toMatchObject({locked:false});
+  expect(await picker()).not.toHaveProperty('passwordRequired');
+  const opened = await homeOf((await chooseHomeProfile(origin.home,origin.token,profile.id,null)).token);
   expect(opened.user.id).toBe(member.id);
-  await expect(chooseHomeProfile(opened.home,once.token,profile.id,null)).rejects.toMatchObject({status:403});
-  const kept = await openRemembered(opened.home,once.token,profile.id,password);
-  const again = await chooseHomeProfile(opened.home,kept.token,profile.id,null);
-  expect((await authenticateSession(again.token))?.user.id).toBe(member.id);
-  expect(await picker(opened.home)).toMatchObject({passwordRequired:false});
-  expect((await listOwnHomeProfiles(member))[0].rememberedDevices).toBe(1);
 
-  // The panel on this device shows its own choice, and can turn it off without touching others.
-  const shared = await homeOf(again.token);
-  expect(await listOwnHomeProfiles(shared.user,shared.home)).toMatchObject([{remembered:true,rememberedDevices:0}]);
-  await rememberOnDevice(shared.user,shared.home,false);
-  expect(await listOwnHomeProfiles(shared.user,shared.home)).toMatchObject([{remembered:false}]);
-  // Only the account open on the device can be remembered there.
-  await rememberOnDevice(owner,shared.home,true);
-  expect(await getSql()`SELECT 1 FROM home_remembered_accounts WHERE session_id=${shared.home.sessionId}`).toHaveLength(0);
-  await rememberOnDevice(shared.user,shared.home,true);
-
-  // Another signed-in device never inherits it.
-  const other = await ownerSession();
-  await expect(chooseHomeProfile(other.home,other.token,profile.id,null)).rejects.toMatchObject({status:403});
-  // A PIN takes over, and removing it does not revive the remembered password.
+  // Returning to the owner still needs the owner's password.
+  await expect(chooseHomeProfile(opened.home,opened.token,'owner',null)).rejects.toMatchObject({status:403});
   await saveOwnHomeProfile(member,{id:profile.id,name:'Member',locked:true,pin:'2468'});
-  await expect(chooseHomeProfile(opened.home,again.token,profile.id,null)).rejects.toMatchObject({status:403});
-  await saveOwnHomeProfile(member,{id:profile.id,name:'Member',locked:false});
-  await expect(chooseHomeProfile(opened.home,again.token,profile.id,null)).rejects.toMatchObject({status:403});
-  const restored = await openRemembered(opened.home,again.token,profile.id,password);
-  await forgetOwnHomeDevices(member,profile.id);
-  await expect(chooseHomeProfile(opened.home,restored.token,profile.id,null)).rejects.toMatchObject({status:403});
-  await openRemembered(opened.home,restored.token,profile.id,password);
-  await updatePassword(member,password,'Another-password1!');
-  const rememberedRows = () => getSql()`SELECT 1 FROM home_remembered_accounts WHERE user_id=${member.id}`;
-  expect(await rememberedRows()).toHaveLength(0);
-
-  // An administrator's reset also ends it. The device itself belongs to the home owner and stays signed in.
-  const device = await ownerSession();
-  await openRemembered(device.home,device.token,profile.id,'Another-password1!');
-  await openRemembered(other.home,other.token,profile.id,'Another-password1!');
-  expect(await rememberedRows()).toHaveLength(2);
-  await updateUser(owner,member.id,{password:'Reset-password1!'});
-  expect(await rememberedRows()).toHaveLength(0);
+  await expect(chooseHomeProfile(opened.home,opened.token,profile.id,null)).rejects.toMatchObject({status:403});
+  // The account password never opens a linked profile.
+  await expect(chooseHomeProfile(opened.home,opened.token,profile.id,null,password)).rejects.toMatchObject({status:400});
+  const again = await chooseHomeProfile(opened.home,opened.token,profile.id,'2468');
+  expect((await authenticateSession(again.token))?.user.id).toBe(member.id);
 });
 
 test.skipIf(!enabled)('an account belongs to one home and takes its name, image and PIN to the next', async () => {
   const {member,profile} = await linkMember('one-home-member');
   const image = avatarPacks[0].artwork[1].image;
-  await saveOwnHomeProfile(member,{id:profile.id,name:'Sam',locked:true,pin:'6420',artwork:image});
+  await saveOwnHomeProfile(member,{id:profile.id,name:'Sam',account:{displayName:'Sam',nickname:''},locked:true,pin:'6420',artwork:image});
   expect((await authenticateSession((await newSession(member)).token))?.user.settings.profile).toMatchObject({displayName:'Sam',avatar:image});
 
   const neighbour = await createUser(owner,{username:'next-home-owner',password});
@@ -523,10 +483,19 @@ test.skipIf(!enabled)('an account can change only its own open profile and can l
   const opened = await homeOf(active.token);
   for (const id of [second.profile.id,(await saveHomeProfile(owner,{name:'Someone else'})).id])
     await expect(saveOwnHomeProfile(opened.user,{id,name:'Taken',locked:false})).rejects.toMatchObject({status:404});
-  await expect(forgetOwnHomeDevices(opened.user,second.profile.id)).rejects.toMatchObject({status:404});
   await expect(saveHomeProfile(owner,{id:first.profile.id,name:'Renamed by owner'})).rejects.toMatchObject({status:404});
-  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'My name',locked:true,pin:'9753'});
-  expect(await listOwnHomeProfiles(opened.user)).toMatchObject([{name:'My name',locked:true}]);
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'My name',account:{displayName:' My name ',nickname:'Switcher name'},locked:true,pin:'9753'});
+  const names = async () => (await homeProfilePicker(owner.id)).find(row => row.id === first.profile.id)?.name;
+  expect(await listOwnHomeProfiles(opened.user)).toMatchObject([{name:'Switcher name',locked:true,account:{displayName:'My name',nickname:'Switcher name'}}]);
+  expect(await names()).toBe('Switcher name');
+  // Without a nickname the display name shows, and without either the username does.
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'x',account:{displayName:'My name',nickname:''}});
+  expect(await names()).toBe('My name');
+  await saveOwnHomeProfile(opened.user,{id:first.profile.id,name:'x',account:{displayName:'',nickname:''}});
+  expect(await names()).toBe('self-member');
+  // Only the owner's own panel carries the owner's names.
+  expect((await homeProfilePicker(owner.id))[0].account).toBeUndefined();
+  expect((await homeProfilePicker(owner.id,true))[0].account).toMatchObject({username:owner.username});
 
   await expect(unlinkHomeMember(opened.user,second.profile.id,true,opened.home.sessionId)).rejects.toMatchObject({status:404});
   await unlinkHomeMember(opened.user,first.profile.id,true,opened.home.sessionId);
@@ -566,8 +535,8 @@ test.skipIf(!enabled)('the owner password opens a profile whose PIN is forgotten
   await beginHomePicker(solo.id,root.token);
   const {home} = await homeOf(root.token);
   await expect(chooseHomeProfile(home,root.token,'owner',null)).rejects.toMatchObject({status:403});
-  const opened = await openRemembered(home,root.token,'owner',password);
+  const opened = await chooseHomeProfile(home,root.token,'owner',null,password);
   expect((await authenticateSession(opened.token))?.home).toBeUndefined();
-  // Remembering never replaces a PIN.
+  // Using the password once does not replace the PIN.
   await expect(chooseHomeProfile(home,opened.token,'owner',null)).rejects.toMatchObject({status:403});
 });

@@ -35,6 +35,10 @@ const profileIdentity = {
   artwork: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(avatarRequestLimit)))),
   locked: v.optional(v.boolean()),
   pin: v.optional(pinSchema),
+  account: v.optional(v.object({
+    displayName: v.pipe(v.string(), v.trim(), v.maxLength(60, 'Use 60 characters or fewer.')),
+    nickname: v.pipe(v.string(), v.trim(), v.maxLength(60, 'Use 60 characters or fewer.')),
+  })),
 };
 const ownProfileSchema = v.object({ id: uuid, ...profileIdentity });
 const profileSchema = v.object({
@@ -48,7 +52,7 @@ const profileSchema = v.object({
 type ProfileRow = {
   id: string; name: string; artwork: string | null; locked: boolean;
   libraries: string[]; maximum_rating: number | null; hide_unrated: boolean;
-  linked: boolean; password_required: boolean; linked_username: string | null; claim_pending: boolean;
+  linked: boolean; linked_username: string | null; claim_pending: boolean;
   unavailable: boolean; jellyfin_status: string | null; access: ManagedProfileAccess | null;
 };
 const profileWait = 'Too many PIN attempts. Try again in 15 minutes.';
@@ -69,7 +73,7 @@ export async function listHomeProfiles(actor: SessionUser | null): Promise<HomeP
   const owner = requireUser(actor);
   await requireFeature(owner.id, 'homeProfiles');
   return getSql()<HomeProfile[]>`
-    SELECT p.id,coalesce(nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name
+    SELECT p.id,coalesce(nullif(member.settings->>'homeNickname',''),nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name
     FROM home_profiles p JOIN users member ON member.id=p.member_id WHERE p.owner_id=${owner.id} ORDER BY p.created_at,p.id
   `;
 }
@@ -91,28 +95,27 @@ async function pruneReplaced(previous: Awaited<ReturnType<typeof setAccountImage
     .catch(cause => { void logDiagnostic('warn','application.failed',{operation:'settings',failure:classifyFailure(cause)}); });
 }
 
-/** A changed PIN or link ends every remembered password for that account. */
-async function forgetRememberedPassword(tx: Sql, userId: string) {
-  await tx`DELETE FROM home_remembered_accounts WHERE user_id=${userId}`;
-}
-
-/** The name and PIN belong to the account, so they follow it between homes. */
-async function saveIdentity(tx: Sql, userId: string, data: {name:string;locked?:boolean}, newPinHash: string | null) {
+/**
+ * Names and PINs belong to the account, so they follow it between homes. A Coast account edits its display name and
+ * an optional nickname for the picker. A managed profile only has the one name.
+ */
+async function saveIdentity(tx: Sql, userId: string, data: {name:string;locked?:boolean;account?:{displayName:string;nickname:string}}, newPinHash: string | null) {
   const [pin] = await tx`SELECT user_id FROM profile_pins WHERE user_id=${userId} FOR UPDATE`;
   if (data.locked && !newPinHash && !pin) throw new AppError(400,'Set a four-digit PIN.');
-  await tx`UPDATE users SET settings=settings || jsonb_build_object('profile',
-    coalesce(settings->'profile','{}'::jsonb) || jsonb_build_object('displayName',${data.name}::text)) WHERE id=${userId}`;
+  const [user] = await tx`SELECT password_hash IS NOT NULL AS coast FROM users WHERE id=${userId} FOR UPDATE`;
+  const displayName = user?.coast ? data.account?.displayName : data.name;
+  if (displayName !== undefined) await tx`UPDATE users SET settings=settings || jsonb_build_object('profile',
+    coalesce(settings->'profile','{}'::jsonb) || jsonb_build_object('displayName',${displayName}::text)) WHERE id=${userId}`;
+  if (user?.coast && data.account)
+    await tx`UPDATE users SET settings=settings || jsonb_build_object('homeNickname',${data.account.nickname}::text) WHERE id=${userId}`;
   if (data.locked === false) {
-    if (!pin) return;
     await tx`DELETE FROM profile_pins WHERE user_id=${userId}`;
-    await forgetRememberedPassword(tx,userId);
   } else if (newPinHash) await savePin(tx,userId,newPinHash);
 }
 
 async function savePin(tx: Sql, userId: string, hash: string) {
   await tx`INSERT INTO profile_pins(user_id,pin_hash) VALUES(${userId},${hash})
     ON CONFLICT (user_id) DO UPDATE SET pin_hash=excluded.pin_hash,failures=0,retry_at=null`;
-  await forgetRememberedPassword(tx,userId);
 }
 
 /** Serialize changes to who is in which home, so nobody can end up in two. */
@@ -129,18 +132,16 @@ async function requireNoHome(db: Sql, userId: string) {
 export async function homeProfilePicker(ownerId: string, manage=false, session?: HomeSession): Promise<Profile[]> {
   await requireFeature(ownerId, 'homeProfiles');
   const db = getSql();
-  const [owner] = await db<{ name: string; avatar: string | null; locked: boolean; remembered: boolean }[]>`
-    SELECT coalesce(nullif(settings#>>'{profile,displayName}',''),username) AS name,settings#>>'{profile,avatar}' AS avatar,
-      EXISTS(SELECT 1 FROM profile_pins WHERE user_id=${ownerId}) AS locked,
-      EXISTS(SELECT 1 FROM home_remembered_accounts r WHERE r.session_id=${session?.sessionId ?? null} AND r.user_id=${ownerId}) AS remembered
+  const [owner] = await db<{ name: string; avatar: string | null; locked: boolean; username: string; displayName: string; nickname: string }[]>`
+    SELECT coalesce(nullif(settings->>'homeNickname',''),nullif(settings#>>'{profile,displayName}',''),username) AS name,settings#>>'{profile,avatar}' AS avatar,
+      username,coalesce(settings#>>'{profile,displayName}','') AS "displayName",coalesce(settings->>'homeNickname','') AS nickname,
+      EXISTS(SELECT 1 FROM profile_pins WHERE user_id=${ownerId}) AS locked
     FROM users WHERE id=${ownerId}
   `;
   const rows = await db<ProfileRow[]>`
-    SELECT p.id,coalesce(nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name,
+    SELECT p.id,coalesce(nullif(member.settings->>'homeNickname',''),nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name,
       member.settings#>>'{profile,avatar}' AS artwork,pin.user_id IS NOT NULL AS locked,p.libraries,p.maximum_rating,p.hide_unrated,
       member.password_hash IS NOT NULL AS linked,
-      member.password_hash IS NOT NULL AND pin.user_id IS NULL AND NOT EXISTS(SELECT 1 FROM home_remembered_accounts r
-        WHERE r.session_id=${session?.sessionId ?? null} AND r.user_id=member.id) AS password_required,
       member.username AS linked_username,
       p.claim_expires_at > now() AS claim_pending,
       member.disabled OR p.admin_suspended OR NOT coalesce(member.membership_expires_at>now(),true) AS unavailable,
@@ -159,11 +160,9 @@ export async function homeProfilePicker(ownerId: string, manage=false, session?:
       AND coalesce(member.membership_expires_at > now(),true))
     ORDER BY p.created_at,p.id
   `;
-  const ownerPassword = !session?.ownerVerified && !owner?.remembered;
   // Everyone in the home can open the picker, so it carries no access settings.
   const profiles = rows.map((row): Profile => ({
     id: row.id, name: row.name, artwork: profileArtwork(row.artwork), locked: row.locked,
-    hasPassword: row.linked, passwordRequired: row.password_required,
     libraries: manage ? row.libraries : [], maximumRating: !manage || row.maximum_rating === null ? 'none'
       : row.maximum_rating === 0 ? 'all' : String(row.maximum_rating) as Profile['maximumRating'],
     hideUnrated: manage && row.hide_unrated, unavailable:row.unavailable,
@@ -173,7 +172,8 @@ export async function homeProfilePicker(ownerId: string, manage=false, session?:
     linkedAccount: manage && row.linked && row.linked_username ? { username: row.linked_username } : undefined,
   }));
   profiles.unshift({
-    id: primaryProfile, name: owner.name, artwork: profileArtwork(owner.avatar), locked: owner.locked, hasPassword: true, passwordRequired: !owner.locked && ownerPassword, remembered: manage ? owner.remembered : undefined, libraries: [], maximumRating: 'none', hideUnrated: false,
+    id: primaryProfile, name: owner.name, artwork: profileArtwork(owner.avatar), locked: owner.locked, hasPassword: true, passwordRequired: !owner.locked && !session?.ownerVerified, libraries: [], maximumRating: 'none', hideUnrated: false,
+    account: manage ? { username: owner.username, displayName: owner.displayName, nickname: owner.nickname } : undefined,
   });
   return profiles;
 }
@@ -474,36 +474,30 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
   const requested = checked(v.union([uuid,v.literal(primaryProfile)]),id);
   const pin = digits == null ? null : checked(pinSchema,digits);
   const token = randomToken(), tokenHash = await hashToken(token), currentHash = await hashToken(currentToken);
-  let verified: string | undefined;
+  let ownerPassword = false;
   if (password) {
-    const [account] = requested === primaryProfile
-      ? await getSql()`SELECT id,username FROM users WHERE id=${context.ownerId}`
-      : await getSql()`SELECT u.id,u.username FROM home_profiles p JOIN users u ON u.id=p.member_id
-          WHERE p.id=${requested} AND p.owner_id=${context.ownerId} AND u.password_hash IS NOT NULL`;
-    if (!account) throw new AppError(404,profileMissing);
-    const member = await verifyPassword({username:account.username,password},`home:${context.ownerId}:${requested}`);
-    if (member.id === account.id) verified = member.id;
+    if (requested !== primaryProfile) throw new AppError(400,'Only the owner profile opens with a password.');
+    const [owner] = await getSql()`SELECT username FROM users WHERE id=${context.ownerId}`;
+    if (!owner) throw new AppError(404,profileMissing);
+    ownerPassword = (await verifyPassword({username:owner.username,password},`home:${context.ownerId}`)).id === context.ownerId;
   }
   const result = await getSql().begin(async tx => {
     await requireFeature(context.ownerId,'homeProfiles',tx);
     const [session] = await tx`SELECT id,expires_at,home_owner_verified FROM sessions WHERE id=${context.sessionId}
       AND user_id=${context.ownerId} AND token_hash=${currentHash} AND expires_at>now() FOR UPDATE`;
     if (!session) return { error: new AppError(401,'Sign in again to choose a profile.') };
-    const [selected] = requested === primaryProfile ? [{id:null,member_id:context.ownerId,linked:true}]
-      : await tx`SELECT p.id,p.member_id,m.password_hash IS NOT NULL AS linked FROM home_profiles p JOIN users m ON m.id=p.member_id AND m.role='user' AND NOT m.disabled
+    const [selected] = requested === primaryProfile ? [{id:null,member_id:context.ownerId}]
+      : await tx`SELECT p.id,p.member_id FROM home_profiles p JOIN users m ON m.id=p.member_id AND m.role='user' AND NOT m.disabled
           AND coalesce(m.membership_expires_at>now(),true) WHERE p.id=${requested} AND p.owner_id=${context.ownerId}
           AND (m.password_hash IS NOT NULL OR NOT p.admin_suspended AND coast_managed_schedule_open(p.policy))
           FOR UPDATE OF p`;
     if (!selected) return { error:new AppError(404,profileMissing) };
     const userId: string = selected.member_id;
     const [saved] = await tx`SELECT pin_hash,failures,retry_at FROM profile_pins WHERE user_id=${userId} FOR UPDATE`;
-    // A PIN is always asked for when one is set. Otherwise a Coast account opens with its password.
-    const passwordVerified = selected.linked && verified === userId;
-    if (selected.linked && !saved && !passwordVerified && !(requested === primaryProfile && session.home_owner_verified)) {
-      const [remembered] = await tx`SELECT 1 FROM home_remembered_accounts WHERE session_id=${session.id} AND user_id=${userId}`;
-      if (!remembered) return { error:new AppError(403,'Enter the account password to open this profile.') };
-    }
-    if (saved && !passwordVerified) {
+    // Other profiles without a PIN open freely. The owner's also manages the home, so it needs the password.
+    if (requested === primaryProfile && !saved && !ownerPassword && !session.home_owner_verified)
+      return { error:new AppError(403,'Enter the account password to open the owner profile.') };
+    if (saved && !ownerPassword) {
       const locked = saved.retry_at && new Date(saved.retry_at) > new Date();
       if (locked) return { error:new AppError(429,profileWait) };
       if (!pin) return { error:new AppError(403,'Enter the profile PIN.') };
@@ -576,27 +570,23 @@ export async function unlinkHomeMember(actor: SessionUser, id: unknown, asMember
     // Return a shared device to the picker instead of ending the owner's sign-in.
     if (asMember && sessionId) await tx`UPDATE sessions SET home_picker=true,home_profile_id=null,home_owner_verified=false,
       previous_token_hash=null,previous_valid_until=null WHERE id=${sessionId} AND home_profile_id=${profileId}`;
-    await forgetRememberedPassword(tx,profile.member_id);
     await tx`DELETE FROM home_profiles WHERE id=${profileId}`;
   });
 }
 
 // These act on the signed-in account, which on a shared device is the profile open there.
-export async function listOwnHomeProfiles(user: SessionUser, home?: HomeSession): Promise<OwnProfile[]> {
-  const device = home?.profileId ? home.sessionId : null;
-  const rows = await getSql()<{id:string;name:string;home:string;avatar:string|null;locked:boolean;managed:boolean;here:boolean;others:number}[]>`
-    SELECT p.id,coalesce(nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name,
+export async function listOwnHomeProfiles(user: SessionUser): Promise<OwnProfile[]> {
+  const rows = await getSql()<{id:string;name:string;home:string;avatar:string|null;locked:boolean;managed:boolean;username:string;displayName:string;nickname:string}[]>`
+    SELECT p.id,coalesce(nullif(member.settings->>'homeNickname',''),nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name,
       coalesce(nullif(owner.settings#>>'{profile,displayName}',''),owner.username) AS home,
       member.settings#>>'{profile,avatar}' AS avatar,member.password_hash IS NULL AS managed,
-      EXISTS(SELECT 1 FROM profile_pins WHERE user_id=member.id) AS locked,
-      EXISTS(SELECT 1 FROM home_remembered_accounts WHERE user_id=member.id AND session_id=${device}) AS here,
-      (SELECT count(*)::int FROM home_remembered_accounts r JOIN sessions s ON s.id=r.session_id
-        WHERE r.user_id=member.id AND s.user_id=p.owner_id AND s.expires_at>now() AND s.id IS DISTINCT FROM ${device}::uuid) AS others
+      member.username,coalesce(member.settings#>>'{profile,displayName}','') AS "displayName",coalesce(member.settings->>'homeNickname','') AS nickname,
+      EXISTS(SELECT 1 FROM profile_pins WHERE user_id=member.id) AS locked
     FROM home_profiles p JOIN users owner ON owner.id=p.owner_id JOIN users member ON member.id=p.member_id
     WHERE p.member_id=${user.id}
   `;
   return rows.map(row => ({ id:row.id, name:row.name, home:row.home, artwork:profileArtwork(row.avatar), locked:row.locked,
-    managed:row.managed, remembered:device && !row.managed ? row.here : undefined, rememberedDevices:row.others }));
+    managed:row.managed, account:row.managed ? undefined : { username:row.username, displayName:row.displayName, nickname:row.nickname } }));
 }
 
 export async function saveOwnHomeProfile(user: SessionUser, input: unknown) {
@@ -610,30 +600,6 @@ export async function saveOwnHomeProfile(user: SessionUser, input: unknown) {
     return image === undefined ? undefined : setAccountImage(tx,user.id,image);
   });
   await pruneReplaced(replaced);
-}
-
-/** Let this device reopen the profile that is open on it without asking for the account password. */
-export async function rememberOnDevice(user: SessionUser, home: HomeSession, remember: boolean) {
-  if (!remember) {
-    await getSql()`DELETE FROM home_remembered_accounts WHERE session_id=${home.sessionId} AND user_id=${user.id}`;
-    return;
-  }
-  // Recheck what is open, because another tab may have switched profile. A PIN is always asked for instead.
-  await getSql()`INSERT INTO home_remembered_accounts(session_id,user_id)
-    SELECT s.id,u.id FROM sessions s LEFT JOIN home_profiles p ON p.id=s.home_profile_id
-      JOIN users u ON u.id=coalesce(p.member_id,s.user_id) AND u.password_hash IS NOT NULL
-    WHERE s.id=${home.sessionId} AND u.id=${user.id} AND NOT s.home_picker AND s.expires_at>now()
-      AND NOT EXISTS(SELECT 1 FROM profile_pins WHERE user_id=u.id)
-    ON CONFLICT DO NOTHING`;
-}
-
-export async function forgetOwnHomeDevices(user: SessionUser, id: unknown) {
-  const profileId = checked(uuid,id);
-  await getSql().begin(async tx => {
-    const [profile] = await tx`SELECT 1 FROM home_profiles WHERE id=${profileId} AND member_id=${user.id}`;
-    if (!profile) throw new AppError(404,profileMissing);
-    await forgetRememberedPassword(tx,user.id);
-  });
 }
 
 async function skipsSingleProfilePicker(ownerId: string) {

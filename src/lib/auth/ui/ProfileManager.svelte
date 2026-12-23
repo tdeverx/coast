@@ -231,10 +231,20 @@
 
 {#snippet identityFields(profile: Profile | OwnProfileDraft)}
   <AuthSurface>
-    <InlineField label="Profile name" icon="user">
-      <input name="name" placeholder="Profile name" maxlength="60" required bind:value={profile.name} />
-    </InlineField>
+    {#if profile.account}
+      <InlineField label="Display name" icon="user">
+        <input name="displayName" placeholder={profile.account.username} maxlength="60" autocomplete="off" bind:value={profile.account.displayName} />
+      </InlineField>
+      <InlineField label="Nickname" icon="smile">
+        <input name="nickname" placeholder="Nickname (optional)" maxlength="60" autocomplete="off" bind:value={profile.account.nickname} />
+      </InlineField>
+    {:else}
+      <InlineField label="Profile name" icon="user">
+        <input name="name" placeholder="Profile name" maxlength="60" required bind:value={profile.name} />
+      </InlineField>
+    {/if}
   </AuthSurface>
+  {#if profile.account}<p class="settings-field-help">Your nickname only shows when switching profiles.</p>{/if}
   <AuthSurface>
     <button class="menu-row" type="button" onclick={() => screen = 'artwork'}>
       <Avatar name={profile.name || '?'} src={profile.artwork?.image} size={28} />
@@ -246,14 +256,9 @@
 
 {#snippet pinFields(profile: ProfileDraft | OwnProfileDraft, saved: boolean | undefined, managed: boolean)}
   <SettingsSwitch label="Require a PIN" icon="key" bind:checked={profile.locked} descriptionBelow
-    description={managed || profile.locked ? undefined : saved ? 'Turning this off lets anyone on a device that remembers your password open your account.' : 'Off, so your Coast password opens this profile.'} />
+    description={managed || profile.locked ? undefined : ownDraft ? 'Without a PIN, anyone using this home can open your full account.' : 'Off, so your Coast password opens this profile.'} />
   {#if !previewPassword && profile.locked && (saved || profile.pin)}
     <AuthSurface anchor><Button size="segment" onclick={() => screen = 'profile-pin'}>{managed && !ownDraft ? 'Reset PIN' : 'Change PIN'}</Button></AuthSurface>
-  {/if}
-  {#if !profile.locked && profile.remembered !== undefined}
-    <SettingsSwitch label="Remember password" icon="userCheck" descriptionBelow
-      bind:checked={() => profile.remembered ?? false, remembered => profile.remembered = remembered}
-      description={profile.remembered ? 'Anyone on this device can open your account until it signs out.' : undefined} />
   {/if}
 {/snippet}
 
@@ -345,7 +350,7 @@
       {/if}
     {:else if member && screen === 'link-no-pin'}
       <ProfilePortrait name={member.name} image={member.artwork?.image} caption={member.name} />
-      <p class="settings-field-help centered">If a device remembers {member.name}’s password, anyone there can open the full account.</p>
+      <p class="settings-field-help centered">Without a PIN, anyone using this home can open {member.name}’s full account.</p>
       <AuthSurface>
         <button class="menu-row" type="button" disabled={working} onclick={() => screen = 'link-pin'}>
           <Icon name="key" size={16} /><span class="menu-action-label">Set a PIN</span><span class="menu-chevron"><Icon name="right" /></span>
@@ -389,21 +394,6 @@
         {@render identityFields(ownDraft)}
         {@render pinFields(ownDraft, ownOriginal?.locked, ownDraft.managed)}
         {#if !ownDraft.managed}
-          {#if !ownDraft.locked && ownDraft.rememberedDevices && actions.forgetDevices}
-            {@const forget = actions.forgetDevices}
-            {@const profileId = ownDraft.id}
-            <AuthSurface>
-              <button class="menu-row" type="button" disabled={working} onclick={() => void run(async () => {
-                await forget(profileId);
-                if (ownDraft) { ownDraft.rememberedDevices = 0; if (ownDraft.remembered) ownDraft.remembered = false; }
-              })}>
-                <Icon name="close" size={16} />
-                <span class="menu-row-copy"><span>Forget remembered password</span><small>{ownDraft.remembered === undefined
-                  ? ownDraft.rememberedDevices === 1 ? 'On one device' : `On ${ownDraft.rememberedDevices} devices`
-                  : ownDraft.rememberedDevices === 1 ? 'On one other device' : `On ${ownDraft.rememberedDevices} other devices`}</small></span>
-              </button>
-            </AuthSurface>
-          {/if}
           {#if actions.leave}
             {#if leaving}<p class="settings-field-help" role="alert">You’ll be removed from {ownDraft.home}’s home. Your Coast account and activity stay as they are.</p>{/if}
             <AuthSurface>

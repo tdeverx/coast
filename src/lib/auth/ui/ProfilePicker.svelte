@@ -222,7 +222,8 @@
       {/if}
     </div>
   {:else if needsPassword}
-    <form class="auth-stack password-form" onsubmit={unlockPassword}>
+    <!-- POST keeps the password out of the address if this is submitted before the page is ready. -->
+    <form class="auth-stack password-form" method="POST" onsubmit={unlockPassword}>
       <AuthSurface>
         <InlineField label="Account password" icon="key">
           <input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required />

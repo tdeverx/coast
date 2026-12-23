@@ -1,5 +1,5 @@
 {
-  "id": "2e34af39-e7f2-4bb7-864c-4486a217c0b3",
+  "id": "d0bdab60-7239-4913-a4ad-4b38c77230a8",
   "prevId": "966a1b84-dec0-4a49-9b5f-dfc45fbbeaab",
   "version": "7",
   "dialect": "postgresql",
@@ -4808,89 +4808,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.home_remembered_accounts": {
-      "name": "home_remembered_accounts",
-      "schema": "",
-      "columns": {
-        "session_id": {
-          "name": "session_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "home_remembered_accounts_user_idx": {
-          "name": "home_remembered_accounts_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "home_remembered_accounts_session_id_sessions_id_fk": {
-          "name": "home_remembered_accounts_session_id_sessions_id_fk",
-          "tableFrom": "home_remembered_accounts",
-          "tableTo": "sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "home_remembered_accounts_user_id_users_id_fk": {
-          "name": "home_remembered_accounts_user_id_users_id_fk",
-          "tableFrom": "home_remembered_accounts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "home_remembered_accounts_session_id_user_id_pk": {
-          "name": "home_remembered_accounts_session_id_user_id_pk",
-          "columns": [
-            "session_id",
-            "user_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

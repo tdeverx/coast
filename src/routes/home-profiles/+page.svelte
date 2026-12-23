@@ -43,7 +43,7 @@
       window.location.replace(manage ? '/home-profiles?manage=1' : String(result?.destination || '/'));
       return true;
     } catch (error) {
-      // The PIN or remembered password may have changed on another device.
+      // The PIN may have changed on another device.
       refreshed = undefined;
       await refreshRouteDependencies(['home-profiles']).catch(() => {});
       return error instanceof Error ? error.message : 'Could not open this profile.';

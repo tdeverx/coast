@@ -295,7 +295,6 @@ export async function updatePassword(
     await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${user.id}`;
     await sql`DELETE FROM sessions WHERE user_id=${user.id}
       OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${user.id})`;
-    await sql`DELETE FROM home_remembered_accounts WHERE user_id=${user.id}`;
     await sql`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${user.id} AND revoked_at IS NULL`;
   });
 }
@@ -403,7 +402,6 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     if (role !== target.role || disabled !== target.disabled || hash) {
       await transaction`DELETE FROM sessions WHERE user_id=${userId}
         OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${userId})`;
-      await transaction`DELETE FROM home_remembered_accounts WHERE user_id=${userId}`;
       await transaction`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;
     }
     return { ...publicUser(row), disabled: row.disabled, hasLocalPassword: !!row.password_hash };

@@ -1,11 +1,10 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  forgetOwnHomeDevices, listOwnHomeProfiles, rememberOnDevice, saveOwnHomeProfile,
+  listOwnHomeProfiles, saveOwnHomeProfile,
   cancelHomePromotion, changeManagedHomeSuspension, chooseHomeProfile, homeAccessScope, homeProfilePicker, listHomeLibraries, linkHomeMember,
   offerHomePromotion, revokeManagedHomeSessions, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
 } from '#lib/server/auth/home-profiles.server.js';
 import { SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookies.js';
-import { primaryProfile } from '#lib/auth/home-profile.js';
 import { authArtwork } from '#lib/auth/artwork.server.js';
 import { requireAdmin } from '#lib/server/auth/index.js';
 import { getFeatureConfig } from '#lib/server/features.js';
@@ -60,30 +59,24 @@ export const actions = {
         return { destination:session.managed ? '/library' : next.origin===url.origin && !next.pathname.startsWith('/home-profiles')
           ? next.pathname+next.search : '/for-you' };
       }
-      if (home.choosing && ['own','saveOwn','leave','forgetDevices'].includes(String(command)))
+      if (home.choosing && ['own','saveOwn','leave'].includes(String(command)))
         return fail(403,{error:'Open your profile to manage it.'});
-      if (command === 'own') return {own:await listOwnHomeProfiles(user,home)};
+      if (command === 'own') return {own:await listOwnHomeProfiles(user)};
       if (command === 'saveOwn') {
-        const input = JSON.parse(String(fields.get('profile')));
-        await saveOwnHomeProfile(user,input);
-        if (home.profileId && typeof input.remembered === 'boolean') await rememberOnDevice(user,home,input.remembered);
-        return {own:await listOwnHomeProfiles(user,home)};
-      }
-      if (command === 'forgetDevices') {
-        await forgetOwnHomeDevices(user,fields.get('id'));
-        return {own:await listOwnHomeProfiles(user,home)};
+        await saveOwnHomeProfile(user,JSON.parse(String(fields.get('profile'))));
+        return {own:await listOwnHomeProfiles(user)};
       }
       if (command === 'leave') {
         if (home.profileId && fields.get('id') !== home.profileId) return fail(403,{error:'Open that profile to leave its home.'});
         await unlinkHomeMember(user,fields.get('id'),true,home.profileId ? home.sessionId : undefined);
-        return home.profileId ? {destination:'/home-profiles'} : {own:await listOwnHomeProfiles(user,home)};
+        return home.profileId ? {destination:'/home-profiles'} : {own:await listOwnHomeProfiles(user)};
       }
       if (home.choosing || home.profileId || user.id !== home.ownerId || !home.ownerVerified)
         return fail(403,{ error:'Open the owner profile to manage this home.' });
       if (command === 'libraries') {
         const profiles = await managedProfiles();
         const [libraries,scope,own] = await Promise.all([listHomeLibraries(ownerId),homeAccessScope(ownerId),
-          adminOwner ? [] : listOwnHomeProfiles(user,home)]);
+          adminOwner ? [] : listOwnHomeProfiles(user)]);
         return {profiles,libraries,scope,own,libraryRecovery:user.role==='admin'
           ? 'In Settings → Maintenance, run Jellyfin’s Shared library task, then reopen profiles. The server API key and your connected Jellyfin account must both be valid.'
           : 'Ask a Coast administrator to verify the server API key and run Jellyfin’s Shared library task in Maintenance, then reopen profiles. Keep your own Jellyfin account connected.'};
@@ -92,7 +85,6 @@ export const actions = {
         const input = JSON.parse(String(fields.get('profile')));
         const previous = input?.id && typeof input.id==='string' ? (await managedProfiles()).find(profile=>profile.id===input.id) : undefined;
         const profile = await saveHomeProfile(user,input,adminOwner ?? undefined);
-        if (profile.id === primaryProfile && typeof input.remembered === 'boolean') await rememberOnDevice(user,home,input.remembered);
         let warning: string | undefined;
         if (previous?.access && input.access) {
           try {

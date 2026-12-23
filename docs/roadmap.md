@@ -151,7 +151,7 @@ Investigate optional two-way synchronization separately from sharing the media U
 ## Profiles and playback without personal tracking
 
 - **Home profiles** is an opt-in account experiment. It includes the profile picker, managed profiles with verified Jellyfin video library grants, parental controls, account images and optional PINs. Each profile manages itself from the shared panel. A managed profile keeps its own progress in Coast and can claim an independent Coast account with its existing identity and activity.
-- Existing Coast members can sign in to join a home and choose whether to set a PIN for opening their linked profile there. Without one, the profile opens with the member’s Coast password or a remembered device. They keep their own library access, history, progress, recommendations and provider connections. Either account can revoke the link.
+- Existing Coast members can sign in to join a home and choose whether to set a PIN for opening their linked profile there. Without one, anyone using the home can open it. They keep their own library access, history, progress, recommendations and provider connections. Either account can revoke the link.
 - Managed profiles use the invite provisioning pipeline to create their own Jellyfin user and play through that user’s connection. Owners and administrators share the scoped household editor. Coast checks library membership, access hours, tags and owner capabilities before serving content.
 - Link the provisioned Jellyfin identity to Seerr with owner-scoped request permissions and quotas.
 - Let an owner hand over a home to a linked Coast member. The previous owner stays as a linked profile. Managed profiles cannot own a home.
