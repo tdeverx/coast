@@ -250,6 +250,11 @@
   {#if !previewPassword && profile.locked && (saved || profile.pin)}
     <AuthSurface anchor><Button size="segment" onclick={() => screen = 'profile-pin'}>{managed && !ownDraft ? 'Reset PIN' : 'Change PIN'}</Button></AuthSurface>
   {/if}
+  {#if !profile.locked && profile.remembered !== undefined}
+    <SettingsSwitch label="Remember password" icon="userCheck" descriptionBelow
+      bind:checked={() => profile.remembered ?? false, remembered => profile.remembered = remembered}
+      description={profile.remembered ? 'Anyone on this device can open your account until it signs out.' : undefined} />
+  {/if}
 {/snippet}
 
 <div class="settings-frame manager">
@@ -390,10 +395,12 @@
             <AuthSurface>
               <button class="menu-row" type="button" disabled={working} onclick={() => void run(async () => {
                 await forget(profileId);
-                if (ownDraft) ownDraft.rememberedDevices = 0;
+                if (ownDraft) { ownDraft.rememberedDevices = 0; if (ownDraft.remembered) ownDraft.remembered = false; }
               })}>
                 <Icon name="close" size={16} />
-                <span class="menu-row-copy"><span>Forget remembered password</span><small>{ownDraft.rememberedDevices === 1 ? 'On one device' : `On ${ownDraft.rememberedDevices} devices`}</small></span>
+                <span class="menu-row-copy"><span>Forget remembered password</span><small>{ownDraft.remembered === undefined
+                  ? ownDraft.rememberedDevices === 1 ? 'On one device' : `On ${ownDraft.rememberedDevices} devices`
+                  : ownDraft.rememberedDevices === 1 ? 'On one other device' : `On ${ownDraft.rememberedDevices} other devices`}</small></span>
               </button>
             </AuthSurface>
           {/if}

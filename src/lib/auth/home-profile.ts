@@ -69,6 +69,8 @@ export type Profile = {
   hasPassword?: boolean;
   /** The Coast account password opens this profile when it has no PIN. */
   passwordRequired?: boolean;
+  /** This device remembers the owner's password. */
+  remembered?: boolean;
   unavailable?: boolean;
   jellyfinStatus?: string;
   access?: ManagedProfileAccess;
@@ -96,7 +98,9 @@ export type OwnProfile = {
   artwork?: ProfileArtwork;
   locked: boolean;
   managed: boolean;
-  /** Devices that remember this account's password in this home. */
+  /** This shared device remembers the password. Missing when signed in to the account itself. */
+  remembered?: boolean;
+  /** Other devices that remember this account's password in this home. */
   rememberedDevices: number;
 };
 export type OwnProfileDraft = OwnProfile & { pin?: string };

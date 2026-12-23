@@ -32,12 +32,12 @@
     return result.data;
   }
 
-  async function choose(id: string,pin?: string,password?: string,manage?: boolean,remember?: boolean) {
+  async function choose(id: string,pin?: string,password?: string,manage?: boolean) {
     if (manage && data.mayManage && !data.ownerPasswordRequired && !pin && !password) return true;
     try {
       const {stopPlayback} = await import('#lib/playback/client.svelte.js');
       await stopPlayback().catch(() => {});
-      const result = await send({command:'choose',id,...(pin ? {pin} : {}),...(password ? {password} : {}),...(remember ? {remember:'true'} : {}),
+      const result = await send({command:'choose',id,...(pin ? {pin} : {}),...(password ? {password} : {}),
         ...(data.next ? {next:data.next} : {})});
       if (manage && data.mayManage && !data.ownerPasswordRequired) return true;
       window.location.replace(manage ? '/home-profiles?manage=1' : String(result?.destination || '/'));

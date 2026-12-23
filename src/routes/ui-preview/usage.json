@@ -8,7 +8,7 @@
     "src/lib/analytics/RequestOutcomes.svelte": 2,
     "src/lib/auth/ui/AccountAccess.svelte": 3,
     "src/lib/auth/ui/AccountIdentity.svelte": 11,
-    "src/lib/auth/ui/AuthSurface.svelte": 144,
+    "src/lib/auth/ui/AuthSurface.svelte": 143,
     "src/lib/auth/ui/GlassSeparator.svelte": 10,
     "src/lib/auth/ui/ImportRow.svelte": 1,
     "src/lib/auth/ui/InviteCodeField.svelte": 1,

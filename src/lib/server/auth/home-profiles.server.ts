@@ -173,7 +173,7 @@ export async function homeProfilePicker(ownerId: string, manage=false, session?:
     linkedAccount: manage && row.linked && row.linked_username ? { username: row.linked_username } : undefined,
   }));
   profiles.unshift({
-    id: primaryProfile, name: owner.name, artwork: profileArtwork(owner.avatar), locked: owner.locked, hasPassword: true, passwordRequired: !owner.locked && ownerPassword, libraries: [], maximumRating: 'none', hideUnrated: false,
+    id: primaryProfile, name: owner.name, artwork: profileArtwork(owner.avatar), locked: owner.locked, hasPassword: true, passwordRequired: !owner.locked && ownerPassword, remembered: manage ? owner.remembered : undefined, libraries: [], maximumRating: 'none', hideUnrated: false,
   });
   return profiles;
 }
@@ -470,7 +470,7 @@ export async function beginHomePicker(ownerId: string, token: string) {
   });
 }
 
-export async function chooseHomeProfile(context: HomeSession, currentToken: string, id: unknown, digits: unknown, password?: string, remember=false) {
+export async function chooseHomeProfile(context: HomeSession, currentToken: string, id: unknown, digits: unknown, password?: string) {
   const requested = checked(v.union([uuid,v.literal(primaryProfile)]),id);
   const pin = digits == null ? null : checked(pinSchema,digits);
   const token = randomToken(), tokenHash = await hashToken(token), currentHash = await hashToken(currentToken);
@@ -503,8 +503,6 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
       const [remembered] = await tx`SELECT 1 FROM home_remembered_accounts WHERE session_id=${session.id} AND user_id=${userId}`;
       if (!remembered) return { error:new AppError(403,'Enter the account password to open this profile.') };
     }
-    if (passwordVerified && remember && !saved)
-      await tx`INSERT INTO home_remembered_accounts(session_id,user_id) VALUES(${session.id},${userId}) ON CONFLICT DO NOTHING`;
     if (saved && !passwordVerified) {
       const locked = saved.retry_at && new Date(saved.retry_at) > new Date();
       if (locked) return { error:new AppError(429,profileWait) };
@@ -584,19 +582,21 @@ export async function unlinkHomeMember(actor: SessionUser, id: unknown, asMember
 }
 
 // These act on the signed-in account, which on a shared device is the profile open there.
-export async function listOwnHomeProfiles(user: SessionUser): Promise<OwnProfile[]> {
-  const rows = await getSql()<{id:string;name:string;home:string;avatar:string|null;locked:boolean;managed:boolean;remembered:number}[]>`
+export async function listOwnHomeProfiles(user: SessionUser, home?: HomeSession): Promise<OwnProfile[]> {
+  const device = home?.profileId ? home.sessionId : null;
+  const rows = await getSql()<{id:string;name:string;home:string;avatar:string|null;locked:boolean;managed:boolean;here:boolean;others:number}[]>`
     SELECT p.id,coalesce(nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name,
       coalesce(nullif(owner.settings#>>'{profile,displayName}',''),owner.username) AS home,
       member.settings#>>'{profile,avatar}' AS avatar,member.password_hash IS NULL AS managed,
       EXISTS(SELECT 1 FROM profile_pins WHERE user_id=member.id) AS locked,
+      EXISTS(SELECT 1 FROM home_remembered_accounts WHERE user_id=member.id AND session_id=${device}) AS here,
       (SELECT count(*)::int FROM home_remembered_accounts r JOIN sessions s ON s.id=r.session_id
-        WHERE r.user_id=member.id AND s.user_id=p.owner_id AND s.expires_at>now()) AS remembered
+        WHERE r.user_id=member.id AND s.user_id=p.owner_id AND s.expires_at>now() AND s.id IS DISTINCT FROM ${device}::uuid) AS others
     FROM home_profiles p JOIN users owner ON owner.id=p.owner_id JOIN users member ON member.id=p.member_id
     WHERE p.member_id=${user.id}
   `;
   return rows.map(row => ({ id:row.id, name:row.name, home:row.home, artwork:profileArtwork(row.avatar), locked:row.locked,
-    managed:row.managed, rememberedDevices:row.remembered }));
+    managed:row.managed, remembered:device && !row.managed ? row.here : undefined, rememberedDevices:row.others }));
 }
 
 export async function saveOwnHomeProfile(user: SessionUser, input: unknown) {
@@ -610,6 +610,21 @@ export async function saveOwnHomeProfile(user: SessionUser, input: unknown) {
     return image === undefined ? undefined : setAccountImage(tx,user.id,image);
   });
   await pruneReplaced(replaced);
+}
+
+/** Let this device reopen the profile that is open on it without asking for the account password. */
+export async function rememberOnDevice(user: SessionUser, home: HomeSession, remember: boolean) {
+  if (!remember) {
+    await getSql()`DELETE FROM home_remembered_accounts WHERE session_id=${home.sessionId} AND user_id=${user.id}`;
+    return;
+  }
+  // Recheck what is open, because another tab may have switched profile. A PIN is always asked for instead.
+  await getSql()`INSERT INTO home_remembered_accounts(session_id,user_id)
+    SELECT s.id,u.id FROM sessions s LEFT JOIN home_profiles p ON p.id=s.home_profile_id
+      JOIN users u ON u.id=coalesce(p.member_id,s.user_id) AND u.password_hash IS NOT NULL
+    WHERE s.id=${home.sessionId} AND u.id=${user.id} AND NOT s.home_picker AND s.expires_at>now()
+      AND NOT EXISTS(SELECT 1 FROM profile_pins WHERE user_id=u.id)
+    ON CONFLICT DO NOTHING`;
 }
 
 export async function forgetOwnHomeDevices(user: SessionUser, id: unknown) {

@@ -16,7 +16,7 @@
     },
     "docs/experimental-features.md": {
       "previous": "42d61a439850e4b78825cce2118b50441f1811518769041f7ae7f72cac6a1104",
-      "current": "33bf1a2ab69900472d1ae53c17094ffd38346ee0016e0966a530e9b9fc1af914"
+      "current": "ac2a9f9f95d66b998d7d91812396eda1a3beb440158b5df5b009c08976dd0eda"
     },
     "docs/roadmap.md": {
       "previous": "72fdbb736f4a5ee8badeafd147fc6e275aba4d04d0486a7c34d2bf8a9171c0b3",
@@ -32,7 +32,7 @@
     },
     "src/lib/auth/home-profile.ts": {
       "previous": "91594efede65e6af97a1f636634b736a61d12b26f4c506b137b929a817e790c3",
-      "current": "3617c446f7bc59903ec2caf5388f45dd72f648cf2b259d9bb6e46a96b204f7fc"
+      "current": "e8febdf066a4bcc596f9d3759aa1bf46380a6959579be781ca2f6cc877abb537"
     },
     "src/lib/auth/ui/ProfileArtworkPicker.svelte": {
       "previous": "0d293dae24dac4f2830a26c8b0b5aaf3ad4c0ffb4f787a66babd0b4ee79f6315",
@@ -40,11 +40,11 @@
     },
     "src/lib/auth/ui/ProfileManager.svelte": {
       "previous": "46e25f5d1c4bd66267eefd7ab4da35ad82e61fa0b98d9f56356c9cd2e6a471f3",
-      "current": "a8b60c227774d5cf4bbc4a3dbab673890668a2eb9af81d7e04793d3f1fa50115"
+      "current": "1acf9f89520b78e19f4bfabc4d5c265c0e4100077b1b391318dcb781e0b3ee10"
     },
     "src/lib/auth/ui/ProfilePicker.svelte": {
       "previous": "1a8107700d00ab04dc053696c48b239e6ca3a2362facab72349a18d0a00cd70d",
-      "current": "ee9a260dd7852c948ad8f30b61aeed1fd772e32d4ac2e2c4d563bfb72c9c1543"
+      "current": "9e6ad57a576bd8167f3d052374caa63904c31f5c80236f9e330375882ec4bbf4"
     },
     "src/lib/core/profile/avatar-storage.server.ts": {
       "previous": "0fec4760ceda0a135ab43c1e6173971f0bcf196b3e1a1707efd026a4725770b0",
@@ -68,7 +68,7 @@
     },
     "src/lib/server/auth/home-profiles.server.ts": {
       "previous": "4288ce22f8ee8a78a5b518a60a642c7700c57ef720042bc0084a7ddc6784e9b5",
-      "current": "ec88de60103133b10d2293492fd30a62d9740022576e6f82174bab3b4fcd81f1"
+      "current": "2e2b0b61705207483adb87c336f3fe268680e2977d727383d7ef661a1b742cb5"
     },
     "src/lib/server/auth/index.ts": {
       "previous": "8d9df635c75571f531c2adc21101eb7a2889b263a5dc147e0824a98ae6b52f3a",
@@ -80,7 +80,7 @@
     },
     "src/lib/settings/HomeProfileSettings.svelte": {
       "previous": "1e6f71c68b810bf75069be4e7e7f3ad5236b645e1bff2b8920b724bbb848ba3d",
-      "current": "ee88eddca4acfb31a1f3fcd52d94232c5cf7090a58de54fdca1ed9db8b07a1ff"
+      "current": "eeddba11a2a1bbf10214f179d0e7eb1618a7fdea30669b82f0c3bd9cda51b80f"
     },
     "src/lib/settings/SettingsOverview.svelte": {
       "previous": "5e718990d3a474fb87f521be88576535d4110234f9532a7e544ef83c3fd3626f",
@@ -136,11 +136,11 @@
     },
     "src/routes/home-profiles/+page.server.ts": {
       "previous": "68f3983371354b2e314f9fdd8ca794bf55c59fcc9e2bddf1723c05a16e94df87",
-      "current": "79b5eed8c7b90604332c392e371c7f7381985f576ab13b6816c36e727851c908"
+      "current": "105f2c605921effaaa9b0147bfd89ec1c4dd83ad0dbef6d6e81333c9b7761059"
     },
     "src/routes/home-profiles/+page.svelte": {
       "previous": "4d1b473372d99bfe2148351547640b7c2bc92ebe66c8ee8d9c3e8d8d0f846d32",
-      "current": "e541e398e740d19981e01ae03663676d45eb651ff290e90bbf99352c9817f38b"
+      "current": "fd005aade18dfcf89a72e5f9626c56df85af1accaac65c3eca0a5bc4386412b9"
     },
     "src/routes/login/+page.server.ts": {
       "previous": "cd37f49be89649e7f1b70c4cdb0ba64fd9f8fcdc3acc69109a81a6989342db83",
@@ -184,7 +184,7 @@
     },
     "src/routes/ui-preview/usage.json": {
       "previous": "e578f85384bfe2e3b302d69bbd63491791b4c82f3d91f6aacf2c4e55418f93c6",
-      "current": "969d20b9eeb084f660fcda971bb36410cca0d806879449ded2562594f3fb6ec4"
+      "current": "5b0196c2a798c9ad694e9e0a53e20de4dd2a6d3595640add46f9923594df0db9"
     },
     "tests/avatar-picker-lifetime.test.ts": {
       "previous": "b706d2b9825363b4f81b43a0b8f2b063d1fc5a1a53d770ccf7367bb3aa7f4321",
@@ -192,7 +192,7 @@
     },
     "tests/home-profiles-db.test.ts": {
       "previous": "fb395b317c56a0408bbc0ddcf08a5ac0eacf1bfb7ed1c2189aed1926219128da",
-      "current": "1e096360c4343928cc632988bcaa8ec3e439dcf4500e98bd37e3b80d898f272d"
+      "current": "dd9d227def51f39909549c3df16dcadd6ad142347dab147e18e19790f351c4e3"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "ae665d67aa234624f70c3376a22358dad5177632c0c926694a0924c738684307",

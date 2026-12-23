@@ -12,7 +12,6 @@
   import ProfileManager from './ProfileManager.svelte';
   import ProfilePin from './ProfilePin.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
-  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import type { HomeAccessScope, Profile, ProfileLibrary, ProfileManagerActions } from '#lib/auth/home-profile.js';
 
   let { profiles, libraries, ownerId, actions, onreturn, returnUrl, pickerUrl, openManager = false,
@@ -20,7 +19,7 @@
     profiles: Profile[]; libraries?: ProfileLibrary[]; ownerId: string; actions?: ProfileManagerActions;
     onreturn?: () => void; returnUrl?: string; pickerUrl: string; openManager?: boolean;
     previewPin?: string; previewPassword?: string;
-    onchoose: (id: string, pin?: string, password?: string, manage?: boolean, remember?: boolean) => boolean | string | Promise<boolean | string>;
+    onchoose: (id: string, pin?: string, password?: string, manage?: boolean) => boolean | string | Promise<boolean | string>;
     onmanage?: () => void;
     onopenmanager?: () => void;
     scope?: HomeAccessScope;
@@ -31,7 +30,6 @@
   let unlocked = $state<string>();
   let verifyingOwner = $state(false);
   let usingPassword = $state(false);
-  let rememberPassword = $state(false);
   let managing = $state(untrack(() => openManager));
   let grid = $state<HTMLUListElement>();
   let pending = $state(false);
@@ -76,12 +74,12 @@
     if (unlocked && unlocked !== selected?.id) unlocked = undefined;
   });
 
-  async function selectProfile(id: string, pin?: string, password?: string, manage = false, remember = false) {
+  async function selectProfile(id: string, pin?: string, password?: string, manage = false) {
     if (pending) return false;
     pending = true;
     failure = '';
     try {
-      const result = await onchoose(id, pin, password, manage, remember);
+      const result = await onchoose(id, pin, password, manage);
       if (result === true) {
         if (manage) {
           verifyingOwner = false;
@@ -116,12 +114,11 @@
     event.preventDefault();
     if (!(event.currentTarget instanceof HTMLFormElement)) return;
     const password = String(new FormData(event.currentTarget).get('password') || '');
-    if (highlighted) void selectProfile(highlighted.id,undefined,password,verifyingOwner,rememberPassword && !highlighted.locked);
+    if (highlighted) void selectProfile(highlighted.id,undefined,password,verifyingOwner);
   }
 
   function resetPassword() {
     usingPassword = false;
-    rememberPassword = false;
     failure = '';
   }
 
@@ -227,16 +224,14 @@
   {:else if needsPassword}
     <form class="auth-stack password-form" onsubmit={unlockPassword}>
       <AuthSurface>
-        <InlineField label="Account password" icon="key"><input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required /></InlineField>
-        {#if !highlighted?.locked}<SettingsSwitch label="Remember on this device" icon="userCheck" bind:checked={rememberPassword} />{/if}
+        <InlineField label="Account password" icon="key">
+          <input name="password" type="password" placeholder="Coast password" autocomplete="current-password" required />
+          <Button size="icon" emphasis="subtle" type="submit" icon="arrow" label="Continue" title="Continue" disabled={pending} />
+        </InlineField>
       </AuthSurface>
-      {#if rememberPassword && !highlighted?.locked}
-        <p class="settings-field-help" role="status">Anyone here can open {highlighted?.name} until you sign out.</p>
+      {#if usingPassword && highlighted?.locked}
+        <div class="password-option"><AuthSurface anchor><Button size="segment" onclick={resetPassword}>Use PIN instead</Button></AuthSurface></div>
       {/if}
-      <div class="auth-actions">
-        {#if usingPassword && highlighted?.locked}<AuthSurface anchor><Button size="segment" onclick={resetPassword}>Use PIN instead</Button></AuthSurface>{/if}
-        <AuthSurface anchor><Button size="segment" type="submit" icon="arrow" label="Continue" title="Continue" disabled={pending} /></AuthSurface>
-      </div>
     </form>
   {:else if selected}
     <p class="selection-summary" role="status">{previewPin ? 'Profile selected' : pending ? 'Opening profile…' : ''}</p>
@@ -295,6 +290,7 @@
     pointer-events: none;
   }
   .profile-actions > :global(*) { pointer-events: auto; }
+  .password-option { display: grid; justify-items: center; }
   .password-fallback { display: grid; justify-items: center; margin-block-start: var(--auth-gap); }
   .selection-summary { margin: 0; text-align: center; color: var(--muted); }
 </style>

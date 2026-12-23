@@ -48,8 +48,8 @@
       if (profile.id === primaryProfile) await refreshRouteDependencies(['session','home-profiles']);
       return typeof result?.warning==='string' ? result.warning : undefined;
     },
-    async saveOwn({id,name,locked,pin,artwork}) {
-      await send({command:'saveOwn',profile:JSON.stringify({id,name,locked,pin,
+    async saveOwn({id,name,locked,pin,artwork,remembered}) {
+      await send({command:'saveOwn',profile:JSON.stringify({id,name,locked,pin,remembered,
         artwork:changedImage(artwork?.image,own.find(profile => profile.id === id)?.artwork?.image)})});
       await refreshRouteDependencies(['session','home-profiles']);
     },
