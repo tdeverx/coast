@@ -13,7 +13,7 @@
 </main>
 {#if !bare}<Review {at} {go} bind:amount />{/if}
 <style>
-  main { position: relative; height: 100dvh; overflow: auto; } .sky { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(#000, rgb(0 0 0 / .35)); animation: in .5s both; } @keyframes in { from { opacity: 0; } }
+  main { position: relative; height: 100dvh; overflow: hidden auto; } .sky { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(#000, rgb(0 0 0 / .35)); animation: in .5s both; } @keyframes in { from { opacity: 0; } }
   .stage { position: relative; min-height: 100%; display: grid; align-content: center; max-width: var(--w); margin-inline: auto; padding: 32px 16px 96px; }
   @media (max-width: 560px) { .stage { padding: 12px 8px 88px; align-content: start; } }
 </style>
