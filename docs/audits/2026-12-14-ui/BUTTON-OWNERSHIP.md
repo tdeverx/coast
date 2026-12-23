@@ -1,0 +1,34 @@
+# Button preview contract
+
+**Status:** Approved for the UI inventory after contract and browser checks. This is not a production migration or rollout approval.
+
+- StrictButton is the proposed public API. The existing renderer stays behind an explicit prop allowlist; legacy Button calls are unchanged. No caller class, inline style, arbitrary children, icon size, or parts. Existing menus and custom metric content stay on the legacy path until migrated.
+- Button geometry and button-specific effects live in button-owned.css. The shared palette, hover/pressed tint and glass defaults remain system-owned. Consumers may choose variants and position a wrapper, not style a Button or supply private tokens.
+- Busy disables activation and can provide busyIcon and busyLabel; omitted overrides fall back to the active content or the original. Base ink is 40%, matching Disabled. The shimmer always adds 20 opacity points. Busy peaks at 60%; Hover and Active at 100%. Ink is 70% at rest, 80% on hover or focus, and 60% on press. The default sweep is white; For You can use an artwork tint without becoming busy. Hover and Active repeat the softer sweep, starting with the band already in view. Hover stops when the pointer leaves. Busy, Hover and Active share the band size, gradient and cadence. The starting phase is fitted to the ink width so an icon and a wide label both begin with the band in view. Only ink opacity and colour can differ; destructive keeps its danger colour. Reduced motion skips the sweeps and preserves the static opacity cues.
+- Run `node docs/audits/2026-12-14-ui/check-button-ownership.mjs` from the repo root. Preview builds already run it. Run `node docs/audits/2026-12-14-ui/check-button-contract.mjs` to verify allowed and rejected prop combinations. This syntax-based ownership policy catches direct overrides in the audit, not every possible global CSS or JS workaround. Production CI should run it over migrated source consumers when this moves out of the audit. Do not turn this into a blanket failure on existing production consumers before they are migrated.
+
+With the preview running, `node docs/audits/2026-12-14-ui/check-button-preview.mjs` checks the rendered press, Busy dimensions and painted shimmer, and circle variants. Set `BROWSER=webkit` to use WebKit; optionally set `BROWSER_EXECUTABLE` to an installed Playwright browser executable.
+
+## State and intent contract
+
+- Momentary feedback: Rest, Hover / Focus, Pressed. Active is the only persistent visual state. The active prop maps to aria-pressed for toggle actions, or to aria-expanded for buttons with popup or controls. Active holds 5% tint, 10% on hover and 15% on press for Glass only. Clear retains its current fill on press; it uses hover-level ink and an optional activeIcon. Otherwise use the filled variant of the same icon where supported. Open disclosures do not loop the shimmer. A changing command can opt into activeMode="action" and supply activeLabel, without aria-pressed; a real toggle keeps one accessible name.
+- Availability: Enabled, Disabled, Busy. Static is non-interactive content, with optional pointer feedback; it never takes focus or activates. Disclosures, toggle actions, form actions and links stay semantically distinct.
+- Intent: default or destructive. Destructive uses the shared danger colour and changes hover, Glass press and held-state tint without changing the glyph, label, or geometry, and composes with feedback and availability; it does not confirm or perform destructive operations by itself.
+- Before rolling out: verify keyboard and focus over actual artwork, touch, reduced motion, forced colours, long labels and zoom, link/form behaviour, and real disclosure focus/dismissal flows. The inventory shows appearance and attributes; it is not a full interaction fixture for menus and panels.
+
+Representative rollout checks: stable-name icon toggle with keyboard focus; genuine menu with focus return; async destructive submit with click/keyboard re-entry blocked and reduced-motion status; passive badge outside the tab order without stealing the card click. Check both finishes on bright, dark and busy artwork before choosing any additional focus cue.
+
+Label owns the named size, typography and icon stroke scale. Button hands Label a content specification and keeps its own geometry, hit area and states. Icon remains an internal glyph renderer. Brand and TextLink use Label in the preview. Linked headings keep a semantic heading around Label’s native anchor, preserving their destination and accessible name. TextLink disclosure actions remain native buttons.
+
+
+### shared label ink
+
+**Status:** Approved for the local UI inventory. Production adoption is separate.
+Label renders a span by default or a native anchor with `href`. Do not nest its link mode inside a button or link. Use semantic heading tags for level; Heading and Large share a glyph preset, not a text preset.
+Button owns hover/active/busy timing and feeds the shared ContentShimmer through Label. Rows own loading, `aria-busy` and any status announcement. They can pass shimmer only to the ink that is loading. Plain labels sit at 80% ink; danger is an optional colour, not an interaction state.
+
+Links have no surface fill or underline. Keyboard focus keeps the visible outline and 80% ink. Pointer hover uses the shared sweep over the same 80% hover ink as Button. Row loading automatically engages the shared sweep. The Label inventory applies mode, state and tone from the right column to one persistent size grid. Link mode supports icon-only or text with icon; plain mode also supports text alone. The Busy state represents row loading and is independent of either mode and matches Button at 40% base ink with a 20-point shimmer peak.
+
+Plain Labels can lead or trail, defaulting to leading. Links always trail. Custom inline icons match the text size. The standard inline chevron follows Heading’s painted-ink to text-size ratio and sits 4 px from the text box after accounting for SVG whitespace. The tip lines up with the rendered text ink’s vertical centre on single-line links. Link chevrons use a 3.5 unit outline, except Heading at 2.5. Other glyphs keep the shared Label stroke. Icon-only links retain the full preset glyph size. An href with text uses the standard chevron unless a different icon is supplied. Inline link text and custom icons rest at 70%; the trailing chevron rests at 40%. Both use 80% on hover or focus. Link press uses Button’s 60% ink and 1.25 px content blur without adding a fill. Busy hides an inline link chevron while retaining its layout space. Icon-only links use 70% at rest.
+
+Constrained icon-and-text labels truncate text to one line with an ellipsis, preserving both the full accessible string and the icon’s size. Plain text-only labels keep their existing wrapping.

@@ -44,7 +44,35 @@ export interface Scroller {
   readonly parent: number;
 }
 
-/** A rectangle, optionally rounded, that clips the items referring to it. */
+/** Matches the bounded loop in items.frag.glsl. */
+export const MAX_CLIP_POINTS = 64;
+export interface ClipPolygon {
+  /** Alternating local x/y coordinates, relative to the clip's bounding box. */
+  readonly points: readonly number[];
+  readonly evenOdd: boolean;
+}
+
+export function sameClipPolygon(a: ClipPolygon | undefined, b: ClipPolygon | undefined): boolean {
+  return a === b || (!!a && !!b && a.evenOdd === b.evenOdd &&
+    a.points.length === b.points.length && a.points.every((n, i) => n === b.points[i]));
+}
+
+/** Matches the bounded shader loop. Entries above the polygon range denote alpha masks. */
+export const MAX_MASK_STOPS = 16;
+export const MASK_CLIP_TAG = 128;
+export interface ClipMask {
+  /** Unit gradient position = dot(localPixels, axis.xy) + axis.z. */
+  readonly axis: readonly [number, number, number];
+  /** Alternating gradient positions and alpha values. */
+  readonly stops: readonly number[];
+}
+
+export function sameClipMask(a: ClipMask | undefined, b: ClipMask | undefined): boolean {
+  return a === b || (!!a && !!b && a.axis.every((n, i) => n === b.axis[i]) &&
+    a.stops.length === b.stops.length && a.stops.every((n, i) => n === b.stops[i]));
+}
+
+/** A rounded rectangle, polygon, or alpha gradient that clips the items referring to it. */
 export interface Clip {
   readonly id: number;
   /** The clip this one is nested in (0 for none). */
@@ -52,6 +80,8 @@ export interface Clip {
   readonly scroller: number;
   readonly rect: Rect;
   readonly radii: Radii;
+  readonly polygon?: ClipPolygon;
+  readonly mask?: ClipMask;
 }
 
 export interface BoxShadow {
@@ -87,6 +117,8 @@ export interface BoxItem extends ItemBase {
   /** Border widths, clockwise from the top. All zero for none. */
   readonly border: readonly [top: number, right: number, bottom: number, left: number];
   readonly borderColor: Rgba;
+  /** Overlay compositing for a captured generated edge. Other boxes use source-over. */
+  readonly overlay?: true;
   readonly shadows: readonly BoxShadow[];
 }
 
@@ -141,11 +173,36 @@ export type Appearance = "light" | "dark";
  * How a surface's glass looks. The page resolves every option to numbers before sending, so the
  * worker never guesses. `core/material.ts` turns a kind, an appearance and a size into these.
  */
+export const REFLECTION_EDGES = ["top", "bottom", "left", "right"] as const;
+export type ReflectionEdgeName = typeof REFLECTION_EDGES[number];
+/** Shine opacity, sheen opacity, shine spread, sheen spread, all as multipliers. */
+export type ReflectionEdge = readonly [number, number, number, number];
+export type ReflectionEdges = Partial<Record<ReflectionEdgeName, ReflectionEdge>>;
+export const DEFAULT_REFLECTION_EDGE: ReflectionEdge = [1, 1, 1, 1];
+
 export interface Material {
   readonly kind: MaterialKind;
   readonly appearance: Appearance;
   /** Gaussian sigma of the frost, CSS px. 0 for sharp (clear) glass. */
   readonly frost: number;
+  /** Experimental edge-in frost coverage, 0..1. Omitted means uniform frost. */
+  readonly frostSpread?: number;
+  /** Lower blur sample for cloud frost, CSS px. Zero uses the sharp backdrop. */
+  readonly frostLow?: number;
+  /** Opt-in scale-space blur study: maximum Gaussian sigma in screen CSS px. */
+  readonly progressiveBlur?: number;
+  /** Local direction from clear to maximum blur, clockwise degrees from right. */
+  readonly progressiveAngle?: number;
+  /** -1 builds the blur early; +1 holds clear longer. */
+  readonly progressiveCurve?: number;
+  /** Experimental optical microtexture strength, 0..1. */
+  readonly frostTexture?: number;
+  /** Apply surface texture in proportion to the local frost coverage. */
+  readonly textureFollowsFrost?: boolean;
+  /** Surface: none (0), satin (1), reeded (2), hammered (3), water (4), cross-reeded (5), seeded (6), rain (7), prismatic (8), glue-chip (9), linen (10), cast glass (11). */
+  readonly textureStyle?: number;
+  /** Pattern size multiplier, independent of refraction amplitude. Default 1. */
+  readonly textureScale?: number;
   /** How deep the rim's bend runs, CSS px. */
   readonly bezel: number;
   /**
@@ -155,6 +212,8 @@ export interface Material {
    */
   readonly pull: number;
   readonly falloff: number;
+  /** Optional blend around the stock circular rim, from soft (-1) to sharp (+1). */
+  readonly rimProfile?: number;
   /** Red/blue split of the rim's bend, 0..1. */
   readonly dispersion: number;
   /**
@@ -172,10 +231,16 @@ export interface Material {
   readonly gain: number;
   readonly curve: number;
   readonly saturation: number;
+  /** Optional gamma used to average Face, Surface and Reflection blur. */
+  readonly blurGamma?: number;
   /** The two specular rims of the bevel (top and bottom). */
   readonly shine: number;
   /** A soft sheen just inside the lit edges, screen-blended. */
   readonly sheen: number;
+  /** Each omitted edge keeps the stock reflection profile. */
+  readonly reflectionEdges?: ReflectionEdges;
+  /** Optional blur sigma for ambient reflection only, not the transmitted scene. */
+  readonly reflectionFrost?: number;
   /** The hairline just outside the edge: strength on the flanks, share kept at top and bottom. */
   readonly hairline: number;
   readonly hairlineCap: number;
@@ -259,6 +324,8 @@ export interface SurfaceFrame {
   readonly cast?: readonly [top: number, right: number, bottom: number, left: number];
   /** Whether items owned by this surface are drawn by the worker on top of the glass. */
   readonly labelsInGlass: boolean;
+  /** False when neither adaptation channel needs backdrop measurements. */
+  readonly meterBackdrop?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -29,9 +29,11 @@
  * - Not drawn: outlines and focus rings, inset shadows, border styles other than solid (dashed,
  *   dotted and double draw solid), per-side border colors (the first visible side's color is
  *   used), elliptical corners (the smaller radius is used), filters, backdrop filters, blend
- *   modes, masks and clip-path, background-clip: text (such text is invisible), scrollbars,
+ *   modes, masks other than a single supported alpha linear gradient, complex clip paths,
+ *   background-clip: text (such text is invisible), native scrollbars,
  *   iframes, native form control chrome (checkboxes, radios, ranges, select arrows), the
- *   caret and the selection highlight, ::before/::after content, ::backdrop, vertical writing
+ *   caret and the selection highlight, most pseudo-element content (except opted-in hard
+ *   ::after edge strokes; those support normal and overlay blending), ::backdrop, vertical writing
  *   modes, and text-stroke.
  * - Fonts: font-feature-settings, font-variation-settings and font-variant-numeric have no
  *   canvas equivalent; text using them may differ slightly in width.
@@ -57,6 +59,7 @@
 import type { DisplayListPatch, Rect, Rgba } from "../protocol";
 import { REFLECTION_REACH } from "../core/backdrop";
 import { isScripted } from "../scene/activity";
+import { AnimationTracks, type AnimationKey } from "./animation-tracks";
 import { isRevealStyle } from "../scene/ios/panel";
 import { transformOnlyChange } from "../scene/stacking";
 import type { Telemetry } from "../scene/telemetry";
@@ -112,6 +115,8 @@ export interface Capture {
   scrollDeltas(): Float32Array;
   /** Whether `scrollDeltas()` would now differ from `previous` (which it returned earlier). */
   scrolledFrom(previous: Float32Array): boolean;
+  /** Mark a scroller already moved by a caller, without requesting a second frame. */
+  noteScroll(element: Element): void;
   /** Recapture an element's subtree (or everything) before the next frame. */
   invalidate(element?: Element): void;
   /** Send pending patches now (the scene calls it before posting a frame). */
@@ -206,8 +211,8 @@ export function createCapture(
   const forced = new Set<Element>();
   /** Dirty elements whose animation just ended, checked under glass at the next flush. */
   const endedPending = new Set<Element>();
-  /** Elements with a CSS transition or animation running. */
-  const animating = new Set<Element>();
+  /** Multiple transitions and pseudo-elements can animate on the same DOM element. */
+  const animating = new AnimationTracks<Element>();
   const stickies = new Set<ElementRecord>();
   const watched = new WeakSet<Element>();
   const sized = new WeakSet<Element>();
@@ -480,24 +485,35 @@ export function createCapture(
   for (const type of ["load", "error", "input", "change", "toggle", "focusin", "focusout"])
     listen(root, type, deepen);
 
-  const began = (target: Element | null) => {
+  const began = (target: Element | null, key: AnimationKey) => {
     if (!target || ignored(target)) return;
-    animating.add(target);
+    animating.begin(target, key);
     host.requestFrame();
   };
-  const ended = (target: Element | null) => {
-    if (!target || !animating.delete(target)) return;
+  const ended = (target: Element | null, key: AnimationKey) => {
+    if (!target || !animating.end(target, key)) return;
     const marked = mark(target, "deep");
     if (marked) {
       endedPending.add(marked);
+      // The final pose can now be outside the lens, but its last painted position was inside.
+      // Force this refresh promptly while the lens still covers either pose.
+      if (underGlass(target) || underGlass(target, true)) forced.add(marked);
       schedule();
       host.requestFrame();
     }
   };
-  listen(root, "transitionrun", (event) => began(targetOf(event)));
-  listen(root, "animationstart", (event) => began(targetOf(event)));
+  const cssTrack = (event: Event) => {
+    if ("propertyName" in event) {
+      const transition = event as TransitionEvent;
+      return `transition:${transition.pseudoElement}:${transition.propertyName}`;
+    }
+    const animation = event as AnimationEvent;
+    return `animation:${animation.pseudoElement}:${animation.animationName}`;
+  };
+  for (const type of ["transitionrun", "animationstart"])
+    listen(root, type, (event) => began(targetOf(event), cssTrack(event)));
   for (const type of ["transitionend", "transitioncancel", "animationend", "animationcancel"])
-    listen(root, type, (event) => ended(targetOf(event)));
+    listen(root, type, (event) => ended(targetOf(event), cssTrack(event)));
 
   // Animations started from script (`element.animate()`, a page fading in over the one it
   // replaces) send no events: they are looked up at each flush, which every frame runs, and the
@@ -515,8 +531,8 @@ export function createCapture(
       if (shared !== null && target && root !== document.body && !root.contains(target)) continue;
       scripted.add(animation);
       if (!target || ignored(target)) continue;
-      began(target);
-      const done = () => ended(target);
+      began(target, animation);
+      const done = () => ended(target, animation);
       animation.addEventListener("finish", done, { once: true, signal });
       animation.addEventListener("cancel", done, { once: true, signal });
       animation.addEventListener("remove", done, { once: true, signal });
@@ -547,25 +563,43 @@ export function createCapture(
   listen(root, "pointerover", hover);
   listen(root, "pointerout", hover);
 
-  const scrolled = (state: ScrollerState) => {
+  // A scripted scroll can already have been drawn. Ignore its later native notification
+  // only if the element is still at exactly the position that was marked.
+  const noted = new WeakMap<Element, readonly [number, number]>();
+  const markScroller = (state: ScrollerState) => {
     state.moved = true;
     for (const record of state.sticky) stickies.add(record);
+  };
+  const wakeScroll = () => {
     if (host.onScrolled) host.onScrolled();
     else host.requestFrame();
   };
+  const scrolled = (state: ScrollerState) => {
+    markScroller(state);
+    wakeScroll();
+  };
+  const markElementScroll = (target: Element): boolean => {
+    if (ignored(target)) return false;
+    const state = frames.scrollerFor(target);
+    if (state) {
+      markScroller(state);
+      return true;
+    }
+    // Something that was not known to scroll did: capture it again as a scroller.
+    if (!walker.records.has(target) || !mark(target, "deep")) return false;
+    forced.add(target);
+    return true;
+  };
   const onElementScroll = (event: Event) => {
     const target = event.target;
-    if (target === document || target === document.documentElement || target === document.body)
+    if (!(target instanceof Element) || target === document.documentElement || target === document.body)
       return;
-    if (!(target instanceof Element) || ignored(target)) return;
-    const state = frames.scrollerFor(target);
-    if (state) scrolled(state);
-    else if (walker.records.has(target) && mark(target, "deep")) {
-      // Something that was not known to scroll did: capture it again as a scroller.
-      forced.add(target);
-      if (host.onScrolled) host.onScrolled();
-      else host.requestFrame();
+    const before = noted.get(target);
+    if (before) {
+      noted.delete(target);
+      if (before[0] === target.scrollLeft && before[1] === target.scrollTop) return;
     }
+    if (markElementScroll(target)) wakeScroll();
   };
   listen(root, "scroll", onElementScroll);
   const viewportScrolled = () => {
@@ -659,7 +693,7 @@ export function createCapture(
   }
 
   /** Whether an element's last captured box is under (or part of) any glass surface now. */
-  function underGlass(element: Element): boolean {
+  function underGlass(element: Element, liveBounds = false): boolean {
     let record = walker.records.get(element);
     for (let at: Element | null = element; !record && at; at = parentOf(at))
       record = walker.records.get(at);
@@ -679,7 +713,10 @@ export function createCapture(
       scroller = up.boxScroller;
     }
     const chain = frames.chain(scroller);
-    const now = shift(rect, -chain.x, -chain.y);
+    const live = liveBounds ? element.getBoundingClientRect() : null;
+    const now = live && live.width > 0 && live.height > 0
+      ? { x: live.left, y: live.top, width: live.width, height: live.height }
+      : shift(rect, -chain.x, -chain.y);
     // Glass off screen draws nothing: what is under it is captured once it is back, or when idle.
     if (owner === 0) return list.some((g) => g.onScreen && intersects(g.rect, now));
     // A surface's own content paints over its glass, so only glass painted after that surface
@@ -907,12 +944,18 @@ export function createCapture(
     // Animations under glass are captured every frame they run.
     findScripted();
     let animated = false;
-    for (const element of animating) {
+    for (const element of animating.keys()) {
       if (!element.isConnected) {
         animating.delete(element);
         continue;
       }
-      if (!underGlass(element)) continue;
+      // An animation entering from the far side need not intersect its last captured box.
+      // Check its live bounds and keep polling if its containing track passes under glass.
+      if (!underGlass(element) && !underGlass(element, true)) {
+        const track = element.parentElement;
+        if (track && underGlass(track, true)) animated = true;
+        continue;
+      }
       const marked = mark(element, "deep");
       if (marked) {
         forced.add(marked);
@@ -970,6 +1013,10 @@ export function createCapture(
   return {
     scrollDeltas: () => frames.deltas(),
     scrolledFrom: (previous) => frames.movedFrom(previous),
+    noteScroll(element) {
+      if (!destroyed && markElementScroll(element))
+        noted.set(element, [element.scrollLeft, element.scrollTop]);
+    },
     invalidate,
     flush,
     addSource: (element) => sources.add(element),

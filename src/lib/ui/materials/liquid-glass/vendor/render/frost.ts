@@ -35,6 +35,14 @@ import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
 
 /** Extra CSS px frosted around what glass needs, so small moves don't recompute. */
 const MARGIN = 64;
+/** Real Gaussian scale space for the progressive study; terminal level may be omitted. */
+export const PROGRESSIVE_SIGMAS = [1.5, 3.5, 7, 14, 24, 32] as const;
+export function progressiveSigmas(maximum = 0): readonly number[] {
+  if (maximum <= 0) return [];
+  const last = PROGRESSIVE_SIGMAS.findIndex(sigma => sigma >= maximum);
+  return last < 0 ? PROGRESSIVE_SIGMAS : PROGRESSIVE_SIGMAS.slice(0, last + 1);
+}
+
 /** Largest cell, CSS px; the downsample reads up to 8 × 8 bilinear taps per cell. */
 const MAX_CELL = 4;
 /** Cells per sigma, at least: the Gaussian spans 2.5 cells per sigma at the largest cell. */
@@ -109,6 +117,8 @@ interface Scratch {
 
 /** More separate boxes than this in an entry's validity and it is blurred afresh. */
 const MAX_VALID_BOXES = 12;
+/** Keep a few recent blend values, not a full texture for every slider position. */
+const MAX_RECENT_BLENDS = 3;
 
 export class FrostCache {
   private readonly down: WebGLProgram;
@@ -168,7 +178,8 @@ export class FrostCache {
     const cell = frostCell(sigma);
     const width = Math.max(1, Math.ceil(viewport.width / cell));
     const height = Math.max(1, Math.ceil(viewport.height / cell));
-    const id = `${key}|${sigma}|${gamma}`;
+    const family = `${key}|${sigma}|`;
+    const id = `${family}${gamma}`;
     let entry = this.entries.get(id);
     if (entry && (entry.width !== width || entry.height !== height)) {
       this.free(id, entry);
@@ -176,6 +187,14 @@ export class FrostCache {
     }
     const changed = entry !== undefined && entry.signature !== source.signature;
     if (!entry) {
+      // Don't evict anything a surface has already asked to sample this frame.
+      const stale = [...this.entries].filter(([entryId, candidate]) =>
+        entryId.startsWith(family) && candidate.usedAt < this.frame);
+      if (stale.length > MAX_RECENT_BLENDS) {
+        stale.sort((a, b) => a[1].usedAt - b[1].usedAt);
+        for (const [entryId, candidate] of stale.slice(0, -MAX_RECENT_BLENDS))
+          this.free(entryId, candidate);
+      }
       const blurred = createTarget(gl, width, height);
       const scaled = sigma / cell;
       const taps = frostTaps(sigma);

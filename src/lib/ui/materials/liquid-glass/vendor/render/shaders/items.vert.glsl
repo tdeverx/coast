@@ -82,7 +82,7 @@ int clipChain(int first, vec2 base, vec2 low, vec2 high, float margin) {
       && !(high.x > inHigh.x - radii.y && low.y < inLow.y + radii.y)
       && !(high.x > inHigh.x - radii.z && high.y > inHigh.y - radii.z)
       && !(low.x < inLow.x + radii.w && high.y > inHigh.y - radii.w);
-    if (peeling && inside) start = next;
+    if (peeling && inside && link.w == 0.0) start = next;
     else peeling = false;
     index = next;
   }
@@ -119,7 +119,7 @@ void main() {
   float pixel = 1.0 / (uScale * min(scale.x, scale.y));
 
   float grow = 0.0;
-  if (kind == 0) grow = pixel;
+  if (kind == 0 || kind == 3) grow = pixel;
   if (kind == 2) grow = aExtra.y + 3.0 * aExtra.x + max(abs(aExtra.z), abs(aExtra.w)) + pixel;
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
   vec2 origin = rect.xy - grow;

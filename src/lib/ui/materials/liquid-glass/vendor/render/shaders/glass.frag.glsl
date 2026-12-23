@@ -31,6 +31,10 @@
 precision highp float;
 precision highp int;
 
+#ifdef GLASS_PROGRESSIVE
+#define GLASS_SINGLE
+#endif
+
 #ifdef GLASS_SHADOW
 #define GLASS_MULTI
 #endif
@@ -47,12 +51,37 @@ uniform vec4 uFragToLocal;
 // local to the backdrop's uv and to the frost's uv: uv = local * xy + zw
 uniform vec4 uLocalToBackdrop;
 uniform vec4 uLocalToFrost;
+uniform vec4 uLocalToLowFrost;
 // local CSS px per output pixel, the width of the anti-aliasing ramp
 uniform float uPixel;
 
 uniform sampler2D uBackdrop;
+#ifdef GLASS_PROGRESSIVE
+// xy: direction, z: peak Gaussian sigma (CSS px), w: inverse averaging gamma.
+uniform vec4 uProgressiveParams;
+uniform float uProgressiveCurve;
+uniform sampler2D uProgressive0;
+uniform vec4 uLocalToProgressive0;
+uniform sampler2D uProgressive1;
+uniform vec4 uLocalToProgressive1;
+uniform sampler2D uProgressive2;
+uniform vec4 uLocalToProgressive2;
+uniform sampler2D uProgressive3;
+uniform vec4 uLocalToProgressive3;
+uniform sampler2D uProgressive4;
+uniform vec4 uLocalToProgressive4;
+uniform sampler2D uProgressive5;
+uniform vec4 uLocalToProgressive5;
+#endif
+
 uniform sampler2D uFrost;
 uniform int uFrosted;
+uniform sampler2D uLowFrost;
+uniform int uLowFrosted;
+uniform sampler2D uReflectionFrost;
+uniform int uReflectionFrosted;
+uniform vec4 uLocalToReflectionFrost;
+uniform float uInvReflectionGamma;
 // 1 / the gamma the frost was averaged in
 uniform float uInvFrostGamma;
 
@@ -89,6 +118,10 @@ uniform float uSmoothing[MAX_SHAPES];
 // 1 for dark glass, then the rim's bend: depth it runs (CSS px), inward pull at the edge as a
 // share of the corner radius, and the falloff's power
 uniform vec4 uOptics;
+uniform float uRimProfile;
+// x: frost coverage (-1 = uniform), y: texture strength, z: texture follows coverage, w: texture style.
+uniform vec4 uFrostSurface;
+uniform float uTextureScale;
 // The rim's red/blue split, the dimming layer between the backdrop and the glass (0..1, clear
 // glass over bright content), and the shadow's alpha
 uniform vec3 uParams;
@@ -96,6 +129,11 @@ uniform vec3 uParams;
 uniform vec4 uFace;
 // Lighting: specular rims, sheen, hairline on the flanks, hairline kept at top and bottom
 uniform vec4 uLighting;
+uniform vec4 uReflectionTop;
+uniform vec4 uReflectionBottom;
+uniform vec4 uReflectionLeft;
+uniform vec4 uReflectionRight;
+uniform float uReflectionMaxDepth;
 // Frosted glass's sharp share: in the middle, and added towards the rim
 uniform vec2 uSharp;
 // The light: its axis on screen (y down) and the strength of specular glass's highlight (0: none)
@@ -227,6 +265,79 @@ vec3 frostAt(vec2 local) {
   return textureLod(uFrost, local * uLocalToFrost.xy + uLocalToFrost.zw, 0.0).rgb;
 }
 
+vec3 lowFrostAt(vec2 local) {
+  return textureLod(uLowFrost, local * uLocalToLowFrost.xy + uLocalToLowFrost.zw, 0.0).rgb;
+}
+
+#ifdef GLASS_PROGRESSIVE
+// Match PROGRESSIVE_SIGMAS in frost.ts. Interpolate neighbouring Gaussian levels
+// in variance space so the local kernel retains the target second moment.
+// This is not an opacity ramp between an unblurred and maximally blurred copy.
+const float progressSigma[7] = float[7](0.0, 1.5, 3.5, 7.0, 14.0, 24.0, 32.0);
+vec3 progressiveTap(int level, vec2 local) {
+  vec3 color;
+  if (level == 0) color = pow(sharpAt(local), vec3(1.0 / uProgressiveParams.w));
+  else if (level == 1) color = textureLod(uProgressive0, local * uLocalToProgressive0.xy + uLocalToProgressive0.zw, 0.0).rgb;
+  else if (level == 2) color = textureLod(uProgressive1, local * uLocalToProgressive1.xy + uLocalToProgressive1.zw, 0.0).rgb;
+  else if (level == 3) color = textureLod(uProgressive2, local * uLocalToProgressive2.xy + uLocalToProgressive2.zw, 0.0).rgb;
+  else if (level == 4) color = textureLod(uProgressive3, local * uLocalToProgressive3.xy + uLocalToProgressive3.zw, 0.0).rgb;
+  else if (level == 5) color = textureLod(uProgressive4, local * uLocalToProgressive4.xy + uLocalToProgressive4.zw, 0.0).rgb;
+  else color = textureLod(uProgressive5, local * uLocalToProgressive5.xy + uLocalToProgressive5.zw, 0.0).rgb;
+  return color;
+}
+
+float progressivePosition(vec2 local, vec2 halfSize) {
+  vec2 axis = uProgressiveParams.xy;
+  float extent = max(dot(abs(axis), halfSize), 1.0);
+  return clamp(0.5 + 0.5 * dot(local, axis) / extent, 0.0, 1.0);
+}
+
+float progressiveSigmaAt(vec2 local, vec2 halfSize) {
+  float t = progressivePosition(local, halfSize);
+  // Move the midpoint without moving the endpoints. The smoothstep keeps
+  // both ends flat regardless of the bias of the monotonic remapping.
+  float gain = exp2(2.0 * uProgressiveCurve);
+  float ramp = t / mix(gain, 1.0, t);
+  return uProgressiveParams.z * smoothstep(0.0, 1.0, ramp);
+}
+
+vec3 progressiveAt(vec2 local, float sigma) {
+  int next = sigma <= 1.5 ? 1 : sigma <= 3.5 ? 2 : sigma <= 7.0 ? 3 : sigma <= 14.0 ? 4 : sigma <= 24.0 ? 5 : 6;
+  float variance = sigma * sigma;
+  float lo = progressSigma[next - 1] * progressSigma[next - 1];
+  float hi = progressSigma[next] * progressSigma[next];
+  float weight = clamp((variance - lo) / (hi - lo), 0.0, 1.0);
+
+  // Round the slope change where two interpolation segments meet. Away from a
+  // join this still costs two taps; at a join use three nonnegative weights
+  // that preserve the target variance without ringing around hard edges.
+  int knot = weight < 0.5 ? next - 1 : next;
+  if (knot > 0 && knot < 6) {
+    float center = progressSigma[knot] * progressSigma[knot];
+    float before = progressSigma[knot - 1] * progressSigma[knot - 1];
+    float after = progressSigma[knot + 1] * progressSigma[knot + 1];
+    float maximum = uProgressiveParams.z * uProgressiveParams.z;
+    // The following texture is only bound if the requested ramp passes this knot.
+    float span = min(0.25 * min(center - before, after - center), maximum - center);
+    float x = variance - center;
+    if (span > 0.0 && abs(x) < span) {
+      float right = (x + span) * (x + span) / (4.0 * span);
+      float lower = (right - x) / (center - before);
+      float upper = right / (after - center);
+      vec3 rounded = lower * progressiveTap(knot - 1, local)
+        + (1.0 - lower - upper) * progressiveTap(knot, local)
+        + upper * progressiveTap(knot + 1, local);
+      return pow(rounded, vec3(uProgressiveParams.w));
+    }
+  }
+
+  vec3 value = weight >= 1.0 ? progressiveTap(next, local) : progressiveTap(next - 1, local);
+  if (weight > 0.0 && weight < 1.0) value = mix(value, progressiveTap(next, local), weight);
+  return pow(value, vec3(uProgressiveParams.w));
+}
+
+#endif
+
 vec3 behindAt(vec2 local) {
   vec3 seen;
   if (uFrosted == 1) seen = pow(frostAt(local), vec3(uInvFrostGamma));
@@ -237,12 +348,13 @@ vec3 behindAt(vec2 local) {
 // The face's tone: a milky lift of the darks and a gain on luma, then saturation around the
 // toned luma. Clear glass is the identity.
 vec3 face(vec3 seen) {
-  if (uFace.x == 0.0) return seen; // Clear glass.
+  if (all(equal(uFace, vec4(0.0, 1.0, 0.0, 1.0)))) return seen;
   float l = dot(seen, LUMA);
   float tl = uFace.x + l * (uFace.y - uFace.z * l);
   // Recover subtle colors lost to frost, easing off on vivid pixels before channels clip.
   float chroma = max(max(seen.r, seen.g), seen.b) - min(min(seen.r, seen.g), seen.b);
-  float saturation = uFace.w * (1.0 - 0.38 * smoothstep(0.12, 0.72, chroma));
+  float chromaCompression = uFace.x > 0.0 ? 1.0 - 0.38 * smoothstep(0.12, 0.72, chroma) : 1.0;
+  float saturation = uFace.w * chromaCompression;
   return clamp(vec3(tl) + (seen - vec3(l)) * saturation, 0.0, 1.0);
 }
 
@@ -271,7 +383,17 @@ vec2 thumbRefraction(vec2 normal, float within, float size, float lift, bool tog
 float rimPull(float within, float radius) {
   float band = clamp(uOptics.y, 1.0, radius);
   float depth = clamp(within / band, 0.0, 1.0);
-  if (uOptics.w == 0.0) return radius * uOptics.z * lensProfile(within, band);
+  if (uOptics.w == 0.0) {
+    float stock = lensProfile(within, band);
+    if (uRimProfile != 0.0 && stock > 0.0) {
+      // Lift the middle of the roll gently; leave its first and last samples fixed.
+      float alternative = uRimProfile < 0.0
+        ? stock + 0.65 * stock * (1.0 - stock)
+        : pow(stock, 2.4);
+      stock = mix(stock, alternative, abs(uRimProfile));
+    }
+    return radius * uOptics.z * stock;
+  }
   // Past the band the pull is pow(0, falloff) = 0 (falloff >= 0.5): the whole interior.
   return depth < 1.0 ? radius * uOptics.z * pow(1.0 - depth, uOptics.w) : 0.0;
 }
@@ -298,15 +420,38 @@ float pressLight(float light, float tabLift) {
 // light axis. Regular glass already has a low-pass view of the scene. Average
 // in its stored gamma and decode once. On clear glass spread the taps across
 // a narrow fan so individual strokes have less influence.
-vec3 ambientRim(vec3 lit, vec2 p, Field f, float wash) {
+vec3 ambientFrostAt(vec2 local) {
+  if (uReflectionFrosted == 1) {
+    return textureLod(uReflectionFrost, local * uLocalToReflectionFrost.xy + uLocalToReflectionFrost.zw, 0.0).rgb;
+  }
+  return frostAt(local);
+}
+
+vec3 ambientRim(vec3 lit, vec2 p, Field f, float baseDepth) {
+  // Full control on flat edges; squared normal weights blend smoothly around corners.
+  vec4 vertical = f.n.y < 0.0 ? uReflectionTop : uReflectionBottom;
+  vec4 horizontal = f.n.x < 0.0 ? uReflectionLeft : uReflectionRight;
+  vec4 settings = mix(horizontal, vertical, f.n.y * f.n.y);
   vec2 edge = p - f.d * f.n;
+  float within = max(-f.d, 0.0);
+  float band = BEVEL * settings.z;
+  float depth = min(baseDepth * settings.w, 0.6 * min(f.h.x, f.h.y));
+  float bevel = rimCoverage(-f.d, band) / max(coverage(f.d), 1e-4);
+  float wash = depth > 0.0 ? max(0.0, 1.0 - within / depth) : 0.0;
+  vec2 offset = (edge - f.c) / max(f.h, vec2(1.0));
+  float lateral = dot(offset, vec2(-f.n.y, f.n.x));
+  float glint = 1.0 - smoothstep(0.0, 0.75, abs(lateral));
+  float weight = dot(vec2((0.66 + 0.20 * glint) * bevel, 0.30 * wash * wash), settings.xy);
+  if (weight <= 0.0) return lit;
   vec2 ray = f.n * REFLECTION_REACH;
   vec3 nearby;
-  if (uFrosted == 1) {
+  bool filtered = uReflectionFrosted == 1 || uFrosted == 1;
+  float invGamma = uReflectionFrosted == 1 ? uInvReflectionGamma : uInvFrostGamma;
+  if (filtered) {
     // The far tap counts in full: a glow a finger's width away still lights the rim.
-    vec3 far = frostAt(edge + ray);
-    nearby = max(0.42 * frostAt(edge + ray * 0.33) + 0.34 * frostAt(edge + ray * 0.66) + 0.24 * far, 0.62 * far);
-    nearby = pow(nearby, vec3(uInvFrostGamma));
+    vec3 far = ambientFrostAt(edge + ray);
+    nearby = max(0.42 * ambientFrostAt(edge + ray * 0.33) + 0.34 * ambientFrostAt(edge + ray * 0.66) + 0.24 * far, 0.62 * far);
+    nearby = pow(nearby, vec3(invGamma));
   } else {
     vec2 side = vec2(-ray.y, ray.x) * 0.10;
     nearby = 0.24 * sharpAt(edge + ray * 0.24 - side)
@@ -317,22 +462,179 @@ vec3 ambientRim(vec3 lit, vec2 p, Field f, float wash) {
   }
   // Only brighter, chromatic surroundings spill onto the face. Suppress
   // neutral text and stop a uniform wallpaper lighting itself twice.
-  vec3 local = behindAt(edge);
+  vec3 local = uReflectionFrosted == 1 ? pow(ambientFrostAt(edge), vec3(invGamma)) : behindAt(edge);
   float chroma = max(nearby.r, max(nearby.g, nearby.b)) - min(nearby.r, min(nearby.g, nearby.b));
   vec3 delta = max(nearby - local, vec3(0.0));
   float peak = max(delta.r, max(delta.g, delta.b));
   // Lift dim colors without changing their hue. Clear glass has no low-pass
   // texture to smooth small bright details, so keep its response gentler.
-  float gain = uFrosted == 1 ? inversesqrt(0.05 + peak) : 0.55;
+  float gain = filtered ? inversesqrt(0.05 + peak) : 0.55;
   vec3 spill = delta * (gain * smoothstep(0.008, 0.075, chroma));
-  float bevel = rimCoverage(-f.d, BEVEL) / max(coverage(f.d), 1e-4);
-  // Concentrate the brightest part where the edge faces straight out
-  // from the centre. The broad wash still follows the whole contour.
-  vec2 offset = (edge - f.c) / max(f.h, vec2(1.0));
-  float lateral = dot(offset, vec2(-f.n.y, f.n.x));
-  float glint = 1.0 - smoothstep(0.0, 0.75, abs(lateral));
-  float weight = (0.66 + 0.20 * glint) * bevel + 0.30 * wash * wash;
   return lit + (1.0 - lit) * spill * weight;
+}
+
+float surfaceHash(vec2 p) {
+  vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  v += dot(v, v.yzx + 33.33);
+  return fract((v.x + v.y) * v.z);
+}
+
+float surfaceNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(surfaceHash(i), surfaceHash(i + vec2(1, 0)), f.x),
+             mix(surfaceHash(i + vec2(0, 1)), surfaceHash(i + vec2(1)), f.x), f.y);
+}
+
+float cloudDensity(vec2 local, float veil) {
+  return mix(veil, surfaceNoise(local / 15.0 + vec2(13.1, 3.4)), 0.30);
+}
+
+float frostCoverage(vec2 local, float within, vec2 halfSize) {
+  float progress = uFrostSurface.x;
+  if (progress >= 1.0) return 1.0;
+  if (progress <= 0.0) return 0.0;
+
+  float depth = clamp(within / max(min(halfSize.x, halfSize.y), 1.0), 0.0, 1.0);
+  // First finish the irregular edge veil. Only then does the centre begin to fill.
+  float veil = surfaceNoise(local / 34.0 + vec2(4.3, 8.1));
+  float cloud = cloudDensity(local, veil);
+  const float edgePhaseEnd = 0.23;
+  float edgePhase = smoothstep(0.0, edgePhaseEnd, progress);
+  float edgeWidth = (0.24 + 0.30 * progress) * mix(0.76, 1.20, cloud);
+  float edge = 1.0 - smoothstep(0.012, edgeWidth, depth);
+  float edgeCover = 0.65 * edgePhase * edge * mix(0.85, 1.0, cloud);
+
+  float middle = clamp((progress - edgePhaseEnd) / (1.0 - edgePhaseEnd), 0.0, 1.0);
+  float arrival = clamp(0.39 * depth + 0.67 * smoothstep(0.17, 0.83, cloud), 0.0, 1.0);
+  const float feather = 0.24;
+  float reach = mix(-feather, 1.0 + feather, middle);
+  float cover = 1.0 - smoothstep(reach - feather, reach + feather, arrival);
+  // A faint precursor uses the same cloud field instead of laying a uniform white band.
+  float mist = 0.105 * smoothstep(0.0, 0.24, middle) * mix(0.23, 1.0, cloud);
+  return 1.0 - (1.0 - edgeCover) * (1.0 - mist) * (1.0 - cover);
+}
+
+vec2 glassTextureOffset(vec2 local, float style) {
+  if (style < 1.5) {
+    // Satin scatters fine detail in many small directions.
+    return 5.2 * (vec2(surfaceNoise(local / 3.4 + vec2(19.4, 7.3)),
+                       surfaceNoise(local / 3.4 + vec2(7.8, 20.5))) - 0.5);
+  }
+  if (style < 2.5) {
+    // Cylindrical vertical flutes. A second harmonic carves a narrower edge into each rib.
+    float phase = 6.2831853 * local.x / 13.0;
+    return vec2(7.8 * sin(phase) + 1.7 * sin(2.0 * phase), 0.0);
+  }
+  if (style < 3.5) {
+    // Jittered, rounded dimples. The footprint vanishes before its cell boundary.
+    vec2 uv = local / 22.0;
+    vec2 cell = floor(uv);
+    vec2 center = 0.5 + 0.19 * (vec2(surfaceHash(cell + vec2(10.0, 9.0)),
+                                    surfaceHash(cell + vec2(21.0, 5.0))) - 0.5);
+    vec2 d = fract(uv) - center;
+    d.y *= 1.12;
+    float radius = mix(0.28, 0.40, surfaceHash(cell));
+    float m = 1.0 - smoothstep(0.0, radius, length(d));
+    vec2 underlay = vec2(surfaceNoise(local / 12.0 + vec2(6.0, 3.1)),
+                         surfaceNoise(local / 12.0 + vec2(3.0, 17.1))) - 0.5;
+    return d * (100.0 * m * m) + 3.6 * underlay;
+  }
+  if (style < 4.5) {
+    // Broad waves flow through one another along different axes, like rolled water glass.
+    vec2 warped = local + 7.0 * vec2(sin(local.y / 39.0), sin(local.x / 47.0));
+    float a = dot(warped, vec2(0.091, 0.065));
+    float b = dot(warped, vec2(-0.052, 0.102)) + 0.8;
+    return 7.5 * sin(a) * vec2(0.81, 0.58) + 6.0 * sin(b) * vec2(-0.45, 0.89);
+  }
+  if (style < 5.5) {
+    // Two perpendicular reeded faces form a regular grid of little optical pillows.
+    vec2 phase = 6.2831853 * local / vec2(15.0, 19.0);
+    return vec2(6.8, 6.0) * sin(phase) + 1.35 * sin(2.0 * phase);
+  }
+  if (style < 6.5) {
+    // Sparse, trapped seeds act like tiny lenses. Most of the glass between seeds is clear.
+    vec2 uv = local / 17.0;
+    vec2 cell = floor(uv);
+    float seed = surfaceHash(cell + vec2(45.1, 8.9));
+    vec2 center = 0.5 + 0.38 * (vec2(surfaceHash(cell + vec2(11.2, 13.0)),
+                                    surfaceHash(cell + vec2(31.0, 24.2))) - 0.5);
+    vec2 d = fract(uv) - center;
+    d.y *= mix(0.86, 1.62, seed);
+    float r = mix(0.14, 0.29, seed);
+    float bump = 1.0 - smoothstep(0.0, r, length(d));
+    return step(0.36, seed) * (200.0 * bump * bump) * d;
+  }
+  if (style < 7.5) {
+    // Broken vertical rivulets start and stop independently.
+    float x = local.x / 19.0;
+    float column = floor(x);
+    float seed = surfaceHash(vec2(column, 1.8));
+    float xline = fract(x) - 0.5 - 0.25 * (seed - 0.5)
+                - 0.12 * sin(local.y / 32.0 + 9.0 * seed);
+    float y = local.y / mix(55.0, 112.0, seed) + 7.0 * seed;
+    float taper = smoothstep(0.04, 0.25, fract(y)) * (1.0 - smoothstep(0.66, 0.97, fract(y)));
+    float rib = 1.0 - smoothstep(0.02, 0.27, abs(xline));
+    return vec2(83.0 * xline, 1.6 * sin(y * 6.2831853)) * taper * rib * rib;
+  }
+  if (style < 8.5) {
+    // Alternating diagonal facets displace the artwork in planar steps with soft joins.
+    vec2 grid = vec2(dot(local, vec2(0.73, 0.68)), dot(local, vec2(-0.68, 0.73)));
+    vec2 facet = 2.0 * smoothstep(vec2(-0.20), vec2(0.20), sin(grid / vec2(4.6, 5.6))) - 1.0;
+    return 6.8 * facet.x * vec2(0.73, 0.68) + 3.8 * facet.y * vec2(-0.68, 0.73);
+  }
+  if (style < 9.5) {
+    // Glue-chip: static, asymmetric fronds formed from short, angled facets.
+    vec2 uv = local / 41.0;
+    vec2 cell = floor(uv);
+    float seed = surfaceHash(cell + vec2(21.3, 5.1));
+    float turn = 2.3 * seed - 1.1;
+    vec2 grain = vec2(cos(turn), sin(turn));
+    vec2 tangent = vec2(-grain.y, grain.x);
+    vec2 q = (fract(uv) - vec2(0.47, 0.52)) * 41.0;
+    float along = dot(q, grain);
+    float across = dot(q, tangent) + 1.7 * sin(along * 0.16 + seed);
+    float tine = sin((along - 0.83 * abs(across)) * (0.73 + 0.38 * seed));
+    float chip = 2.0 * smoothstep(-0.40, 0.40, tine) - 1.0;
+    float taper = (1.0 - smoothstep(1.0, 11.0, abs(across))) *
+                  (1.0 - smoothstep(9.0, 18.0, abs(along)));
+    vec2 cellEdge = 0.5 - abs(fract(uv) - 0.5);
+    taper *= smoothstep(0.0, 0.13, min(cellEdge.x, cellEdge.y));
+    return chip * taper * (5.8 * grain + 2.9 * sign(across) * tangent);
+  }
+  if (style < 10.5) {
+    // Linen: fine warp and weft alternately rise then disappear under each other.
+    vec2 uv = local / vec2(5.6, 6.6);
+    uv += 0.10 * vec2(surfaceNoise(local / 23.0), surfaceNoise(local / 24.0 + 18.0));
+    vec2 phase = 6.2831853 * uv;
+    vec2 strand = sin(phase);
+    float weave = cos(phase.x * 0.5) * cos(phase.y * 0.5);
+    return strand * vec2(1.95 + 0.95 * weave, 1.72 - 0.88 * weave) +
+           0.43 * sin(phase * 2.0);
+  }
+  // Cast glass: a few broad irregular optical planes meet at softened seams.
+  vec2 uv = local / 51.0;
+  vec2 cell = floor(uv);
+  vec2 f = fract(uv);
+  vec2 first = cell, second = cell;
+  float d1 = 4.0, d2 = 4.0;
+  for (int j = -1; j <= 1; ++j) {
+    for (int i = -1; i <= 1; ++i) {
+      vec2 tile = vec2(float(i), float(j));
+      vec2 seed = cell + tile;
+      vec2 pivot = 0.22 + 0.56 * vec2(surfaceHash(seed + vec2(9.7, 12.3)),
+                                      surfaceHash(seed + vec2(20.2, 3.4)));
+      vec2 delta = tile + pivot - f;
+      float d = dot(delta, delta);
+      if (d < d1) { d2 = d1; second = first; d1 = d; first = seed; }
+      else if (d < d2) { d2 = d; second = seed; }
+    }
+  }
+  vec2 slopeA = vec2(surfaceHash(first + vec2(7.1, 22.0)), surfaceHash(first + vec2(30.0, 1.1))) - 0.5;
+  vec2 slopeB = vec2(surfaceHash(second + vec2(7.1, 22.0)), surfaceHash(second + vec2(30.0, 1.1))) - 0.5;
+  float seam = 0.5 + 0.5 * smoothstep(0.0, 0.19, d2 - d1);
+  return 18.5 * mix(slopeB, slopeA, seam);
 }
 
 vec3 bodyColor(vec2 p, Field f, float tabLift) {
@@ -343,10 +645,43 @@ vec3 bodyColor(vec2 p, Field f, float tabLift) {
   float spread = uParams.x * pull / max(radius * uOptics.z, 1e-3);
   vec2 shift = -f.n * pull;
   vec2 at = f.c + (p - f.c) / max(f.magnify, 1e-3);
+  vec2 surfaceLocal = p - f.c;
+  bool textureActive = uFrostSurface.y > 0.0 && uFrostSurface.w > 0.5;
+  bool follows = textureActive && uFrostSurface.z > 0.5;
+  float cover = uFrostSurface.x >= 0.0 && (uFrosted == 1 || follows)
+    ? frostCoverage(surfaceLocal, within, f.h) : 1.0;
+  float frosted = uFrosted == 1 ? cover : 0.0;
+  float textureStrength = uFrostSurface.y * (follows ? cover : 1.0);
+  if (textureActive && textureStrength > 0.0) {
+    float style = uFrostSurface.w;
+    // Strong periodic refraction needs earlier filtering at fine pitches. At native and larger
+    // sizes the same strength setting still uses the full displacement.
+    bool sharpRibs = abs(style - 2.0) < 0.5 || abs(style - 5.0) < 0.5 || abs(style - 8.0) < 0.5;
+    bool fineGrain = style < 1.5 || abs(style - 10.0) < 0.5;
+    float fade = sharpRibs ? 2.75 : fineGrain ? 3.0 : 7.0;
+    float quality = 1.0 - smoothstep(1.0, fade, uPixel / uTextureScale);
+    vec2 textureLocal = surfaceLocal / uTextureScale;
+    float amplitude = uFrostSurface.w < 1.5 ? mix(0.38, 1.0, frosted) : 1.0;
+    at += glassTextureOffset(textureLocal, uFrostSurface.w) * (textureStrength * quality * amplitude);
+    if (uFrostSurface.w < 1.5) {
+      float satin = surfaceNoise(textureLocal / 5.0 + vec2(2.8, 30.1));
+      frosted *= 1.0 - 0.21 * textureStrength * quality * smoothstep(0.3, 0.84, satin);
+    }
+  }
   vec2 green = at + shift;
   vec2 red = at + shift * (1.0 - spread);
   vec2 blue = at + shift * (1.0 + spread);
   vec3 seen;
+#ifdef GLASS_PROGRESSIVE
+  bool progressive = uProgressiveParams.z > 0.0;
+  if (progressive) {
+    float sigma = progressiveSigmaAt(surfaceLocal, f.h);
+    seen = spread <= 1e-3 ? progressiveAt(green, sigma)
+      : vec3(progressiveAt(red, sigma).r, progressiveAt(green, sigma).g, progressiveAt(blue, sigma).b);
+  } else
+#else
+  const bool progressive = false;
+#endif
   if (spread <= 1e-3) {
     seen = behindAt(green);
   } else if (uFrosted == 1) {
@@ -354,7 +689,7 @@ vec3 bodyColor(vec2 p, Field f, float tabLift) {
   } else {
     seen = vec3(sharpAt(red).r, sharpAt(green).g, sharpAt(blue).b);
   }
-  if (uFrosted == 1) {
+  if (!progressive && uFrosted == 1) {
     // Part of the sharp backdrop shows through the frost, most at the rim, so the bend reads.
     float rim = pull / max(radius * uOptics.z, 1e-3);
     float share = sharpShare(rim, f.light, tabLift);
@@ -365,9 +700,23 @@ vec3 bodyColor(vec2 p, Field f, float tabLift) {
       seen = mix(seen, sharp, share);
     }
   }
+  if (!progressive && uFrosted == 1 && frosted < 1.0) {
+    vec3 low;
+    if (uLowFrosted == 1) {
+      // The same cached Gaussian blur used for the dense patches, at the lower endpoint.
+      low = pow(spread > 1e-3
+        ? vec3(lowFrostAt(red).r, lowFrostAt(green).g, lowFrostAt(blue).b)
+        : lowFrostAt(green), vec3(uInvFrostGamma));
+    } else {
+      low = spread > 1e-3
+        ? vec3(sharpAt(red).r, sharpAt(green).g, sharpAt(blue).b)
+        : sharpAt(green);
+    }
+    seen = mix(low, seen, frosted);
+  }
   seen = face(seen * (1.0 - uParams.y));
   // Regular glass samples both sides of the contour in its outermost point.
-  if (uOptics.w == 0.0 && uFace.x > 0.0 && within < 1.0) {
+  if (!progressive && uOptics.w == 0.0 && uFace.x > 0.0 && within < 1.0) {
     float outer = max(16.0, halfMin * 0.5) * lensProfile(within, max(16.0, halfMin * 0.4));
     seen = mix(seen, behindAt(at + f.n * outer), 0.6 * (1.0 - within));
   }
@@ -375,10 +724,9 @@ vec3 bodyColor(vec2 p, Field f, float tabLift) {
   if (f.tint.a > 0.0) seen = tinted(seen, f.tint);
   seen += (1.0 - seen) * pressLight(f.light, tabLift);
   vec3 lit = finish(seen, f.n, f.d);
-  // Keep the centre clear even on a small button. The deep interior
-  // shortcut in groundAt assumes this band stays within SHADE_DEPTH.
-  float depth = min(uFrosted == 1 ? 12.0 : 5.0, 0.6 * halfMin);
-  if (within < depth) lit = ambientRim(lit, p, f, 1.0 - within / depth);
+  if (uReflectionMaxDepth > 0.0 && within < uReflectionMaxDepth + uPixel) {
+    lit = ambientRim(lit, p, f, mix(5.0, 12.0, uReflectionFrosted == 1 ? 1.0 : frosted));
+  }
   // The lens compresses the bar's hairline into a much smaller footprint.
   return mix(lit, seen, 0.22 * tabLift);
 }
@@ -468,8 +816,14 @@ float castAt(vec2 p) {
 // and pills are still composited by groundAt at the same local sample position.
 vec3 interiorAt(int core, vec2 p, float tabLift) {
   vec2 at = uBox[core].xy + (p - uBox[core].xy) / max(uShape[core].y, 1e-3);
+#ifdef GLASS_PROGRESSIVE
+  bool progressive = uProgressiveParams.z > 0.0;
+  vec3 body = progressive ? progressiveAt(at, progressiveSigmaAt(p - uBox[core].xy, uBox[core].zw)) : behindAt(at);
+#else
+  const bool progressive = false;
   vec3 body = behindAt(at);
-  if (uFrosted == 1) {
+#endif
+  if (!progressive && uFrosted == 1) {
     float share = sharpShare(0.0, uShapeLight[core], tabLift);
     if (share > 1e-3) body = mix(body, sharpAt(at), share);
   }
@@ -490,20 +844,21 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
   // A lone body's distance is never less than how far the point is outside its box.
   vec2 outBox = abs(p - uBox[0].xy) - uBox[0].zw;
 #if defined(GLASS_SINGLE) || defined(GLASS_PILLS) || defined(GLASS_MULTI) || defined(GLASS_EXTENDED)
-  float safeD = max(max(SHADE_DEPTH, uOptics.y), 0.8 * uPixel) + 0.0625;
+  float safeD = max(max(SHADE_DEPTH, uOptics.y), uReflectionMaxDepth + uPixel) + 0.0625;
+  bool uniformFace = uFrostSurface.x < 0.0 && (uFrostSurface.y <= 0.0 || uFrostSurface.w < 0.5);
 #if defined(GLASS_MULTI) || defined(GLASS_EXTENDED)
   // Past all corner radii both components of c.q are negative, so d = c.edge.
   // Leave the entire AA footprint clear, including the spread of a refracted ray.
   int core = int(uInterior.x);
   vec2 inBox = uBox[core].zw - abs(p - uBox[core].xy);
   float inset = max(uInterior.y, 0.8 * uPixel + spread) + 0.0625;
-  if (uShape[core].z >= 1.0 && min(inBox.x, inBox.y) > max(safeD, inset)) {
+  if (uniformFace && uShape[core].z >= 1.0 && min(inBox.x, inBox.y) > max(safeD, inset)) {
     body = interiorAt(core, p, tabLift);
     cover = 1.0;
   }
 #else
   vec2 inBox = -outBox;
-  if (uShape[0].z >= 1.0 && min(inBox.x, inBox.y) > safeD) {
+  if (uniformFace && uShape[0].z >= 1.0 && min(inBox.x, inBox.y) > safeD) {
     float rMax = max(max(uRadii[0].x, uRadii[0].y), max(uRadii[0].z, uRadii[0].w));
     float reach = rMax * (1.0 + SQUIRCLE);
     if ((inBox.x > rMax && inBox.y > rMax) || inBox.x > reach || inBox.y > reach) {
@@ -564,7 +919,16 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
       body = labelOver(body, label, selected);
     }
   }
-  return vec4(body * cover, cover + dark);
+  vec4 result = vec4(body * cover, cover + dark);
+#ifdef GLASS_PROGRESSIVE
+  if (uProgressiveParams.z > 0.0) {
+    // Premultiplied RGB and alpha fade together, leaving the real DOM visible
+    // at the zero-blur edge. The fade follows the selected direction.
+    float across = progressivePosition(p - uBox[0].xy, uBox[0].zw);
+    result *= smoothstep(0.012, 0.10, across);
+  }
+#endif
+  return result;
 }
 #endif
 

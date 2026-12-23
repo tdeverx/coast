@@ -1,4 +1,7 @@
-import type { Appearance, BoxShadow, Material, MaterialKind, Rgba } from "../protocol";
+import {
+  DEFAULT_REFLECTION_EDGE, REFLECTION_EDGES, type Appearance, type BoxShadow, type Material, type MaterialKind,
+  type ReflectionEdges, type Rgba,
+} from "../protocol";
 
 /**
  * The glass materials.
@@ -186,14 +189,14 @@ function floatingShadow(dark: boolean): BoxShadow {
  * How far a surface's drawing reaches past its border box: its shadow, and the ring a lifted
  * lens casts. Use it (rounded up) as the surface's bleed so nothing is cut off.
  */
-export function materialReach(material: Material, lensHeight = 0): number {
+export function materialReach(material: Material, lensHeight = 0, shadowSigmas = 2.5): number {
   let reach = 2;
   const shadow = material.shadow;
   if (shadow && shadow.color[3] > 0) {
     const sigma = shadow.blur / 2;
     reach = Math.max(
       reach,
-      2.5 * sigma + Math.max(Math.abs(shadow.x), Math.abs(shadow.y)) + Math.max(0, shadow.spread),
+      shadowSigmas * sigma + Math.max(Math.abs(shadow.x), Math.abs(shadow.y)) + Math.max(0, shadow.spread),
     );
   }
   if (lensHeight > 0) {
@@ -205,11 +208,68 @@ export function materialReach(material: Material, lensHeight = 0): number {
 
 /** Optional Coast material-lab controls. Undefined values leave the upstream preset intact. */
 export interface OpticalTuning {
+  /** Absolute frost blur in CSS pixels, applied after backdrop adaptation. */
+  readonly frost?: number;
+  /** Floor for frost in CSS pixels, without reducing the preset or adaptive blur. */
+  readonly minimumFrost?: number;
+  readonly frostSpread?: number;
+  /** Lower blur sample for cloud frost, CSS px. Zero uses the sharp backdrop. */
+  readonly frostLow?: number;
+  readonly progressiveBlur?: number;
+  readonly progressiveAngle?: number;
+  /** -1 builds the blur early; +1 holds clear longer. */
+  readonly progressiveCurve?: number;
+  /** Opt-in cloud peak over the current preset and adaptive frost, CSS px. */
+  readonly cloudFrostMax?: number;
+  readonly frostTexture?: number;
+  /** Apply surface texture in proportion to the local frost coverage. */
+  readonly textureFollowsFrost?: boolean;
+  /** Surface: none (0), satin (1), reeded (2), hammered (3), water (4), cross-reeded (5), seeded (6), rain (7), prismatic (8), glue-chip (9), linen (10), cast glass (11). */
+  readonly textureStyle?: number;
+  /** Pattern size multiplier, independent of refraction amplitude. Default 1. */
+  readonly textureScale?: number;
   readonly bezel?: number;
+  /** Zero keeps the circular rim; a positive value selects the power falloff. */
+  readonly falloff?: number;
+  /** Blend around the stock circular rim without changing its width or maximum bend. */
+  readonly rimProfile?: number;
   readonly bend?: number;
   readonly dispersion?: number;
   readonly shine?: number;
+  /** Independent sheen multiplier; omitted follows the shine multiplier. */
+  readonly sheen?: number;
+  /** Fixed light axis in clockwise screen degrees from the top. */
+  readonly lightAngle?: number;
+  readonly reflectionEdges?: ReflectionEdges;
+  readonly reflectionFrost?: number;
+  readonly blackLift?: number;
+  readonly contrast?: number;
+  readonly highlightRolloff?: number;
+  readonly saturation?: number;
+  /** Signed bias around neutral (0); negative favours shadows, positive favours highlights. */
+  readonly blurBlend?: number;
+  /** A floor on the same neutral dimming layer used by adaptive tint. */
+  readonly dimming?: number;
+  /** Preview-only fade weights for the Clear material's adaptive contributions. */
+  readonly adaptiveTintWeight?: number;
+  readonly adaptiveBlurWeight?: number;
+  readonly outline?: number;
+  readonly outlineCaps?: number;
   readonly shadow?: number;
+  readonly shadowBlur?: number;
+  readonly shadowSpread?: number;
+  readonly shadowX?: number;
+  readonly shadowY?: number;
+}
+
+/** The reflection-only filter is unused when all four edges are effectively off. */
+export function reflectionFrostOf(material: Material): number {
+  const frost = material.reflectionFrost ?? 0;
+  if (frost < 0.5) return 0;
+  return REFLECTION_EDGES.some((side) => {
+    const edge = material.reflectionEdges?.[side] ?? DEFAULT_REFLECTION_EDGE;
+    return edge[0] > 0 || edge[1] > 0;
+  }) ? frost : 0;
 }
 
 export function tuneMaterial(material: Material, tuning?: OpticalTuning): Material {
@@ -217,17 +277,64 @@ export function tuneMaterial(material: Material, tuning?: OpticalTuning): Materi
   const bounded = (value: number | undefined, fallback: number, min: number, max: number) =>
     value !== undefined && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
   const shine = bounded(tuning.shine, 1, 0, 2);
-  const shadow = bounded(tuning.shadow, 1, 0, 2);
+  const sheen = bounded(tuning.sheen, shine, 0, 2);
+  const shadow = bounded(tuning.shadow, 1, 0, 5);
   const cast = material.shadow;
+  const falloff = bounded(tuning.falloff, -1, 0, 12);
+  // The shader uses (cos(angle), -sin(angle)). Match the default upward light at 0°.
+  const angle = tuning.lightAngle;
+  const fixed = angle !== undefined && Number.isFinite(angle)
+    ? ((90 - (angle % 360)) * Math.PI) / 180 : undefined;
+  const spread = tuning.frostSpread === undefined ? undefined : bounded(tuning.frostSpread, 0, 0, 1);
+  const adaptiveFrost = material.frost * bounded(tuning.adaptiveBlurWeight, 1, 0, 1);
+  const baseFrost = Math.max(bounded(tuning.frost, adaptiveFrost, 0, 64), bounded(tuning.minimumFrost, 0, 0, 64));
+  const cloudMax = (spread ?? 0) > 0 ? bounded(tuning.cloudFrostMax, -1, 0, 64) : -1;
+  const lowFrost = cloudMax >= 0 ? baseFrost : tuning.frostLow;
+  let reflectionEdges: ReflectionEdges | undefined;
+  for (const side of REFLECTION_EDGES) {
+    const edge = tuning.reflectionEdges?.[side];
+    if (!edge) continue;
+    (reflectionEdges ??= {})[side] = [
+      bounded(edge[0], 1, 0, 2), bounded(edge[1], 1, 0, 2),
+      bounded(edge[2], 1, 0.25, 3), bounded(edge[3], 1, 0.25, 3),
+    ];
+  }
+
   return {
     ...material,
+    ...(fixed === undefined ? {} : { lightAngle: fixed }),
+    ...(spread === undefined || (tuning.cloudFrostMax !== undefined && spread === 0) ? {} : { frostSpread: spread }),
+    ...(tuning.progressiveBlur === undefined ? {} : { progressiveBlur: bounded(tuning.progressiveBlur, 0, 0, 32) }),
+    ...(tuning.progressiveCurve === undefined ? {} : { progressiveCurve: bounded(tuning.progressiveCurve, 0, -1, 1) }),
+    ...(tuning.progressiveAngle === undefined ? {} : { progressiveAngle: bounded(tuning.progressiveAngle, 90, 0, 360) }),
+    ...(lowFrost === undefined ? {} : { frostLow: bounded(lowFrost, 0, 0, 64) }),
+    ...(tuning.frostTexture === undefined ? {} : { frostTexture: bounded(tuning.frostTexture, 0, 0, 1) }),
+    ...(tuning.textureFollowsFrost ? { textureFollowsFrost: true } : {}),
+    ...(tuning.textureStyle === undefined ? {} : { textureStyle: Math.round(bounded(tuning.textureStyle, 0, 0, 11)) }),
+    ...(tuning.textureScale === undefined ? {} : { textureScale: bounded(tuning.textureScale, 1, 0.5, 2.5) }),
+    ...(tuning.rimProfile === undefined ? {} : { rimProfile: bounded(tuning.rimProfile, 0, -1, 1) }),
+    frost: Math.max(baseFrost, cloudMax),
+    falloff: falloff < 0 ? material.falloff : falloff === 0 ? 0 : Math.max(0.5, falloff),
     bezel: bounded(tuning.bezel, material.bezel, 1, 60),
     pull: material.pull * bounded(tuning.bend, 1, 0, 2),
     dispersion: bounded(tuning.dispersion, material.dispersion, 0, 0.6),
+    dim: Math.max(material.dim * bounded(tuning.adaptiveTintWeight, 1, 0, 1), bounded(tuning.dimming, 0, 0, 0.6)),
+    lift: bounded(tuning.blackLift, material.lift, 0, 1),
+    gain: bounded(tuning.contrast, material.gain, 0, 2),
+    curve: bounded(tuning.highlightRolloff, material.curve, 0, 1),
+    saturation: bounded(tuning.saturation, material.saturation, 0, 2),
+    ...(tuning.blurBlend === undefined ? {} : { blurGamma: 1 + bounded(tuning.blurBlend, 0, -0.5, 0.8) }),
+    hairline: bounded(tuning.outline, material.hairline, 0, 1),
+    hairlineCap: bounded(tuning.outlineCaps, material.hairlineCap, 0, 1),
     shine: material.shine * shine,
-    sheen: material.sheen * shine,
-    shadow: !cast || !shadow ? null : shadow === 1 ? cast : {
-      ...cast,
+    sheen: material.sheen * sheen,
+    ...(reflectionEdges === undefined ? {} : { reflectionEdges }),
+    ...(tuning.reflectionFrost === undefined ? {} : { reflectionFrost: bounded(tuning.reflectionFrost, 0, 0, 16) }),
+    shadow: !cast || !shadow ? null : {
+      x: bounded(tuning.shadowX, cast.x, -40, 40),
+      y: bounded(tuning.shadowY, cast.y, -40, 40),
+      blur: bounded(tuning.shadowBlur, cast.blur, 0, 64),
+      spread: bounded(tuning.shadowSpread, cast.spread, -12, 32),
       color: [cast.color[0], cast.color[1], cast.color[2], Math.min(1, cast.color[3] * shadow)],
     },
   };

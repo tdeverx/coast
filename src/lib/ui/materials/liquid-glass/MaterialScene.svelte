@@ -15,17 +15,17 @@
     captureClosest?: string;
     children: Snippet;
     element?: HTMLDivElement;
+    scene?: GlassScene;
   };
 
   let {
-    options, captureRoot, captureClosest, children, element = $bindable(),
+    options, captureRoot, captureClosest, children, element = $bindable(), scene = $bindable(),
     material = 'regular', appearance = 'auto', tintAmount = 'default',
-    backdrop, telemetry = false, adaptive = true, specular = false, ...attributes
+    backdrop, telemetry = false, adaptive = true, adaptiveTint, adaptiveBlur, specular = false, ...attributes
   }: Props = $props();
-  let scene = $state.raw<GlassScene>();
   let prepared: { scene: GlassScene; options: SceneSettings } | undefined;
   const effective: SceneSettings = $derived({
-    material, appearance, tintAmount, backdrop, telemetry, adaptive, specular, ...options,
+    material, appearance, tintAmount, backdrop, telemetry, adaptive, adaptiveTint, adaptiveBlur, specular, ...options,
   });
   provideMaterialScene(() => scene);
   provideFallbackAppearance(() => {

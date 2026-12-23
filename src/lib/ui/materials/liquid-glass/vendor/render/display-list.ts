@@ -1,5 +1,5 @@
 import type { Atlas, Placement } from "./atlas";
-import type { Clip, DisplayListPatch, Item, Rect, Rgba, Scroller, SurfacePlace } from "../protocol";
+import { MASK_CLIP_TAG, sameClipMask, sameClipPolygon, type Clip, type DisplayListPatch, type Item, type Rect, type Rgba, type Scroller, type SurfacePlace } from "../protocol";
 import { type Box, EMPTY, expand, fromRect, intersect, isEmpty, union } from "./rect";
 
 /** How many page changes are remembered by place; older ones count as touching everything. */
@@ -19,12 +19,14 @@ export const INSTANCE_FLOATS = 32;
 export const KIND_BOX = 0;
 export const KIND_BITMAP = 1;
 export const KIND_SHADOW = 2;
+export const KIND_OVERLAY = 3;
 
 /** One sampler per page in items.frag. The bitmap chooses one without changing paint order. */
 export const PAGES_PER_DRAW = 4;
 
 /** Consecutive instances drawn with the same atlas pages bound, starting at page (-1: none needed). */
 export interface Run {
+  readonly overlay?: true;
   readonly start: number;
   readonly count: number;
   readonly page: number;
@@ -80,6 +82,7 @@ export interface PageMovers {
 }
 
 interface ItemSlot {
+  readonly overlay?: true;
   readonly start: number;
   readonly count: number;
   readonly owner: number;
@@ -297,6 +300,7 @@ export class DisplayList {
       owners.add(item.owner);
       this.writeBitmap(data, slot.start, item, place);
     } else {
+      if (slot.overlay !== item.overlay) return false;
       let count = 0;
       for (let s = item.shadows.length - 1; s >= 0; s -= 1) {
         const shadow = item.shadows[s];
@@ -391,10 +395,10 @@ export class DisplayList {
     };
   }
 
-  /** Clip table: three texels per clip (rect, radii, [scroller, parent, 0, 0]). */
-  clipData(): { data: Float32Array; count: number } {
+  /** Three texels per clip, followed by polygon vertices and alpha gradient data. */
+  clipData(): Float32Array {
     this.ensureTables();
-    return { data: this.clipTable, count: this.clipIndex.size };
+    return this.clipTable;
   }
 
   /**
@@ -734,10 +738,10 @@ export class DisplayList {
       const box = paintedBox(item);
       if (!group) {
         const scroller = index.get(item.scroller) ?? 0;
-        const clips = this.clipsAround(item.clip).map(({ rect, radii, scroller: id }) => ({
+        const clips = this.clipsAround(item.clip).map(({ rect, radii, polygon, mask, scroller: id }) => ({
           scroller: index.get(id) ?? 0,
           rect: fromRect(rect.x, rect.y, rect.width, rect.height),
-          even: insideOf(rect, Math.max(...radii)),
+          even: polygon || mask ? EMPTY : insideOf(rect, Math.max(...radii)),
         }));
         const scrollers = [...new Set([scroller, ...clips.map((clip) => clip.scroller)])];
         group = { scroller, clips, scrollers, bounds: box, items: [] };
@@ -753,7 +757,14 @@ export class DisplayList {
     this.clipsStale = false;
     const index = new Map<number, number>();
     for (const clip of this.clips.values()) if (clip.id !== 0) index.set(clip.id, index.size);
-    const table = new Float32Array(Math.max(1, index.size) * 12);
+    const clipFloats = Math.max(1, index.size) * 12;
+    let vertexFloats = 0;
+    for (const clip of this.clips.values()) {
+      vertexFloats += (clip.polygon?.points.length ?? 0) * 2;
+      if (clip.mask) vertexFloats += 4 + clip.mask.stops.length * 2;
+    }
+    const table = new Float32Array(clipFloats + vertexFloats);
+    let vertex = clipFloats / 4;
     for (const clip of this.clips.values()) {
       const at = index.get(clip.id);
       if (at === undefined) continue;
@@ -765,6 +776,25 @@ export class DisplayList {
       writeFour(table, o + 4, clip.radii);
       table[o + 8] = this.scrollerIndex.get(clip.scroller) ?? 0;
       table[o + 9] = clip.parent === clip.id ? -1 : (index.get(clip.parent) ?? -1);
+      if (clip.mask) {
+        const { axis, stops } = clip.mask;
+        table[o + 10] = vertex;
+        table[o + 11] = MASK_CLIP_TAG + stops.length / 2;
+        table.set(axis, vertex * 4);
+        vertex += 1;
+        for (let i = 0; i < stops.length; i += 2, vertex += 1) {
+          table[vertex * 4] = stops[i]!;
+          table[vertex * 4 + 1] = stops[i + 1]!;
+        }
+      } else if (clip.polygon) {
+        const { points, evenOdd } = clip.polygon;
+        table[o + 10] = vertex;
+        table[o + 11] = (evenOdd ? -1 : 1) * points.length / 2;
+        for (let i = 0; i < points.length; i += 2, vertex += 1) {
+          table[vertex * 4] = points[i]!;
+          table[vertex * 4 + 1] = points[i + 1]!;
+        }
+      }
     }
     this.clipIndex = index;
     this.clipTable = table;
@@ -835,7 +865,15 @@ export class DisplayList {
         }
         const bordered = item.border.some((width) => width > 0) && item.borderColor[3] > 0;
         if (item.fill[3] > 0 || bordered) {
+          // Overlay needs the destination as it looks at this exact painting order.
+          if (item.overlay && cursor > runStart)
+            runs.push({ start: runStart, count: cursor - runStart, page: runPage });
           this.writeBox(data, cursor, item);
+          if (item.overlay) {
+            runs.push({ start: cursor, count: 1, page: -1, overlay: true });
+            runStart = cursor + 1;
+            runPage = -1;
+          }
           cursor += 1;
         }
         itemSlots.set(item.key, {
@@ -845,6 +883,7 @@ export class DisplayList {
           order: item.order,
           kind: "box",
           page: -1,
+          ...(item.overlay ? { overlay: true as const } : {}),
         });
       }
       if (cursor > runStart)
@@ -882,7 +921,7 @@ export class DisplayList {
   }
 
   private writeBox(data: Float32Array, at: number, item: Item & { kind: "box" }): void {
-    const o = this.writeCommon(data, at, item, KIND_BOX);
+    const o = this.writeCommon(data, at, item, item.overlay ? KIND_OVERLAY : KIND_BOX);
     writePremultiplied(data, o + 8, item.fill);
     writeFour(data, o + 12, item.border);
     writePremultiplied(data, o + 16, item.borderColor);
@@ -1049,6 +1088,8 @@ function sameClip(a: Clip, b: Clip): boolean {
     a.rect.y === b.rect.y &&
     a.rect.width === b.rect.width &&
     a.rect.height === b.rect.height &&
-    a.radii.every((radius, index) => radius === b.radii[index])
+    a.radii.every((radius, index) => radius === b.radii[index]) &&
+    sameClipPolygon(a.polygon, b.polygon) &&
+    sameClipMask(a.mask, b.mask)
   );
 }

@@ -35,7 +35,7 @@ import {
   stepAdapt,
   tintTone,
 } from "../core/adapt";
-import { materialReach, resolveMaterial, tuneMaterial } from "../core/material";
+import { materialReach, reflectionFrostOf, resolveMaterial, tuneMaterial } from "../core/material";
 import type { OpticalTuning, TintAmount } from "../core/material";
 import type { RadiusSpec } from "../core/geometry";
 import { capsuleRadii, fromDomRect, resolveRadii } from "../core/geometry";
@@ -99,6 +99,10 @@ export interface GlassSceneOptions {
    * reports the tone its labels should take (`data-lg-tone`, `onTone`). Default: true.
    */
   readonly adaptive?: boolean;
+  /** Adapt shade, dimming, shadow and label tone. Default: true when adaptive is enabled. */
+  readonly adaptiveTint?: boolean;
+  /** Add adaptive frost to clear glass. Does not disable the chosen material's base frost. */
+  readonly adaptiveBlur?: boolean;
   /**
    * Every surface's default for `specular`: highlights that follow the pointer, or the device's
    * tilt. Default: false.
@@ -226,6 +230,9 @@ export interface GlassScene {
   invalidate(element?: Element): void;
   /** Draw a frame soon (something changed that the scene can't see). */
   requestFrame(): void;
+  /** Present glass for these just-updated overflow scrollers in the caller's task.
+   * Synchronous only for direct rendering; never intercepts native input by itself. */
+  syncScroll(elements: readonly Element[]): void;
   /**
    * Whether surfaces may have moved since the last frame: a scroll, a resize, a change to the
    * page, an animation that moves glass, or motion still running. Read it from `animate`
@@ -631,19 +638,26 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let tintAmount: TintAmount | undefined = options.tintAmount;
   let backdropOption = options.backdrop;
   let adaptiveOption = options.adaptive ?? true;
+  let adaptiveTint = options.adaptiveTint ?? true;
+  let adaptiveBlur = options.adaptiveBlur ?? true;
   let specularOption = options.specular ?? false;
-  const specularOf = (record: SurfaceRecord): boolean => record.options.specular ?? specularOption;
+  const specularOf = (record: SurfaceRecord): boolean =>
+    !Number.isFinite(record.options.optics?.lightAngle) && (record.options.specular ?? specularOption);
   const appearance = (): Appearance =>
     appearanceOption === "auto" ? (colorScheme.matches ? "dark" : "light") : appearanceOption;
 
   const lookOf = (record: SurfaceRecord): Appearance => record.options.appearance ?? appearance();
+  // Keep measuring with both channels off so either can resume without moving the glass.
   const adaptsOf = (record: SurfaceRecord): boolean => record.options.adaptive ?? adaptiveOption;
+  const metersBackdrop = (record: SurfaceRecord): boolean =>
+    adaptiveTint || (adaptiveBlur && (record.options.material ?? material) === "clear");
   /**
    * Whether a surface flips its tone. Tinted glass keeps its color (its label is drawn for that
    * color), a pinned appearance is pinned, and surfaces without a body (a thumb's lens) have
    * nothing to measure.
    */
   const flipsOf = (record: SurfaceRecord): boolean =>
+    adaptiveTint &&
     (record.options.material ?? material) === "regular" &&
     record.options.appearance === null &&
     record.options.tint === null &&
@@ -683,6 +697,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     kind: record.options.material ?? material,
     appearance: lookOf(record),
     flips: flipsOf(record),
+    adaptiveTint,
     tintTone: resolvedTintOf(record).tone,
   });
 
@@ -913,6 +928,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       lastScrollAt = performance.now();
       measureAll = true;
       scene.requestFrame();
+      // Native overflow moves the DOM immediately. After its capture listener
+      // records the new offsets, present the direct glass in this scroll task.
+      if (options.presentation === "direct") scheduleImmediateDraw();
     },
     send(patch, transfer) {
       if (client) client.display(patch, transfer);
@@ -1076,7 +1094,11 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const knownActive = activity.peek();
       if ((dirty || moving || knownActive) && (measureAll || layoutMoving || knownActive)) {
         scrollUnchecked = true;
-      } else if (gesture || touching || now - lastScrollPollAt >= 80) {
+      } else if (
+        gesture || touching ||
+        (options.presentation === "direct" && now - lastScrollAt < coastMs) ||
+        now - lastScrollPollAt >= 80
+      ) {
         lastScrollPollAt = now;
         scrollUnchecked = false;
         if (capture?.scrolledFrom(lastScroll)) {
@@ -1175,7 +1197,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         return false;
     // Glass off screen hears nothing until it is back, and shows nothing meanwhile.
     for (const record of surfaces.values())
-      if (record.visible && !record.culled && adaptsOf(record) && record.adapt.shown === null)
+      if (record.visible && !record.culled && adaptsOf(record) && metersBackdrop(record) && record.adapt.shown === null)
         return false;
     return true;
   };
@@ -1346,9 +1368,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   const onScroll = (event: Event) => {
     if (internalScroll(event)) return;
     visibilityEpoch += 1;
+    const target = event.target;
+    const elementScroll = event.type === "scroll" && target instanceof Element &&
+      target !== doc.documentElement && target !== doc.body;
+    // An owned overflow scroller is handled by capture, which knows its sticky descendants
+    // and knows whether this position has already been submitted by syncScroll.
+    if (elementScroll && capture && root.contains(target)) return;
     lastScrollAt = performance.now();
     measureAll = true;
     scene.requestFrame();
+    if (elementScroll && options.presentation === "direct") scheduleImmediateDraw();
   };
   window.addEventListener("scroll", onScroll, passive);
   // What else can hide or show glass through an ancestor's `content-visibility` with nothing in
@@ -1357,8 +1386,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   const bumpVisibility = () => {
     visibilityEpoch += 1;
   };
+  window.addEventListener("contentvisibilityautostatechange", () => {
+    // The browser can reveal an auto-content subtree after our scroll frame or while idle.
+    visibilityEpoch += 1;
+    measureAll = true;
+    scene.requestFrame();
+  }, passive);
   for (const type of [
-    "contentvisibilityautostatechange",
     "change",
     "focusin",
     "focusout",
@@ -1591,7 +1625,19 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     const levelsKey = levels
       ? `${levels.luma.toFixed(3)},${levels.contrast.toFixed(3)},${levels.bright.toFixed(3)},${levels.detail.toFixed(3)}`
       : "";
-    const key = `${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}${optics ? "|" + [optics.bezel, optics.bend, optics.dispersion, optics.shine, optics.shadow].join(",") : ""}`;
+    const opticsKey = optics
+      ? "|" + [
+          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
+          optics.bezel, optics.falloff, optics.bend, optics.dispersion,
+          optics.shine, optics.sheen, optics.lightAngle, optics.shadow, optics.rimProfile,
+          optics.shadowBlur, optics.shadowSpread, optics.shadowX, optics.shadowY,
+          JSON.stringify(optics.reflectionEdges), optics.reflectionFrost,
+          optics.blackLift, optics.contrast, optics.highlightRolloff, optics.saturation,
+          optics.blurBlend, optics.outline, optics.outlineCaps, optics.dimming,
+          optics.adaptiveTintWeight, optics.adaptiveBlurWeight,
+        ].join(",")
+      : "";
+    const key = `${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}${opticsKey}`;
     if (!record.material || key !== record.materialKey) {
       const resolve = (appearance: Appearance) =>
         resolveMaterial({
@@ -1606,7 +1652,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         });
       // A small regular surface shows the glass its backdrop calls for, cross-fading on a flip.
       const base = flipping ? mixMaterials(resolve("light"), resolve("dark"), mix) : resolve(look);
-      const adapted = tuneMaterial(adaptMaterial(base, levels, tone, adapts ? labels : undefined), optics);
+      const adapted = tuneMaterial(adaptMaterial(base, levels, tone, adapts ? labels : undefined, adaptiveTint, adaptiveBlur), optics);
       record.material = exiting ? { ...adapted, shadow: null } : adapted;
       record.materialKey = key;
       // The bleed is sized for the deepest shadow the surface can adapt to, so it doesn't change
@@ -1627,9 +1673,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           })
         : base;
       const deepest = adapts
-        ? adaptMaterial(roomy, { luma: 0, contrast: 1, bright: 0, detail: 1 }, tone)
+        ? adaptMaterial(roomy, { luma: 0, contrast: 1, bright: 0, detail: 1 }, tone, undefined, adaptiveTint, adaptiveBlur)
         : roomy;
-      const shadow = materialReach(deepest, lensHeight);
+      const customShadow = optics && (optics.shadow !== undefined || optics.shadowBlur !== undefined ||
+        optics.shadowSpread !== undefined || optics.shadowX !== undefined || optics.shadowY !== undefined);
+      // Explicit lab shadows may be much wider than any adapted preset, and can be fully disabled.
+      const shadow = customShadow ? materialReach(tuneMaterial(deepest, optics), lensHeight, 3)
+        : materialReach(deepest, lensHeight);
       const glass = materialReach({ ...deepest, shadow: null }, lensHeight);
       const overhangY = Math.ceil(record.options.overhangY ?? overhang);
       record.reach = record.options.bleed ?? shadow + Math.ceil(overhang);
@@ -1833,7 +1883,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           };
       } else {
         const next = stepAdapt(record.adapt, input, dt, motionQuery.matches);
-        const host = record.adaptParent?.adapt;
+        const host = adaptiveTint ? record.adaptParent?.adapt : undefined;
         const state = next.state;
         record.adapt =
           host &&
@@ -2065,7 +2115,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           record.size,
           cullBleed,
           shapesOf(record),
-          surfaceMaterial.frost,
+          Math.max(surfaceMaterial.frost, reflectionFrostOf(surfaceMaterial)),
           viewport,
         );
       if (record.culled) {
@@ -2099,6 +2149,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         opacity: record.opacity,
         bleed: record.bleed,
         ...(cast && { cast: cast.bleed }),
+        ...(metersBackdrop(record) ? {} : { meterBackdrop: false }),
         labelsInGlass,
       };
       // Only what changed crosses to the worker, which keeps the rest.
@@ -2311,7 +2362,11 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           capture?.invalidate(element);
         }
         if ("adaptive" in next) o.adaptive = next.adaptive ?? null;
-        if ("optics" in next) o.optics = next.optics;
+        if ("optics" in next) {
+          const wasTracking = specularOf(record);
+          o.optics = next.optics;
+          if (wasTracking !== specularOf(record)) syncLight();
+        }
         if ("shadowLift" in next) o.shadowLift = next.shadowLift ?? 0;
         if ("steady" in next) o.steady = next.steady ?? false;
         if ("specular" in next) {
@@ -2539,6 +2594,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       dirty = true;
       pacer.wake();
     },
+    syncScroll(elements) {
+      if (!elements.length || destroyed || error || !capture || !client) return;
+      for (const element of elements) if (root.contains(element)) capture.noteScroll(element);
+      visibilityEpoch += 1;
+      lastScrollAt = performance.now();
+      measureAll = true;
+      scene.requestFrame();
+      // Draw once, after both axes have reached their actual clamped DOM positions.
+      if (options.presentation === "direct" && client.inFlight() < 2) pacer.drawNow();
+    },
     get layoutChanged() {
       return measureAll || layoutMoving || activity.peek();
     },
@@ -2569,6 +2634,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (next.appearance !== undefined) appearanceOption = next.appearance;
       if (next.telemetry !== undefined) telemetry.setEnabled(next.telemetry);
       if (next.adaptive !== undefined) adaptiveOption = next.adaptive;
+      if ("adaptiveTint" in next) adaptiveTint = next.adaptiveTint ?? true;
+      if ("adaptiveBlur" in next) adaptiveBlur = next.adaptiveBlur ?? true;
       if (next.specular !== undefined) {
         specularOption = next.specular;
         syncLight();

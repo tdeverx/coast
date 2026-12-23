@@ -19,6 +19,8 @@ flat in vec2 vBase;
 uniform highp sampler2D uScroll;
 uniform highp sampler2D uClips;
 uniform sampler2D uPage[4];
+uniform sampler2D uOverlayBackdrop;
+uniform vec2 uOverlayOrigin;
 
 out vec4 outColor;
 
@@ -47,6 +49,47 @@ vec2 scrollOffset(int index) {
   return texelFetch(uScroll, ivec2(index % 1024, index / 1024), 0).xy;
 }
 
+// Vertices follow the rectangle table; the texture has 256 three-texel clip slots per row.
+vec2 clipVertex(int index) {
+  return texelFetch(uClips, ivec2(index % 768, index / 768), 0).xy;
+}
+
+float polygonCoverage(vec2 p, int start, int count, bool evenOdd) {
+  float edgeSq = 1e20;
+  int winding = 0;
+  vec2 a = clipVertex(start + count - 1);
+  for (int i = 0; i < 64; i++) {
+    if (i >= count) break;
+    vec2 b = clipVertex(start + i);
+    vec2 segment = b - a;
+    vec2 point = p - a;
+    float u = clamp(dot(point, segment) / max(dot(segment, segment), 1e-8), 0.0, 1.0);
+    vec2 gap = point - u * segment;
+    edgeSq = min(edgeSq, dot(gap, gap));
+    float side = segment.x * point.y - segment.y * point.x;
+    if (a.y <= p.y && b.y > p.y && side > 0.0) winding += 1;
+    if (a.y > p.y && b.y <= p.y && side < 0.0) winding -= 1;
+    a = b;
+  }
+  bool inside = evenOdd ? (abs(winding) % 2) != 0 : winding != 0;
+  return cover(sqrt(edgeSq) * (inside ? -1.0 : 1.0));
+}
+
+float maskCoverage(vec2 p, int start, int count) {
+  vec3 axis = texelFetch(uClips, ivec2(start % 768, start / 768), 0).xyz;
+  float t = dot(p, axis.xy) + axis.z;
+  vec2 prev = clipVertex(start + 1);
+  if (t < prev.x) return prev.y;
+  for (int i = 1; i < 16; i++) {
+    if (i >= count) break;
+    vec2 next = clipVertex(start + 1 + i);
+    // Equal positions encode a hard stop. At that position the latter alpha wins.
+    if (t < next.x) return mix(prev.y, next.y, (t - prev.x) / (next.x - prev.x));
+    prev = next;
+  }
+  return prev.y;
+}
+
 float clipCoverage(vec2 p) {
   float amount = 1.0;
   int index = vClip;
@@ -57,7 +100,16 @@ float clipCoverage(vec2 p) {
     vec4 radii = texelFetch(uClips, at + ivec2(1, 0), 0);
     vec4 link = texelFetch(uClips, at + ivec2(2, 0), 0);
     vec2 shift = scrollOffset(int(link.x + 0.5)) - vBase;
-    amount *= cover(roundedBox(p - rect.xy - shift - rect.zw * 0.5, rect.zw * 0.5, radii));
+    vec2 local = p - rect.xy - shift;
+    if (link.w != 0.0 && any(lessThanEqual(rect.zw, vec2(0.0)))) return 0.0;
+    if (link.w > 128.0) {
+      amount *= cover(roundedBox(local - rect.zw * 0.5, rect.zw * 0.5, vec4(0.0)));
+      if (amount <= 0.0) return 0.0;
+      amount *= maskCoverage(local, int(link.z), int(link.w) - 128);
+    } else if (link.w != 0.0)
+      amount *= polygonCoverage(local, int(link.z), int(abs(link.w)), link.w < 0.0);
+    else
+      amount *= cover(roundedBox(local - rect.zw * 0.5, rect.zw * 0.5, radii));
     if (amount <= 0.0) return 0.0;
     index = int(link.y + (link.y < 0.0 ? -0.5 : 0.5));
   }
@@ -116,5 +168,18 @@ void main() {
   // under every clip. Avoid the chain of dependent texture reads there.
   float clipped = 1.0;
   if (vClip >= 0 && any(notEqual(color, vec4(0.0)))) clipped = clipCoverage(vPoint);
-  outColor = color * (vOpacity * clipped);
+  color *= vOpacity * clipped;
+  if (vKind == 3 && color.a > 0.0) {
+    vec4 destination = texelFetch(uOverlayBackdrop, ivec2(gl_FragCoord.xy - uOverlayOrigin), 0);
+    if (destination.a > 0.0) {
+      vec3 base = destination.rgb / destination.a;
+      vec3 source = color.rgb / color.a;
+      vec3 mixed = mix(2.0 * base * source,
+        1.0 - 2.0 * (1.0 - base) * (1.0 - source), greaterThan(base, vec3(0.5)));
+      // The blend only applies over the destination's covered fraction; output remains
+      // premultiplied and uses source-over, including the edge's original CSS opacity.
+      color.rgb = mix(color.rgb, mixed * color.a, destination.a);
+    }
+  }
+  outColor = color;
 }
