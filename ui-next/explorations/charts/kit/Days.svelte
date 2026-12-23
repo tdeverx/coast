@@ -13,7 +13,7 @@
   // The year is two rows of weeks, January to June and July to December.
   const cols = $derived(Math.max(Math.ceil((july + lead) / 7), Math.ceil((days.length - july + julyLead) / 7)));
   const pitch = $derived(width / cols), half = $derived(7 * pitch + head);
-  const seats = $derived(days.map((d, i) => { const low = i < july, k = low ? i + lead : i - july + julyLead; return { x: Math.floor(k / 7) * pitch, y: (low ? 0 : half + 12) + head + (k % 7) * pitch }; }));
+  const seats = $derived(days.map((_, i) => { const low = i < july, k = low ? i + lead : i - july + julyLead; return { x: Math.floor(k / 7) * pitch, y: (low ? 0 : half + 12) + head + (k % 7) * pitch }; }));
   const yearHeight = $derived(2 * half + 12);
   const opened = $derived(month === null ? -1 : days.findIndex(d => d.date.getMonth() === month));
   const openLead = $derived(opened < 0 ? 0 : monday(days[opened].date)), openCount = $derived(opened < 0 ? 0 : days.filter(d => d.date.getMonth() === month).length);

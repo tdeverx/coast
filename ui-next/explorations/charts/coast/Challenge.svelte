@@ -1,0 +1,15 @@
+<script lang="ts">
+  import Card from './Card.svelte'; import Strip from '../kit/Strip.svelte'; import { Scrub } from '../kit/scrub.svelte'; import { allTitles, people, tall } from '../../shared/data'; import { look } from './data'; import type { Amount } from './media';
+  let { amount = 'normal' }: { amount?: Amount } = $props(); const scrub = new Scrub(); let only = $state<string | null>(null);
+  const who = ['morgan', 'mira', 'oskar', 'ana'].map(id => people[id]), land = ['Portugal', 'South Korea', 'Iceland', 'Brazil', 'Senegal', 'France', 'Japan', 'Iran', 'New Zealand', 'Mexico', 'Poland', 'India'], names = ['The Amber Route', 'Night Ferry', 'Low Sun', 'Understory', 'Quiet Harbour', 'Glass Orchard', 'Paper Rooms', 'Second Summer', 'Long Weather', 'Last Letters', 'Small Parade', 'Winter Island'];
+  const total = $derived(amount === 'loads' ? 50 : 12), n = $derived(amount === 'none' ? 0 : amount === 'little' ? 1 : amount === 'loads' ? 41 : 9), turn = [0, 1, 0, 2, 3, 1, 0, 1, 2];
+  const films = $derived(Array.from({ length: n }, (_, i) => { const p = who[turn[i % 9]]; return { id: `f${i}`, name: names[i % 12], land: land[i % 12], by: p.id, face: p.face, person: p.id === 'morgan' ? 'you' : p.name, art: tall(allTitles[[2, 1, 10, 3, 0, 9, 8, 6, 4][i % 9]].id), look: look(i > 3 ? i * 13 : 0) }; }));
+  const at = $derived(scrub.at), on = $derived(at === null ? null : films[at]);
+</script>
+<Card title={amount === 'loads' ? 'Fifty countries' : 'Twelve countries'} value={at === null ? `${n} of ${total}` : on ? on.land : `Number ${at + 1}`} note={at === null ? n >= total ? 'done, together' : 'films between you, until 31 Dec' : on ? `${on.name}, from ${on.person}` : 'open to anyone'} table={{ head: ['Country', 'Film', 'From'], rows: films.map(f => [f.land, f.name, f.person]) }}>
+  <Strip frames={films} {total} {scrub} {only} said={i => films[i] ? `${films[i].land}, ${films[i].name}, from ${films[i].person}` : `Number ${i + 1}, open`} label="Films so far" />
+  {#snippet foot()}<div class="crew">{#each who as p}<button type="button" aria-pressed={only === p.id} class:off={only !== null && only !== p.id} onclick={() => only = only === p.id ? null : p.id}><img src={p.face} alt="" /><span>{p.id === 'morgan' ? 'You' : p.name}<b>{films.filter(f => f.by === p.id).length}</b></span></button>{/each}</div>{/snippet}
+</Card>
+<style>
+  .crew { display: flex; flex-wrap: wrap; gap: 8px; } button { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px 0 7px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .06); color: #fff; font: 650 12px/14px var(--chart-family); cursor: pointer; transition: opacity .16s, background .16s; } button:hover, [aria-pressed=true] { background: rgb(255 255 255 / .14); } .off { opacity: .5; } img { width: 30px; height: 30px; border-radius: 50%; } span { display: grid; text-align: start; color: rgb(255 255 255 / .7); } b { font: 800 13px/15px var(--chart-family); color: #fff; } button:focus-visible { outline: 2px solid var(--chart-mark); } @container (max-width: 480px) { .crew { display: grid; grid-template-columns: 1fr 1fr; } }
+</style>

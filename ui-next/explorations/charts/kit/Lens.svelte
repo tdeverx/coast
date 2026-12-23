@@ -1,6 +1,6 @@
 <!-- The glass that says where you are. It rides a spring and stretches with speed. -->
 <script lang="ts">
-  import { untrack } from 'svelte'; import { Spring } from 'svelte/motion';
+  import { untrack } from 'svelte'; import { Spring } from '../../../system/spring.svelte';
   import { reduced, useMoves } from '../../shared/feel';
   let { x, y = 0, label, show = true, min, max }: { x: number; y?: number; label: string; show?: boolean; min?: number; max?: number } = $props();
   const moves = useMoves();

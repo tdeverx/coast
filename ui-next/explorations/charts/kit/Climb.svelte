@@ -5,12 +5,12 @@
   export type Goal = { v: number; name: string };
 </script>
 <script lang="ts">
-  import { untrack } from 'svelte'; import { Spring } from 'svelte/motion';
+  import { untrack } from 'svelte'; import { Spring } from '../../../system/spring.svelte';
   import { scrubbing, type Scrub } from './scrub.svelte'; import Lens from './Lens.svelte'; import { clamp } from './scale'; import { reduced, useMoves } from '../../shared/feel';
   let { steps, goals, goal = $bindable(0), finish = $bindable(), pulling = $bindable(false), from, until, now, art, scrub, height = 260, dateLabel, label }: { steps: Step[]; goals: Goal[]; goal?: number; finish: number; pulling?: boolean; from: number; until: number; now: number; art: string; scrub: Scrub; height?: number; dateLabel: (t: number) => string; label: string } = $props();
   const moves = useMoves(); let width = $state(700); const id = $props.id();
   const target = $derived(goals[goal].v), top = $derived(target * 1.1);
-  const tall = new Spring(untrack(() => top), untrack(() => moves.spring)), end = new Spring(untrack(() => finish), untrack(() => moves.spring)), drawn = new Spring(0, { stiffness: .06, damping: .7 });
+  const tall = new Spring(untrack(() => top), untrack(() => moves.spring)), end = new Spring(untrack(() => finish), untrack(() => moves.spring)), drawn = new Spring<number>(0, { response: 1.1, bounce: 0 });
   $effect(() => { const t = top; untrack(() => tall.set(t, { instant: reduced() })); }); $effect(() => { const f = finish, hold = pulling; untrack(() => end.set(f, { instant: reduced() || hold })); });
   $effect(() => { drawn.set(1, { instant: reduced() }); });
   const X = (t: number) => (t - from) / (until - from) * width, Y = (v: number) => height - v / tall.current * height;
@@ -37,7 +37,7 @@
     </svg>
     <button type="button" class="finish" class:pulling data-own-drag role="slider" aria-label="When you want to finish" aria-valuemin={now} aria-valuemax={until} aria-valuenow={finish} aria-valuetext={dateLabel(finish)} style:left={`${clamp(X(end.current), 48, width - 48)}px`} style:top={`${Y(target)}px`} onpointerdown={grab} onpointermove={pull} onpointerup={() => pulling = false} onpointercancel={() => pulling = false} onkeydown={e => { if (e.key === 'ArrowLeft') set(finish - day); if (e.key === 'ArrowRight') set(finish + day); }}><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M3 3v10M7 3v10" /></svg>{dateLabel(finish)}</button>
   </div>
-  <div class="axis" aria-hidden="true"><span class="start" style:opacity={at !== null && X(dot.t) < 90 ? 0 : 1}>{dateLabel(from)}</span><span style:left={`${X(now)}px`} style:opacity={at !== null && Math.abs(X(dot.t) - X(now)) < 60 ? 0 : 1}>Today</span><Lens x={X(dot.t)} label={dateLabel(dot.t)} show={at !== null} min={0} max={width} /></div>
+  <div class="axis" aria-hidden="true"><span class="start" style:opacity={(at !== null && X(dot.t) < 90) || X(now) < 96 ? 0 : 1}>{dateLabel(from)}</span><span style:left={`${X(now)}px`} style:opacity={at !== null && Math.abs(X(dot.t) - X(now)) < 60 ? 0 : 1}>Today</span><Lens x={X(dot.t)} label={dateLabel(dot.t)} show={at !== null} min={0} max={width} /></div>
 </div>
 <style>
   .under { position: absolute; inset: 0; } img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(#000 30%, rgb(0 0 0 / .35)); }

@@ -5,7 +5,7 @@
 <script lang="ts">
   import { scrubbing, type Scrub } from './scrub.svelte'; import { clamp } from './scale';
   let { lines, faceA, faceB, ends, scrub, label, say }: { lines: Line[]; faceA: string; faceB: string; ends: [string, string]; scrub: Scrub; label: string; say: (l: Line) => string } = $props();
-  const row = 48, at = $derived(scrub.at), ranked = $derived(lines.map((l, i) => i)); let ready = $state(false);
+  const row = 48, at = $derived(scrub.at), ranked = $derived(lines.map((_, i) => i)); let ready = $state(false);
   $effect(() => { const t = setTimeout(() => ready = true, 80); return () => clearTimeout(t); });
 </script>
 <div>
