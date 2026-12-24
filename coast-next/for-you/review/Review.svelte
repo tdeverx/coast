@@ -20,6 +20,10 @@
               <Text quiet={!review.materials}>Materials</Text>
               <Text role="small" quiet>One of each</Text>
             </Surface>
+            <Surface pressed={review.rate} onclick={() => (review.rate = !review.rate)}>
+              <Text quiet={!review.rate}>Frame rate</Text>
+              <Text role="small" quiet>{review.rate ? 'On' : 'Off'}</Text>
+            </Surface>
             {#each front as name (name)}
               <Surface pressed={review.on[name]} onclick={name === 'backdrop' ? undefined : () => flip(name)}>
                 <Text quiet={!review.on[name]}>{title(name)}</Text>

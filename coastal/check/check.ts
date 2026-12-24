@@ -23,7 +23,8 @@ for (const file of kitFiles()) {
 
 const index = read(join(kit, 'index.ts'));
 for (const piece of pieces()) {
-  if (!index.includes(`./${piece.file}'`)) problems.push({ file: piece.file, line: 0, text: 'is not exported from index.ts' });
+  const tool = piece.file.startsWith('tools/'), shipped = index.includes(`./${piece.file}'`);
+  if (shipped === tool) problems.push({ file: piece.file, line: 0, text: tool ? 'is for building only, index.ts must not export it' : 'is not exported from index.ts' });
   const doc = existsSync(piece.usage) ? read(piece.usage) : '';
   const fresh = withOptions(doc, piece), shown = relative(kit, piece.usage);
   if (args.includes('--write') && doc !== fresh) writeFileSync(piece.usage, fresh);

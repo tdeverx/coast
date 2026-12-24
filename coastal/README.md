@@ -9,6 +9,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
+| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause |
 | `check/` | The strict check |
 
 ## The rules
@@ -23,7 +24,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Motion
 
-`--motion` is for an answer in place, like a tint. Anything that travels uses one of three springs: `--motion-push`, `--motion-carry` or `--motion-refocus`. The side and its blur slide in with push. Which page change uses which is still open.
+`--motion` is for an answer in place, like a tint. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur slide in with `--motion-push`. The other two get their CSS name when a piece first uses them. Which page change uses which is still open.
 
 ## Liquid glass
 

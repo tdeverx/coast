@@ -1,6 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Text, Traveller } from '../../coastal';
+  import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from, hero, film } from './media';
   import Materials from './review/Materials.svelte';
   import Review from './review/Review.svelte';
@@ -73,3 +74,4 @@
     <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Icon name={on.hub ? 'close' : 'left'} /></Surface>
   </Traveller>
 </Frame>
+{#if review.rate}<FrameRate />{/if}

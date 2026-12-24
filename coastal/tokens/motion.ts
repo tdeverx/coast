@@ -1,6 +1,6 @@
 /**
- * The three movements Taylor locked in, as springs. `tokens.css` holds the same three written out for CSS
- * (`--motion-push` and so on), and a test keeps the two alike.
+ * The three movements Taylor locked in, as springs. `tokens.css` holds the ones in use written out for CSS
+ * (`--motion-push` and so on), and a test keeps them alike.
  * response: how long it takes, in seconds. bounce: 0 settles, more overshoots.
  * travel: how far something arriving comes from, in px. step: the wait between one row and the next, in ms.
  */

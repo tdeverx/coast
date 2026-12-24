@@ -8,5 +8,7 @@ class Review {
   });
   /** One of every material, over the page. */
   materials = $state(false);
+  /** The frame rate, along the foot of the screen. */
+  rate = $state(true);
 }
 export const review = new Review();
