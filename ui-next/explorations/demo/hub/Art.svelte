@@ -5,7 +5,7 @@
   const who = page.kind === 'friend' ? people[page.id] : undefined, t = titles[page.kind === 'title' ? page.id : page.kind === 'party' ? party.title : who!.title ?? 'understory'];
   const ask = (id: string) => coast.nudged = coast.nudged.includes(id) ? coast.nudged.filter(x => x !== id) : [...coast.nudged, id];
   const verb = { album: 'Listen', book: 'Read', comic: 'Read', game: 'Play', film: 'Play', show: 'Resume' }[t.kind];
-  const start = () => t.kind === 'album' ? coast.play(t.id) : coast.say({ art: t.id, text: `${t.name} is playing`, line: 'Living room', go: { kind: 'title', id: t.id } });
+  const start = () => t.kind === 'album' ? coast.play(t.id) : coast.watch(t.id);
 </script>
 {#snippet join()}<Button actionSize="regular" contentSpec={{ text: coast.joined ? 'Leave party' : 'Join party', icon: 'party' }} onclick={() => coast.joined = !coast.joined} />{/snippet}
 <header class="hero"><div class="frame" data-hero-frame><img data-hero src={page.kind === 'title' ? tall(t.id) : wide(t.id)} alt="" /></div><div class="over">

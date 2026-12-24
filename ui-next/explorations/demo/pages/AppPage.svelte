@@ -9,8 +9,8 @@
   const tid = page.kind === 'title' ? page.id : fits, t = titles[tid], covered = $derived(page.kind === 'person' || page.kind === 'title' && coast.covers[kindOf(page.id, page.part)]);
   const wall = page.kind === 'place' ? allTitles.filter(x => page.name === 'Discover' ? true : page.name === 'Films' ? x.kind === 'film' : page.name === 'Shows' ? x.kind === 'show' : page.name === 'Books' ? x.kind === 'book' : page.name === 'Comics' ? x.kind === 'comic' : kinds[page.medium].includes(x.kind)) : page.kind === 'saved' ? allTitles.slice(1, 9) : [];
   const go = (p: Page) => (e: Event) => coast.app.go(p, e);
-  function primary() { if (page.kind === 'person') { if (people[page.id]?.party && page.id !== who) coast.joined = !coast.joined; return; } if (t.kind === 'album') coast.play(t.id); else coast.say({ art: t.id, text: `${t.name} is playing`, line: 'Living room', go: { kind: 'title', id: t.id } }); }
-  const act = (label: string) => { if (label === 'Details') coast.app.go({ kind: 'title', id: fits }, undefined, 'carry'); else coast.did(label, tid); };
+  function primary() { if (page.kind === 'person') { if (people[page.id]?.party && page.id !== who) coast.joined = !coast.joined; return; } if (t.kind === 'album') coast.play(t.id); else coast.watch(t.id, { name: page.kind === 'title' ? page.name : undefined }); }
+  const act = (label: string) => { if (label === 'Details') coast.app.go({ kind: 'title', id: fits }, undefined, 'carry'); };
   const near = (id: string) => allTitles.filter(x => x.id !== id).slice(2, 10).map(x => x.id);
 </script>
 {#if page.kind === 'extra'}{@render coast.parts.page?.(page.id, true)}{:else}
@@ -23,7 +23,7 @@
 {:else if page.kind === 'title'}
   {#if t.kind === 'show' && !page.part}<Shelf title="Seasons">{#each [1, 2, 3].slice(0, page.id === 'kestrel-station' ? 3 : 2) as n}<button class="part tall" type="button" data-art-host onclick={go({ kind: 'title', id: page.id, part: 'season' })}><img data-art src={tall(page.id)} alt="" style:object-position={`${n * 30}% 50%`} /><b>Season {n}</b></button>{/each}</Shelf>
   {:else if page.part}<Shelf title={page.part === 'episode' ? 'More of this season' : 'Episodes'}>{#each ['The Tide Table', 'Salt in the Locks', 'A Borrowed Coat', 'Low Water', 'The Low Door', 'What the Kiln Kept'] as name, n}<button class="part" type="button" data-art-host onclick={go({ kind: 'title', id: page.id, part: 'episode', name })}><img data-art src={wide(page.id)} alt="" style:object-position={`${n * 20}% 50%`} style:scale={1 + n * .12} /><b>{n + 1}. {name}</b></button>{/each}</Shelf>
-  {:else if t.kind === 'album'}<div class="column"><Rows rows={['Harbour Light', 'Slack Water', 'Bell Buoy', 'Undertow', 'The Long Groyne', 'Spring Tide'].map((label, n) => ({ label, icon: coast.music?.track === label && coast.music.playing ? 'pause' as const : 'play' as const, note: `${3 + n % 3}:${String(12 + n * 7).padStart(2, '0')}`, current: coast.music?.track === label, onclick: () => { if (coast.music?.track === label) coast.play(t.id); else coast.music = { id: t.id, track: label, at: 0, length: 220, playing: true }; } }))} /></div>{/if}
+  {:else if t.kind === 'album'}<div class="column"><Rows rows={['Harbour Light', 'Slack Water', 'Bell Buoy', 'Undertow', 'The Long Groyne', 'Spring Tide'].map((label, n) => ({ label, icon: coast.music?.track === label && coast.music.playing ? 'pause' as const : 'play' as const, note: `${3 + n % 3}:${String(12 + n * 7).padStart(2, '0')}`, current: coast.music?.track === label, onclick: () => coast.play(t.id, label) }))} /></div>{/if}
   <Shelf title="More like this" items={near(page.id)} i={1} />
 {:else if page.kind === 'person'}
   {#if page.id === who}<section class="awards"><h2>Awards</h2><div>{#each awards as x (x.name)}<figure><img src={x.src} alt="" /><figcaption>{x.name}</figcaption></figure>{/each}</div></section>{/if}

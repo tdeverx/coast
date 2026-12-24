@@ -204,6 +204,37 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
   };
 }
 
+/**
+ * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
+ * `glass` is what changes size with it. It bounces like all glass that does, the way its middle travels.
+ */
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, glass }: { gone?: () => void; glass?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
+  return (node) => {
+    let fresh = true;
+    const write = () => node.style.setProperty(name, clock.value.toFixed(4));
+    $effect(() => {
+      const target = Number(there());
+      if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
+      const from = clock.value, far = target - from, lead = untrack(() => glass?.()), start = lead?.getBoundingClientRect();
+      clock.to(target, node);
+      let top = 0, passed = !far || !start;
+      return link.run((dt) => {
+        const before = clock.value, on = clock.step(dt);
+        write();
+        if (dt) top = Math.max(top, Math.abs(clock.value - before) / dt);
+        if (!passed && (clock.value - from) / far >= SNAPS) {
+          passed = true;
+          const now = lead!.getBoundingClientRect(), whole = Math.abs(clock.value - from);
+          const speed = (moved: number, grown: number) => (Math.abs(moved) < 1 ? 0 : (Math.sign(moved) * Math.abs(grown) * top) / whole);
+          bounceAlong(lead, [[lead, { x: speed(now.left + now.right - start!.left - start!.right, now.width - start!.width), y: speed(now.top + now.bottom - start!.top - start!.bottom, now.height - start!.height) }]], far < 0);
+        }
+        if (!on && !target) gone?.();
+        return on;
+      });
+    });
+  };
+}
+
 type Size = { wide: number; high: number };
 
 /**
@@ -302,6 +333,7 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
  * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
  * else decides, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
+ * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
@@ -317,5 +349,6 @@ export function useMotion() {
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
+    share: (name: `--${string}`, there: () => boolean, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };
 }

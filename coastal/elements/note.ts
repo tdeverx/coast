@@ -46,5 +46,8 @@ export type NoteContent = {
 
 /** The same words said again are the same thing. New words are a new thing to say. */
 export const saying = (note: NoteContent) => `${note.id}: ${note.title}`;
-/** 252 seconds are 4:12. */
-export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+/** 252 seconds are 4:12, and 5127 are 1:25:27. */
+export const clock = (seconds: number) => {
+  const two = (part: number) => String(Math.floor(part)).padStart(2, '0'), hours = Math.floor(seconds / 3600);
+  return hours ? `${hours}:${two((seconds % 3600) / 60)}:${two(seconds % 60)}` : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
+};

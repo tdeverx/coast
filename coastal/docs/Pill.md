@@ -40,4 +40,5 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 - It changes size on the spring of glass that splits and joins, with the same bounce in the direction of travel.
 - It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull up sends it away.
 - While `pressed` it stays at rest, to close what it opened, and what there is to say waits until then.
+- In a [Player](Player.md) it stands in that one's corner and is less round by the gap between them. Nothing else about it changes.
 - `beside` is for what belongs to the pill, like the buttons of the side. Everything in it is in the pill's own `Group`, so it only needs `connected`.
