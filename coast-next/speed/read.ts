@@ -26,3 +26,4 @@ const print = (title: string, { ms, own, whole }: Stretch, many: number) => cons
 print('everything', all, Number(lines));
 // What holds up a picture is one long stretch, not the sum.
 for (const one of busy.toSorted((a, b) => b.ms - a.ms).slice(0, 3)) print(`busy without a break from ${one.at.toFixed(0)} ms`, one, Math.ceil(Number(lines) / 2));
+export {};
