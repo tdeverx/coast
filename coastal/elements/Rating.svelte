@@ -46,11 +46,10 @@
 {#if name}<input type="hidden" {name} {value} disabled={off} />{/if}
 
 <style>
-  .stars { display: flex; border-radius: var(--radius-round); cursor: pointer; touch-action: manipulation; pointer-events: auto; }
+  .stars { display: flex; gap: var(--space-tight); border-radius: var(--radius-round); cursor: pointer; touch-action: manipulation; pointer-events: auto; }
   .stars[aria-disabled] { cursor: default; }
-  /* The gap belongs to the stars, so a finger never lands between two. */
-  .star { position: relative; padding: var(--space-nest) calc(var(--space-tight) / 2); }
-  .fill { position: absolute; inset: var(--space-nest) calc(var(--space-tight) / 2); width: 0; overflow: hidden; }
+  .star { position: relative; padding-block: var(--space-nest); }
+  .fill { position: absolute; inset: var(--space-nest) 0; width: 0; overflow: hidden; }
   .fill[data-full='half'] { width: calc(var(--size-icon) / 2); }
   .fill[data-full='whole'] { width: var(--size-icon); }
 </style>

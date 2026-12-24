@@ -21,6 +21,8 @@ Lines that belong together, on one piece of glass. Every `Cell` in it is as roun
 </Cells>
 ```
 
-One piece of glass for lines that belong together, never one each. Lines that do not belong together go in another `Cells`, `nest` apart.
+One piece of glass for lines that belong together, never one each. Lines that do not belong together go in another `Cells`, `gap` apart.
+
+Cells stand `tight` from the glass and from each other. Text and icons start and end 16 from the glass, a button at the end stands as close to the side as to the top.
 
 Several lines to fill in are a form: one `Cells` with a [Field](Field.md) in each. Give it a `label` when nothing on the page names it.

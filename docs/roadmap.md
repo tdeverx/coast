@@ -63,6 +63,8 @@ Discovery only: verify reliable PiP enter/leave signals for browser-native Zen/F
 
 ## Product and metadata follow-ups
 
+- **Date and time editing — revisit the shared Field interaction.** Keep the working [inventory preview](audits/2026-12-14-ui/INVENTORY-PRESENTATION.md) as the baseline, not the final design. Prototype a more discoverable way to adjust individual date and time parts on desktop and touch without reintroducing a calendar popup or separate one-off controls. Keep direct typing, right-aligned values at rest, and separate Date and Time rows when both are needed. Compare keyboard, touch and screen-reader use; preserve validation and existing form values. No replacement selected yet.
+
 - Comprehensive game cast and crew — partial principal-cast enrichment is implemented in the current gaming work using exact IGDB → Wikidata → IMDb IDs and IMDb → TMDB person IDs. Full cast, crew and role/language provenance remain parked pending a dependable source. No name-only matching. See the [20-game evidence and limitations](audits/2026-12-11-game-credits-research.md).
 
 - Seasonal scheduling. Define the dates, regions and precedence for automatically applying the themes a profile enables in Appearance → Seasonal effects. Profiles can already save a custom mix there.

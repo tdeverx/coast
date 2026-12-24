@@ -6,11 +6,11 @@ import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { motions } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
-import { touchOf } from './press-surface';
-import { morphPose, morphScale } from './surface-context';
+import { SNAPS, touchOf } from './press-surface';
+import { morphPose, morphScale, placeOf } from './surface-context';
 
-/** Where the thread between a piece and its neighbour snaps, and where a piece coming back is taken in. */
-const SNAPS = 0.9, MEETS = 0.1;
+/** Where a piece coming back is taken in. */
+const MEETS = 0.1;
 
 const within = (value: number) => Math.min(1, Math.max(0, value));
 /** Slow to shrink away, quick to grow. */
@@ -19,12 +19,6 @@ const smooth = (value: number) => value * value * (3 - 2 * value);
 /** What is in it is there only while there is room for it. */
 const there = (apart: number) => smooth(within((apart - 0.25) * 2));
 
-/** Where something is laid out, whatever is moving it at the moment. */
-function placeOf(node: HTMLElement) {
-  let x = 0, y = 0;
-  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
-  return { x, y, width: node.offsetWidth, height: node.offsetHeight };
-}
 type Place = ReturnType<typeof placeOf>;
 
 /** The spot closest to `own` where it is hidden inside `other`, from one middle to the other. */
@@ -52,7 +46,7 @@ function nearest(node: HTMLElement) {
  * Lets a piece be one with the nearest glass of its group, or stand on its own. Between the two it flows out of
  * that glass or back into it, on push, in step with everything else. The movement lives here and nowhere else.
  */
-export function connecting(connected: () => boolean, link: Link, scene: () => GlassScene | undefined): Attachment<HTMLElement> {
+export function connecting(connected: () => boolean, link: Link, scene: () => GlassScene | undefined, joined?: () => void): Attachment<HTMLElement> {
   return (node) => {
     const spring = createSpring(Number(!untrack(connected)));
     let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
@@ -100,6 +94,7 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
         springSet(spring, target);
         draw();
         scene()?.requestFrame();
+        if (!target) joined?.();
         return;
       }
       const { response, bounce } = motions.push;
@@ -113,7 +108,10 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
         if (target && before < SNAPS && now >= SNAPS) {
           for (const pulled of [node.querySelector('[data-coast-liquid-material]'), home]) touchOf(pulled)?.nudge(-way.x * top, -way.y * top);
         }
-        if (!target && before > MEETS && now <= MEETS) touchOf(home)?.nudge(way.x * top, way.y * top, true);
+        if (!target && before > MEETS && now <= MEETS) {
+          touchOf(home)?.nudge(way.x * top, way.y * top, true);
+          joined?.();
+        }
         draw(moving);
         return moving;
       });

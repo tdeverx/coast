@@ -22,6 +22,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
+| `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
 | `href` | `string` |  | Makes it a link. |
 | `submit` | `boolean` | `false` | Makes it the button that sends a form. |
 | `form` | `string` |  | The id of that form, when it does not stand in it. |
@@ -49,4 +50,6 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 `holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
 
-Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.
+Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
+
+The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.

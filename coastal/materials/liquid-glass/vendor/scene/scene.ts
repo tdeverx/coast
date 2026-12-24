@@ -1256,7 +1256,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     telemetry.mark("liquid-glass:first-present");
     presentedFrame = presented;
     for (const record of surfaces.values()) {
-      if (gesture) takeBox(record, Infinity);
+      // Coast: drawn in the page itself, the picture is already on its canvas here, so the box changes with it.
+      if (gesture || options.presentation === "direct") takeBox(record, Infinity);
       if (record.turn && presented >= record.turn.frame) {
         showCanvases(record, record.turn.shown);
         record.turn = null;

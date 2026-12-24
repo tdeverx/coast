@@ -1,7 +1,10 @@
+import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import type { GlassScene } from './liquid-glass';
 import { useMaterialScene } from './liquid-glass/scene-context';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
+import { SNAPS, touchOf } from './liquid-glass/press-surface';
+import { placeOf } from './liquid-glass/surface-context';
 import { motions, type MotionName } from '../tokens/motion';
 
 /** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
@@ -114,6 +117,17 @@ const fade: Write = {
   between(node, share) { node.style.opacity = share.toFixed(4); },
 };
 
+/** Hands how far it is, from 0 to 1, to its CSS (`--here`) and to whoever draws it. */
+const deepen = (hear: (share: number) => void): Write => ({
+  property: '--here',
+  away: () => undefined,
+  between(node, share) {
+    const now = Math.min(1, Math.max(0, share));
+    node.style.setProperty('--here', now.toFixed(4));
+    hear(now);
+  },
+});
+
 /** How far out of focus something is, by as far as refocus travels. 1 is sharp. */
 export function outOfFocus(share: number) {
   const off = Math.max(0, 1 - share) * motions.refocus.travel;
@@ -161,6 +175,20 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean, 
   };
 }
 
+/** Something new: from the moment it is made it comes into focus where it is, on refocus. */
+const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (node) => untrack(() => {
+  if (link.still || !late()) return;
+  const clock = springClock('refocus');
+  clock.to(1, node);
+  focus.between(node, 0, undefined);
+  return link.run((dt) => {
+    const on = clock.step(dt);
+    if (on) focus.between(node, clock.value, undefined);
+    else for (const name of ['filter', 'opacity']) node.style.removeProperty(name);
+    return on;
+  });
+});
+
 /** Hands a number to its CSS and glides there whenever it changes. */
 function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg'): Attachment<HTMLElement> {
   return (node) => {
@@ -172,6 +200,55 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
       if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
       clock.to(next, node);
       return link.run((dt) => { const on = clock.step(dt); write(); return on; });
+    });
+  };
+}
+
+type Size = { wide: number; high: number };
+
+/**
+ * Hands its size to its CSS (`--wide`, `--high`) and moves there like glass that splits and joins: on push, and nearly
+ * there all the speed it picked up goes into the touch of the glass round it. Growing it is pulled along the way it
+ * grows, shrinking it is knocked back the way it came. That way is what its middle does, so nobody has to say where it is held.
+ * Glass of the same group that it moves along the way bounces too, the way it travels.
+ */
+function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    const { response, bounce } = motions.push, wide = createSpring(), high = createSpring();
+    const own = () => node.closest('[data-coast-liquid-material]');
+    /** What stands on its own beside it, and where. */
+    const beside = () => {
+      const glass = own(), others = [...(glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [])];
+      return new Map(others.filter((other) => !glass!.contains(other) && !other.contains(glass) && !other.closest('[data-connected="true"]')).map((other) => [other, placeOf(other)]));
+    };
+    const middle = () => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
+    const write = () => { node.style.setProperty('--wide', `${wide.value.toFixed(2)}px`); node.style.setProperty('--high', `${high.value.toFixed(2)}px`); };
+    let fresh = true;
+    $effect(() => {
+      const next = read();
+      if (!next) return;
+      if (fresh || link.still) { fresh = false; springSet(wide, next.wide); springSet(high, next.high); return write(); }
+      const start = middle(), others = beside(), more = { x: next.wide - wide.value, y: next.high - high.value };
+      const long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
+      const spring = { response, dampingRatio: 1 - bounce };
+      springTo(wide, next.wide, spring); springTo(high, next.high, spring);
+      const top = { x: 0, y: 0 };
+      let passed = !far;
+      return link.run((dt) => {
+        const on = [stepSpring(wide, dt), stepSpring(high, dt)].some(Boolean);
+        write();
+        top.x = Math.max(top.x, Math.abs(wide.velocity)); top.y = Math.max(top.y, Math.abs(high.velocity));
+        if (!passed && (long.value - from) / far >= SNAPS) {
+          passed = true;
+          const now = middle(), way = (moved: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved));
+          touchOf(own())?.nudge(way(now.x - start.x) * top.x, way(now.y - start.y) * top.y, far < 0);
+          for (const [other, to] of beside()) {
+            const from = others.get(other);
+            if (from) touchOf(other)?.nudge(way(to.x - from.x) * top.x, way(to.y - from.y) * top.y);
+          }
+        }
+        return on;
+      });
     });
   };
 }
@@ -222,17 +299,24 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
 
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
- * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
- * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a
- * finger pull something away, down or up, and `follow` keeps a length or an angle in its CSS that something else decides. `scroll` brings a row to a place by so many px. `gone` hears when it is out of sight. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
+ * nothing, on `--motion`, and `focus` comes into focus where it is, on refocus, or in glass on push, together with the
+ * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
+ * else decides, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * `deepen` hands on how far it is, on refocus, for what words come into focus on.
+ * `arrive` is for one more in a list that is already there, like a result while someone types.
+ * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
+    size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
-    fade: (here: () => boolean, gone?: () => void) => comeAndGo(link, answerClock(), fade, here, gone),
-    focus: (here: () => boolean, gone?: () => void) => comeAndGo(link, springClock('refocus'), focus, here, gone),
+    fade: (here: () => boolean, gone?: () => void, on?: MotionName) => comeAndGo(link, on ? springClock(on) : answerClock(), fade, here, gone),
+    focus: (here: () => boolean, gone?: () => void, on: MotionName = 'refocus') => comeAndGo(link, springClock(on), focus, here, gone),
+    deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, springClock('refocus'), deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
+    arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
   };

@@ -1,7 +1,7 @@
 <!-- The top of the hub: who you are, switching, and the buttons that break off from the pill. The rows are blank on purpose. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Switcher, Text } from '../../coastal';
+  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Swap, Switcher, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';
@@ -58,7 +58,7 @@
       <Button bare icon="bell" label="Activity" connected={!hub} onclick={none} />
       <Button bare icon="settings" label="Settings" connected={!hub} onclick={none} />
     {/snippet}
-    <Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} />
+    <Surface shape="circle" /><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
   </Pill>
 {/snippet}
 

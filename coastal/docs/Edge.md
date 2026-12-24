@@ -7,7 +7,8 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
-| `shown` | `boolean` | `true` | Slides it in from its edge, and out again. |
+| `shown` | `boolean` | `true` | Brings it in, and out again. |
+| `by` | `'slide' \| 'focus'` | `'slide'` | Slides with a side that slides, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
 | `stands` | `number` | `0` | How high what stands on it is, in px, when that can be more than one control. |
@@ -30,4 +31,4 @@ It goes on past the screen by `--space-section`, as do the side, the stage and t
 
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
 
-Under a `Caption` it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.
+Under a `Caption` it comes `by="focus"`, in place and in unison with the words, and it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.

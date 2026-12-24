@@ -1,0 +1,10 @@
+<!-- Seven days from today, as covers. -->
+<script lang="ts">
+  import './widget.css'; import { away, apart, type CalendarDay } from '../calendar/days'; let { days, today }: { days: CalendarDay[]; today: Date } = $props(); const next = $derived(days.find(d => d.entries.length));
+</script>
+<div class="piece"><div class="face" role="img" aria-label={days.map(d => `${away(apart(d.date, today))}: ${d.entries.map(e => e.name).join(', ') || 'nothing'}`).join('. ')}>
+  <div class="week">{#each days as d, i}<span class="day" class:now={!i} style:--i={i}><small>{d.date.toLocaleDateString('en-GB', { weekday: 'narrow' })}</small><span class="cover">{#if d.entries[0]}<img src={d.entries[0].art} alt="" style:filter={d.entries[0].look} />{/if}</span><b>{d.date.getDate()}</b></span>{/each}</div>
+  <div class="words">{#if next}<span class="big">{next.entries[0].name}</span><span class="note">{away(apart(next.date, today))}, {next.entries[0].note}</span>{:else}<span class="big">Nothing yet</span><span class="note">this week</span>{/if}</div></div></div>
+<style>
+  .face { height: 100%; display: flex; flex-direction: column; gap: 14px; } .week { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .day { display: grid; grid-template-rows: 16px minmax(0, 1fr) 20px; gap: 4px; text-align: center; min-width: 0; animation: arrive var(--move) both; animation-delay: calc(var(--i) * var(--step)); } @keyframes arrive { from { translate: 0 10px; opacity: 0; } } small { font: 700 12px/16px var(--chart-family, var(--font-sans)); color: rgb(255 255 255 / .68); } b { font: 800 13px/20px var(--chart-family, var(--font-sans)); } .cover { border-radius: 8px; overflow: hidden; background: rgb(255 255 255 / .06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); } .cover img { width: 100%; height: 100%; object-fit: cover; display: block; } .now b { background: #fff; color: #0c0f16; border-radius: 9px; width: 28px; max-width: 100%; justify-self: center; } .words .big { overflow: hidden; text-overflow: ellipsis; } @container (max-height: 180px) { .words { display: none; } }
+</style>

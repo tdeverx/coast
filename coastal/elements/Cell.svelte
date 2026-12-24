@@ -86,9 +86,9 @@
 
 {#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words"><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
 
-<Surface material="none" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
+<Surface material="none" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
-  <span class="cell" class:held={!!control && !disabled} onclick={control && hand}>
+  <span class="cell" data-ends class:held={!!control && !disabled} onclick={control && hand}>
     <span class="name" id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
@@ -101,8 +101,10 @@
 {/if}
 
 <style>
-  .cell { display: flex; align-items: center; gap: var(--space-nest); width: 100%; min-width: 0; min-height: inherit; padding-block: var(--space-tight); }
-  .held { cursor: pointer; }
+  /* What it holds stays one control high, and the cell grows round it. */
+  .cell { --outer-height: var(--size-control); display: flex; align-items: center; align-self: stretch; gap: var(--space-nest); width: 100%; min-width: 0; }
+  /* A press right at the top or the bottom counts too. */
+  .held { margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); cursor: pointer; }
   .name { flex: 1 1 auto; min-width: 0; }
   .words { min-width: 0; }
   .words > :global(.text), .value :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -114,5 +116,6 @@
   .end { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
   .more { --high: 0px; height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */
-  .lines { display: grid; padding-inline-start: calc(var(--size-icon) + var(--space-nest)); }
+  .lines { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr); column-gap: var(--space-nest); }
+  .lines > :global(*) { grid-column: 2; }
 </style>

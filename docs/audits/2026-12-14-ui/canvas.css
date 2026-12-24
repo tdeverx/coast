@@ -1,0 +1,85 @@
+/* Layout belongs to the review canvas. Production styles come from src/app.css and the mounted components. */
+html,body{background:transparent;min-height:100%;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+body{margin:0;display:grid;align-items:safe center;min-height:100dvh}
+.example{width:min(100%,400px);margin:auto;display:grid;gap:16px;padding:16px;justify-items:center;align-items:center;font-family:Inter,sans-serif}
+.example>*{min-width:0;max-width:100%}
+.example>:is(.menu-surface,.credential-group,.select-field,.settings-control,.stack,.menu-example,.edit,.service-header,.metrics){width:100%}
+.example>.row{justify-content:center;gap:8px}
+.example>p,.example>output,.example>small{font-size:var(--text-sm);color:var(--ink);text-align:center;line-height:var(--leading-normal)}
+.example>h2{font-size:var(--text-xl);font-weight:var(--weight-bold)}
+.example>output{position:fixed;bottom:3px;inset-inline:0;pointer-events:none}
+.matrix{display:grid;justify-items:center;align-items:center;grid-template-columns:auto auto auto;gap:26px clamp(8px,4vw,24px);font-size:var(--text-sm)}
+.matrix.original{grid-template-columns:1fr 1fr;gap:28px 32px}
+.artwork{width:156px}
+.artwork.wide{width:100%}
+.picture{width:100%;height:100%;position:absolute;inset:0;background:url('/docs/screenshots/the-magicians.jpg') 19.9% 100% / 780% auto}
+.picture.wide{background-size:cover;background-position:50% 15%}
+[data-example=personalise] .artwork{width:92px}
+.example>.edit{width:calc(100% - 74px)}
+.menu-example{display:grid;gap:18px}
+.example>.toast{width:min(100%,340px)}
+.all-actions{display:grid;grid-template-columns:auto auto auto;align-items:center;justify-items:center;gap:14px 12px}
+/* Both frames use the same comparison grid. Buttons keep their intrinsic size. */
+.all-actions.paired{width:min(100%,300px);grid-template-columns:1fr 1.6fr 1fr;grid-auto-rows:minmax(52px,auto);gap:var(--auth-gap)}
+.all-actions small{justify-self:start;color:var(--ink);text-transform:capitalize}
+.size-label{text-transform:capitalize}
+.artwork:has(.fanart){width:100%}
+.artwork:has(.circle){width:222px}
+body:before{content:"";position:fixed;inset:-16px;z-index:-1;background:linear-gradient(110deg,#07112980,#25396028),url('/docs/screenshots/the-magicians.jpg') 68% 10%/148% auto no-repeat #172335;filter:blur(9px) brightness(.78)}
+:root{background:#152139}
+@media(max-width:330px){.example .all-actions{column-gap:5px}.example /* Both frames use the same comparison grid. Buttons keep their intrinsic size. */
+.all-actions.paired{width:min(100%,300px);grid-template-columns:1fr 1.6fr 1fr;grid-auto-rows:minmax(52px,auto);gap:var(--auth-gap)}
+.all-actions small{font-size:11px}.matrix{column-gap:4px}}
+[data-example=cards] .picture:not(.wide),[data-example=personalise] .picture{background-size:1000% auto;background-position:20.5% 97%}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){body:before{display:none}}
+.artwork.badges{width:min(100%,218px)}
+.artwork.badges .picture{background-size:1000% auto;background-position:20.5% 97%}
+@media(max-width:310px){.matrix{column-gap:3px}.example{padding-inline:8px}.matrix.original{column-gap:16px}}
+.catalogue{width:100%;max-height:calc(100dvh - 180px);overflow:auto;scrollbar-width:thin}
+
+/* Each app composition receives an iframe viewport, not a replacement layout. */
+.app-frame{display:block}
+.app-frame:is([data-example=dialogs],[data-example=providers],[data-example=feedback]){
+  display:grid;align-content:safe center;padding:var(--gutter);gap:var(--auth-gap);grid-template-columns:minmax(0,1fr)
+}
+.app-frame:is([data-example=empty],[data-example=menus],[data-example=insights]){padding-inline:var(--gutter)}
+.editor-preview{width:100%;height:100dvh;position:relative;contain:layout paint;overflow:auto}
+
+
+.icon-scale-sample{display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+
+.example:has(> .label-content-grid){width:min(100%,460px);box-sizing:border-box;grid-template-columns:minmax(0,1fr);padding-inline:4px}
+.label-content-grid{grid-column:1/-1;width:100%;max-width:420px;border-collapse:collapse;text-align:center;color:var(--ink);font-size:12px}
+.label-content-grid :is(th,td){padding:12px clamp(4px,2vw,12px);vertical-align:middle}
+.label-content-grid th:first-child{text-align:left;text-transform:capitalize}
+.label-content-grid th{font-weight:650}
+
+.label-content-grid h2{margin:0}
+
+.label-loading-status{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.label-content-grid{table-layout:fixed}
+.label-content-grid :is(td,th){padding-inline:0}
+.label-scale-column{width:46px}
+.label-text-column{width:79px}
+.label-icon-column{width:30px}
+@media(min-width:360px){
+  .label-scale-column{width:62px}
+  .label-text-column{width:100px}
+  .label-icon-column{width:52px}
+  .label-content-grid :is(td,th){padding-inline:6px}
+}
+.label-content-grid tbody :is(td,th){padding-block:6px}
+.label-content-grid tbody tr{height:46px}
+.label-content-grid tbody tr[data-label-row=regular]{height:48px}
+.label-content-grid tbody tr:is([data-label-row=large],[data-label-row=heading]){height:58px}
+.example:has(>.segment-specimen){grid-template-columns:minmax(0,1fr)}
+.segment-specimen{inline-size:min(100%,360px);display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.segment-specimen.compact{inline-size:min(100%,220px)}
+
+/* Glass has no content variants. Keep this specimen empty on purpose. */
+.glass-specimen{inline-size:min(100%,280px)}
+.glass-specimen-space{min-block-size:112px}
+
+.disclosure-specimen{inline-size:min(100%,360px);align-self:start}
+body[data-example=disclosure-grid]{align-items:start}
+[data-example=disclosure-grid] .example{box-sizing:border-box;grid-template-columns:minmax(0,1fr);margin:28px auto 0}

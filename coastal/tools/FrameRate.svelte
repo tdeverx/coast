@@ -3,6 +3,7 @@
   Put it next to Frame and not in it. The glass redraws for anything that changes inside Frame, and this changes all the time.
 -->
 <script lang="ts">
+  import Text from '../elements/Text.svelte';
   import { frameCounter } from './frames';
   /** Longer than this is a pause you can see. */
   const VISIBLE = 50, REFRESH = 500;
@@ -28,11 +29,11 @@
   });
 </script>
 
-<div class="rate" class:slow={now.longest > VISIBLE} aria-hidden="true"><span>{now.fps} fps, longest pause {now.longest} ms</span></div>
+<!-- Whole when there was a pause you can see. -->
+<div class="rate" aria-hidden="true"><div class="on"><Text role="small" quiet={now.longest <= VISIBLE} counts>{now.fps} fps, longest pause {now.longest} ms</Text></div></div>
 
 <style>
   /* In the margin along the foot, the one strip nothing else stands in. */
-  .rate { position: fixed; inset: auto 0 0; height: var(--space-edge); display: grid; place-items: center; pointer-events: none; color: var(--muted); font: var(--text-small); font-variant-numeric: tabular-nums; contain: strict; }
-  .slow { color: var(--ink); }
-  span { padding-inline: var(--space-nest); border-radius: var(--radius-round); background: var(--fill-shade); }
+  .rate { position: fixed; inset: auto 0 0; height: var(--space-edge); display: grid; place-items: center; pointer-events: none; contain: strict; }
+  .on { padding-inline: var(--space-nest); border-radius: var(--radius-round); background: var(--fill-shade); }
 </style>

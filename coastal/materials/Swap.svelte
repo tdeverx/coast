@@ -12,9 +12,9 @@
     what: T | undefined;
     /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
     id?: string;
-    /** Comes into focus, on refocus, or fades, on `--motion`. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. */
+    /** Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. */
     by?: 'focus' | 'fade';
-    /** As big as what is in it, and it glides from one size to the next. The glass round it goes along. In a surface that is a control or a row it does so by itself. */
+    /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself. */
     fit?: boolean;
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
@@ -23,16 +23,21 @@
   const which = $derived(id ?? (what === undefined || typeof what === 'object' ? undefined : String(what)));
   const fits = $derived(fit ?? room?.now === 'fit');
   const tall = $derived(!fits && room?.now === 'fill');
-  let wide = $state<number>(), high = $state<number>();
+  let size = $state.raw<{ wide: number; high: number }>();
   /** Only the one that counts says how big it is, not the one that leaves. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!(fits || tall) || !here()) return;
-    const read = () => { wide = node.offsetWidth; high = node.offsetHeight; };
+    const read = () => {
+      const wide = fits ? node.offsetWidth : 0, high = node.offsetHeight;
+      if (wide !== size?.wide || high !== size.high) size = { wide, high };
+    };
     const watch = new ResizeObserver(read);
     read();
     watch.observe(node);
     return () => watch.disconnect();
   };
+  // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
+  $effect(() => { if (tall && which === undefined) size = { wide: 0, high: 0 }; });
   // Two places that take turns, so the one that leaves keeps what it said until it is out of sight.
   let slots = $state.raw<{ what?: T; here: boolean }[]>([{ here: false }, { here: false }]);
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
@@ -54,8 +59,8 @@
   });
 </script>
 
-<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.follow('--wide', () => wide, 'push')} {@attach motion.follow('--high', () => high, 'push')}>
-  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach motion[by](() => slots[i].here, () => clear(i))}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
+  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach by === 'fade' ? motion.fade(() => slots[i].here, () => clear(i), 'refocus') : motion.focus(() => slots[i].here, () => clear(i), room ? 'push' : 'refocus')}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>

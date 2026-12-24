@@ -1,0 +1,16 @@
+<script lang="ts">
+  import Card from './Card.svelte'; import Month from '../kit/calendar/Month.svelte'; import DayList from '../kit/calendar/DayList.svelte'; import Icon from '../../../components/internal/Icon.svelte'; import Button from '../../../components/Button.svelte'; import { Scrub } from '../kit/scrub.svelte'; import { apart, away, sameDay } from '../kit/calendar/days'; import { calendar, dayMonth, longDay, stretch, things } from './calendar'; import { today } from './data'; import type { Amount } from './media'; import type { IconName } from '../../../components/internal/Icon.svelte';
+  let { amount = 'normal' }: { amount?: Amount } = $props(); const scrub = new Scrub(), by = $derived(calendar(amount)); let off = $state(0), way = $state(1);
+  const first = $derived(new Date(today.getFullYear(), today.getMonth() + off, 1)), days = $derived(stretch(by, first, new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate())), at = $derived(scrub.at), here = $derived(days.findIndex(d => sameDay(d.date, today))), next = $derived(days.findIndex(d => d.entries.length)), show = $derived(days[at ?? (here >= 0 ? here : Math.max(0, next))]);
+  const go = (n: number) => { way = Math.sign(n) || 1; scrub.clear(); off += n; }, busy = $derived(days.filter(d => d.entries.length).length), ahead = $derived(days.filter(d => apart(d.date, today) >= 0).reduce((a, d) => a + d.entries.length, 0));
+  const name = $derived(first.toLocaleDateString('en-GB', { month: 'long', year: first.getFullYear() === today.getFullYear() ? undefined : 'numeric' }));
+</script>
+<Card title="Calendar" value={at === null ? name : dayMonth(show.date)} note={at === null ? ahead ? `${things(ahead)} still to come` : `something on ${busy} ${busy === 1 ? 'day' : 'days'}` : away(apart(show.date, today))} table={{ head: ['Day', 'What'], rows: days.filter(d => d.entries.length).map(d => [dayMonth(d.date), d.entries.map(e => e.name).join(', ')]) }}>
+  {#snippet extra()}<Button actionSize="small" contentSpec={{ icon: 'left', label: 'Month before' }} onclick={() => go(-1)} /><Button actionSize="small" contentSpec={{ text: 'Today' }} disabled={!off && at === null} onclick={() => { way = off > 0 ? -1 : 1; off = 0; scrub.clear(); }} /><Button actionSize="small" contentSpec={{ icon: 'right', label: 'Month after' }} onclick={() => go(1)} />{/snippet}
+  <div class="wall"><Month {days} {today} {scrub} {way} label={name} said={i => `${longDay(days[i].date)}, ${days[i].entries.map(e => e.name).join(', ') || 'nothing on'}`} />
+    <aside><h3>{sameDay(show.date, today) ? 'Today' : longDay(show.date)}</h3>{#key +show.date}<DayList entries={show.entries} most={5} empty={apart(show.date, today) < 0 ? 'A day off' : 'Nothing yet'}>{#snippet mark(e)}<span class="kind" style:background={e.colour}><Icon name={e.icon as IconName} size={13} /></span>{/snippet}</DayList>{/key}</aside></div>
+</Card>
+<style>
+  .wall { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 26px; } h3 { margin: 0 0 14px; font: 750 14px/20px var(--chart-family); } aside { min-height: 330px; min-width: 0; padding-top: 4px; } .kind { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: #fff; flex: none; }
+  @container (max-width: 760px) { .wall { grid-template-columns: minmax(0, 1fr); gap: 16px; } aside { min-height: 220px; } }
+</style>

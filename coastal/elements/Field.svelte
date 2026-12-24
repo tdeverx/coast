@@ -1,6 +1,7 @@
 <!-- Something to write in: words, a number, a password, a date, a time, a file. Stands in a `Cell`, which names it, and a press anywhere on that line gets here. -->
 <script lang="ts">
   import type { FullAutoFill } from 'svelte/elements';
+  import { MediaQuery } from 'svelte/reactivity';
   import Button from './Button.svelte';
   import Cell from './Cell.svelte';
   import { isDate, partsOf, read, say, shape, stepped, wrong, type Part } from './dates';
@@ -44,7 +45,7 @@
     ondone?: (value: string) => void;
     onfiles?: (files: FileList) => void;
   } = $props();
-  const line = useLine(), id = $props.id();
+  const line = useLine(), id = $props.id(), finger = new MediaQuery('pointer: coarse');
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
   const time = $derived(isDate(kind) ? kind : undefined), limits = $derived({ min: min === undefined ? undefined : String(min), max: max === undefined ? undefined : String(max), step });
   let element = $state<HTMLInputElement | HTMLTextAreaElement>(), seen = $state(false), copied = $state(false), found = $state(''), files = $state('');
@@ -111,11 +112,12 @@
 </script>
 
 {#snippet why()}
-  {#if says}<div class="why"><Text>{says}</Text></div>{/if}
+  {#if says}<div class="why" data-ends="all"><Text>{says}</Text></div>{/if}
   {#each rules ?? [] as rule (rule.label)}<Cell label={rule.label} line={rule.line} icon={rule.met === undefined ? 'info' : rule.met ? 'checkCircle' : 'closeCircle'} tone={rule.met === undefined ? undefined : rule.met ? 'success' : 'danger'} />{/each}
 {/snippet}
 
 <span class="field" data-fills>
+  {#if says}<span id="{id}-says" hidden>{says}</span>{/if}
   {#if kind === 'lines'}
     <textarea rows="1" {...shared} {name} {autocomplete} {value} bind:this={element} oninput={(event) => write(event.currentTarget.value)} onchange={done}></textarea>
   {:else if kind === 'file'}
@@ -128,20 +130,19 @@
       value={time ? draft : value} bind:this={element} oninput={(event) => write(event.currentTarget.value)} onchange={done} onclick={select} onkeydown={key} />
     {#if time && name}<input type="hidden" {name} {value} disabled={off} />{/if}
   {/if}
-  {#if steps}
+  {#if steps && finger.current}
     <!-- For a finger. A keyboard has the arrow keys. -->
     <span class="steps"><Button bare size="small" material="fill" icon="minus" label={`Less${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(-1)} /><Button bare size="small" material="fill" icon="plus" label={`More${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(1)} /></span>
   {/if}
   {#if kind === 'password' && !readonly && value}<Button bare size="small" material="none" icon="eye" label="Show it" pressed={seen} whenOn={{ icon: 'eyeOff', label: 'Hide it' }} disabled={off} onclick={() => (seen = !seen)} />{/if}
   {#if readonly && value && kind !== 'file'}<Button bare size="small" material="none" icon="copy" label="Copy" busy={copied} whenBusy={{ icon: 'check', label: 'Copied' }} onclick={copy} />{/if}
   {#if now}<Button bare size="small" material="none" icon={signs[now]} tone={tones[now]} busy={now === 'busy'} label={says ?? 'About this'} menu={says || rules?.length ? why : undefined} />{/if}
-  {#if says}<span id="{id}-says" hidden>{says}</span>{/if}
 </span>
 
 <style>
-  .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--space-tight); min-width: 0; margin-block: calc(-1 * var(--space-tight)); pointer-events: auto; }
-  input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
-  input { height: var(--outer-height, var(--size-control)); field-sizing: fixed; }
+  .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--space-tight); min-width: 0; pointer-events: auto; }
+  input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: var(--space-nest) 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
+  input { field-sizing: fixed; }
   input[type='number'] { appearance: textfield; }
   textarea { max-height: calc(4 * var(--size-control)); overscroll-behavior: contain; scrollbar-width: none; }
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button, input::-webkit-search-cancel-button { display: none; }
@@ -152,7 +153,6 @@
   .hidden { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
   .chosen { min-width: 0; }
   .chosen > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .steps { display: none; gap: var(--space-tight); }
-  @media (pointer: coarse) { .steps { display: flex; } }
-  .why { padding: var(--space-nest) calc(var(--space-gap) - var(--outer-gap, 0px)); }
+  .steps { display: flex; gap: var(--space-tight); }
+  .why { padding-block: var(--space-nest); }
 </style>

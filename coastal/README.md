@@ -9,7 +9,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
-| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause |
+| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side |
 | `check/` | The strict check |
 
 ## The rules
@@ -41,8 +41,11 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | --- | --- |
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
 | `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. `Swap` is built on it |
+| `useMotion()` → `follow` | A length or an angle in its CSS that something else decides, like how wide the words in a pill are |
+| `useMotion()` → `arrive` | One more thing in a list that is already there, like a result while someone types: it comes into focus where it is |
 | `useMotion()` → `pull` | A finger pulls it down and away |
-| `useMotion()` → `follow` | A length in its CSS that something else decides, like a strip as high as what stands on it |
+| `useMotion()` → `size` | Its own size, for glass that grows and shrinks round what is in it. Bounces like glass that splits and joins |
+| `useMotion()` → `scroll` | A row goes sideways to a place, by so many px |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
 
@@ -61,6 +64,18 @@ Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Not
 Every corner is worked out, never picked. `--radius` is the outside one. Whatever stands inside a surface has that surface's corner minus the gap between them, so the two curves run side by side.
 
 Every corner is continuous unless the thing is round by name (a capsule, a circle). Glass draws that curve itself. Every other box takes it from `tokens/corners.css`: put `data-corner` on it, with its `--corner` and the length of its shorter side as `--side`. It is the same curve, to within half a pixel, and the glass draws it the same way when it shows that box. A browser that cannot draw it (`corner-shape`) shows a plain round corner of the same size.
+
+## Space
+
+| Token | Stands between |
+| --- | --- |
+| `tight` 4 | A line and the line under it. Cells, their plate and each other |
+| `nest` 8 | An icon or a picture and its words. A container and what has a body inside it |
+| `gap` 16 | The side of the glass and text or an icon. One thing with a body and the next: buttons, cards, plates |
+| `edge` 24, 16 on a phone | Anything and the edge of the screen |
+| `section` 48, 32 on a phone | One part of a page and the next |
+
+The start and the end of a line are worked out by `Surface` and `tokens/ends.css`, so a piece never picks them. What has a body stands as far from the side as from the top and bottom. Text and icons stand `gap` from the glass however deep they are nested, and half of what is extra further in a capsule higher than one control. `tools/Spaces.svelte` draws every one of these on the page, in px.
 
 ## Shimmer
 

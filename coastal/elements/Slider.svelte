@@ -31,7 +31,7 @@
 
 <style>
   .slider {
-    --lg-slider-height: var(--size-control);
+    --lg-slider-height: calc(var(--size-control) - 2 * var(--space-tight));
     --lg-slider-track-height: var(--space-tight);
     --lg-slider-thumb-height: var(--size-icon);
     --lg-slider-thumb-width: calc(var(--size-icon) + 2 * var(--space-nest));
@@ -42,8 +42,6 @@
     display: block;
     flex: 1;
     min-width: calc(2 * var(--size-control));
-    /* The line of the cell is as high as this, and no higher. */
-    margin-block: calc(-1 * var(--space-tight));
     pointer-events: auto;
   }
 </style>
