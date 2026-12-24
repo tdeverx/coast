@@ -18,5 +18,6 @@ export { default as Highlight } from './materials/Highlight.svelte';
 export { default as Morph } from './materials/Morph.svelte';
 export { default as Plane } from './materials/Plane.svelte';
 export { default as Shade } from './materials/Shade.svelte';
+export { default as Shimmer } from './materials/Shimmer.svelte';
 export type { MaterialName } from './materials/materials';
 export { layers, type LayerName } from './tokens/layers';

@@ -4,6 +4,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 
 - `for-you/`: the core structure of For You. Bones only.
 - `for-you/review/`: a panel for trying it, which switches layers on and off and lists every value. Not part of the page.
+- `shimmer/`: the shimmer in every place it is for, on its own page. Its `vite.config.mjs` says how to run it.
 
     bun run --bun vite --config coast-next/vite.config.mjs          # try it, port 4370
     bun run --bun vite build --config coast-next/vite.config.mjs    # static copy in coast-next/.preview

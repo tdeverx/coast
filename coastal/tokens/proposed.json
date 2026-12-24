@@ -1,1 +1,4 @@
-{}
+{
+  "opacity-shimmer": "how much light the shimmer adds. The nearest, hover at 16%, tints a surface, and changing one would change the other",
+  "motion-shimmer": "how long the light takes to pass once. The kit has times for an answer and for travel, none for something that keeps going"
+}

@@ -47,6 +47,10 @@ All of it can turn round halfway without a jump, and jumps straight to the end f
 
 `--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
 
+## Shimmer
+
+`Shimmer` is the one light that passes through ink, for a pointer over a control, for something that is on, and for loading. It is the only thing that runs outside `materials/linked.svelte.ts`: it is marked `data-lg-ignore`, so the glass never sees it and never redraws for it. It lights a copy of what is inside, so it always has the corners of what it runs over.
+
 ## Liquid glass
 
 `tokens/materials.ts` is the one place the glass is set, with every setting of the material lab. It holds the two finishes, `glass` (the lab's Regular) and `clear`, and the progressive blur. A change there reaches everything made of them. The check fails when a piece sets the glass itself. Glass that is given another finish eases into it with `--motion`, from the look it has at that moment.
