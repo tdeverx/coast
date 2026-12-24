@@ -8,7 +8,7 @@ The Coast Svelte integration is one directory above. Its bounded drag and recent
 
 Coast adjustments: removed an unused scene import and scoped the worker's type declaration to avoid changing Coast's global DOM types. The isolated material lab can opt into local optical overrides; absent those overrides, upstream presets and frame scheduling are unchanged.
 
-Changes made for the kit, each marked `Coast:` in the code. None of them changes the look (at most one step of 255 in a colour):
+Changes made for the kit, each marked `Coast:` in the code. With the lab's settings the glass itself looks the same as in the lab (at most five steps of 255 in a colour, checked over the same pictures). What does look different says so:
 
 - A surface without a body (a `Plane`) no longer links a shader or takes a canvas the size of the screen. The first one used to hold the page for as long as the shader took to link. What stands on it is painted for the glass above it, which upstream leaves out.
 - The page and its blurs are kept while something inside a surface scrolls (`DisplayList.pageScroll`). Before, any scrolling anywhere made all of them again.
@@ -20,8 +20,13 @@ Changes made for the kit, each marked `Coast:` in the code. None of them changes
 - A scroller tells which surface it stands in (`Scroller.owner`). Upstream guessed it from the content, and a surface that held nothing but a list was taken to move along with it: glass above showed the list as it stood before scrolling.
 - Glass over other glass shows what scrolls or changes on the lower one in the same picture. Upstream lets it wait up to 0.4 seconds, unless the lower glass itself moves by more than half its blur (`HIDDEN_SHIFT`, now a twentieth).
 - The page is drawn past the edges of the screen, as far as the widest blur reaches (`past` in `render/renderer.ts`, at most 96 px, and to the sides only when the page scrolls that way), and past the end of the page its last row or column goes on (`repeatPast`). Upstream stops at the screen and repeats what stands on its very edge, so a blur there jumped when something left. This one does change the look, within a blur's reach of the edges.
-- A single reading of what is behind clear glass is heard again until it settles (`takeReadings` in `scene/scene.ts`). Upstream averages it once and waits for the next, so the text could stay in the wrong colour.
+- A single reading of what is behind clear glass is heard again until it settles (`takeReadings` in `scene/scene.ts`). Upstream averages it once and waits for the next, so the text could stay in the wrong colour. This does change the look of clear glass over something bright and even: it settles on dark text without dimming, where the lab can stay dimmed.
 - Glass lifts a little under a pointer and stays up through a press (`hover` in `motion/press.ts`, `raise` in `motion/lens.ts`), and a tab bar marks the choice a pointer is over. Upstream does neither.
 - A box on the page with a continuous corner (`corner-shape: superellipse()`) is shown with one (`continuousBox` in `render/shaders/items.frag.glsl`). A negative radius stands for it. Upstream draws every box with circular corners.
 - The alpha of a bar's `selectionColor` is how much of the ink its labels have at rest, and the chosen one is drawn with all of it (`labelOver` in `render/shaders/glass.frag.glsl`). Upstream only changes the colour. With an alpha of 1 it is the same.
 - Glass that changes size takes its new box in the same picture (`onPresented` in `scene/scene.ts`, only with `presentation: 'direct'`). Upstream waits for the next one, so growing glass trailed its content by a frame.
+- A segment can have an ink per choice, each up to where it ends (`selectionInks`), so a word is only ever in its own colour. Without them there is the one `selectionColor`.
+- The clear glass over a choice can take a tint, under the words (`lensTint`). Without one it is clear.
+- The clear glass of a segment is a proportion of its bar (`overBar`) and comes to rest without a second swing (`calm`).
+- The lift under a pointer goes up and comes down at paces of its own (`press.raise`, `press.drop` in `motion/constants.ts`), and glass can be knocked from outside (`nudge` in `motion/press.ts`).
+- `scene/styles.ts` only has the rules of what the kit has. Upstream's own buttons, fields, menus, dialogs, tabs and pickers are gone from it, and so is the look it gave glass without a renderer: the kit has its own.

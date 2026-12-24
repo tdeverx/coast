@@ -61,6 +61,4 @@
   /* It shows through the dark, so words can be read on any picture. */
   img { opacity: var(--opacity-shade); display: block; width: 100%; height: 100%; object-fit: cover; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
-  /* Without the renderer there is no blur, only the shade. */
-  .edge > :global(.coastal-edge[data-lg-fallback]) { background: none; border: 0; box-shadow: none; backdrop-filter: none; }
 </style>
