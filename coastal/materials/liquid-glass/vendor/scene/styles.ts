@@ -163,6 +163,7 @@ const css = `
 :where([data-lg-piece]){display:flex;flex:none;position:relative}
 :where([data-lg-piece]:first-of-type){z-index:1}
 [data-lg-segmented]:is([data-lg-fallback],[data-lg-ink]) [data-lg-segment][data-selected]{color:var(--_lg-selection)!important}
+@property --_lg-action-transform{syntax:'*';inherits:false}
 :where([data-lg-flex]){--_lg-action-transform:none;transform:var(--_lg-action-transform,none)}
 [data-lg-surface][data-lg-appearance=dark][data-lg-tone=light]:not([data-lg-labels]){color:var(--lg-label-light,#000)!important}
 [data-lg-surface][data-lg-appearance=light][data-lg-tone=dark]:not([data-lg-labels]){color:var(--lg-label-dark,#fff)!important}

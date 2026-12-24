@@ -5,10 +5,9 @@
   import { easedOptions } from './eased-options.svelte';
   import { useLink } from '../linked.svelte';
   import { connecting } from './connect.svelte';
-  import { movableSurface } from './drag';
   import { pressableMaterial } from './press-surface';
   import { useMaterialScene } from './scene-context';
-  import { provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
+  import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
   import { sameSurfaceOptions } from './surface-options';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
@@ -20,11 +19,8 @@
     type?: 'button' | 'reset' | 'submit';
     disabled?: boolean;
     press?: boolean;
-    /** A centered stage that bounds the upstream demo's optional drag. */
-    dragWithin?: HTMLElement | null;
-    dragInset?: number;
-    /** One with the nearest glass of its group, or on its own. Left out, it cannot connect. */
-    connected?: boolean;
+    /** One with the nearest glass of its group, or on its own, or held between the two, from 0 to 1. Left out, it cannot connect. */
+    connected?: boolean | number;
     /** It has just flowed into its neighbour. */
     onjoin?: () => void;
     children?: Snippet;
@@ -34,7 +30,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, dragWithin, dragInset = 12, connected, onjoin, children,
+    options, as = 'div', href, type, disabled, press, connected, onjoin, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -48,6 +44,8 @@
   const link = useLink();
   const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
+  // What stands in it is glass of its own, like a button in a pill. It lies on the group and does not flow into it.
+  provideMaterialGroup(undefined);
   const fallback = useFallbackAppearance();
   let surface = $state.raw<GlassSurfaceHandle>();
   provideSurface(() => surface);
@@ -58,15 +56,17 @@
     href,
     type: as === 'button' ? type ?? 'button' : type,
     disabled: as === 'button' ? disabled : undefined,
-    'data-lg-flex': interactive && !dragWithin ? '' : undefined,
+    'data-lg-flex': interactive ? '' : undefined,
     'data-coast-liquid-material': '',
-    'data-movable': dragWithin ? '' : undefined,
-    onpointerdown: interactive && !dragWithin ? (event) => {
+    onpointerdown: interactive ? (event) => {
       attributes.onpointerdown?.(event);
       actionPress?.down(event);
     } : attributes.onpointerdown,
   });
-  const connect = connecting(() => !!connected, link, () => scene?.(), () => onjoin?.());
+  const connect = connecting(() => connected ?? false, link, () => scene?.(), () => onjoin?.());
+  // Held, it counts as where it is being taken, so whatever it flows into is still found.
+  let stood = false;
+  const joined = $derived(typeof connected === 'number' ? !stood : (stood = !!connected));
   const attach = (node: HTMLElement) => {
     element = node;
     return () => { if (element === node) element = undefined; };
@@ -108,13 +108,8 @@
   });
 
   $effect(() => {
-    const stage = dragWithin;
-    if (stage && element) return movableSurface(element, stage, link, dragInset);
-  });
-
-  $effect(() => {
     const owner = scene?.();
-    if (!owner || !element || !interactive || disabled || dragWithin) return;
+    if (!owner || !element || !interactive || disabled) return;
     const action = pressableMaterial(element, owner);
     actionPress = action;
     return () => {
@@ -137,19 +132,9 @@
 {#if connected === undefined}
   {@render piece()}
 {:else}
-  <div data-lg-piece data-connected={connected} inert={connected} {@attach connect}>{@render piece()}</div>
+  <div data-lg-piece data-connected={joined} inert={joined} {@attach connect}>{@render piece()}</div>
 {/if}
 
 <style>
   [data-lg-piece] { position: relative; display: flex; flex: none; }
-
-  :global([data-coast-liquid-material][data-movable]) {
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-  }
-
-  :global([data-coast-liquid-material][data-movable][data-dragging]) {
-    cursor: grabbing;
-  }
 </style>

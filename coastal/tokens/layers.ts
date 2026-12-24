@@ -16,6 +16,8 @@ export const layers = [
   // Over the hub and its blurs, so nothing ever softens it. It opens the hub, so it comes before it.
   { name: 'pill', first: 'hub' },
   { name: 'player' },
+  // Rain and snow land on all of the above, and never on what asks for an answer.
+  { name: 'weather' },
   { name: 'dialog', covers: true },
   { name: 'menu' },
   { name: 'toast' },

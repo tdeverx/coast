@@ -1,4 +1,5 @@
-import type { IconName } from '../../coastal';
+import type { ComponentProps } from 'svelte';
+import type { IconName, Switcher } from '../../coastal';
 
 /**
  * The few settings that are worth changing on the way to something else. Everything that shows a setting takes it from
@@ -45,10 +46,19 @@ export const groups: { name: string; settings: Setting[] }[] = [
   ] },
 ];
 
+/** Open: friends can join whatever you are watching, without an invite. */
+export const statuses = [
+  { value: 'open', label: 'Open', tone: 'info' },
+  { value: 'online', label: 'Online', tone: 'success' }, { value: 'away', label: 'Away', tone: 'warning' },
+  { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' },
+] satisfies ComponentProps<typeof Switcher>['statuses'];
+
 type Value = boolean | string | string[] | number;
 /** What everything is set to. Kept for as long as the page is open. */
 export class Settings {
   now = $state<Record<string, Value>>(Object.fromEntries(groups.flatMap((group) => group.settings.map(({ id, start }) => [id, start]))));
+  /** How you are, one of `statuses`. The hub and the search both set it. */
+  status = $state('online');
   /** The groups that have something in them for whoever is in use. */
   for = (managed: boolean) => groups.map((group) => ({ ...group, settings: group.settings.filter((setting) => !(managed && setting.own)) })).filter((group) => group.settings.length);
   off = (setting: Setting) => !!setting.needs && !this.now[setting.needs];

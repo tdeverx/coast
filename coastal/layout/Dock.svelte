@@ -1,31 +1,28 @@
 <!-- Stands one thing in its layer, one panel wide and always the same distance from the edge. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Plane from '../materials/Plane.svelte';
-  import Shade from '../materials/Shade.svelte';
-  let { at, wide = false, above = false, shade = false, children }: {
-    /** Middle of the foot, middle of the screen, half way down the left, or middle of the top. */
+  import { useMotion } from '../materials/linked.svelte';
+  let { at, wide = false, above = false, children }: {
+    /** Middle of the foot, middle of the screen, the foot of the left side, or middle of the top. */
     at: 'bottom' | 'center' | 'left' | 'top';
     /** From edge to edge instead of one panel wide. */
     wide?: boolean;
-    /** Leaves the strip along the bottom free, for the player. */
-    above?: boolean;
-    /** Darkens everything behind it, for a dialog. */
-    shade?: boolean;
+    /** Leaves the strip along the bottom free, for the player. Or this much of it, in px, and it goes along when that changes. */
+    above?: boolean | number;
     children: Snippet;
   } = $props();
+  const { follow } = useMotion();
 </script>
 
-{#if shade}<Plane past><Shade /></Plane>{/if}
-<div class="dock" class:wide class:above data-at={at}><div>{@render children()}</div></div>
+<div class="dock" class:wide class:above={above === true} data-at={at} {@attach follow('--above', () => (typeof above === 'number' ? above : 0), 'refocus')}><div>{@render children()}</div></div>
 
 <style>
-  .dock { position: absolute; inset: 0; padding: var(--space-edge); display: grid; justify-items: center; pointer-events: none; }
+  .dock { --above: 0px; position: absolute; inset: 0; padding: var(--space-edge) var(--space-edge) calc(var(--space-edge) + var(--above)); display: grid; justify-items: center; pointer-events: none; }
   .dock > div { width: min(100%, var(--size-panel)); }
   .wide > div { width: 100%; }
   .above { padding-bottom: calc(var(--space-edge) + var(--height-row) + var(--space-gap)); }
   [data-at='bottom'] { align-items: end; }
-  [data-at='left'] { align-items: center; justify-items: start; }
+  [data-at='left'] { align-items: end; justify-items: start; }
   [data-at='top'] { align-items: start; }
   [data-at='center'] { align-items: center; }
 </style>

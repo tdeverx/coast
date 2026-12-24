@@ -1,6 +1,6 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
-  Its content scrolls under the blur at both ends, right to the edge. A header and a foot stay put over all of it.
+  Its content scrolls under the blur at both ends, right to the edge. A header, a foot and what is in its corner stay put over all of it.
   A page can take the place of the content. The header stays as it is, and what is behind it too.
 -->
 <script module lang="ts">
@@ -16,43 +16,69 @@
   };
 </script>
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
+  import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { useAside } from './aside.svelte';
+  import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
-  let { open, label, header, foot, footed = true, covered = false, page, children }: {
+  import { handKeys } from './keyboard';
+  let { open, onclose, label, header, preview, foot, footed = true, corner, covered = false, page, children }: {
     open: boolean;
+    /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. Without this it stays, and what is beside it can be used meanwhile. */
+    onclose?: () => void;
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
     header?: Snippet;
+    /** Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. */
+    preview?: Snippet;
     /** Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. */
     foot?: Snippet;
     /** Brings the foot in, and out again. */
     footed?: boolean;
+    /** Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. */
+    corner?: Snippet;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
     covered?: boolean;
     /** Takes the place of the content, under the same header. The content stays where it was, for when it is taken away again. */
     page?: SidePage;
     children: Snippet;
   } = $props();
-  const { slide, focus, page: under } = useMotion();
+  const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
+  let element = $state<HTMLElement>(), before = untrack(() => open);
+  // What opened it may go away with that. Then whoever is at the keyboard goes on in here.
+  $effect(() => {
+    if (open === before) return;
+    before = open;
+    if (open) handKeys(() => element, () => open);
+  });
+  /** How high the preview is. The content starts under it. */
+  let stands = $state(0);
+  const measure: Attachment<HTMLElement> = (node) => { const stop = resized(() => { stands = node.offsetHeight; }, node); return () => { stop(); stands = 0; }; };
   /** Whoever closes the side or its page from in it, or with a button that leaves along with it, goes back to what opened it. */
   function givesBack(there: () => unknown) {
     let returns: HTMLElement | undefined;
     $effect.pre(() => {
       if (there()) return void (returns = untrack(() => document.activeElement as HTMLElement | null) ?? undefined);
-      if (returns) void tick().then(() => { const at = document.activeElement; if (!there() && (!at || at === document.body || at.closest('[inert]'))) returns?.focus({ preventScroll: true }); });
+      if (returns) handKeys(() => returns, () => !there(), () => element);
     });
   }
   givesBack(() => open);
   givesBack(() => page?.id);
 </script>
 
-<aside aria-label={label}>
-  <div class="body" inert={!open} {@attach slide(() => open, 'push', { rows: true })}>
+<!-- Takes every press beside it, so that only closes and presses nothing. For a screen reader there is a button in it instead. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+{#if open && onclose}<div class="outside" onclick={onclose}></div>{/if}
+<aside aria-label={label} tabindex="-1" bind:this={element}>
+  <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true })} {@attach onclose && swipe((share) => { aside.held = share; }, () => onclose())} {@attach follow('--stands', () => stands)}>
+    <!-- Not in sight and no stop for Tab, which has Escape. -->
+    {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     <Plane past>
       <!-- Goes out of focus as a whole while the header has the side. In it a page slides over the content. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
@@ -70,30 +96,47 @@
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     <Edge at="top" falloff="left" />
     <Edge at="bottom" falloff="left" />
+    {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
+    {#if corner}<Plane><div class="corner">{@render corner()}</div></Plane>{/if}
   </div>
 </aside>
 
 <style>
-  aside { position: absolute; inset: 0 0 0 auto; width: min(100vw, var(--width-side)); }
+  .outside { position: absolute; inset: 0; pointer-events: auto; }
+  aside { position: absolute; inset: 0 0 0 auto; width: min(100vw, var(--width-side)); outline: none; }
+  .close { position: absolute; opacity: 0; pointer-events: none; }
   .body {
+    --stands: 0px;
+    --under: clamp(0px, var(--stands), var(--space-edge));
     position: absolute;
     inset: 0;
     visibility: hidden;
+    /* All of it is the side, so a press between two things in it is not one outside. Up and down is for scrolling, sideways for the finger that takes it away. */
+    pointer-events: auto;
+    touch-action: pan-y;
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-section));
   }
-  .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
+  /* On one line, clear of the bar a phone draws along its bottom. */
+  .foot, .corner { bottom: max(var(--space-edge), env(safe-area-inset-bottom)); }
+  .corner { position: absolute; right: var(--space-edge); }
+  .foot { position: absolute; inset-inline: 0; display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
+  .preview { position: absolute; inset: var(--reach-blur) var(--space-edge) auto; }
+  /* Nothing shows through round the preview. It ends on the same curve as every blur. */
+  .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
+  .end { inset-block: calc(var(--reach-blur) + var(--space-section) + var(--stands)) auto; height: var(--space-section); }
   .all { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */
     inset: 0 var(--space-section);
     /* It starts and ends where the blurs do, and scrolls under them until it is out of sight. */
-    padding-block: calc(var(--reach-blur) + var(--space-section));
-    scroll-padding-block: calc(var(--reach-blur) + var(--space-section));
-    overflow-y: auto;
+    padding-block: calc(var(--reach-blur) + var(--space-section) + var(--stands) + var(--under)) calc(var(--reach-blur) + var(--space-section));
+    scroll-padding-block: calc(var(--reach-blur) + var(--space-section) + var(--stands) + var(--under)) calc(var(--reach-blur) + var(--space-section));
+    overflow: hidden auto;
+    touch-action: pan-y;
     overscroll-behavior: contain;
     scrollbar-width: none;
     pointer-events: auto;
@@ -106,4 +149,5 @@
   h2 { margin: 0; font: inherit; }
   /* A section runs past the margins by itself, as it does on the page. */
   .column > :global(:not(section)) { margin-inline: var(--space-edge); }
+  .column > :global(.swap) { width: auto; }
 </style>

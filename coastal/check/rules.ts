@@ -54,6 +54,10 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // The accent is for the ring round what the keyboard is on, and the shimmer's share for the shimmer.
     if (/var\(--accent\)/.test(value)) return add(line, `${prop} takes the accent, which is only for the focus ring: ${value}`);
     if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('materials/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
+    // Text ends in dots in one way, and what is pointed at is tinted in one way.
+    if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
+    if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
+    if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -89,10 +93,10 @@ export function iconWeight(tokens: string, icon: string): number {
 type Node = { type: string; start: number; name?: string } & Record<string, unknown>;
 const isNode = (value: unknown): value is Node => typeof (value as Node | null)?.type === 'string';
 
-/** Nothing but an `<img>` in what a `Swap` draws. */
+/** Nothing but an `<img>`, a `Shade` or a `Sky` in what a `Swap` draws: neither has anything to come into focus on. */
 const onlyPicture = (swap: Node) => {
   const drawn = JSON.stringify(swap.fragment);
-  return /"type":"RegularElement"[^{}]*"name":"img"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!img")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
+  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
 /**
@@ -125,8 +129,8 @@ export function swapsByHand(text: string): [at: number, what: string][] {
   return found;
 }
 
-/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. These three answer through the glass they lie in. */
-const answersElsewhere: Record<string, RegExp> = { 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
+/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. Two answer through the glass they lie in, and the way to close a side is only for a screen reader. */
+const answersElsewhere: Record<string, RegExp> = { 'layout/Side.svelte': /class="close"/, 'elements/Surface.svelte': /class="under"/, 'elements/Segmented.svelte': /data-lg-segment/ };
 function answersByHand(text: string): [at: number, what: string][] {
   const found: [number, string][] = [];
   for (const match of text.matchAll(/\[data-answer=/g)) found.push([match.index, 'how far something answers is counted in tokens/ink.css, use --steps']);
@@ -139,6 +143,27 @@ function answersByHand(text: string): [at: number, what: string][] {
 function buttonsTooClose(text: string): number[] {
   const found: number[] = [];
   for (const match of text.matchAll(/<Stack across gap="(?:nest|tight)">\s*(?:\{#(?:each|if)[^\n]*?\}\s*)?<Button\b/g)) found.push(match.index);
+  return found;
+}
+
+/** Glass costs for as long as it exists, so a list of it is a `Lazy`. In a `Group` it flows together, which needs all of it. Gives back where one is not. */
+export function glassLists(text: string): number[] {
+  const found: number[] = [];
+  const look = (value: unknown, listed: boolean): void => {
+    if (Array.isArray(value)) return value.forEach((part) => look(part, listed));
+    if (!isNode(value)) return;
+    const node = value, component = node.type === 'Component' ? node.name : undefined;
+    if (component === 'Group') return;
+    if (component === 'Surface' && listed) {
+      const material = ((node.attributes ?? []) as Node[]).find((one) => one.type === 'Attribute' && one.name === 'material');
+      if (material && /glass|clear/.test(text.slice(material.start, material.end as number))) found.push(node.start);
+    }
+    // A fixed few cannot grow: `{#each ['a', 'b'] as …}` or `{#each all.slice(0, 3) as …}`.
+    const of = node.expression as Node | undefined;
+    const each = node.type === 'EachBlock' && !/^\[|\.slice\(\d+, \d+\)$/.test(text.slice(of!.start, of!.end as number));
+    for (const part of [node.fragment, node.nodes, node.consequent, node.alternate, node.body, node.fallback]) look(part, listed || each);
+  };
+  look(parse(text, { modern: true }).fragment, false);
   return found;
 }
 
@@ -165,12 +190,14 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       // Only the browser knows how wide a piece in another layer is.
       if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
-      if (match[2] === 'mask-image' && file.endsWith('materials/Fade.svelte')) continue;
+      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('materials/Shimmer.svelte')) continue;
+      // Only the list knows how much room it keeps for what is not there.
+      if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
@@ -189,13 +216,18 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
+  // Where a phone begins is said once.
+  for (const match of markup.matchAll(/\b(?:innerWidth|screen)(?:\.current)?\s*[<>]=?\s*[\d(]/g)) add(match.index, 'the size of a screen is in tokens/screen.ts, use screen.phone or screen.narrow');
   // Every watcher answers on its own, and the glass is drawn again for each.
   if (!/materials\/resized\.ts$/.test(file)) for (const match of markup.matchAll(/new ResizeObserver\b/g)) add(match.index, 'follow a size with resized() from materials/resized.ts, so the glass is drawn once for all that changed');
+  // Whatever scrolls past under a pointer would answer on its way, and the glass is drawn for each.
+  if (file !== 'materials/pointed.ts') for (const match of markup.matchAll(/['"]pointerenter['"]|\bonpointerenter\b|['"]mouseenter['"]|\bonmouse(?:enter|over)\b|:hover\b/g)) add(match.index, `${match[0]} answers to what only scrolls past, use pointed() from materials/pointed.ts`);
   if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, /more than/.test(what) ? `${what}, use Swap as it is, or by="push" for a page` : `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
   if (file.endsWith('.svelte')) for (const [at, what] of answersByHand(text)) add(at, what);
   if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');
   // Comings and goings run on one of the three approved movements, and say which.
   for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');
+  if (file.endsWith('.svelte')) for (const at of glassLists(text)) add(at, 'a list of glass is a Lazy, so only what is on and near the screen exists');
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);

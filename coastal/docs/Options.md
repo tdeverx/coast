@@ -17,7 +17,7 @@ Gives whatever is in it a menu of its own, on a right click, a long press or the
 ## Use
 
 ```svelte
-<Options label={film.name} menu={actions}><Media art={film.poster} name={film.name} /></Options>
+<Options label={film.name} menu={actions}><Tile {tile} onpick={open} /></Options>
 ```
 
 The same menu as the button that offers it, on a right click, a long press or the menu key. Never the only way to something: someone may not know it is there.

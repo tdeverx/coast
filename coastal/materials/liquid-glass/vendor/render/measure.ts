@@ -37,6 +37,10 @@ const WIDTH = 64;
 const BUFFERS = 3;
 /** The least time between readbacks, ms. */
 const READBACK_GAP_MS = 120;
+/** Coast: a result is picked up by now, even if the way to it never got clear, ms. */
+const LATE_MS = 3000;
+/** Coast: a scout back within this found nothing in its way, ms: two looks, for a timer that runs late. */
+const CLEAR_MS = 9;
 /** While its program links, whether it has is asked at most this often, ms. */
 const LINK_POLL_MS = 4;
 
@@ -50,6 +54,8 @@ interface Readback {
   readonly buffer: WebGLBuffer;
   sync: WebGLSync | null;
   ids: number[];
+  /** When it was asked for. */
+  at: number;
 }
 
 const UNIFORMS = ["uBackdrop", "uViewport", "uBoxes", "uOffset"] as const;
@@ -64,6 +70,8 @@ export class BackdropMeter {
   private linking: PendingProgram | null;
   private readonly completion: number | null;
   private linkPolledAt = -Infinity;
+  /** Coast: the card is making something slow, so nothing may be asked of it. */
+  held = false;
   private readonly target: Target;
   private readonly idle: Readback[] = [];
   private readonly pending: Readback[] = [];
@@ -77,6 +85,8 @@ export class BackdropMeter {
   /** Whether this frame's measurements are being gathered for a readback. */
   private gathering = false;
   private readAt = -Infinity;
+  /** Coast: sent ahead to see whether anything stands in the way (see `clear`). */
+  private scout: { readonly sync: WebGLSync; readonly at: number } | null = null;
 
   static begin(gl: GL): PendingProgram {
     return beginProgram(gl, "measure", fullscreenVertex, measureFragment);
@@ -91,7 +101,7 @@ export class BackdropMeter {
     this.target = createTarget(gl, WIDTH, 1);
     for (let i = 0; i < BUFFERS; i += 1) {
       const buffer = gl.createBuffer();
-      this.idle.push({ buffer, sync: null, ids: [] });
+      this.idle.push({ buffer, sync: null, ids: [], at: 0 });
     }
   }
 
@@ -104,6 +114,7 @@ export class BackdropMeter {
     const pending = this.linking;
     if (!pending) return false;
     if (this.completion !== null) {
+      if (this.held) return false;
       const now = performance.now();
       if (now - this.linkPolledAt < LINK_POLL_MS) return false;
       this.linkPolledAt = now;
@@ -195,6 +206,7 @@ export class BackdropMeter {
 
   /** Draw this frame's measurements and start reading them back. */
   flush(): void {
+    this.sent();
     this.gathering = false;
     if (!this.ids.length) return;
     this.readAt = performance.now();
@@ -216,6 +228,7 @@ export class BackdropMeter {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     readback.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     readback.ids = this.ids;
+    readback.at = this.readAt;
     this.ids = [];
     this.pending.push(readback);
     gl.flush();
@@ -270,7 +283,34 @@ export class BackdropMeter {
     queued.length = 0;
   }
 
-  /** Readings whose readback has completed, oldest first. Never waits. */
+  /** Coast: more was handed to the card, so what the scout found no longer holds. */
+  sent(): void {
+    if (this.scout) this.gl.deleteSync(this.scout.sync);
+    this.scout = null;
+  }
+
+  /**
+   * Coast: whether a result can be picked up without standing in a queue. The browser's process for the card takes
+   * everything in turn, the pictures and layers of the page too, and picking up waits for all of that even when the result
+   * itself has long been there. So something that can be watched goes first. Back by the next look, the way is free.
+   */
+  private clear(now: number): boolean {
+    const gl = this.gl;
+    const scout = this.scout;
+    if (scout) {
+      if (gl.getSyncParameter(scout.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      this.sent();
+      if (now - scout.at <= CLEAR_MS) return true;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) {
+      this.scout = { sync, at: now };
+      gl.flush();
+    }
+    return !sync;
+  }
+
+  /** Readings whose readback has completed, oldest first. Never waits, unless the way stayed blocked for `LATE_MS`. */
   collect(): BackdropReading[] {
     const gl = this.gl;
     if (gl.isContextLost()) return [];
@@ -288,11 +328,14 @@ export class BackdropMeter {
     }
     const readings: BackdropReading[] = [];
     const bytes = this.bytes;
+    let free = false;
     while (this.pending.length) {
       if (gl.isContextLost()) break;
       const readback = this.pending[0]!;
       const sync = readback.sync;
       if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) break;
+      const now = performance.now();
+      if (!free && !(free = this.clear(now)) && now - readback.at < LATE_MS) break;
       this.pending.shift();
       if (sync) gl.deleteSync(sync);
       readback.sync = null;
@@ -317,6 +360,7 @@ export class BackdropMeter {
   /** Clear queued and in-flight measurements when reusing the GL context for a new scene. */
   reset(): void {
     const gl = this.gl;
+    this.sent();
     this.forget();
     this.readAt = -Infinity;
     for (const readback of this.pending) {
@@ -330,6 +374,7 @@ export class BackdropMeter {
 
   dispose(): void {
     const gl = this.gl;
+    this.sent();
     for (const readback of [...this.idle, ...this.pending]) {
       if (readback.sync) gl.deleteSync(readback.sync);
       gl.deleteBuffer(readback.buffer);

@@ -73,8 +73,25 @@ export function videoReadable(video: HTMLVideoElement): boolean {
   if (video.srcObject) return true;
   const src = video.currentSrc || video.src;
   if (!src) return false;
-  return sameOrigin(src) || video.crossOrigin !== null;
+  return refusedVideos.get(video) !== src && (sameOrigin(src) || video.crossOrigin !== null);
 }
+
+/** Coast: the source of which a frame of this video was read. */
+const provenVideos = new WeakMap<HTMLVideoElement, string>();
+/** Coast: canvases whose own painter says they only ever hold what it drew. */
+const ownCanvases = new WeakSet<HTMLCanvasElement>();
+/** Coast: nothing from elsewhere is ever drawn in this canvas, so its frames need no check. */
+export const vouchFor = (canvas: HTMLCanvasElement): void => void ownCanvases.add(canvas);
+const proven = (source: Element) =>
+  source instanceof HTMLVideoElement
+    ? provenVideos.get(source) === source.currentSrc
+    : source instanceof HTMLCanvasElement && ownCanvases.has(source);
+
+/**
+ * Coast: the source of which no frame could be read, so it is not asked again with every frame. Safari on a Mac refuses
+ * a video given inline, as `data:`.
+ */
+const refusedVideos = new WeakMap<HTMLVideoElement, string>();
 
 /** Canvases whose snapshot couldn't be read: tainting is permanent, so they're never sent again. */
 const taintedCanvases = new WeakSet<HTMLCanvasElement>();
@@ -217,6 +234,9 @@ export async function bitmapOf(
   width: number,
   height: number,
 ): Promise<ImageBitmap | null> {
+  // Coast: WebKit copies an image that is loaded but not yet decoded as an empty bitmap, without
+  // an error, when the machine is busy. A refused decode is left to the copy below.
+  if (source instanceof HTMLImageElement) await source.decode().catch(() => {});
   try {
     const bitmap = await createImageBitmap(source, {
       resizeWidth: width,
@@ -225,9 +245,15 @@ export async function bitmapOf(
       premultiplyAlpha: "premultiply",
     });
     // A canvas or video can hold pixels from another origin: such a bitmap can't go to the worker.
-    if (source instanceof HTMLImageElement || pixelsReadable(bitmap)) return bitmap;
+    // Coast: a video is asked once for each source. Asking waits for everything the card has to do,
+    // so a trailer that asked with every frame held the page while the hub opened.
+    if (source instanceof HTMLImageElement || proven(source) || pixelsReadable(bitmap)) {
+      if (source instanceof HTMLVideoElement) provenVideos.set(source, source.currentSrc);
+      return bitmap;
+    }
     bitmap.close();
     if (source instanceof HTMLCanvasElement) taintedCanvases.add(source);
+    if (source instanceof HTMLVideoElement) refusedVideos.set(source, source.currentSrc);
     return null;
   } catch {
     // Some engines refuse SVG images here; drawing them through a canvas works everywhere.

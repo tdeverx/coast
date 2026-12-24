@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, greys, iconWeight, sameNames, swapsByHand } from './rules';
+import { PHONE, SIDE } from '../tokens/screen';
+import { checkFile, checkStyles, glassLists, greys, iconWeight, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -38,6 +39,10 @@ test('only the frame stacks', () => {
 test('sizes are followed in one place', () => {
   expect(file('<script>const watch = new ResizeObserver(read);</script>', 'kit', 'layout/x.svelte')).toBe(1);
   expect(file('const watch = new ResizeObserver(read);', 'kit', 'materials/resized.ts')).toBe(0);
+});
+test('what a pointer is on is known in one place', () => {
+  for (const own of ["<script>node.addEventListener('pointerenter', lift);</script>", '<button onpointerenter={lift}></button>', '<style>a:hover { opacity: var(--opacity-shade) }</style>']) expect(file(own, 'kit', 'layout/x.svelte')).toBeGreaterThan(0);
+  expect(file("node.addEventListener('pointerenter', enter);", 'kit', 'materials/pointed.ts')).toBe(0);
 });
 test('nothing moves on its own', () => {
   const lines = ['<div transition:fade></div>', '<div in:fly={{ y: 8 }}></div>', "<script>import { fly } from 'svelte/transition';</script>", '<script>node.animate([], 200);</script>', '<script>requestAnimationFrame(go);</script>', "<script>node.style.transition = 'none';</script>"];
@@ -119,4 +124,33 @@ test('buttons beside each other keep their distance', () => {
 test('no two files go by one name on a Mac', () => {
   expect(sameNames(['hub/Hub.svelte', 'hub/hub.svelte.ts'])).toHaveLength(1);
   expect(sameNames(['hub/Hub.svelte', 'hub/sidebar.svelte.ts', 'hub/hub.ts', 'search/Hub.svelte'])).toEqual([]);
+});
+
+test('a list of glass is a Lazy', () => {
+  const row = '<Surface material="glass">x</Surface>';
+  expect(glassLists(`{#each all as one (one.id)}${row}{/each}`).length).toBe(1);
+  expect(glassLists(`{#each all as one (one.id)}<div>{#if one}${row}{/if}</div>{/each}`).length).toBe(1);
+  expect(glassLists(`<Lazy items={all}>{#snippet children(one)}${row}{/snippet}</Lazy>`).length).toBe(0);
+  expect(glassLists(`<Group>{#each all as one (one.id)}${row}{/each}</Group>`).length).toBe(0);
+  expect(glassLists(`{#each all.slice(0, 3) as one (one.id)}${row}{/each}{#each ['a', 'b'] as one (one)}${row}{/each}`).length).toBe(0);
+  expect(glassLists('{#each all as one (one.id)}<Surface>x</Surface>{/each}').length).toBe(0);
+});
+
+test('scripts and CSS mean the same screens', () => {
+  const css = readFileSync(join(import.meta.dir, '../tokens/tokens.css'), 'utf8');
+  const px = (name: string) => Number(css.match(new RegExp(`--${name}:\\s*([\\d.]+)px`))![1]);
+  expect(css).toContain(`@media (max-width: ${PHONE}px)`);
+  expect(css).toContain('--width-side: calc(var(--size-panel) + 2 * var(--space-edge))');
+  expect(px('size-panel') + 2 * px('space-edge')).toBe(SIDE);
+});
+
+test('what Safari only knows by its old name is written both ways', () => {
+  expect(styles('a { user-select: none }')).toBe(1);
+  expect(styles('a { user-select: none; -webkit-user-select: none }')).toBe(0);
+});
+
+test('what is said once is not said again by hand', () => {
+  for (const css of ['a { text-overflow: ellipsis }', 'a { -webkit-line-clamp: 2 }', 'a { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent) }']) expect(styles(css)).toBe(1);
+  expect(file('<script>let small = innerWidth <= 640;</script><b></b>', 'kit')).toBe(1);
+  expect(file('<script>let left = innerWidth - 3;</script><b></b>', 'kit')).toBe(0);
 });

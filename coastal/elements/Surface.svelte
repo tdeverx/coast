@@ -45,8 +45,8 @@
     pointed?: boolean;
     /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
     interactive?: boolean;
-    /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
-    connected?: boolean;
+    /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. */
+    connected?: boolean | number;
     /** It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. */
     onjoin?: () => void;
     /** Makes it a link. */
@@ -95,10 +95,10 @@
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={holds || tells.named ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {onjoin} data-answer={steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {onjoin} data-answer={steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={holds || tells.named ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>
 {/if}
 
 <style>

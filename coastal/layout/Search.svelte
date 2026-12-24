@@ -72,7 +72,7 @@
     <!-- Both start in the column the words below start in. -->
     <div class="words">
       <div class="where" class:away={open} {@attach focus(() => !open)}>
-        <Swap id="{name}, {line}" what={said} fit>{#snippet children({ name, line })}<div class="name"><span role="status"><Text>{name}</Text></span><Text role="small" quiet>{line}</Text></div>{/snippet}</Swap>
+        <Swap id="{name}, {line}" what={said} fit>{#snippet children({ name, line })}<div class="name"><span role="status"><Text lines={1}>{name}</Text></span><Text role="small" quiet lines={1}>{line}</Text></div>{/snippet}</Swap>
       </div>
       <div class="type" class:away={!open} inert={!open} {@attach focus(() => open)}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path as step (step.id)}<span class="step"><Surface shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
@@ -109,7 +109,6 @@
   .words { position: relative; display: grid; flex: 1; align-items: center; min-width: 0; height: 100%; }
   .where, .type { opacity: 0; visibility: hidden; }
   .name { max-width: calc(100vw - 2 * var(--reach-blur)); }
-  .name :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .type { display: flex; align-items: center; min-width: 0; height: 100%; }
   /* The one that is not there takes no room. */
   .away { position: absolute; left: 0; }

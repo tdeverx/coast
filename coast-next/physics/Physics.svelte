@@ -1,4 +1,4 @@
-<!-- The same pieces, small to large, with one switch between today's physics, two that hardly go by size, and one that gives everything the round button's. -->
+<!-- The same pieces, small to large, with one switch between today's physics and what could replace it. -->
 <script lang="ts">
   import { Button, Cell, Dock, Frame, Group, Icon, Media, Note, Page, Pill, Player, Section, Segmented, Slider, Stack, Stage, Surface, Switch, type NoteContent } from '../../coastal';
   import { film as behind, from } from '../for-you/media';
@@ -32,8 +32,8 @@
     else stop = together(what, done);
   }
   const things = [['point', 'Hover'], ['press', 'Press'], ['pull', 'Pull'], ['knock', 'Bounce'], ['split', 'Split'], ['slide', 'Slide']] as const;
-  const takes = [{ value: 'today', label: 'Today' }, { value: 'edges', label: 'Same edges' }, { value: 'shape', label: 'Same shape' }, { value: 'exact', label: 'Exact' }];
-  $effect(() => () => { stop(); clearTimeout(timer); playback.end(); });
+  const takes = [{ value: 'today', label: 'Today' }, { value: 'small', label: 'Small' }, { value: 'natural', label: 'Natural' }, { value: 'exact', label: 'Exact' }, { value: 'edges', label: 'Same edges' }, { value: 'shape', label: 'Same shape' }];
+  $effect(() => () => { stop(); clearTimeout(timer); });
 </script>
 
 <svelte:window onkeydown={(event) => { const to = takes[Number(event.key) - 1]; if (to && !(event.target as Element).closest?.('input')) choose(to.value); }} />

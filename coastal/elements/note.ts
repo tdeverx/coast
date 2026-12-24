@@ -22,6 +22,8 @@ export type NoteContent = {
   id: string;
   title: string;
   line?: string;
+  /** It is on its way: empty shapes stand where its words will. Its title is what a screen reader says meanwhile. Hand over the real one with the same `id`. */
+  loading?: boolean;
   /** Who it is about. They stand in front, the first three of them. */
   faces?: Face[];
   /** What it is about. It stands in front when there is nobody to show. */
@@ -38,6 +40,8 @@ export type NoteContent = {
   own?: Snippet;
   /** Two at most, the main one first. */
   actions?: NoteAction[];
+  /** How many new things are in it, for one that leads to more. */
+  news?: number;
   /** Where pressing it takes you. */
   open?: () => void;
   /** Seconds it is said for. Without it, it stays until someone deals with it. */
@@ -54,7 +58,10 @@ export const clock = (seconds: number) => {
   return hours ? `${hours}:${two((seconds % 3600) / 60)}:${two(seconds % 60)}` : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
 };
 /** All someone can read or press on it. Something else there is another thing to read, so what shows it swaps. */
-export const reads = ({ title, line, actions = [] }: NoteContent) => [title, line, ...actions.map(({ text }) => text)].join('\n');
+export const reads = ({ title, line, loading, news, actions = [] }: NoteContent) => [title, loading, line, news, ...actions.map(({ text }) => text)].join('\n');
+
+/** What a screen reader says for all of it, when it is pressed as a whole. */
+export const called = ({ title, line, news }: NoteContent) => [title, line, news && `${news} new`].filter(Boolean).join(', ');
 
 /** One line in `Rows`. `here`: it stands on its own and is not part of its neighbour. `open`: there is room for it. */
 export type Row = { note: NoteContent; here: boolean; open: boolean; fresh?: boolean };

@@ -45,5 +45,18 @@
   "reach-blur",
   "width-side",
   "reach-side",
-  "height-row"
+  "height-row",
+  "text-hero-long",
+  "text-read",
+  "the layer backdrop",
+  "the layer content",
+  "the layer stage",
+  "the layer bar",
+  "the layer blur",
+  "the layer hub",
+  "the layer pill",
+  "the layer player",
+  "the layer dialog",
+  "the layer menu",
+  "the layer toast"
 ]

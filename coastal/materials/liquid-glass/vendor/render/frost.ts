@@ -337,9 +337,14 @@ export class FrostCache {
     drawRegion(gl, cells);
   }
 
-  /** Coast: what the bound target held is not needed, so the graphics card need not load it. */
+  /**
+   * Coast: what the bound target held is not needed, so the graphics card need not load it. Cleared, not invalidated:
+   * Safari takes an invalidated target for one never drawn on and fills it anew on the CPU, which held the page for half of every picture.
+   */
   private startAfresh(): void {
-    this.gl.invalidateFramebuffer(this.gl.FRAMEBUFFER, [this.gl.COLOR_ATTACHMENT0]);
+    const state = drawState(this.gl);
+    state.unclip();
+    state.clear(0, 0, 0, 0);
   }
 
   /**

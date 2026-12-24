@@ -13,3 +13,5 @@ export const motions = {
   carry: { response: 0.5, bounce: 0.22, travel: 18, step: 30 },
 } as const;
 export type MotionName = keyof typeof motions;
+/** One of them, as the spring takes it. */
+export const springOf = (name: MotionName) => ({ response: motions[name].response, dampingRatio: 1 - motions[name].bounce });

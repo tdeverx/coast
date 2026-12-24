@@ -28,3 +28,5 @@ Once per app, round everything. Give each layer its content by name. Leave a lay
 The order is in `tokens/layers.ts`, and only there. A layer marked `covers` puts everything under it out of reach while it holds something.
 
 The pill has its own layer over the hub, so no blur ever covers it. It is still tabbed to before the hub, because it opens it.
+
+Dialogs and menus need no snippet. Whatever opens one, wherever it is written down, `Frame` draws it in its own layer.

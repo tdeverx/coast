@@ -38,6 +38,7 @@ import {
   meltReach,
   readBounds,
   variantOf,
+  DIRECT_FIRST,
   DIRECT_WARM_ORDER,
   warmOrder,
   type ShapeSet,
@@ -449,6 +450,7 @@ export class Renderer {
   warm(motion?: Iterable<PreparedMotion>): boolean {
     const glass = this.gpu?.glass;
     if (!glass || this.gl.isContextLost()) return false;
+    if (glass.busy) return true;
     // Coast: a page that draws by itself has every link run side by side from the start.
     if (!motion && glass.parallel) while (glass.warmNext(DIRECT_WARM_ORDER));
     const linking = glass.settle();
@@ -456,6 +458,21 @@ export class Renderer {
     if (!glass.warmNext(motion ? warmOrder(motion) : DIRECT_WARM_ORDER)) return false;
     return true;
   }
+
+  /**
+   * Coast: whether the first picture can be drawn without holding the page: what it is drawn with is linked and has
+   * drawn once, on its own. Call again until it is. Everything waits for `mark` after that picture too.
+   */
+  prepared(): boolean {
+    const glass = this.gpu?.glass;
+    if (!glass?.parallel) return true;
+    if (this.gl.isContextLost() || glass.busy) return false;
+    glass.warmNext(DIRECT_FIRST);
+    return !glass.settle() && !glass.rehearse(DIRECT_FIRST);
+  }
+
+  /** Coast: wait with everything that asks the card something until what is drawn now is done. */
+  mark(): void { this.gpu?.glass.mark(); }
 
   /** Whether `start` has yet to take in its programs (false once started, or lost meanwhile). */
   get startPending(): boolean {
@@ -588,7 +605,8 @@ export class Renderer {
   /** Backdrop readings whose readback has completed since the last call. Never waits. */
   readings(): BackdropReading[] {
     const gpu = this.gpu;
-    if (!gpu || this.gl.isContextLost()) return [];
+    // Coast: an answer would wait for the first draw that is being made, and hold the page with it.
+    if (!gpu || this.gl.isContextLost() || (gpu.meter.held = gpu.glass.busy)) return [];
     return gpu.meter.collect();
   }
 
@@ -603,6 +621,7 @@ export class Renderer {
 
   /** Draw a frame and show it, or leave that to the page (see `takePictures`). */
   render(frame: FrameMessage): Timings {
+    if (this.gpu) this.gpu.meter.held = this.gpu.glass.busy;
     const timings = this.draw(frame);
     if (!this.onPage) timings.copy += this.present();
     return timings;
@@ -761,6 +780,7 @@ export class Renderer {
         const below = plans[other];
         if (!below || isHidden(below)) continue;
         if (below.surface.rank >= plan.surface.rank || below.level < level) continue;
+        if (isBeside(below, plan)) continue;
         if (intersects(below.ink, plan.paint) || intersects(plan.ink, below.paint))
           level = below.level + 1;
       }
@@ -2141,9 +2161,19 @@ function planSurface(
 /** Whether a surface is wholly transparent: it shows nowhere, neither itself nor under others. */
 const isHidden = (plan: Plan): boolean => plan.surface.opacity <= 0;
 
-/** Whether `lower` can show in what `plan` reads. */
+/**
+ * Coast: whether two surfaces stand next to each other on the same one, like the rows of a list. Then neither
+ * is behind the other, however far their frost reads. Upstream stacks them, a backdrop as big as the screen for
+ * every row that is closer to the last than its frost reaches.
+ */
+const isBeside = ({ surface: a }: Plan, { surface: b }: Plan): boolean =>
+  a.within !== undefined && a.within === b.within &&
+  (a.screen.x + a.screen.width <= b.screen.x || b.screen.x + b.screen.width <= a.screen.x ||
+    a.screen.y + a.screen.height <= b.screen.y || b.screen.y + b.screen.height <= a.screen.y);
+
+/** Whether `lower` can show in what `plan` reads: only what is a level below is in there. */
 const isUnder = (lower: Plan, plan: Plan): boolean =>
-  !isHidden(lower) && lower.surface.rank < plan.surface.rank && intersects(lower.ink, plan.paint);
+  !isHidden(lower) && lower.surface.rank < plan.surface.rank && lower.level < plan.level && intersects(lower.ink, plan.paint);
 
 const shapesOnScreen = ({ surface, scale, facts }: Plan): Box =>
   toScreen(surface, scale, facts.shapes.inside);

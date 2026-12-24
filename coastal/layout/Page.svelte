@@ -1,26 +1,32 @@
 <!--
   The scrolling page: an optional hero that runs to every edge, then sections.
-  It owns the edges, the space between sections and the room the bar and the player need.
+  It owns the space between sections and the room the bar and the player need. Nothing blurs it but what comes over it, like a `Caption`.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Edge from './Edge.svelte';
-  let { hero, children }: { hero?: Snippet; children: Snippet } = $props();
+  import { useLink } from '../materials/linked.svelte';
+  let { hero, aside = false, children }: {
+    hero?: Snippet;
+    /** Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. */
+    aside?: boolean;
+    /** The sections. Without them the hero is all there is to the page, so make it a `full` one. */
+    children?: Snippet;
+  } = $props();
+  const link = useLink();
+  /** Goes up to the hero, for when something further down changed what it shows. */
+  export function top() { link.glideTo(document.scrollingElement as HTMLElement, () => 0); }
 </script>
 
-<main class:hero={!!hero}>
+<main class:hero={!!hero} class:only={!children}>
   {@render hero?.()}
-  <div class="sections">{@render children()}</div>
-  <!-- They belong to the page, so they soften what scrolls under the bar and the player, and never those. -->
-  <div class="top"><Edge at="top" /></div>
-  <div class="bottom"><Edge at="bottom" /></div>
+  {#if children}<div class="sections" class:aside>{@render children()}</div>{/if}
 </main>
 
 <style>
   main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
   .hero { padding-top: 0; }
-  .top, .bottom { position: fixed; inset: 0 0 auto; pointer-events: none; }
-  .bottom { inset: auto 0 0; }
+  .only { padding-bottom: 0; }
   .sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); }
+  .aside { padding-inline-end: clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side)); }
   .hero > .sections { padding-top: var(--space-section); }
 </style>

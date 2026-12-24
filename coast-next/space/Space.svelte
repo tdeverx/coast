@@ -1,6 +1,6 @@
 <!-- Every way a line can start and end, in every piece that has lines, beside the hub. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Hero, Icon, Media, Note, Page, Section, Segmented, Stack, Surface, Text, type NoteContent } from '../../coastal';
+  import { Button, Cell, Cells, Hero, Icon, Card, Note, Page, Section, Segmented, Stack, Surface, Text, type NoteContent } from '../../coastal';
   import Spaces from '../../coastal/tools/Spaces.svelte';
   import { from } from '../for-you/media';
   import { people } from '../hub/people';
@@ -26,22 +26,20 @@
   onmessage={({ data }) => { if (typeof data?.measured === 'boolean') measured = data.measured; if (typeof data?.at === 'number') scrollTo(0, data.at); }} />
 
 {#snippet lead()}
-  <Hero art={art.wide}>
-    <Stack>
-      <Text as="h1" role="hero">{art.name}</Text>
-      <Stack across>
-        <Button icon="play" label="Play" onclick={none} />
-        <Button label="Trailer" onclick={none} />
-        <Button bare icon="heart" label="Like" onclick={none} />
-      </Stack>
-    </Stack>
-  </Hero>
+  <Hero titles={[{ id: art.name, name: art.name, art: art.wide }]}>{#snippet actions()}
+    <Button icon="play" label="Play" onclick={none} />
+    <Button label="Trailer" onclick={none} />
+    <Button bare icon="heart" label="Like" onclick={none} />
+  {/snippet}</Hero>
 {/snippet}
+
+{#snippet said(note: NoteContent)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} material="glass" more={note.id === 'plain' ? 2 : 0} /></Surface>{/snippet}
 
 {#snippet page()}
   <Page hero={lead}>
     <Section title="Notes in the pill" list>
-      {#each [notes.slice(0, 3), notes.slice(3)] as some, i (i)}<Stack>{#each some as note (note.id)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} more={note.id === 'plain' ? 2 : 0} /></Surface>{/each}</Stack>{/each}
+      <Stack>{#each notes.slice(0, 3) as note (note.id)}{@render said(note)}{/each}</Stack>
+      <Stack>{#each notes.slice(3, 6) as note (note.id)}{@render said(note)}{/each}</Stack>
     </Section>
     <Section title="Cells" list>
       <Cells>
@@ -63,7 +61,7 @@
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
       <Surface material="glass" size="row"><Icon name="headphones" /><Text>Low Sun</Text></Surface>
     </Section>
-    <Section title="Carry on">{#each from(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="Carry on">{#each from(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
   </Page>
 {/snippet}
 

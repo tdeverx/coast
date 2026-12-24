@@ -3,7 +3,7 @@ import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { createSpring, springSet, springTo, stepSpring } from './vendor';
 import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
-import { motions } from '../../tokens/motion';
+import { springOf } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { SNAPS, bounce as bounceAlong } from './press-surface';
@@ -35,7 +35,7 @@ function wayInto(own: Place, other: Place) {
 function nearest(node: HTMLElement) {
   const own = placeOf(node);
   let best: HTMLElement | undefined, least = Infinity;
-  for (const other of node.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? []) {
+  for (const other of node.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-lg-member]') ?? []) {
     if (node.contains(other) || other.closest('[data-connected="true"]')) continue;
     const { x, y } = wayInto(own, placeOf(other)), far = Math.hypot(x, y);
     if (far < least) { least = far; best = other; }
@@ -46,16 +46,17 @@ function nearest(node: HTMLElement) {
 /**
  * Lets a piece be one with the nearest glass of its group, or stand on its own. Between the two it flows out of
  * that glass or back into it, on push, in step with everything else. The movement lives here and nowhere else.
+ * A number is a finger that holds it on the way: how far it is one with the other, from 0 to 1.
  */
-export function connecting(connected: () => boolean, link: Link, scene: () => GlassScene | undefined, joined?: () => void): Attachment<HTMLElement> {
+export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void): Attachment<HTMLElement> {
   return (node) => {
-    const spring = createSpring(Number(!untrack(connected)));
+    const spring = createSpring(1 - Number(untrack(connected)));
     let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
 
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
       // Only what is in it blurs, the glass takes its shape.
-      for (const inside of node.querySelectorAll<HTMLElement>('[data-coast-liquid-material] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
+      for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
       const poseAt = (value: number) => ({ x: way.x * (1 - value), y: way.y * (1 - value), scale: grown(value) });
       const styleAt = (value: number) => {
         const { x, y, scale } = poseAt(value);
@@ -87,19 +88,18 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
     const still = resized(size, node);
 
     $effect(() => {
-      const target = Number(!connected());
+      const joined = connected(), target = 1 - Number(joined);
       revision += 1;
       layout();
       if (spring.value === target && !spring.active) return draw();
-      if (link.still) {
+      if (link.still || typeof joined === 'number') {
         springSet(spring, target);
         draw();
         scene()?.requestFrame();
-        if (!target) joined?.();
+        if (!target) onjoin?.();
         return;
       }
-      const { response, bounce } = motions.push;
-      springTo(spring, target, { response, dampingRatio: 1 - bounce });
+      springTo(spring, target, springOf('push'));
       // All the speed it picks up on the way goes into the rebound, always the way it travels. Coming loose, it
       // pulls its neighbour along until the thread snaps, and the two bounce as one. Coming home, it knocks its neighbour on.
       let top = 0;
@@ -112,7 +112,7 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
         }
         if (!target && before > MEETS && now <= MEETS) {
           bounceAlong(home, [[home, { x: way.x * top, y: way.y * top }]], { hit: true });
-          joined?.();
+          onjoin?.();
         }
         draw(moving);
         return moving;

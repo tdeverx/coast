@@ -37,3 +37,5 @@ What waits stands under now however old it is, so it is never lost in the past. 
 `ahead` says what is out of sight further down, for one button at the foot: a number for what is new, 0 for now, and nothing when now can be seen. `forward()` goes there. While now is in sight the list stays with it when something comes in. Someone who scrolled away is left where they are.
 
 `since(moments, looked)` counts what is new, for a number on whatever opens this. What waits is not in it, so add those.
+
+It is a `Lazy`, so a history of years costs as much as a day's.

@@ -1,14 +1,17 @@
 // What the bar knows and does. No looks in here, only what kind of cell something is.
-import { getContext, setContext, tick } from 'svelte';
+import { getContext, setContext, tick, type ComponentProps } from 'svelte';
 import { rankSearch } from '../../../src/lib/search';
-import { Settings, type Setting } from '../../settings/list.svelte';
-import type { IconName } from '../../../coastal/elements/Icon.svelte';
+import { Settings, statuses, type Setting } from '../../settings/list.svelte';
+import type { IconName, Segmented } from '../../../coastal';
 import { about, iconOf, pageIcons, people, sourceOf, title, titles, universes, worlds, type Medium, type PageName, type Title } from './library';
 
+type Option = ComponentProps<typeof Segmented>['options'][number];
 export type Control =
   | { type: 'switch'; on: boolean; set: (on: boolean) => void }
-  | { type: 'choice'; value: string; options: string[]; set: (value: string) => void }
+  | { type: 'choice'; value: string; options: Option[]; set: (value: string) => void }
   | { type: 'slider'; value: number; set: (value: number) => void };
+/** Which of its options it is set to. */
+const at = ({ value, options }: Control & { type: 'choice' }) => options.findIndex((option) => option.value === value);
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
   kind: 'title' | 'world' | 'page' | 'universe' | 'person' | 'action' | 'setting' | 'outside';
@@ -50,7 +53,7 @@ export class Bar {
   asked = $state<string[]>([]);
   /** The same ones, with the same names, as in the sidebar. */
   shared = new Settings();
-  set = $state({ status: 'Online', quiet: false, intros: false, quality: 'Auto', volume: 60 });
+  set = $state({ quiet: false, intros: false, quality: 'Auto', volume: 60 });
   playing = $state<Title>();
   /** The answer to what was just done, for a moment, in the bar itself. */
   said = $state('');
@@ -77,7 +80,7 @@ export class Bar {
     });
     return lines;
   });
-  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? '' : this.at.page, world: worlds.find((world) => world.id === this.at.world)! });
+  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? this.at.page : this.at.page, world: worlds.find((world) => world.id === this.at.world)! });
 
   show = async () => {
     if (this.open) return this.input?.focus();
@@ -115,7 +118,7 @@ export class Bar {
     if (!item) return;
     const { control } = item;
     if (control?.type === 'switch') return control.set(!control.on);
-    if (control?.type === 'choice') return control.set(control.options[(control.options.indexOf(control.value) + 1) % control.options.length]);
+    if (control?.type === 'choice') return control.set(control.options[(at(control) + 1) % control.options.length].value);
     if (control) return;
     if (item.href) return document.getElementById(`bar-${item.id}`)?.click();
     if (this.into(item) || !item.run) return;
@@ -125,7 +128,7 @@ export class Bar {
   /** Left and right belong to what is set in place. Says whether it did anything. */
   turn(control: Control | undefined, by: number) {
     if (control?.type === 'slider') control.set(Math.max(0, Math.min(100, control.value + by * 10)));
-    else if (control?.type === 'choice') control.set(control.options[Math.max(0, Math.min(control.options.length - 1, control.options.indexOf(control.value) + by))]);
+    else if (control?.type === 'choice') control.set(control.options[Math.max(0, Math.min(control.options.length - 1, at(control) + by))].value);
     else if (control?.type === 'switch') control.set(by > 0);
     else return false;
     return true;
@@ -217,17 +220,16 @@ export class Bar {
     if (setting.kind === 'several' || this.shared.off(setting)) return [];
     const control: Control = setting.kind === 'switch' ? { type: 'switch', on: now[id] as boolean, set }
       : setting.kind === 'slider' ? { type: 'slider', value: now[id] as number, set }
-      : { type: 'choice', value: setting.options.find(({ value }) => value === now[id])!.label, options: setting.options.map(({ label }) => label), set: (label) => set(setting.options.find((option) => option.label === label)!.value) };
+      : { type: 'choice', value: now[id] as string, options: setting.options, set };
     return [{ id, name, icon, also, control }];
   };
   settings = (): Item[] => {
     const flip = (key: 'quiet' | 'intros'): Control => ({ type: 'switch', on: this.set[key], set: (on) => (this.set[key] = on) });
-    const choose = (key: 'status' | 'quality', ...options: string[]): Control => ({ type: 'choice', value: this.set[key], options, set: (value) => (this.set[key] = value) });
     const list: Pick<Item, 'id' | 'name' | 'icon' | 'also' | 'control'>[] = [
-      { id: 'status', name: 'Status', icon: 'user', also: 'online away busy hidden', control: choose('status', 'Online', 'Away', 'Busy', 'Hidden') },
+      { id: 'status', name: 'Status', icon: 'user', also: statuses.map(({ label }) => label).join(' '), control: { type: 'choice', value: this.shared.status, options: statuses, set: (value) => (this.shared.status = value) } },
       { id: 'quiet', name: 'Quiet', icon: 'moon', also: 'do not disturb notifications silent mute', control: flip('quiet') },
       { id: 'volume', name: 'Volume', icon: 'volume', also: 'sound loud mute', control: { type: 'slider', value: this.set.volume, set: (value) => (this.set.volume = value) } },
-      { id: 'quality', name: 'Quality', icon: 'hd', also: 'video resolution 4k 1080p streaming', control: choose('quality', 'Auto', '1080p', '4K') },
+      { id: 'quality', name: 'Quality', icon: 'hd', also: 'video resolution 4k 1080p streaming', control: { type: 'choice', value: this.set.quality, options: ['Auto', '1080p', '4K'].map((value) => ({ value, label: value })), set: (value) => (this.set.quality = value) } },
       { id: 'intros', name: 'Skip intros', icon: 'skip', also: 'credits recap', control: flip('intros') },
     ];
     return [...list, ...this.shared.for(false).flatMap((group) => group.settings).flatMap(this.asSetting)].map((item) => ({ ...item, kind: 'setting', fit: 'line' }));

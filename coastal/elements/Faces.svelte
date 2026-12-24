@@ -21,7 +21,7 @@
   import { useAnswer } from '../materials/answer.svelte';
   import { useSpring } from '../materials/spring';
   import Media from './Media.svelte';
-  let { people, value, open = false, near = false, front = $bindable(value), label, onopen, onpick }: {
+  let { people, value, open = false, near = false, front = $bindable(value), label, away: gone = false, top = $bindable(), onopen, onpick }: {
     people: Person[];
     /** The id of the one in use. */
     value: string;
@@ -32,11 +32,18 @@
     front?: string;
     /** What a screen reader calls the dial. */
     label: string;
+    /** The one in use is somewhere else for now. Its place is kept. */
+    away?: boolean;
+    /** The face of the one in use, for what has to start or end where it is. */
+    top?: HTMLElement;
     /** The stack was pressed. */
     onopen: () => void;
     /** A face on the dial was pressed. */
     onpick: (id: string) => void;
   } = $props();
+
+  // Who is in use changes, and the face with it.
+  $effect(() => { void people; top = dial?.querySelector<HTMLElement>(`[data-id="${CSS.escape(value)}"]`) ?? undefined; });
 
   const count = $derived(people.length), round = $derived(count > 4);
   const place = (id: string) => Math.max(0, people.findIndex((person) => person.id === id));
@@ -70,7 +77,7 @@
       const id = node.dataset.id!, at = away(id), depth = deep(id);
       // Three show at a time. The next one along is gone before it would stand outside what the dial is in.
       const inDial = Math.min(1, Math.max(0, 1.75 - Math.abs(at)) / 0.75), inStack = Number(depth < 3);
-      const seen = inStack + (inDial - inStack) * out;
+      const seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
       node.style.setProperty('--at', at.toFixed(4));
       node.style.setProperty('--depth', String(Math.min(depth, 2)));
       node.style.opacity = seen.toFixed(3);
@@ -78,7 +85,7 @@
     }
   }
 
-  $effect.pre(() => { void [people, value, dial]; untrack(paint); });
+  $effect.pre(() => { void [people, value, dial, gone]; untrack(paint); });
   $effect(() => {
     void [people, value];
     untrack(paint);
@@ -159,7 +166,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the faces in it are the controls, this only listens for a drag and the arrows) -->
 <div class="faces" class:open role="group" aria-label={label} bind:this={dial} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each drawn as person (person.id)}
-    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} tabindex={open && person.id === front ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.name} shape="circle" size="fill" /></button>
+    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} tabindex={open && person.id === front ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.name} shape="circle" size="fill" /><i data-tint></i></button>
   {/each}
 </div>
 
@@ -176,6 +183,7 @@
     pointer-events: none;
     touch-action: pan-y;
     user-select: none;
+    -webkit-user-select: none;
   }
   /* Only the dial itself is taken by the hand, never what stands beside the stack above it. */
   .open::before { content: ''; position: absolute; inset: calc(var(--size-control) + var(--space-gap)) 0 0; pointer-events: auto; cursor: grab; }
@@ -185,11 +193,11 @@
     --at: 0;
     --depth: 0;
     --beside: clamp(-1, var(--at), 1);
-    --share: max(var(--beside), -1 * var(--beside));
+    --aside: max(var(--beside), -1 * var(--beside));
     --reach: calc(var(--size-control) - var(--depth) * var(--space-nest));
     --stack-x: calc(var(--size-control) / 2 + var(--depth) * (1.5 * var(--space-nest) + var(--spread) * var(--space-tight)));
     --stack-y: calc(var(--size-control) / 2);
-    --dial-size: calc(var(--big) - var(--share) * var(--small));
+    --dial-size: calc(var(--big) - var(--aside) * var(--small));
     --dial-x: calc(var(--beside) * (0.75 * var(--big) + var(--space-gap)) + (var(--at) - var(--beside)) * (var(--small) + var(--space-gap)));
     --dial-y: calc(var(--size-control) + var(--space-gap) + var(--big) / 2);
     --size: calc(var(--reach) + var(--open) * (var(--dial-size) - var(--reach)));
@@ -203,9 +211,10 @@
     border: 0;
     border-radius: var(--radius-round);
     background: var(--canvas);
+    color: inherit;
     cursor: pointer;
   }
-  button::after { content: ''; position: absolute; inset: var(--size-line); border-radius: inherit; background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); pointer-events: none; }
+  i { position: absolute; inset: var(--size-line); border-radius: inherit; pointer-events: none; }
   /* As a stack they belong to the button they stand on. It spreads under a pointer, so a press could begin on one and end on the other. */
   .open button { pointer-events: auto; }
   .open:active button { cursor: grabbing; }

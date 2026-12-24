@@ -25,13 +25,3 @@ export function loadGlassEngine() {
     throw error;
   });
 }
-
-export function preloadGlassEngine() {
-  if (typeof window === 'undefined') return;
-  const warm = loaded
-    ? import('./vendor/render/client').then((renderer) => renderer.warmRenderWorker())
-    : loadGlassEngine();
-  void warm.catch(() => {
-    // A later MaterialScene retries or uses the fallback.
-  });
-}

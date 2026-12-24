@@ -23,8 +23,9 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `tinted` | `boolean` | `false` | Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. |
 | `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. A bare one shows its label by itself. |
+| `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
-| `connected` | `boolean` |  | One with its neighbour in a `Group`, or pulled away from it. |
+| `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
 | `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
 | `submit` | `boolean` |  | Sends the form it stands in. |
 | `form` | `string` |  | The id of the form it sends, when it stands outside it. |
@@ -48,6 +49,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 <Button submit label="Save" {busy} whenBusy={{ label: 'Saving' }} />
 <Button bare icon="more" label="More" menu={actions} />
 <Button size="small" material="fill" label="4K" />
+<Button size="small" material="clear" lit icon="sparkle" label="For you" />
 <Button tinted tone="info" icon="friends" label="Join" onclick={join} />
 ```
 

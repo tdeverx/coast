@@ -2,12 +2,12 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The one media card. The same height everywhere, and the shape sets the width.
+One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `art` | `string` |  |  |
-| `name` | `string` | required |  |
+| `name` | `string` | required | Without a picture, a circle shows its first letter. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person, or for a picture that stands in for an icon. |
 | `size` | `'card' \| 'control' \| 'fill'` | `'card'` | A card, as high as a control, to stand in a row, or as big as the piece it is in. |
 
@@ -15,7 +15,7 @@ The one media card. The same height everywhere, and the shape sets the width.
 
 ## Use
 
-Every title, whatever it is. A new kind of artwork is a new shape here, never a new card.
+A picture of something, on its own or as part of a piece. A title someone can open is a [Card](Card.md), which adds the badges, the menu and what happens under a pointer. A new kind of artwork is a new shape here and there.
 
 ```svelte
 <Media shape="poster" art={title.art} name={title.name} />

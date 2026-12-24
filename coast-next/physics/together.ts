@@ -2,10 +2,10 @@
 import { bounce } from '../../coastal/materials/liquid-glass/press-surface';
 
 export type Doing = 'point' | 'press' | 'pull' | 'knock';
-/** Every piece gets a hand of its own, with a number no real pointer has. */
+/** Only says what a pointer does, the pieces hear it their own way (materials/pointed.ts). Every piece gets a hand of its own, with a number no real pointer has. */
 const HANDS = 9000;
 const send = (to: Element, name: string, hand: number, x: number, y: number) =>
-  to.dispatchEvent(new PointerEvent(name, { pointerId: HANDS + hand, pointerType: 'mouse', isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: !/enter|leave/.test(name) }));
+  to.dispatchEvent(new PointerEvent(`pointer${name}`, { pointerId: HANDS + hand, pointerType: 'mouse', isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: !/enter|leave/.test(name) }));
 /** Every piece of glass in sight that answers a hand, apart from what we are steered with and what flowed away. */
 const pieces = () => [...document.querySelectorAll<HTMLElement>('[data-lg-flex], [data-lg-segmented]')].filter((node) => {
   const box = node.getBoundingClientRect();
@@ -23,14 +23,14 @@ export function together(what: Doing, done: () => void) {
   if (what === 'knock') {
     for (const { node } of spots) bounce(node, [[node, { x: 400, y: 0 }]], { alone: true });
     after(900, done);
-  } else { all('pointerenter')(); all('pointermove')(); }
-  if (what === 'point') { after(700, all('pointerleave')); after(1500, done); }
-  if (what === 'press') { after(350, all('pointerdown')); after(850, all('pointerup')); after(1350, all('pointerleave')); after(2100, done); }
+  } else { all('enter')(); all('move')(); }
+  if (what === 'point') { after(700, all('leave')); after(1500, done); }
+  if (what === 'press') { after(350, all('down')); after(850, all('up')); after(1350, all('leave')); after(2100, done); }
   if (what === 'pull') {
-    after(350, all('pointerdown'));
+    after(350, all('down'));
     // Each as far past its own edge.
-    after(450, () => { for (const { node, hand, y, end } of spots) send(node, 'pointermove', hand, end + 200, y); });
-    after(1050, all('pointerup')); after(1550, all('pointerleave')); after(2300, done);
+    after(450, () => { for (const { node, hand, y, end } of spots) send(node, 'move', hand, end + 200, y); });
+    after(1050, all('up')); after(1550, all('leave')); after(2300, done);
   }
-  return () => { for (const one of later) clearTimeout(one); all('pointerup')(); all('pointerleave')(); };
+  return () => { for (const one of later) clearTimeout(one); all('up')(); all('leave')(); };
 }

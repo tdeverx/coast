@@ -1,4 +1,4 @@
-// How glass answers a hand at every size: four ways. The kit is not changed: only here, three of its files are swapped for ours, and one gets two more lines.
+// How glass answers a hand at every size: six ways. The kit is not changed: only here, three of its files are swapped for ours, and one gets two more lines.
 //   bun run --bun vite --config coast-next/physics/vite.config.mjs          (try it, port 4381)
 //   bun run --bun vite build --config coast-next/physics/vite.config.mjs    (static copy in coast-next/physics/.preview)
 import { resolve } from 'node:path';

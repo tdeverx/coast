@@ -1,20 +1,24 @@
 // The strict check. `bun run check` fails on anything outside the system, `bun run docs` refreshes the option tables.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { kit, kitFiles, pieces, walk, withOptions } from './pieces';
+import { kit, kitFiles, pieces, reference, walk, withOptions } from './pieces';
+import { layers } from '../tokens/layers';
 import { checkFile, greys, iconWeight, sameNames, tokenNames, type Problem } from './rules';
 
 const args = process.argv.slice(2), problems: Problem[] = [];
 const read = (path: string) => readFileSync(path, 'utf8');
 const tokens = tokenNames(read(join(kit, 'tokens/tokens.css')));
+/** What needs Taylor's yes besides the CSS values: every layer, and a file of colours of its own. */
+const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...(existsSync(join(kit, 'tokens/sky.ts')) ? ['the colours of Sky'] : [])];
 const approved: string[] = JSON.parse(read(join(kit, 'tokens/approved.json')));
 
 /** In use, but still waiting for Taylor: the name and its reason. Said out loud on every run, never passed off as approved. */
 const proposed: Record<string, string> = JSON.parse(read(join(kit, 'tokens/proposed.json')));
 
-for (const name of tokens) if (!approved.includes(name) && !(name in proposed)) problems.push({ file: 'tokens/tokens.css', line: 0, text: `--${name} is new. It needs a good reason and Taylor's yes, then a line in approved.json` });
-for (const name of Object.keys(proposed)) if (!tokens.includes(name) || approved.includes(name)) problems.push({ file: 'tokens/proposed.json', line: 0, text: `--${name} is no longer waiting, take it out` });
-for (const name of approved) if (!tokens.includes(name)) problems.push({ file: 'tokens/approved.json', line: 0, text: `--${name} is approved but no longer exists` });
+const yes = (name: string) => approved.includes(name.replace(/^--/, ''));
+for (const name of named) if (!yes(name) && !(name in proposed)) problems.push({ file: 'tokens', line: 0, text: `${name} is new. It needs a good reason and Taylor's yes, then a line in approved.json` });
+for (const name of Object.keys(proposed)) if (!named.includes(name) || yes(name)) problems.push({ file: 'tokens/proposed.json', line: 0, text: `${name} is no longer waiting, take it out` });
+for (const name of approved) if (!named.includes(name) && !named.includes(`--${name}`)) problems.push({ file: 'tokens/approved.json', line: 0, text: `${name} is approved but no longer exists` });
 
 for (const name of greys(read(join(kit, 'tokens/tokens.css')))) problems.push({ file: 'tokens/tokens.css', line: 0, text: `${name} is a solid grey. Use the ink at an opacity, so what is under it can tint it` });
 
@@ -32,6 +36,7 @@ const index = read(join(kit, 'index.ts'));
 for (const piece of pieces()) {
   const tool = piece.file.startsWith('tools/'), shipped = index.includes(`./${piece.file}'`);
   if (shipped === tool) problems.push({ file: piece.file, line: 0, text: tool ? 'is for building only, index.ts must not export it' : 'is not exported from index.ts' });
+  if (!existsSync(join(reference, 'examples', `${piece.name}.svelte`))) problems.push({ file: `reference/examples/${piece.name}.svelte`, line: 0, text: `${piece.name} has nothing to show in the reference` });
   const doc = existsSync(piece.usage) ? read(piece.usage) : '';
   const fresh = withOptions(doc, piece), shown = relative(kit, piece.usage);
   if (args.includes('--write') && doc !== fresh) writeFileSync(piece.usage, fresh);
@@ -41,13 +46,13 @@ for (const piece of pieces()) {
 }
 
 // Anything built on the kit: bun check/check.ts ../coast-next/for-you
-for (const page of args.filter((arg) => !arg.startsWith('--'))) {
+for (const page of [reference, ...args.filter((arg) => !arg.startsWith('--'))]) {
   const files = walk(resolve(page));
   problems.push(...sameNames(files.map((file) => relative(process.cwd(), file))));
   for (const file of files) if (/\.(svelte|css|ts)$/.test(file)) problems.push(...checkFile(relative(process.cwd(), file), read(file), 'page', new Set(tokens)));
 }
 
 for (const { file, line, text } of problems) console.error(`${file}${line ? `:${line}` : ''}  ${text}`);
-for (const [name, reason] of Object.entries(proposed)) console.log(`--${name} is waiting for Taylor's yes: ${reason}`);
+for (const [name, reason] of Object.entries(proposed)) console.log(`${name} is waiting for Taylor's yes: ${reason}`);
 console.log(problems.length ? `${problems.length} outside the system` : 'Everything is in the system');
 process.exitCode = problems.length ? 1 : 0;

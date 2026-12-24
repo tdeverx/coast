@@ -7,6 +7,7 @@
   import { useMotion } from './linked.svelte';
   import { useRoom } from './room';
   import { resized } from './resized';
+  import { together } from './together';
   const room = useRoom();
   let { what, id, by = 'focus', fit, children }: {
     /** What is handed to `children`. Without it there is nothing. */
@@ -15,15 +16,15 @@
     id?: string;
     /** Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and goes back the way it came. */
     by?: 'focus' | 'fade' | 'push';
-    /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself. */
-    fit?: boolean;
+    /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. */
+    fit?: boolean | 'high';
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
   } = $props();
   const motion = useMotion();
   const which = $derived(id ?? (what === undefined || typeof what === 'object' ? undefined : String(what)));
-  const fits = $derived(fit ?? room?.now === 'fit');
-  const tall = $derived(!fits && room?.now === 'fill');
+  const fits = $derived(fit === undefined ? room?.now === 'fit' : fit === true);
+  const tall = $derived(fit === 'high' || (!fits && room?.now === 'fill'));
   let size = $state.raw<{ wide: number; high: number }>();
   /** Only the one that counts says how big it is, not the one that leaves. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
@@ -33,8 +34,8 @@
       const box = getComputedStyle(node), wide = fits ? parseFloat(box.width) || 0 : 0, high = parseFloat(box.height) || 0;
       if (wide !== size?.wide || high !== size.high) size = { wide, high };
     };
-    read();
-    return resized(read, node);
+    const leave = together(node, read), stop = resized(read, node);
+    return () => { leave(); stop(); };
   };
   // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
   $effect(() => { if (tall && which === undefined) size = { wide: 0, high: 0 }; });

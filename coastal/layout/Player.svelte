@@ -14,12 +14,15 @@
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Shimmer from '../materials/Shimmer.svelte';
+  import Sky from '../materials/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
+  import { useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
 
-  let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, children }: {
+  let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -39,26 +42,30 @@
     onstop: () => void;
     /** Go there, in seconds. */
     onseek: (seconds: number) => void;
+    /** Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. */
+    onfull?: () => void;
     /** The `Pill`. */
     children: Snippet;
   } = $props();
-  const { fade, follow, share } = useMotion();
+  const { fade, follow, share } = useMotion(), flight = useFlight();
   /** How far open it is before there is room for what comes out. */
   const ROOM = { film: 0.4, song: 0.7 };
+  /** Less of it than this is only the light along its rim, a line. */
+  const FLAT = 0.02;
 
-  let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>();
-  let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0 });
+  let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false);
+  let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0, edge: 0, tight: 0, screen: 0 });
 
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  const here = $derived(!!playing && shown && !flight.open), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
   provideCorner({
-    tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; },
+    tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here; },
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
-  const stays = $derived(pinned && !small && sizes.panel > 0);
+  const stays = $derived(here && pinned && !small && sizes.panel > 0);
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && !small && !corner.saying);
   $effect(() => { over = small && open; });
@@ -67,7 +74,19 @@
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
   const whole = useWhole(() => here, () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 }));
 
-  let stand = $state<HTMLElement>();
+  let stand = $state<HTMLElement>(), picture = $state<HTMLElement>();
+  /** Where the picture is, for the full player, which it goes over to. Coming back, it is where it will be, as the frame still has to open. */
+  $effect(() => {
+    if (!sizes.panel) return;
+    const place = (back: boolean) => {
+      if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
+      const { panel, row, nest, gap, edge, tight, screen } = sizes, wide = pinned && !small ? panel : corner.width + 2 * nest;
+      const high = !(pinned && !small) ? row : song ? 2 * row + gap : (panel * 9) / 16;
+      return { left: screen - edge - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };
+    };
+    flight.place = place;
+    return () => { if (flight.place === place) flight.place = undefined; };
+  });
   /** The glass of the pill itself, not of what hangs out of it. */
   const pill = $derived(stand?.querySelector('[data-lg-whole]')?.closest('[data-coast-liquid-material]'));
 
@@ -78,7 +97,7 @@
       const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name));
       const panel = size('--size-panel');
       small = screen.clientWidth < 2 * panel;
-      sizes = { panel: Math.min(panel, screen.clientWidth - 2 * size('--space-edge')), row: size('--height-row'), nest: size('--space-nest'), gap: size('--space-gap') };
+      sizes = { panel: Math.min(panel, screen.clientWidth - 2 * size('--space-edge')), row: size('--height-row'), nest: size('--space-nest'), gap: size('--space-gap'), edge: size('--space-edge'), tight: size('--space-tight'), screen: screen.clientWidth };
     };
     return resized(read, screen);
   };
@@ -109,15 +128,16 @@
   };
 </script>
 
-<div class="player" class:small class:song class:here {@attach room}>
-  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+<div class="player" class:small class:here {@attach room}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
-      <div class="glass" inert={!here}>
-        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
-          <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
-            <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
+      <div class="glass" class:flat inert={!here}>
+        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
+          <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => here, 'push')}>
+            <div class="film"><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
-            <div class="tint"></div>
+            <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
+            <div class="tint" data-tint></div>
           </div>
         </Surface>
       </div>
@@ -128,9 +148,9 @@
       <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
         <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="row">
-          <Button bare material="clear" icon={what.paused ? 'play' : 'pause'} label={what.paused ? 'Play' : 'Pause'} onclick={onplay} />
-          {#if song && onskip}<Button bare material="clear" icon="skip" label="Next song" onclick={onskip} />{/if}
-          <div class="words"><Text>{what.title}</Text><Text role="small" quiet counts>{moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving)}</Text></div>
+          <Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />
+          <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
+          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="stop" label="Stop" onclick={onstop} />
         </div>
       </div>
@@ -144,28 +164,31 @@
 <style>
   .player { position: absolute; inset: 0 0 auto; display: flex; justify-content: flex-end; padding: var(--space-edge); pointer-events: none; }
   .hold {
-    /* Shares from 0 to 1: out of the pill, and opened out. */
-    --out: 0; --open: 0; --pill: 0px;
+    /* Shares from 0 to 1: there is a pill to stand round, out of the pill, and opened out. */
+    --there: 1; --out: 0; --open: 0; --pill: 0px;
+    /* A film or a song, and on the way from one to the other. */
+    --song: 0;
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
-    --high: calc(var(--panel) * 9 / 16);
+    --high: calc((1 - var(--song)) * var(--panel) * 9 / 16 + var(--song) * (2 * var(--height-row) + var(--space-gap)));
     position: relative;
     flex: none;
     display: grid;
     justify-items: end;
   }
-  .song .hold { --high: calc(2 * var(--height-row) + var(--space-gap)); }
   .hold > * { grid-area: 1 / 1; }
-  .glass { position: absolute; inset: 0; pointer-events: auto; }
+  /* It goes where the pill goes: to its right, into what takes its place. */
+  .glass { position: absolute; inset: 0 0 0 calc((1 - var(--there)) * 100%); pointer-events: auto; }
+  .flat { visibility: hidden; }
   .glass > :global(.coastal-surface), .glass > :global(.coastal-surface > .inside) { height: 100%; }
   /* The film is set into the glass, which runs round it as a frame. */
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
   .film > :global(*) { height: 100%; }
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* As high as a still would be there. */
+  .weather { position: relative; aspect-ratio: var(--shape-wide); }
   .film, .dark, .tint { position: absolute; inset: 0; }
-  /* The picture covers the glass, so it takes the same answer to a pointer as the glass does. */
-  .tint { background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); }
   /* From what it is at rest, so it sets off at once and what is in it keeps up. */
   .hold {
     --from: calc(2 * var(--gap) + var(--pill));
@@ -183,6 +206,8 @@
   .foot { inset: auto var(--space-nest) var(--space-nest); }
   .line { padding-inline: var(--space-nest); margin-block-end: var(--space-tight); }
   .row { display: flex; align-items: center; gap: var(--space-nest); }
-  .words { flex: 1; min-width: 0; display: grid; align-content: center; }
-  .words > :global(*) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .words { flex: 1; min-width: 0; }
+  /* It takes its gap along when it goes. */
+  .skip { flex: none; margin-inline-start: calc(-1 * var(--space-nest)); }
+  .next { display: flex; padding-inline-start: var(--space-nest); }
 </style>

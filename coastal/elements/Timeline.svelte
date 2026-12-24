@@ -5,7 +5,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import type { Attachment } from 'svelte/attachments';
+  import Lazy from '../layout/Lazy.svelte';
   import { useLink } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import Dot from './Dot.svelte';
@@ -13,8 +13,7 @@
   import { reads, type NoteContent } from './note';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  import { lay, short, since, time, type Moment } from './timeline';
-  import { resized } from '../materials/resized';
+  import { lay, short, since, time, type Line, type Moment } from './timeline';
 
   let { label, moments, now, looked = $bindable(), shown = true, ahead = $bindable() }: {
     /** For a screen reader. */
@@ -31,35 +30,49 @@
     ahead?: number;
   } = $props();
   const link = useLink();
-  let list = $state<HTMLOListElement>(), scroller: HTMLElement | undefined;
+  let list = $state<Lazy<Line>>(), scroller = $state<HTMLElement>();
   /** Where the line is drawn. It stays put for as long as someone is looking. */
   let mark = $state<number>(), seen = $state(untrack(() => looked)), caught = false;
   /** Answered while someone is looking: it says so where it stands, and only takes its place in the past the next time. */
-  const held = new SvelteSet<string>(), there = new SvelteSet<string>(untrack(() => moments.map(({ note }) => note.id)));
+  const held = new SvelteSet<string>();
   const placed = $derived(moments.map((moment) => (held.has(moment.note.id) ? { ...moment, waits: true } : moment)));
-  const lines = $derived(lay(placed, now, seen, mark));
+  /** Nothing here says more than the minute, so in between the clock changes nothing. */
+  const minute = $derived(now - (now % 60_000));
+  const lines = $derived(lay(placed, minute, seen, mark));
   const fresh = $derived(mark === undefined ? 0 : since(placed, mark));
 
   /** Holds on to a place while what is in it gets its size. Someone who scrolls lets go of it. */
-  let anchor: 'looked' | 'now' | undefined, theirs = false, stop = () => {};
-  const find = (kind: string) => list?.querySelector<HTMLElement>(`:scope > [data-kind='${kind}']`);
-  /** The part of the scroller that no blur covers. */
-  function sight() {
-    const { top, bottom } = scroller!.getBoundingClientRect(), style = getComputedStyle(scroller!);
-    return { top: top + (parseFloat(style.scrollPaddingTop) || 0), bottom: bottom - (parseFloat(style.scrollPaddingBottom) || 0) };
+  let anchor: 'looked' | 'now' | undefined, theirs = false, gliding = false, stood = 0, stop = () => {};
+  /** How much of the scroller lies under a blur, above and below. */
+  function under() {
+    const style = getComputedStyle(scroller!);
+    return { top: parseFloat(style.scrollPaddingTop) || 0, bottom: parseFloat(style.scrollPaddingBottom) || 0 };
   }
+  const end = () => scroller!.scrollHeight - scroller!.clientHeight;
   function target() {
-    const line = anchor === 'looked' && find('looked');
-    return Math.min(scroller!.scrollHeight - scroller!.clientHeight, line ? scroller!.scrollTop + line.getBoundingClientRect().top - sight().top : Infinity);
+    const line = anchor === 'looked' && list?.place('looked');
+    return Math.min(end(), line ? line.top - under().top : Infinity);
+  }
+  /** Someone took over. At the very end it holds on again. */
+  function moved() {
+    if (theirs && scroller!.scrollTop !== stood) anchor = end() - scroller!.scrollTop <= 1 ? 'now' : undefined;
+    stood = scroller!.scrollTop;
   }
   function hold() {
-    if (!scroller || !anchor) return;
-    scroller.scrollTo({ top: target(), behavior: 'instant' });
+    if (!scroller || gliding) return;
+    // The browser only tells of a scroll later on.
+    moved();
+    if (!anchor) return;
+    const to = target();
+    if (Math.abs(scroller.scrollTop - to) < 1) return;
+    scroller.scrollTo({ top: to, behavior: 'instant' });
+    stood = scroller.scrollTop;
     link.moved([scroller]);
   }
   function look() {
     if (!scroller || !shown) return;
-    const { bottom } = sight(), below = (kind: string) => { const line = find(kind); return !!line && line.getBoundingClientRect().bottom > bottom + 1; };
+    const foot = scroller.scrollTop + scroller.clientHeight - under().bottom, last = end() - scroller.scrollTop <= 1;
+    const below = (id: string) => { const line = !last && list?.place(id); return !!line && line.top + line.high > foot + 1; };
     const far = below('now');
     ahead = below('looked') ? fresh : far ? 0 : undefined;
     if (far) return;
@@ -74,7 +87,8 @@
     anchor = ahead ? 'looked' : 'now';
     theirs = false;
     stop();
-    stop = link.glideTo(scroller, target);
+    gliding = true;
+    stop = link.glideTo(scroller, target, () => { gliding = false; });
   }
 
   // Made anew each time it opens, or kept: either way, gone means nothing is ahead.
@@ -92,7 +106,7 @@
       theirs = false;
     });
   });
-  $effect(() => { if (shown) untrack(() => { hold(); look(); }); });
+  $effect(() => { if (shown && scroller) untrack(() => { hold(); look(); }); });
   // Something new while someone is looking.
   $effect.pre(() => {
     const all = moments;
@@ -105,65 +119,52 @@
     });
   });
   $effect(() => { void lines; untrack(look); });
-  // A new row grows into the list, the others are simply there.
-  $effect(() => { for (const { note } of moments) there.add(note.id); });
 
-  const follow: Attachment<HTMLElement> = (node) => {
-    let up = node.parentElement;
-    while (up && !/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
-    if (!up) return;
-    scroller = up;
+  $effect(() => {
+    const view = scroller;
+    if (!view) return;
     const quit = new AbortController(), { signal } = quit;
-    const scrolled = () => {
-      // Someone took over. At the very end it holds on again.
-      if (theirs) anchor = up.scrollHeight - up.clientHeight - up.scrollTop <= 1 ? 'now' : undefined;
-      look();
-    };
-    up.addEventListener('scroll', scrolled, { signal, passive: true });
-    for (const kind of ['wheel', 'touchstart', 'keydown'] as const) up.addEventListener(kind, () => { theirs = true; stop(); }, { signal, passive: true });
-    const still = resized(() => { hold(); look(); }, node, up);
-    return () => { quit.abort(); still(); stop(); scroller = undefined; };
-  };
+    view.addEventListener('scroll', () => { moved(); look(); }, { signal, passive: true });
+    for (const kind of ['wheel', 'touchstart', 'keydown'] as const) view.addEventListener(kind, () => { theirs = true; gliding = false; stop(); }, { signal, passive: true });
+    return () => { quit.abort(); gliding = false; stop(); };
+  });
   // The row is pressed as a whole, so the note in it has no button for that itself.
   const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });
 </script>
 
 {#snippet when(at: number, says = time(at))}<time datetime={new Date(at).toISOString()}><Text role="small" quiet counts>{says}</Text></time>{/snippet}
 
-<ol aria-label={label} bind:this={list} {@attach follow}>
-  {#each lines as line (line.key)}
-    <li data-kind={line.kind} data-lit={line.kind === 'looked' || line.kind === 'now' || (line.kind === 'moment' && line.fresh && !line.moment.waits) || (line.kind === 'day' && line.lit) || undefined}>
-      {#if line.kind === 'day'}<div class="says"><Text as="h3" quiet>{line.text}</Text></div>
-      {:else if line.kind === 'moment'}
-        {@const { note, at } = line.moment}
-        {@render when(at, line.moment.waits ? short(at, now) : undefined)}<Dot full={line.fresh} />
-        <Surface material="glass" size="panel" nest art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
-          <Swap id={there.has(note.id) ? reads(note) : undefined} what={there.has(note.id) ? note : undefined}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
-        </Surface>
-      {:else}{@render when(line.at)}<Dot full /><Text as="h2" role="title">{line.kind === 'now' ? 'Now' : 'Last looked'}</Text>{/if}
-    </li>
-  {/each}
-</ol>
+<Lazy bind:this={list} bind:scroller {label} items={lines} key={(line) => line.key} kind={(line) => line.kind} onlaid={() => { hold(); look(); }}>{#snippet children(line)}
+  <div class="line" data-kind={line.kind} data-end={line === lines[0] ? 'first' : line === lines.at(-1) ? 'last' : undefined} data-lit={line.kind === 'looked' || line.kind === 'now' || (line.kind === 'moment' && line.fresh && !line.moment.waits) || (line.kind === 'day' && line.lit) || undefined}>
+    {#if line.kind === 'day'}<div class="says"><Text as="h3" quiet>{line.text}</Text></div>
+    {:else if line.kind === 'moment'}
+      {@const { note, at } = line.moment}
+      {@render when(at, line.moment.waits ? short(at, minute) : undefined)}<Dot full={line.fresh} />
+      <Surface material="glass" size="panel" nest art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
+        <Swap id={reads(note)} what={note}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
+      </Surface>
+    {:else}{@render when(line.at)}<Dot full /><Text as="h2" role="title">{line.kind === 'now' ? 'Now' : 'Last looked'}</Text>{/if}
+  </div>
+{/snippet}</Lazy>
 
 <style>
-  ol { --time: calc(var(--size-control) - var(--space-nest)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); margin: 0; padding: 0; list-style: none; }
-  li { position: relative; display: grid; grid-template-columns: var(--time) var(--space-nest) minmax(0, 1fr); align-items: center; gap: var(--space-nest); }
+  .line { --time: calc(var(--size-control) - var(--space-nest)); position: relative; display: grid; grid-template-columns: var(--time) var(--space-nest) minmax(0, 1fr); align-items: center; gap: var(--space-nest); }
   time { text-align: end; }
   .says { grid-column: 3; }
   /* The line itself, in two halves that leave the dot free and meet the next ones halfway. */
-  li::before, li::after {
+  .line::before, .line::after {
     content: '';
     position: absolute;
     left: calc(var(--size-control) + (var(--space-nest) - var(--size-line)) / 2);
     width: var(--size-line);
     background: var(--fill-quiet);
   }
-  li::before { top: calc(var(--space-gap) / -2); bottom: calc(100% / 2 + var(--space-nest)); }
-  li::after { top: calc(100% / 2 + var(--space-nest)); bottom: calc(var(--space-gap) / -2); }
+  .line::before { top: calc(var(--space-gap) / -2); bottom: calc(100% / 2 + var(--space-nest)); }
+  .line::after { top: calc(100% / 2 + var(--space-nest)); bottom: calc(var(--space-gap) / -2); }
   [data-kind='day']::before { bottom: calc(100% / 2); }
   [data-kind='day']::after { top: calc(100% / 2); }
   /* From where you last looked down to now it is lit. */
   [data-lit]::before, [data-lit]::after { background: var(--ink); }
   [data-kind='looked']::before, [data-kind='now']::after { background: var(--fill-quiet); }
-  li:first-child::before, li:last-child::after { content: none; }
+  [data-end='first']::before, [data-end='last']::after { content: none; }
 </style>

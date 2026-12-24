@@ -5,10 +5,12 @@
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
   import { tick, untrack } from 'svelte';
+  import { useAside } from '../layout/aside.svelte';
   import Bar from '../layout/Bar.svelte';
   import Fade from '../materials/Fade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { pointed } from '../materials/pointed';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
@@ -38,6 +40,10 @@
   } = $props();
 
   const { fade, focus } = useMotion();
+  // In a side that a pill opens, the face on top is the one from the pill.
+  const aside = useAside();
+  let top = $state.raw<HTMLElement>();
+  $effect(() => { aside.face = top; return () => { aside.face = undefined; }; });
   const answer = useAnswer(() => !open, () => false);
   let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
@@ -117,8 +123,7 @@
   <div class="art"><Fade edge="bottom"><Fade edge="left"><Pictures all={people} shown={open ? front : undefined} /></Fade></Fade></div>
 
   <Bar shown={!open} {leave}>{#snippet start()}
-    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
-      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role={long ? 'body' : 'title'}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
+    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'} lines={1}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet lines={1}>{word}</Text></span></button>
   {/snippet}</Bar>
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
@@ -139,7 +144,7 @@
   </div>
 
   <!-- Last, so the faces pass over everything else on their way. -->
-  <div class="faces"><Faces bind:this={faces} {people} {value} {open} {near} bind:front label="Profiles" onopen={show} onpick={pick} /></div>
+  <div class="faces"><Faces bind:this={faces} {people} {value} {open} {near} bind:front bind:top away={aside.away} label="Profiles" onopen={show} onpick={pick} /></div>
 </div>
 
 <style>
@@ -171,7 +176,6 @@
     pointer-events: auto;
   }
   .line { display: flex; align-items: center; gap: var(--space-nest); }
-  .name > :global(*) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .back { position: absolute; top: var(--space-edge); left: var(--space-edge); opacity: 0; visibility: hidden; }
   .body {
     position: absolute;
@@ -181,8 +185,11 @@
     align-content: start;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-gap);
-    padding: 0 var(--space-edge) var(--space-edge);
-    overflow-y: auto;
+    /* Its end can be scrolled clear of what stays put along the foot. */
+    padding: 0 var(--space-edge) var(--reach-blur);
+    overflow: hidden auto;
+    /* Sideways is for the finger that takes the side away. */
+    touch-action: pan-y;
     overscroll-behavior: contain;
     scrollbar-width: none;
     opacity: 0;

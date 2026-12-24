@@ -29,7 +29,7 @@ export type Hero = {
   facts?: string[];
   story?: string;
   line: Line;
-  primary?: { text: string; icon?: IconName };
+  primary?: { text: string; icon?: IconName; busy?: boolean };
   /** Most used first. Three stay out, the rest go in More. */
   actions: Action[];
   /** Views of the same thing. */

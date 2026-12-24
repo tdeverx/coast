@@ -7,6 +7,7 @@ import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMach
 import { resolveColor } from './liquid-glass/vendor/core/color';
 import type { Rgba } from './liquid-glass/vendor/protocol';
 import type { Rect } from './liquid-glass/vendor';
+import { pointed } from './pointed';
 import { resized } from './resized';
 
 type Point = { x: number; y: number };
@@ -165,6 +166,9 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     list.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
     untrack(measure);
     const stop = new AbortController(), { signal } = stop;
+    // Where the mouse is, and whether that counts.
+    let last: Point | undefined, near = false;
+    const aim = () => { if (!last) return; const next = under(last); point(next < 0 || off(items[next]) ? null : next); };
     const mine = (event: PointerEvent) => event.pointerId === pointer;
     node.addEventListener('pointerdown', (event) => {
       // With a key held down a link opens somewhere else, and that is the browser's.
@@ -175,17 +179,17 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     node.addEventListener('pointermove', (event) => {
       const spot = pointIn(event, node);
       if (mine(event)) move(spot);
-      if (event.pointerType === 'mouse') { const next = under(spot); point(next < 0 || off(items[next]) ? null : next); }
+      if (event.pointerType === 'mouse') { last = spot; if (near) aim(); }
     }, { signal });
-    node.addEventListener('pointerleave', () => { if (pointer === undefined) point(null); }, { signal });
+    const past = pointed(node, (is) => { near = is; if (is) aim(); else { last = undefined; if (pointer === undefined) point(null); } });
     node.addEventListener('pointerup', (event) => {
       if (!mine(event)) return;
       end(true);
-      if (!node.matches(':hover')) point(null);
+      if (!near) point(null);
     }, { signal });
     for (const name of ['pointercancel', 'lostpointercapture'] as const) node.addEventListener(name, (event) => { if (mine(event)) { end(false); point(null); } }, { signal });
     view?.()?.addEventListener('scroll', () => measure(), { signal, passive: true });
-    return () => { stop.abort(); still(); list.disconnect(); };
+    return () => { stop.abort(); past(); still(); list.disconnect(); };
   });
   $effect(() => {
     const index = at();
