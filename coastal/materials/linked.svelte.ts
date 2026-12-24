@@ -206,11 +206,20 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
   };
 }
 
+/** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
+function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
+  const spring = createSpring(), { response, bounce } = motions.push, from = view.scrollLeft;
+  const put = (far: number) => { view.scrollLeft = from + far; link.moved([view]); };
+  if (link.still) { put(by); done(); return () => {}; }
+  springTo(spring, by, { response, dampingRatio: 1 - bounce });
+  return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
+}
+
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
  * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a
- * finger pull something away, down or up, and `follow` keeps a length or an angle in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * finger pull something away, down or up, and `follow` keeps a length or an angle in its CSS that something else decides. `scroll` brings a row to a place by so many px. The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
@@ -220,5 +229,6 @@ export function useMotion() {
     focus: (here: () => boolean) => comeAndGo(link, springClock('refocus'), focus, here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
+    scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
   };
 }

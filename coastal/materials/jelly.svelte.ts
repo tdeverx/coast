@@ -13,17 +13,19 @@ type Point = { x: number; y: number };
  * The second of the two physics: clear glass that travels over a few choices. Held, it comes up out of the glass below,
  * follows the hand and colours what it passes over. At the end of its path it takes the glass below along.
  *
+ * `view` is what scrolls in it when there are more than fit.
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, choices, at, pick }: {
+export function useJelly({ track, view, choices, at, pick }: {
   track: () => HTMLElement | undefined;
-  choices: (track: HTMLElement) => HTMLButtonElement[];
+  view?: () => HTMLElement | undefined;
+  choices: (track: HTMLElement) => HTMLElement[];
   /** Which one is chosen, or -1. */
   at: () => number;
   pick: (index: number) => void;
 }) {
-  let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLButtonElement[] = [];
+  let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLElement[] = [];
   let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
   let pointer: number | undefined, over: number | null = null, down = false;
   const guard = clickGuard(), highlight = useHighlight();
@@ -48,14 +50,22 @@ export function useJelly({ track, choices, at, pick }: {
       return frame.moving;
     });
 
-  function measure() {
+  /** There are more than fit, so a hand on it scrolls and only a press chooses. */
+  let scrolls = $state(false);
+  const off = (item: HTMLElement | undefined) => !item || item.matches(':disabled, [aria-disabled="true"]');
+  /** What is out of sight has no width, so nothing is drawn outside the glass. */
+  const inSight = (r: Rect, wide: number): Rect => { const x = Math.min(wide, Math.max(0, r.x)); return { ...r, x, width: Math.max(0, Math.min(wide, r.x + r.width) - x) }; };
+  /** `jump`: the same choice stands somewhere else now, and nobody should see it get there. */
+  function measure(jump = false) {
     const node = track();
     if (!node?.offsetWidth) return;
     items = choices(node);
+    const row = view?.();
+    scrolls = !!row && row.scrollWidth > row.clientWidth + 1;
     layout = {
       bar: { x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight },
-      segments: items.map((item): Rect => rectIn(item, node)),
-      disabled: items.map((item) => item.disabled),
+      segments: items.map((item): Rect => (scrolls ? inSight(rectIn(item, node), node.offsetWidth) : rectIn(item, node))),
+      disabled: items.map(off),
       dpr: devicePixelRatio || 1,
     };
     if (!items.length) return;
@@ -63,7 +73,7 @@ export function useJelly({ track, choices, at, pick }: {
     if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', calm: true, reducedMotion });
     else {
       machine.layout(layout);
-      if (index !== machine.selected) machine.select(index);
+      if (index !== machine.selected || jump) machine.select(index, !jump);
     }
     const next = lensRoom(layout, 'tabBar');
     if (next.lensHeight !== room.lensHeight || next.overhang !== room.overhang || next.overhangY !== room.overhangY) room = next;
@@ -84,7 +94,7 @@ export function useJelly({ track, choices, at, pick }: {
     if (!glass.scene || glass.scene.error) return false;
     measure();
     const index = nearest(point.x);
-    if (!machine || index < 0 || items[index].disabled) return false;
+    if (!machine || index < 0 || off(items[index])) return false;
     down = true;
     machine.press(index, point);
     glass.wake();
@@ -105,7 +115,7 @@ export function useJelly({ track, choices, at, pick }: {
     machine?.raise(index !== null);
     glass.wake();
   }
-  const padded = controlDragPad(track, () => true, { down: start, move, up: end });
+  const padded = controlDragPad(track, () => !scrolls, { down: start, move, up: end });
 
   $effect(() => {
     const node = track();
@@ -114,19 +124,20 @@ export function useJelly({ track, choices, at, pick }: {
     const size = new ResizeObserver(() => measure());
     const list = new MutationObserver(() => { watch(); measure(); });
     watch();
-    list.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    list.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
     untrack(measure);
     const stop = new AbortController(), { signal } = stop;
     const mine = (event: PointerEvent) => event.pointerId === pointer;
     node.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || pointer !== undefined || (padded() && event.pointerType === 'touch') || !start(pointIn(event, node))) return;
+      // With a key held down a link opens somewhere else, and that is the browser's.
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || pointer !== undefined || ((padded() || scrolls) && event.pointerType === 'touch') || !start(pointIn(event, node))) return;
       pointer = event.pointerId;
       capture(node, event);
     }, { signal });
     node.addEventListener('pointermove', (event) => {
       const spot = pointIn(event, node);
       if (mine(event)) move(spot);
-      if (event.pointerType === 'mouse') { const next = under(spot); point(next < 0 || items[next]?.disabled ? null : next); }
+      if (event.pointerType === 'mouse') { const next = under(spot); point(next < 0 || off(items[next]) ? null : next); }
     }, { signal });
     node.addEventListener('pointerleave', () => { if (pointer === undefined) point(null); }, { signal });
     node.addEventListener('pointerup', (event) => {
@@ -135,6 +146,7 @@ export function useJelly({ track, choices, at, pick }: {
       if (!node.matches(':hover')) point(null);
     }, { signal });
     for (const name of ['pointercancel', 'lostpointercapture'] as const) node.addEventListener(name, (event) => { if (mine(event)) { end(false); point(null); } }, { signal });
+    view?.()?.addEventListener('scroll', () => measure(), { signal, passive: true });
     return () => { stop.abort(); size.disconnect(); list.disconnect(); };
   });
   $effect(() => {
@@ -143,6 +155,9 @@ export function useJelly({ track, choices, at, pick }: {
   });
 
   return {
+    /** The chosen one stands somewhere else now, as when a row that goes round starts over. */
+    place: () => measure(true),
+    get scrolls() { return scrolls; },
     /** Whether this click is the tail of a press that has already chosen. */
     done: () => guard.consume(),
   };
