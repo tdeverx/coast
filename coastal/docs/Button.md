@@ -19,7 +19,8 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `busy` | `boolean` |  | Is doing it. It keeps the keyboard, and its size unless `whenBusy` says something else. |
 | `whenBusy` | `Says` |  | What it shows instead while it is busy. |
 | `danger` | `boolean` |  | Takes something away or cannot be undone. |
-| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon. Only next to words that say it too. |
+| `tinted` | `boolean` | `false` | Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. |
+| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. A bare one shows its label by itself. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
 | `connected` | `boolean` |  | One with its neighbour in a `Group`, or pulled away from it. |
@@ -46,11 +47,13 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 <Button submit label="Save" {busy} whenBusy={{ label: 'Saving' }} />
 <Button bare icon="more" label="More" menu={actions} />
 <Button size="small" material="fill" label="4K" />
+<Button tinted tone="info" icon="friends" label="Join" onclick={join} />
 ```
 
 - Its icon and its words change through [Swap](Swap.md) by themselves, also when `label` or `icon` is simply another one. The glass takes the new size.
 - `whenOn` and `whenBusy` say what it shows then. Where the words tell that it is on, a screen reader hears only the words.
 - `menu` holds the `Cell`s of a [Menu](Menu.md). `opens` and `open` are for something else it opens.
+- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour, without one they stay white. It works on glass, on clear glass and on a fill inside other glass.
 - `danger` is for what takes something away. Without anything to do it is a badge.
 
 Everything that is pressed and stands on its own is one of these. A line in a list is a [Cell](Cell.md), one of a few that exclude each other is a [Segmented](Segmented.md).

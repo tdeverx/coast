@@ -30,6 +30,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-gap);
+    /* What scrolls cuts off what stands out of it, so there is room for glass that lifts or is pulled at. It takes no space. */
+    margin-block: calc(-1 * var(--space-gap));
+    padding-block: var(--space-gap);
     padding-inline: var(--space-edge);
     scroll-padding-inline: var(--space-edge);
     overflow-x: auto;

@@ -11,7 +11,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tone, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -36,7 +36,9 @@
     whenBusy?: Says;
     /** Takes something away or cannot be undone. */
     danger?: boolean;
-    /** How it went, in its icon. Only next to words that say it too. */
+    /** Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. */
+    tinted?: boolean;
+    /** How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. */
     tone?: 'success' | 'warning' | 'info' | 'danger';
     /** A few words more, shown when a pointer rests on it. A bare one shows its label by itself. */
     hint?: string;
@@ -75,7 +77,7 @@
 </script>
 
 <Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
-  {pressed} {disabled} {busy} {danger} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
+  {pressed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   <span class="middle"><Shimmer {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<Text>{sign}</Text>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
