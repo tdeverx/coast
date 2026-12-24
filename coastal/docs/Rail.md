@@ -38,6 +38,8 @@ What is pointed at, or reached by keyboard, says its title, its line and its pic
 
 Open the side and the strip goes out of focus while its sliver of blur widens into the whole. Close it and it comes back the same way, also when a finger pushes the side away.
 
+A [Player](Player.md) that stays open stands where the strip begins, so the strip starts under it for that long. Nothing has to be handed over for that. One that only opens under a pointer goes over the strip for a moment.
+
 `there` is for the page to decide: not on a phone, where the strip would take too much of the width, not over a film, and not for someone who does not want it. While it is there a `Section` and a `Hero` keep what they say and their buttons clear of it. Pictures and rows go on under it.
 
 Its blur and its glass follow a trailer on the page, unlike those of a side, because the page goes on while the strip is there.

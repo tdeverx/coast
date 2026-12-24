@@ -70,7 +70,7 @@
   </div>
 {/snippet}
 
-<div class="rail" role="group" aria-label={label} inert={!shown} bind:this={root} {@attach focus(() => shown, 'push')}>
+<div class="rail" role="group" aria-label={label} inert={!shown} bind:this={root} {@attach focus(() => shown, 'push')} {@attach follow('--past', () => aside.past, 'carry')}>
   <Plane>
     <div class="strip">
       {#if top.length}<div class="few">{#each top as note (note.id)}{@render one(note)}{/each}</div>{/if}
@@ -84,9 +84,9 @@
 </div>
 
 <style>
-  .rail { position: absolute; inset: 0 0 0 auto; width: var(--reach-blur); opacity: 0; visibility: hidden; }
-  /* From under the pill to the line where the side has its corner. */
-  .strip { position: absolute; inset: var(--reach-blur) var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: flex; flex-direction: column; }
+  .rail { --past: 0px; position: absolute; inset: 0 0 0 auto; width: var(--reach-blur); opacity: 0; visibility: hidden; }
+  /* From under the pill, or a player that stays open, to the line where the side has its corner. */
+  .strip { position: absolute; inset: max(var(--reach-blur), var(--past) + var(--space-edge)) var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: flex; flex-direction: column; }
   .few { display: grid; flex: none; gap: var(--space-gap); }
   /* What scrolls away runs out over the gap it has to what stays put. */
   .many { flex: 1; min-height: 0; padding-block: var(--space-gap); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; mask: linear-gradient(transparent, var(--canvas) var(--space-gap), var(--canvas) calc(100% - var(--space-gap)), transparent); }

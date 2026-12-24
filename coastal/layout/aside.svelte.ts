@@ -11,6 +11,8 @@ export class Aside {
   rail = $state(false);
   /** It stands in its place, and until it is out of sight. Only then does a hero change back to its picture, or every glass over it would be drawn anew while the side comes in. */
   there = $state(false);
+  /** How far down a small player reaches that stays open, in px. What is down the right goes on under it. */
+  past = $state(0);
   /** How far a finger has pushed the side away, from 0 to 1. At 0 nobody holds it. */
   held = $state(0);
   /** The face in the side's header that is the one in the pill, for as long as the side is there. */
