@@ -1,7 +1,7 @@
 <!-- The pill that opens the hub and says what happens, with the buttons that break off from it. Goes in the pill layer. -->
 <script lang="ts">
   import { Button, clock, Icon, Media, Pill, Stack, Surface, Swap, Text, type NoteContent } from '../../coastal';
-  import type { Hub } from './hub.svelte';
+  import type { Hub } from './sidebar.svelte';
   let { hub, notes, onleave, shown = true }: {
     hub: Hub;
     /** What it says, when that is not simply everything that happens. */

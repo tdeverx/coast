@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { Bar, Caption, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
-  import { Hub } from '../hub/hub.svelte';
+  import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { start } from '../hub/people';

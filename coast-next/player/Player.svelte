@@ -3,7 +3,7 @@
   import { Bar, Button, Edge, Frame, Hero, Icon, Media, Page, Player, Section, Stack, Surface, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
-  import { Hub } from '../hub/hub.svelte';
+  import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { people } from '../hub/people';
