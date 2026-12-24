@@ -74,3 +74,7 @@ export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { screen } from './tokens/screen';
 export { layers, type LayerName } from './tokens/layers';
+export { default as Chat } from './layout/Chat.svelte';
+export { default as Bubble } from './elements/Bubble.svelte';
+export { default as Rise } from './materials/Rise.svelte';
+export type { ChatLine, Felt, Reaction } from './elements/chat';

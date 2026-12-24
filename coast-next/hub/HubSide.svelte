@@ -24,7 +24,7 @@
   };
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
 
 {#snippet set()}<Mini settings={hub.settings} managed={hub.managed} />{/snippet}
 {#snippet yours(here: boolean)}{#if instead}<Swap fit="high" id={instead.activity ? 'instead' : 'activity'} what={{ now: instead.activity }}>{#snippet children({ now }, counts)}{#if now}{@render now()}{:else}{@render line(here && counts)}{/if}{/snippet}</Swap>{:else}{@render line(here)}{/if}{/snippet}

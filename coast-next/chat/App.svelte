@@ -1,0 +1,51 @@
+<!-- A party that talks: a film on the whole screen, and the chat in its corner. Leave the film and the chat stays with you on the page. -->
+<script lang="ts">
+  import { Bar, Button, Card, Cell, Chat, Edge, Frame, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
+  import { from } from '../for-you/media';
+  import HubPill from '../hub/HubPill.svelte';
+  import HubSide from '../hub/HubSide.svelte';
+  import { Hub } from '../hub/sidebar.svelte';
+  import { film, Playback } from '../player/playback.svelte';
+  import Whole from '../player/Whole.svelte';
+  import { Talk } from './talk.svelte';
+
+  const titles = from(0), playback = new Playback(), hub = new Hub(), talk = new Talk();
+  playback.start(film);
+  playback.subtitles = 'Off';
+  playback.full();
+  $effect(() => () => { hub.stop(); talk.stop(); });
+  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), open = $state(false), at = $state<'right' | 'left'>('right');
+</script>
+
+{#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]}>{#snippet actions()}<Button icon="play" label="Back to the film" onclick={playback.full} />{/snippet}</Hero>{/snippet}
+{#snippet content()}
+  <Page hero={lead}>
+    <Section title="Progress">{#each titles.slice(4) as one (one.id)}<Card shape="wide" art={one.wide} name={one.name} />{/each}</Section>
+    <Section title="New to you">{#each titles.slice(1) as one (one.id)}<Card art={one.tall} name={one.name} />{/each}</Section>
+  </Page>
+{/snippet}
+{#snippet stage()}<Whole {playback} covered={hub.open} bind:controls bind:stands />{/snippet}
+{#snippet tries()}
+  <Cell label="A friend says something" icon="chat" onclick={talk.speak} />
+  <Cell label="Friends react" icon="smile" onclick={talk.cheer} />
+  <Cell label="Where the chat lives" heading />
+  <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (at = 'right')} />
+  <Cell label="Bottom left" pressed={at === 'left'} one keeps onclick={() => (at = 'left')} />
+  <Cell label="Friends start by themselves" pressed={talk.alive} keeps onclick={() => (talk.alive = !talk.alive)} />
+{/snippet}
+{#snippet bar()}
+  <Bar leave={hub.open ? hub.rest : room + 104} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
+{#snippet side()}<HubSide {hub} />{/snippet}
+{#snippet pill()}
+  <Player playing={playback.playing} shown={!hub.open} bind:pinned bind:width={room} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+    <HubPill {hub} notes={[]} shown={!playback.whole || controls || hub.open} />
+  </Player>
+{/snippet}
+{#snippet player()}
+  <Bar shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Bar>
+  <Chat lines={talk.lines} felt={talk.felt} bind:open {at} aside={hub.open} above={playback.whole ? stands : 0} shown={!playback.whole || controls || hub.open} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
+{/snippet}
+
+<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} />
