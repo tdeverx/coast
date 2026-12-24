@@ -8,7 +8,7 @@
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
 
-  const hub = new Hub(), going = hub.going;
+  const hub = new Hub(), { going, running } = hub;
   untrack(() => { hub.open = true; });
   $effect(() => () => hub.stop());
 </script>
@@ -17,7 +17,7 @@
     <Button label="Get an invite" onclick={going.invite} />
     <Button label="Someone joins you" onclick={going.company} />
     <Button label="Get a request" onclick={going.ask} />
-    <Button label="Server trouble" pressed={going.down} onclick={() => { going.down = !going.down; }} />
+    <Button label="Server trouble" pressed={running.down} onclick={() => { running.down = !running.down; }} />
   {/snippet}</Hero>{/snippet}
 {#snippet content()}<Page hero={lead}>{#snippet children()}{/snippet}</Page>{/snippet}
 

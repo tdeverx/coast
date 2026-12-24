@@ -50,7 +50,7 @@
     covered?: boolean;
     /** Takes the place of the content, in and out of focus, under the same header. The content stays where it was, for when it is taken away again. */
     page?: SidePage;
-    /** One level further in, over the content or the page, which waits under it. Another `id` is further in again. */
+    /** One level further in, over the content or the page, which waits under it. Another `id` is further in again, and one it came past goes back. */
     deeper?: SidePage;
     children: Snippet;
   } = $props();

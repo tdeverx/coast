@@ -268,9 +268,10 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
 
 /**
  * A page of something that has pages, on push. 0 is here, 1 is away on the right, where a deeper one comes from, and -1 is
- * under a deeper one: a step to the left and faded. Going back undoes the same. What hears that it is `gone` is made anew the next time, so it comes from the right again.
+ * under a deeper one: a step to the left and faded. Going back undoes the same. What hears that it is `gone` is made anew the next time, so it comes from the right again,
+ * or from under the one that leaves when `back` says so.
  */
-function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void): Attachment<HTMLElement> {
+function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock('push'), { over, under } = motions.push;
     let fresh = true, halt = () => {};
@@ -286,6 +287,7 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void): Attachm
     $effect(() => {
       const to = where();
       if (to && Math.abs(clock.value) === 1) return void (fresh = false);
+      if (!to && clock.value === 1 && back?.()) clock.set(-1);
       node.style.visibility = 'visible';
       if (fresh || link.still) { fresh = false; clock.set(to); write(); return rest(to); }
       node.style.willChange = 'translate, opacity';
@@ -601,7 +603,7 @@ export function useMotion() {
     slide: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, slide, here, also),
     fade: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
     focus: (here: () => boolean, on: MotionName = 'refocus', also?: Also) => comeAndGo(link, on, focus, here, also),
-    page: (where: () => -1 | 0 | 1, gone?: () => void) => pageOf(link, where, gone),
+    page: (where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean) => pageOf(link, where, gone, back),
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),

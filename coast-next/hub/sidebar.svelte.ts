@@ -19,7 +19,7 @@ export class Hub {
   running = new Running();
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
-  /** How far into the settings: a tab, and what is open in it. */
+  /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity. */
   at = $state.raw<string[]>([]);
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
@@ -27,8 +27,10 @@ export class Hub {
   /** The pill takes the whole width for a moment. */
   over = $state(false);
   history = new History(() => this.admin);
-  going = new Going();
+  going = new Going(this.running);
   looked = $state({ activity: this.history.now - 60 * 60_000, backstage: this.history.now - 60 * 60_000 });
+  /** Whose activity is in sight, yours or the server's. */
+  readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at[0] === 'activity' ? 'backstage' : undefined);
   /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
   /** For the pill and the bell. The server's news is not yours, even when you run it: the row that leads Backstage says that. */
@@ -61,7 +63,7 @@ export class Hub {
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };
   /** Straight to somewhere in the settings. */
   into = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
-  /** One step out: what is open in the settings, its page, then the hub. */
+  /** One step out: what is open in its page, the page, then the hub. */
   out = () => { if (this.at.length) this.at = this.at.slice(0, -1); else if (this.place) this.place = undefined; else this.open = false; };
   stop() { this.history.stop(); }
 }
