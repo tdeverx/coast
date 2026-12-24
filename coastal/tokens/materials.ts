@@ -14,26 +14,29 @@ const none = [0, 0, 1, 1] as const;
 export const curve = 0;
 
 /**
- * What words on a picture stand on, measured from Everyday Coast's hero as it is drawn. Only for that, everything else is on
+ * What words on a picture stand on, measured from Everyday Coast's hero as Chrome draws it (Safari draws it differently, and that is not the one). Only for that, everything else is on
  * `curve`. Of the dark, each pair says how far on its way, and how much of the page colour there is.
+ * The first stretch from the foot is under the picture, see `Veil`.
  */
 export const onPicture = {
   /** The most the blur reaches, and how late it gets there: like `curve`. */
   blur: 18, curve: 0.5,
   dark: {
-    /** Up from the foot, where the words stand beside what the picture shows. Blurred, it holds on to its light almost to the end. */
+    /** Up from the foot, where the words stand beside what the picture shows. In the corner under the words the blur holds on to the light, and the picture ends in a sharp edge. Towards the middle that edge goes, and from there on it runs out. */
     wide: {
-      start: [[0, 0.6], [0.008, 0.545], [0.016, 0.467], [0.028, 0.337], [0.043, 0.2], [0.066, 0.078], [0.089, 0.027], [0.121, 0.008], [0.159, 0]],
-      middle: [[0, 0.95], [0.008, 0.828], [0.016, 0.743], [0.028, 0.645], [0.043, 0.569], [0.066, 0.472], [0.089, 0.387], [0.121, 0.277], [0.159, 0.18], [0.198, 0.11], [0.244, 0.055], [0.29, 0.024], [0.336, 0.008], [0.383, 0]],
-      end: [[0, 1], [0.42, 0]],
+      start: [[0, 0.128], [0.0122, 0.128], [0.0168, 0.128], [0.0229, 0.209], [0.0305, 0.212], [0.0412, 0.186], [0.0549, 0.128], [0.0762, 0.031], [0.1037, 0]],
+      middle: [[0, 1], [0.0122, 1], [0.0168, 0.987], [0.0229, 0.913], [0.0305, 0.811], [0.0412, 0.686], [0.0549, 0.549], [0.0762, 0.432], [0.1037, 0.28], [0.1418, 0.135], [0.1951, 0.005], [0.2637, 0]],
+      end: [[0, 0.76], [0.0122, 0.76], [0.0168, 0.76], [0.0229, 0.76], [0.0305, 0.868], [0.0412, 0.933], [0.0549, 0.951], [0.0762, 0.926], [0.1037, 0.893], [0.1418, 0.812], [0.1951, 0.695], [0.2637, 0.472], [0.3399, 0.237], [0.4299, 0]],
     },
     /** From the side where the words start: where the middle and the end of that take over. */
     across: {
-      middle: [[0, 0], [0.045, 0.043], [0.09, 0.156], [0.18, 0.5], [0.27, 0.844], [0.315, 0.957], [0.36, 1]],
-      end: [[0.3, 0], [0.337, 0.043], [0.373, 0.156], [0.447, 0.5], [0.52, 0.844], [0.557, 0.957], [0.594, 1]],
+      middle: [[0, 0], [0.0625, 0.141], [0.125, 0.438], [0.1875, 0.732], [0.25, 0.849], [0.3125, 0.938], [0.375, 0.979], [0.4583, 0.993], [0.5972, 1]],
+      end: [[0.1875, 0], [0.25, 0.035], [0.3125, 0.167], [0.375, 0.288], [0.4583, 0.542], [0.5972, 0.801]],
     },
     /** Up from the foot, where the words are as wide as the picture. The last of it is behind the bar. */
-    foot: [[0, 1], [0.077, 0.962], [0.154, 0.91], [0.231, 0.852], [0.346, 0.82], [0.423, 0.798], [0.462, 0.73], [0.538, 0.59], [0.615, 0.437], [0.692, 0.278], [0.769, 0.114], [0.808, 0.078], [0.846, 0.161], [0.923, 0.376], [1, 0.596]],
+    foot: [[0, 1], [0.0152, 1], [0.091, 0.962], [0.1668, 0.91], [0.2427, 0.852], [0.3559, 0.82], [0.4317, 0.798], [0.4702, 0.73], [0.545, 0.59], [0.6208, 0.437], [0.6967, 0.278], [0.7725, 0.114], [0.8109, 0.078], [0.8483, 0.161], [0.9242, 0.376], [1, 0.596]],
+    /** Up from the foot, where there is no picture. */
+    none: [[0, 1], [0.0122, 1], [0.4268, 0]],
   },
 } as const;
 

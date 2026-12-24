@@ -1,6 +1,6 @@
 <!--
   The blur and the dark that words on a picture stand on, as in Everyday Coast's hero. It covers the picture it lies over.
-  Under the words the picture keeps its light and only loses its detail, and on the other side it runs into the page.
+  Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page.
   The blur goes on past the left of it by `--space-section`. Let the picture do that too, so there is something real to blur there.
 -->
 <script lang="ts">
@@ -13,19 +13,19 @@
     /** Without a picture there is nothing to blur, and it only runs into the page. */
     blurred?: boolean;
   } = $props();
-  const { wide, foot, across } = onPicture.dark;
+  const { wide, foot, across, none } = onPicture.dark;
 </script>
 
 <div class="veil" class:narrow>
   {#if blurred}<div class="blur"><Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, true)} /></div>{/if}
   <!-- Over the blur, on a sheet of its own, or the blur would show the dark a second time. -->
   <Plane>
-    {#if !blurred}<div class="dark" style:background={letting('to top', wide.end)}></div>
+    {#if !blurred}<div class="dark" style:background={letting('to top', none)}></div>
     {:else if narrow}<div class="dark" style:background={letting('to top', foot)}></div>
     {:else}
       <div class="dark" style:background={letting('to top', wide.start)}></div>
       <div class="dark" style:background={letting('to top', wide.middle)} style:mask-image={letting('to right', across.middle)}></div>
-      <div class="dark" style:background={letting('to top', wide.end.map(([at, much], i) => [at, i ? much : 1] as const))} style:mask-image={letting('to right', across.end)}></div>
+      <div class="dark" style:background={letting('to top', wide.end)} style:mask-image={letting('to right', across.end)}></div>
     {/if}
   </Plane>
 </div>
