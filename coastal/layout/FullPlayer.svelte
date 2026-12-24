@@ -165,14 +165,15 @@
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->
-<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !(quiet && awake)} bind:this={element} {@attach screen} {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach follow('--rise', () => (there ? foot : 0), 'refocus')}
+<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !(quiet && awake)} bind:this={element} {@attach screen}
   onfocusin={({ target }) => { keys = target !== element && (target as Element).matches(':focus-visible'); }} onfocusout={() => { keys = false; }}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys for the same are on the window) -->
   <div class="hand" onclick={tap} ondblclick={() => { whole = !whole; }} {@attach swipe((far) => { pulled = far; }, onclose, 'down')}></div>
   <Plane past>
     <div class="screen">
       <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
-      <div class="picture" data-corner {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+      <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
+      <div class="picture" data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
       </div>
     </div>
@@ -180,7 +181,7 @@
 
   <Edge at="bottom" by="focus" shade shown={there} stands={song || shelf ? high : foot + under} />
   <Plane>
-    <div class="said" {@attach focus(() => up && pulled === 0 && !song && !shelf && !under)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
+    <div class="said" {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !shelf && !under)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
       {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
@@ -218,11 +219,6 @@
 
 <style>
   section {
-    /* From the small player to the whole screen, how far a finger has pulled it down, and how high what is said stands. */
-    --full: 0; --pulled: 0; --rise: 0px;
-    /* All of it in sight, or filled. */
-    --crop: 0; --fit-wide: 100%; --fit-high: 100%;
-    --left: 0px; --top: 0px; --width: 100%; --height: 100%;
     position: absolute;
     inset: 0;
     outline: none;
@@ -234,6 +230,11 @@
   .screen { position: absolute; inset: var(--space-section); }
   .behind { position: absolute; inset: calc(-1 * var(--space-section)); background: var(--canvas); opacity: 0; visibility: hidden; }
   .picture {
+    /* From the small player to the whole screen, and how far a finger has pulled it down. */
+    --full: 0; --pulled: 0;
+    /* All of it in sight, or filled. */
+    --crop: 0; --fit-wide: 100%; --fit-high: 100%;
+    --left: 0px; --top: 0px; --width: 100%; --height: 100%;
     --small: calc(1 - var(--full));
     /* Pulled down it goes along with the finger and gets smaller, down to half. */
     --less: calc(1 - var(--pulled) / 2);
@@ -269,7 +270,8 @@
   .volume { display: flex; align-items: center; }
   .loud { --loud: 0; width: calc(max(0, var(--loud)) * 2 * var(--size-control)); opacity: 0; visibility: hidden; }
   .shelf { padding-block-start: var(--space-gap); }
-  .said { position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  /* How high the controls stand that it makes way for. */
+  .said { --rise: 0px; position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */
   .cover { container-type: size; margin: var(--reach-blur) var(--space-edge) var(--space-section); }
   .cover :global(.slot) { display: grid; place-content: center; }
