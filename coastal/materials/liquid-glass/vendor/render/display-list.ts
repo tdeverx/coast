@@ -434,7 +434,7 @@ export class DisplayList {
    * scroll position, and a nested scroller carries every ancestor's movement too. The result is
    * one array rewritten by every call: copy what must outlive the next.
    */
-  scrollOffsets(scroll: Float32Array, past = 0): Float32Array {
+  scrollOffsets(scroll: Float32Array, beside = 0, past = 0): Float32Array {
     this.ensureTables();
     const count = this.scrollerParent.length;
     if (this.offsets.length !== count * 4) {
@@ -456,7 +456,7 @@ export class DisplayList {
     }
     // Coast: the picture of the page starts this far before the screen does, and everything hangs from the first scroller.
     if (count) {
-      own[0] = (own[0] ?? 0) + past;
+      own[0] = (own[0] ?? 0) + beside;
       own[1] = (own[1] ?? 0) + past;
     }
     const resolve = (index: number, guard: number): void => {
