@@ -118,7 +118,7 @@
 {#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words" class:long><Text lines={long ? undefined : 1}>{label}</Text>{#if line}<Text role="small" quiet lines={long ? undefined : 1}>{line}</Text>{/if}</span></Stack>{/snippet}
 
 {#if heading}<div class="heading" data-ends="all"><Text role="small" quiet>{label}</Text></div>{:else}
-<Surface material="none" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
+<Surface material="line" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
   <span class="cell" data-ends data-ink={ink} class:held={!!control && !disabled} onclick={control && hand}>
     <span class="name" class:lone={!does && !href} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>

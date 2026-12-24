@@ -18,7 +18,7 @@
     icon?: IconName;
     /** An emoji in place of the icon, for a reaction. */
     sign?: string;
-    /** The icon alone, in a circle. */
+    /** The icon alone, in a circle that never changes shape, whatever its size and however little room there is. */
     bare?: boolean;
     /** A dot at the icon: there is something new behind it. Say so in the label too. */
     news?: boolean;
@@ -26,7 +26,7 @@
     wide?: boolean;
     /** Small is for a badge or a control in a line. Large is for the one thing a screen is about. */
     size?: 'small' | 'normal' | 'large';
-    /** Glass on its own, clear over a picture that should stay sharp, a fill or nothing inside glass. */
+    /** Glass on its own, clear over a picture that should stay sharp, or nothing: then only its icon and words answer, never a background. A fill is for a badge. */
     material?: 'glass' | 'clear' | 'fill' | 'none';
     /** On or off, for one that switches. */
     pressed?: boolean;
@@ -39,7 +39,7 @@
     whenBusy?: Says;
     /** Takes something away or cannot be undone. */
     danger?: boolean;
-    /** Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. */
+    /** Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. Without glass only what it says is in that colour. */
     tinted?: boolean;
     /** How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. */
     tone?: 'success' | 'warning' | 'info' | 'danger';

@@ -24,7 +24,7 @@ In the place of what is not there: a row of cards, a list in a side, what a sear
 ```
 
 - **On a sky** it is as high as a card, and grows when its words need more. In a [Section](Section.md) hand it over as `instead`, with `caption` when its cards have one, so nothing under the row moves. Which weather says what is in [Sky](Sky.md).
-- **Without one** it stands in the middle with an icon, for a dialog or a menu. There its button is a `fill`.
+- **Without one** it stands in the middle with an icon, for a dialog or a menu. There its button is glass.
 - A whole page that is empty or did not load is a [Hero](Hero.md) with `sky`, not this.
 - Nothing yet, nothing found and did not work are three things. Say which, and never blame the person.
 - The button of one that is trying again is `busy`, and its weather is `search`.

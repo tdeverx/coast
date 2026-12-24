@@ -1,6 +1,6 @@
 <!-- Review tool: one of every material, over whatever the page is showing. -->
 <script lang="ts">
-  import { Dock, Group, Highlight, Icon, Stack, Surface, Swap, Text } from '../../../coastal';
+  import { Dock, Group, Icon, Stack, Surface, Swap, Text } from '../../../coastal';
   let together = $state(false), finish = $state<'glass' | 'clear'>('glass');
   const said = ['Press for the next', 'Saved', 'Added to your list, for tonight'];
   let turn = $state(0);
@@ -25,6 +25,5 @@
       <Swap what={said[turn]}>{#snippet children(words)}<Text>{words}</Text>{/snippet}</Swap>
     </Surface>
     <Surface material="glass" size="row" interactive><Text>Interactive: pull me</Text></Surface>
-    <Surface material="glass" nest shape="round"><Highlight />{#each ['One', 'Two', 'Three'] as name (name)}<Surface shape="round" onclick={none}><Text>{name}</Text></Surface>{/each}</Surface>
   </Stack>
 </Dock>

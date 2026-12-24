@@ -60,7 +60,6 @@ export { default as Segmented } from './elements/Segmented.svelte';
 export { default as Switcher } from './elements/Switcher.svelte';
 export { default as Fade } from './materials/Fade.svelte';
 export { default as Group } from './materials/Group.svelte';
-export { default as Highlight } from './materials/Highlight.svelte';
 export { default as Plane } from './materials/Plane.svelte';
 export { default as Shade } from './materials/Shade.svelte';
 export { default as Sky } from './materials/Sky.svelte';

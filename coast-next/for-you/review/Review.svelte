@@ -1,6 +1,6 @@
 <!-- Review tool, only for trying the structure. Says things, switches layers on and off and lists every value. -->
 <script lang="ts">
-  import { Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
+  import { Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
   import { groups as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
   import { groups } from './values';
@@ -28,22 +28,22 @@
             {#each told as group (group.title)}
               <Stack gap="nest">
                 <Text as="h3" role="title">{group.title}</Text>
-                {#each group.kinds as kind (kind.note.id)}<Surface onclick={() => say(kind)}><Text>{kind.note.title}</Text></Surface>{/each}
+                {#each group.kinds as kind (kind.note.id)}<Surface material="line" onclick={() => say(kind)}><Text>{kind.note.title}</Text></Surface>{/each}
               </Stack>
             {/each}
           </Stack>
         {:else if view === 'Layers'}
           <Stack gap="nest">
-            <Surface pressed={review.materials} onclick={() => (review.materials = !review.materials)}>
+            <Surface material="line" pressed={review.materials} onclick={() => (review.materials = !review.materials)}>
               <Text quiet={!review.materials}>Materials</Text>
               <Text role="small" quiet>One of each</Text>
             </Surface>
-            <Surface pressed={review.rate} onclick={() => (review.rate = !review.rate)}>
+            <Surface material="line" pressed={review.rate} onclick={() => (review.rate = !review.rate)}>
               <Text quiet={!review.rate}>Frame rate</Text>
               {@render state(review.rate ? 'On' : 'Off')}
             </Surface>
             {#each front as name (name)}
-              <Surface pressed={review.on[name]} onclick={name === 'backdrop' ? undefined : () => flip(name)}>
+              <Surface material="line" pressed={review.on[name]} onclick={name === 'backdrop' ? undefined : () => flip(name)}>
                 <Text quiet={!review.on[name]}>{title(name)}</Text>
                 {@render state(name === 'backdrop' ? 'The page colour, always there' : review.on[name] ? 'On' : 'Off')}
               </Surface>
@@ -67,8 +67,8 @@
         {/if}
       </Scroll>{/snippet}</Swap>
       <Stack across>
-        {#each ['Notes', 'Layers', 'Values'] as const as name (name)}<Surface pressed={view === name} onclick={() => (view = name)}><Text quiet={view !== name}>{name}</Text></Surface>{/each}
-        <Surface shape="circle" label="Close" onclick={() => (open = false)}><Icon name="close" /></Surface>
+        {#each ['Notes', 'Layers', 'Values'] as const as name (name)}<Button material="none" label={name} pressed={view === name} onclick={() => (view = name)} />{/each}
+        <Button bare material="none" icon="close" label="Close" onclick={() => (open = false)} />
       </Stack>
     </Surface>
   {:else}
