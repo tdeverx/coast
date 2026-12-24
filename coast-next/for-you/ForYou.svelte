@@ -1,6 +1,6 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
-  import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Text, Traveller } from '../../coastal';
+  import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from, hero, film } from './media';
   import Materials from './review/Materials.svelte';
@@ -8,8 +8,8 @@
   import { review } from './review/state.svelte';
 
   const on = review.on;
-  // There is one pill. It lives in the bar, and moves into the hub while that is open.
-  let inBar = $state<HTMLElement>(), inHub = $state<HTMLElement>();
+  // The pill stands in its own layer. The search leaves it the room it takes.
+  let room = $state(0);
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape') on.hub = false; }} />
@@ -32,7 +32,7 @@
 {#snippet stage()}<Stage art={film.wide} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar} bind:slot={inBar}>
+  <Bar shown={on.bar} leave={room}>
     {#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}
   </Bar>
 {/snippet}
@@ -40,10 +40,18 @@
 {#snippet blur()}<Edge at="right" shade shown={on.hub && on.blur} />{/snippet}
 
 {#snippet hub()}
-  <Side label="Your hub" open={on.hub} bind:slot={inHub}>
+  <Side label="Your hub" open={on.hub}>
     <!-- Blank on purpose. The hub is designed from the top down, bit by bit. -->
     <Stack gap="nest">{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack>
   </Side>
+{/snippet}
+
+{#snippet pill()}
+  <Bar shown={on.pill} bind:width={room}>
+    {#snippet end()}
+      <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Icon name={on.hub ? 'close' : 'left'} /></Surface>
+    {/snippet}
+  </Bar>
 {/snippet}
 
 {#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Text>Player</Text></Surface></Dock>{/snippet}
@@ -64,14 +72,10 @@
 <Frame
   content={on.content ? content : undefined}
   stage={on.stage ? stage : undefined}
-  {bar} {blur} {hub}
+  {bar} {blur} {hub} {pill}
   player={on.player ? player : undefined}
   dialog={review.materials ? materials : on.dialog ? dialog : undefined}
   menu={on.menu ? menu : undefined}
   {toast}
->
-  <Traveller to={on.hub ? inHub : inBar}>
-    <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Icon name={on.hub ? 'close' : 'left'} /></Surface>
-  </Traveller>
-</Frame>
+/>
 {#if review.rate}<FrameRate />{/if}

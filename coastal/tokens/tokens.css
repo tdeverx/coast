@@ -74,9 +74,8 @@
   --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent);
   --fill-hover: color-mix(in srgb, var(--ink) var(--opacity-hover), transparent);
   --fill-shade: color-mix(in srgb, var(--canvas) var(--opacity-shade), transparent);
-  /* The strip one control needs along an edge, and the blur that runs a little past it. */
-  --clear: calc(var(--space-edge) + var(--size-control) + var(--space-gap));
-  --reach-blur: calc(var(--clear) + var(--space-edge));
+  /* How far a blur reaches in from the edge of the screen: past one control. What scrolls under it rests where it ends. */
+  --reach-blur: calc(2 * var(--space-edge) + var(--size-control) + var(--space-gap));
   --width-side: calc(var(--size-panel) + 2 * var(--space-edge));
   --reach-side: calc(var(--width-side) + var(--reach-blur));
   --height-row: calc(var(--size-control) + 2 * var(--space-nest));

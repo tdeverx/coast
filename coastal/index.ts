@@ -7,7 +7,6 @@ export { default as Bar } from './layout/Bar.svelte';
 export { default as Stage } from './layout/Stage.svelte';
 export { default as Edge } from './layout/Edge.svelte';
 export { default as Dock } from './layout/Dock.svelte';
-export { default as Traveller } from './layout/Traveller.svelte';
 export { default as Stack } from './layout/Stack.svelte';
 export { default as Scroll } from './layout/Scroll.svelte';
 export { default as Surface } from './elements/Surface.svelte';

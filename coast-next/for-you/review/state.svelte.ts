@@ -4,7 +4,7 @@ import type { LayerName } from '../../../coastal';
 class Review {
   on = $state<Record<LayerName, boolean>>({
     backdrop: true, content: true, stage: false, bar: true, blur: true,
-    hub: false, player: false, dialog: false, menu: false, toast: false,
+    hub: false, pill: true, player: false, dialog: false, menu: false, toast: false,
   });
   /** One of every material, over the page. */
   materials = $state(false);

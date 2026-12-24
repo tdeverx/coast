@@ -20,4 +20,4 @@ While building, beside `Frame` and never in it. An app does not get it: `index.t
 <FrameRate />
 ```
 
-The rate is over the last second and stops at what the screen can show. The pause is the longest between two frames in the last ten seconds, and turns bright when it is long enough to see. A freeze barely moves the rate, so watch the pause.
+The rate is over the last second and stops at what the screen can show. The pause is the longest between two frames in the last ten seconds, and turns bright when it is long enough to see. After a freeze the rate is back within a second, so watch the pause.

@@ -42,6 +42,8 @@ export interface Scroller {
   readonly id: number;
   /** The scroller this one scrolls with (0 for the viewport). */
   readonly parent: number;
+  /** Coast: the surface it stands in (0 for none). The surface itself does not move with it. */
+  readonly owner: number;
 }
 
 /** Matches the bounded loop in items.frag.glsl. */

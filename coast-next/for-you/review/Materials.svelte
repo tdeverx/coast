@@ -1,7 +1,7 @@
 <!-- Review tool: one of every material, over whatever the page is showing. -->
 <script lang="ts">
   import { Dock, Group, Highlight, Icon, Morph, Stack, Surface, Text } from '../../../coastal';
-  let open = $state(false);
+  let open = $state(false), finish = $state<'glass' | 'clear'>('glass');
   const none = () => {};
 </script>
 
@@ -11,6 +11,7 @@
 
 <Dock at="center">
   <Stack gap="gap">
+    <Surface material={finish} shape="round" onclick={() => (finish = finish === 'glass' ? 'clear' : 'glass')}><Text>Press to change finish</Text></Surface>
     <Surface material="glass" shape="round"><Text>Glass</Text></Surface>
     <Surface material="clear" shape="round"><Text>Clear</Text></Surface>
     <Surface material="glass" size="row"><Text>Glass, a row</Text></Surface>

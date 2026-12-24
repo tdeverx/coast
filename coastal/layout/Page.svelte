@@ -17,7 +17,7 @@
 </main>
 
 <style>
-  main { pointer-events: auto; padding-block: var(--clear); min-height: 100svh; }
+  main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
   .hero { padding-top: 0; }
   .top, .bottom { position: fixed; inset: 0 0 auto; pointer-events: none; }
   .bottom { inset: auto 0 0; }

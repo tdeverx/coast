@@ -791,7 +791,7 @@ export class Walker {
         (ox === "hidden" || oy === "hidden") &&
         (el.scrollTop !== 0 || el.scrollLeft !== 0 || !!this.frames.scrollerFor(el));
       if (scrollable || scrolled) {
-        const state = this.frames.ensureScroller(el, frame.scroller, zoom, clip);
+        const state = this.frames.ensureScroller(el, frame.scroller, zoom, clip, childOwner);
         record.scroller = state.id;
         // The window to capture: the visible area plus one of its own size beyond every edge.
         const parentChain = this.frames.chain(frame.scroller);

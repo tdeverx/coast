@@ -7,16 +7,18 @@ The strip along the top: one thing on the left, one on the right, both on the ed
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `shown` | `boolean` | `true` | Lets it step aside, like when a film hides its controls. |
-| `start` | `Snippet` | required |  |
+| `start` | `Snippet` |  |  |
 | `end` | `Snippet` |  |  |
-| `slot` | `HTMLElement` | `$bindable()` | The place on the right, for a piece that travels. See Traveller. |
+| `leave` | `number` | `0` | Room on the right, in px, for what stands there in another layer. |
+| `width` | `number` | `$bindable(0)` | How wide what stands on the right is, to pass on as `leave`. |
 
 <!-- /options -->
 
 ## Use
 
-Goes in the bar layer. The search on the left, and on the right either `end` or a `slot` for a `Traveller`.
+Once in the bar layer with the search, and once in the pill layer with the pill. The second one says how wide the pill is, and the first leaves that much room, so the search never runs under it.
 
 ```svelte
-<Bar shown={!watching} bind:slot={inBar}>{#snippet start()}…{/snippet}</Bar>
+{#snippet bar()}<Bar shown={!watching} leave={room}>{#snippet start()}…{/snippet}</Bar>{/snippet}
+{#snippet pill()}<Bar shown={!watching} bind:width={room}>{#snippet end()}…{/snippet}</Bar>{/snippet}
 ```

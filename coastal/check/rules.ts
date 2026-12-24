@@ -60,6 +60,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     }
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
+      // Only the browser knows how wide a piece in another layer is.
+      if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
       if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');

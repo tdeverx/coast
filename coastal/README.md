@@ -28,7 +28,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Liquid glass
 
-`tokens/materials.ts` is the one place the glass is set, with every setting of the material lab. It holds the two finishes, `glass` (the lab's Regular) and `clear`, and the progressive blur. A change there reaches everything made of them. The check fails when a piece sets the glass itself.
+`tokens/materials.ts` is the one place the glass is set, with every setting of the material lab. It holds the two finishes, `glass` (the lab's Regular) and `clear`, and the progressive blur. A change there reaches everything made of them. The check fails when a piece sets the glass itself. Glass that is given another finish eases into it with `--motion`, from the look it has at that moment.
 
 One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
 

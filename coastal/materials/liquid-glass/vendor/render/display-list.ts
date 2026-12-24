@@ -698,7 +698,11 @@ export class DisplayList {
     const base = new Map<number, number>();
     for (const item of this.items.values()) {
       if (item.owner === 0) continue;
-      const at = index.get(item.scroller) ?? 0;
+      // Coast: a list that fills its surface scrolls in it, and does not take the surface along.
+      // Without this, content that all stood in one list was painted where it stood before scrolling.
+      let out = item.scroller;
+      for (let within = this.scrollers.get(out); within && within.owner === item.owner; within = this.scrollers.get(out)) out = within.parent;
+      const at = index.get(out) ?? 0;
       const current = base.get(item.owner);
       if (
         current === undefined ||

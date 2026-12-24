@@ -3,6 +3,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { resolveRadii, type GlassSurfaceHandle, type Radii, type Shape, type SurfaceOptions } from './vendor';
+  import { easedOptions } from './eased-options.svelte';
   import { computedRadii } from './vendor/scene/surface';
   import { sameShapes } from './vendor/motion/shape';
   import { useMaterialScene } from './scene-context';
@@ -21,6 +22,7 @@
     material, tint, appearance, floating, labelsInGlass = false, liftable, adaptive, ...attrs
   }: Props = $props();
   const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, ...options });
+  const shown = easedOptions(() => appearanceOptions, () => element);
   const readScene = useMaterialScene();
   type Member = {
     options: SurfaceOptions;
@@ -62,7 +64,7 @@
     readScene?.()?.requestFrame();
   };
   const readOptions = (): SurfaceOptions => {
-    const own = appearanceOptions;
+    const own = untrack(shown);
     const first = <K extends 'material' | 'tint' | 'appearance' | 'specular'>(key: K) => {
       for (const { options } of members.values()) {
         if (options[key] !== undefined && options[key] !== null) return options[key];
@@ -187,7 +189,7 @@
   });
 
   $effect(() => {
-    void appearanceOptions;
+    void shown();
     void spacing;
     touch();
   });

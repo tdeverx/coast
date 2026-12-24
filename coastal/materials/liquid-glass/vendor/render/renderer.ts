@@ -1586,7 +1586,8 @@ export class Renderer {
     scale: number,
   ): { texture: WebGLTexture; map: readonly [number, number, number, number] } | null {
     const surface = plan.surface;
-    if (!surface.labelsInGlass || !gpu.painter.hasItems(surface.id)) return null;
+    // Coast: without a body there is no glass to draw them, and the glass above still has to see them.
+    if (!surface.labelsInGlass || !plan.set.shapes.length || !gpu.painter.hasItems(surface.id)) return null;
     const gl = this.gl;
     // Retain the higher-resolution glyphs through magnification. This texture
     // stays cached while the lens moves, and needs no room for glass shadows.

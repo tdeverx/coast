@@ -1,16 +1,14 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
-  The strip along the top matches the bar's, its content scrolls under that, and the foot leaves room for the player.
+  Its content scrolls under the blur at both ends, right to the edge.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Plane from '../materials/Plane.svelte';
   import Edge from './Edge.svelte';
-  let { open, label, slot = $bindable(), children }: {
+  let { open, label, children }: {
     open: boolean;
     label: string;
-    /** Exactly over the bar's right side, and never fades, so what travels here does not seem to move. */
-    slot?: HTMLElement;
     children: Snippet;
   } = $props();
 </script>
@@ -20,11 +18,11 @@
     <Plane>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
       <div class="column" role="group" aria-label={label} tabindex="0">{@render children()}</div>
-      <Edge at="top" falloff="left" />
-      <Edge at="bottom" falloff="left" />
     </Plane>
+    <!-- Outside the plane, or they would not see what scrolls on it. -->
+    <Edge at="top" falloff="left" />
+    <Edge at="bottom" falloff="left" />
   </div>
-  <div class="strip end"><div bind:this={slot}></div></div>
 </aside>
 
 <style>
@@ -41,12 +39,14 @@
   .column {
     position: absolute;
     inset: 0;
-    padding: var(--clear) var(--space-edge);
+    /* It starts and ends where the blurs do, and scrolls under them to the edge of the screen. */
+    padding-block: var(--reach-blur);
+    scroll-padding-block: var(--reach-blur);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
     pointer-events: auto;
   }
-  .strip { position: absolute; inset: 0 0 auto; padding: var(--space-edge); }
-  .end { display: grid; justify-items: end; }
+  /* A section runs past the margins by itself, as it does on the page. */
+  .column > :global(:not(section)) { margin-inline: var(--space-edge); }
 </style>

@@ -1,17 +1,19 @@
 <!-- The strip along the top: one thing on the left, one on the right, both on the edge. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  let { shown = true, start, end, slot = $bindable() }: {
+  let { shown = true, start, end, leave = 0, width = $bindable(0) }: {
     /** Lets it step aside, like when a film hides its controls. */
     shown?: boolean;
-    start: Snippet;
+    start?: Snippet;
     end?: Snippet;
-    /** The place on the right, for a piece that travels. See Traveller. */
-    slot?: HTMLElement;
+    /** Room on the right, in px, for what stands there in another layer. */
+    leave?: number;
+    /** How wide what stands on the right is, to pass on as `leave`. */
+    width?: number;
   } = $props();
 </script>
 
-<div class="bar" class:shown inert={!shown}><div>{@render start()}</div><div bind:this={slot}>{@render end?.()}</div></div>
+<div class="bar" class:shown inert={!shown}><div>{@render start?.()}</div><div bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div></div>
 
 <style>
   .bar {

@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { SurfaceOptions, GlassSurfaceHandle } from './vendor';
+  import { easedOptions } from './eased-options.svelte';
   import { movableSurface } from './drag';
   import { pressableMaterial } from './press-surface';
   import { useMaterialScene } from './scene-context';
@@ -37,6 +38,7 @@
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     ...options,
   });
+  const shown = easedOptions(() => effective, () => element);
   const interactive = $derived(press ?? (as === 'button' || as === 'a' || attributes.role === 'button' || typeof attributes.onclick === 'function'));
   const scene = useMaterialScene();
   const group = useMaterialGroup();
@@ -79,7 +81,7 @@
 
   $effect(() => {
     const handle = surface;
-    const next = effective;
+    const next = shown();
     if (!handle || (prepared?.handle === handle && sameSurfaceOptions(prepared.options, next))) return;
     handle.update(next);
     prepared = { handle, options: next };
