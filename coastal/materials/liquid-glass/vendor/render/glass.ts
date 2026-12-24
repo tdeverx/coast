@@ -278,6 +278,9 @@ export const DIRECT_WARM_ORDER: readonly GlassVariant[] = [
   GlassVariant.Switch, GlassVariant.Slider, GlassVariant.TabDispersion,
 ];
 
+/** Coast: what the first picture of a page is drawn with: a piece of glass, and a blurred edge. */
+export const DIRECT_FIRST: readonly GlassVariant[] = [GlassVariant.Single, GlassVariant.Progressive];
+
 const VARIANT_META: readonly {
   readonly name: string;
   readonly macro: string;
@@ -564,10 +567,10 @@ export class GlassPass {
    * card's one queue, so the next waits until this one is done and the page has had its turn.
    * Returns whether there was one.
    */
-  rehearse(): boolean {
+  rehearse(only?: readonly GlassVariant[]): boolean {
     const gl = this.gl;
     if (gl.isContextLost()) return false;
-    const at = this.programs.flatMap((glass, variant) => (glass ? [variant * 2, variant * 2 + 1] : [])).find((step) => !this.rehearsed.has(step));
+    const at = this.programs.flatMap((glass, variant) => (glass && (!only || only.includes(variant)) ? [variant * 2, variant * 2 + 1] : [])).find((step) => !this.rehearsed.has(step));
     if (at === undefined) return false;
     this.rehearsed.add(at);
     const state = drawState(gl);
@@ -582,9 +585,16 @@ export class GlassPass {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     state.clear(0, 0, 0, 0);
     deleteTarget(gl, target);
+    this.mark();
+    return true;
+  }
+
+  /** Coast: what was asked of the card up to here may take a while. Until it is done this is `busy`. */
+  mark(): void {
+    const { gl } = this;
+    if (this.rehearsing) gl.deleteSync(this.rehearsing);
     this.rehearsing = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    return true;
   }
 
   /** Coast: whether the last first draw is still being made. Anything asked of the card now would wait for it. */

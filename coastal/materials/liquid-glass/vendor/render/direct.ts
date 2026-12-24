@@ -66,6 +66,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
         if (renderer.startPending) startTimer = setTimeout(poll, 2);
         return;
       }
+      if (!renderer.prepared()) { startTimer = setTimeout(poll, 8); return; }
       ready = true;
       options.onReady();
     } catch (error) { fail(error); }
@@ -110,7 +111,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       const metrics = renderer.render(frame);
       showPictures(renderer.takePictures(), canvases);
       const at = performance.now();
-      if (lastDraw === -Infinity) { lastDraw = at; scheduleWarm(WARM_POLL_MS); }
+      if (lastDraw === -Infinity) { renderer.mark(); lastDraw = at; scheduleWarm(WARM_POLL_MS); }
       lastDraw = at;
       // The scene's layout writes and sequence bookkeeping finish in this same task.
       queueMicrotask(() => {

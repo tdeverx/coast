@@ -16,10 +16,11 @@
 <span class="avatar" class:marked={!!status} data-body data-size={size}><span class="face"><Media {art} {name} shape="circle" {size} /></span>{#if status}<span class="status" title={status.label}><Dot tone={status.tone} /></span>{/if}</span>
 
 <style>
-  .avatar { position: relative; display: block; flex: none; width: max-content; }
+  /* How big the dot is, for a picture that goes somewhere where its status stands beside it. */
+  .avatar { --marked: 1; position: relative; display: block; flex: none; width: max-content; }
   .avatar[data-size='fill'] { width: 100%; height: 100%; }
   .face { display: block; height: 100%; }
   /* The picture makes room for the dot, so whatever it stands on shows between the two. */
-  .marked > .face { --at: calc(100% - var(--space-nest) / 2); --clear: calc(var(--space-nest) / 2 + var(--size-line)); mask: radial-gradient(circle at var(--at) var(--at), transparent var(--clear), var(--canvas) calc(var(--clear) + var(--size-line) / 4)); }
-  .status { position: absolute; right: 0; bottom: 0; display: flex; }
+  .marked > .face { --at: calc(100% - var(--space-nest) / 2); --clear: calc(var(--space-nest) / 2 + var(--size-line)); mask: radial-gradient(circle at var(--at) var(--at), transparent calc(var(--marked) * var(--clear)), var(--canvas) calc(var(--marked) * (var(--clear) + var(--size-line) / 4))); }
+  .status { position: absolute; right: 0; bottom: 0; display: flex; scale: var(--marked); }
 </style>

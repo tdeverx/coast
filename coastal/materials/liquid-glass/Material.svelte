@@ -23,8 +23,8 @@
     /** A centered stage that bounds the upstream demo's optional drag. */
     dragWithin?: HTMLElement | null;
     dragInset?: number;
-    /** One with the nearest glass of its group, or on its own. Left out, it cannot connect. */
-    connected?: boolean;
+    /** One with the nearest glass of its group, or on its own, or held between the two, from 0 to 1. Left out, it cannot connect. */
+    connected?: boolean | number;
     /** It has just flowed into its neighbour. */
     onjoin?: () => void;
     children?: Snippet;
@@ -66,7 +66,10 @@
       actionPress?.down(event);
     } : attributes.onpointerdown,
   });
-  const connect = connecting(() => !!connected, link, () => scene?.(), () => onjoin?.());
+  const connect = connecting(() => connected ?? false, link, () => scene?.(), () => onjoin?.());
+  // Held, it counts as where it is being taken, so whatever it flows into is still found.
+  let stood = false;
+  const joined = $derived(typeof connected === 'number' ? !stood : (stood = !!connected));
   const attach = (node: HTMLElement) => {
     element = node;
     return () => { if (element === node) element = undefined; };
@@ -137,7 +140,7 @@
 {#if connected === undefined}
   {@render piece()}
 {:else}
-  <div data-lg-piece data-connected={connected} inert={connected} {@attach connect}>{@render piece()}</div>
+  <div data-lg-piece data-connected={joined} inert={joined} {@attach connect}>{@render piece()}</div>
 {/if}
 
 <style>
