@@ -7,7 +7,7 @@ The one media card. The same height everywhere, and the shape sets the width.
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `art` | `string` |  |  |
-| `name` | `string` | required |  |
+| `name` | `string` | required | Without a picture, a circle shows its first letter. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person, or for a picture that stands in for an icon. |
 | `size` | `'card' \| 'control' \| 'fill'` | `'card'` | A card, as high as a control, to stand in a row, or as big as the piece it is in. |
 

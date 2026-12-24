@@ -29,7 +29,7 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 {#snippet pill()}
   <Pill notes={notes} activity={party} onleave={remove} label="Your hub" pressed={hub} onclick={toggle} bind:width={room} bind:over>
     {#snippet beside()}<Surface material="glass" shape="circle" label="Settings" connected={!hub} onclick={settings}><Icon name="layers" /></Surface>{/snippet}
-    <Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} />
+    {#if hub}<Icon name="close" />{:else}<Avatar {name} {art} {status} />{#if count}<Badge {count} />{/if}{/if}
   </Pill>
 {/snippet}
 ```
@@ -44,4 +44,5 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 - It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull up sends the top one away.
 - While `pressed` it stays at rest, to close what it opened, and what there is to say waits until then.
 - In a [Player](Player.md) it stands in that one's corner and is less round by the gap between them. Nothing else about it changes.
+- At rest it shows who you are, with your status on the picture, and how much is new. Say both in `label` too.
 - `beside` is for what belongs to the pill, like the buttons of the side. Everything in it is in the pill's own `Group`, so it only needs `connected`.
