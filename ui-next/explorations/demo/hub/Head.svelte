@@ -1,13 +1,13 @@
 <!-- The hub's header. The pile of faces is the way in to switching; where the dial then opens is what the takes disagree about. -->
 <script lang="ts">
-  import FacePile from '../../../system/FacePile.svelte'; import Button from '../../../components/Button.svelte'; import { useMoves } from '../../../system/feel'; import { household, people } from '../../shared/data'; import { useCoast } from '../coast.svelte'; import Who from './Who.svelte'; import Scene from './Scene.svelte';
-  const coast = useCoast(), moves = useMoves(); let at = $state(0); const word = { online: 'Online', away: 'Away', busy: 'Busy', offline: 'Hidden' };
+  import FacePile from '../../../system/FacePile.svelte'; import Button from '../../../components/Button.svelte'; import { useMoves } from '../../../system/feel'; import { useCoast } from '../coast.svelte'; import Who from './Who.svelte'; import Scene from './Scene.svelte';
+  const coast = useCoast(), moves = useMoves(); let at = $state(0);
   function pile(e: MouseEvent) { if (coast.take.faces === 'page') coast.side.go({ kind: 'faces' }, e); else if (coast.take.faces === 'full') coast.picking = true; else coast.unfolded = !coast.unfolded; }
 </script>
 <div class="top" class:open={coast.unfolded}>
   {#if coast.unfolded}<div class="scene" in:moves.pop={{ from: 1 }} out:moves.pop={{ from: 1 }}><Scene {at} /></div>{/if}
   <header>{#if coast.unfolded}<span class="fill" in:moves.pop><Button actionSize="regular" contentSpec={{ text: 'Done', icon: 'check' }} onclick={() => coast.unfolded = false} /></span>
-    {:else}<span in:moves.pop><FacePile people={household.map(p => p.id === coast.profile ? { ...p, status: coast.status } : { ...p, status: 'offline' as const })} value={coast.profile} onclick={pile} /></span><span class="two fill"><strong>{people[coast.profile]?.name ?? coast.me.name}</strong><span>{word[coast.status]}</span></span>{/if}
+    {:else}<span in:moves.pop><FacePile people={coast.faces.map(p => p.id === coast.face ? { ...p, status: coast.status } : { ...p, status: 'offline' as const })} value={coast.face} onclick={pile} /></span><span class="two fill"><strong>{coast.card.name}</strong><span>{coast.card.line}</span></span>{/if}
     {#if coast.take.home !== 'tabs'}<span class="bell"><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'bell', label: coast.unread ? `Activity, ${coast.unread} new` : 'Activity' }} onclick={e => coast.side.go({ kind: 'activity' }, e)} />{#if coast.unread}<em class="nums">{coast.unread}</em>{/if}</span>{/if}
     <Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'settings', label: 'Settings' }} onclick={e => coast.side.go({ kind: 'settings' }, e)} /><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'close', label: 'Close your hub' }} onclick={() => coast.right = false} /></header>
   {#if coast.unfolded}<div class="who" in:moves.fold out:moves.fold><Who bind:at size={104} ondone={() => coast.unfolded = false} /></div>{/if}

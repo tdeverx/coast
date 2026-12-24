@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Takes the pictures in this folder from Coast's own award renderer, with made-up art. Open with ?form=coin&title=night-ferry&name=Night%20Ferry -->
+<html><body style="margin:0;background:transparent"><div id="s" style="width:480px;height:480px"><canvas style="width:100%;height:100%;display:block"></canvas></div>
+<script type="module">
+import { coinView, bakeMaps, strike, prepare, ticketStyles, watchWeek, dayKey } from '../../../../renderers/awards/index.js';
+import { wide, titles } from '../../shared/data';
+const q = new URLSearchParams(location.search), form = q.get('form'), id = q.get('title'), coin = form === 'coin', t = titles[id];
+const text = (name, w = 1200) => { const c = document.createElement('canvas'), x = c.getContext('2d'); const lines = name.split(' ').length > 1 ? [name.split(' ')[0], name.split(' ').slice(1).join(' ')] : [name]; c.width = w; c.height = lines.length * 260 + 60; x.font = '900 240px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; lines.forEach((l, i) => { const k = Math.min(1, (w - 40) / x.measureText(l).width); x.save(); x.translate(w / 2, 160 + i * 250); x.scale(k, k); x.fillText(l, 0, 0); x.restore(); }); return c; };
+const image = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+const logo = prepare(text(t.name)), scene = prepare(await image(wide(id))), who = { name: 'Morgan', date: '2026-12-12', achievement: q.get('name') };
+const dies = strike(who), view = coinView(document.getElementById('s'), coin ? dies.map((_, i) => bakeMaps(null, i, dies)) : []);
+view.illuminate(20); if (coin) view.setWear([.05, .03]);
+for (const [k, matte] of Object.entries({ base: 1, rim: .5, inscription: 1, front: .4, back: .6 })) view.setFinish(k, k === 'rim' ? 'reverse' : 'proof', matte, 1);
+const design = { front: logo, scene, sceneItem: { id: 'movie/1', title: t.name, year: '2026' }, title: t.name, year: '2026', medium: 'Film', issueNumber: '1', edition: q.get('edition') ?? undefined, rimMetal: 'brass', iridescence: 'off', filmArea: 'all', cardFinish: 'original', milestone: 'opening', ticketShape: q.get('shape') ?? 'classic', ticketStyles: ticketStyles(), ticket: { serial: '0042', party: 'Friday Film Club', holder: 'Morgan', guests: ['Morgan', 'Joss', 'Devi'], admission: null, key: '1' }, week: watchWeek(dayKey(new Date()), k => +k.slice(-2) % 3 ? t.name : null), arcadeStrip: [{ serial: 41, title: t.name, art: logo }, { serial: 42, title: t.name, art: logo }] };
+view.setStyle(form, design);
+if (coin) { const grey = a => { const c = document.createElement('canvas'); c.width = c.height = a.frame.width; const x = c.getContext('2d'); x.filter = 'grayscale(1) blur(2px)'; x.drawImage(a.frame, 0, 0); return c; }; view.refresh([logo, scene].map((a, index) => { a.depthFrame = grey(a); const m = bakeMaps(a, index, dies); return { index, map: m.normal, height: m.height, mask: m.mask }; })); }
+view.setMotion(false); setTimeout(() => document.title = 'ready', 2500);
+</script></body></html>

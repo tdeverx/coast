@@ -10,7 +10,7 @@
 <svelte:window onpointerdown={e => { if (open && !box.contains(e.target as Node)) open = false; }} />
 <div class="controls" class:phone bind:this={box}>
   {#if open}<div class="card scroller" in:moves.pop out:moves.pop>
-    <p>{coast.take.line}</p>
+    {#if !phone}<p>{coast.take.line}</p>{/if}
     <section><h3>The hub is</h3><SegmentedControl label="The hub is" value={coast.take.home} onchange={v => coast.take = { ...coast.take, home: v as Take['home'] }} options={[{ value: 'rows', label: 'One list' }, { value: 'tabs', label: 'Tabs' }, { value: 'now', label: 'A timeline' }]} /></section>
     <section><h3>The stack opens faces</h3><SegmentedControl label="The stack opens faces" value={coast.take.faces} onchange={v => coast.take = { ...coast.take, faces: v as Take['faces'] }} options={[{ value: 'page', label: 'As a page' }, { value: 'unfold', label: 'In place' }, { value: 'full', label: 'Full screen' }]} /></section>
     {#if !phone}<section><h3>The slim bar</h3><SegmentedControl label="The slim bar" value={coast.take.slim} onchange={v => coast.take = { ...coast.take, slim: v as Take['slim'] }} options={[{ value: 'pops', label: 'Pops out' }, { value: 'opens', label: 'Opens hub' }, { value: 'pill', label: 'Only the pill' }]} /></section>{/if}
@@ -21,5 +21,5 @@
 </div>
 <style>
   .controls { position: fixed; z-index: 90; left: 50%; bottom: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 8px; } .bar { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 99px; } .bar i { position: absolute; inset: 0; border-radius: inherit; background: rgb(12 14 20 / .72); backdrop-filter: blur(12px); } .bar > :global(:not(i)) { position: relative; }
-  .card { width: min(400px, calc(100vw - 32px)); box-sizing: border-box; max-height: min(640px, calc(100dvh - 104px)); display: grid; gap: 20px; padding: 20px; border-radius: 24px; background: rgb(14 16 22 / .97); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .6); transform-origin: 50% 100%; } p { font: 650 14px/20px var(--font-sans); } section { display: grid; gap: 8px; justify-items: start; } h3 { font: var(--detail); color: var(--quiet-ink); } .try { display: flex; flex-wrap: wrap; } section > :global(.field), section > :global(:last-child:not(.segmented-control)) { width: 100%; }
+  .card { width: min(400px, calc(100vw - 32px)); box-sizing: border-box; max-height: min(640px, calc(100dvh - 104px)); display: grid; gap: 20px; padding: 20px; border-radius: 24px; background: rgb(14 16 22 / .97); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .6); transform-origin: 50% 100%; } p { font: 650 14px/20px var(--font-sans); } section { display: grid; gap: 8px; justify-items: start; } h3 { font: var(--detail); color: var(--quiet-ink); } .try { display: flex; flex-wrap: wrap; } .try > :global(*) { width: auto !important; } section > :global(.field), section > :global(:last-child:not(.segmented-control)) { width: 100%; }
 </style>

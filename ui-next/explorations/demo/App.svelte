@@ -16,7 +16,7 @@
   let width = $state(innerWidth), top = $state(0);
   const phone = $derived(width < 768), SIDE = 408;
   coast.take = takes.find(t => t.id === location.hash.slice(1)) ?? takes[0];
-  if (width >= 1000 && !query.has('closed')) coast.left = true; if (query.has('hub')) coast.right = true;
+  if (width >= 1000 && !query.has('closed')) coast.left = true; if (query.has('hub')) { coast.right = true; if (width < 1280) coast.left = false; }
   // Two sides need room. Without it, opening one puts the other away.
   let was = { left: false, right: false };
   $effect(() => { const { left, right } = coast; if (left && right && width < 1280) { if (was.left) coast.left = false; else coast.right = false; } was = { left: coast.left, right: coast.right }; });
@@ -33,8 +33,8 @@
     {#if coast.app.deep}<span in:moves.pop><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => coast.app.back()} /></span>{/if}
     <span class="menu" class:gone={coast.left && !phone} inert={coast.left && !phone}><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'menu', label: 'Places' }} onclick={() => coast.left = true} />{#if !phone && !coast.app.deep}<Label icon="coast" text="Coast" scale="large" />{/if}</span>
   </header>
-  <Command {phone} squeezed={phone && middle < 72} />
-  <Rail {phone} /><Places /><HubSide {phone} /><Pill {phone} />
+  <Command {phone} away={phone && (coast.left || coast.right) || coast.picking} squeezed={phone && middle < 72} />
+  <Rail {phone} /><Places /><HubSide /><Pill {phone} />
   {#if coast.picking}<Picker />{/if}
   {#if !query.has('bare')}<Controls {phone} />{/if}
 </div>

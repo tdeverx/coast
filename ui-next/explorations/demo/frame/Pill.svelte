@@ -5,7 +5,7 @@
   import { useMoves } from '../../../system/feel'; import { people, wide } from '../../shared/data'; import { clock } from '../../sidebar/system/hub.svelte'; import { useCoast } from '../coast.svelte';
   let { phone }: { phone: boolean } = $props();
   const coast = useCoast(), moves = useMoves(); let inner = $state(0);
-  const toast = $derived(coast.toast), party = $derived(coast.invite || coast.joined), hidden = $derived(coast.right || coast.picking);
+  const toast = $derived(coast.toast), party = $derived(coast.invite || coast.joined), hidden = $derived(coast.right || coast.picking || phone && coast.left);
   const art = $derived(toast?.art ?? (toast ? undefined : party ? 'night-ferry' : coast.music?.id)), said = $derived(toast ? `${toast.text}, ${toast.line}` : 'Open your hub');
   $effect(() => { if (inner) coast.pill = inner; });
   function press(e: MouseEvent) { if (toast) { const go = toast.go; coast.hush(); coast.open(go, e); } else coast.open(); }
@@ -28,7 +28,7 @@
 <style>
   .pill { position: fixed; z-index: 22; top: 20px; right: 20px; height: 48px; border-radius: 24px; background: rgb(8 10 15 / .5); backdrop-filter: blur(20px) saturate(1.4); transition: width var(--move), opacity var(--action-feedback), transform var(--move); transform-origin: 100% 50%; } .hidden { opacity: 0; transform: scale(.8); pointer-events: none; }
   .pill :global(.plate) { overflow: clip; overflow-clip-margin: 8px; } .in { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 12px; height: 48px; padding-inline: 6px; width: max-content; box-sizing: border-box; }
-  .talk { width: min(368px, calc(100vw - 40px)); } .row { display: flex; align-items: center; gap: 12px; width: 100%; } .row .two { flex: 1; text-shadow: 0 1px 6px rgb(0 0 0 / .6); } img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; flex: none; } .film { width: 52px; border-radius: 99px; } .acts { display: flex; gap: 4px; padding-right: 2px; }
+  .talk { right: auto; left: 0; width: min(368px, calc(100vw - 40px)); } .row { display: flex; align-items: center; gap: 12px; width: 100%; } .row .two { flex: 1; text-shadow: 0 1px 6px rgb(0 0 0 / .6); } img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; flex: none; } .film { width: 52px; border-radius: 99px; } .acts { display: flex; gap: 4px; padding-right: 2px; }
   .live { display: flex; align-items: center; gap: 10px; white-space: nowrap; } .live strong { font: var(--title); text-shadow: 0 1px 6px rgb(0 0 0 / .6); } .gold { font: 800 14px/20px var(--font-sans); color: #ffe2a6; text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
   .you { position: relative; display: block; } .n { position: absolute; top: -5px; left: -8px; } .n :global(.count) { background: #3a4052; box-shadow: 0 0 0 2px #0b0e15; }
   .beat { display: flex; align-items: center; gap: 3px; height: 16px; } .beat i { width: 3px; height: 100%; border-radius: 9px; background: #fff; transform-origin: 50%; animation: beat 1s ease-in-out infinite alternate; } .beat i:nth-child(2) { animation-duration: .7s; } .beat i:nth-child(3) { animation-duration: 1.2s; } .still i { animation: none; scale: 1 .25; } @keyframes beat { from { scale: 1 .25; } to { scale: 1 1; } }
