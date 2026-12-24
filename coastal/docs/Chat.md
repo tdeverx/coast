@@ -2,14 +2,15 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and what you send splits off from it and goes up. What others say comes out of it too, open or not, and flows back in after a while. In the line stands one more button of glass: with nothing written it turns the line into reactions, and with something it sends it.
+A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and what you send splits off from it and goes up. What others say comes out of it too, open or not, and flows back in after a while. One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that. What goes up goes out of focus at the top, and only that: what is behind it stays as it is.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `lines` | `ChatLine[]` | required | Everything said, the newest last. |
+| `you` | `Who` |  | You, for the picture beside what you say. |
 | `felt` | `Felt[]` | `[]` | Reactions to what is on the screen, from everyone. A new one rises. |
 | `open` | `boolean` | `$bindable(false)` | There is a line to write in. |
-| `shown` | `boolean` | `true` | Lets the pill step aside, like when a film hides its controls. What someone says still comes out. |
+| `shown` | `boolean` | `true` | Lets the pill step aside, like when a film hides its controls. What someone says still comes, without the pill. |
 | `at` | `'right' \| 'left'` | `'right'` | The corner it lives in. A person may want the other one. |
 | `aside` | `boolean` | `false` | The side is open. On the right it moves over for it, and where that leaves no room it waits. |
 | `above` | `number` | `0` | Leaves this much free under it, in px, like what the controls of a `FullPlayer` take. |
@@ -28,13 +29,16 @@ A chat over whatever is on the screen. At rest it is a small pill in a corner. P
 People who watch something together. It goes in the `player` layer, and follows the same rules as the `Pill` in the other corner: one piece of glass that grows and shrinks, and whatever belongs to it splits off and flows back in.
 
 ```svelte
-<Chat {lines} {felt} bind:open aside={hub.open} above={stands} shown={controls} onsend={send} onreact={react} ongone={gone} />
+<Chat {lines} {you} {felt} bind:open aside={hub.open} above={stands} shown={controls} onsend={send} onreact={react} ongone={gone} />
 ```
 
-- At rest it is a chat icon with how many you missed, and a button for a reaction beside it. That one flows into the line when it opens, where it is the button at the end.
-- With something written that button sends. Enter does too, and Shift with Enter starts a new line.
-- `shown` takes the pill away along with the controls of a film. When someone says something it comes back for as long as that is there.
-- At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last five, since a `Group` draws eight pieces of glass at most. Older ones flow into the one below.
+- At rest it is a chat icon with how many you missed, and the button for a reaction nested at its end. That one stays there when it opens.
+- With something written that button sends, in tinted glass. Enter does too, and Shift with Enter starts a new line.
+- `shown` takes the pill away along with the controls of a film. What someone says still comes, down where the pill stood, and the pill comes out of it when it is back.
+- At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last six, since a `Group` draws eight pieces of glass at most.
+- What is said can go as high as a panel. In the last stretch, as long as a blur reaches, it goes out of focus and runs out. Only the messages do, so what is behind them stays sharp.
+- Heads stand at the edge the chat stands at, one under the other. Hand it `you` for yours.
+- Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
 - Pressing something said turns the line into reactions to that.
 - A press outside or Escape closes it.

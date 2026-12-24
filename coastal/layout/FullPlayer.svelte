@@ -24,7 +24,7 @@
   import { useAnyMenu } from './menus.svelte';
   import { screen as sizes } from '../tokens/screen';
 
-  let { playing, open, onclose, ongone, onplay, onstop, onseek, onback, onskip, host, words, volume = $bindable(), muted = $bindable(false), tools, more, covered = false, under = 0, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onstop, onseek, onback, onskip, host, words, volume = $bindable(), muted = $bindable(false), tools, more, covered = false, quiet = false, under = 0, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -57,6 +57,8 @@
     under?: number;
     /** Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. */
     covered?: boolean;
+    /** Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. */
+    quiet?: boolean;
     /** Whether the controls are there, for what comes and goes along with them, like the pill. */
     controls?: boolean;
     /** How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. */
@@ -91,10 +93,12 @@
   // The controls.
   let awake = $state(true), keys = $state(false), shelf = $state(false), moving = $state<number>(), pointing = $state<number>(), timer: ReturnType<typeof setTimeout> | undefined;
   const stays = $derived(song || !!playing.paused || menu() || shelf || keys || moving !== undefined || pointing !== undefined);
-  const there = $derived(up && !covered && pulled === 0 && (awake || stays));
+  const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
   function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, IDLE * 1000); }
   $effect(() => { if (!stays) untrack(wake); });
+  // What brought it back to the film was a hand on something else, so the controls wait for the next one.
+  $effect(() => { if (quiet) return () => { clearTimeout(timer); awake = false; }; });
   $effect(() => () => clearTimeout(timer));
 
   let foot = $state(0), wide = $state(0), high = $state(0), ratio = $state(16 / 9);
@@ -147,19 +151,21 @@
     if (act) { event.preventDefault(); act(); }
   }
   /** A finger on the picture brings the controls, or sends them away. */
-  let last = '';
+  let last = '', busy = false;
   function tap() {
+    // That press was for closing what was over it.
+    if (busy) return;
     if (shelf) shelf = false;
     else if (last === 'touch' && there && !stays) { clearTimeout(timer); awake = false; }
     else wake();
   }
 </script>
 
-<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; wake(); } }} onpointerdown={(event) => { last = event.pointerType; }} />
+<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; busy = quiet; }} />
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->
-<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there} bind:this={element} {@attach screen} {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach follow('--rise', () => (there ? foot : 0), 'refocus')}
+<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !(quiet && awake)} bind:this={element} {@attach screen} {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach follow('--rise', () => (there ? foot : 0), 'refocus')}
   onfocusin={({ target }) => { keys = target !== element && (target as Element).matches(':focus-visible'); }} onfocusout={() => { keys = false; }}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys for the same are on the window) -->
   <div class="hand" onclick={tap} ondblclick={() => { whole = !whole; }} {@attach swipe((far) => { pulled = far; }, onclose, 'down')}></div>

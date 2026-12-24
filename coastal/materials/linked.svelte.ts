@@ -312,6 +312,22 @@ const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (no
   });
 });
 
+/** As far out of focus as it is told, from 0 to 1, along with what moves on push. */
+function soften(link: Link, read: () => number): Attachment<HTMLElement> {
+  return (node) => {
+    const clock = springClock('push');
+    let fresh = true;
+    const write = () => { node.style.filter = clock.value > 0 ? outOfFocus(1 - clock.value) : ''; };
+    $effect(() => {
+      const next = read();
+      if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
+      if (clock.value === next) return;
+      clock.to(next, node);
+      return link.run((dt) => { const on = clock.step(dt); write(); return on; });
+    });
+  };
+}
+
 /** Hands a number to its CSS and glides there whenever it changes. `there` hears when it has got there. */
 function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg' | '', there?: () => void): Attachment<HTMLElement> {
   return (node) => {
@@ -587,6 +603,7 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * to focus on. All on one of the three springs, by its name. `page` is a page over another one, on push. With `rows` what is in it and says `data-arrives` comes one after the other. `pull` lets a finger pull something away, down or up, `follow` keeps a length, an angle or a plain number in its CSS that something
  * else decides and hears when it is there, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
+ * `soften` keeps it as far out of focus as something else says, from 0 to 1, on push, like what is on its way out of a list.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `swipe` lets a finger push a side back to where it came from, or pull down what has the whole screen: hand `slide` or `share` what it hears, as how far it still is here.
@@ -603,6 +620,7 @@ export function useMotion() {
     focus: (here: () => boolean, on: MotionName = 'refocus', also?: Also) => comeAndGo(link, on, focus, here, also),
     page: (where: () => -1 | 0 | 1, gone?: () => void) => pageOf(link, where, gone),
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
+    soften: (read: () => number) => soften(link, read),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),
