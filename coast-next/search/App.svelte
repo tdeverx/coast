@@ -1,5 +1,6 @@
 <!-- The bar on a page, to try it. This file only says what goes in which layer. -->
 <script lang="ts">
+  import Rest from '../hub/Rest.svelte';
   import { Dock, Edge, Frame, Icon, Pill as Corner, Side, Stack, Surface, Text } from '../../coastal';
   import { Bar, provideBar } from './brain/bar.svelte';
   import { iconOf } from './brain/library';
@@ -16,8 +17,8 @@
 
 <svelte:window bind:innerWidth={room} onkeydown={(event) => { bar.shortcut(event); if (event.key === 'Escape') hub = false; }} />
 
-{#snippet content()}<Place at={bar.at} later={bar.later} />{/snippet}
-{#snippet pill()}<Corner label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(phone && bar.open)}><Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} /></Corner>{/snippet}
+{#snippet content()}<Place at={bar.at} later={bar.later} from={() => undefined} onplace={() => {}} onlater={(id) => (bar.later = bar.later.includes(id) ? bar.later.filter((one) => one !== id) : [...bar.later, id])} />{/snippet}
+{#snippet pill()}<Corner label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(phone && bar.open)}><Rest open={hub} /></Corner>{/snippet}
 {#snippet search()}<Edge at="top" whole shade shown={bar.open} /><Dock at="top" wide><SearchBar /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
 {#snippet side()}<Side label="Your hub" open={hub}><Stack>{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack></Side>{/snippet}

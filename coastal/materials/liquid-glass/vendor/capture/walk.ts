@@ -1460,9 +1460,16 @@ export class Walker {
     base: { owner: number; scroller: number; clip: number; opacity: number },
     zoom: number,
   ): void {
-    const width = rect.width / zoom;
-    const height = rect.height / zoom;
-    if (!(width > 0 && height > 0)) return;
+    const wide = rect.width / zoom;
+    const high = rect.height / zoom;
+    if (!(wide > 0 && high > 0)) return;
+    // Coast: glass that bounces stretches its icon a little differently in every picture. That is the
+    // icon at its own size, drawn stretched, as the page does, and not a new one to rasterise each time.
+    const own = { width: parseFloat(style.width), height: parseFloat(style.height) };
+    const near = (now: number, size: number) => size > 0 && now / size > 0.75 && now / size < 1.33;
+    const kept = near(wide, own.width) && near(high, own.height);
+    const width = kept ? own.width : wide;
+    const height = kept ? own.height : high;
     const scale = Math.min(
       rasterScale(zoom, this.labelDpr(svg, base.owner)),
       4096 / width,

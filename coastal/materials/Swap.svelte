@@ -6,6 +6,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { useMotion } from './linked.svelte';
   import { useRoom } from './room';
+  import { resized } from './resized';
   const room = useRoom();
   let { what, id, by = 'focus', fit, children }: {
     /** What is handed to `children`. Without it there is nothing. */
@@ -32,10 +33,8 @@
       const box = getComputedStyle(node), wide = fits ? parseFloat(box.width) || 0 : 0, high = parseFloat(box.height) || 0;
       if (wide !== size?.wide || high !== size.high) size = { wide, high };
     };
-    const watch = new ResizeObserver(read);
     read();
-    watch.observe(node);
-    return () => watch.disconnect();
+    return resized(read, node);
   };
   // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
   $effect(() => { if (tall && which === undefined) size = { wide: 0, high: 0 }; });

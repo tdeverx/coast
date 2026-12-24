@@ -3,7 +3,7 @@
   export const about: About = { screen: true, base: { label: 'Your hub' }, same: ['over'] };
 </script>
 <script lang="ts">
-  import { Bar, Button, Frame, Icon, Media, Pill, Stack, type NoteContent } from '../../index';
+  import { Avatar, Badge, Bar, Button, Frame, Icon, Pill, Stack, type NoteContent } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import { morgan, notes } from '../made-up';
   import type { Shown } from '../examples';
@@ -16,6 +16,6 @@
 {#snippet content()}<Behind />{/snippet}
 {#snippet bar()}<Bar leave={room} shown={!over}>{#snippet start()}<Button icon="bell" label="Say something" onclick={say} />{/snippet}</Bar>{/snippet}
 {#snippet pill()}<Pill {...options} notes={said} onleave={(note) => (said = said.filter(({ id }) => id !== note.id))} onclick={() => change('pressed', !options.pressed)} bind:width={room} bind:over>
-  <Stack across gap="nest"><Media size="control" shape="circle" art={morgan.face} name="" /><Icon name="left" /></Stack>
+  {#if options.pressed}<Icon name="close" />{:else}<Stack across gap="nest"><Avatar name={morgan.name} art={morgan.face} status={{ label: 'Online', tone: 'success' }} /><Badge count={3} /></Stack>{/if}
 </Pill>{/snippet}
 <Frame {content} {bar} {pill} />

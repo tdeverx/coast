@@ -10,6 +10,7 @@
   import { sameShapes } from './vendor/motion/shape';
   import { useMaterialScene } from './scene-context';
   import { groupRect, morphScale, provideMaterialGroup, provideSurface, shapeWithin } from './surface-context';
+  import { resized } from '../resized';
 
   /** How much further a piece on its way stays attached than two that only stand close. */
   const REACH = 12 / 7.33;
@@ -128,8 +129,7 @@
     parent = handle;
     let live = true;
     let previous: readonly Shape[] = [];
-    const resize = new ResizeObserver(touch);
-    resize.observe(host);
+    const still = resized(touch, host);
     void scene.drawn().then(() => {
       if (live) fallback = !!scene.error;
     });
@@ -194,7 +194,7 @@
     }, { movesLayout: false });
     return () => {
       live = false;
-      resize.disconnect();
+      still();
       stop();
       handle.remove();
     };

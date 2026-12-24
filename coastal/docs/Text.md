@@ -6,7 +6,7 @@ All text. A role sets size, weight and line height together. The colour is that 
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `role` | `'hero' \| 'title' \| 'body' \| 'small'` | `'body'` |  |
+| `role` | `'hero' \| 'long' \| 'title' \| 'body' \| 'read' \| 'small'` | `'body'` | `long` is for a hero's name that needs more room, `read` for sentences. |
 | `quiet` | `boolean` | `false` | Steps back: the line under something, or a value beside its name. |
 | `counts` | `boolean` | `false` | For a number that changes: every digit is as wide as the next, so nothing shifts. |
 | `long` | `boolean` | `false` | More than a line or two, like an explanation: it never gets wider than reads well. |
@@ -38,6 +38,8 @@ A clock, a count or a price that changes uses `counts`.
 | `hero` | The one name a page is about | 800 |
 | `title` | The name of a part of the page, or of something big | 800 |
 | `body` | Names, buttons and facts. What you read first in a row | 650 |
+| `long` | The one name a page is about, when it is too long for `hero` | 800 |
+| `read` | Sentences, like an explanation | 500 |
 | `small` | The line under something, usually `quiet` | 600 |
 
 `quiet` is never a grey. It is the text's own colour let through, so the picture or glass under it tints it, and it follows when the text turns dark.
@@ -55,4 +57,4 @@ How much of it there is has six levels, the same for text and icons, on glass an
 
 Levels never add up, so a quiet line in a resting button is 60% and not 60% of 70%. Pictures and glass in a control keep all of themselves. Do not put a `Text` inside a `Text`, that would fade twice.
 
-Text is bold unless it only explains something else. What matters less gets smaller and `quiet`, never a weight of its own. There is no role for a long piece of reading yet, `body` is too heavy for more than two lines.
+Text is bold unless it only explains something else. What matters less gets smaller and `quiet`, never a weight of its own. For more than two lines `body` is too heavy, so that is `read`.

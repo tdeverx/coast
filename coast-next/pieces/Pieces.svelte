@@ -23,7 +23,7 @@
   <Cell icon="copy" label="Copy the link" onclick={none} />
   <Cell icon="external" label="On TMDB" href="https://www.themoviedb.org" away />
 {/snippet}
-{#snippet actions()}
+{#snippet rest()}
   <Cell icon="plus" label="Add to a list" menu={lists} />
   <Cell icon="share" label="Share" menu={share} />
   <Cell icon="moon" label="Rain"><Switch bind:on={rain} /></Cell>
@@ -38,17 +38,12 @@
 {/snippet}
 
 {#snippet lead()}
-  <Hero art={art.wide}>
-    <Stack>
-      <Text as="h1" role="hero">{art.name}</Text>
-      <Stack across>
-        <Button size="large" icon="play" label="Play" onclick={none} />
-        <Button icon="plus" label="Add to list" pressed={listed} whenOn={{ icon: 'check', label: 'In your list' }} onclick={() => (listed = !listed)} />
-        <Button bare icon="heart" label="Like" pressed={liked} onclick={() => (liked = !liked)} />
-        <Button bare icon="more" label="More" menu={actions} />
-      </Stack>
-    </Stack>
-  </Hero>
+  <Hero titles={[{ id: art.name, name: art.name, art: art.wide }]}>{#snippet actions()}
+    <Button size="large" icon="play" label="Play" onclick={none} />
+    <Button icon="plus" label="Add to list" pressed={listed} whenOn={{ icon: 'check', label: 'In your list' }} onclick={() => (listed = !listed)} />
+    <Button bare icon="heart" label="Like" pressed={liked} onclick={() => (liked = !liked)} />
+    <Button bare icon="more" label="More" menu={rest} />
+  {/snippet}</Hero>
 {/snippet}
 
 {#snippet page()}
@@ -79,7 +74,7 @@
     <Section title="Menus">
       <Button label="Choose one" icon="filter" menu={sorts} />
       <Button label="Choose several" icon="list" menu={lists} />
-      <Button label="Actions, and one deeper" icon="more" menu={actions} />
+      <Button label="Actions, and one deeper" icon="more" menu={rest} />
     </Section>
     <Section title="Cells" list>
       <Cells label="Playing">
@@ -115,7 +110,7 @@
       </Cells>
     </Section>
     <Section title="Right click or hold" href="#all">
-      {#each some as film (film.name)}<Options label={film.name} menu={actions}><Media art={film.tall} name={film.name} /></Options>{/each}
+      {#each some as film (film.name)}<Options label={film.name} menu={rest}><Media art={film.tall} name={film.name} /></Options>{/each}
       <Link role="small" label="All of them" href="#all" />
     </Section>
   </Page>

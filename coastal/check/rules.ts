@@ -89,10 +89,10 @@ export function iconWeight(tokens: string, icon: string): number {
 type Node = { type: string; start: number; name?: string } & Record<string, unknown>;
 const isNode = (value: unknown): value is Node => typeof (value as Node | null)?.type === 'string';
 
-/** Nothing but an `<img>` in what a `Swap` draws. */
+/** Nothing but an `<img>` or a `Shade` in what a `Swap` draws: neither has anything to come into focus on. */
 const onlyPicture = (swap: Node) => {
   const drawn = JSON.stringify(swap.fragment);
-  return /"type":"RegularElement"[^{}]*"name":"img"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!img")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
+  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"Shade)"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
 /**
@@ -212,6 +212,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
+  // Every watcher answers on its own, and the glass is drawn again for each.
+  if (!/materials\/resized\.ts$/.test(file)) for (const match of markup.matchAll(/new ResizeObserver\b/g)) add(match.index, 'follow a size with resized() from materials/resized.ts, so the glass is drawn once for all that changed');
   if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, /more than/.test(what) ? `${what}, use Swap as it is, or by="push" for a page` : `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
   if (file.endsWith('.svelte')) for (const [at, what] of answersByHand(text)) add(at, what);
   if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');

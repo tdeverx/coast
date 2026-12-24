@@ -25,3 +25,10 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 /** A colour that builds towards an edge on the same curve as the blur. */
 export const fade = (edge: Edge, colour: string) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
+
+/** Where a pool lies and how far it reaches, as shares of what it is in. */
+const pools = { words: '82% 125% at 10% 100%', sky: '90% 105% at 24% 20%' };
+
+/** A colour that is strongest in one place and runs out all round, on that same curve. In the corner where words start, or up where light would be. */
+export const pool = (at: keyof typeof pools, colour: string) =>
+  `radial-gradient(${pools[at]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${((1 - amount) * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;

@@ -15,11 +15,12 @@
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
-{#snippet lead()}<Hero art={from(5)[0].wide}><Stack>
-  <Text as="h1" role="title">Make something happen</Text>
-  <Stack across><Button label="Get an invite" onclick={going.invite} /><Button label="Someone joins you" onclick={going.company} /></Stack>
-  <Stack across><Button label="Get a request" onclick={going.ask} /><Button label="Server trouble" pressed={going.down} onclick={() => { going.down = !going.down; }} /></Stack>
-</Stack></Hero>{/snippet}
+{#snippet lead()}<Hero titles={[{ id: 'Make something happen', name: 'Make something happen', art: from(5)[0].wide }]}>{#snippet actions()}
+    <Button label="Get an invite" onclick={going.invite} />
+    <Button label="Someone joins you" onclick={going.company} />
+    <Button label="Get a request" onclick={going.ask} />
+    <Button label="Server trouble" pressed={going.down} onclick={() => { going.down = !going.down; }} />
+  {/snippet}</Hero>{/snippet}
 {#snippet content()}<Page hero={lead}>{#snippet children()}{/snippet}</Page>{/snippet}
 
 {#snippet bar()}

@@ -1,5 +1,6 @@
 // All made up, and only here to have something to show: titles, people and what an app might say about them.
-import type { NoteContent, Person, Playing } from '../index';
+import moving from './art/saltglass-trailer.mp4?url';
+import type { Featured, NoteContent, Person, Playing } from '../index';
 
 const pictures = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const drawings = import.meta.glob('./faces/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -31,3 +32,13 @@ export const song: Playing = { id: 'slow-harbour', kind: 'song', title: 'Slow Ha
 export const statuses = [{ value: 'open', label: 'Open', tone: 'info' as const }, { value: 'online', label: 'Online', tone: 'success' as const }, { value: 'away', label: 'Away', tone: 'warning' as const }, { value: 'busy', label: 'Busy', tone: 'danger' as const }];
 /** Any four digits will do, except four zeros, to see a wrong one. */
 export const unlock = async (_id: string, digits: string) => { await new Promise((done) => setTimeout(done, 300)); return digits !== '0000'; };
+
+/** Six seconds of a drawing, with black bars like a real one has. */
+export const trailer = { src: moving, part: { x: 0, y: 44, width: 640, height: 272 } };
+
+/** The titles a hero has: one with a trailer, one with only a picture, and one with neither. */
+export const featured: Featured[] = [
+  { id: saltglass.id, name: saltglass.name, art: saltglass.wide, facts: ['Film', '2026', '1 h 54'], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'On your watchlist', trailer },
+  { id: ferry.id, name: ferry.name, art: ferry.wide, facts: ['Film', '2025'], story: 'The last boat of the season leaves with one passenger too many.' },
+  { id: 'without', name: 'The Lighthouse Keeper’s Almanac of Lost Ships', tint: 'var(--info)', facts: ['Series'] },
+];

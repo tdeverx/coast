@@ -17,6 +17,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useCorner } from './corner';
+  import { resized } from '../materials/resized';
 
   let { notes = [], activity: ongoing, onleave, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. Up to three at once, one below the other. */
@@ -89,33 +90,24 @@
   /** Without room for a circle on its left, it goes below everything. */
   const measure = (node: HTMLElement) => {
     const screen = corner ? node.closest<HTMLElement>('[data-layer]') ?? node : node;
-    const watch = new ResizeObserver(() => { small = screen.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); });
-    watch.observe(screen);
-    return () => watch.disconnect();
+    return resized(() => { small = screen.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); }, screen);
   };
   /** How wide it is at rest, which counts on while it says something else. */
   const resting = (node: HTMLElement) => {
-    const watch = new ResizeObserver(() => { if (node.offsetWidth) width = node.offsetWidth + 2 * parseFloat(getComputedStyle(node).getPropertyValue('--space-nest')); });
-    watch.observe(node);
-    return () => watch.disconnect();
+    return resized(() => { if (node.offsetWidth) width = node.offsetWidth + 2 * parseFloat(getComputedStyle(node).getPropertyValue('--space-nest')); }, node);
   };
   /** How far down the last one goes, for a circle that stands below them all. On its way in, the circle does not mind. */
   const footing = (node: HTMLElement) => {
     if (!apart) return;
     const last = said.now.length - 2;
     const read = () => { foot = last < 0 ? 0 : (node.children[last] as HTMLElement).offsetTop + (node.children[last] as HTMLElement).offsetHeight; };
-    const watch = new ResizeObserver(read);
     read();
-    for (const piece of node.children) watch.observe(piece);
-    return () => watch.disconnect();
+    return resized(read, ...node.children);
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
     const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
-    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; room = node.offsetLeft - first().offsetLeft; });
-    watch.observe(node);
-    watch.observe(first());
-    return () => watch.disconnect();
+    return resized(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; room = node.offsetLeft - first().offsetLeft; }, node, first());
   };
 </script>
 

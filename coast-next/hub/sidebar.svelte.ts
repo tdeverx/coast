@@ -1,5 +1,5 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
-import { since, type NoteContent } from '../../coastal';
+import type { NoteContent } from '../../coastal';
 import { History } from '../activity/history.svelte';
 import { Going } from '../hub-rows/going.svelte';
 import { Settings } from '../settings/list.svelte';
@@ -22,7 +22,8 @@ export class Hub {
   history = new History();
   going = new Going();
   looked = $state(this.history.now - 60 * 60_000);
-  readonly count = $derived(since(this.history.moments, this.looked) + this.history.waiting);
+  /** What came since you last saw Activity. What waits for an answer stays in there, but once seen it is not new. */
+  readonly count = $derived(this.history.moments.filter(({ at }) => at > this.looked).length);
   readonly rows = $derived(this.going.notes(this.me, () => { this.me = 'backstage'; }));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */

@@ -9,13 +9,8 @@ type Own = Pick<NoteContent, 'own'>;
 export class Talk {
   notes = $state.raw<NoteContent[]>([]);
 
-  /** The activity: an invite that was sent away without an answer. The pill keeps its clock. */
-  waiting = $state.raw<NoteContent>();
-  /** The activity that was answered in the pill, so what comes of it is said there too. */
-  answered = $state<string>();
   #count = setInterval(() => {
     for (const note of this.notes) if (note.left) this.#change(note.id, { left: note.left - 1 });
-    if (this.waiting?.left) this.waiting = { ...this.waiting, left: this.waiting.left - 1 };
   }, 1000);
 
   note(kind: Kind, own?: Snippet): NoteContent {
@@ -28,23 +23,15 @@ export class Talk {
   }
   say(kind: Kind, own?: Snippet) {
     const note = this.note(kind, own);
-    if (note.id === this.waiting?.id) this.waiting = undefined;
-    if (note.id === this.answered) this.answered = undefined;
     this.notes = [note, ...this.notes.filter(({ id }) => id !== note.id)];
     if (note.done === 0) this.#work(note.id);
   }
-  leave = (note: NoteContent) => { if (note.left && note.id !== this.waiting?.id) this.waiting = note; this.notes = this.notes.filter(({ id }) => id !== note.id); };
+  leave = (note: NoteContent) => { this.notes = this.notes.filter(({ id }) => id !== note.id); };
   stop() { clearInterval(this.#count); }
 
   #change(id: string, change: Partial<NoteContent>) { this.notes = this.notes.map((note) => (note.id === id ? { ...note, ...change } : note)); }
   #undo(id: string) { return { text: 'Undo', run: () => this.#change(id, { title: 'Put back', actions: undefined, stays: 2 }) }; }
   #answer(kind: Kind, { then, undo }: Answer) {
-    if (this.waiting?.id === kind.note.id) {
-      this.answered = kind.note.id;
-      // On top, where it was: the pill says the newest three.
-      this.notes = this.notes.toSpliced(2, 0, this.waiting);
-      this.waiting = undefined;
-    }
     this.#change(kind.note.id, { left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', run: () => this.#change(kind.note.id, this.note(kind)) }] : undefined });
   }
   #work(id: string) {

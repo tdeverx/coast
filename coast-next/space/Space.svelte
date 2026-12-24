@@ -26,16 +26,11 @@
   onmessage={({ data }) => { if (typeof data?.measured === 'boolean') measured = data.measured; if (typeof data?.at === 'number') scrollTo(0, data.at); }} />
 
 {#snippet lead()}
-  <Hero art={art.wide}>
-    <Stack>
-      <Text as="h1" role="hero">{art.name}</Text>
-      <Stack across>
-        <Button icon="play" label="Play" onclick={none} />
-        <Button label="Trailer" onclick={none} />
-        <Button bare icon="heart" label="Like" onclick={none} />
-      </Stack>
-    </Stack>
-  </Hero>
+  <Hero titles={[{ id: art.name, name: art.name, art: art.wide }]}>{#snippet actions()}
+    <Button icon="play" label="Play" onclick={none} />
+    <Button label="Trailer" onclick={none} />
+    <Button bare icon="heart" label="Like" onclick={none} />
+  {/snippet}</Hero>
 {/snippet}
 
 {#snippet said(note: NoteContent)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} more={note.id === 'plain' ? 2 : 0} /></Surface>{/snippet}

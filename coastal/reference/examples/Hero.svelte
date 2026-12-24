@@ -3,12 +3,14 @@
   export const about: About = { screen: true };
 </script>
 <script lang="ts">
-  import { Frame, Hero, Page, Section, Stack, Surface, Text } from '../../index';
-  import { ferry } from '../made-up';
+  import { Button, Frame, Hero, Media, Page, Section } from '../../index';
+  import { featured, titles } from '../made-up';
   import type { Shown } from '../examples';
-  let { options }: Shown = $props();
+  let { options, change }: Shown = $props();
 </script>
 
-{#snippet hero()}<Hero art={ferry.wide} {...options}><Stack gap="nest"><Text as="h1" role="hero">{ferry.name}</Text><Text quiet>Thriller, 1 h 54</Text></Stack></Hero>{/snippet}
-{#snippet content()}<Page {hero}><Section title="Under it" list>{#each { length: 6 }, i (i)}<Surface size="row" />{/each}</Section></Page>{/snippet}
+{#snippet hero()}<Hero titles={featured} {...options} bind:shown={() => options.shown ?? 0, (at) => change('shown', at)}>
+  {#snippet actions()}<Button icon="info" label="Learn more" /><Button bare material="clear" icon="bookmark" label="Keep for later" />{/snippet}
+</Hero>{/snippet}
+{#snippet content()}<Page {hero}><Section title="Under it">{#each titles as { id, name, wide } (id)}<Media shape="wide" art={wide} {name} />{/each}</Section></Page>{/snippet}
 <Frame {content} />

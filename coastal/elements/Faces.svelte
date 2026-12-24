@@ -185,11 +185,11 @@
     --at: 0;
     --depth: 0;
     --beside: clamp(-1, var(--at), 1);
-    --share: max(var(--beside), -1 * var(--beside));
+    --aside: max(var(--beside), -1 * var(--beside));
     --reach: calc(var(--size-control) - var(--depth) * var(--space-nest));
     --stack-x: calc(var(--size-control) / 2 + var(--depth) * (1.5 * var(--space-nest) + var(--spread) * var(--space-tight)));
     --stack-y: calc(var(--size-control) / 2);
-    --dial-size: calc(var(--big) - var(--share) * var(--small));
+    --dial-size: calc(var(--big) - var(--aside) * var(--small));
     --dial-x: calc(var(--beside) * (0.75 * var(--big) + var(--space-gap)) + (var(--at) - var(--beside)) * (var(--small) + var(--space-gap)));
     --dial-y: calc(var(--size-control) + var(--space-gap) + var(--big) / 2);
     --size: calc(var(--reach) + var(--open) * (var(--dial-size) - var(--reach)));
@@ -203,6 +203,7 @@
     border: 0;
     border-radius: var(--radius-round);
     background: var(--canvas);
+    color: inherit;
     cursor: pointer;
   }
   button::after { content: ''; position: absolute; inset: var(--size-line); border-radius: inherit; background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); pointer-events: none; }
