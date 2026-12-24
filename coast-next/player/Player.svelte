@@ -7,13 +7,13 @@
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { people } from '../hub/people';
-  import { film, Playback } from './playback.svelte';
+  import { film, Playback, songs } from './playback.svelte';
 
   const titles = from(0), title = (id: string) => titles.find((one) => one.id === id)!;
   const playback = new Playback();
   playback.start(film);
   const hub = new Hub();
-  $effect(() => () => { hub.stop(); playback.end(); });
+  $effect(() => hub.stop);
   let notes = $state.raw<NoteContent[]>([]), wide = $state(0), over = $state(false), count = 0;
   const tell = () => {
     count += 1;
@@ -25,7 +25,7 @@
 
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]}>{#snippet actions()}
     <Button icon="film" label="Play a film" onclick={() => playback.start(film)} />
-    <Button icon="headphones" label="Play a song" onclick={playback.skip} />
+    <Button icon="headphones" label="Play a song" onclick={() => playback.start(songs.list[0]!)} />
     <Button icon="bell" label="Send a note" onclick={tell} />
   {/snippet}</Hero>{/snippet}
 {#snippet content()}

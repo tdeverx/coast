@@ -5,12 +5,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Swap, Text, screen, type Featured } from '../../coastal';
-    import { long } from '../card/badges';
+  import { long } from '../card/badges';
   import Titled from '../card/Title.svelte';
   import TitleMenu from '../card/TitleMenu.svelte';
   import { mine, type Yours } from '../card/yours.svelte';
   import { heroOf, madeOf, type Title } from '../search/brain/library';
   import { nextOf, type Episode, type TitlePageOf } from './pages';
+  import { yoursOf as of, type Pick } from './play';
   let { title, page, alike = [], saved, owner = false, covered = false, from, onplace, onsave, onplay, onopen }: {
     title: Title; page: TitlePageOf;
     /** Others you may like for the same reasons. */
@@ -23,12 +24,12 @@
     from?: number;
     onplace: (id: string, seconds: number) => void;
     onsave: (id: string) => void;
-    onplay: (what: { id: string; name: string; line?: string; art?: string; minutes?: number; left?: number }) => void;
+    /** With an episode that was picked, or where you are in it. `start` is from the beginning. */
+    onplay: (title: Title, pick?: Pick, start?: boolean) => void;
     onopen: (id: string) => void;
   } = $props();
 
   const facts = $derived<Yours>({ ...page.facts, ...mine.of(title.id) });
-  const of = (episode: Episode): Yours => ({ ...episode.facts, ...mine.of(episode.id) });
   const seasons = $derived(page.seasons ?? []), series = $derived(title.kind === 'show');
   const next = $derived(nextOf(seasons, of));
   let season = $state(untrack(() => next?.season.id ?? seasons.at(-1)?.id ?? ''));
@@ -56,8 +57,7 @@
   } : clip ? { ...plain, id: `${title.id}-${clip.id}`, art: clip.art ?? plain.art, note: clip.name, trailer: { src: clip.src, part: clip.part } }
     : { ...plain, note });
 
-  const run = (at: { season: { name: string }; at: number; episode: Episode }) => onplay({ id: at.episode.id, name: at.episode.name, line: `${title.name}, ${place(at).toLowerCase()}`, art: at.episode.art, minutes: at.episode.minutes, left: of(at.episode).left });
-  const play = (start = false) => { if (episode) run(episode); else if (next) run(next); else if (seasons[0]) run({ season: seasons[0], at: 0, episode: seasons[0].episodes[0]! }); else onplay({ id: title.id, name: title.name, art: plain.art, minutes: title.minutes ?? undefined, left: start ? undefined : facts.left }); };
+  const play = (start = false) => onplay(title, episode, start);
   const here = $derived(episode ? !of(episode.episode).comes : title.here && !facts.comes);
   const halfway = $derived(episode ? !!of(episode.episode).left : !!(next ? of(next.episode).left : facts.left));
   const again = $derived(!episode && !next && !facts.left && (!!facts.watched || (series && seasons.length > 0)));
@@ -83,7 +83,7 @@
 {#snippet hero()}<Hero titles={[lead]} hold={clip ? 0 : undefined} {covered} {actions} onplace={(id, seconds) => { if (id === title.id) onplace(id, seconds); }} />{/snippet}
 
 {#snippet posters(list: Title[])}
-  {#each list as one (one.id)}<Titled title={shown(one)} kind={one.kind === 'show' ? 'series' : 'film'} saved={saved(one.id)} {owner} onopen={() => onopen(one.id)} onplay={() => onplay({ id: one.id, name: one.name, art: one.wide ?? undefined, minutes: one.minutes ?? undefined })} onsave={() => onsave(one.id)} />{/each}
+  {#each list as one (one.id)}<Titled title={shown(one)} kind={one.kind === 'show' ? 'series' : 'film'} saved={saved(one.id)} {owner} onopen={() => onopen(one.id)} onplay={() => onplay(one)} onsave={() => onsave(one.id)} />{/each}
 {/snippet}
 {#snippet choices()}<Segmented label="Season" options={seasons.map(({ id, name }) => ({ value: id, label: name }))} bind:value={season} />{/snippet}
 {#snippet reviews()}{#each page.reviews ?? [] as { by, says, value } (by)}<Cell label={by} line={says} long value={value ? String(value) : undefined} />{/each}{/snippet}
@@ -93,7 +93,7 @@
     <Section title="Episodes" shown={season} at={next?.season.id === season ? next.at : 0} end={seasons.length > 1 ? choices : undefined}>
       {#snippet children(which)}
         {#each seasons.find(({ id }) => id === which)?.episodes ?? [] as one, at (one.id)}
-          <Titled guide here={chosen === one.id} kind="episode" caption {owner} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => choose(one.id)} onplay={() => run({ season: seasons.find(({ id }) => id === which)!, at, episode: one })} />
+          <Titled guide here={chosen === one.id} kind="episode" caption {owner} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => choose(one.id)} onplay={(start) => onplay(title, { season: seasons.find(({ id }) => id === which)!, at }, start)} />
         {/each}
       {/snippet}
     </Section>

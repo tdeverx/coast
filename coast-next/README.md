@@ -2,7 +2,7 @@
 
 Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the live app. All titles are made up.
 
-- `for-you/`: the core structure of For You. Bones only.
+- `for-you/`: the core structure of For You, with everything the kit has in its place: the players, the page of a title, and the weather. `title/play.ts` says what starts when someone plays something.
 - `for-you/review/`: a panel for trying it, which switches layers on and off and lists every value. Not part of the page.
 - `hero/`: the hero in every case it has to carry: long names, no logo, no picture, a trailer. `clip.py` makes the clip that stands in for trailers. Its `vite.config.mjs` says how to run it.
 - `notes/`: the pill, Caption, and all 69 kinds of notes as rows, on a page of their own. `told.md` lists every toast and notification Coast has today beside its note. Its `vite.config.mjs` says how to run it.
@@ -13,7 +13,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `dialog/`: the dialog in every case Coast has for it, each behind its own button. Its `vite.config.mjs` says how to run it.
 - `pieces/`: the button, the segments and the cells in every state, beside the hub that uses them. Its `vite.config.mjs` says how to run it.
 - `player/`: the small player, which opens out from behind the pill and keeps it in its corner. Its `vite.config.mjs` says how to run it.
-- `full-player/`: the player on the whole screen, for a film, a series, music and a party someone else runs. `showing.svelte.ts` is what plays. Its `vite.config.mjs` says how to run it.
+- `full-player/`: the player on the whole screen, for a film, a series, music and a party someone else runs. What plays is in `player/playback.svelte.ts`, and `player/Whole.svelte` is the player with its menus. Its `vite.config.mjs` says how to run it.
 - `progress/`: everything you are in the middle of, in one row with segments, as on For You and as on a profile, where finished and dropped are there too. `views.ts` says what belongs in which part. Its `vite.config.mjs` says how to run it.
 - `settings/`: the few settings in the hub, behind its settings button. `list.svelte.ts` is the one list of them, for everything that shows a setting. Its `vite.config.mjs` says how to run it.
 - `activity/`: the hub open on Activity, with a button that makes things happen. Its `vite.config.mjs` says how to run it.
