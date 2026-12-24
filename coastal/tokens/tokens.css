@@ -21,6 +21,8 @@
 
   /* Sizes */
   --size-icon: 20px;
+  --size-icon-small: 14px;                   /* in a small button, beside small text */
+  --size-icon-large: 28px;                   /* in the one large button of a screen */
   --size-control: 44px;                      /* anything you press */
   --size-card: clamp(180px, 20vw, 260px);    /* height of every card, its shape sets the width */
   --size-panel: 360px;                       /* the hub, a dialog, a menu, the search */
@@ -47,6 +49,7 @@
   --highlight: var(--ink);   /* what is chosen under clear glass, and what that glass passes over. A person may pick their own, see Frame */
   --success: #34ee91;        /* went well, is there */
   --warning: #ffbc29;        /* wants a look, is away */
+  --info: #4da3ff;           /* open to you, like someone to join */
   --danger: #ff626e;         /* went wrong, is busy, cannot be undone */
 
   /* Opacity */
@@ -80,7 +83,6 @@
 
 /* Worked out from the values above, never chosen. */
 :root {
-  --muted: color-mix(in srgb, currentColor var(--opacity-shade), transparent);   /* quiet text and icons, in the colour they stand in */
   --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent);
   --fill-shade: color-mix(in srgb, var(--canvas) var(--opacity-shade), transparent);
   /* How far a blur reaches in from the edge of the screen: past one control. What scrolls under it rests where it ends. */

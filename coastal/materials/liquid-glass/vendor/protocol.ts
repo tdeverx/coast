@@ -294,6 +294,8 @@ export interface Shape {
   readonly tint: Rgba | null;
   /** Tint of labels seen through this bar's selection pill and moving lens. */
   readonly selectionColor?: Rgba;
+  /** Coast: a colour per stretch of the bar at rest, each up to `to` (CSS px), instead of `selectionColor`'s. In order, at most eight. */
+  readonly selectionInks?: readonly { readonly to: number; readonly color: Rgba }[];
   /** Lifted selections share refraction and dispersion, with distinct surface lighting. */
   readonly selectionLens?: "tab" | "segment";
   /** Remap captured labels with a deforming button body. */

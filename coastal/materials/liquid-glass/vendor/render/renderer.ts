@@ -2587,6 +2587,10 @@ function hashShape(h: Hash, shape: Shape): void {
   h.flag(!!shape.taperMerge);
   h.numbers(shape.tint);
   if (shape.selectionColor) h.numbers(shape.selectionColor);
+  for (const { to, color } of shape.selectionInks ?? []) {
+    h.json(to);
+    h.numbers(color);
+  }
   h.text(shape.selectionLens ?? "");
   h.flag(!!shape.stretchLabels);
   h.json(shape.light);

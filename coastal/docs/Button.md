@@ -8,14 +8,30 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | --- | --- | --- | --- |
 | `label` | `string` | required | What it says. With `bare`, only a screen reader says it. |
 | `icon` | `IconName` |  |  |
+| `sign` | `string` |  | An emoji in place of the icon, for a reaction. |
 | `bare` | `boolean` | `false` | The icon alone, in a circle. |
 | `wide` | `boolean` | `false` | As wide as there is room. Without it, as wide as what it says. |
+| `size` | `'small' \| 'normal' \| 'large'` | `'normal'` | Small is for a badge or a control in a line. Large is for the one thing a screen is about. |
 | `material` | `'glass' \| 'clear' \| 'fill' \| 'none'` | `'glass'` | Glass on its own, clear over a picture that should stay sharp, a fill or nothing inside glass. |
 | `pressed` | `boolean` |  | On or off, for one that switches. |
+| `whenOn` | `Says` |  | What it shows instead while it is on. With another label the words tell it is on. |
 | `disabled` | `boolean` |  |  |
-| `busy` | `boolean` |  | Is doing it. It keeps its size and its words. |
+| `busy` | `boolean` |  | Is doing it. It keeps the keyboard, and its size unless `whenBusy` says something else. |
+| `whenBusy` | `Says` |  | What it shows instead while it is busy. |
+| `danger` | `boolean` |  | Takes something away or cannot be undone. |
+| `tinted` | `boolean` | `false` | Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. |
+| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. |
+| `hint` | `string` |  | A few words more, shown when a pointer rests on it. A bare one shows its label by itself. |
+| `colour` | `string` |  | The colour of its light, like one taken from a picture. |
 | `connected` | `boolean` |  | One with its neighbour in a `Group`, or pulled away from it. |
-| `onclick` | `(event: MouseEvent) => void` | required |  |
+| `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
+| `submit` | `boolean` |  | Sends the form it stands in. |
+| `form` | `string` |  | The id of the form it sends, when it stands outside it. |
+| `menu` | `Snippet` |  | `Cell`s that come up next to it when it is pressed. |
+| `opens` | `'menu' \| 'dialog'` |  | What it opens, when that is not its own `menu`. |
+| `open` | `boolean` |  | Whether what it opens is open. An arrow as its icon turns along. |
+| `controls` | `string` |  | The id of what it opens, when that is on the page. |
+| `onclick` | `(event: MouseEvent) => void` |  | Without this, `href`, `submit` or `menu` it is a badge: it says something and cannot be pressed. |
 
 <!-- /options -->
 
@@ -26,7 +42,19 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 <Button bare icon="settings" label="Settings" onclick={settings} />
 <Button icon="check" label="Watched" pressed={watched} onclick={toggle} />
 <Button wide icon="key" label="Switch" {busy} onclick={change} />
+<Button size="large" icon="play" label="Play" href="/watch/12" />
+<Button icon="plus" label="Add to list" pressed={mine} whenOn={{ icon: 'check', label: 'In your list' }} onclick={add} />
+<Button submit label="Save" {busy} whenBusy={{ label: 'Saving' }} />
+<Button bare icon="more" label="More" menu={actions} />
+<Button size="small" material="fill" label="4K" />
+<Button tinted tone="info" icon="friends" label="Join" onclick={join} />
 ```
+
+- Its icon and its words change through [Swap](Swap.md) by themselves, also when `label` or `icon` is simply another one. The glass takes the new size.
+- `whenOn` and `whenBusy` say what it shows then. Where the words tell that it is on, a screen reader hears only the words.
+- `menu` holds the `Cell`s of a [Menu](Menu.md). `opens` and `open` are for something else it opens.
+- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour, without one they stay white. It works on glass, on clear glass and on a fill inside other glass.
+- `danger` is for what takes something away. Without anything to do it is a badge.
 
 Everything that is pressed and stands on its own is one of these. A line in a list is a [Cell](Cell.md), one of a few that exclude each other is a [Segmented](Segmented.md).
 

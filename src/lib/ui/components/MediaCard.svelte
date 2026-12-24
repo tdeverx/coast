@@ -654,6 +654,7 @@
     class="art media-surface-edge {shape}"
     class:fullscreen-artwork={fullscreenArtwork} class:border-emphasized={artworkBorderEmphasis} class:dimmed={artworkDimmed}
     class:custom-artwork={!!artworkContent}
+    class:external-artwork-overlay={!!artworkOverlay}
     use:playbackSurface={{enabled:!!artworkContent || fullscreenArtwork!==undefined,fullscreen:!!fullscreenArtwork}}
     class:skeleton={loading} use:loadingPulse={loading}
     class:unavailable={unavailableArtwork}
@@ -1047,6 +1048,40 @@
     border-radius:inherit;
     pointer-events:none;
     mix-blend-mode:normal;
+  }
+  /* Use one silhouette for the ordinary artwork and hover dimmer. Separate
+     rounded clips rasterize independently at fractional hover scales and
+     can leave a stepped fringe. Keep the ring's rounded inset and leave
+     the live player and caller-supplied overlays on their existing path. */
+  @supports (clip-path: inset(0 round 1px)) {
+    .art:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay) {
+      --artwork-clip-radius: var(--media-card-corner-radius);
+      clip-path: inset(0 round var(--artwork-clip-radius));
+    }
+    .art.circle:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay) {
+      --artwork-clip-radius: 50%;
+    }
+    .art:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay) > .art-link,
+    .art:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay)::before {
+      border-radius: 0;
+    }
+    /* The old outside focus outline would be clipped by the new silhouette. */
+    .art:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay) > .art-link:focus-visible {
+      outline: none;
+    }
+    .art:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay):has(> .art-link:focus-visible)::after {
+      box-shadow: inset 0 0 0 2px var(--accent);
+      mix-blend-mode: normal;
+      opacity: 1;
+      transition: none;
+    }
+    @media (forced-colors: active) {
+      .art:not(.custom-artwork, .fullscreen-artwork, .external-artwork-overlay):has(> .art-link:focus-visible)::after {
+        box-shadow: none;
+        outline: 2px solid Highlight;
+        outline-offset: -3px;
+      }
+    }
   }
   .play {
     position: absolute;

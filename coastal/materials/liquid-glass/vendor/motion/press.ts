@@ -158,7 +158,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       if (held) return;
       revision += 1;
       sampled = true;
-      springTo(growth, rest(), spec.release);
+      springTo(growth, rest(), on ? config.raise : config.drop);
     },
     nudge(vx, vy, hit = false) {
       const long = Math.max(width, height), speed = Math.hypot(vx, vy);

@@ -1,0 +1,11 @@
+/* Values the hero adds to shared/system.css. Type sizes are Coast's existing ones. */
+.after {
+  --page: 48px;                      /* the hero gutter Coast already uses */
+  --edge: 264px;                     /* side of a square cover; other shapes keep the same area */
+  --copy: 640px;                     /* longest text line */
+  --night: color-mix(in oklab, var(--tint, #5b6a86) 38%, black);
+  --soft-ink: color-mix(in srgb, var(--white) 84%, transparent);
+  --cover-radius: var(--media-card-corner-radius);
+  --title-weight: 800;
+}
+@media (max-width: 767px) { .after { --page: 16px; --edge: 128px; } }

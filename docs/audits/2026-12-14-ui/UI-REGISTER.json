@@ -1,0 +1,2929 @@
+{
+  "scope": "Local After inventory, not deployed. Before remains the baseline.",
+  "baseline": "06aea6a5ea2a28ddb2fd38376a861af30e9f4f93",
+  "active": [
+    {
+      "id": "Button",
+      "title": "Button",
+      "layer": "elements",
+      "status": "Approved",
+      "sourceFiles": [
+        "src/lib/ui/components/Button.svelte",
+        "src/app.css"
+      ],
+      "afterFiles": [
+        "StrictButton.svelte",
+        "button-owned.css"
+      ],
+      "after": "index.html?view=inventory#Button",
+      "before": "migrations.html#Button",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Buttons",
+          "keep": "Hover and focus. Keep the 320 ms spring and shared 5% Glass tint. Clear stays transparent. Pointer hover loops a soft ink shimmer for as long as the pointer stays over the button. The sweep enters already in view. Button focus uses the hover treatment without an outline; system high-contrast modes keep a visible outline.Press. Keep the hover lift and Glass highlights, with the shared 15% tint for Glass only. Clear has no extra press tint. Blur the content by 1.25 px with no downward nudge. Ink is 70% at rest, 80% on hover or focus, 60% while pressed, and 40% when busy or disabled. Busy blocks activation and can supply a different icon or label. The shared shimmer adds 20 percentage points to the current ink opacity. The sweep accepts an accent colour and defaults to white. Active. One held look: 5% tint at rest, 10% on hover, 15% on press for Glass only, and 80% ink at rest. Keep a toggle label unchanged; an action that changes verb can use an alternate label. Supply an optional active icon, or use the filled form of the same icon where available. Toggle actions repeat the shimmer while active; open disclosures use the same fill without a looping shimmer. Destructive recolours ink and tints, including the held toggle tint; it never changes the icon or label. Keep link, form and menu behaviour distinct. The strict Button accepts named options only; position it through a wrapper instead of styling the Button from a feature.",
+          "change": "Sizes. Badge 28 px, Small 32 px, Regular 40 px, Large 58 px. All sizes support Glass and Clear. Large is icon-only.Content. Labels use Inter 11/700, 11.5/750 and 12/800. Icons step up from 14 to 16 to 18 px, and Large uses 28 px. Icon stroke follows the same weight scale. Text grows to fit. Icon-only buttons can use a pill or a circle: pills add 8 px to their width, while circles match their height. The preview starts with pills for all icon buttons; the switch applies to every size. Icon + text uses the shared Button spacing preset (3 / 4 / 5 px for Badge / Small / Regular), a proportional icon inset, and 12 px after the label on Badge/Small or 16 px on Regular. Text-only Badge uses 12 px per side.Behaviour. Text, a named icon, or both. Static never activates or takes keyboard focus. Hover and press feedback can be turned off independently of the button mode.",
+          "remove": "Retire the legacy size branches and local visual overrides when their callers migrate. Move square Continue and Save to Regular Glass.",
+          "plan": "Map compact to Small and standard, hero and standalone segment actions to Regular. Large is reserved for icon-only primary actions. Derive the four heights from the card badge, segment item, segment container and card Play. Use 14, 16 and 18 px glyphs on Badge, Small and Regular respectively. Icons stay a little larger than the labels; label and outline weight increase one step per size from a shared weight. Keep 28 px for Large. Use default Glass for surfaced actions. Clear has no fill, shadow, backdrop blur or glass renderer at rest or on hover. It has no additional press wash. Use one foreground transition for every label and icon. Scale every button to 1.08× on hover and keyboard focus. Use the same 5% white tint as segments and rows on hover and keyboard focus for every Glass action. Suppress movement with reduced motion. Preserve dedicated menu-row and selection feedback. Give icon-only actions an accessible name. Keep colour for danger and state. Leave the sliding selection inside SegmentedControl. Migrate triggerClass, class, material and iconSize overrides by use, then delete unused branches in the same change.",
+          "gate": "Verify all supported size, finish and content combinations first. Hold global replacement until long labels, disabled links, submit buttons, nested menus, forced colours and touch targets pass."
+        },
+        {
+          "title": "Badges",
+          "keep": "Keep the chosen corners, Glass, score meaning and personalisation. Ratings and taste scores open their existing actions. For You uses the shared shimmer with its artwork accent without entering Busy. Runtime and year use the shared Static mode and remain readable labels.",
+          "change": "Keep the card’s original 28 px height across More, rating, taste and metadata. Reuse the editor’s field icons, 14 px glyphs, 11/700 for plain labels, and Button feedback. Friends keep their avatars inside the same Glass pill. More uses the same 8 px of extra width as other icon pills.",
+          "remove": "Retire per-caller glyph sizes, fractional end padding and independent scale rules now that cards and buttons share one spring. Use the shared fade and scale when hover feedback is enabled. Press and focus remain for actionable badges only.",
+          "plan": "Render every pill through Button. Use a span for read-only metadata, a link for friend activity and buttons for actions. Move the overlay with the artwork. Account for the card scale when sizing the hovered pill and its Glass cutout. Let the slot reserve enough space for the new pill and menu. Retain the For You indicator and reduced-motion handling.",
+          "gate": "Check that More, rating, match, For You and metadata stay at 28 px when Small changes size. Check all four corners, long titles, missing metrics, keyboard activation, zoom, bright artwork, touch and simultaneous badges without covering Play."
+        }
+      ]
+    },
+    {
+      "id": "Label",
+      "title": "Label",
+      "layer": "elements",
+      "status": "Approved",
+      "sourceFiles": [],
+      "afterFiles": [
+        "Label.svelte",
+        "ContentShimmer.svelte",
+        "label-scale.mjs"
+      ],
+      "after": "index.html?view=inventory#Label",
+      "before": null,
+      "replaces": [
+        "Brand",
+        "Heading"
+      ],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Label",
+          "keep": "Parent owns behaviour. Button still controls focus, states, padding, hit area and disabled behaviour. An href gives Label a native link with a default chevron. Link text matches Button’s 70% resting ink. The resting chevron is 40%; both rise to 80% on hover or focus. Pointer hover also starts the shared sweep. Press uses Button’s 60% ink and content blur without adding a fill. Plain icon-and-text labels can lead or trail and use a named spacing preset: Default, tighter Button, or roomier Field. Spacing changes only the icon–text gap. Links always trail. Inline chevrons follow Heading’s visual icon-to-text proportion with a consistent 4 px visible gap. Link chevrons use a 3.5 unit stroke except Heading, which stays at 2.5. Plain labels use 80% ink. Danger switches only the ink colour. Busy rows automatically use one shared shimmer sweep, with the link chevron hidden without shifting the text. The row owns loading, not Label. Plain headings and the Coast mark do not shimmer by default.",
+          "change": "One content element. Use text, an icon, or both. Badge, Small, Regular and Large share one type and glyph scale. Heading uses 20 px type at weight 800 and the same 28 px glyph and 2.5 outline stroke as Large. It is for labels inside semantic headings, not a Button size. Icon-only labels can be decorative or given a name when the glyph itself conveys meaning. When a label with both icon and text runs out of room, text truncates with an ellipsis and the icon keeps its full size.",
+          "remove": "Retire the standalone Icon, Brand, Text Link and Heading entries, including the old Heading variants. Their content moves to Label; their artwork and interaction semantics are not deleted."
+        }
+      ]
+    },
+    {
+      "id": "Avatar",
+      "title": "Avatar",
+      "layer": "elements",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Avatar.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Avatar",
+      "before": "migrations.html#Avatar",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Avatar",
+          "change": "Review the crop, initials fallback and status position together. The row sets the portrait size. Keep presence distinct from image loading and playback status."
+        }
+      ]
+    },
+    {
+      "id": "FieldItem",
+      "title": "Field Item",
+      "layer": "elements",
+      "status": "Approved",
+      "sourceFiles": [
+        "src/lib/ui/components/Field.svelte",
+        "src/app.css"
+      ],
+      "afterFiles": [
+        "FieldItem.svelte",
+        "FieldItemRenderer.svelte",
+        "FieldControl.svelte",
+        "FieldChoiceCopy.svelte",
+        "FieldChoiceValue.svelte",
+        "FieldMenuBranch.svelte",
+        "FieldFeedback.svelte",
+        "FieldFileValue.svelte",
+        "FieldRangeValue.svelte",
+        "FieldToggle.svelte",
+        "FieldTemporalValue.svelte",
+        "FieldTimestampPair.svelte",
+        "PickerInput.svelte",
+        "FieldActionGroup.svelte",
+        "FieldGroupAction.svelte",
+        "field-note.css",
+        "field-feedback-policy.mjs",
+        "field-pointer-exit.ts",
+        "field-temporal.mjs"
+      ],
+      "after": "index.html?view=inventory#FieldItem",
+      "before": null,
+      "replaces": [
+        "Rating",
+        "FieldFile",
+        "FieldRange",
+        "FieldInvalid",
+        "SettingsField",
+        "PreviewToggle",
+        "SettingsSwitch"
+      ],
+      "note": "Rating, reactions and main actions are Action group options rather than separate visual primitives. The existing Field Item approval remains recorded; it is not a blanket new approval of every future option.",
+      "reviewChanges": [
+        {
+          "title": "Row element",
+          "change": "Field Item owns the content, input type, row spacing, and states. Action group gives rating, reactions and main actions the same horizontal slots. Use Field to group the rows in Glass."
+        },
+        {
+          "title": "Fields",
+          "keep": "Keep the Field implementation and the approved InlineField appearance. Retain native input types, file selection, sliders and password requirements. Move help and requirements into the trailing validation button.",
+          "change": "Keep account and validation rows intact. Allow long text to wrap in place. Let the existing AuthSurface own grouped glass. Use the same label styling throughout, with shared secondary ink for placeholders, notes and Picker values. Use one live Field preview with type, wrapping, label, icon, optional note, validation and states on the right. Invalid is a state, not a separate variant.",
+          "remove": "Retire the extra wrapper APIs after preserving the inline layout and settings feedback in Field Item. Drop AccountFields’ branch between two field imports. Add no replacement wrapper.",
+          "plan": "Move the row icon and visible label into Field. Use one validation object and trailing button for help, requirements and results, with an accessible description. Make a parent group own one surface for several fields. Keep state, custom validity and submit rules in the caller. Preserve existing long-text input behaviour. Migrate the preview states to the surviving owner.",
+          "gate": "Go if the two wrappers can be deleted with no extra public field component. Test no-script forms, password managers, input errors, long labels, focus return, explicit hint IDs and screen-reader names. Avoid adding a prop per page."
+        },
+        {
+          "title": "Switches",
+          "keep": "Keep the native checkbox, form name, checked binding, role and descriptions. Preserve paired import and export switches.",
+          "change": "Use the settings track and thumb in every Toggle, including Trakt. Keep provider colour on the service identity. Supply the label and optional hint as content. Put reset beside the label.",
+          "remove": "Consolidate the PreviewToggle and SettingsSwitch wrappers while keeping the settings switch design. Leave the reset action outside the checkbox label so it cannot flip the value accidentally.",
+          "plan": "Keep the native switch renderer private to Field Item and share the label treatment with its other modes. Render the full label as the hit target only when row content exists. Keep the bare switch for two-column permissions. Use Button for the sibling reset. Preserve the accessible description for both hint placements.",
+          "gate": "Go after checking form submission, controlled values, focus after reset, hidden descriptions, pending changes and paired Trakt columns. A reset must change only one preference."
+        },
+        {
+          "title": "Pickers",
+          "keep": "Keep PreviewSelect’s keyboard controls, visual options, pinned placement and ability to render above a dialog.",
+          "change": "Keep Picker as the only choice mode in Field. Render hints once and let the caller request the top layer when needed.",
+          "remove": "Consolidate the SettingsChoice wrapper and remove the duplicate hint once the shared picker provides it. Keep radio semantics in the shared Menu and preserve submitted form values.",
+          "plan": "Reuse the shared trailing feedback button for help and retain aria-describedby. Preserve value binding, explicit defaults, options with thumbnails, resets, live editors and menu fitting. Move the existing code once. Do not leave aliases at either old path.",
+          "gate": "Go after keyboard navigation, Escape, scroll, viewport resize and focus return match inside the sidebar. Check missing profile audience falls back to Friends without replacing explicit Private or Public."
+        },
+        {
+          "title": "Ratings",
+          "keep": "Keep five stars, half steps, arrow keys, repeat-to-clear and the existing save operation. Preserve a specialised rating control.",
+          "change": "Assign the exact centre to the full star. Show the pending score and use it for both the accessible label and the saved value.",
+          "remove": "Remove the discrepancy between the visible target and the whole-number label. Avoid replacing stars with generic action pills.",
+          "plan": "Resolve preview, label and commit through one function. Retain the accessible group and explicit removal announcement. Share focus and disabled tokens with actions while preserving half-star geometry.",
+          "gate": "Go when centre and Enter both produce 4, the left half produces 3.5, arrows move by 0.5 and repeat or Delete clears once. Check cancellation and busy input."
+        },
+        {
+          "title": "Personalisation",
+          "gate": "Check that resetting one value affects only its own preview and that focus returns to the control. Try the defaults and saved layouts."
+        },
+        {
+          "title": "Reading forms",
+          "gate": "Try the last page, an omitted total and an invalid entry. Check that only an explicit choice sets Completed."
+        }
+      ]
+    },
+    {
+      "id": "OperationProgress",
+      "title": "Progress",
+      "layer": "elements",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/OperationProgress.svelte",
+        "src/lib/auth/ui/ImportRow.svelte",
+        "src/lib/ui/components/ConnectionCard.svelte",
+        "src/routes/onboarding/+page.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#OperationProgress",
+      "before": "migrations.html#OperationProgress",
+      "replaces": [
+        "ProgressBar"
+      ],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Progress",
+          "change": "Use one progress renderer with a compact track for fractions and a labelled track for jobs. Keep unknown totals distinct from zero. Seeking stays on the timeline input."
+        }
+      ]
+    },
+    {
+      "id": "account.surface",
+      "title": "Glass surface",
+      "layer": "elements",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/auth/ui/AuthSurface.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#account.surface",
+      "before": "migrations.html#account.surface",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Glass frame only",
+          "keep": "Use a divider only between groups that need separation. Field and Disclosure own their expansion and content.",
+          "change": "One shared glass frame with no built-in rows, actions or divider.",
+          "remove": "Anchor is layout, not glass. Expandable groups, invite content and divider examples are not material variants."
+        }
+      ]
+    },
+    {
+      "id": "ProgressiveBlur",
+      "title": "Progressive Blur",
+      "layer": "elements",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/ProgressiveBlur.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#ProgressiveBlur",
+      "before": "migrations.html#ProgressiveBlur",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Progressive Blur",
+          "change": "Compare the backdrop fade with and without tint. Use this layer behind content and keep the glass controls independent."
+        }
+      ]
+    },
+    {
+      "id": "editor.separator",
+      "title": "Divider",
+      "layer": "elements",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/auth/ui/GlassSeparator.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#editor.separator",
+      "before": "migrations.html#editor.separator",
+      "replaces": [],
+      "note": "Existing reusable divider restored to the inventory for review; the Glass Surface entry remains a bare material.",
+      "reviewChanges": [
+        {
+          "title": "Divider",
+          "change": "Keep one divider between groups. Its parent supplies spacing so adjacent rows never add a second inset."
+        }
+      ]
+    },
+    {
+      "id": "Field",
+      "title": "Field",
+      "layer": "components",
+      "status": "Approved",
+      "sourceFiles": [
+        "src/lib/ui/components/Field.svelte",
+        "src/app.css"
+      ],
+      "afterFiles": [
+        "Field.svelte",
+        "FieldFrame.svelte",
+        "FieldCompatibility.svelte",
+        "FieldPickerSurface.svelte",
+        "FieldResetActions.svelte",
+        "field-reveal.css"
+      ],
+      "after": "index.html?view=inventory#Field",
+      "before": "migrations.html#Field",
+      "replaces": [
+        "FieldSelect",
+        "SettingsChoice"
+      ],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Glass container",
+          "change": "Field supplies one shared Glass container for one or more Field Items. It does not own their labels, input values, padding, or validation."
+        }
+      ]
+    },
+    {
+      "id": "SegmentedControl",
+      "title": "Segmented Control",
+      "layer": "components",
+      "status": "Approved",
+      "sourceFiles": [
+        "src/lib/ui/components/SegmentedControl.svelte",
+        "src/lib/auth/ui/SegmentPanels.svelte",
+        "src/lib/ui/cards/editor/SettingsPanels.svelte"
+      ],
+      "afterFiles": [
+        "Segment.svelte"
+      ],
+      "after": "index.html?view=inventory#SegmentedControl",
+      "before": "migrations.html#SegmentedControl",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "One rail",
+          "keep": "Apply the shared Button spring to the rail as one group, never to a segment on its own. The pill snaps to the hovered or keyboard-focused item without changing selection, and keeps its shared 5% Button hover tint anywhere inside the rail, including its padding. Focus uses the same tint. Press uses 15%. The idle pill is clear; dim unselected labels until the rail is hovered or focused. Labels use Button opacity. The selected label uses the shared shimmer, and only the pressed label uses Button’s content blur.",
+          "change": "The same rail automatically loops only when its contents overflow. Turn on optional shared Button arrows where paging helps; they only appear when needed.",
+          "remove": "Separate standard and carousel modes, duplicate keyboard stops and consumer-owned arrow buttons."
+        }
+      ]
+    },
+    {
+      "id": "editor.disclosure",
+      "title": "Disclosure row",
+      "layer": "components",
+      "status": "Approved",
+      "sourceFiles": [
+        "src/lib/ui/cards/editor/PreviewDisclosure.svelte"
+      ],
+      "afterFiles": [
+        "Disclosure.svelte",
+        "DisclosureRow.svelte"
+      ],
+      "after": "index.html?view=inventory#editor.disclosure",
+      "before": "migrations.html#editor.disclosure",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Disclosure with shared Field rows",
+          "change": "Standard gives each Field Item its own glass, with the gap between glass edges matching a Field’s inner frame padding. Grouped expands the same glass frame, with the Picker timing and normal spacing between Field Items."
+        }
+      ]
+    },
+    {
+      "id": "FormActions",
+      "title": "Form Actions",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/FormActions.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#FormActions",
+      "before": "migrations.html#FormActions",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Dialog actions",
+          "keep": "Keep descriptive verbs, danger colour, pending states and the existing confirmation steps. Keep each feature’s callback.",
+          "change": "Have FormActions put Cancel or Keep connected before the action that submits the form. Keep the same order when the row wraps.",
+          "remove": "Remove feature-specific footer orders so keyboard and visual order agree.",
+          "plan": "Use the existing FormActions slot for the submit action. Render the optional cancel action first. Keep form ownership, explicit button types, disabled reasons and Escape behaviour.",
+          "gate": "Go for consistent order after reviewing initial focus. Verify Enter cannot trigger unintended removal, Tab order matches visual order and a failed submit preserves the form."
+        }
+      ]
+    },
+    {
+      "id": "Pagination",
+      "title": "Pagination",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Pagination.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Pagination",
+      "before": "migrations.html#Pagination",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Pagination",
+          "change": "Review the position of the page count between two Regular actions. Preserve native links, callback navigation and the disabled boundaries."
+        }
+      ]
+    },
+    {
+      "id": "PlaybackTimeline",
+      "title": "Playback Timeline",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/PlaybackTimeline.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#PlaybackTimeline",
+      "before": "migrations.html#PlaybackTimeline",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Playback Timeline",
+          "change": "Pair the shared title Label with a compact progress track. The artwork uses the Button spring. Keep scrubbing, elapsed time and remaining time on the timeline."
+        }
+      ]
+    },
+    {
+      "id": "WorkActions",
+      "title": "Action groups",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/WorkActions.svelte",
+        "src/lib/ui/components/ReactionActions.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#WorkActions",
+      "before": "migrations.html#WorkActions",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Action groups",
+          "keep": "Keep individual reaction targets, rating behaviour, permissions and disabled actions in their feature.",
+          "change": "Reuse Field Item action groups for work commands and reactions. Review the placement of the groups and their triggers here."
+        }
+      ]
+    },
+    {
+      "id": "WorkMenu",
+      "title": "Menu",
+      "layer": "components",
+      "status": "Approved",
+      "sourceFiles": [
+        "src/lib/ui/components/WorkMenu.svelte",
+        "src/lib/ui/components/RowFilter.svelte",
+        "src/lib/ui/components/ChoiceGroup.svelte",
+        "src/lib/ui/components/RowStyleMenu.svelte"
+      ],
+      "afterFiles": [
+        "RowMenu.svelte",
+        "MenuFieldBranch.svelte",
+        "MenuFilterItems.svelte",
+        "RowArtworkItems.svelte",
+        "ChoiceGroup.svelte",
+        "row-facets.svelte.ts"
+      ],
+      "after": "index.html?view=inventory#WorkMenu",
+      "before": "migrations.html#WorkMenu",
+      "replaces": [
+        "ChoiceGroup",
+        "RowFilter",
+        "RowStyleMenu"
+      ],
+      "note": "Approved 18 December 2026. Row and Library filter parity depends on source capability; artwork overrides remain Admin-only.",
+      "reviewChanges": [
+        {
+          "title": "One menu system",
+          "keep": "Filter behavior is owned by each data source, not the menu. Only show supported filters, retain source-backed selections and keep administrator actions role-gated.",
+          "change": "Media actions and row or Library filters share the same menu layout. Compact Field Items handle row choices, with artwork overrides inside Admin."
+        }
+      ]
+    },
+    {
+      "id": "MediaCard",
+      "title": "Media Card",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/MediaCard.svelte",
+        "src/lib/ui/cards/editor/CardLayoutEditor.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#MediaCard",
+      "before": "migrations.html#MediaCard",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Badges",
+          "keep": "Keep the chosen corners, Glass, score meaning and personalisation. Ratings and taste scores open their existing actions. For You uses the shared shimmer with its artwork accent without entering Busy. Runtime and year use the shared Static mode and remain readable labels.",
+          "change": "Keep the card’s original 28 px height across More, rating, taste and metadata. Reuse the editor’s field icons, 14 px glyphs, 11/700 for plain labels, and Button feedback. Friends keep their avatars inside the same Glass pill. More uses the same 8 px of extra width as other icon pills.",
+          "remove": "Retire per-caller glyph sizes, fractional end padding and independent scale rules now that cards and buttons share one spring. Use the shared fade and scale when hover feedback is enabled. Press and focus remain for actionable badges only.",
+          "plan": "Render every pill through Button. Use a span for read-only metadata, a link for friend activity and buttons for actions. Move the overlay with the artwork. Account for the card scale when sizing the hovered pill and its Glass cutout. Let the slot reserve enough space for the new pill and menu. Retain the For You indicator and reduced-motion handling.",
+          "gate": "Check that More, rating, match, For You and metadata stay at 28 px when Small changes size. Check all four corners, long titles, missing metrics, keyboard activation, zoom, bright artwork, touch and simultaneous badges without covering Play."
+        },
+        {
+          "title": "Media cards",
+          "keep": "Keep MediaCard, Shelf, caption preferences, search identity and the artwork fallback. Leave the artwork link separate from its actions.",
+          "change": "Reserve the centre for Play and the top corner for More. Let the two badges in each row share the remaining width. Give short banners enough height to fit the controls.",
+          "remove": "Remove fixed corner widths that let long labels crowd the opposite corner. Keep each badge in its assigned position.",
+          "plan": "Drive artwork sampling and badge clearance from the shared action sizes. Allow the layout to grow to fit the controls. Preserve openAt, primaryAction, reload links, bulk selection and pointer admission. Keep IdentityCard and PartyCard separate. Both already compose CardBackground. Keep review and detail expansion in CardExpansion.",
+          "gate": "Compare narrow banners, posters and cards without artwork. Can you still reach Play, open More and read the badges without overlap? Check keyboard reveal and touch."
+        }
+      ]
+    },
+    {
+      "id": "DetailCard",
+      "title": "Detail Card",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/DetailCard.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#DetailCard",
+      "before": "migrations.html#DetailCard",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Detail Card",
+          "change": "Pair a Large Label with the existing leading slot, body and optional menu. Compare stacked and inline layouts. Preserve keyboard expansion and focus return."
+        }
+      ]
+    },
+    {
+      "id": "IdentityCard",
+      "title": "Identity Card",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/IdentityCard.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#IdentityCard",
+      "before": "migrations.html#IdentityCard",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Identity Card",
+          "change": "Use a single glass frame for the identity, optional actions and progress. Let actions wrap when the name and status need the extra width."
+        }
+      ]
+    },
+    {
+      "id": "PartyCard",
+      "title": "Party Card",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/PartyCard.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#PartyCard",
+      "before": "migrations.html#PartyCard",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Party Card",
+          "change": "Keep the participant stack and playback footer together. Use the shared spring for the participant lift. Embedded sessions share their parent’s glass."
+        }
+      ]
+    },
+    {
+      "id": "account.identity",
+      "title": "Identity row",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/auth/ui/AccountIdentity.svelte",
+        "src/lib/ui/components/ActivityHeader.svelte"
+      ],
+      "afterFiles": [
+        "IdentityRow.svelte"
+      ],
+      "after": "index.html?view=inventory#account.identity",
+      "before": "migrations.html#account.identity",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Identity row",
+          "keep": "Status, optional detail, trailing time and native profile links stay with their callers.",
+          "change": "Use one Avatar and Label row for accounts and activity. Activity can link to a profile and reserve the avatar space when hidden."
+        }
+      ]
+    },
+    {
+      "id": "AccountFields",
+      "title": "Account Fields",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/AccountFields.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#AccountFields",
+      "before": "migrations.html#AccountFields",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Account Fields",
+          "change": "Review field order, grouping and validation in sign-in and registration. Keep native password handling, descriptions and submit behaviour."
+        }
+      ]
+    },
+    {
+      "id": "Dialog",
+      "title": "Dialog",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Dialog.svelte",
+        "src/lib/ui/components/MetadataEditor.svelte",
+        "src/lib/ui/components/RequestDialog.svelte"
+      ],
+      "afterFiles": [
+        "DialogSpecimen.svelte"
+      ],
+      "after": "index.html?view=inventory#Dialog",
+      "before": "migrations.html#Dialog",
+      "replaces": [],
+      "note": "Standard and Wide share the proposed shell. Compact Alert has Cancel and Continue, no cross, and a 20% backdrop. Alert button contrast is still open; no lighter button treatment was applied.",
+      "reviewChanges": [
+        {
+          "title": "One glass dialog, two widths",
+          "keep": "Use real dialog focus and escape behavior. Long content scrolls between the heading and actions. Reader, card expansion, media detail and popovers keep their own layout.",
+          "change": "Standard and Wide use the approved dark glass, Heading Label, and shared Button actions. Width follows the workflow, not a separate design. Alert is compact, with Cancel and Continue in glass and no separate close button."
+        }
+      ]
+    },
+    {
+      "id": "Toast",
+      "title": "Toast",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Toast.svelte",
+        "src/app.css",
+        "src/lib/ui/components/NotificationToasts.svelte",
+        "src/routes/+layout.svelte",
+        "src/lib/features.ts",
+        "src/lib/ui/controls/notification-toasts.ts",
+        "src/lib/ui/controls/ModalToastHost.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Toast",
+      "before": "migrations.html#Toast",
+      "replaces": [
+        "PlainToast"
+      ],
+      "note": "Keep the rich glass deck and notification host. Plain styling remains available until the Rich notifications flag is retired.",
+      "reviewChanges": [
+        {
+          "title": "Notification actions",
+          "keep": "Keep the rich glass deck, artwork, avatars, live announcements, persistent notices and separate inbox read state. NotificationToasts stays in the app shell.",
+          "change": "Use one small action size for Retry, View and Dismiss. Give the close icon a full target and let actions wrap below long messages.",
+          "remove": "Retire the plain toast layout only after Rich notifications becomes standard and the flag is retired. Consolidate the 24 px close override, extra action tint and report retry styling.",
+          "plan": "Keep both flag paths working during rollout. Apply shared actions to rich notifications. Keep retry coalescing, hidden states, focus restoration, timed versus persistent notices and modal hosts where they are. Leave clickable toast copy and nested avatar links separate.",
+          "gate": "Go after checking 44 px coarse targets, long errors, retry while busy, dismissal during a retry, and simultaneous dialog, menu and toast visibility."
+        }
+      ]
+    },
+    {
+      "id": "EmptyState",
+      "title": "Empty State",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/EmptyState.svelte",
+        "src/routes/+layout.svelte",
+        "src/routes/+error.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#EmptyState",
+      "before": "migrations.html#EmptyState",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Empty shelves",
+          "keep": "Keep Shelf’s loading, error and filtered states distinct. Keep configured sections and all existing capability checks.",
+          "change": "Collapse empty server-only rails on the tracking-only overview. Compose one EmptyState with an available next action.",
+          "remove": "Remove repeated empty messages when the member has no server library. Keep explicit empty results after filtering.",
+          "plan": "Use existing member capabilities and resolved results. Offer Discover only for enabled sources, otherwise offer an available search or tracking path. Keep empty results visible in expanded views. Avoid adding provider requests to decide presentation.",
+          "gate": "Go for confirmed empty overviews. Check deferred loads, permission failures, refresh, filtered lists, newly added items and accounts without a discovery source. Do not infer missing access from zero results."
+        }
+      ]
+    },
+    {
+      "id": "MetricGrid",
+      "title": "Facts and metrics",
+      "layer": "components",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/MetricGrid.svelte",
+        "src/lib/ui/components/FactList.svelte"
+      ],
+      "afterFiles": [
+        "DataDisplay.svelte"
+      ],
+      "after": "index.html?view=inventory#MetricGrid",
+      "before": "migrations.html#MetricGrid",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Facts and metrics",
+          "keep": "Keep external fact links, linked metric captions, comparisons, localised numbers and an explicit missing value. Zero remains a value.",
+          "change": "Use one definition list with two layouts. Rows pair a caption with a value. The grid uses the same labels with a larger value and optional progress."
+        },
+        {
+          "title": "Insights",
+          "keep": "Use the grid for headline numbers and rows for details. Keep charts in ChartView. Preserve sparse and unknown values.",
+          "change": "Use the metric detail slot to distinguish prediction from evidence and explain why recent searches can appear before daily totals.",
+          "remove": "Replace “held out” with plain language and remove fixed plural suffixes from counts.",
+          "plan": "Keep calculations untouched. Explain the title exclusion only when withheld is set. Apply singular and plural rules for zero, one and many. Keep chart drill-down links, unknown values and keyboard selection.",
+          "gate": "Go for copy and count formatting. Check absent scores, withheld titles, sparse histories, one result and delayed aggregation. Avoid implying a refresh time the server does not guarantee."
+        }
+      ]
+    },
+    {
+      "id": "Shelf",
+      "title": "Shelf",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Shelf.svelte",
+        "src/lib/ui/mixed-card.ts",
+        "src/lib/ui/shelves/progress-experiment.svelte.ts",
+        "src/routes/progress-experiment/+page.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Shelf",
+      "before": "migrations.html#Shelf",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Context menus",
+          "keep": "Keep the shared menu controller for nesting, focus and dismissal. Filters, row actions and admin overrides now share one entry.",
+          "change": "Show Arrange and the permitted list command under More. Show Filters only when filter groups exist.",
+          "remove": "Stop routing list management through the filter trigger. Leave permission checks and delete confirmation with the list owner.",
+          "plan": "Use the same menu actions in both shelf header layouts. Keep permissions and command handlers with the list. The planning hint shows the existing path to Plan to watch.",
+          "gate": "Go for custom grids only. Verify Arrange, read-only lists, bulk selection, Reset filters, keyboard return, mobile drill-in and cancellation of pending submenu reads."
+        }
+      ]
+    },
+    {
+      "id": "MediaHero",
+      "title": "Media Hero",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/MediaHero.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#MediaHero",
+      "before": "migrations.html#MediaHero",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Media Hero",
+          "change": "Review artwork alignment, text clearance and action placement together. Keep the missing-art fallback and compact layout."
+        }
+      ]
+    },
+    {
+      "id": "MediaPage",
+      "title": "Media page",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/MediaPage.svelte",
+        "src/routes/for-you/+page.svelte",
+        "src/routes/discover/+page.svelte",
+        "src/routes/search/+page.svelte",
+        "src/routes/library/+page.svelte",
+        "src/routes/progress/+page.svelte",
+        "src/routes/lists/+page.svelte",
+        "src/routes/music/+page.svelte",
+        "src/routes/games/+page.svelte",
+        "src/routes/planning/+page.svelte",
+        "src/lib/ui/pages/MainPageSkeleton.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#MediaPage",
+      "before": "migrations.html#MediaPage",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Media page",
+          "change": "Use the same page frame for the optional hero, navigation and shelves. Test the frame against populated, empty and loading pages."
+        }
+      ]
+    },
+    {
+      "id": "MediaDetails",
+      "title": "Media details",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/MediaDetails.svelte",
+        "src/lib/reading/GroupDetails.svelte",
+        "src/lib/media/Details.svelte",
+        "src/lib/media/DetailRows.svelte",
+        "src/lib/media/Gallery.svelte",
+        "src/lib/media/ArtworkMenu.svelte",
+        "src/lib/reading/Details.svelte",
+        "src/lib/games/Details.svelte",
+        "src/lib/games/ExtraRows.svelte",
+        "src/lib/games/Versions.svelte",
+        "src/lib/games/RemoteDetails.svelte",
+        "src/lib/music/Details.svelte",
+        "src/lib/ui/pages/music.svelte.ts",
+        "src/lib/profile/Details.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#MediaDetails",
+      "before": "migrations.html#MediaDetails",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Media details",
+          "change": "Keep one details layout. The profile examples use its header, section navigation and detail rows with profile-specific content."
+        }
+      ]
+    },
+    {
+      "id": "MediaDetailRows",
+      "title": "Media Detail Rows",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/MediaDetailRows.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#MediaDetailRows",
+      "before": "migrations.html#MediaDetailRows",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Media Detail Rows",
+          "change": "Review row order and the transition to an expanded section. Preserve the section selection and feature-specific data."
+        }
+      ]
+    },
+    {
+      "id": "DetailOverlay",
+      "title": "Detail Overlay",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/DetailOverlay.svelte",
+        "src/lib/media/DetailPanel.svelte",
+        "src/lib/ui/pages/SectionDetails.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#DetailOverlay",
+      "before": "migrations.html#DetailOverlay",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Detail Overlay",
+          "change": "Review nested navigation, edition selection and return behaviour. Preserve the full media layout and scroll position when navigating back."
+        }
+      ]
+    },
+    {
+      "id": "PersistentPlayer",
+      "title": "Media bar",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/PersistentPlayer.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#PersistentPlayer",
+      "before": "migrations.html#PersistentPlayer",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Media bar",
+          "keep": "Keep the timeline, gestures, visibility timers, track menus and player state in PersistentPlayer. Keep the post-play countdown independent.",
+          "change": "Use Clear throughout the media bar. Play, Pause and Stop use Regular. Seek, volume and utility actions use Small. Regular uses 18 px icons and Small uses 16 px. Keep the existing glyph shapes and focus ring. Use the same segment fade as text actions.",
+          "remove": "Remove player-only sizing, radius, scale and 70% SVG opacity. Use the shared 320 ms spring for the existing 1.08× scale.",
+          "plan": "Move only action surfaces into Button. Share visual focus with MediaHero and Reader. Leave the transport grouping, sequence IDs, seek range, audio mode and the invisible Progress gesture target alone.",
+          "gate": "Hold until full-screen, compact audio, long timestamps, subtitles, picture-in-picture and next-episode handoff fit. Test keyboard seek, touch, busy state and the quality menu over a persistent toast."
+        }
+      ]
+    },
+    {
+      "id": "settings.sidebar",
+      "title": "Sidebar",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/settings/redesign/SettingsEditor.svelte",
+        "src/lib/ui/components/JobsSettings.svelte",
+        "src/lib/ui/components/IntegrationSettings.svelte",
+        "src/lib/settings/redesign/AccountAccessControls.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#settings.sidebar",
+      "before": "migrations.html#settings.sidebar",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Sidebars",
+          "keep": "Both drawers already use SettingsSidebar. Keep left and right entry, native dialog focus, progressive blur and the preview dock.",
+          "change": "Reserve equal space on either side of the title. Back stays on the left and the right slot stays available for Save.",
+          "remove": "Remove the separate Browse column layout. Leave the middle slot flexible for a title or picker.",
+          "plan": "Reuse the Settings header grid in Browse. Keep the existing drawer content, navigation and medium selection handlers.",
+          "gate": "Compare Browse with Settings and Saving. Check that the title stays centred, Back and Save remain reachable and long titles fit at narrow widths."
+        }
+      ]
+    },
+    {
+      "id": "ConnectionCard",
+      "title": "Connection Card",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/ConnectionCard.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#ConnectionCard",
+      "before": "migrations.html#ConnectionCard",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Connections",
+          "keep": "Keep provider-specific permissions, independent saves and the disconnect impact check. Keep OperationProgress for active scans.",
+          "change": "Pair each standalone preference with its own Save. Keep the import and export matrix together, with one Save for that group. Identify each action by the preference it updates.",
+          "remove": "Remove detached action rows for single preferences. Keep separate updates independent.",
+          "plan": "Keep each save handler, busy state and permission check with its original provider. Keep the disconnect confirmation separate.",
+          "gate": "Go for presentation only. Verify a change writes exactly one preference, read-only providers cannot submit, retry keeps entered choices and disconnect still previews its effect."
+        }
+      ]
+    },
+    {
+      "id": "ProfilePicker",
+      "title": "Profile picker",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#ProfilePicker",
+      "before": null,
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Profile picker",
+          "keep": "Keep the profile URL, PIN indicator, managed account rules and verification flow. Both parts already reach the same destination.",
+          "change": "Give the image and name one link and one focus ring. Announce the name and PIN requirement once.",
+          "remove": "Remove the second same-destination link. Avoid placing another interactive target inside the artwork link.",
+          "plan": "Use one anchor around a non-interactive artwork rendering and its caption. Preserve hover and focus on the list item, the selection animation and the existing PIN or password branch. Keep Avatar for compact identity contexts.",
+          "gate": "Go if one Tab reaches each profile and either visible part follows the same URL. Check linked profiles, protected profiles, failed images, Back, keyboard activation and management mode."
+        }
+      ]
+    },
+    {
+      "id": "ProfileEditor",
+      "title": "Profile Editor",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/ProfileEditor.svelte",
+        "src/lib/auth/ui/ServiceHeader.svelte",
+        "src/lib/auth/ui/ServiceDisclosure.svelte",
+        "src/lib/auth/ui/JellyfinFields.svelte",
+        "src/lib/providers/trakt/PairingCode.svelte",
+        "src/lib/providers/trakt/AccessFields.svelte",
+        "src/lib/auth/ui/ProfileFields.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#ProfileEditor",
+      "before": "migrations.html#ProfileEditor",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Profile Editor",
+          "change": "Group avatar selection and account fields in the same edit flow. Keep file validation, preview and saving inside the editor."
+        }
+      ]
+    },
+    {
+      "id": "FriendRoster",
+      "title": "Friend Roster",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/FriendRoster.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#FriendRoster",
+      "before": "migrations.html#FriendRoster",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Friend Roster",
+          "change": "Reuse Identity Card for accepted and pending friends. Review the activity line, progress and action placement. Keep removal confirmation separate."
+        }
+      ]
+    },
+    {
+      "id": "Panel",
+      "title": "Popover panel",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Dialog.svelte",
+        "src/lib/ui/components/FriendsPanel.svelte",
+        "src/lib/auth/ui/MemberInvites.svelte",
+        "src/lib/ui/components/NotificationInbox.svelte",
+        "src/lib/ui/components/StreamsPanel.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Panel",
+      "before": null,
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Popover panel",
+          "keep": "The existing Dialog owns positioning, focus and dismissal. Friends, Inbox and Streams keep their own tabs, actions, permissions and loading states.",
+          "change": "One anchored glass panel with a fixed heading, a scrolling body and an optional footer. Switch examples to inspect the same layout in all three workflows."
+        }
+      ]
+    },
+    {
+      "id": "onboarding.services",
+      "title": "Onboarding services",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/auth/ui/ServiceHeader.svelte",
+        "src/lib/auth/ui/ServiceDisclosure.svelte",
+        "src/lib/auth/ui/JellyfinFields.svelte",
+        "src/lib/providers/trakt/PairingCode.svelte",
+        "src/lib/providers/trakt/AccessFields.svelte",
+        "src/lib/auth/ui/ProfileFields.svelte",
+        "src/routes/onboarding/Services.svelte",
+        "src/routes/onboarding/+page.svelte",
+        "src/routes/setup/+page.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#onboarding.services",
+      "before": "migrations.html#onboarding.services",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Onboarding",
+          "keep": "Keep the current sync defaults, required-provider rules and setup flow.",
+          "change": "Show a summary of the selected import categories and export status above Connect Trakt.",
+          "remove": "Remove the need to connect before seeing what the first sync will do.",
+          "plan": "Derive the disclosure from the submitted sync object, including reconnect choices. Keep required-provider rules, progressive form submission and the no-services skip. Preserve the separate admin and TMDB forms and busy announcements.",
+          "gate": "Check optional and required connections, reconnects, no providers and no-script submission. The summary must match the submitted preferences."
+        }
+      ]
+    },
+    {
+      "id": "Header",
+      "title": "Header",
+      "layer": "compositions",
+      "status": "In review",
+      "sourceFiles": [
+        "src/lib/ui/components/Header.svelte",
+        "src/routes/+layout.svelte",
+        "src/routes/+error.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Header",
+      "before": "migrations.html#Header",
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Header",
+          "change": "Use a Regular Clear icon button for the browse menu. Review the placement of branding, navigation and account actions when signed in and out."
+        }
+      ]
+    },
+    {
+      "id": "Spacing",
+      "title": "Spacing & corners",
+      "layer": "foundations",
+      "status": "In review",
+      "sourceFiles": [
+        "src/app.css"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Spacing",
+      "before": null,
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Spacing & corners",
+          "keep": "Keep the 4 px segment inset, 8 px action gap, 12 px form gap and 18 px Glass corners. Nested rows keep the 15 px curve inside a 3 px frame.",
+          "change": "Use shared spacing steps for padding, margins and gaps. Give compact panels 16 px padding, dialogs 24 px and action groups 8 px gaps. Keep action pills, round portraits and artwork corners tied to their own roles.",
+          "remove": "Retire competing 14 px group gaps, 22 px dialog heading margins and per-feature panel corners. Keep safe areas, scrolling clearance and artwork masks responsive.",
+          "plan": "Define spacing once from a 2 px unit. Reuse the existing auth, menu, segment and artwork roles. Keep menu rounding aligned to the device pixel. Use the same tokens when reserving space for controls and their artwork masks.",
+          "gate": "Check shared token changes across all examples. Check wrapping, large text, compact width, keyboard rings, scrolling and touch controls before migration."
+        }
+      ]
+    },
+    {
+      "id": "Typography",
+      "title": "Typography",
+      "layer": "foundations",
+      "status": "In review",
+      "sourceFiles": [
+        "src/app.css",
+        "src/routes/ui-preview/Foundations.svelte"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Typography",
+      "before": null,
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Typography",
+          "keep": "Keep Inter, existing headings and the distinction between a title, description and action. Keep 800 for selected segments and shelf headings.",
+          "change": "Use 12/800 for Regular button labels, 11.5/750 for Small and 11/700 for Badge. Keep the approved heights and padding. Keep 12/800 for selected segments and numeric badges. Keep 12/650 for inactive segments, fields and menu rows. Keep help at 500 and group headings at 700.",
+          "remove": "Retire the square Continue style and remove inherited heading tracking in service rows. Rounded hero Play moves from 14 px to 12 px and keeps weight 800. Keep the wide hero and responsive countdown for display content.",
+          "plan": "Keep the existing type tokens in app.css. Assign font, tracking and line height together by role. Keep labels the same between finishes of the same size. Let text wrap and preserve tabular countdown figures.",
+          "gate": "Check the rendered styles across all uses, long translations, text zoom and the 640 px hero breakpoint."
+        }
+      ]
+    },
+    {
+      "id": "Motion",
+      "title": "Motion & states",
+      "layer": "foundations",
+      "status": "In review",
+      "sourceFiles": [
+        "src/app.css"
+      ],
+      "afterFiles": [],
+      "after": "index.html?view=inventory#Motion",
+      "before": null,
+      "replaces": [],
+      "note": null,
+      "reviewChanges": [
+        {
+          "title": "Interaction states",
+          "keep": "Use the existing segment foreground as the reference. Keep the selected pill, row highlight and toggle track. Keep focus rings on other controls; standalone Button uses its hover look.",
+          "change": "Button ink uses the state scale documented on Button; leave the 75% Rest and full Hover treatment for the other controls. Use one 5% white tint for Glass buttons, unselected segments, menu rows, fields and switches. Glass actions raise their inner highlights and side shading by 10 percentage points. Keep Clear transparent on hover and the selection pill at 20%. Share an 8% wash for momentary press, independent of selection. Use the shared 320 ms spring for scale. Apply 45% once when disabled. Scale all four sizes to 1.08× on hover and focus for both Glass and Clear.",
+          "remove": "Remove icon-specific scale rules, 70% player opacity and 55% disabled segment rule. Keep selection independent of hover.",
+          "plan": "Define one set of foreground, disabled, focus and timing tokens in app.css. Share them through Button, Icon and segment options. Keep selected items at full strength. Keep the hover treatment on Button focus, −2 px focus clearance in clipped rows and 2 px on the switch track. Keep the sliding indicator and row hit areas.",
+          "gate": "Compare computed colour, background, scale, opacity, press and duration across all supported button combinations. Check keyboard contrast, reduced motion, touch and disabled states before adoption."
+        },
+        {
+          "title": "Animations",
+          "keep": "Keep the segment slide, switch movement, panel direction and button feedback. Preserve the way auth panels adjust height and prevent focus in outgoing content.",
+          "change": "Use 160 ms for fades, colour and press, 240 ms for moving controls and panels, and a shared 320 ms spring for cards, badges and buttons. Scale from the centre. Cards peak at 1.027× and settle at 1.02×. Buttons and badges peak at 1.107× and settle at 1.08×. Reduced motion changes state immediately.",
+          "remove": "Retire local timing, delay and competing scale curves. Account for the parent scale on card controls. Remove the extra opacity on player icons.",
+          "plan": "Share --fast, --motion and --ease across CSS and Svelte. Use --media-surface-hover-scale for cards and --action-hover-scale for buttons and badges. Both use --action-scale-motion. Keep the full spring duration on entry and exit. When the pointer or keyboard focus moves mid-bounce, start from the current scale and restore the shared duration if the browser shortens it. Keep the component in charge of direction, distance, focus restoration and disabled states.",
+          "gate": "Verify interrupted transitions, keyboard input, reduced motion, opening and closing in both directions and touch. Slow playback is for inspecting the review only."
+        }
+      ]
+    }
+  ],
+  "historical": [
+    {
+      "id": "AccountFields",
+      "title": "Account Fields",
+      "disposition": "Keep",
+      "target": "AccountFields",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/AccountFields.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#AccountFields",
+      "after": "index.html?view=inventory#AccountFields"
+    },
+    {
+      "id": "ActivityHeader",
+      "title": "Activity Header",
+      "disposition": "Reuse",
+      "target": "account.identity",
+      "targetRelation": "destination",
+      "reason": "Use one Avatar and Label row for accounts and activity. Activity can link to a profile and reserve the avatar space when hidden.",
+      "sources": [
+        "src/lib/ui/components/ActivityHeader.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ActivityHeader",
+      "after": "index.html?view=inventory#ActivityHeader"
+    },
+    {
+      "id": "Avatar",
+      "title": "Avatar",
+      "disposition": "Keep",
+      "target": "Avatar",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Avatar.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Avatar",
+      "after": "index.html?view=inventory#Avatar"
+    },
+    {
+      "id": "AvatarPicker",
+      "title": "Avatar Picker",
+      "disposition": "Local",
+      "target": "ProfileEditor",
+      "targetRelation": "related",
+      "reason": "Only Profile Editor mounts the picker. Keep file reading and validation with the profile form.",
+      "sources": [
+        "src/lib/ui/components/AvatarPicker.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#AvatarPicker",
+      "after": "index.html?view=inventory#ProfileEditor"
+    },
+    {
+      "id": "Brand",
+      "title": "Brand",
+      "disposition": "Merge",
+      "target": "Label",
+      "targetRelation": "destination",
+      "reason": "Use Label with the Coast mark, with or without the wordmark. Keep the original asset.",
+      "sources": [
+        "src/lib/ui/components/Brand.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Brand",
+      "after": "index.html?view=inventory#Label"
+    },
+    {
+      "id": "Button",
+      "title": "Button",
+      "disposition": "Keep",
+      "target": "Button",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Button.svelte",
+        "src/app.css"
+      ],
+      "splits": {},
+      "before": "migrations.html#Button",
+      "after": "index.html?view=inventory#Button"
+    },
+    {
+      "id": "ChoiceGroup",
+      "title": "Choice Group",
+      "disposition": "Merge",
+      "target": "WorkMenu",
+      "targetRelation": "destination",
+      "reason": "Use compact shared Field Items for menu choices; keep radio semantics and keyboard navigation.",
+      "sources": [
+        "src/lib/ui/components/ChoiceGroup.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ChoiceGroup",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "id": "CollectionProjectionSettings",
+      "title": "Collection Projection Settings",
+      "disposition": "Local",
+      "target": "ConnectionCard",
+      "targetRelation": "related",
+      "reason": "Only Connection Card mounts collection preferences. Preserve the reset when the linked account changes.",
+      "sources": [
+        "src/lib/ui/components/CollectionProjectionSettings.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#CollectionProjectionSettings",
+      "after": "index.html?view=inventory#ConnectionCard"
+    },
+    {
+      "id": "ConflictList",
+      "title": "Conflict List",
+      "disposition": "Local",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Only Settings renders pending conflicts. Keep resolution and confirmation inside sync settings.",
+      "sources": [
+        "src/lib/ui/components/ConflictList.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ConflictList",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "ConnectionCard",
+      "title": "Connection Card",
+      "disposition": "Keep",
+      "target": "ConnectionCard",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/ConnectionCard.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ConnectionCard",
+      "after": "index.html?view=inventory#ConnectionCard"
+    },
+    {
+      "id": "DetailCard",
+      "title": "Detail Card",
+      "disposition": "Keep",
+      "target": "DetailCard",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/DetailCard.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#DetailCard",
+      "after": "index.html?view=inventory#DetailCard"
+    },
+    {
+      "id": "DetailOverlay",
+      "title": "Detail Overlay",
+      "disposition": "Keep",
+      "target": "DetailOverlay",
+      "targetRelation": "destination",
+      "reason": "Combines navigation, edition selection and detail panels.",
+      "sources": [
+        "src/lib/ui/components/DetailOverlay.svelte",
+        "src/lib/media/DetailPanel.svelte",
+        "src/lib/ui/pages/SectionDetails.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#DetailOverlay",
+      "after": "index.html?view=inventory#DetailOverlay"
+    },
+    {
+      "id": "Dialog",
+      "title": "Dialog",
+      "disposition": "Keep",
+      "target": "Dialog",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Dialog.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Dialog",
+      "after": "index.html?view=inventory#Dialog"
+    },
+    {
+      "id": "EmptyState",
+      "title": "Empty State",
+      "disposition": "Keep",
+      "target": "EmptyState",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/EmptyState.svelte",
+        "src/routes/+layout.svelte",
+        "src/routes/+error.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#EmptyState",
+      "after": "index.html?view=inventory#EmptyState"
+    },
+    {
+      "id": "FactList",
+      "title": "Fact List",
+      "disposition": "Reuse",
+      "target": "MetricGrid",
+      "targetRelation": "destination",
+      "reason": "Use one definition list with two layouts. Rows pair a caption with a value. The grid uses the same labels with a larger value and optional progress.",
+      "sources": [
+        "src/lib/ui/components/FactList.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FactList",
+      "after": "index.html?view=inventory#FactList"
+    },
+    {
+      "id": "Field",
+      "title": "Field (old)",
+      "disposition": "Keep",
+      "target": "Field",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Field.svelte",
+        "src/app.css"
+      ],
+      "splits": {},
+      "before": "migrations.html#Field",
+      "after": "index.html?view=inventory#Field"
+    },
+    {
+      "id": "FormActions",
+      "title": "Form Actions",
+      "disposition": "Keep",
+      "target": "FormActions",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/FormActions.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FormActions",
+      "after": "index.html?view=inventory#FormActions"
+    },
+    {
+      "id": "FriendRoster",
+      "title": "Friend Roster",
+      "disposition": "Keep",
+      "target": "FriendRoster",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/FriendRoster.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FriendRoster",
+      "after": "index.html?view=inventory#FriendRoster"
+    },
+    {
+      "id": "FriendsPanel",
+      "title": "Friends Panel",
+      "disposition": "Example",
+      "target": "Panel",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Popover panel.",
+      "sources": [
+        "src/lib/ui/components/FriendsPanel.svelte",
+        "src/lib/auth/ui/MemberInvites.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FriendsPanel",
+      "after": "index.html?view=inventory#FriendsPanel"
+    },
+    {
+      "id": "Header",
+      "title": "Header",
+      "disposition": "Keep",
+      "target": "Header",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Header.svelte",
+        "src/routes/+layout.svelte",
+        "src/routes/+error.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Header",
+      "after": "index.html?view=inventory#Header"
+    },
+    {
+      "id": "Heading",
+      "title": "Heading",
+      "disposition": "Merge",
+      "target": "Label",
+      "targetRelation": "destination",
+      "reason": "Use the Heading size in Label inside a semantic heading. Retire the separate Row, Page and Title variants; keep page layout and controls with their owner.",
+      "sources": [
+        "src/lib/ui/components/Heading.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Heading",
+      "after": "index.html?view=inventory#Label"
+    },
+    {
+      "id": "Icon",
+      "title": "Icon",
+      "disposition": "Reuse",
+      "target": "Label",
+      "targetRelation": "destination",
+      "reason": "Use Label in icon-only mode. Keep the glyph renderer and its artwork internal.",
+      "sources": [
+        "src/lib/ui/components/Icon.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Icon",
+      "after": "index.html?view=inventory#Label"
+    },
+    {
+      "id": "IdentityCard",
+      "title": "Identity Card",
+      "disposition": "Keep",
+      "target": "IdentityCard",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/IdentityCard.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#IdentityCard",
+      "after": "index.html?view=inventory#IdentityCard"
+    },
+    {
+      "id": "InlineField",
+      "title": "Inline Field",
+      "disposition": "Reuse",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Keep the inline input layout, label and focus behaviour in Field Item. Field owns grouped glass.",
+      "sources": [
+        "src/lib/ui/components/InlineField.svelte",
+        "src/lib/ui/cards/editor/PreviewValueInput.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#InlineField",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "IntegrationSettings",
+      "title": "Integration Settings",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Sidebar.",
+      "sources": [
+        "src/lib/ui/components/IntegrationSettings.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#IntegrationSettings",
+      "after": "index.html?view=inventory#IntegrationSettings"
+    },
+    {
+      "id": "JobSchedule",
+      "title": "Job Schedule",
+      "disposition": "Local",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Only Jobs Settings mounts this task editor. Keep scheduling, commands and validation together.",
+      "sources": [
+        "src/lib/ui/components/JobSchedule.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#JobSchedule",
+      "after": "index.html?view=inventory#JobsSettings"
+    },
+    {
+      "id": "JobsSettings",
+      "title": "Jobs Settings",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Sidebar.",
+      "sources": [
+        "src/lib/ui/components/JobsSettings.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#JobsSettings",
+      "after": "index.html?view=inventory#JobsSettings"
+    },
+    {
+      "id": "MediaActivity",
+      "title": "Media Activity",
+      "disposition": "Local",
+      "target": "MediaDetailRows",
+      "targetRelation": "related",
+      "reason": "The media detail section renders a list of Detail Cards. Keep fetching and cancellation in that section.",
+      "sources": [
+        "src/lib/ui/components/MediaActivity.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MediaActivity",
+      "after": "index.html?view=inventory#MediaDetailRows"
+    },
+    {
+      "id": "MediaCard",
+      "title": "Media Card",
+      "disposition": "Keep",
+      "target": "MediaCard",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/MediaCard.svelte",
+        "src/lib/ui/cards/editor/CardLayoutEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MediaCard",
+      "after": "index.html?view=inventory#MediaCard"
+    },
+    {
+      "id": "MediaDetailRows",
+      "title": "Media Detail Rows",
+      "disposition": "Keep",
+      "target": "MediaDetailRows",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/MediaDetailRows.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MediaDetailRows",
+      "after": "index.html?view=inventory#MediaDetailRows"
+    },
+    {
+      "id": "MediaDetails",
+      "title": "Media Details",
+      "disposition": "Keep",
+      "target": "MediaDetails",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/MediaDetails.svelte",
+        "src/lib/reading/GroupDetails.svelte",
+        "src/lib/media/Details.svelte",
+        "src/lib/media/DetailRows.svelte",
+        "src/lib/media/Gallery.svelte",
+        "src/lib/media/ArtworkMenu.svelte",
+        "src/lib/reading/Details.svelte",
+        "src/lib/games/Details.svelte",
+        "src/lib/games/ExtraRows.svelte",
+        "src/lib/games/Versions.svelte",
+        "src/lib/games/RemoteDetails.svelte",
+        "src/lib/music/Details.svelte",
+        "src/lib/ui/pages/music.svelte.ts"
+      ],
+      "splits": {},
+      "before": "migrations.html#MediaDetails",
+      "after": "index.html?view=inventory#MediaDetails"
+    },
+    {
+      "id": "MediaHero",
+      "title": "Media Hero",
+      "disposition": "Keep",
+      "target": "MediaHero",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/MediaHero.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MediaHero",
+      "after": "index.html?view=inventory#MediaHero"
+    },
+    {
+      "id": "MediaPage",
+      "title": "Media Page",
+      "disposition": "Keep",
+      "target": "MediaPage",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/MediaPage.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MediaPage",
+      "after": "index.html?view=inventory#MediaPage"
+    },
+    {
+      "id": "MetadataEditor",
+      "title": "Metadata Editor",
+      "disposition": "Example",
+      "target": "Dialog",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Dialog.",
+      "sources": [
+        "src/lib/ui/components/MetadataEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MetadataEditor",
+      "after": "index.html?view=inventory#MetadataEditor"
+    },
+    {
+      "id": "MetricGrid",
+      "title": "Metric Grid",
+      "disposition": "Keep",
+      "target": "MetricGrid",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/MetricGrid.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#MetricGrid",
+      "after": "index.html?view=inventory#MetricGrid"
+    },
+    {
+      "id": "NotificationInbox",
+      "title": "Notification Inbox",
+      "disposition": "Example",
+      "target": "Panel",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Popover panel.",
+      "sources": [
+        "src/lib/ui/components/NotificationInbox.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#NotificationInbox",
+      "after": "index.html?view=inventory#NotificationInbox"
+    },
+    {
+      "id": "NotificationToasts",
+      "title": "Notification Toasts",
+      "disposition": "Feature retained",
+      "target": "Toast",
+      "targetRelation": "related",
+      "workflow": "Notification delivery",
+      "reason": "Keep the app shell’s notification host and rich glass deck. Preserve queueing, dismissal, announcements, modal handoff and the richToasts flag. Only the plain presentation is a migration candidate.",
+      "sources": [
+        "src/lib/ui/components/NotificationToasts.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#NotificationToasts",
+      "after": "index.html?view=inventory#Toast"
+    },
+    {
+      "id": "OperationProgress",
+      "title": "Operation Progress",
+      "disposition": "Keep",
+      "target": "OperationProgress",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/OperationProgress.svelte",
+        "src/lib/auth/ui/ImportRow.svelte",
+        "src/lib/ui/components/ConnectionCard.svelte",
+        "src/routes/onboarding/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#OperationProgress",
+      "after": "index.html?view=inventory#OperationProgress"
+    },
+    {
+      "id": "Pagination",
+      "title": "Pagination",
+      "disposition": "Keep",
+      "target": "Pagination",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Pagination.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Pagination",
+      "after": "index.html?view=inventory#Pagination"
+    },
+    {
+      "id": "PartyCard",
+      "title": "Party Card",
+      "disposition": "Keep",
+      "target": "PartyCard",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/PartyCard.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#PartyCard",
+      "after": "index.html?view=inventory#PartyCard"
+    },
+    {
+      "id": "PartyMenu",
+      "title": "Party Menu",
+      "disposition": "Local",
+      "target": "Panel",
+      "targetRelation": "related",
+      "reason": "Keep Party Menu inside Synced Controls in Friends Panel. Preserve host permissions and participant controls.",
+      "sources": [
+        "src/lib/ui/components/PartyMenu.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#PartyMenu",
+      "after": "index.html?view=inventory#FriendsPanel"
+    },
+    {
+      "id": "PersistentPlayer",
+      "title": "Persistent Player",
+      "disposition": "Keep",
+      "target": "PersistentPlayer",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/PersistentPlayer.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#PersistentPlayer",
+      "after": "index.html?view=inventory#PersistentPlayer"
+    },
+    {
+      "id": "PlaybackTimeline",
+      "title": "Playback Timeline",
+      "disposition": "Keep",
+      "target": "PlaybackTimeline",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/PlaybackTimeline.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#PlaybackTimeline",
+      "after": "index.html?view=inventory#PlaybackTimeline"
+    },
+    {
+      "id": "ProfileEditor",
+      "title": "Profile Editor",
+      "disposition": "Keep",
+      "target": "ProfileEditor",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/ProfileEditor.svelte",
+        "src/lib/auth/ui/ServiceHeader.svelte",
+        "src/lib/auth/ui/ServiceDisclosure.svelte",
+        "src/lib/auth/ui/JellyfinFields.svelte",
+        "src/lib/providers/trakt/PairingCode.svelte",
+        "src/lib/providers/trakt/AccessFields.svelte",
+        "src/lib/auth/ui/ProfileFields.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ProfileEditor",
+      "after": "index.html?view=inventory#ProfileEditor"
+    },
+    {
+      "id": "ProfileRecap",
+      "title": "Profile Recap",
+      "disposition": "Local",
+      "target": "MediaDetails",
+      "targetRelation": "related",
+      "reason": "Profile details alone render this paragraph. Keep the period and comparison formatting there.",
+      "sources": [
+        "src/lib/ui/components/ProfileRecap.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ProfileRecap",
+      "after": "index.html?view=inventory#profile.identity"
+    },
+    {
+      "id": "ProgressBar",
+      "title": "Progress Bar",
+      "disposition": "Merge",
+      "target": "OperationProgress",
+      "targetRelation": "destination",
+      "reason": "Hold for design approval. Keep the slim progress track in Reader, Identity Card and Playback Timeline until the shared progress renderer preserves fractional values, colours and seeking. Keep job counts and indeterminate progress separate.",
+      "sources": [
+        "src/lib/ui/components/ProgressBar.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ProgressBar",
+      "after": "index.html?view=inventory#OperationProgress"
+    },
+    {
+      "id": "ProgressiveBlur",
+      "title": "Progressive Blur",
+      "disposition": "Keep",
+      "target": "ProgressiveBlur",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/ProgressiveBlur.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ProgressiveBlur",
+      "after": "index.html?view=inventory#ProgressiveBlur"
+    },
+    {
+      "id": "ProviderAutomation",
+      "title": "Provider Automation",
+      "disposition": "Local",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Only Integration Settings mounts the provider automation panel. Keep its provider-specific state there.",
+      "sources": [
+        "src/lib/ui/components/ProviderAutomation.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ProviderAutomation",
+      "after": "index.html?view=inventory#IntegrationSettings"
+    },
+    {
+      "id": "QueueList",
+      "title": "Queue List",
+      "disposition": "Local",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Keep the failed queue, filter and retry actions in Settings Editor. Jobs Settings renders scheduled jobs separately.",
+      "sources": [
+        "src/lib/ui/components/QueueList.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#QueueList",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "Rating",
+      "title": "Rating",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Rating is an Action group in Field Item. Preserve half-star input, named keyboard targets, and repeat-to-clear.",
+      "sources": [
+        "src/lib/ui/components/Rating.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Rating",
+      "after": "index.html?view=inventory#Rating"
+    },
+    {
+      "id": "ReactionActions",
+      "title": "Reaction Actions",
+      "disposition": "Reuse",
+      "target": "WorkActions",
+      "targetRelation": "destination",
+      "reason": "Reuse Field Item action groups for work commands and reactions. Review the placement of the groups and their triggers here.",
+      "sources": [
+        "src/lib/ui/components/ReactionActions.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#ReactionActions",
+      "after": "index.html?view=inventory#ReactionActions"
+    },
+    {
+      "id": "RecommendAction",
+      "title": "Recommend Action",
+      "disposition": "Local",
+      "target": "WorkActions",
+      "targetRelation": "related",
+      "reason": "Both triggers are in Work Actions. Keep the friend picker and send flow private to that action.",
+      "sources": [
+        "src/lib/ui/components/RecommendAction.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#RecommendAction",
+      "after": "index.html?view=inventory#WorkActions"
+    },
+    {
+      "id": "RequestDialog",
+      "title": "Request Dialog",
+      "disposition": "Example",
+      "target": "Dialog",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Dialog.",
+      "sources": [
+        "src/lib/ui/components/RequestDialog.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#RequestDialog",
+      "after": "index.html?view=inventory#RequestDialog"
+    },
+    {
+      "id": "RowFilter",
+      "title": "Row Filter",
+      "disposition": "Merge",
+      "target": "WorkMenu",
+      "targetRelation": "destination",
+      "reason": "Row and Library filters use the shared menu, with source-owned filter state.",
+      "sources": [
+        "src/lib/ui/components/RowFilter.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#RowFilter",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "id": "RowStyleMenu",
+      "title": "Row Style Menu",
+      "disposition": "Merge",
+      "target": "WorkMenu",
+      "targetRelation": "destination",
+      "reason": "Place artwork overrides in the unified row menu’s Admin section. Shelf still owns its layout settings.",
+      "sources": [
+        "src/lib/ui/components/RowStyleMenu.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#RowStyleMenu",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "id": "SegmentedControl",
+      "title": "Segmented Control",
+      "disposition": "Keep",
+      "target": "SegmentedControl",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/SegmentedControl.svelte",
+        "src/lib/auth/ui/SegmentPanels.svelte",
+        "src/lib/ui/cards/editor/SettingsPanels.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#SegmentedControl",
+      "after": "index.html?view=inventory#SegmentedControl"
+    },
+    {
+      "id": "Shelf",
+      "title": "Shelf",
+      "disposition": "Keep",
+      "target": "Shelf",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/Shelf.svelte",
+        "src/lib/ui/mixed-card.ts",
+        "src/lib/ui/shelves/progress-experiment.svelte.ts",
+        "src/routes/progress-experiment/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Shelf",
+      "after": "index.html?view=inventory#Shelf"
+    },
+    {
+      "id": "SocialControls",
+      "title": "Social Controls",
+      "disposition": "Local",
+      "target": "MediaCard",
+      "targetRelation": "related",
+      "reason": "Only Media Card renders the friend stack. Keep avatar links and overflow inside the card.",
+      "sources": [
+        "src/lib/ui/components/SocialControls.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#SocialControls",
+      "after": "index.html?view=inventory#MediaCard"
+    },
+    {
+      "id": "StreamsPanel",
+      "title": "Streams Panel",
+      "disposition": "Example",
+      "target": "Panel",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Popover panel.",
+      "sources": [
+        "src/lib/ui/components/StreamsPanel.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#StreamsPanel",
+      "after": "index.html?view=inventory#StreamsPanel"
+    },
+    {
+      "id": "TextLink",
+      "title": "Text Link",
+      "disposition": "Reuse",
+      "target": "Label",
+      "targetRelation": "destination",
+      "reason": "Use Label’s native link mode for destinations. Keep disclosure and dialog actions in a real Button.",
+      "sources": [
+        "src/lib/ui/components/TextLink.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#TextLink",
+      "after": "index.html?view=inventory#Label"
+    },
+    {
+      "id": "Toast",
+      "title": "Rich glass toast",
+      "disposition": "Keep",
+      "target": "Toast",
+      "targetRelation": "destination",
+      "reason": "Keep the glass presentation and shared Toast renderer. See Plain toast layout for the older appearance.",
+      "sources": [
+        "src/lib/ui/components/Toast.svelte",
+        "src/app.css"
+      ],
+      "splits": {},
+      "before": "migrations.html#Toast",
+      "after": "index.html?view=inventory#Toast"
+    },
+    {
+      "id": "Toggle",
+      "title": "Toggle",
+      "disposition": "Reuse",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Reuse the native switch and its bindings in Field Item. Keep the settings track and thumb, optional caption and keyboard behaviour.",
+      "sources": [
+        "src/lib/ui/components/Toggle.svelte",
+        "src/lib/ui/cards/editor/PreviewToggle.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#Toggle",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "WorkActions",
+      "title": "Work Actions",
+      "disposition": "Keep",
+      "target": "WorkActions",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/WorkActions.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#WorkActions",
+      "after": "index.html?view=inventory#WorkActions"
+    },
+    {
+      "id": "WorkListActions",
+      "title": "Work List Actions",
+      "disposition": "Local",
+      "target": "WorkMenu",
+      "targetRelation": "related",
+      "reason": "The two work menu presenters share this list submenu. Keep one internal implementation for both.",
+      "sources": [
+        "src/lib/ui/components/WorkListActions.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#WorkListActions",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "id": "WorkMenu",
+      "title": "Work Menu",
+      "disposition": "Keep",
+      "target": "WorkMenu",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/components/WorkMenu.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#WorkMenu",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "id": "settings.analytics",
+      "title": "Activity dashboard",
+      "disposition": "Feature retained",
+      "target": "MetricGrid",
+      "targetRelation": "related",
+      "workflow": "Activity and analytics",
+      "reason": "Analytics views; Metric Grid owns reusable metric presentation.",
+      "sources": [
+        "src/lib/analytics/Dashboard.svelte",
+        "src/lib/analytics/ReportView.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#settings.analytics",
+      "after": "index.html?view=inventory#MetricGrid"
+    },
+    {
+      "id": "account.surface",
+      "title": "Glass field surface",
+      "disposition": "Keep",
+      "target": "account.surface",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/auth/ui/AuthSurface.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#account.surface",
+      "after": "index.html?view=inventory#account.surface"
+    },
+    {
+      "id": "account.identity",
+      "title": "Account identity row",
+      "disposition": "Keep",
+      "target": "account.identity",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/auth/ui/AccountIdentity.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#account.identity",
+      "after": "index.html?view=inventory#account.identity"
+    },
+    {
+      "id": "settings.sidebar",
+      "title": "Settings sidebar",
+      "disposition": "Keep",
+      "target": "settings.sidebar",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/settings/redesign/SettingsEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#settings.sidebar",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "settings.controls",
+      "title": "Settings controls",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Show the remaining policy and seasonal groups in Settings. Move individual controls to Field (including picker and toggle modes) and Disclosure row.",
+      "sources": [
+        "src/lib/settings/SettingsField.svelte",
+        "src/lib/settings/SettingsChoice.svelte",
+        "src/lib/settings/SettingsSwitch.svelte",
+        "src/lib/settings/SettingsGroup.svelte",
+        "src/lib/settings/SeasonalEffectsSettings.svelte",
+        "src/lib/analytics/CollectionPolicy.svelte"
+      ],
+      "splits": {
+        "field": "FieldItem",
+        "choice": "Field",
+        "switch": "FieldItem",
+        "disclosure": "editor.disclosure"
+      },
+      "before": "migrations.html#settings.controls",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "admin.invites",
+      "title": "Invitations",
+      "disposition": "Feature retained",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "workflow": "Member administration",
+      "reason": "Invite management and its save/revoke workflow.",
+      "sources": [
+        "src/lib/settings/redesign/AdminInviteSettings.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.invites",
+      "after": "index.html?view=inventory#admin.member"
+    },
+    {
+      "id": "admin.member",
+      "title": "Member access",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Sidebar.",
+      "sources": [
+        "src/lib/settings/redesign/AccountAccessControls.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.member",
+      "after": "index.html?view=inventory#admin.member"
+    },
+    {
+      "id": "admin.permissions",
+      "title": "Feature permissions",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Review permissions within member access. Keep its independent save operation.",
+      "sources": [
+        "src/lib/settings/MemberFeaturePermissions.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.permissions",
+      "after": "index.html?view=inventory#admin.member"
+    },
+    {
+      "id": "admin.demand",
+      "title": "Missing titles",
+      "disposition": "Feature retained",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "workflow": "Administrator catalogue",
+      "reason": "Missing-title reports and administrator actions.",
+      "sources": [
+        "src/lib/settings/AdminDemand.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.demand",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "editor.picker",
+      "title": "Personalisation picker",
+      "disposition": "Reuse",
+      "target": "Field",
+      "targetRelation": "destination",
+      "reason": "Keep the personalisation picker as the basis for Field. Consolidate its standalone API while retaining editable values, resets, placement and keyboard behaviour. Preserve the submitted form value when moving legacy native selects to Picker.",
+      "sources": [
+        "src/lib/ui/cards/editor/PreviewSelect.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#editor.picker",
+      "after": "index.html?view=inventory#Field"
+    },
+    {
+      "id": "editor.disclosure",
+      "title": "Disclosure row",
+      "disposition": "Keep",
+      "target": "editor.disclosure",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/ui/cards/editor/PreviewDisclosure.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#editor.disclosure",
+      "after": "index.html?view=inventory#editor.disclosure"
+    },
+    {
+      "id": "editor.separator",
+      "title": "Glass separator",
+      "disposition": "Keep",
+      "target": "editor.separator",
+      "targetRelation": "destination",
+      "reason": "Keep the reusable divider independent of the glass surface.",
+      "sources": [
+        "src/lib/auth/ui/GlassSeparator.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#editor.separator",
+      "after": "index.html?view=inventory#editor.separator"
+    },
+    {
+      "id": "editor.personalise",
+      "title": "Personalise",
+      "disposition": "Feature retained",
+      "target": "MediaCard",
+      "targetRelation": "related",
+      "workflow": "Card editor",
+      "reason": "Feature workflow composing approved Field, Segment and Disclosure; not a reusable variant of any one.",
+      "sources": [
+        "src/lib/ui/cards/editor/CardLayoutEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#editor.personalise",
+      "after": "index.html?view=inventory#MediaCard"
+    },
+    {
+      "id": "onboarding.services",
+      "title": "Service connection row",
+      "disposition": "Keep",
+      "target": "onboarding.services",
+      "targetRelation": "destination",
+      "reason": "Retained as its own inventory entry.",
+      "sources": [
+        "src/lib/auth/ui/ServiceHeader.svelte",
+        "src/lib/auth/ui/ServiceDisclosure.svelte",
+        "src/lib/auth/ui/JellyfinFields.svelte",
+        "src/lib/providers/trakt/PairingCode.svelte",
+        "src/lib/providers/trakt/AccessFields.svelte",
+        "src/lib/auth/ui/ProfileFields.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#onboarding.services",
+      "after": "index.html?view=inventory#onboarding.services"
+    },
+    {
+      "id": "reading.launch",
+      "title": "Direct reading action",
+      "disposition": "Example",
+      "target": "Button",
+      "targetRelation": "related",
+      "reason": "Read and Continue reading already use Button. Opening, resuming and cancellation belong to the reader.",
+      "sources": [
+        "src/lib/reading/ReadingLaunch.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#reading.launch",
+      "after": "index.html?view=inventory#Button"
+    },
+    {
+      "id": "reading.reader",
+      "title": "Reader",
+      "disposition": "Feature retained",
+      "target": "Dialog",
+      "targetRelation": "related",
+      "workflow": "Reader",
+      "reason": "Full-bleed reading workflow; not the ordinary Wide Dialog.",
+      "sources": [
+        "src/lib/reading/Reader.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#reading.reader",
+      "after": "index.html?view=inventory#Dialog"
+    },
+    {
+      "id": "people.intro",
+      "title": "Person biography",
+      "disposition": "Example",
+      "target": "MediaDetailRows",
+      "targetRelation": "related",
+      "reason": "Person details use the same detail rows. Show biography length and missing artwork there.",
+      "sources": [
+        "src/lib/media/PersonDetails.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#people.intro",
+      "after": "index.html?view=inventory#MediaDetailRows"
+    },
+    {
+      "id": "search.form",
+      "title": "Search forms",
+      "disposition": "Example",
+      "target": "MediaPage",
+      "targetRelation": "related",
+      "reason": "Browse already has Search, Music and Games. Keep idle, results and error cases with those pages.",
+      "sources": [
+        "src/routes/search/+page.svelte",
+        "src/routes/music/+page.svelte",
+        "src/routes/games/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#search.form",
+      "after": "index.html?view=inventory#pages.browse"
+    },
+    {
+      "id": "catalogue.status",
+      "title": "Edition, request and availability",
+      "disposition": "Example",
+      "target": "MediaDetails",
+      "targetRelation": "related",
+      "reason": "Show request, edition and availability cases with media details. Keep request submission separate.",
+      "sources": [
+        "src/lib/media/Details.svelte",
+        "src/routes/library/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#catalogue.status",
+      "after": "index.html?view=inventory#MediaDetails"
+    },
+    {
+      "id": "catalogue.history",
+      "title": "History and selection",
+      "disposition": "Example",
+      "target": "MediaDetails",
+      "targetRelation": "related",
+      "reason": "Show game and reading history and selection as detail examples. Keep the history data and actions in each feature.",
+      "sources": [
+        "src/lib/games/Details.svelte",
+        "src/lib/reading/Details.svelte",
+        "src/lib/media/ManageHistory.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#catalogue.history",
+      "after": "index.html?view=inventory#MediaDetails"
+    },
+    {
+      "id": "account.auth",
+      "title": "Account forms",
+      "disposition": "Feature retained",
+      "target": "AccountFields",
+      "targetRelation": "related",
+      "workflow": "Account access",
+      "reason": "Login, registration, invite/setup and error flows composed from account fields.",
+      "sources": [
+        "src/lib/auth/ui/AccountAccess.svelte",
+        "src/lib/auth/ui/AccountIdentity.svelte",
+        "src/lib/auth/ui/InviterField.svelte",
+        "src/lib/auth/ui/InviteCodeField.svelte",
+        "src/lib/auth/ui/LoginBackdrop.svelte",
+        "src/lib/auth/ui/AuthSurface.svelte",
+        "src/lib/auth/ui/ProfileFields.svelte",
+        "src/lib/auth/ui/SegmentPanels.svelte",
+        "src/lib/auth/ui/ServiceHeader.svelte",
+        "src/lib/auth/ui/ServiceDisclosure.svelte",
+        "src/lib/auth/ui/JellyfinFields.svelte",
+        "src/routes/onboarding/Services.svelte",
+        "src/routes/login/+page.svelte",
+        "src/routes/register/+page.svelte",
+        "src/routes/invite/+page.svelte",
+        "src/routes/setup/+page.svelte",
+        "src/routes/onboarding/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#account.auth",
+      "after": "index.html?view=inventory#AccountFields"
+    },
+    {
+      "id": "account.home-profiles",
+      "title": "Home profile management",
+      "disposition": "Feature retained",
+      "target": "ProfileEditor",
+      "targetRelation": "related",
+      "workflow": "Home profiles",
+      "reason": "Claim, link and manage household profiles; retains profile-specific policy and PIN logic.",
+      "sources": [
+        "src/lib/auth/ui/ProfileManager.svelte",
+        "src/lib/auth/ui/ManagedHomeAccessFields.svelte",
+        "src/lib/settings/HomeProfileSettings.svelte",
+        "src/lib/settings/JellyfinPreferenceFields.svelte",
+        "src/lib/settings/MemberAccessWindows.svelte",
+        "src/lib/settings/MemberDefaultsFields.svelte",
+        "src/lib/settings/MemberFeatureRows.svelte",
+        "src/lib/auth/ui/ProfilePicker.svelte",
+        "src/lib/auth/ui/ProfileArtworkPicker.svelte",
+        "src/lib/auth/ui/ProfilePin.svelte",
+        "src/routes/home-profiles/+page.svelte",
+        "src/routes/home-profiles/claim/+page.svelte",
+        "src/routes/home-profiles/linked/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#account.home-profiles",
+      "after": "index.html?view=inventory#ProfileEditor"
+    },
+    {
+      "id": "settings.rows",
+      "title": "Settings rows and save states",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Normal, saving, failed and unavailable rows are states of the settings editor.",
+      "sources": [
+        "src/lib/settings/redesign/SettingsEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#settings.rows",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "admin.diagnostics",
+      "title": "Diagnostics and disclosure",
+      "disposition": "Example",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "reason": "Show populated and empty diagnostics inside the same settings editor.",
+      "sources": [
+        "src/lib/settings/redesign/SettingsEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.diagnostics",
+      "after": "index.html?view=inventory#settings.sidebar"
+    },
+    {
+      "id": "account.secret",
+      "title": "One-time output",
+      "disposition": "Example",
+      "target": "Field",
+      "targetRelation": "related",
+      "reason": "Use the read-only field example for token and invitation output. Keep reveal, copy and hide behaviour with the feature.",
+      "sources": [
+        "src/lib/settings/redesign/SettingsEditor.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#account.secret",
+      "after": "index.html?view=inventory#Field"
+    },
+    {
+      "id": "admin.backups",
+      "title": "Backups and schedules",
+      "disposition": "Feature retained",
+      "target": "settings.sidebar",
+      "targetRelation": "related",
+      "workflow": "Backups",
+      "reason": "Backup configuration, schedules and restore workflow.",
+      "sources": [
+        "src/lib/backups/BackupSettings.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.backups",
+      "after": "index.html?view=inventory#JobsSettings"
+    },
+    {
+      "id": "admin.benchmark",
+      "title": "Benchmark results",
+      "disposition": "Feature retained",
+      "target": "MetricGrid",
+      "targetRelation": "related",
+      "workflow": "Benchmarks",
+      "reason": "Provider benchmark reports; reusable metrics stay with Metric Grid.",
+      "sources": [
+        "src/lib/benchmarks/BenchmarkSettings.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#admin.benchmark",
+      "after": "index.html?view=inventory#MetricGrid"
+    },
+    {
+      "id": "profile.identity",
+      "title": "Profile identity",
+      "disposition": "Example",
+      "target": "MediaDetails",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Media details.",
+      "sources": [
+        "src/lib/profile/Details.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#profile.identity",
+      "after": "index.html?view=inventory#profile.identity"
+    },
+    {
+      "id": "profile.insights",
+      "title": "Profile and taste insights",
+      "disposition": "Example",
+      "target": "MediaDetails",
+      "targetRelation": "related",
+      "reason": "Keep activity, taste and unknown scores as profile views alongside the existing taste and lists examples.",
+      "sources": [
+        "src/lib/profile/TasteComparison.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#profile.insights",
+      "after": "index.html?view=inventory#profile.identity"
+    },
+    {
+      "id": "pages.browse",
+      "title": "Browse page compositions",
+      "disposition": "Example",
+      "target": "MediaPage",
+      "targetRelation": "related",
+      "reason": "Keep the existing workflow and its behaviour. Review its shared layout under Media page.",
+      "sources": [
+        "src/routes/for-you/+page.svelte",
+        "src/routes/discover/+page.svelte",
+        "src/routes/search/+page.svelte",
+        "src/routes/library/+page.svelte",
+        "src/routes/progress/+page.svelte",
+        "src/routes/lists/+page.svelte",
+        "src/routes/music/+page.svelte",
+        "src/routes/games/+page.svelte",
+        "src/routes/planning/+page.svelte",
+        "src/lib/ui/pages/MainPageSkeleton.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#pages.browse",
+      "after": "index.html?view=inventory#pages.browse"
+    },
+    {
+      "id": "recommendations.dynamic",
+      "title": "Dynamic recommendations",
+      "disposition": "Example",
+      "target": "Shelf",
+      "targetRelation": "related",
+      "reason": "The feed already renders shelves. Show populated, empty and failed rows there and keep ranking in the feed.",
+      "sources": [
+        "src/lib/recommendations/DynamicFeed.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#recommendations.dynamic",
+      "after": "index.html?view=inventory#Shelf"
+    },
+    {
+      "id": "planning.action",
+      "title": "Planning dialog",
+      "disposition": "Example",
+      "target": "Dialog",
+      "targetRelation": "related",
+      "reason": "Show planning as a form dialog with a date and validation. Keep scheduling in the planning action.",
+      "sources": [
+        "src/lib/planning/PlanAction.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#planning.action",
+      "after": "index.html?view=inventory#Dialog"
+    },
+    {
+      "id": "sharing.action",
+      "title": "Sharing dialog",
+      "disposition": "Example",
+      "target": "Dialog",
+      "targetRelation": "related",
+      "reason": "Show sharing as a dialog example. Keep recipient selection and link creation in sharing.",
+      "sources": [
+        "src/lib/sharing/ShareAction.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#sharing.action",
+      "after": "index.html?view=inventory#Dialog"
+    },
+    {
+      "id": "sharing.landing",
+      "title": "Shared links and party landing",
+      "disposition": "Feature retained",
+      "target": "DetailOverlay",
+      "targetRelation": "related",
+      "workflow": "Share and party routes",
+      "reason": "Public landing and synced session layouts; not the share dialog.",
+      "sources": [
+        "src/routes/share/+page.svelte",
+        "src/routes/synced/[id]/+page.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#sharing.landing",
+      "after": "index.html?view=inventory#DetailOverlay"
+    },
+    {
+      "id": "ui.native",
+      "title": "Styled native elements",
+      "disposition": "Example",
+      "target": "Button",
+      "targetRelation": "related",
+      "reason": "Show passive badges alongside action badges without adding click behaviour. Keep native disclosure, input and notice examples with their respective controls.",
+      "sources": [
+        "src/app.css"
+      ],
+      "splits": {
+        "disclosure": "editor.disclosure"
+      },
+      "before": "migrations.html#ui.native",
+      "after": "index.html?view=inventory#Button"
+    },
+    {
+      "id": "FieldSelect",
+      "title": "Legacy native select",
+      "disposition": "Merge",
+      "target": "Field",
+      "targetRelation": "destination",
+      "reason": "Use Field’s Picker for choices. Preserve the named form value when migrating existing native selects.",
+      "sources": [
+        "src/lib/ui/components/Field.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FieldSelect",
+      "after": "index.html?view=inventory#Field"
+    },
+    {
+      "id": "FieldFile",
+      "title": "File field styling",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Keep native file selection in Field Item. Only the presentation changes.",
+      "sources": [
+        "src/lib/ui/components/Field.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FieldFile",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "FieldRange",
+      "title": "Range field styling",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Keep the native slider and keyboard controls in Field Item. Only the presentation changes.",
+      "sources": [
+        "src/lib/ui/components/Field.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FieldRange",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "FieldInvalid",
+      "title": "Validation styling",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Keep the original validation rules and accessible errors. Use shared Field Item feedback.",
+      "sources": [
+        "src/lib/ui/components/Field.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#FieldInvalid",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "PlainToast",
+      "title": "Plain toast layout",
+      "disposition": "Merge",
+      "target": "Toast",
+      "targetRelation": "destination",
+      "reason": "Hold for design approval. Only the rich=false presentation is proposed for retirement. Keep it working until Rich notifications is standard. Keep the shared renderer, queue, modal host and delivery logic.",
+      "sources": [
+        "src/lib/ui/components/Toast.svelte",
+        "src/lib/ui/components/NotificationToasts.svelte",
+        "src/routes/+layout.svelte",
+        "src/lib/features.ts"
+      ],
+      "splits": {},
+      "before": "migrations.html#PlainToast",
+      "after": "index.html?view=inventory#Toast"
+    },
+    {
+      "id": "SettingsField",
+      "title": "Settings Field wrapper",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Keep the inline and stacked layouts, visible label and linked hint in Field Item. Field supplies the glass surface.",
+      "sources": [
+        "src/lib/settings/SettingsField.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#SettingsField",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "SettingsChoice",
+      "title": "Settings Choice wrapper",
+      "disposition": "Merge",
+      "target": "Field",
+      "targetRelation": "destination",
+      "reason": "Reuse the existing personalisation picker in Field. Preserve top-layer placement, binding, descriptions and keyboard behaviour. Remove only the duplicate wrapper and hint.",
+      "sources": [
+        "src/lib/settings/SettingsChoice.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#SettingsChoice",
+      "after": "index.html?view=inventory#Field"
+    },
+    {
+      "id": "PreviewToggle",
+      "title": "Preview Toggle wrapper",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Share the Field Item switch with Settings. Keep the card editor’s live binding and independent reset action.",
+      "sources": [
+        "src/lib/ui/cards/editor/PreviewToggle.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#PreviewToggle",
+      "after": "index.html?view=inventory#FieldItem"
+    },
+    {
+      "id": "SettingsSwitch",
+      "title": "Settings Switch wrapper",
+      "disposition": "Merge",
+      "target": "FieldItem",
+      "targetRelation": "destination",
+      "reason": "Keep the Settings track and thumb as the shared Field Item switch. Preserve the native checkbox, row label, description placement and disabled state.",
+      "sources": [
+        "src/lib/settings/SettingsSwitch.svelte"
+      ],
+      "splits": {},
+      "before": "migrations.html#SettingsSwitch",
+      "after": "index.html?view=inventory#FieldItem"
+    }
+  ],
+  "runtime": [
+    {
+      "name": "CardBackground",
+      "owner": "IdentityCard",
+      "status": "Reusable candidate",
+      "reason": "Shared artwork/surface layer in Identity Card and Party Card; no standalone After preview.",
+      "source": "src/lib/ui/components/CardBackground.svelte",
+      "after": "index.html?view=inventory#IdentityCard"
+    },
+    {
+      "name": "CardExpansion",
+      "owner": "DetailCard",
+      "status": "Reusable candidate",
+      "reason": "Shared card promotion and overlay used by Detail Card and Review Card.",
+      "source": "src/lib/ui/components/CardExpansion.svelte",
+      "after": "index.html?view=inventory#DetailCard"
+    },
+    {
+      "name": "CheckInActions",
+      "owner": "WorkMenu",
+      "status": "Reusable candidate",
+      "reason": "Check-in actions used in both screen and catalogue menu presenters.",
+      "source": "src/lib/ui/components/CheckInActions.svelte",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "name": "CountdownDigits",
+      "owner": "MediaPage",
+      "status": "Reusable candidate",
+      "reason": "Shared countdown digits in public sharing and playback countdown.",
+      "source": "src/lib/ui/components/CountdownDigits.svelte",
+      "after": "index.html?view=inventory#MediaPage"
+    },
+    {
+      "name": "ListOverview",
+      "owner": "MediaDetails",
+      "status": "Owner only",
+      "reason": "List roster and creation flow in Profile details.",
+      "source": "src/lib/ui/components/ListOverview.svelte",
+      "after": "index.html?view=inventory#profile.identity"
+    },
+    {
+      "name": "NextEpisodeScreen",
+      "owner": "PersistentPlayer",
+      "status": "Owner only",
+      "reason": "Continuation screen belongs to playback.",
+      "source": "src/lib/ui/components/NextEpisodeScreen.svelte",
+      "after": "index.html?view=inventory#PersistentPlayer"
+    },
+    {
+      "name": "PlaybackCountdown",
+      "owner": "PersistentPlayer",
+      "status": "Owner only",
+      "reason": "Playback-specific countdown wraps the shared countdown digits.",
+      "source": "src/lib/ui/components/PlaybackCountdown.svelte",
+      "after": "index.html?view=inventory#PersistentPlayer"
+    },
+    {
+      "name": "PlaybackQualityMenu",
+      "owner": "PersistentPlayer",
+      "status": "Owner only",
+      "reason": "Quality options use the player’s playback state and Menu.",
+      "source": "src/lib/ui/components/PlaybackQualityMenu.svelte",
+      "after": "index.html?view=inventory#PersistentPlayer"
+    },
+    {
+      "name": "ProfileBackgroundMenu",
+      "owner": "ProfileEditor",
+      "status": "Owner only",
+      "reason": "Profile background actions retain the profile workflow.",
+      "source": "src/lib/ui/components/ProfileBackgroundMenu.svelte",
+      "after": "index.html?view=inventory#ProfileEditor"
+    },
+    {
+      "name": "ReviewCard",
+      "owner": "MediaDetailRows",
+      "status": "Reusable candidate",
+      "reason": "Review card has its own expansion behavior; currently rendered within Media Detail Rows.",
+      "source": "src/lib/ui/components/ReviewCard.svelte",
+      "after": "index.html?view=inventory#MediaDetailRows"
+    },
+    {
+      "name": "SubtitleMenu",
+      "owner": "WorkMenu",
+      "status": "Reusable candidate",
+      "reason": "Shared subtitle menu in Screen Actions and Persistent Player.",
+      "source": "src/lib/ui/components/SubtitleMenu.svelte",
+      "after": "index.html?view=inventory#WorkMenu"
+    },
+    {
+      "name": "SubtitleSearchDialog",
+      "owner": "Dialog",
+      "status": "Reusable candidate",
+      "reason": "Wide subtitle search used from Screen Actions and Persistent Player; generic dialog approval does not cover its workflow.",
+      "source": "src/lib/ui/components/SubtitleSearchDialog.svelte",
+      "after": "index.html?view=inventory#Dialog"
+    },
+    {
+      "name": "SyncedControls",
+      "owner": "Panel",
+      "status": "Owner only",
+      "reason": "Synced playback controls belong to the shared-session panel.",
+      "source": "src/lib/ui/components/SyncedControls.svelte",
+      "after": "index.html?view=inventory#FriendsPanel"
+    }
+  ],
+  "previewTooling": [
+    "AppExamples.svelte",
+    "Library.svelte",
+    "Specimen.svelte",
+    "FieldGrid.svelte",
+    "MenuInventory.svelte",
+    "RowMenuSpecimen.svelte"
+  ]
+}

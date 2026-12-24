@@ -1,0 +1,21 @@
+<script lang="ts">
+  import Card from './Card.svelte'; import Pulse, { type Beat } from '../kit/Pulse.svelte'; import Heart from '../kit/Beat.svelte'; import { Scrub } from '../kit/scrub.svelte'; import { minutes } from '../kit/scale'; import { artists, hourName, seeded, sum, timeLevels, year } from './data'; import type { Amount } from './media';
+  let { amount = 'normal' }: { amount?: Amount } = $props(); const scrub = new Scrub(); let what = $state('week');
+  const week = $derived(timeLevels(year(amount))[0].columns), day = 1440;
+  // Each day's minutes, split into the sittings they came in, mostly in the evening.
+  const sittings = $derived.by(() => { const r = seeded(17); return week.flatMap((d, i) => { const out: (Beat & { day: number })[] = []; d.parts.forEach((m, k) => { let left = m; while (left > 0) { const size = Math.min(left, amount === 'loads' ? 260 : 26 + r() * 66); out.push({ day: i, at: i * day + (k === 4 ? 480 + r() * 600 : 960 + r() * 460), size: Math.round(size) }); left -= size; } }); return out; }); });
+  const days = $derived(week.map((d, i) => ({ from: i * day, to: (i + 1) * day, name: d.name, tick: d.tick })));
+  // Today's music, hour by hour: how fast, how long, and who.
+  const tempo = $derived.by(() => { const b = [0, 0, 0, 0, 0, 0, 0, 88, 104, 0, 0, 0, 112, 0, 0, 0, 0, 142, 156, 124, 0, 96, 72, 0], m = [0, 0, 0, 0, 0, 0, 0, 22, 41, 0, 0, 0, 30, 0, 0, 0, 0, 38, 52, 25, 0, 44, 31, 0]; return b.map((bpm, h) => amount === 'none' ? { bpm: 0, m: 0 } : amount === 'little' ? { bpm: h === 21 ? 96 : 0, m: h === 21 ? 4 : 0 } : amount === 'loads' ? { bpm: bpm || 118 + h, m: 60 } : { bpm, m: m[h] }); });
+  // One drawn beat stands for a run of real ones, so the spacing keeps the true ratio between fast and slow.
+  const songs = $derived(tempo.flatMap((t, h) => t.bpm ? Array.from({ length: Math.max(1, Math.round(t.bpm / 24)) }, (_, i, a = Math.max(1, Math.round(t.bpm / 24))) => ({ at: h * 60 + (i + .5) / a * 60, size: 24 + t.m })) : []));
+  const hours = $derived(tempo.map((_, h) => ({ from: h * 60, to: h * 60 + 60, name: hourName(h), tick: h % 6 === 0 ? hourName(h) : undefined })));
+  const music = $derived(what === 'music'), at = $derived(scrub.at), heard = $derived(sum(tempo.map(t => t.m))), mean = $derived(heard ? Math.round(sum(tempo.map(t => t.bpm * t.m)) / heard) : 0), fast = $derived(tempo.reduce((b, t, i) => t.bpm > tempo[b].bpm ? i : b, 0));
+  const mine = (i: number) => sittings.filter(s => s.day === i), big = $derived(sittings.reduce((b, s) => s.size > b.size ? s : b, { size: 0, day: 0 } as { size: number; day: number })), sat = (n: number) => `${n} ${n === 1 ? 'sitting' : 'sittings'}`, who = (h: number) => artists[(h * 3) % 10].name;
+  const say = (i: number) => music ? tempo[i].bpm ? `${tempo[i].bpm} BPM, mostly ${who(i)}` : 'Quiet' : `${days[i].name}, ${sat(mine(i).length)}, ${minutes(sum(mine(i).map(s => s.size)))}`;
+  const bpm = $derived(music ? at === null ? mean : tempo[at].bpm : 0);
+</script>
+<Card title="Heartbeat" value={music ? at !== null && !bpm ? 'Quiet' : `${bpm} BPM` : sat(at === null ? sittings.length : mine(at).length)} note={music ? at === null ? `on average today, fastest at ${hourName(fast)}` : bpm ? `mostly ${who(at)}, ${minutes(tempo[at].m)}` : 'nothing playing' : at === null ? `this week, the longest ${minutes(big.size)} on ${week[big.day]?.name}` : mine(at).length ? `${minutes(sum(mine(at).map(s => s.size)))} in all` : 'a day to rest'} empty={amount === 'none' ? music ? 'Play something to find your tempo' : 'All quiet this week' : undefined} ranges={[{ value: 'week', label: 'Week' }, { value: 'music', label: 'Music' }]} bind:range={what} onrange={() => scrub.clear()} table={music ? { head: ['Hour', 'Tempo', 'Listened'], rows: tempo.map((t, h) => [hourName(h), t.bpm ? `${t.bpm} BPM` : 'Quiet', minutes(t.m)]) } : { head: ['Day', 'Sittings', 'Time'], rows: days.map((d, i) => [d.name, mine(i).length, minutes(sum(mine(i).map(s => s.size)))]) }}>
+  {#snippet lead()}{#if music}<Heart {bpm} />{/if}{/snippet}
+  {#key what}<Pulse beats={music ? songs : sittings} stretches={music ? hours : days} span={music ? 1440 : 7 * day} {scrub} said={say} label={music ? 'Tempo by hour' : 'Sittings by day'} />{/key}
+</Card>
