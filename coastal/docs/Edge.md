@@ -7,7 +7,7 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
-| `shown` | `boolean` | `true` | Fades it in and out. |
+| `shown` | `boolean` | `true` | Slides it in from its edge, and out again. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 
 <!-- /options -->

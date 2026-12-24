@@ -5,14 +5,14 @@ type Where = 'kit' | 'page';
 
 const px = /(?<![\w#-])-?\d*\.?\d+(px|r?em|ch|ex|vw|svw|dvw|vh|svh|dvh|vmin|vmax|cqw|cqh|ms|s|deg|fr|pt|%)(?![\w-])/g;
 /** Not design choices: all of it, none of it, and one share of a grid. */
-const plain = new Set(['0px', '0%', '100%', '1fr', '100vw', '100svh']);
+const plain = new Set(['0px', '0%', '100%', '-100%', '1fr', '100vw', '100svh']);
 const colour = /#[\da-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?<![\w-])(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|gold|navy|teal)(?![\w-])/i;
 /** These only ever take a token, or one of the words. */
 const tokenOnly: Record<string, RegExp> = {
   'font': /^(var\(--text-[\w-]+\)|inherit)$/,
   'letter-spacing': /^var\(--tracking-[\w-]+\)$/,
   'opacity': /^(0|1|var\(--opacity-[\w-]+\))$/,
-  'transition': /^(none|(?:[\w-]+ var\(--motion\)(?:,\s*)?)+)$/,
+  'transition': /^(none|(?:[\w-]+ var\(--motion(?:-\w+)?\)(?:,\s*)?)+)$/,
   'border-radius': /^(0|inherit|var\(--(radius|radius-round|corner|outer-corner)(, var\(--radius\))?\))$/,
   'aspect-ratio': /^var\(--shape-[\w-]+\)$/,
   'gap': /^var\(--space-[\w-]+\)$/,

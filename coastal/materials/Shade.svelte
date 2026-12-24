@@ -13,9 +13,8 @@
 <style>
   .shade { --to: var(--fill-shade); position: absolute; inset: 0; pointer-events: none; background: var(--to); }
   .solid { --to: var(--canvas); }
-  [data-edge='top'] { background: linear-gradient(to top, transparent, var(--to)); }
-  [data-edge='bottom'] { background: linear-gradient(to bottom, transparent, var(--to)); }
-  /* Along a side it is at full strength behind the whole column. */
-  [data-edge='right'] { background: linear-gradient(to left, var(--to) var(--width-side), transparent); }
-  [data-edge='left'] { background: linear-gradient(to right, var(--to) var(--width-side), transparent); }
+  [data-edge='top'] { background: linear-gradient(to top, transparent, var(--curve-shade), var(--to)); }
+  [data-edge='bottom'] { background: linear-gradient(to bottom, transparent, var(--curve-shade), var(--to)); }
+  [data-edge='right'] { background: linear-gradient(to right, transparent, var(--curve-shade), var(--to)); }
+  [data-edge='left'] { background: linear-gradient(to left, transparent, var(--curve-shade), var(--to)); }
 </style>

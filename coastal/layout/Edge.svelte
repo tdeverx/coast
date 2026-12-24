@@ -8,7 +8,7 @@
   import { drawn } from '../materials/materials';
   let { at, shown = true, shade = false }: {
     at: 'top' | 'right' | 'bottom' | 'left';
-    /** Fades it in and out. */
+    /** Slides it in from its edge, and out again. */
     shown?: boolean;
     /** Darkens along with the blur, for text to stand on. */
     shade?: boolean;
@@ -22,12 +22,13 @@
 </div>
 
 <style>
-  .edge { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--motion), visibility var(--motion); }
-  .shown { opacity: 1; visibility: visible; }
-  [data-at='top'] { bottom: auto; height: var(--reach-blur); }
-  [data-at='bottom'] { top: auto; height: var(--reach-blur); }
-  [data-at='right'] { left: auto; width: var(--reach-side); }
-  [data-at='left'] { right: auto; width: var(--reach-side); }
+  .edge { position: absolute; inset: 0; pointer-events: none; visibility: hidden; transition: translate var(--motion-push), visibility var(--motion-push); }
+  /* It ends a little past the screen, so no gap shows when the spring lands. */
+  [data-at='top'] { inset-block: calc(-1 * var(--space-nest)) auto; height: calc(var(--reach-blur) + var(--space-nest)); translate: 0 -100%; }
+  [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-nest)); height: calc(var(--reach-blur) + var(--space-nest)); translate: 0 100%; }
+  [data-at='right'] { inset-inline: auto calc(-1 * var(--space-nest)); width: calc(var(--reach-side) + var(--space-nest)); translate: 100%; }
+  [data-at='left'] { inset-inline: calc(-1 * var(--space-nest)) auto; width: calc(var(--reach-side) + var(--space-nest)); translate: -100%; }
+  .shown { visibility: visible; translate: 0; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
   /* Without the renderer there is no blur, only the shade. */
   .edge > :global(.coastal-edge[data-lg-fallback]) { background: none; border: 0; box-shadow: none; backdrop-filter: none; }

@@ -10,9 +10,12 @@ export const glass: OpticalTuning = {
 
 const none = [0, 0, 1, 1] as const;
 
-/** The progressive blur: the same material with its rim, light and shadow taken away. */
+/**
+ * The progressive blur: the same material with its rim, light and shadow taken away.
+ * Strength and curve are the material lab's: balanced, flat at both ends.
+ */
 export const blur: OpticalTuning = {
-  progressiveBlur: 24, progressiveCurve: -0.4,
+  progressiveBlur: 24, progressiveCurve: 0,
   frost: 0, bend: 0, dispersion: 0, shine: 0, sheen: 0, shadow: 0, outline: 0, outlineCaps: 0,
   dimming: 0, blackLift: 0, contrast: 1, highlightRolloff: 0, saturation: 1,
   reflectionEdges: { top: none, right: none, bottom: none, left: none },

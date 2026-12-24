@@ -9,7 +9,11 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const tokens = tokenNames(read(join(kit, 'tokens/tokens.css')));
 const approved: string[] = JSON.parse(read(join(kit, 'tokens/approved.json')));
 
-for (const name of tokens) if (!approved.includes(name)) problems.push({ file: 'tokens/tokens.css', line: 0, text: `--${name} is new. It needs a good reason and Taylor's yes, then a line in approved.json` });
+/** In use, but still waiting for Taylor: the name and its reason. Said out loud on every run, never passed off as approved. */
+const proposed: Record<string, string> = JSON.parse(read(join(kit, 'tokens/proposed.json')));
+
+for (const name of tokens) if (!approved.includes(name) && !(name in proposed)) problems.push({ file: 'tokens/tokens.css', line: 0, text: `--${name} is new. It needs a good reason and Taylor's yes, then a line in approved.json` });
+for (const name of Object.keys(proposed)) if (!tokens.includes(name) || approved.includes(name)) problems.push({ file: 'tokens/proposed.json', line: 0, text: `--${name} is no longer waiting, take it out` });
 for (const name of approved) if (!tokens.includes(name)) problems.push({ file: 'tokens/approved.json', line: 0, text: `--${name} is approved but no longer exists` });
 
 for (const file of kitFiles()) {
@@ -34,5 +38,6 @@ for (const page of args.filter((arg) => !arg.startsWith('--'))) for (const file 
 }
 
 for (const { file, line, text } of problems) console.error(`${file}${line ? `:${line}` : ''}  ${text}`);
+for (const [name, reason] of Object.entries(proposed)) console.log(`--${name} is waiting for Taylor's yes: ${reason}`);
 console.log(problems.length ? `${problems.length} outside the system` : 'Everything is in the system');
 process.exitCode = problems.length ? 1 : 0;

@@ -31,12 +31,11 @@
   .body {
     position: absolute;
     inset: 0;
-    opacity: 0;
     visibility: hidden;
-    translate: var(--space-section);
-    transition: opacity var(--motion), translate var(--motion), visibility var(--motion);
+    translate: 100%;
+    transition: translate var(--motion-push), visibility var(--motion-push);
   }
-  .open > .body { opacity: 1; visibility: visible; translate: 0; }
+  .open > .body { visibility: visible; translate: 0; }
   .column {
     position: absolute;
     inset: 0;
