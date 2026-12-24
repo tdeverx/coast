@@ -109,8 +109,8 @@ const UNDER_GLASS_MS = 400;
 const HIDDEN_MS = 400;
 /** A frame of its own for them waits this long, ms, for one the page sends to go along with. */
 const HIDDEN_ALONE_MS = 50;
-/** The blur hides glass under it that moved less than this many sigma. */
-const HIDDEN_SHIFT = 0.5;
+/** The blur hides glass under it that moved less than this many sigma. Coast: upstream has 0.5, which shows on a slide. */
+const HIDDEN_SHIFT = 0.05;
 
 export interface Timings {
   redrawn?: number[];
@@ -834,6 +834,18 @@ export class Renderer {
         hash.begin();
         hash.pair(pageLo, pageHi);
         this.hashOwn(plan);
+        // Coast: only the glass under it may be a little behind. What stands on that glass may not:
+        // a list scrolling on a panel is content, and the glass over it goes along with every step.
+        for (const lower of plans) {
+          if (lower === plan) break;
+          if (!isUnder(lower, plan)) continue;
+          hash.exact(this.list.ownerVersion(lower.surface.id));
+          this.hashOwnerScroll(lower.surface.id);
+          hash.exact(lower.surface.opacity);
+          if (lower.set.shapes.length) continue;
+          hash.exact(steps((lower.surface.screen.x - screen.x) * scale));
+          hash.exact(steps((lower.surface.screen.y - screen.y) * scale));
+        }
         hash.finish();
         plan.stillLo = hash.lo;
         plan.stillHi = hash.hi;

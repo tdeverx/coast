@@ -8,6 +8,6 @@ export { default as GlassHighlight } from './GlassHighlight.svelte';
 export { useHasGlassScene, useMaterialScene } from './scene-context';
 export { useMaterialGroup, useMaterialSurface } from './surface-context';
 export { preloadGlassEngine, useGlassSurface, useMaterialTelemetry, useMaterialTone } from './inspection.svelte';
-export { linkWheelScroll } from './linked-wheel-scroll';
+export { linkScroll } from './linked-scroll';
 export type { GlassScene, GlassSceneOptions, GlassSurfaceHandle, GlassTone, SurfaceOptions, TelemetryReport, TintAmount } from './vendor';
 export type { OpticalTuning } from './vendor/core/material';
