@@ -1,0 +1,49 @@
+<!-- Every universe is a line. They run side by side and bend together where a film joins them. -->
+<script lang="ts">
+  import { untrack } from 'svelte'; import Head from '../parts/Head.svelte'; import Scrub from '../parts/Scrub.svelte'; import { weave, type Dot } from '../parts/weave'; import { reduced, useMoves } from '../../../system/feel'; import { tall, useVerse, type Title } from '../verse.svelte';
+  let { phone }: { phone: boolean } = $props(); const v = useVerse(), u = v.u, moves = useMoves();
+  let box = $state<HTMLElement>(), wide = $state(1200), high = $state(560), left = $state(0), hover = $state<string | null>(null);
+  const step = $derived(phone ? 54 : 68), pad = $derived(phone ? 130 : 200), n = u.strands.length, lane = (i: number) => 88 + i * (high - 156) / Math.max(1, n - 1), total = $derived(pad * 2 + (u.titles.length - 1) * step), row = Object.fromEntries(u.strands.map((s, i) => [s.id, i]));
+  // Changing the order slides every title to its new place and the lines are drawn again on the way.
+  const slots = (l: Title[]) => new Map(l.map((t, i) => [t.id, i])); let from = slots(untrack(() => v.sorted)), k = $state(1), to = $state.raw(from), was = untrack(() => v.order);
+  $effect(() => { const o = v.order; if (o === was) return; was = o; untrack(() => { const now = k; from = new Map([...to].map(([id, i]) => [id, from.get(id)! + (i - from.get(id)!) * now])); to = slots(v.sorted); if (reduced()) { k = 1; return; } const t0 = performance.now(), long = moves.duration * 1.5; const run = (t: number) => { const p = Math.min(1, (t - t0) / long); k = moves.ease(p); if (p < 1) requestAnimationFrame(run); else k = 1; }; requestAnimationFrame(run); }); });
+  const at = (t: Title): Dot => { const a = from.get(t.id)!, b = to.get(t.id)!; return { x: pad + (a + (b - a) * k) * step, y: lane(row[t.strand]) }; };
+  const live = $derived.by(() => { k; high; return [...u.titles].sort((a, b) => at(a).x - at(b).x); }), lines = $derived(weave(u, live, at, lane, phone ? 80 : 120));
+  const bands = $derived.by(() => { const main = v.sorted.filter(t => t.strand === u.strands[0].id || u.id === 'star-wars'), out: { name: string; a: number; b: number }[] = []; if (u.id === 'dc' || u.id === 'star-wars' && v.order === 'release') return out; for (const t of main) { const name = v.partOf(t), x = pad + to.get(t.id)! * step, last = out[out.length - 1]; if (last?.name === name) last.b = x; else out.push({ name, a: x, b: x }); } return out.length > 7 ? [] : out; });
+  // Story order jumps about in time, so only years that move the clock forward are written down.
+  const year = (t: Title) => v.order === 'release' ? +t.out.slice(0, 4) : parseInt(t.set) * (/BBY/.test(t.set) ? -1 : 1);
+  const ticks = $derived.by(() => { let top = -Infinity; return v.sorted.flatMap((t, i) => { const y = year(t); if (y <= top) return []; top = y; return [{ i, y: v.order === 'release' ? String(y) : t.set }]; }); });
+  const tidy = $derived.by(() => { let end = -99; return ticks.filter(t => { if ((t.i - end) * step < 52) return false; end = t.i; return true; }); });
+  const isOn = (id: string) => (!v.strand || v.strand === id) && u.titles.some(t => v.lit.has(t.id) && (t.strand === id || t.touches.includes(id)));
+  const seek = (t: Title, smooth = true) => box?.scrollTo({ left: pad + to.get(t.id)! * step - wide * (phone ? .5 : .42), behavior: smooth && !reduced() ? 'smooth' : 'instant' });
+  $effect(() => { if (box) untrack(() => seek(v.next, false)); }); $effect(() => { v.order; v.route; v.strand; untrack(() => { if (box) { const first = v.route !== null || v.strand ? v.sorted.find(t => v.lit.has(t.id) && !v.seen.has(t.id)) ?? v.sorted.find(t => v.lit.has(t.id)) : v.next; if (first) seek(first); } }); });
+  let down = false, moved = false, last = 0, speed = 0, frame = 0;
+  function throwIt() { speed *= .95; if (box) box.scrollLeft -= speed; if (Math.abs(speed) > .3) frame = requestAnimationFrame(throwIt); }
+</script>
+<svelte:window onpointermove={e => { if (!down || !box) return; const d = e.clientX - last; if (Math.abs(d) > 3 || moved) { moved = true; box.scrollLeft -= d; speed = d * .6 + speed * .4; last = e.clientX; } }} onpointerup={() => { if (down) { down = false; if (moved) throwIt(); } }} />
+<Head />
+<div class="map scroller" class:held={down && moved} bind:this={box} bind:clientWidth={wide} bind:clientHeight={high} onscroll={() => left = box!.scrollLeft} role="presentation" onpointerdown={e => { if (e.pointerType !== 'mouse') return; e.preventDefault(); down = true; moved = false; speed = 0; last = e.clientX; cancelAnimationFrame(frame); }} onclickcapture={e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }}>
+  <div class="inner" style:width={`${total}px`}>
+    {#each bands as b (b.name + b.a)}<div class="band" style:left={`${b.a - step / 2}px`} style:width={`${b.b - b.a + step}px`}><b>{b.name}</b></div>{/each}
+    <svg width={total} height={high} aria-hidden="true">{#each lines as l (l.s.id)}<g class:off={!isOn(l.s.id)} class:strong={v.strand === l.s.id}><path d={l.d} stroke={l.s.hue} class="glow" /><path d={l.d} stroke={l.s.hue} /></g>{/each}</svg>
+    {#each lines as l, i (l.s.id)}<div class="name" class:off={!isOn(l.s.id)} style:left={`${Math.max(0, l.from - (phone ? 130 : 176))}px`} style:width={`${l.to - Math.max(0, l.from - (phone ? 130 : 176))}px`} style:top={`${lane(i)}px`}><button type="button" style:color={l.s.hue} aria-pressed={v.strand === l.s.id} onclick={() => v.strand = v.strand === l.s.id ? null : l.s.id}>{l.s.name}</button></div>{/each}
+    {#each u.titles as t (t.id)}{@const p = at(t)}{@const big = t.weight === 'essential' || t.touches.length > 0}
+      <button type="button" class="stop" class:big class:seen={v.seen.has(t.id)} class:off={!v.lit.has(t.id)} class:next={t === v.next} class:open={v.open === t.id} style:--c={v.hue(t.strand)} style:transform={`translate3d(${p.x}px,${p.y}px,0)`} aria-label={t.name} onpointerenter={() => hover = t.id} onpointerleave={() => hover = null} onfocus={() => hover = t.id} onblur={() => hover = null} onclick={() => v.look(t)}>
+        <span class="pic"><img src={tall(t)} alt="" draggable="false" /></span>{#each t.touches as s, j}<u style:background={v.hue(s)} style:--j={j - (t.touches.length - 1) / 2}></u>{/each}</button>{/each}
+    {#if hover}{@const t = v.all.get(hover)!.t}{@const p = at(t)}<div class="tip" style:left={`${p.x}px`} style:top={`${p.y > high - 130 ? p.y - 84 : p.y + 50}px`}><strong>{t.name}</strong><span>{v.order === 'release' ? t.out.slice(0, 4) : t.set}</span></div>{/if}
+    {#each tidy as t (t.i)}<time style:left={`${pad + t.i * step}px`}>{t.y}</time>{/each}
+  </div>
+</div>
+<div class="scrubber"><Scrub list={v.sorted} from={left / total} to={Math.min(1, (left + wide) / total)} onseek={a => { if (box) box.scrollLeft = a * total - wide / 2; }} /></div>
+<style>
+  .map { position: relative; height: clamp(440px, calc(100svh - 336px), 720px); overflow-y: hidden; cursor: grab; margin-top: 12px; user-select: none; } .held { cursor: grabbing; } .inner { position: relative; height: 100%; } svg { position: absolute; inset: 0; overflow: visible; }
+  path { fill: none; stroke-width: 3; stroke-linecap: round; opacity: .9; } .glow { stroke-width: 12; opacity: .13; } g { transition: opacity var(--move); } g.off { opacity: .12; } g.strong path { stroke-width: 4; }
+  .band { position: absolute; inset-block: 0 0; border-left: 1px solid rgb(255 255 255 / .1); pointer-events: none; } .band b { position: sticky; left: var(--page); display: inline-block; padding: 4px 14px; font: var(--heading); color: var(--soft-ink); }
+  .name { z-index: 3; position: absolute; height: 0; pointer-events: none; transition: opacity var(--move); } .name.off { opacity: .25; } .name button { position: sticky; left: var(--page); z-index: 3; display: inline-block; translate: 0 -12px; padding: 4px 10px; border: 0; border-radius: 99px; background: rgb(8 9 13 / .86); font: 750 12px/16px var(--font-sans); cursor: pointer; pointer-events: auto; white-space: nowrap; }
+  .stop { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; z-index: 1; cursor: pointer; transition: opacity var(--move); } .big { z-index: 2; } .stop:hover, .stop:focus-visible, .open { z-index: 6; } .off { opacity: .14; }
+  .pic { position: absolute; width: 30px; height: 30px; left: -15px; top: -15px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2.5px var(--c), 0 0 0 5px #000; transition: scale var(--move); } .big .pic { width: 48px; height: 70px; left: -24px; top: -35px; border-radius: 12px; } img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(.85) brightness(.55); transition: filter var(--move); } .seen img, .next img, .stop:hover img, .open img { filter: none; } .stop:hover .pic, .open .pic, .stop:focus-visible .pic { scale: 1.22; } .next .pic { box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #000, 0 0 28px 6px var(--c); }
+  u { position: absolute; width: 9px; height: 9px; border-radius: 50%; left: -4.5px; top: 34px; translate: calc(var(--j) * 12px) 6px; box-shadow: 0 0 0 2.5px #000; }
+  .tip { position: absolute; z-index: 7; translate: -50% 0; display: grid; justify-items: center; gap: 2px; padding: 8px 12px; border-radius: 16px; background: rgb(10 12 18 / .88); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px rgb(255 255 255 / .12); pointer-events: none; max-width: 220px; text-align: center; } .tip strong { font: var(--title); text-wrap: balance; } .tip span { font: var(--detail); color: var(--quiet-ink); }
+  time { position: absolute; bottom: 4px; translate: -50% 0; font: var(--detail); color: var(--quiet-ink); font-variant-numeric: tabular-nums; } .scrubber { padding: 4px var(--page) 0; }
+  @media (max-width: 767px) { .map { height: 520px; } .big .pic { width: 40px; height: 58px; left: -20px; top: -29px; } u { top: 27px; } }
+</style>
