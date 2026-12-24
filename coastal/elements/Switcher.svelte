@@ -9,12 +9,11 @@
   import Fade from '../materials/Fade.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Button from './Button.svelte';
   import Faces, { type Person } from './Faces.svelte';
-  import Icon from './Icon.svelte';
   import Pictures from './Pictures.svelte';
   import Pin from './Pin.svelte';
   import Segmented from './Segmented.svelte';
-  import Surface from './Surface.svelte';
   import Text from './Text.svelte';
 
   let { people, value = $bindable(), open = $bindable(false), statuses, status = $bindable(), leave = 0, unlock, children }: {
@@ -103,7 +102,7 @@
       onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role="title">{me.name}</Text><Text role="small" quiet>{word}</Text></button>
   {/snippet}</Bar>
 
-  <div class="back" inert={!open} {@attach fade(() => open)}><Surface material="glass" shape="circle" label="Back" onclick={hide}><Icon name="left" /></Surface></div>
+  <div class="back" inert={!open} {@attach fade(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
 
   <div class="body" class:open inert={!open} {@attach fade(() => open)}>
     <div class="who" aria-live="polite">
@@ -113,7 +112,7 @@
     <div class="answer">
       <div inert={showing !== 'status'} {@attach fade(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
       <div inert={showing !== 'switch'} {@attach fade(() => showing === 'switch')}>
-        <Surface shape="round" onclick={() => pick(front)}><span class="switch">{#if middle.lock}<Icon name="key" />{/if}<Text>Switch</Text></span></Surface>
+        <Button wide icon={middle.lock ? 'key' : undefined} label="Switch" onclick={() => pick(front)} />
       </div>
       <div inert={showing !== 'pin'} {@attach fade(() => showing === 'pin')}><Pin label={`PIN for ${middle.name}`} onfull={check} bind:this={pin} /></div>
     </div>
@@ -172,5 +171,4 @@
   .who { display: grid; justify-items: center; }
   .answer { display: grid; min-height: var(--size-control); }
   .answer > div { grid-area: 1 / 1; opacity: 0; visibility: hidden; }
-  .switch { display: flex; justify-content: center; align-items: center; gap: var(--space-nest); width: 100%; }
 </style>

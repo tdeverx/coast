@@ -19,6 +19,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   let pointer: number | undefined;
   let stop: (() => void) | undefined;
   let play = false;
+  let raised = false;
   let box: DOMRect;
   let w = 0;
   let h = 0;
@@ -98,7 +99,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
       } else {
         node.style.removeProperty('--_lg-action-transform');
       }
-      if (!machine.pressed && !frame.moving) cancelMotion();
+      if (!machine.pressed && !frame.moving && !raised) cancelMotion();
       return frame.moving;
     }, { movesLayout: true });
   };
@@ -117,8 +118,29 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   };
   touches.set(node, { nudge });
 
+  // The one lift under a pointer, the same for all glass that answers a hand.
+  const hover = (on: boolean) => {
+    if (raised === on || (on && (scene.reducedMotion || scene.error || node.matches(':disabled,[aria-disabled=true]')))) return;
+    raised = on;
+    if (!stop) {
+      w = node.offsetWidth;
+      h = node.offsetHeight;
+      machine.size(w, h);
+    }
+    machine.hover(on);
+    if (!stop) run();
+    else scene.requestFrame();
+  };
+  const enter = (event: PointerEvent) => { if (event.pointerType !== 'touch') hover(true); };
+  const leave = () => hover(false);
+  node.addEventListener('pointerenter', enter);
+  node.addEventListener('pointerleave', leave);
+
   return { down, destroy() {
     touches.delete(node);
+    node.removeEventListener('pointerenter', enter);
+    node.removeEventListener('pointerleave', leave);
+    raised = false;
     release();
     cancelMotion();
   } };

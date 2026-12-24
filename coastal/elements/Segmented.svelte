@@ -1,49 +1,61 @@
-<!-- One of a few, side by side. The mark slides to the one you pick. -->
+<!--
+  One of a few, side by side, on one piece of glass. Hold the chosen one and clear glass comes up, slides along and colours what it passes over.
+-->
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { useSpring } from '../materials/spring';
-  import Surface from './Surface.svelte';
+  import { useJelly } from '../materials/jelly.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   let { label, options, value = $bindable() }: {
     /** For a screen reader. */
     label: string;
-    options: { value: string; label: string }[];
+    options: { value: string; label: string; icon?: IconName; disabled?: boolean }[];
     value: string;
   } = $props();
-  const at = $derived(Math.max(0, options.findIndex((option) => option.value === value)));
+  const id = $props.id();
   let track = $state<HTMLDivElement>();
-  const mark = useSpring('push', untrack(() => at), paint);
-  function paint() {
-    track?.style.setProperty('--at', mark.value.toFixed(4));
-    track?.style.setProperty('--count', String(options.length));
-  }
-  $effect(() => {
-    void [track, options];
-    const to = at;
-    untrack(() => { paint(); if (mark.value !== to) mark.to(to); });
-  });
-  $effect(() => () => mark.stop());
+  const at = $derived(options.findIndex((option) => option.value === value));
+  const pick = (index: number) => { const next = options[index]; if (next && !next.disabled) value = next.value; };
+  const jelly = useJelly({ track: () => track, choices: (node) => [...node.querySelectorAll('button')], at: () => at, pick });
+
   function key(event: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-    if (!step) return;
+    const open = options.flatMap((option, index) => (option.disabled ? [] : [index]));
+    const next = step ? open[(open.indexOf(at) + step + open.length) % open.length] : event.key === 'Home' ? open[0] : event.key === 'End' ? open.at(-1) : undefined;
+    if (next === undefined) return;
     event.preventDefault();
-    const next = (at + step + options.length) % options.length;
-    value = options[next].value;
-    track?.querySelectorAll<HTMLElement>('button')[next]?.focus();
+    pick(next);
+    track?.querySelectorAll('button')[next]?.focus();
   }
 </script>
 
-<Surface shape="round" nest>
-  <div class="track" role="radiogroup" aria-label={label} tabindex="-1" bind:this={track} onkeydown={key}>
-    <div class="mark"></div>
-    {#each options as option (option.value)}
-      <button type="button" role="radio" aria-checked={option.value === value} tabindex={option.value === value ? 0 : -1} onclick={() => (value = option.value)}><Text quiet={option.value !== value}>{option.label}</Text></button>
-    {/each}
-  </div>
-</Surface>
+<!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
+<div class="track" role="radiogroup" aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+  {#each options as option, index (option.value)}
+    <button type="button" id="{id}-{index}" role="radio" data-lg-segment data-selected={index === at ? '' : undefined} aria-checked={index === at} disabled={option.disabled}
+      tabindex={index === Math.max(0, at) ? 0 : -1} onclick={() => { if (!jelly.done()) pick(index); }}>
+      {#if option.icon}<Icon name={option.icon} />{/if}<Text>{option.label}</Text>
+    </button>
+  {/each}
+</div>
 
 <style>
-  .track { --at: 0; --count: 1; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; height: var(--outer-height, var(--size-control)); }
-  .mark { position: absolute; inset-block: 0; left: 0; width: calc(100% / var(--count)); translate: calc(var(--at) * 100%); border-radius: var(--radius-round); background: var(--fill-quiet); }
-  button { position: relative; padding: 0; border: 0; border-radius: var(--radius-round); background: none; font: inherit; text-align: center; cursor: pointer; }
+  .track {
+    --lg-segment-selected-color: var(--accent);
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: 100%;
+    height: var(--outer-height, var(--size-control));
+    padding: var(--space-tight);
+    border-radius: var(--radius-round);
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; cursor: pointer; }
+  button:not([data-selected]) { color: var(--muted); }
+  button:disabled { cursor: default; }
+  .track:global([data-lg-fallback]) { background: var(--fill-shade); }
+  .track:global([data-lg-fallback]) button[data-selected] { background: var(--fill-quiet); }
 </style>

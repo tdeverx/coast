@@ -2,12 +2,12 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One of a few, side by side. The mark slides to the one you pick.
+One of a few, side by side, on one piece of glass. Hold the chosen one and clear glass comes up, slides along and colours what it passes over.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `label` | `string` | required | For a screen reader. |
-| `options` | `{ value: string; label: string }[]` | required |  |
+| `options` | `{ value: string; label: string; icon?: IconName; disabled?: boolean }[]` | required |  |
 | `value` | `string` | required |  |
 
 <!-- /options -->
@@ -18,4 +18,8 @@ One of a few, side by side. The mark slides to the one you pick.
 <Segmented label="Your status" options={statuses} bind:value={status} />
 ```
 
-Two to four short words. More than that is a list. The mark is a plain tint on push for now. When the clear glass that slides over things is offered by the kit, the mark becomes that, here, and nothing that uses it changes.
+Two to five short words, an icon beside them if it helps. More than that is a list. It is as wide as what it stands in, and every choice is just as wide.
+
+It is one piece of glass. Under a pointer it lifts, and the choice pointed at takes a step of tint. Held, clear glass comes up over the choice, slides along with the hand and colours what it passes over in `--accent`. Pulled past the end, it takes the glass below along. Let go, it settles on the nearest. A press on another one sends it there. Arrow keys, Home and End move it too.
+
+That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. Whatever else gets clear glass that travels, like a switch or a row of tabs, uses it from there.

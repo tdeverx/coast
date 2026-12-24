@@ -5,7 +5,7 @@ type Where = 'kit' | 'page';
 
 const px = /(?<![\w#-])-?\d*\.?\d+(px|r?em|ch|ex|vw|svw|dvw|vh|svh|dvh|vmin|vmax|cqw|cqh|ms|s|deg|fr|pt|%)(?![\w-])/g;
 /** Not design choices: all of it, none of it, and one share of a grid. */
-const plain = new Set(['0px', '0%', '100%', '-100%', '1fr', '100vw', '100svh']);
+const plain = new Set(['0px', '0%', '100%', '-100%', '1fr', '100vw', '100svh', '100cqw', '-100cqw', '100cqh']);
 const colour = /#[\da-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?<![\w-])(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|gold|navy|teal)(?![\w-])/i;
 /** These only ever take a token, or one of the words. */
 const tokenOnly: Record<string, RegExp> = {
@@ -20,6 +20,13 @@ const tokenOnly: Record<string, RegExp> = {
 };
 const never = /^(z-index|font-(size|weight|family|style)|line-height|filter|backdrop-filter|box-shadow|text-shadow|animation.*|text-transform)$/;
 
+/** The shimmer is hidden from the glass, so nothing has to chase it, and the browser may run it on its own. Only on its tokens. */
+const unseen: Record<string, RegExp> = {
+  'animation': /^[\w-]+ var\(--motion-shimmer\) linear infinite$/,
+  'transition': /^opacity var\(--motion\)$/,
+  'opacity': /^calc\(100% - var\(--opacity-shimmer\)\)$/,
+};
+
 const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length;
 
 export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset = 0): Problem[] {
@@ -32,6 +39,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
+    if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -80,7 +88,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   } else {
     for (const match of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
       const local = new Set([...match[1].matchAll(/--([\w-]+)\s*:/g)].map(([, name]) => name));
-      problems.push(...checkStyles(match[1], new Set([...tokens, ...shared, ...local]), file, lineOf(text, match.index) - 1));
+      problems.push(...checkStyles(match[1], new Set([...tokens, ...shared, ...(file.endsWith('materials/Shimmer.svelte') ? given : []), ...local]), file, lineOf(text, match.index) - 1));
     }
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
@@ -91,6 +99,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'mask-image' && file.endsWith('materials/Fade.svelte')) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
+      // The band is drawn on that same curve, and its colour can come out of a picture.
+      if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('materials/Shimmer.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
@@ -113,6 +123,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['outer-corner', 'outer-height', 'corner', 'side'];
+const shared = ['outer-corner', 'outer-height', 'outer-gap', 'corner', 'side'];
+/** The colour the shimmer was given. */
+const given = ['tint'];
 
 export const tokenNames = (css: string) => [...new Set([...css.matchAll(/^\s*--([\w-]+)\s*:|[{;]\s*--([\w-]+)\s*:/gm)].map((match) => match[1] ?? match[2]))];

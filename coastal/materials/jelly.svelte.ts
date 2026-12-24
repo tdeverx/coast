@@ -1,0 +1,146 @@
+import { untrack } from 'svelte';
+import { drawn } from './materials';
+import { tintOf } from './answer.svelte';
+import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
+import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
+import { resolveColor } from './liquid-glass/vendor/core/color';
+import type { Rect } from './liquid-glass/vendor';
+
+type Point = { x: number; y: number };
+
+/**
+ * The second of the two physics: clear glass that travels over a few choices. Held, it comes up out of the glass below,
+ * follows the hand and colours what it passes over. At the end of its path it takes the glass below along.
+ *
+ * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
+ * Call it while the piece is being made.
+ */
+export function useJelly({ track, choices, at, pick }: {
+  track: () => HTMLElement | undefined;
+  choices: (track: HTMLElement) => HTMLButtonElement[];
+  /** Which one is chosen, or -1. */
+  at: () => number;
+  pick: (index: number) => void;
+}) {
+  let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLButtonElement[] = [];
+  let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
+  let pointer: number | undefined, over: number | null = null, down = false;
+  const guard = clickGuard();
+
+  const glass: ReturnType<typeof controlSurface> = controlSurface(track,
+    () => ({ ...drawn('glass'), body: true, radius: 'capsule', labelsInGlass: true, steady: true, shadowLift: 1, ...room }),
+    (now, dt, handle) => {
+      const node = track();
+      if (!node || !machine || !layout || !handle) return false;
+      const frame = machine.advance(dt, now);
+      const accent = resolveColor('var(--accent)', node) ?? undefined;
+      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: accent, tabBar: true });
+      // The same steps as everything else: on is one, pointed at is one more, held is three.
+      const steps = down ? 3 : 1 + Number(over !== null && over === machine.selected);
+      const chosen = resolveColor(tintOf(steps, node)!, node), pointed = resolveColor(tintOf(1, node)!, node);
+      const pills = shapes.filter(({ role }) => role === 'pill');
+      const isOver = (shape: (typeof shapes)[number]) => frame.hoverPill && shape === pills[0];
+      glass.setShapes(shapes.map((shape) => shape.role !== 'pill' ? shape
+        : isOver(shape) ? { ...shape, alpha: frame.hoverAlpha, tint: pointed } : { ...shape, tint: chosen }), 'jelly');
+      return frame.moving;
+    });
+
+  function measure() {
+    const node = track();
+    if (!node?.offsetWidth) return;
+    items = choices(node);
+    layout = {
+      bar: { x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight },
+      segments: items.map((item): Rect => rectIn(item, node)),
+      disabled: items.map((item) => item.disabled),
+      dpr: devicePixelRatio || 1,
+    };
+    if (!items.length) return;
+    const index = Math.max(0, at());
+    if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', reducedMotion });
+    else {
+      machine.layout(layout);
+      if (index !== machine.selected) machine.select(index);
+    }
+    const next = lensRoom(layout, 'tabBar');
+    if (next.lensHeight !== room.lensHeight || next.overhang !== room.overhang || next.overhangY !== room.overhangY) room = next;
+    glass.wake();
+  }
+
+  const under = ({ x, y }: Point) => (y < 0 || y > (layout?.bar.height ?? 0) ? -1 : nearest(x));
+  /** The gaps between and around them belong to the nearest. */
+  function nearest(x: number) {
+    let best = -1, far = Infinity;
+    layout?.segments.forEach((r, i) => {
+      const off = Math.max(r.x - x, x - r.x - r.width);
+      if (off < far) { far = off; best = i; }
+    });
+    return best;
+  }
+  function start(point: Point) {
+    if (!glass.scene || glass.scene.error) return false;
+    measure();
+    const index = nearest(point.x);
+    if (!machine || index < 0 || items[index].disabled) return false;
+    down = true;
+    machine.press(index, point);
+    glass.wake();
+    return true;
+  }
+  function move(point: Point) { machine?.move(point); glass.wake(); }
+  function end(commit: boolean) {
+    pointer = undefined; down = false;
+    if (!machine?.touching) return;
+    const next = machine.release(commit);
+    if (commit) { guard.mark(); pick(next); }
+    glass.wake();
+  }
+  function point(index: number | null) {
+    if (over === index) return;
+    over = index;
+    machine?.hover(index);
+    machine?.raise(index !== null);
+    glass.wake();
+  }
+  const padded = controlDragPad(track, () => true, { down: start, move, up: end });
+
+  $effect(() => {
+    const node = track();
+    if (!node || !glass.handle) return;
+    const watch = () => { size.disconnect(); size.observe(node); for (const item of choices(node)) size.observe(item); };
+    const size = new ResizeObserver(() => measure());
+    const list = new MutationObserver(() => { watch(); measure(); });
+    watch();
+    list.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    untrack(measure);
+    const stop = new AbortController(), { signal } = stop;
+    const mine = (event: PointerEvent) => event.pointerId === pointer;
+    node.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || pointer !== undefined || (padded() && event.pointerType === 'touch') || !start(pointIn(event, node))) return;
+      pointer = event.pointerId;
+      capture(node, event);
+    }, { signal });
+    node.addEventListener('pointermove', (event) => {
+      const spot = pointIn(event, node);
+      if (mine(event)) move(spot);
+      if (event.pointerType === 'mouse') { const next = under(spot); point(next < 0 || items[next]?.disabled ? null : next); }
+    }, { signal });
+    node.addEventListener('pointerleave', () => { if (pointer === undefined) point(null); }, { signal });
+    node.addEventListener('pointerup', (event) => {
+      if (!mine(event)) return;
+      end(true);
+      if (!node.matches(':hover')) point(null);
+    }, { signal });
+    for (const name of ['pointercancel', 'lostpointercapture'] as const) node.addEventListener(name, (event) => { if (mine(event)) { end(false); point(null); } }, { signal });
+    return () => { stop.abort(); size.disconnect(); list.disconnect(); };
+  });
+  $effect(() => {
+    const index = at();
+    untrack(() => { if (machine && index >= 0 && index !== machine.selected) machine.select(index); glass.wake(); });
+  });
+
+  return {
+    /** Whether this click is the tail of a press that has already chosen. */
+    done: () => guard.consume(),
+  };
+}

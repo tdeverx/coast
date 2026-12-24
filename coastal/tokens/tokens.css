@@ -49,9 +49,11 @@
   --opacity-quiet: 8%;    /* a surface that is only just there */
   --opacity-hover: 5%;    /* one step of an answer: pointed at or on is one, both is two, held down is three */
   --opacity-shade: 60%;   /* darkening what is behind, and how much of quiet text there is */
+  --opacity-shimmer: 20%; /* how much brighter the ink is where the shimmer passes */
 
   /* Motion */
   --motion: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);   /* an answer in place: a tint, a fade */
+  --motion-shimmer: 2s;                             /* once across, for the shimmer */
   /* Anything that travels is moved in step with the glass, on a spring from motion.ts. */
 }
 
@@ -64,7 +66,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion: 0s; }
+  :root { --motion: 0s; --motion-shimmer: 0s; }
 }
 
 /* Worked out from the values above, never chosen. */
