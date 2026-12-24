@@ -1,0 +1,15 @@
+<!-- Four glass slots, as the picker has today. -->
+<script lang="ts">
+  import Plate from '../../../system/Plate.svelte'; import Button from '../../../components/Button.svelte'; import Field from '../../../components/Field.svelte'; import FieldItem from '../../../components/FieldItem.svelte'; import { useArrival } from '../arrival.svelte';
+  let { start = false }: { start?: boolean } = $props(); const a = useArrival(), ready = (n: HTMLElement) => n.focus({ preventScroll: true }), other = $derived(a.person?.note === 'Linked' || a.person?.note === 'You');
+  const unlock = async () => { if (a.values.password) a.enter(a.picked!); else for (const c of ['L', 'Li', 'Lighth', 'Lighthouse!']) { a.values.password = c; await new Promise(r => setTimeout(r, 90)); } if (!a.landing) setTimeout(() => a.picked && a.enter(a.picked), 420); };
+</script>
+<div class="lock" class:start>
+  {#if a.password}<form onsubmit={e => { e.preventDefault(); void unlock(); }}><div class="wide"><Field><FieldItem label="Password" icon="key" hideLabel control={{ kind: 'text', format: 'password', value: a.values.password, placeholder: 'Coast password', autocomplete: 'current-password' as never, onvalue: v => a.set('password', v) }} /></Field></div><Button actionSize="regular" iconShape="circle" type="submit" contentSpec={{ icon: 'arrow', label: 'Continue' }} /></form>
+  {:else}{#key a.error}<label class="slots" class:no={!!a.error}><input use:ready type="password" inputmode="numeric" autocomplete="off" aria-label={`PIN for ${a.person?.name}`} aria-invalid={!!a.error} value={a.pin} oninput={e => { a.enterPin(e.currentTarget.value); e.currentTarget.value = a.pin; }} />{#each [0, 1, 2, 3] as i}<span class:next={a.pin.length === i}><Plate radius="18px"><b class:on={a.pin.length > i}></b></Plate></span>{/each}</label>{/key}{/if}
+  {#if a.error}<p role="alert">{a.error}</p>{:else if other}<Button actionSize="small" finish="clear" contentSpec={{ text: a.password ? 'Use PIN instead' : 'Use password instead' }} onclick={() => a.password = !a.password} />{/if}
+</div>
+<style>
+  .lock { display: grid; justify-items: center; gap: 16px; } .start { justify-items: start; } .slots { position: relative; display: flex; gap: 8px; cursor: text; } input { position: absolute; inset: 0; opacity: 0; font-size: 16px; } span { width: 56px; height: 56px; border-radius: 18px; transition: background var(--action-feedback); } .next { background: rgb(255 255 255 / .1); } b { position: absolute; left: 50%; top: 28px; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: #fff; scale: 0; transition: scale var(--move); } .on { scale: 1; }
+  .no { animation: no .4s ease; } @keyframes no { 20%, 60% { translate: -7px 0; } 40%, 80% { translate: 7px 0; } } p { font: var(--title); color: #ff9aa2; min-height: 32px; display: grid; align-items: center; } form { display: flex; gap: 8px; align-items: center; width: min(340px, 100%); } .wide { flex: 1; min-width: 0; } @media (prefers-reduced-motion: reduce) { .no { animation: none; } }
+</style>

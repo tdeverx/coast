@@ -1,0 +1,9 @@
+<!-- Back, where you are, and on. The same three pieces as today. -->
+<script lang="ts">
+  import Button from '../../../components/Button.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import { useArrival } from '../arrival.svelte'; const a = useArrival();
+  const other = $derived(a.at || a.single && a.ask ? undefined : ({ back: ['Sign up', 'join'], join: ['Sign in', 'back'], invite: ['Sign in', 'back'] } as const)[a.way as 'back']), home = $derived(a.last || a.step === 'profile' && !a.imports.length);
+</script>
+<nav aria-label="Steps"><span class="side">{#if other}<Button actionSize="regular" contentSpec={{ text: other[0] }} onclick={() => a.start(other[1])} />{:else if a.at || a.single && a.ask}<Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} disabled={a.busy} onclick={() => a.back()} />{/if}</span>
+  {#if a.progress.length}<div class="mid"><SegmentedControl label="Where you are" options={a.progress} value={a.step} onchange={v => { if (v !== a.step) a.go(a.steps.indexOf(v as typeof a.step)); }} /></div>{/if}
+  <span class="side end">{#if home && a.step !== 'signin' && !a.progress.length}<Button actionSize="regular" type="submit" busy={a.busy} contentSpec={{ text: 'Open Coast', icon: 'arrow' }} />{:else if a.step === 'invite' && a.verified}<Button actionSize="regular" type="submit" contentSpec={{ text: 'Accept', icon: 'check' }} />{:else}<Button actionSize="regular" iconShape="circle" type="submit" busy={a.busy} contentSpec={{ icon: 'arrow', label: home ? 'Open Coast' : 'Continue' }} />{/if}</span></nav>
+<style>nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; } .side { display: flex; min-width: 40px; flex: none; } .end { justify-content: flex-end; } .mid { min-width: 0; } nav :global(.button) { width: auto; }</style>

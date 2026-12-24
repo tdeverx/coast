@@ -1,0 +1,20 @@
+<!-- You come in through the hub. The picture stays clear on the left with one big line, like any page of Coast;
+     the hub asks the questions on the right, and folds into the pill once you are in. -->
+<script lang="ts">
+  import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte'; import Backdrop from '../parts/Backdrop.svelte'; import Swap from '../parts/Swap.svelte'; import Mark from '../parts/Mark.svelte'; import Body from '../parts/Body.svelte'; import Steps from '../parts/Steps.svelte'; import People from '../parts/People.svelte'; import Pin from '../parts/Pin.svelte'; import { useMoves } from '../../../system/feel'; import { useArrival } from '../arrival.svelte'; import { household } from '../../shared/data';
+  let { phone, gone }: { phone: boolean; gone: boolean } = $props(); const a = useArrival(), moves = useMoves();
+  const said = $derived(a.step === 'who' ? household.find(p => p.id === (a.picked ?? a.near))?.name ?? a.title : a.title);
+</script>
+<Backdrop blur={0} shade="side" {gone} />
+{#if !a.landing}
+  <div class="say" out:moves.pop={{ from: 1 }}><Swap on={said} how="focus">{#snippet children(t)}<div class="words"><h1>{t}</h1>{#if a.line}<p>{a.line}</p>{/if}</div>{/snippet}</Swap></div>
+  <aside out:moves.arrive={{ x: 460, y: 0 }} aria-label="Come in"><div class="veil">{#if !phone}<ProgressiveBlur edge="right" size="100%" radius={16} steps={5} trimBands /><ProgressiveBlur edge="right" size="100%" radius={0} tint="black" tintOpacity={.9} />{:else}<ProgressiveBlur edge="bottom" size="100%" radius={18} steps={5} />{/if}</div>
+    <div class="inside scroller">{#if a.step === 'who'}<div class="crowd"><People size={88} middle={false} /><div class="under">{#if a.person?.lock}<div in:moves.arrive><Pin /></div>{/if}</div></div>
+      {:else}<form onsubmit={e => { e.preventDefault(); void a.next(); }}><div class="mark"><Mark size={72} /></div><div class="mid"><Swap on={a.step}>{#snippet children(step)}<Body {step} faced />{/snippet}</Swap>{#if a.error}<p class="wrong" role="alert" in:moves.pop>{a.error}</p>{/if}</div><Steps /></form>{/if}</div></aside>
+{/if}
+<style>
+  .say { position: absolute; left: var(--page); right: calc(var(--hub-width) + 48px); bottom: 104px; } .words { position: absolute; bottom: 0; display: grid; gap: 12px; max-width: 640px; } .say :global(.leaf) { inset: auto 0 0; } h1 { font: 850 clamp(40px, 5vw, 64px)/1.02 var(--font-sans); letter-spacing: -.04em; text-wrap: balance; text-shadow: 0 2px 24px rgb(0 0 0 / .25); } .words p { font: 500 16px/24px var(--font-sans); color: var(--soft-ink); }
+  aside { position: absolute; inset-block: 0; right: 0; width: var(--hub-width); } .veil { position: absolute; inset-block: 0; right: 0; width: 150%; pointer-events: none; } .veil::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to left, rgb(0 0 0 / .6), rgb(0 0 0 / .5) 40%, transparent 84%); }
+  .inside { position: absolute; inset: 0; padding: 24px var(--hub-gutter) 96px; overflow-x: clip; } form { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 24px; } .mark { justify-self: start; padding: 0 4px; } .mark :global(.logo) { transform-origin: 0 50%; scale: 1.25; } .mid { display: grid; align-content: end; gap: 16px; min-width: 0; } .wrong { color: #ff9aa2; font: var(--title); padding-inline: 4px; } .crowd { min-height: 100%; display: grid; align-content: end; gap: 28px; } .under { min-height: 104px; }
+  @media (max-width: 767px) { .say { position: absolute; inset: 88px 20px auto; height: 120px; } .say :global(.leaf) { inset: 0 0 auto; } .words { position: static; } h1 { font-size: 40px; } .words p { font: 500 14px/20px var(--font-sans); } aside { width: 100%; inset: auto 0 0; height: calc(100dvh - 210px); } .veil { width: 100%; top: -90px; } .veil::before { background: linear-gradient(transparent, rgb(0 0 0 / .6) 34%, rgb(0 0 0 / .8)); } .inside { padding: 0 20px 88px; } form { align-content: end; grid-template-rows: 1fr auto auto; gap: 16px; } .mark { align-self: end; } .crowd { gap: 20px; } }
+</style>

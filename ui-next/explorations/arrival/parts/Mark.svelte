@@ -1,0 +1,7 @@
+<!-- Who is at the door: Coast itself, a friend and you, or just you. -->
+<script lang="ts">
+  import Label from '../../../components/Label.svelte'; import { people } from '../../shared/data'; import { useMoves } from '../../../system/feel'; import { nobody, useArrival } from '../arrival.svelte';
+  let { size = 88 }: { size?: number } = $props(); const a = useArrival(), moves = useMoves(), pair = $derived(a.way === 'invite' && a.verified && a.at < 2), coast = $derived(!pair && (a.way === 'new' || a.step === 'signin' || a.step === 'invite' || a.step === 'account' && a.way === 'join'));
+</script>
+<div class="mark" style:--s={`${size}px`}>{#if coast}<span class="logo" in:moves.pop><Label icon="coast" text="Coast" scale="large" /></span>{:else if pair}<span class="pair" in:moves.pop><img src={people.joss.face} alt="Joss" /><img class="you" src={a.face} alt="" /></span>{:else}{#key a.face}<img class="one" data-you={a.face === nobody ? undefined : ''} src={a.face} alt="" in:moves.pop />{/key}{/if}</div>
+<style>.mark { height: var(--s); display: grid; align-items: center; justify-items: center; } img { width: var(--s); height: var(--s); border-radius: 50%; object-fit: cover; display: block; grid-area: 1 / 1; box-shadow: 0 0 0 1px rgb(255 255 255 / .24), 0 14px 32px rgb(0 0 0 / .3); } .logo { scale: 1.5; } .pair { display: flex; } .pair .you { margin-left: calc(var(--s) * -.24); mask: radial-gradient(circle at calc(var(--s) * -.26) 50%, transparent calc(var(--s) * .55), #000 calc(var(--s) * .55 + .5px)); }</style>
