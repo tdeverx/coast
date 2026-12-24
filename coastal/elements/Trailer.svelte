@@ -40,6 +40,8 @@
     video = node;
     // Told to the element itself, or a browser may hold back one that starts without being asked.
     node.muted = untrack(() => !sound);
+    // Safari lets no one read the frames of a film given inline, unless it is asked for like this.
+    if (src.startsWith('data:')) node.crossOrigin = 'anonymous';
     node.src = src;
     return () => {
       untrack(tell);
