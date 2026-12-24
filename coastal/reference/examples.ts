@@ -14,6 +14,8 @@ export type About = {
   with?: Record<string, Given>;
   /** Options that look the same either way here, so they are only among the controls. */
   same?: string[];
+  /** The ends and the step of a number, so it can be slid. */
+  range?: Record<string, [min: number, max: number, step: number]>;
   /** What the options alone do not show: things that only happen together, or content of another kind. */
   more?: { title: string; all: Record<string, Given> }[];
 };

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { wide: true, base: { label: 'Night Ferry', at: 1710, length: 6840 } };
+  export const about: About = { wide: true, base: { label: 'Night Ferry', at: 1710, length: 6840 }, range: { at: [0, 6840, 30] } };
 </script>
 <script lang="ts">
   import { clock, Scrubber, Stack, Text } from '../../index';

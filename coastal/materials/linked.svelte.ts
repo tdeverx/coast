@@ -3,6 +3,7 @@ import type { Attachment } from 'svelte/attachments';
 import type { GlassScene } from './liquid-glass';
 import { useMaterialScene } from './liquid-glass/scene-context';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
+import { scrolled } from './pointed';
 import { SNAPS, bounce as bounceAlong } from './liquid-glass/press-surface';
 import { placeOf } from './liquid-glass/surface-context';
 import { motions, type MotionName } from '../tokens/motion';
@@ -58,6 +59,7 @@ export function linkTo(scene: () => GlassScene | undefined) {
     /** For a scroll: this has just been scrolled, draw the glass there now. */
     moved(scrollers: Element[]) {
       const glass = scene();
+      for (const scroller of scrollers) scrolled(scroller);
       if (glass && !glass.error) glass.syncScroll(scrollers);
     },
     /** What stands above has another height, so the scroller goes along and nobody sees anything move. A glide on its way goes on from there. */

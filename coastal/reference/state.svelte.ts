@@ -1,6 +1,7 @@
 import entries from 'virtual:coastal';
 import { examples } from './examples';
 import type { IconName } from '../index';
+import { startPattern, type Pattern } from '../tools/pattern';
 import type { Entry, Knob } from './read';
 
 type Given = Record<string, unknown>;
@@ -34,6 +35,8 @@ export function looks(entry: Entry): { title: string; all: Look[] }[] {
     ...more.map(({ title, all }) => ({ title: called(title), all: Object.entries(all).map(([name, options]) => ({ name: name[0]!.toUpperCase() + name.slice(1), options: { ...base, ...options } })) })),
   ];
 }
+/** The looks its options alone do not show, by name, to put it in at once. */
+export const ready = (entry: Entry) => (aboutOf(entry).more ?? []).flatMap(({ title, all }) => Object.entries(all).map(([name, options]) => ({ id: `${title}: ${name}`, group: called(title), name: name[0]!.toUpperCase() + name.slice(1), options })));
 /** Without the ones it would have anyway. */
 const set = (entry: Entry, given: Given) => (entry.knobs ?? []).filter(({ name, start, takes }) => given[name] !== undefined && given[name] !== '' && given[name] !== (start ?? (takes === 'switch' ? false : undefined)));
 /** How it is written the way it stands there now. */
@@ -51,15 +54,20 @@ export class Reference {
   panel = $state<Panel>('browse');
   query = $state('');
   folder = $state('');
-  /** For what stands on a screen: that of a phone. */
-  phone = $state(false);
-  background = $state('');
+  /** How wide the one in the middle is, in px, once someone says so. */
+  width = $state<number>();
+  /** One more each time it has to come in anew. */
+  again = $state(0);
+  /** A title, whose picture is behind it. Without one it is the pattern, or black. */
+  background = $state('pattern');
+  pattern = $state.raw<Pattern>(startPattern);
   highlight = $state('');
   spaces = $state(false);
   rate = $state(false);
   picking = false;
   /** Where it was left, to come back to the same place. */
   last: string | undefined;
+  #ready = $state<Record<string, string>>({});
   #given = $state<Record<string, Given>>({});
 
   constructor() { this.read(); }
@@ -69,6 +77,7 @@ export class Reference {
     if (next?.id === this.at?.id) return;
     this.last = next ? undefined : this.at?.id;
     this.at = next;
+    this.width = undefined;
     // Picked out of the list it stays there, so you can look at one after the other.
     if (!next || !settable(next)) this.panel = 'browse'; else if (!this.picking) this.panel = 'options';
     this.picking = false;
@@ -77,13 +86,17 @@ export class Reference {
     const words = this.query.trim().toLowerCase();
     return entries.filter((entry) => (!this.folder || entry.folder === this.folder) && (!words || `${entry.name} ${entry.folder} ${entry.about}`.toLowerCase().includes(words)));
   }
-  given = (entry: Entry): Given => ({ ...aboutOf(entry).base, ...this.#given[entry.id] });
-  change = (entry: Entry, name: string, value: unknown) => { this.#given[entry.id] = { ...this.#given[entry.id], [name]: value === '' && !(name in (aboutOf(entry).base ?? {})) ? undefined : value }; };
-  changed = (entry: Entry) => !!Object.keys(this.#given[entry.id] ?? {}).length;
-  reset = (entry: Entry) => { this.#given[entry.id] = {}; };
+  /** What it starts from: its example, in one of the ready looks if one was picked. */
+  #start = (entry: Entry): Given => ({ ...aboutOf(entry).base, ...ready(entry).find(({ id }) => id === this.#ready[entry.id])?.options });
+  given = (entry: Entry): Given => ({ ...this.#start(entry), ...this.#given[entry.id] });
+  ready = (entry: Entry) => this.#ready[entry.id] ?? '';
+  pick = (entry: Entry, id: string) => { this.#ready[entry.id] = id; this.#given[entry.id] = {}; };
+  change = (entry: Entry, name: string, value: unknown) => { this.#given[entry.id] = { ...this.#given[entry.id], [name]: value === '' && !(name in this.#start(entry)) ? undefined : value }; };
+  changed = (entry: Entry) => !!this.#ready[entry.id] || this.width !== undefined || !!Object.keys(this.#given[entry.id] ?? {}).length;
+  reset = (entry: Entry) => { this.pick(entry, ''); this.width = undefined; };
   /** The way back for one option, for as long as it is set to something else than at first. */
   undo = (entry: Entry, { name, start, takes }: Knob) => {
-    const first = aboutOf(entry).base?.[name] ?? start ?? (takes === 'switch' ? false : ''), given = this.#given[entry.id] ?? {};
+    const first = this.#start(entry)[name] ?? start ?? (takes === 'switch' ? false : ''), given = this.#given[entry.id] ?? {};
     if (!(name in given) || (given[name] ?? '') === first) return undefined;
     return () => { const { [name]: _, ...rest } = given; this.#given[entry.id] = rest; };
   };

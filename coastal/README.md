@@ -26,7 +26,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Reference
 
-`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, and every token. Pick one and it stands alone in the middle, with its options as lines beside it, or under it on a phone, and with its docs further down the page. That is how Coast's editor for media cards works.
+`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, and every token. Pick one and it stands alone in the middle, with its options as lines beside it, or under it on a phone, and with its docs further down the page. That is how Coast's own UI reference and its editor for media cards work. Under Canvas is what it stands on: a pattern, a picture or black. Under Options it can be put in a ready look, made wider or narrower, and played again.
 
     bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
     bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview
@@ -88,7 +88,9 @@ What closes is taken away, not only hidden, once it is out of sight. What stands
 
 Glass that stands side by side on the same `Plane` shares one backdrop. Glass on top of other glass takes one more, as big as the screen, so do not stack more of it than has to be seen through.
 
-`coast-next/speed` times a page in a real browser, with a history of any length (`SPEED_ITEMS=300`), and fails when a longer one makes the page bigger or when the glass draws without a reason.
+What scrolls past under a pointer that lies still is not pointed at. Otherwise every row would lift, tint and shine on its way, and the glass is drawn for all of it. It hears of the pointer when the scroll ends. `pointed()` in `materials/pointed.ts` is the one way to know, and the check refuses `pointerenter` and `:hover` anywhere else.
+
+`coast-next/speed` times a page in a real browser, with a history of any length (`SPEED_ITEMS=300`), and scrolls it with a mouse lying on the rows too, and fails when a longer one makes the page bigger or when the glass draws without a reason.
 
 ## Notes
 

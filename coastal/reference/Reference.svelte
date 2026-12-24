@@ -38,17 +38,23 @@
     const top = Math.max(0, there.top - innerHeight / 4);
     if (Math.abs(scrollY - top) < 2) reference.last = undefined; else scrollTo({ top, behavior: 'instant' });
   };
+  /** The list opens where the one that is looked at stands in it. */
+  $effect(() => {
+    if (reference.panel !== 'browse' || !reference.open) return;
+    const id = untrack(() => reference.at?.id);
+    if (id) void tick().then(() => document.querySelector(`aside a[href="#${id}"]`)?.scrollIntoView({ block: 'center' }));
+  });
   const leave = () => { reference.last = undefined; };
 </script>
 
 <svelte:window bind:innerWidth={screen} onhashchange={go} onwheel={leave} onpointerdown={leave} onkeydown={(event) => { if (event.key === 'Escape' && small) reference.open = false; }} />
 
-{#snippet options()}{#if reference.at?.knobs}<Knobs {reference} entry={reference.at} />{/if}{/snippet}
+{#snippet options()}{#if reference.at?.knobs}<Knobs {reference} entry={reference.at} {small} />{/if}{/snippet}
 {#snippet preview()}{#if reference.at}<Stage {reference} entry={reference.at} half />{/if}{/snippet}
 {#snippet beside()}<Surface material="glass" shape="circle" label="Side by side" connected={!(small && reference.open && reference.at)} onclick={() => { reference.open = false; location.hash = 'all'; }}><Icon name="left" /></Surface>{/snippet}
 {#snippet canvas()}<Canvas {reference} />{/snippet}
 
-{#snippet backdrop()}{#if reference.background}<Pictures all={titles.map(({ id, wide }) => ({ id, art: wide }))} shown={reference.background} /><Shade />{/if}{/snippet}
+{#snippet backdrop()}{#if !reference.at && titles.some(({ id }) => id === reference.background)}<Pictures all={titles.map(({ id, wide }) => ({ id, art: wide }))} shown={reference.background} /><Shade />{/if}{/snippet}
 {#snippet content()}
   <Swap id={reference.at?.id ?? 'all'} what={reference.at ?? 'all'}>{#snippet children(at)}
     <Page aside={reference.open}>

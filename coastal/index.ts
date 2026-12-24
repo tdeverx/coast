@@ -8,6 +8,7 @@ export { default as Bar } from './layout/Bar.svelte';
 export { default as Stage } from './layout/Stage.svelte';
 export { default as Edge } from './layout/Edge.svelte';
 export { default as Dock } from './layout/Dock.svelte';
+export { default as Dialog } from './layout/Dialog.svelte';
 export { default as Caption } from './layout/Caption.svelte';
 export { default as Pill } from './layout/Pill.svelte';
 export { default as Player } from './layout/Player.svelte';
