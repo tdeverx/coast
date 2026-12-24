@@ -16,7 +16,7 @@ Someone, as their picture in a circle, with how they are as a dot on its edge. W
 
 ## Use
 
-A person in a row or in the pill. In the pill hand it over as `you`, and it goes over to the side by itself. In the stack and on the dial of a `Switcher` the faces belong to `Faces`.
+A person in a row or in the pill. A `Note` shows its `faces` with it, status and all. In the pill hand it over as `you`, and it goes over to the side by itself. In the stack and on the dial of a `Switcher` the faces belong to `Faces`.
 
 ```svelte
 <Avatar name="Morgan" {art} status={{ label: 'Busy', tone: 'danger' }} />

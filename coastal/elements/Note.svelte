@@ -3,6 +3,7 @@
   It has no body of its own. Put it in a surface for a row, or on a blur for a caption.
 -->
 <script lang="ts">
+  import Avatar from './Avatar.svelte';
   import Badge from './Badge.svelte';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
@@ -34,7 +35,7 @@
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
   {#if faces.length || note.art || note.icon}<div class="lead">
-    {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
+    {#each faces as face (face.name)}<div class="one"><Avatar art={face.art} name={face.name} status={face.status} /></div>{:else}
       {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
     {/each}
     {#if note.done !== undefined}<Ring done={note.done} />{/if}
@@ -45,6 +46,7 @@
   {#each note.actions as action (action.text)}
     <div class="end"><Button size={loud ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
   {/each}
+  {#if note.sign && !note.actions?.length}<Icon name={note.sign} />{/if}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
   </div>{/if}
 </div>

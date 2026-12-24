@@ -14,7 +14,7 @@
 </script>
 
 {#snippet lead()}<Hero titles={[{ id: 'Make something happen', name: 'Make something happen', art: from(5)[0].wide }]}>{#snippet actions()}
-    <Button label="Get an invite" onclick={going.invite} />
+    <Button label="Get an invite" onclick={going.asked} />
     <Button label="Someone joins you" onclick={going.company} />
     <Button label="Get a request" onclick={going.ask} />
     <Button label="Server trouble" pressed={going.down} onclick={() => { going.down = !going.down; }} />

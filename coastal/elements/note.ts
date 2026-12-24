@@ -1,8 +1,8 @@
 import type { Snippet } from 'svelte';
 import type { IconName } from './Icon.svelte';
 
-/** Someone, or something, with a picture. */
-export type Face = { name: string; art: string };
+/** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. */
+export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' } };
 /** One thing you can do about it, right where it is said. */
 export type NoteAction = {
   text: string;
@@ -38,6 +38,8 @@ export type NoteContent = {
   left?: number;
   /** Anything this kind has that others do not, made of pieces. It stands on the words, and what shows the note grows for it. */
   own?: Snippet;
+  /** What kind of thing it is about, like a film or a game, as a quiet icon at the end. It steps aside for `actions`. */
+  sign?: IconName;
   /** Two at most, the main one first. */
   actions?: NoteAction[];
   /** How many new things are in it, for one that leads to more. */
@@ -61,7 +63,7 @@ export const clock = (seconds: number) => {
 export const reads = ({ title, line, loading, news, actions = [] }: NoteContent) => [title, loading, line, news, ...actions.map(({ text }) => text)].join('\n');
 
 /** What a screen reader says for all of it, when it is pressed as a whole. */
-export const called = ({ title, line, news }: NoteContent) => [title, line, news && `${news} new`].filter(Boolean).join(', ');
+export const called = ({ title, line, news, faces = [] }: NoteContent) => [title, line, ...faces.map(({ status }) => status?.label !== line && status?.label), news && `${news} new`].filter(Boolean).join(', ');
 
 /** One line in `Rows`. `here`: it stands on its own and is not part of its neighbour. `open`: there is room for it. */
 export type Row = { note: NoteContent; here: boolean; open: boolean; fresh?: boolean };

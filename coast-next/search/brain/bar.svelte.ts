@@ -57,6 +57,8 @@ export class Bar {
   /** Whether whoever looks gets to a setting, and what goes there. A page that has the settings somewhere says so. */
   reaches = (path: string[]) => path[0] === 'you';
   leads: ((path: string[]) => void) | undefined;
+  /** Opens the page of a friend. */
+  meets: ((id: string) => void) | undefined;
   set = $state({ quiet: false, intros: false, quality: 'Auto', volume: 60 });
   playing = $state<Title>();
   /** The answer to what was just done, for a moment, in the bar itself. */
@@ -185,11 +187,11 @@ export class Bar {
   };
   friends = (run: (name: string) => void): Item[] => people.map((person) => ({ ...this.asPerson(person), id: `with-${person.name}`, fit: 'row', next: undefined, run: () => run(person.name) }));
   asPerson = (person: Person): Item => ({
-    id: `person-${person.name}`, name: person.name, note: person.doing ? `Watching ${person.doing.name}` : person.on, icon: 'user', kind: 'person', fit: 'row', person,
+    id: `person-${person.name}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person,
     next: () => [
       ...(person.doing ? [{ id: `join-${person.name}`, name: 'Join', note: person.doing.name, icon: 'party', kind: 'action', fit: 'banner', title: person.doing, run: () => this.play(person.doing!, person.name) } satisfies Item] : []),
       { id: 'invite', name: 'Watch together', icon: 'party', kind: 'action', fit: 'half', next: () => this.of('watch').slice(0, 6).map((item) => this.asTitle(item, () => this.play(item, person.name))), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => this.asTitle(item, () => this.play(item, person.name))) },
-      { id: 'profile', name: 'Profile', icon: 'user', kind: 'action', fit: 'half', run: () => this.say(person.name) },
+      { id: 'profile', name: 'Profile', icon: 'user', kind: 'action', fit: 'half', run: () => { if (this.meets) this.meets(person.id); else this.say(person.name); } },
     ],
   });
   /** With `run`, picking it does that at once. Without it, it opens up to what can be done with it. */
