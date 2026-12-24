@@ -10,7 +10,7 @@ const DT = 1 / 120, GATHER = 15, HOME = 11, PUSH = 340, WALL = 340, DRAG = 9, DA
 
 export class Drift {
   balls: Ball[] = []; ring: Ring = { x: 0, y: 0, r: 0 }; room: Room; held: Ball | null = null; asleep = false;
-  #rv = 0; #still = 0; #px = 0; #py = 0; #over = false; #owed = 0;
+  #rv = 0; #still = 0; #awake = 0; #px = 0; #py = 0; #over = false; #owed = 0;
   constructor(room: Room) { this.room = room; }
   get over() { return this.#over; }
   /** Take a new list. Anyone already here stays where they are and moves from there. */
@@ -25,7 +25,7 @@ export class Drift {
     if (this.held) this.held = this.balls.find(b => b.id === this.held!.id) ?? null;
     this.wake(); if (first) { for (let i = 0; i < 900; i++) this.#step(); this.wake(); }
   }
-  wake() { this.asleep = false; this.#still = 0; }
+  wake() { this.asleep = false; this.#still = this.#awake = 0; }
   hold(id: string, x: number, y: number) { this.held = this.balls.find(b => b.id === id) ?? null; this.drag(x, y); }
   drag(x: number, y: number) { this.#px = x; this.#py = y; this.wake(); }
   /** Let go. Says whether someone from outside was let go of over the ring. */
@@ -67,6 +67,7 @@ export class Drift {
       this.#over = !!held && !held.inside && Math.hypot(held.x - ring.x, held.y - ring.y) < ring.r + held.size * .4; if (this.#over) want += 16;
       want = Math.min(want, Math.min(w, h) / 2 - 8); this.#rv += ((want - ring.r) * 60 - this.#rv * 15.5) * DT; ring.r += this.#rv * DT; quick = Math.max(quick, Math.abs(this.#rv));
     }
-    this.#still = quick < 1.5 && !held ? this.#still + DT : 0; if (this.#still > .35) { for (const b of balls) b.vx = b.vy = 0; this.asleep = true; }
+    // A tight group can creep for ages, so the longer it takes the sooner it counts as settled.
+    this.#awake += DT; this.#still = quick < 1.5 + Math.max(0, this.#awake - 2) * 3 && !held ? this.#still + DT : 0; if (this.#still > .35) { for (const b of balls) b.vx = b.vy = 0; this.asleep = true; }
   }
 }

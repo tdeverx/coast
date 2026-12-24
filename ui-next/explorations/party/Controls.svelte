@@ -2,7 +2,7 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte'; import SegmentedControl from '../../components/SegmentedControl.svelte'; import { liquidGlass } from '../../components/internal/glass.ts'; import { useMoves } from '../../system/feel'; import { useParty, ways, type Way } from './party.svelte';
   const party = useParty(), moves = useMoves(); let open = $state(false), box: HTMLElement;
-  const set = (w: Way) => { party.whole = false; if ((party.app.now.page as { kind: string }).kind === 'everyone') party.app.back(); party.way = w; };
+  const set = (w: Way) => { party.whole = false; if (party.app.now.page.kind === 'extra') party.app.back(); party.way = w; };
   const choose = (w: Way) => { set(w); history.replaceState(null, '', `#${w.id}`); };
 </script>
 <svelte:window onpointerdown={e => { if (open && !box.contains(e.target as Node)) open = false; }} />

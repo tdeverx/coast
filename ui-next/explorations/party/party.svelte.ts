@@ -1,5 +1,5 @@
 // A party on top of everyday Coast: who is in it, who has been asked, and which take is showing.
-import { Coast, useCoast, type HubPage, type Page } from '../demo/coast.svelte';
+import { Coast, useCoast, type Extra } from '../demo/coast.svelte';
 import { friends, household, people, party as film, type Person } from '../shared/data';
 
 export type Way = { id: string; name: string; line: string; shape: 'edge' | 'panel'; everyone: 'page' | 'inside' | 'whole'; invite: 'tile' | 'row' };
@@ -9,7 +9,7 @@ export const ways: Way[] = [
   { id: 'whole', name: 'Whole screen', line: 'The pill opens the sidebar, and the sidebar opens again to fill the screen. Leave never moves.', shape: 'edge', everyone: 'whole', invite: 'tile' }
 ];
 /** The one page this demo adds to the app. */
-export type Room = { kind: 'everyone' };
+const room: Extra = { kind: 'extra', id: 'everyone', name: 'Everyone' };
 const order = ['joss', 'devi', 'mira', 'ana', 'wren', 'oskar', 'bea', 'rowan', 'june', 'sol', 'pip', 'theo'];
 export const someone = (id: string): Person => people[id] ?? household.find(p => p.id === id)!;
 
@@ -36,10 +36,10 @@ export class Party extends Coast {
   /** Fill the room to this many, counting you. */
   fill(n: number) { this.#stopAsking(); this.here = order.filter(x => x !== this.profile).slice(0, n - 1); }
   react(e: string) { clearTimeout(this.#echo); this.echo = ''; if (e) this.#echo = setTimeout(() => this.echo = e, 1400); }
-  get seeing() { return this.whole || (this.app.now.page as unknown as Room).kind === 'everyone'; }
+  get seeing() { return this.whole || this.app.now.page.kind === 'extra'; }
   /** Open the room, or put it away if it is already there. */
-  see(event?: Event) { if (this.seeing) { if (this.whole) this.whole = false; else this.app.back(); } else if (this.way.everyone === 'whole') this.whole = true; else this.full({ kind: 'everyone' } as unknown as Page, event); if (innerWidth < 768 && this.way.everyone === 'page') this.right = false; }
-  override leave() { this.joined = false; this.whole = false; this.#stopAsking(); if ((this.app.now.page as unknown as Room).kind === 'everyone') this.app.back(); if ((this.side.now.page as HubPage).kind === 'party') this.side.home(); }
+  see(event?: Event) { if (this.seeing) { if (this.whole) this.whole = false; else this.app.back(); } else if (this.way.everyone === 'whole') this.whole = true; else this.full(room, event); }
+  override leave() { this.joined = false; this.whole = false; this.#stopAsking(); if (this.app.now.page.kind === 'extra') this.app.back(); if (this.side.now.page.kind === 'party') this.side.home(); }
   /** Back to the invite, as if nothing had happened. */
   again() { this.leave(); this.app.home(); this.side.home(); this.right = false; this.here = [...film.people]; this.setBusy(true); this.reacted = {}; this.at = 41 * 60 + 8; }
   #stopAsking() { for (const t of this.#waits.values()) clearTimeout(t); this.asked = []; }

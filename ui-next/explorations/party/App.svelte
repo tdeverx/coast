@@ -16,7 +16,7 @@
   let width = $state(innerWidth), top = $state(0);
   const phone = $derived(width < 768), SIDE = 408;
   coast.way = ways.find(t => t.id === location.hash.slice(1)) ?? ways[0];
-  if (width >= 1000 && !query.has('closed')) coast.left = true; if (query.has('hub')) coast.right = true;
+  if (width >= 1000 && !query.has('closed')) coast.left = true; if (query.has('hub')) { coast.right = true; if (width < 1280) coast.left = false; }
   // Two sides need room. Without it, opening one puts the other away.
   let was = { left: false, right: false };
   $effect(() => { const { left, right } = coast; if (left && right && width < 1280) { if (was.left) coast.left = false; else coast.right = false; } was = { left: coast.left, right: coast.right }; });
@@ -25,13 +25,13 @@
 </script>
 <svelte:window bind:innerWidth={width} onhashchange={() => coast.way = ways.find(t => t.id === location.hash.slice(1)) ?? coast.way} />
 <div class="demo" style={moves.css} style:--slide={phone ? '0px' : `${coast.amount.left * (SIDE - 24)}px`} style:--shift={`${L}px`} style:--right={`${R}px`} style:--room={`calc(100vw - 2 * var(--page) - ${L + R}px)`} style:--middle={`${middle}px`} style:--l={coast.amount.left} style:--r={coast.amount.right}>
-  <main inert={phone && (coast.left || coast.right) || coast.picking}><Pages trail={coast.app} solid onscroll={y => top = y}>{#snippet children(page)}{#if (page as { kind: string }).kind === 'everyone'}<Everyone {phone} />{:else}<AppPage {page} {phone} />{/if}{/snippet}</Pages></main>
+  <main inert={phone && (coast.left || coast.right) || coast.picking}><Pages trail={coast.app} solid onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'extra'}<Everyone {phone} />{:else}<AppPage {page} {phone} />{/if}{/snippet}</Pages></main>
   {#if top > 24}<div class="haze"><ProgressiveBlur edge="top" size="100%" radius={12} steps={3} tint="black" tintOpacity={.5} /></div>{/if}
   <header class="corner" inert={coast.picking}>
     {#if coast.app.deep}<span in:moves.pop><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => coast.app.back()} /></span>{/if}
     <span class="menu" class:gone={coast.left && !phone} inert={coast.left && !phone}><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'menu', label: 'Places' }} onclick={() => coast.left = true} />{#if !phone && !coast.app.deep}<Label icon="coast" text="Coast" scale="large" />{/if}</span>
   </header>
-  <div class="find" class:away={phone && coast.right} inert={phone && coast.right}><Command {phone} squeezed={phone && middle < 72} /></div>
+  <Command {phone} away={phone && (coast.left || coast.right) || coast.picking} squeezed={phone && middle < 72} />
   <Rail {phone} /><Places /><PartySide {phone} /><Pill {phone} />
   {#if coast.picking}<Picker />{/if}
   {#if !query.has('bare')}<Controls />{/if}
@@ -40,5 +40,4 @@
   .demo { position: fixed; inset: 0; background: #000; --veil: 120%; } .demo :global(.shell[data-side=right]) { --veil: 136%; } main { position: absolute; inset: 0; } .haze { position: fixed; inset: 0 0 auto; height: 104px; z-index: 11; pointer-events: none; }
   .corner { position: fixed; z-index: 12; top: 24px; left: var(--page); display: flex; align-items: center; gap: 12px; translate: var(--slide) 0; } .menu { display: flex; align-items: center; gap: 12px; transition: opacity var(--action-feedback); } .gone { opacity: 0; }
   @media (max-width: 767px) { .corner { top: 20px; left: 16px; } .corner > span + .menu { display: none; } }
-  .find { transition: opacity var(--action-feedback); } .away { opacity: 0; }
 </style>

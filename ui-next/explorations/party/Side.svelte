@@ -16,7 +16,7 @@
   const hub = $derived<Box>(panel ? { x: W - wide - pad, y: pad, w: wide, h: H - 2 * pad, r: 34 } : { x: W - wide - over, y: 0, w: wide + over, h: H, r: 0 });
   const box = $derived(between(between(pill, hub, o), full, w));
   // The one picture. Without a party there is nothing to carry.
-  const home = $derived((party.side.now.page as { kind: string }).kind === 'home'), settled = $derived(o > .995 && j < .004);
+  const home = $derived(party.side.now.page.kind === 'home'), settled = $derived(o > .995 && j < .004);
   const seat = $derived.by<Box>(() => { void [o, j, top, H, W]; const r = home ? party.cell?.getBoundingClientRect() : undefined; return r?.width ? { x: r.left, y: r.top, w: r.width, h: r.height, r: 24 } : { x: hub.x, y: hub.y, w: hub.w, h: 200, r: 24 }; });
   const sky = $derived<Box>({ x: panel ? hub.x : hub.x + over * .35, y: hub.y - top * .55, w: panel ? hub.w : hub.w - over * .35, h: phone ? 320 : 372, r: 0 });
   // It fills the glass while the glass is small, then settles into its place; and fills it again on the way to the whole room.
@@ -36,7 +36,7 @@
   {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" style:object-position={`${50 - 38 * Math.min(1, j) * k * (1 - w)}% 50%`} /></div>{/if}
   {#if w > .01}<div class="room" style:opacity={Math.max(0, w * 1.7 - .7)} inert={!party.whole}><Everyone {phone} whole /></div>{#if !phone}<i class="side" style:opacity={w}></i>{/if}{/if}
   <div class="column" class:boxed={panel} inert={phone && party.whole} style:left={`${W - wide - (panel ? pad : 0)}px`} style:top={`${panel ? pad : 0}px`} style:width={`${wide}px`} style:height={`${panel ? H - 2 * pad : H}px`} style:--hub-width={`${wide}px`} style:opacity={phone ? Math.min(1, Math.max(0, (k - .2) * 2)) * (1 - w) : k > .98 ? 1 : Math.max(0, (k - .2) * 1.6)}>
-    <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if (page as { kind: string }).kind === 'home'}<div class="content"><Home {bare} /></div>{:else}<HubPage {page} {phone} />{/if}{/snippet}</Pages>
+    <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'home'}<div class="content"><Home {bare} /></div>{:else}<HubPage {page} />{/if}{/snippet}</Pages>
     {#if top > 6}<div class="lip"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="lip shade"></div>{/if}<div class="lip low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div>
   </div>
 </Grown>{/if}
