@@ -150,7 +150,7 @@
   <Cell icon="check" label={say.mark} menu={logs} />
   {#if !album && (now.watched || now.again)}<Cell icon="replay" label={now.again ? say.again : say.start} value={now.again && `Since ${day(now.again)}`} menu={agains} />{/if}
   <Cell icon="smile" label="Reaction">
-    {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
+    {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
   </Cell>
   {#if kind === 'film' || kind === 'series'}<Cell icon="download" label="Request" value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} menu={requests} />{/if}
   <Cell icon="sliders" label="Manage" menu={manage} />

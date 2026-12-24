@@ -15,6 +15,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `passed` | `boolean` | `false` | Another one beside it is picked. What it says steps back until it is pointed at. For things without a second look, like an emoji. |
 | `expanded` | `boolean` |  | Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. |
 | `disabled` | `boolean` | `false` | Cannot be used now. |
 | `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
