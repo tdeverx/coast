@@ -9,7 +9,7 @@
 <svelte:window onpointerdown={e => { if (open && phone && !box.contains(e.target as Node)) open = false; }} />
 <div class="controls" class:phone bind:this={box}>
   {#if open}<div class="card scroller" in:moves.pop out:moves.pop>
-    <div class="chips"><Button actionSize="small" contentSpec={{ text: 'A few at once', icon: 'layers' }} onclick={few} /><Button actionSize="small" contentSpec={{ text: talk.watching ? 'Stop watching' : 'Start watching', icon: talk.watching ? 'stop' : 'play' }} onclick={() => { touched(); talk.right = false; talk.watching = !talk.watching; }} /></div>
+    <div class="chips"><Button actionSize="small" contentSpec={{ text: 'A few at once', icon: 'layers' }} onclick={few} /><Button actionSize="small" contentSpec={{ text: talk.watching ? 'Stop watching' : 'Start watching', icon: talk.watching ? 'stop' : 'play' }} onclick={() => { touched(); talk.right = false; talk.watching = !talk.watching; }} /><Button actionSize="small" contentSpec={{ text: talk.music ? 'Stop music' : 'Play music', icon: 'volume' }} onclick={() => { touched(); if (phone) open = false; if (talk.music) talk.music = null; else talk.play('hollow-tide'); }} /></div>
     {#each sets as set}<section><h3>{set}</h3><div class="chips">{#each sends.filter(s => s.set === set) as s (s.id)}<Button actionSize="small" contentSpec={{ text: s.name }} onclick={() => send(s.id)} />{/each}</div></section>{/each}</div>{/if}
   <div class="bar"><i use:liquidGlass={{ variant: 'clear' }}></i><SegmentedControl label="Take" value={talk.way} onchange={v => choose(v as Way)} options={ways.map(t => ({ value: t.id, label: t.name }))} /><Button actionSize="small" contentSpec={{ text: open ? 'Close' : 'Send', icon: open ? 'close' : 'bell' }} onclick={() => open = !open} /></div>
 </div>

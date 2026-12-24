@@ -4,17 +4,19 @@ import { Coast, type HubPage, type Toast } from '../demo/coast.svelte';
 import { long, Note, type Say } from './note.svelte';
 import { past, sends } from './says';
 
-export type Way = 'pill' | 'deck' | 'caption';
-export const ways: { id: Way; name: string }[] = [{ id: 'pill', name: 'Pill' }, { id: 'deck', name: 'Deck' }, { id: 'caption', name: 'Caption' }];
+export type Way = 'island' | 'glass' | 'pill' | 'caption';
+export const ways: { id: Way; name: string }[] = [{ id: 'island', name: 'Island' }, { id: 'glass', name: 'Glass' }, { id: 'pill', name: 'First pill' }, { id: 'caption', name: 'Caption' }];
 
 export class Talk extends Coast {
-  way = $state<Way>('pill');
+  way = $state<Way>('island');
   notes = $state.raw<Note[]>(past.map(s => new Note(s)));
   /** On screen now, newest first. */
   up = $state.raw<Note[]>([]);
   watching = $state(false);
   /** A pointer or the keyboard is on them, so nothing leaves. */
   paused = $state(false);
+  /** The one under your pointer or finger. A newer one waits beside it instead of taking its place. */
+  pin = $state.raw<Note>();
   spoken = $state('');
   #kept: Note[] = []; #clock; #fans = 0;
   constructor() {
@@ -25,13 +27,14 @@ export class Talk extends Coast {
       const t = performance.now(), d = Math.min(400, t - last); last = t; second += d;
       if (second >= 1000) { second -= 1000; for (const n of this.notes) if (n.seconds) n.seconds--; }
       for (const n of this.up) if (n.work && n.work.done < n.work.of) { n.work = { ...n.work, done: Math.min(n.work.of, n.work.done + 1) }; if (n.work.done === n.work.of) n.finish(); }
-      if (this.paused || document.hidden || document.querySelector('.pill.talking :focus-visible, .deck :focus-visible, .caption :focus-visible')) return;
-      // The deck shows several at once. The other two show one, so only that one is running out.
-      for (const n of this.way === 'deck' ? this.up.slice(0, 3) : this.up.slice(0, 1)) if (!n.holds && !n.work && (n.left -= d) <= 0) this.lower(n);
+      if (this.paused || document.hidden || document.querySelector('.pill.talking :focus-visible, .isle.talking :focus-visible, .caption :focus-visible')) return;
+      // One is said at a time, so only that one is running out.
+      for (const n of this.front ? [this.front] : []) if (!n.holds && !n.work && (n.left -= d) <= 0) this.lower(n);
     }, 100);
   }
   /** Something is playing, or you said you are busy: only what cannot wait gets through. */
   get still() { return this.watching || this.status === 'busy'; }
+  get front(): Note | undefined { return this.pin && this.up.includes(this.pin) ? this.pin : this.up[0]; }
   get open_() { return this.notes.filter(n => n.open); }
   override get unread() { return this.notes.filter(n => n.open || !n.seen).length; }
   override get waiting() { return this.unread; }
@@ -62,6 +65,8 @@ export class Talk extends Coast {
     this.up[0].left = 8000;
   }
   lower(n: Note) { this.up = this.up.filter(x => x !== n); if (!this.up.length) this.paused = false; }
+  /** Bring one back that already left. */
+  raise(n: Note) { n.left = long[n.level]; this.up = [n, ...this.up.filter(x => x !== n)]; }
   drop(n: Note) { this.lower(n); this.notes = this.notes.filter(x => x !== n); }
   /** Throwing a toast away only takes it off the screen. Something that waits for you still waits in the hub. */
   press(n: Note, e?: Event) { if (!n.open) n.seen = true; this.lower(n); this.watching = false; if (n.go) this.open(n.go, e); else this.open({ kind: 'activity' }, e); }
@@ -70,7 +75,7 @@ export class Talk extends Coast {
   override did(label: string, id: string) { const s = answers(label, id); if (s) this.tell(s); }
   /** Opened by touch, where nothing can rest on them: give everyone longer instead. */
   linger() { for (const n of this.up) n.left = Math.max(n.left, 9000); }
-  clear() { this.up = []; this.paused = false; }
+  clear() { this.up = []; this.paused = false; this.pin = undefined; }
   override stop() { super.stop(); clearInterval(this.#clock); }
 }
 import { titles } from '../shared/data';
