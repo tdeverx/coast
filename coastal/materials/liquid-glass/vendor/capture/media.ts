@@ -217,6 +217,9 @@ export async function bitmapOf(
   width: number,
   height: number,
 ): Promise<ImageBitmap | null> {
+  // Coast: WebKit copies an image that is loaded but not yet decoded as an empty bitmap, without
+  // an error, when the machine is busy. A refused decode is left to the copy below.
+  if (source instanceof HTMLImageElement) await source.decode().catch(() => {});
   try {
     const bitmap = await createImageBitmap(source, {
       resizeWidth: width,
