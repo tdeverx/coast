@@ -1,5 +1,6 @@
 import type { NoteContent } from './note';
 import { saying } from './note';
+import { pointed } from '../materials/pointed';
 
 /**
  * Which of the notes are being said, and for how long. Everything that says notes works by this, so they all behave the same:
@@ -63,11 +64,10 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
     /** For what the notes stand in: they hold still under a pointer or the keyboard. */
     hold: (node: HTMLElement) => {
       const stop = new AbortController(), { signal } = stop, on = () => { pin = front?.id; };
-      node.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') over = true; }, { signal });
+      const past = pointed(node, (is) => { over = is; if (!is) off(); });
       node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) on(); }, { signal });
-      node.addEventListener('pointerleave', () => { over = false; off(); }, { signal });
       node.addEventListener('focusout', off, { signal });
-      return () => { stop.abort(); };
+      return () => { stop.abort(); past(); };
     },
   };
 }

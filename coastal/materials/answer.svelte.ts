@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments';
+import { pointed } from './pointed';
 
 /** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. */
 const PRESS = 3;
@@ -15,16 +16,14 @@ export function useAnswer(live: () => boolean, on: () => boolean) {
   const watch: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, view = node.ownerDocument.defaultView!;
     const listen = (target: EventTarget, names: string[], act: (event: Event) => void) => { for (const name of names) target.addEventListener(name, act, { signal }); };
-    // A finger does not point at anything before it presses.
-    listen(node, ['pointerenter'], (event) => { over = (event as PointerEvent).pointerType !== 'touch'; });
-    listen(node, ['pointerleave'], () => { over = false; });
+    const past = pointed(node, (is) => { over = is; });
     listen(node, ['focusin'], (event) => { focus = (event.target as Element).matches(':focus-visible'); });
     // The browser also says this while it takes a focused button off the page, and nothing may change just then.
     listen(node, ['focusout'], () => queueMicrotask(() => { if (!signal.aborted) focus = down = false; }));
     listen(node, ['pointerdown'], (event) => { if ((event as PointerEvent).button === 0) down = true; });
     listen(node, ['keydown'], (event) => { if (['Enter', ' '].includes((event as KeyboardEvent).key)) down = true; });
     listen(view, ['pointerup', 'pointercancel', 'keyup', 'blur'], () => { down = false; });
-    return () => stop.abort();
+    return () => { stop.abort(); past(); };
   };
   return { watch, get steps() { return steps; } };
 }

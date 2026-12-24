@@ -9,6 +9,7 @@
   import Fade from '../materials/Fade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { pointed } from '../materials/pointed';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
@@ -117,8 +118,7 @@
   <div class="art"><Fade edge="bottom"><Fade edge="left"><Pictures all={people} shown={open ? front : undefined} /></Fade></Fade></div>
 
   <Bar shown={!open} {leave}>{#snippet start()}
-    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
-      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role={long ? 'body' : 'title'}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
+    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
   {/snippet}</Bar>
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>

@@ -36,7 +36,7 @@
   $effect(() => (element ? linkScroll(element, link) : undefined));
 </script>
 
-<MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct' }}>
+<MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct', hoverStyles: false }}>
   {#each reading as { layer, z } (layer.name)}
     {@const content = filled[layer.name]}
     <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} style:z-index={z} inert={z < cover}>
