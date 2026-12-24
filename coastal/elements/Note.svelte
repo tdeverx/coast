@@ -28,7 +28,7 @@
 <div class="note" class:loud data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
-  {#if note.own}<div class="own">{@render note.own()}</div>{/if}
+  {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   <div class="row" data-ends>
   {#if faces.length || note.art || note.icon}<div class="lead">
     {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
@@ -68,6 +68,7 @@
   .open[data-answer='1'] { --steps: 1; }
   .open[data-answer='2'] { --steps: 2; }
   .open[data-answer='3'] { --steps: 3; }
+  .note :global(.coastal-surface:not([data-press])) { pointer-events: none; }
   .lead { position: relative; display: flex; flex: none; }
   .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }

@@ -6,11 +6,11 @@ import { saying } from './note';
  * the newest first, one at a time, and it waits for as long as someone is on it or the page is out of sight.
  */
 export function useSaying(notes: () => NoteContent[], able: () => boolean, onleave: (note: NoteContent) => void) {
-  let pin = $state<string>(), picked = $state<{ id: string; over: string }>(), hidden = $state(false);
+  let pin = $state<string>(), picked = $state<{ id: string; over: string }>(), hidden = $state(false), over = $state(false);
   // Someone's pick stands until there is something newer.
   const wanted = $derived(pin ?? (picked?.over === notes()[0]?.id ? picked?.id : undefined));
   const front = $derived(able() ? (notes().find((note) => note.id === wanted) ?? notes()[0]) : undefined);
-  const key = $derived(front && saying(front)), stays = $derived(front?.stays), held = $derived(pin !== undefined || hidden);
+  const key = $derived(front && saying(front)), stays = $derived(front?.stays), held = $derived(pin !== undefined || over || hidden);
   const others = $derived(notes().filter((note) => note.id !== front?.id));
   const leave = () => { const note = front; pin = undefined; if (note) onleave(note); };
 
@@ -26,6 +26,8 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
     window.addEventListener('keydown', (event) => { if (event.key === 'Escape') leave(); }, { signal: stop.signal });
     return () => stop.abort();
   });
+  // What comes up under a pointer that is already there is held as well.
+  $effect(() => { if (over && front && pin === undefined) pin = front.id; });
   const off = () => { pin = undefined; };
   return {
     get front() { return front; },
@@ -37,9 +39,9 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
     /** For what the note stands in: it holds still under a pointer or the keyboard. */
     hold: (node: HTMLElement) => {
       const stop = new AbortController(), { signal } = stop, on = () => { pin = front?.id; };
-      node.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') on(); }, { signal });
+      node.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') over = true; }, { signal });
       node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) on(); }, { signal });
-      node.addEventListener('pointerleave', off, { signal });
+      node.addEventListener('pointerleave', () => { over = false; off(); }, { signal });
       node.addEventListener('focusout', off, { signal });
       return () => { stop.abort(); };
     },

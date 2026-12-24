@@ -1,5 +1,15 @@
 # Spaces
 
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Shows how far things stand from the side of what they are in, in px: text and icons in one colour, pictures and buttons in another. For building only. It draws beside the page, and the glass never sees it.
+
+No options.
+
+<!-- /options -->
+
+# Spaces
+
 ## Use
 
 While building, beside `Frame` and never in it. An app does not get it: `index.ts` leaves it out, so import the file itself.

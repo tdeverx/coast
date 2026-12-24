@@ -1,7 +1,7 @@
 <!-- The top of the hub: who you are, switching, and the buttons that break off from the pill. The rows are blank on purpose. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Switcher, Text } from '../../coastal';
+  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Swap, Switcher, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';
@@ -16,7 +16,7 @@
   } = $props();
   let hub = $state(untrack(() => open)), who = $state(untrack(() => switching)), me = $state('morgan'), status = $state('online');
   // The room the pill takes at rest, and with its buttons, for what stands left of it in other layers.
-  let rest = $state(0), room = $state(0);
+  let rest = $state(0), room = $state(0), over = $state(false);
   const titles = $derived(from(start[me]));
   const flip = () => { hub = !hub; if (!hub) who = false; };
   const none = () => {};
@@ -33,7 +33,7 @@
 {/snippet}
 
 {#snippet bar()}
-  <Bar leave={rest}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Bar leave={rest} shown={!over}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
@@ -53,12 +53,12 @@
 {/snippet}
 
 {#snippet pill()}
-  <Pill label="Your hub" pressed={hub} onclick={flip} bind:width={rest} bind:reach={room}>
+  <Pill label="Your hub" pressed={hub} onclick={flip} bind:width={rest} bind:reach={room} bind:over>
     {#snippet beside()}
       <Button bare icon="bell" label="Activity" connected={!hub} onclick={none} />
       <Button bare icon="settings" label="Settings" connected={!hub} onclick={none} />
     {/snippet}
-    <Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} />
+    <Surface shape="circle" /><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
   </Pill>
 {/snippet}
 

@@ -3,7 +3,7 @@
   Opened it takes the whole side: the dial of faces over their picture, your status, a PIN when one is asked for, and what you put under it.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { ComponentProps, Snippet } from 'svelte';
   import { tick, untrack } from 'svelte';
   import Bar from '../layout/Bar.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -13,6 +13,7 @@
   import Button from './Button.svelte';
   import Faces, { type Person } from './Faces.svelte';
   import Pictures from './Pictures.svelte';
+  import Dot from './Dot.svelte';
   import Pin from './Pin.svelte';
   import Segmented from './Segmented.svelte';
   import Text from './Text.svelte';
@@ -24,7 +25,7 @@
     value: string;
     open?: boolean;
     /** What the one in use can say about themselves. Someone with `line` and no status leaves it out. */
-    statuses?: { value: string; label: string }[];
+    statuses?: { value: string; label: string; tone?: ComponentProps<typeof Dot>['tone'] }[];
     status?: string;
     /** Room on the right of the closed line, in px, for what stands there in another layer. */
     leave?: number;
@@ -41,7 +42,8 @@
   const me = $derived(people.find((person) => person.id === value)!);
   const middle = $derived(people.find((person) => person.id === front) ?? me);
   const mine = $derived(front === value);
-  const word = $derived(statuses?.find((option) => option.value === status)?.label ?? me.line);
+  const said = $derived(statuses?.find((option) => option.value === status));
+  const word = $derived(said?.label ?? me.line);
   const showing = $derived(asking ? 'pin' : !mine ? 'switch' : statuses ? 'status' : 'nothing');
 
   $effect(() => {
@@ -101,7 +103,7 @@
 
   <Bar shown={!open} {leave}>{#snippet start()}
     <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
-      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role="title">{me.name}</Text><Text role="small" quiet>{word}</Text></button>
+      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role="title">{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
   {/snippet}</Bar>
 
   <div class="back" inert={!open} {@attach fade(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
@@ -152,6 +154,7 @@
     cursor: pointer;
     pointer-events: auto;
   }
+  .line { display: flex; align-items: center; gap: var(--space-nest); }
   .name > :global(*) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .back { position: absolute; top: var(--space-edge); left: var(--space-edge); opacity: 0; visibility: hidden; }
   .body {
