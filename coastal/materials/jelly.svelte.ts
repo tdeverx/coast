@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { drawn } from './materials';
 import { tintOf } from './answer.svelte';
+import { useHighlight } from './highlight';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
 import { resolveColor } from './liquid-glass/vendor/core/color';
@@ -25,7 +26,8 @@ export function useJelly({ track, choices, at, pick }: {
   let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLButtonElement[] = [];
   let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
   let pointer: number | undefined, over: number | null = null, down = false;
-  const guard = clickGuard();
+  const guard = clickGuard(), highlight = useHighlight();
+  $effect(() => { highlight(); untrack(() => glass.wake()); });
 
   const glass: ReturnType<typeof controlSurface> = controlSurface(track,
     () => ({ ...drawn('glass'), body: true, radius: 'capsule', labelsInGlass: true, steady: true, shadowLift: 1, ...room }),
@@ -33,8 +35,9 @@ export function useJelly({ track, choices, at, pick }: {
       const node = track();
       if (!node || !machine || !layout || !handle) return false;
       const frame = machine.advance(dt, now);
-      const accent = resolveColor('var(--accent)', node) ?? undefined;
-      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: accent, tabBar: true });
+      const colour = resolveColor('var(--highlight)', node), rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-shade')) / 100;
+      const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
+      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, tabBar: true });
       // The same steps as everything else: on is one, pointed at is one more, held is three.
       const steps = down ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = resolveColor(tintOf(steps, node)!, node), pointed = resolveColor(tintOf(1, node)!, node);

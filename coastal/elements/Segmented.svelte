@@ -40,7 +40,7 @@
 
 <style>
   .track {
-    --lg-segment-selected-color: var(--accent);
+    --lg-segment-selected-color: var(--highlight);
     position: relative;
     display: grid;
     grid-auto-flow: column;
@@ -54,8 +54,9 @@
     -webkit-user-select: none;
   }
   button { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; cursor: pointer; }
-  button:not([data-selected]) { color: var(--muted); }
+  /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */
+  button { color: var(--muted); }
   button:disabled { cursor: default; }
   .track:global([data-lg-fallback]) { background: var(--fill-shade); }
-  .track:global([data-lg-fallback]) button[data-selected] { background: var(--fill-quiet); }
+  .track:global([data-lg-fallback]) button[data-selected] { background: var(--fill-quiet); color: var(--highlight); }
 </style>
