@@ -37,7 +37,7 @@
     /** Takes something away or cannot be undone. */
     danger?: boolean;
     /** How it went, in its icon. Only next to words that say it too. */
-    tone?: 'success' | 'warning' | 'danger';
+    tone?: 'success' | 'warning' | 'info' | 'danger';
     /** A few words more, shown when a pointer rests on it. A bare one shows its label by itself. */
     hint?: string;
     /** The colour of its light, like one taken from a picture. */

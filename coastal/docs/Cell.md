@@ -16,7 +16,7 @@ One line in `Cells`: what it is on the left, what it says or does on the right. 
 | `disabled` | `boolean` | `false` |  |
 | `busy` | `boolean` | `false` |  |
 | `danger` | `boolean` |  | Takes something away or cannot be undone. |
-| `tone` | `'success' \| 'warning' \| 'danger'` |  | How it went, in its icon. Only next to words that say it too. |
+| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon. Only next to words that say it too. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. |
 | `href` | `string` |  | Goes there: a real link. |
 | `away` | `boolean` | `false` | That is outside the app, and it says so. |
