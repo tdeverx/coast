@@ -8,7 +8,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | --- | --- | --- | --- |
 | `material` | `'glass' \| 'clear' \| 'blur' \| 'fill'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, or a plain tint. |
 | `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
-| `shape` | `'corner' \| 'round' \| 'circle'` | `'corner'` | The system's corner, a capsule, or a circle. |
+| `shape` | `'corner' \| 'round' \| 'circle' \| 'pill'` | `'corner'` | The system's corner, a capsule, a circle, or a pill: a capsule up to a row high, and never rounder than that when it grows. |
 | `size` | `'control' \| 'row' \| 'panel'` | `'control'` | One control high, a row that can hold a control, or as tall as what is inside. |
 | `nest` | `boolean` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
@@ -16,6 +16,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
+| `holds` | `boolean` | `false` | With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. |
 | `children` | `Snippet` |  |  |
 
 <!-- /options -->
@@ -31,5 +32,7 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
+
+`holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
 
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.

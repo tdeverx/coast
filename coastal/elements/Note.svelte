@@ -68,6 +68,7 @@
   .open[data-answer='1'] { --steps: 1; }
   .open[data-answer='2'] { --steps: 2; }
   .open[data-answer='3'] { --steps: 3; }
+  .note :global(.coastal-surface:not([data-press])) { pointer-events: none; }
   .lead { position: relative; display: flex; flex: none; }
   .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }

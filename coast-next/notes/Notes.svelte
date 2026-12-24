@@ -11,7 +11,7 @@
   const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || note.id === 'party' || !!note.own));
   const aloud = $derived(talk.notes.filter(loud)), quiet = $derived(talk.notes.filter((note) => !loud(note)));
   const invite = $derived(talk.waiting);
-  let room = $state(0), stands = $state(0), said = $state<NoteContent>();
+  let room = $state(0), over = $state(false), stands = $state(0), said = $state<NoteContent>();
   $effect(() => () => talk.stop());
   /** As a row it says the same, and pressing it says it as a caption. */
   const row = (kind: Kind): NoteContent => ({ ...talk.note(kind), open: () => talk.say(kind, shore) });
@@ -39,7 +39,7 @@
 {#snippet stage()}<Stage art={film.wide} />{/snippet}
 
 {#snippet bar()}
-  <Bar leave={room}>
+  <Bar leave={room} shown={!over}>
     {#snippet start()}
       <Stack across gap="nest">
         <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) talk.say(groups[0].kinds[0]); }}><Icon name={on.film ? 'close' : 'film'} /><Text>Film</Text></Surface>
@@ -59,7 +59,7 @@
 {/snippet}
 
 {#snippet pill()}
-  <Pill notes={quiet} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} bind:width={room}>
+  <Pill notes={quiet} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} bind:width={room} bind:over>
     {#if invite}<Media size="control" shape="circle" art={invite.faces?.[0].art} name="" /><Text counts>{clock(invite.left ?? 0)}</Text>{:else}<Surface shape="circle" />{/if}
     <Icon name={on.hub ? 'close' : 'left'} />
   </Pill>
