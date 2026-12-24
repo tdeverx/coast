@@ -101,7 +101,7 @@
 {#snippet side()}
   <HubSide {hub} first={playback.row} />
   <Dialog bind:open={on.dialog} alert title="Remove from Carry on?" message="Night Ferry goes from this row. Your place in it is kept.">
-    {#snippet actions()}<Button material="fill" label="Cancel" onclick={() => (on.dialog = false)} /><Button material="fill" tinted danger label="Remove" onclick={() => (on.dialog = false)} />{/snippet}
+    {#snippet actions()}<Button label="Cancel" onclick={() => (on.dialog = false)} /><Button tinted danger label="Remove" onclick={() => (on.dialog = false)} />{/snippet}
   </Dialog>
 {/snippet}
 

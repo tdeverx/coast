@@ -16,7 +16,7 @@
   const friend = is('friend'), server = is('server'), list = is('list'), plan = is('plan'), request = is('request'), subtitles = is('subtitles'), review = is('import');
 </script>
 
-{#snippet back(label = 'Cancel')}<Button material="fill" {label} disabled={busy} onclick={close} />{/snippet}
+{#snippet back(label = 'Cancel')}<Button {label} disabled={busy} onclick={close} />{/snippet}
 {#snippet rest()}
   <Cell icon="share" label="Share" onclick={() => {}} />
   <Cell icon="trash" label="Remove friend" danger onclick={() => (at = 'friend')} />
@@ -42,14 +42,14 @@
   </Page>
 
   <Dialog bind:open={friend.open} alert title="Remove this friend?" message="You and Rowan no longer see each other’s activity. You can ask again later.">
-    {#snippet actions()}{@render back()}<Button material="fill" tinted danger label="Remove" onclick={close} />{/snippet}
+    {#snippet actions()}{@render back()}<Button tinted danger label="Remove" onclick={close} />{/snippet}
   </Dialog>
 
   <Dialog bind:open={server.open} alert {busy} title="Delete this connection?" message="Home server and its accounts go for everyone. Titles, places and history stay in Coast." onclose={forget}>
-    {#snippet actions()}{@render back('Keep it')}<Button material="fill" tinted danger label="Delete" {busy} whenBusy={{ label: 'Deleting' }} onclick={() => (sure = true)} />{/snippet}
+    {#snippet actions()}{@render back('Keep it')}<Button tinted danger label="Delete" {busy} whenBusy={{ label: 'Deleting' }} onclick={() => (sure = true)} />{/snippet}
   </Dialog>
   <Dialog bind:open={sure} alert title="Rowan is watching from it" message="The film stops for them right away.">
-    {#snippet actions()}<Button material="fill" label="Wait" onclick={() => (sure = false)} /><Button material="fill" tinted danger label="Delete anyway" onclick={() => { sure = false; work(close); }} />{/snippet}
+    {#snippet actions()}<Button label="Wait" onclick={() => (sure = false)} /><Button tinted danger label="Delete anyway" onclick={() => { sure = false; work(close); }} />{/snippet}
   </Dialog>
 
   <Dialog bind:open={list.open} {busy} title="Create a list" onsend={() => work(() => { if (name.toLowerCase() === 'winter') refused = true; else close(); })} onclose={forget}>
@@ -58,7 +58,7 @@
       <Picker icon="layers" label="Kind" bind:value={kind} options={[{ value: 'list', label: 'List' }, { value: 'queue', label: 'Playlist' }]} />
       <Cell icon="info" label="About"><Field kind="lines" note="Optional" /></Cell>
     </Cells>
-    {#snippet actions()}{@render back()}<Button material="fill" tinted submit label="Create" disabled={!name} {busy} />{/snippet}
+    {#snippet actions()}{@render back()}<Button tinted submit label="Create" disabled={!name} {busy} />{/snippet}
   </Dialog>
 
   <Dialog bind:open={plan.open} title="Plan Night Ferry" onsend={close}>
@@ -67,7 +67,7 @@
       <Cell icon="clock" label="Time"><Field kind="time" value="20:30" required /></Cell>
       <Cell icon="party" label="Plan a party"><Switch bind:on={party} /></Cell>
     </Cells>
-    {#snippet actions()}{@render back()}<Button material="fill" tinted submit label="Save" />{/snippet}
+    {#snippet actions()}{@render back()}<Button tinted submit label="Save" />{/snippet}
   </Dialog>
 
   <Dialog bind:open={request.open} {busy} title="Request Kestrel Station" message="You hear about it as soon as it is there." onsend={() => work(close)} onclose={forget}>
@@ -79,7 +79,7 @@
       <Cell label="Season 1" value="In your library" disabled />
       {#each [2, 3, 4] as season (season)}<Cell label={`Season ${season}`} pressed={seasons.includes(season)} onclick={() => (seasons = seasons.includes(season) ? seasons.filter((one) => one !== season) : [...seasons, season])} />{/each}
     </Cells>
-    {#snippet actions()}{@render back()}<Button material="fill" tinted submit label="Request" disabled={!seasons.length} {busy} whenBusy={{ label: 'Sending' }} />{/snippet}
+    {#snippet actions()}{@render back()}<Button tinted submit label="Request" disabled={!seasons.length} {busy} whenBusy={{ label: 'Sending' }} />{/snippet}
   </Dialog>
 
   <Dialog bind:open={subtitles.open} wide {busy} title="Find subtitles" onsend={() => work(() => (found = true))} onclose={forget}>
@@ -92,14 +92,14 @@
       <Cell icon="file" label="Night.Ferry.2025.en.sdh" value="91% match" onclick={close} />
       <Cell icon="file" label="Night.Ferry.WEB.en" value="74% match" onclick={close} />
     </Cells>{/if}
-    {#snippet actions()}{@render back('Close')}<Button material="fill" tinted submit icon="search" label="Search" disabled={!film} {busy} />{/snippet}
+    {#snippet actions()}{@render back('Close')}<Button tinted submit icon="search" label="Search" disabled={!film} {busy} />{/snippet}
   </Dialog>
 
   <Dialog bind:open={review.open} title="Review the changes from your old library before they go in" message="Nothing changes until you apply them.">
     {#each [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as group (group)}
       <Stack gap="tight"><Text as="h3">Group {group}</Text><Text role="read" quiet>New titles and the ones you had are looked at apart. What has no match stays as it is.</Text></Stack>
     {/each}
-    {#snippet actions()}{@render back()}<Button material="fill" tinted label="Apply" onclick={close} />{/snippet}
+    {#snippet actions()}{@render back()}<Button tinted label="Apply" onclick={close} />{/snippet}
   </Dialog>
 {/snippet}
 

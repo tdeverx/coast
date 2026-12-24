@@ -29,14 +29,14 @@ Write it down next to what opens it, anywhere in the `Frame`. It is drawn in the
 <Button label="Remove" danger opens="dialog" onclick={() => (asking = true)} />
 <Dialog bind:open={asking} alert title="Remove from history?" message="Your place in the film is kept.">
   {#snippet actions()}
-    <Button material="fill" label="Cancel" onclick={() => (asking = false)} />
-    <Button material="fill" tinted danger label="Remove" onclick={remove} />
+    <Button label="Cancel" onclick={() => (asking = false)} />
+    <Button tinted danger label="Remove" onclick={remove} />
   {/snippet}
 </Dialog>
 ```
 
 - The title asks or names it, the `message` says what happens then. The buttons say what they do, never Yes or OK.
-- `actions` stand along the foot and share the width. First the way back, last the one it is about, `tinted`. Buttons in it are a `fill`: the dialog is the glass.
+- `actions` stand along the foot and share the width. First the way back, last the one it is about, `tinted`. They are the glass button, like every action in the pill and Caption.
 - Lines to fill in are `Cells` with `material="fill"`. With `onsend` the whole dialog is one form, so the last button only needs `submit`.
 - `busy` while it is being done: it then cannot be sent away. Say the same to the button and the `Cells`.
 - What is in it scrolls when there is more than fits. The title and the buttons stay.
@@ -53,6 +53,6 @@ It comes a little way up on push, and goes back the same way. Its corners, the b
   <Cells material="fill" disabled={sending}>
     <Cell icon="calendar" label="Date"><Field kind="date" name="day" required /></Cell>
   </Cells>
-  {#snippet actions()}<Button material="fill" tinted submit label="Plan it" busy={sending} />{/snippet}
+  {#snippet actions()}<Button tinted submit label="Plan it" busy={sending} />{/snippet}
 </Dialog>
 ```

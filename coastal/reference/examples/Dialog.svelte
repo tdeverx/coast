@@ -31,10 +31,10 @@
 {#snippet content()}<Behind />
   <Dialog {...rest} bind:open={() => rest.open, (open) => change('open', open)} onsend={inside === 'form' ? close : undefined} children={inside === 'form' ? form : inside === 'long' ? long : undefined}>
     {#snippet actions()}
-      <Button material="fill" label="Cancel" disabled={rest.busy} onclick={close} />
-      {#if inside === 'question'}<Button material="fill" tinted danger label="Remove" busy={rest.busy} onclick={close} />
-      {:else if inside === 'form'}<Button material="fill" tinted submit label="Plan it" busy={rest.busy} />
-      {:else}<Button material="fill" tinted label="Apply" busy={rest.busy} onclick={close} />{/if}
+      <Button label="Cancel" disabled={rest.busy} onclick={close} />
+      {#if inside === 'question'}<Button tinted danger label="Remove" busy={rest.busy} onclick={close} />
+      {:else if inside === 'form'}<Button tinted submit label="Plan it" busy={rest.busy} />
+      {:else}<Button tinted label="Apply" busy={rest.busy} onclick={close} />{/if}
     {/snippet}
   </Dialog>
 {/snippet}
