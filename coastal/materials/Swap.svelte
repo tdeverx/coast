@@ -33,6 +33,8 @@
     watch.observe(node);
     return () => watch.disconnect();
   };
+  // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
+  $effect(() => { if (tall && which === undefined) high = 0; });
   // Two places that take turns, so the one that leaves keeps what it said until it is out of sight.
   let slots = $state.raw<{ what?: T; here: boolean }[]>([{ here: false }, { here: false }]);
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();

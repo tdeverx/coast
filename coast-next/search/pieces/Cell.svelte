@@ -15,12 +15,14 @@
   import Face from './Face.svelte';
   import Slider from './Slider.svelte';
   import Toggle from './Toggle.svelte';
-  let { item, lit = false, here = false, onpick, onpoint }: {
+  let { item, lit = false, here = false, now = true, onpick, onpoint }: {
     item: Item;
     /** The one the keys are on. */
     lit?: boolean;
     /** You are there now. */
     here?: boolean;
+    /** Not one that is leaving, whose name another may have by now. */
+    now?: boolean;
     onpick: () => void; onpoint?: () => void;
   } = $props();
   // Pointed at and reached by the keys are one thing here. Only being held down comes from the hand.
@@ -36,8 +38,8 @@
 
 <div class="cell" data-corner class:lit class:here data-answer={steps || undefined} data-fit={fit} data-kind={item.kind} onpointermove={onpoint}>
   {#if behind}<span class="behind"><img src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
-  {#if item.href}<a class="hit" id="bar-{item.id}" role="option" aria-selected={lit} aria-label={say} href={item.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
-  {:else}<button class="hit" id="bar-{item.id}" type="button" role="option" aria-selected={lit} aria-current={here ? 'page' : undefined} aria-label={say} onclick={onpick} {@attach answer.watch}></button>{/if}
+  {#if item.href}<a class="hit" id={now ? `bar-${item.id}` : undefined} role="option" aria-selected={lit} aria-label={say} href={item.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
+  {:else}<button class="hit" id={now ? `bar-${item.id}` : undefined} type="button" role="option" aria-selected={lit} aria-current={here ? 'page' : undefined} aria-label={say} onclick={onpick} {@attach answer.watch}></button>{/if}
   <div class="line" data-ink={inkOf(steps)}>
     {#if item.person}<Face name={item.person.name} on={item.person.on} />
     {:else if cover}<span class="cover" data-corner data-shape={shape}><img src={cover} alt="" /></span>

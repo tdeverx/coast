@@ -7,18 +7,22 @@
   import Material from '../../../coastal/materials/liquid-glass/Material.svelte';
   import { drawn } from '../../../coastal/materials/materials';
   import { tintOf, useAnswer } from '../../../coastal/materials/answer.svelte';
+  import { provideRoom } from '../../../coastal/materials/room';
+  import Swap from '../../../coastal/materials/Swap.svelte';
   import { useBar } from '../brain/bar.svelte';
   import Cells from './Cells.svelte';
   import Field from './Field.svelte';
-  import { useArrivals } from './motion.svelte';
-  const { grows } = useArrivals();
+  import { useWidth } from './motion.svelte';
+  const widens = useWidth();
   const bar = useBar();
   let element = $state<HTMLElement>();
   const answer = useAnswer(() => !bar.open, () => false);
   const steps = $derived(answer.steps), tint = $derived(tintOf(steps, element));
   $effect(() => { bar.button = element; });
   $effect(() => (element ? answer.watch(element) : undefined));
-  grows(() => element, () => [bar.open, bar.open && bar.list, bar.path], () => (bar.path.length || bar.query ? 'push' : 'carry'));
+  widens(() => element, () => bar.open);
+  // As wide as it is, and as high as what it opens to.
+  provideRoom({ now: 'fill' });
 </script>
 
 <Material bind:element class="bar-pill" data-bar="" data-open={bar.open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
@@ -26,23 +30,25 @@
   onclick={bar.open ? undefined : () => void bar.show()}
   onkeydown={(event: KeyboardEvent) => { if (!bar.open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void bar.show(); } }}>
   <Field {steps} />
-  {#if bar.open}<Cells />{/if}
+  <Swap id={bar.open ? `${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}` : undefined} what={bar.open ? bar.list : undefined}>{#snippet children(list, now)}<Cells {list} {now} />{/snippet}</Swap>
 </Material>
 
 <style>
   :global(.bar-pill) {
+    --open: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge)));
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     width: max-content;
     max-width: min(var(--size-panel), calc(100vw - 2 * calc(var(--reach-blur) - var(--space-edge))));
-    --corner: var(--radius-round);
+    /* One line high this is a capsule, so the corner never has to change. */
+    --corner: var(--radius);
     border-radius: var(--corner);
-    overflow: hidden;
+    overflow: clip;
     pointer-events: auto;
     cursor: pointer;
   }
-  :global(.bar-pill[data-open]) { width: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge))); max-width: none; --corner: var(--radius); cursor: auto; }
+  :global(.bar-pill[data-open]) { width: var(--open); max-width: none; cursor: auto; }
   :global(.bar-pill[data-lg-fallback]) { background: var(--fill-shade); }
 </style>

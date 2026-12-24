@@ -42,6 +42,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
 | `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. `Swap` is built on it |
 | `useMotion()` → `follow` | A length in its CSS that something else decides, like how wide the words in a pill are |
+| `useMotion()` → `arrive` | One more thing in a list that is already there, like a result while someone types: it comes into focus where it is |
 | `useMotion()` → `pull` | A finger pulls it down and away |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
