@@ -15,6 +15,8 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - A progressive blur is mixed from several blurs. Each is now made only for the band that shows it (`render/progressive.ts`), not for the whole panel.
 - The blurs of one progressive blur share one small texture (`FrostCache.ensureTogether`): three passes a frame instead of fifteen.
 - What a motion writes is measured in the draw that wrote it (`note` in `scene/scene.ts`). Before, a pressed button saw its own movement as a change, drew again at once, moved again, and kept the page still for over a second. This happened to anything pressable in a scene with `presentation: 'direct'`.
+- A progressive blur can go on past the screen without that taking part of its curve (`progressiveOver`). Without it nothing changes.
+- A progressive blur can grow from a sliver into the whole without anything moving (`progressiveSliver`). Without it nothing changes.
 - A progressive blur can let its opacity fall off towards a side, on its own curve (`progressiveFalloff`). Without it nothing changes.
 - `syncScroll` takes the page itself as well as a scroller in it, and the page's scroll event does not draw the same place again.
 - A scroller tells which surface it stands in (`Scroller.owner`). Upstream guessed it from the content, and a surface that held nothing but a list was taken to move along with it: glass above showed the list as it stood before scrolling.
@@ -46,3 +48,4 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - Whether a video's frames may be read is checked once for each source (`provenVideos` and `refusedVideos` in `capture/media.ts`). Upstream reads a pixel back from every frame, and that waits for all the card has to do: with a trailer playing it held the page for up to 150 ms while the hub opened.
 - A canvas can be vouched for (`vouchFor` in `capture/media.ts`), and then its frames are not checked either. The sky draws all of its own picture, and reading a pixel back from every frame made the page wait each time.
 - Glass in something marked `data-lg-still`, and not in something marked `data-lg-live` inside that, takes the next frame of a film or a canvas behind it as no change (`still` on a surface in `protocol.ts`, `pageStamp` in `render/display-list.ts`). It shows the film as it was when something else last changed. Upstream draws every glass over a film again with every frame.
+- What a step wrote to the page is captured for that same picture (`changed(mutations.takeRecords())` in `flush`, `capture/index.ts`). Upstream waits for the observer, which is told after it, so a shade that moves inside glass was drawn one picture late.

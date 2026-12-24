@@ -150,15 +150,15 @@
   <Cell icon="check" label={say.mark} menu={logs} />
   {#if !album && (now.watched || now.again)}<Cell icon="replay" label={now.again ? say.again : say.start} value={now.again && `Since ${day(now.again)}`} menu={agains} />{/if}
   <Cell icon="smile" label="Reaction">
-    {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
+    {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
   </Cell>
   {#if kind === 'film' || kind === 'series'}<Cell icon="download" label="Request" value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} menu={requests} />{/if}
   <Cell icon="sliders" label="Manage" menu={manage} />
   <Cell icon="bookmark" label="Keep">
     <Button bare size="small" material="none" icon="bookmark" label="Keep for later" pressed={!!now.saved} whenOn={{ label: 'Kept for later' }} onclick={onsave} />
-    <Button bare size="small" material="none" icon="collection" label="Add to collection" pressed={!!now.collected} whenOn={{ label: 'In your collection' }} onclick={() => set({ collected: !now.collected })} />
+    <Button bare size="small" material="none" icon="collection" label="Add to collection" pressed={!!now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} onclick={() => set({ collected: !now.collected })} />
     <Button bare size="small" material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => set({ liked: !now.liked })} />
-    <Button bare size="small" material="none" icon="image" label="Set as profile background" pressed={mine.behind === id} whenOn={{ label: 'Your profile background' }} onclick={() => (mine.behind = mine.behind === id ? undefined : id)} />
+    <Button bare size="small" material="none" icon="image" label="Set as profile background" pressed={mine.behind === id} whenOn={{ icon: 'check', label: 'Your profile background' }} onclick={() => (mine.behind = mine.behind === id ? undefined : id)} />
   </Cell>
   <Cell icon="share" label="Share" menu={share} />
   {#if owner}<Cell icon="shield" label="Admin" menu={admin} />{/if}

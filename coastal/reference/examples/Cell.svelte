@@ -26,7 +26,7 @@
   {#if control === 'slider'}<Slider value={60} />{/if}
   {#if control === 'rating'}<Rating value={3.5} />{/if}
   {#if control === 'field'}<Field value="Morgan" />{/if}
-  {#if control === 'buttons'}<Button bare size="small" material="fill" tinted tone="success" icon="check" label="Let them in" onclick={flip} /><Button bare size="small" material="fill" icon="close" label="Not now" onclick={flip} />{/if}
+  {#if control === 'buttons'}<Button bare size="small" tinted tone="success" icon="check" label="Let them in" onclick={flip} /><Button bare size="small" icon="close" label="Not now" onclick={flip} />{/if}
 {/snippet}
 <Cells label="Example">
   <Cell {...rest} art={picture ? saltglass.tall : undefined} menu={menus ? choices : undefined} details={more ? inside : undefined} bind:open={() => !!options.open, (open) => change('open', open)} onclick={press ? flip : undefined} onreset={back ? () => change('back', false) : undefined} children={control ? end : undefined} />

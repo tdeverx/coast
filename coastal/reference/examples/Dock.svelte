@@ -10,5 +10,5 @@
 </script>
 
 {#snippet content()}<Behind />{/snippet}
-{#snippet dialog()}<Dock {...options}><Surface material="glass" size="panel"><Stack><Text role="title">Leave the party?</Text><Button wide material="fill" label="Leave" danger onclick={() => {}} /></Stack></Surface></Dock>{/snippet}
+{#snippet dialog()}<Dock {...options}><Surface material="glass" size="panel"><Stack><Text role="title">Leave the party?</Text><Button wide label="Leave" danger onclick={() => {}} /></Stack></Surface></Dock>{/snippet}
 <Frame {content} {dialog} />

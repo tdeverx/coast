@@ -22,8 +22,10 @@ export function progressiveRamp(t: number, curve: number): number {
  */
 export function progressiveBands(
   maximum: number,
-  curve: number,
+  /** Or how strong it is at each place, when that is not one curve. It only ever grows. */
+  curve: number | ((t: number) => number),
 ): readonly { readonly sigma: number; readonly from: number; readonly to: number }[] {
+  const ramp = typeof curve === "number" ? (t: number) => progressiveRamp(t, curve) : curve;
   const sigmas = progressiveSigmas(maximum);
   const variance = [0, ...PROGRESSIVE_SIGMAS].map((sigma) => sigma * sigma);
   const at = (value: number): number => {
@@ -34,7 +36,7 @@ export function progressiveBands(
     let hi = 1;
     for (let step = 0; step < 24; step += 1) {
       const middle = (lo + hi) / 2;
-      if (progressiveRamp(middle, curve) < strength) lo = middle;
+      if (ramp(middle) < strength) lo = middle;
       else hi = middle;
     }
     return (lo + hi) / 2;

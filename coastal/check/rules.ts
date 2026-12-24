@@ -139,6 +139,50 @@ function answersByHand(text: string): [at: number, what: string][] {
   return found;
 }
 
+/** A button without glass has no background, ever: only what it says answers. So it is glass or nothing, and what is tinted under a pointer is a line in a list. */
+export function filledButtons(text: string): number[] {
+  const found: number[] = [];
+  const look = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(look);
+    if (!isNode(value)) return;
+    const node = value, attributes = (node.attributes ?? []) as Node[];
+    if (node.type === 'Component' && /^(Button|Surface)$/.test(node.name!)) {
+      const material = attributes.find((one) => one.type === 'Attribute' && one.name === 'material');
+      const presses = attributes.some((one) => one.type === 'Attribute' && /^(onclick|href|submit|menu)$/.test(one.name!));
+      const filled = material ? /fill/.test(text.slice(material.start, material.end as number)) : node.name === 'Surface' && !attributes.some((one) => one.type === 'SpreadAttribute');
+      if (presses && filled) found.push(node.start);
+    }
+    for (const part of [node.fragment, node.nodes, node.consequent, node.alternate, node.body, node.fallback]) look(part);
+  };
+  look(parse(text, { modern: true }).fragment);
+  return found;
+}
+
+/** An icon alone stands in a circle. `Button bare` is one by itself, a Surface says so. */
+export function loneIcons(text: string): number[] {
+  const found: number[] = [];
+  const inside = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.flatMap(inside);
+    if (!isNode(value)) return [];
+    if (value.type === 'Text') return text.slice(value.start, value.end as number).trim() ? ['text'] : [];
+    if (value.type === 'Component' && /^(Swap|Shimmer|Stack)$/.test(value.name!) || /^(Fragment|SnippetBlock|IfBlock|KeyBlock|RegularElement)$/.test(value.type)) return [value.fragment, value.nodes, value.consequent, value.alternate, value.body].flatMap(inside);
+    return /^(Comment|ConstTag)$/.test(value.type) ? [] : [value.type === 'Component' ? value.name! : value.type];
+  };
+  const look = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(look);
+    if (!isNode(value)) return;
+    const node = value;
+    if (node.type === 'Component' && node.name === 'Surface') {
+      const shape = ((node.attributes ?? []) as Node[]).find((one) => one.type === 'Attribute' && one.name === 'shape');
+      const holds = inside(node.fragment);
+      if (holds.length && holds.every((one) => one === 'Icon') && (!shape || !/^shape="circle"$/.test(text.slice(shape.start, shape.end as number)))) found.push(node.start);
+    }
+    for (const part of [node.fragment, node.nodes, node.consequent, node.alternate, node.body, node.fallback]) look(part);
+  };
+  look(parse(text, { modern: true }).fragment);
+  return found;
+}
+
 /** Rows of buttons with less than the gap between them. */
 function buttonsTooClose(text: string): number[] {
   const found: number[] = [];
@@ -158,9 +202,9 @@ export function glassLists(text: string): number[] {
       const material = ((node.attributes ?? []) as Node[]).find((one) => one.type === 'Attribute' && one.name === 'material');
       if (material && /glass|clear/.test(text.slice(material.start, material.end as number))) found.push(node.start);
     }
-    // A fixed few cannot grow: `{#each ['a', 'b'] as …}` or `{#each all.slice(0, 3) as …}`.
+    // A fixed few cannot grow: `{#each ['a', 'b'] as …}` `{#each all.slice(0, 3) as …}` or `{#each all.slice(-3) as …}`.
     const of = node.expression as Node | undefined;
-    const each = node.type === 'EachBlock' && !/^\[|\.slice\(\d+, \d+\)$/.test(text.slice(of!.start, of!.end as number));
+    const each = node.type === 'EachBlock' && !/^\[|\.slice\((\d+, \d+|-\d+)\)$/.test(text.slice(of!.start, of!.end as number));
     for (const part of [node.fragment, node.nodes, node.consequent, node.alternate, node.body, node.fallback]) look(part, listed || each);
   };
   look(parse(text, { modern: true }).fragment, false);
@@ -224,6 +268,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (file !== 'materials/pointed.ts') for (const match of markup.matchAll(/['"]pointerenter['"]|\bonpointerenter\b|['"]mouseenter['"]|\bonmouse(?:enter|over)\b|:hover\b/g)) add(match.index, `${match[0]} answers to what only scrolls past, use pointed() from materials/pointed.ts`);
   if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, /more than/.test(what) ? `${what}, use Swap as it is, or by="push" for a page` : `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
   if (file.endsWith('.svelte')) for (const [at, what] of answersByHand(text)) add(at, what);
+  if (file.endsWith('.svelte')) for (const at of loneIcons(text)) add(at, 'an icon alone stands in a circle. Use a bare Button, or shape="circle"');
+  if (file.endsWith('.svelte')) for (const at of filledButtons(text)) add(at, 'a button without glass never has a background. Give it material="glass", "clear" or "none", or "line" for a Surface in a list');
   if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');
   // Comings and goings run on one of the three approved movements, and say which.
   for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');

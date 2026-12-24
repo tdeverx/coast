@@ -34,7 +34,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       if (layer < PAGE || layer > front || name === 'stage') continue;
       const boxes: ReturnType<typeof boxOf>[] = [];
       // Over the page only glass counts: what stands in it can be out of sight there, or larger than the glass is now.
-      const which = layer === PAGE ? '[data-body]:not([data-material=none])' : '[data-coast-liquid-material]:not(.coastal-plane)';
+      const which = layer === PAGE ? '[data-body]:not([data-material=line], [data-material=none])' : '[data-coast-liquid-material]:not(.coastal-plane)';
       for (const node of frame.querySelectorAll<HTMLElement>(`[data-layer="${name}"] :is(${which}, .coastal-edge)`)) {
         const strip = node.matches('.coastal-edge');
         if (strip && layer >= SHELTERED) continue;

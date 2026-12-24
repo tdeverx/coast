@@ -34,7 +34,7 @@
   {:else if item.control?.type === 'slider'}<Slider label={item.name} value={item.control.value} onchange={item.control.set} />
   {:else if item.aside}
     <Text role="small" quiet>{sourceOf(item.title!.medium).name}</Text>
-    <Button bare material="fill" icon={item.aside.icon} label="{item.aside.name}, {item.name}" onclick={item.aside.run} />
+    <Button bare material="none" icon={item.aside.icon} label="{item.aside.name}, {item.name}" onclick={item.aside.run} />
     <Icon name="external" />
   {/if}
 {/snippet}
