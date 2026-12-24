@@ -4,7 +4,7 @@
   import Cell from './Cell.svelte';
   import type { IconName } from './Icon.svelte';
   type Choice = { value: string; label: string; icon?: IconName; line?: string; art?: string; disabled?: boolean };
-  let { label, icon, line, options, value = $bindable(), empty = 'Choose', disabled = false, busy = false, name, more, onchange }: {
+  let { label, icon, line, options, value = $bindable(), empty = 'Choose', all, disabled = false, busy = false, name, more, onchange }: {
     label: string;
     icon?: IconName;
     /** One line under the label. */
@@ -14,6 +14,8 @@
     value: string | string[] | undefined;
     /** What it says while nothing is chosen. */
     empty?: string;
+    /** What it says when several can be chosen and every one is. Without it, it names them all. */
+    all?: string;
     disabled?: boolean;
     busy?: boolean;
     /** Sends it along with a form under this name. */
@@ -24,7 +26,7 @@
   } = $props();
   const chosen = $derived(Array.isArray(value) ? value : value === undefined || value === '' ? [] : [value]);
   // Something typed in is not one of the choices, and says itself.
-  const says = $derived(chosen.map((one) => options.find((option) => option.value === one)?.label ?? one).join(', ') || empty);
+  const says = $derived((all && Array.isArray(value) && options.every((option) => chosen.includes(option.value)) ? all : '') || chosen.map((one) => options.find((option) => option.value === one)?.label ?? one).join(', ') || empty);
   function pick(one: string) {
     value = !Array.isArray(value) ? one : value.includes(one) ? value.filter((other) => other !== one) : [...value, one];
     onchange?.(value);

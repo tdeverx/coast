@@ -33,7 +33,7 @@ export const groups: { name: string; settings: Setting[] }[] = [
       options: [{ value: 'auto', label: 'Automatic' }, { value: 'ask', label: 'Ask me' }, { value: 'always', label: 'Always' }] },
   ] },
   { name: 'People', settings: [
-    { id: 'audience', label: 'Profile', icon: 'user', kind: 'choice', start: 'friends', own: true, keeps: ['social.audience'], also: 'privacy visibility who sees private public',
+    { id: 'audience', label: 'Who sees you', icon: 'user', kind: 'choice', start: 'friends', own: true, keeps: ['social.audience'], also: 'profile privacy visibility who sees private public',
       options: [{ value: 'public', label: 'Everyone' }, { value: 'friends', label: 'Friends' }, { value: 'private', label: 'Only you' }] },
     { id: 'notify', label: 'Notifications', icon: 'bell', kind: 'several', all: 'All', none: 'None', own: true, keeps: ['socialNotifications'], also: 'notify alerts quiet silent',
       start: ['friend-accepted', 'recommendation', 'reaction', 'synced-invite'],

@@ -96,7 +96,7 @@
   /* It is the `Swap` round it that comes and goes. */
   .page { opacity: 1; visibility: inherit; }
   .header { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
-  .title { display: flex; align-items: center; gap: var(--space-gap); min-width: 0; }
+  .title { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   .name { display: flex; align-items: center; height: 100%; min-width: 0; pointer-events: auto; }
   h2 { margin: 0; font: inherit; }
   /* A section runs past the margins by itself, as it does on the page. */

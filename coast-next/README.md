@@ -7,6 +7,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `notes/`: the pill, Caption, and all 22 kinds of notes as rows, on a page of their own. Its `vite.config.mjs` says how to run it.
 - `hub/`: the top of the hub, with who you are, switching, and the buttons that break off from the pill. Its `vite.config.mjs` says how to run it.
 - `pieces/`: the button, the segments and the cells in every state, beside the hub that uses them. Its `vite.config.mjs` says how to run it.
+- `settings/`: the few settings in the hub, behind its settings button. `list.svelte.ts` is the one list of them, for everything that shows a setting. Its `vite.config.mjs` says how to run it.
 - `space/`: every way a line can start and end, together. `m` draws every distance. `compare.html` flips between two builds of it. Its `vite.config.mjs` says how to run it.
 - `shimmer/`: the shimmer in every place it is for, on its own page. Its `vite.config.mjs` says how to run it.
 

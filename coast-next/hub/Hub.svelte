@@ -5,24 +5,34 @@
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';
+  import { Settings } from '../settings/list.svelte';
+  import Mini from '../settings/Mini.svelte';
   import { people, start, statuses, unlock } from './people';
 
-  let { page, open = true, switching = false }: {
+  let { page, open = true, switching = false, at }: {
     /** Another page behind it. */
     page?: Snippet;
     open?: boolean;
     /** Starts with the switcher open. */
     switching?: boolean;
+    /** Starts with this page of the hub open. */
+    at?: 'settings';
   } = $props();
   let hub = $state(untrack(() => open)), who = $state(untrack(() => switching)), me = $state('morgan'), status = $state('online');
+  // The page the hub is on, when it is not on its own rows.
+  let place = $state(untrack(() => at));
+  const settings = new Settings();
+  const managed = $derived(people.find((person) => person.id === me)?.line === 'Managed');
   // The room the pill takes at rest, and with its buttons, for what stands left of it in other layers.
   let rest = $state(0), room = $state(0), over = $state(false);
   const titles = $derived(from(start[me]));
-  const flip = () => { hub = !hub; if (!hub) who = false; };
+  const flip = () => { hub = !hub; if (!hub) { who = false; place = undefined; } };
+  const go = (to: typeof place) => { place = place === to ? undefined : to; who = false; };
+  const back = () => { place = undefined; };
   const none = () => {};
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub) flip(); }} />
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub) (place ? back : flip)(); }} />
 
 {#snippet lead()}<Hero art={titles[0].wide}><Stack gap="nest"><Text as="h1" role="hero">{titles[0].name}</Text></Stack></Hero>{/snippet}
 {#snippet content()}
@@ -38,8 +48,10 @@
 
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
 
+{#snippet set()}<Mini {settings} {managed} />{/snippet}
+
 {#snippet side()}
-  <Side label="Your hub" open={hub} covered={who}>
+  <Side label="Your hub" open={hub} covered={who} page={place && { id: 'settings', title: 'Settings', href: '#settings', content: set }} leave={room} onback={back}>
     {#snippet header()}
       <Switcher {people} bind:value={me} bind:open={who} {unlock} bind:status statuses={me === 'backstage' ? undefined : statuses} leave={room}>
         <Cells>
@@ -56,7 +68,7 @@
   <Pill label="Your hub" pressed={hub} onclick={flip} bind:width={rest} bind:reach={room} bind:over>
     {#snippet beside()}
       <Button bare icon="bell" label="Activity" connected={!hub} onclick={none} />
-      <Button bare icon="settings" label="Settings" connected={!hub} onclick={none} />
+      <Button bare icon="settings" label="Settings" connected={!hub} pressed={place === 'settings'} onclick={() => go('settings')} />
     {/snippet}
     <Surface shape="circle" /><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
   </Pill>
