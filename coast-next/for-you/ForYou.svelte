@@ -6,8 +6,7 @@
   import { week } from '../notes/kinds';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
   import { iconOf } from '../search/brain/library';
-  import SearchBar from '../search/pieces/Pill.svelte';
-  import Veil from '../search/pieces/Veil.svelte';
+  import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { from, film } from './media';
   import Materials from './review/Materials.svelte';
@@ -32,13 +31,9 @@
   const none = () => {};
   // The room the pill takes at rest, and with its buttons, for what stands left of it in other layers.
   let rest = $state(0), room = $state(0), over = $state(false), stands = $state(0), said = $state<NoteContent>();
-  const inside = (event: Event) => event.target instanceof Element && !!event.target.closest('[data-bar]');
-  function outside(event: PointerEvent) { if (search.open && !inside(event)) search.hide(); }
-  // A press in the search leaves the caret where it is, so you can go on typing.
-  function steady(event: MouseEvent) { if (search.open && document.activeElement === search.input && inside(event) && event.target !== search.input) event.preventDefault(); }
 </script>
 
-<svelte:window bind:innerWidth={screen} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape') on.hub = false; }} onpointerdown={outside} onmousedown={steady} />
+<svelte:window bind:innerWidth={screen} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape') on.hub = false; }} />
 
 {#snippet lead()}
   <Hero art={hero.wide}>
@@ -60,7 +55,7 @@
 {#snippet stage()}<Stage art={film.wide} />{/snippet}
 
 {#snippet bar()}
-  <Veil shown={search.open} />
+  <Edge at="top" whole shade shown={search.open} />
   <Bar shown={on.bar && !over} leave={alone ? 0 : rest}>{#snippet start()}<SearchBar />{/snippet}</Bar>
 {/snippet}
 

@@ -295,6 +295,30 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
   return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
 }
 
+/** Between the width of what is in it and one of its own, on push. Both are asked again each time: the words may still be finding theirs. */
+function widen(link: Link, element: () => HTMLElement | undefined, open: () => boolean) {
+  let before: number | undefined, stop = () => {};
+  const width = (node: HTMLElement, value = '') => { node.style.width = value; return node.offsetWidth; };
+  // Before the page changes, so it knows where it comes from.
+  $effect.pre(() => { open(); before = untrack(element)?.offsetWidth; });
+  $effect(() => {
+    open();
+    const node = untrack(element), from = before;
+    if (!node || from === undefined || link.still) return;
+    stop();
+    const { response, bounce } = motions.push, clock = createSpring();
+    springSet(clock, 0);
+    springTo(clock, 1, { response, dampingRatio: 1 - bounce });
+    node.style.width = `${from}px`;
+    stop = link.run((dt) => {
+      const on = stepSpring(clock, dt), to = width(node);
+      if (on) node.style.width = `${from + (to - from) * clock.value}px`;
+      return on;
+    });
+  });
+  $effect(() => () => stop());
+}
+
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
@@ -302,12 +326,14 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
  * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
  * else decides, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
+ * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
+    widen: (element: () => HTMLElement | undefined, open: () => boolean) => widen(link, element, open),
     size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
     fade: (here: () => boolean, gone?: () => void, on?: MotionName) => comeAndGo(link, on ? springClock(on) : answerClock(), fade, here, gone),
