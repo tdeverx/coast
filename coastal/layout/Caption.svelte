@@ -43,7 +43,7 @@
       <!-- The one that leaves keeps the count it had, so it stands still. -->
       <Swap id={said.key} what={said.front && { note: said.front, more: said.others.length }}>
         {#snippet children({ note, more }, here)}
-          <div class="place"><div class="words" {@attach said.hold} {@attach measure(() => here)} {@attach pull(() => here, said.leave)}><Note {note} loud material="glass" {more} /></div></div>
+          <div class="place"><div class="words" {@attach said.hold} {@attach measure(() => here)} {@attach pull(() => here, said.leave)}><Note {note} loud {more} /></div></div>
         {/snippet}
       </Swap>
     </div>
