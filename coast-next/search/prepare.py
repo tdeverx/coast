@@ -20,15 +20,20 @@ medium = {'movie': 'watch', 'show': 'watch', 'film-collection': 'watch', 'album'
 room = {'show': 60, 'movie': 48, 'film-collection': 4, 'album': 16, 'artist': 12, 'track': 4, 'comic': 8, 'comic-series': 6, 'game': 18}
 # Titles with the most artwork first, so the demo is not half empty.
 def worth(t): return -sum(bool(t['art'].get(k) and t['art'][k].get('file')) * v for k, v in {'backdrop': 4, 'thumb': 2, 'poster': 1}.items())
-out, names, large = [], set(), 0
+# Known, but not in the library: these are the ones the bar links out for. Coast marks games and artists as neither.
+def outside(t): return t['kind'] in ('movie', 'show', 'album') and t['inLibrary'] is False
+out, names = [], set()
 for t in sorted(data['titles'].values(), key=worth):
-    kind = t['kind']
-    if kind not in room or not room[kind] or t['title'] in names or not t['art'].get('poster') or not t['art']['poster'].get('file'): continue
-    room[kind] -= 1; names.add(t['title'])
-    has = bool(t['art'].get('backdrop') and t['art']['backdrop'].get('file'))
+    kind, away = t['kind'], outside(t)
+    if kind not in medium or (not away and not room[kind]) or (t['title'], away) in names or not t['art'].get('poster') or not t['art']['poster'].get('file'): continue
+    if not away: room[kind] -= 1
+    names.add((t['title'], away))
+    has = bool(t['art'].get('backdrop') and t['art']['backdrop'].get('file')) and not away
+    done = t.get('progress') or {}
     out.append({'id': t['id'], 'kind': kind, 'medium': medium[kind], 'name': t['title'], 'year': t.get('year'), 'by': (t.get('credits') or [None])[0],
-                'genres': t.get('genres', [])[:2], 'here': bool(t['inLibrary']),
-                'tall': picture(t['art'], 'poster', 240), 'wide': picture(t['art'], 'thumb', 480) or picture(t['art'], 'backdrop', 480),
+                'genres': t.get('genres', [])[:2], 'here': not away, 'minutes': t.get('runtimeMinutes'),
+                'done': round(done['value'] / done['total'], 3) if done.get('total') else 0,
+                'tall': picture(t['art'], 'poster', 240), 'wide': None if away else picture(t['art'], 'thumb', 480) or picture(t['art'], 'backdrop', 480),
                 'large': picture(t['art'], 'backdrop', 1440, 58) if has else None})
 target.parent.mkdir(parents=True, exist_ok=True)
 # What the places show and which universes there are, also personal, so it stands beside the data.

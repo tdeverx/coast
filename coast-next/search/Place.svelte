@@ -5,7 +5,7 @@
   import { about, title, titles, universes, wideOf, worlds, type Title } from './brain/library';
   let { at, later }: { at: At; later: string[] } = $props();
   const open = $derived(at.title ? title(at.title) : undefined);
-  const inside = $derived(universes.find((item) => at.world === 'universes' && item.name === at.page)?.inside ?? titles.filter((item) => item.medium === at.world));
+  const inside = $derived(universes.find((item) => at.world === 'universes' && item.name === at.page)?.inside ?? titles.filter((item) => item.here && item.medium === at.world));
   const lead = $derived(open ?? (at.page === 'For You' || at.world === 'universes' ? inside.find((item) => item.large) : undefined));
   const shape = (item: Title) => (item.medium === 'listen' ? 'square' as const : 'poster' as const);
   const kept = $derived(at.page === 'Later' ? titles.filter((item) => later.includes(item.id) && item.medium === at.world) : []);

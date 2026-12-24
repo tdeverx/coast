@@ -1,18 +1,20 @@
-# The bar, four takes
+# The bar
 
-One page to try the navigation, search and command bar on. Nothing here is in the live app.
-All four takes run on the same `brain/`: where you are, search, commands and keys. Only the looks differ.
+The navigation, search and command bar on a page to try it on. Nothing here is in the live app.
+It grew out of Chain, one of four takes (the other three are in the history of this branch, at 1ba1846).
 
-- **Doors**: the places come down out of the bar as pictures, with their pages behind them. Results are doors too.
-- **Line**: the bar breaks apart into the whole navigation on one line, and the page changes as you slide.
-- **Marquee**: the whole screen is where you could go, in big words.
-- **Chain**: pick a thing, then what to do with it, then with whom.
+- **At rest** it says where you are. `/` or Cmd/Ctrl+K opens it.
+- **Open** it shows where you can go, what you were in, who is around and what you reach for most.
+- **Typing** finds pages, universes, titles, people and settings, then what is not in the library, with a link out.
+- **Picking** goes one step further in: a title to what you can do with it, a friend to what you can do together. What you picked stands in the field, and typing then searches inside it.
+- Arrows move the way the cells stand on screen. Left and right change a setting in place. Backspace and Escape go back one step.
 
-`/` or Cmd/Ctrl+K opens it. Arrows, Enter, Backspace and Escape do the rest.
+`brain/` holds what the bar knows and does: it only says what kind of thing an item is and how much room it takes.
+`pieces/Cell.svelte` is the one cell everything is drawn with. The start of it follows what the item is (icon, cover in its own shape, face), the end follows what it does (further in, out of Coast, a count, a switch, a slider, a row of choices).
 
 Build: `bun run --bun vite build --config coast-next/search/vite.config.mjs`, into `coast-next/.preview-search`.
 With no `COAST_LIBRARY` it uses made-up titles. `prepare.py` packs a real library **outside** the repo.
 A real library is private: never commit it or a build made with it.
 
-`pieces/` are drafts for the kit and use its tokens only. `jelly/` is the refactor's segmented control, waiting for the pill task.
-`pieces/motion.svelte.ts` moves things inside the glass's own frame, so the two never drift apart.
+`pieces/` are drafts for the kit and use its tokens only. `jelly/` holds the refactor's segmented control, switch and slider, waiting for the pill task.
+`pieces/motion.svelte.ts` uses the kit's link to the glass, so the bar and the page behind it always show the same moment.
