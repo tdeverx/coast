@@ -59,7 +59,7 @@ export class Coast extends Hub {
     if (page && page.kind !== 'home') { if (!was) { this.side.home(); this.side.still = true; } this.side.go(page, event); if (!was) this.side.still = true; }
   }
   /** Leave the sidebar for the full page. */
-  full(page: Page, event?: Event) { this.app.go(page, event); if (!this.roomy) this.right = false; }
+  full(page: Page, event?: Event) { this.app.go(page, event); this.right = false; }
   visit(medium: Medium, name: string) {
     this.medium = medium; this.place = name; this.app.swap({ kind: 'place', medium, name }); if (innerWidth < 768) this.left = false;
   }

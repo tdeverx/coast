@@ -34,7 +34,7 @@
     <span class="menu" class:gone={coast.left && !phone} inert={coast.left && !phone}><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'menu', label: 'Places' }} onclick={() => coast.left = true} />{#if !phone && !coast.app.deep}<Label icon="coast" text="Coast" scale="large" />{/if}</span>
   </header>
   <Command {phone} away={phone && (coast.left || coast.right) || coast.picking} squeezed={phone && middle < 72} />
-  <Rail {phone} /><Places /><HubSide {phone} /><Pill {phone} />
+  <Rail {phone} /><Places /><HubSide /><Pill {phone} />
   {#if coast.picking}<Picker />{/if}
   {#if !query.has('bare')}<Controls {phone} />{/if}
 </div>
