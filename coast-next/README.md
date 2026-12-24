@@ -12,6 +12,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `dialog/`: the dialog in every case Coast has for it, each behind its own button. Its `vite.config.mjs` says how to run it.
 - `pieces/`: the button, the segments and the cells in every state, beside the hub that uses them. Its `vite.config.mjs` says how to run it.
 - `player/`: the small player, which opens out from behind the pill and keeps it in its corner. Its `vite.config.mjs` says how to run it.
+- `full-player/`: the player on the whole screen, for a film, a series, music and a party someone else runs. `showing.svelte.ts` is what plays. Its `vite.config.mjs` says how to run it.
 - `settings/`: the few settings in the hub, behind its settings button. `list.svelte.ts` is the one list of them, for everything that shows a setting. Its `vite.config.mjs` says how to run it.
 - `activity/`: the hub open on Activity, with a button that makes things happen. Its `vite.config.mjs` says how to run it.
 - `space/`: every way a line can start and end, together. `m` draws every distance. `compare.html` flips between two builds of it. Its `vite.config.mjs` says how to run it.

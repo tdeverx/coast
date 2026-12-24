@@ -15,8 +15,8 @@
   let { notes, above = false, aside = false, onleave, saying = $bindable(), stands = $bindable(0) }: {
     /** Everything there is to say, the newest first. */
     notes: NoteContent[];
-    /** Leaves the strip along the bottom free, for the player. */
-    above?: boolean;
+    /** Leaves the strip along the bottom free, for the player. Or this much of it, in px, like what the controls of a `FullPlayer` take. */
+    above?: boolean | number;
     /** Leaves the right side free while it is open. Where that leaves no room at all, it waits. */
     aside?: boolean;
     /** This one has been said, or was sent away. Take it out of `notes`. */

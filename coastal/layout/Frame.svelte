@@ -14,6 +14,7 @@
   import { provideDialogs } from './dialogs.svelte';
   import Menu from './Menu.svelte';
   import { provideAside } from './aside.svelte';
+  import { provideFlight } from './flight.svelte';
   import { provideMenus } from './menus.svelte';
   import '../tokens/tokens.css';
   import '../tokens/corners.css';
@@ -28,6 +29,7 @@
   provideHighlight(() => highlight);
   const menus = provideMenus(), dialogs = provideDialogs();
   provideAside();
+  provideFlight();
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && (!!filled[layer.name] || (layer.name === 'dialog' && dialogs.any))));
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
