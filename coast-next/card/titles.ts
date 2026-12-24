@@ -2,7 +2,7 @@
 import type { Face } from '../../coastal';
 import { from, type Title } from '../for-you/media';
 import { people } from '../hub/people';
-import type { Facts, Kind } from './badges';
+import type { Facts, Kind, Made } from './badges';
 
 const who = (...ids: string[]): Face[] => ids.map((id) => people.find((person) => person.id === id)!).map(({ name, face }) => ({ name, art: face }));
 const ahead = (days: number) => new Date(Date.now() + days * 24 * 60 * 60_000);
@@ -51,11 +51,21 @@ const known: Record<Kind, Known[]> = {
     { line: 'Winter Parish', facts: { rating: 4 } },
   ],
 };
-export type Shown = Title & Known;
+export type Shown = Title & Known & { /** The day it came out. */ out?: Date };
+/** What it is called to have it behind you, and to do it again. */
+const seen = { done: 'watched', mark: 'Mark as watched', again: 'Rewatch', start: 'Start rewatch', end: 'End rewatch', plan: 'Plan to watch', verb: 'Watch' };
+export const words: Record<Made, typeof seen> = {
+  film: seen, series: seen, episode: seen,
+  album: { ...seen, done: 'listened to', mark: 'Log listen', plan: 'Plan to listen' },
+  comic: { done: 'read', mark: 'Mark as read', again: 'Reread', start: 'Start reread', end: 'End reread', plan: 'Plan to read', verb: 'Read' },
+  game: { done: 'played', mark: 'Mark as played', again: 'Replay', start: 'Start replay', end: 'Stop replay', plan: 'Plan to play', verb: 'Play' },
+};
+/** What a series and an album are made of, to check in to. */
+export const episodes = ['Season 2, episode 4', 'Season 2, episode 5', 'Season 2, episode 6'], songs = ['Slow Harbour', 'Glass Weather', 'Paper Lanterns'];
 /** A row of one kind, each with something else to know. `fits` keeps what cannot be in it out, like a film you have seen among the new ones. */
 export const row = (kind: Kind, titles: Title[] = from(0), fits: (facts: Facts) => boolean = () => true): Shown[] => {
   const all = known[kind].filter(({ facts }) => fits(facts));
-  return titles.map((title, i) => ({ ...title, ...all[i % all.length]! }));
+  return titles.map((title, i) => ({ ...title, out: ahead(-300 - 40 * i), ...all[i % all.length]! }));
 };
 /** One of its kind that has something to say in every corner, to look at while they are set. */
 export const sample = (kind: Kind): Shown => ({ ...from(kind === 'album' ? 6 : 1)[0], line: known[kind][0].line, facts: {

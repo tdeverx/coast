@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { corners } from '../../coastal/elements/card';
-import { badges, badgesOf, kinds, standard } from './badges';
+import { badges, badgesOf, hereOf, kinds, standard } from './badges';
 
 const now = new Date(2026, 5, 1), says = (facts: Parameters<typeof badgesOf>[0]) => badgesOf(facts, now).map(({ label }) => label);
 
@@ -19,4 +19,8 @@ test('a kind of card only starts with badges it can have, each in one corner', (
     expect(new Set(used).size).toBe(used.length);
     for (const id of used) expect(badges.find((badge) => badge.id === id)!.on).toContain(kind);
   }
+});
+test('only what is in the library can be played', () => {
+  expect([{}, { left: 24 }, { request: 'ready' as const }, { comes: new Date(2026, 4, 1) }].map((facts) => hereOf(facts, now))).toEqual([true, true, true, true]);
+  expect([{ request: 'asked' as const }, { request: 'coming' as const }, { request: 'declined' as const }, { comes: new Date(2026, 6, 3) }].map((facts) => hereOf(facts, now))).toEqual([false, false, false, false]);
 });

@@ -24,6 +24,9 @@ export type Facts = {
 export type BadgeId = 'request' | 'comes' | 'left' | 'behind' | 'rating' | 'match' | 'friends' | 'watched' | 'saved';
 export type Kind = 'film' | 'series' | 'episode' | 'album';
 
+/** What can be done with a title goes by this. Not all of them have a card of their own yet. */
+export type Made = Kind | 'comic' | 'game';
+
 /** All there are, as someone picks them. */
 export const badges: { id: BadgeId; label: string; icon: IconName; on: Kind[] }[] = [
   { id: 'request', label: 'Your request', icon: 'download', on: ['film', 'series', 'album'] },
@@ -58,6 +61,9 @@ const requests: Record<NonNullable<Facts['request']>, Omit<CardBadge, 'id'>> = {
 };
 const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
 const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/** It is in the library: it is out, and not something that still has to come. */
+export const hereOf = ({ request, comes }: Facts, now = new Date()) => (!request || request === 'ready') && !(comes && comes > now);
 
 /** Everything there is to say about it, whether or not it has a corner. */
 export function badgesOf({ rating, match = 0, friends, left, behind, request, comes, watched, saved, colour }: Facts, now = new Date()): CardBadge[] {

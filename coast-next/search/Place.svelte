@@ -5,7 +5,7 @@
   import { badgesOf } from '../card/badges';
   import { places } from '../card/places.svelte';
   import type { At } from './brain/bar.svelte';
-  import { heroOf, title, titles, universes, wideOf, worlds, type Title } from './brain/library';
+  import { factsOf, heroOf, title, titles, universes, wideOf, worlds, type Title } from './brain/library';
   let { at, later, covered = false, from, onlater, onplace }: {
     at: At; later: string[];
     covered?: boolean;
@@ -19,8 +19,7 @@
   // Read once for each title: where its trailer is goes on changing, and must not start it again.
   const shown = $derived(lead && (at.world === 'universes' ? { id: at.page, name: at.page, art: wideOf(lead), tint: lead.tint ?? undefined, facts: [`${inside.length} in your library`] } : heroOf(lead, { from: untrack(() => from(lead.id)) })));
   const shape = (item: Title) => (item.medium === 'listen' ? 'square' as const : 'poster' as const);
-  /** Only what the library itself knows. */
-  const badges = (item: Title) => badgesOf({ left: item.done && item.minutes ? Math.round(item.minutes * (1 - item.done)) : undefined, saved: later.includes(item.id) });
+  const badges = (item: Title) => badgesOf({ ...factsOf(item), saved: later.includes(item.id) });
   const kept = $derived(at.page === 'Later' ? titles.filter((item) => later.includes(item.id) && item.medium === at.world) : []);
   const rows = $derived([
     ...(at.page === 'Later' && kept.length ? [{ name: 'Just saved', items: kept }] : []),

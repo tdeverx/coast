@@ -1,6 +1,7 @@
 // Everything the bar can reach: titles, places, universes and people. No looks in here.
 import real from 'virtual:library';
 import { from } from '../../for-you/media';
+import type { Facts, Made } from '../../card/badges';
 import type { Featured } from '../../../coastal';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
 import clip from '../../hero/clip.webm';
@@ -49,6 +50,10 @@ export const heroOf = (item: Title, { note, from }: { note?: string; from?: numb
   facts: [kindNames[item.kind], item.year ? String(item.year) : '', item.minutes ? length(item.minutes) : '', item.certificate ?? '', ...item.genres].filter(Boolean),
   trailer: item.trailer ? { src: item.trailer, part: film, from } : undefined,
 });
+/** What its menu goes by. */
+export const madeOf = ({ kind, medium }: Title): Made => (medium === 'listen' ? 'album' : medium === 'read' ? 'comic' : medium === 'play' ? 'game' : kind === 'show' ? 'series' : 'film');
+/** Only what the library itself knows. */
+export const factsOf = ({ done, minutes }: Title): Facts => ({ left: done && minutes ? Math.round(minutes * (1 - done)) : undefined });
 export const featured = (real?.featured?.map(title).filter((item) => item !== undefined) ?? titles.filter((item) => item.why));
 
 export type PageName = 'For You' | 'Library' | 'Discover' | 'Later' | 'Requests' | 'Upcoming';
