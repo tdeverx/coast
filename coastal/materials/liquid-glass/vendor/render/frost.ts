@@ -19,6 +19,7 @@ import {
   type Box,
   type Region,
 } from "./rect";
+export { PROGRESSIVE_SIGMAS, progressiveSigmas } from "./progressive";
 import blurFragment from "./shaders/frost-blur.frag.glsl?raw";
 import downFragment from "./shaders/frost-down.frag.glsl?raw";
 import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
@@ -35,14 +36,6 @@ import fullscreenVertex from "./shaders/fullscreen.vert.glsl?raw";
 
 /** Extra CSS px frosted around what glass needs, so small moves don't recompute. */
 const MARGIN = 64;
-/** Real Gaussian scale space for the progressive study; terminal level may be omitted. */
-export const PROGRESSIVE_SIGMAS = [1.5, 3.5, 7, 14, 24, 32] as const;
-export function progressiveSigmas(maximum = 0): readonly number[] {
-  if (maximum <= 0) return [];
-  const last = PROGRESSIVE_SIGMAS.findIndex(sigma => sigma >= maximum);
-  return last < 0 ? PROGRESSIVE_SIGMAS : PROGRESSIVE_SIGMAS.slice(0, last + 1);
-}
-
 /** Largest cell, CSS px; the downsample reads up to 8 × 8 bilinear taps per cell. */
 const MAX_CELL = 4;
 /** Cells per sigma, at least: the Gaussian spans 2.5 cells per sigma at the largest cell. */

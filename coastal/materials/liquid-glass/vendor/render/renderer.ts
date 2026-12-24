@@ -17,6 +17,7 @@ import { Atlas } from "./atlas";
 import { Backlog } from "./backlog";
 import { DisplayList, surfaceScale } from "./display-list";
 import { FrostCache, frostReach, progressiveSigmas, type Frost } from "./frost";
+import { progressiveBands } from "./progressive";
 import {
   abortProgram,
   completionQuery,
@@ -750,15 +751,16 @@ export class Renderer {
     for (let level = 0; level < groups.length; level += 1) {
       const below = levels[level - 1];
       if (!below) {
+        const scrolledTo = this.list.pageScroll(offsets);
         hash.begin();
         hash.exact(this.list.pageVersion);
-        hash.exact(this.scrollVersion);
+        hash.text(scrolledTo);
         hash.exact(pw);
         hash.exact(ph);
         hash.finish();
         levels.push({
           key: "page",
-          signature: `${this.list.pageVersion}:${this.scrollVersion}:${pw}x${ph}`,
+          signature: `${this.list.pageVersion}:${scrolledTo}:${pw}x${ph}`,
           lo: hash.lo,
           hi: hash.hi,
           layer: this.page,
@@ -928,12 +930,12 @@ export class Renderer {
     // another; surfaces far apart each get their own, so nothing between them is frosted.
     const frostNeed = this.frostNeed;
     frostNeed.clear();
-    const noteFrost = (plan: Plan, level: Level, sigma: number) => {
-      if (sigma <= 0) return;
+    const noteFrost = (plan: Plan, level: Level, sigma: number, read = plan.read) => {
+      if (sigma <= 0 || !plan.set.shapes.length) return;
       const id = frostId(level, sigma, plan.gamma);
       const boxes = frostNeed.get(id);
-      if (boxes) boxes.push(plan.read);
-      else frostNeed.set(id, [plan.read]);
+      if (boxes) boxes.push(read);
+      else frostNeed.set(id, [read]);
     };
     const active = this.active;
     active.clear();
@@ -949,7 +951,7 @@ export class Renderer {
         const level = levels[index];
         if (!level) continue;
         noteFrost(plan, level, plan.sigma);
-        for (const sigma of progressiveSigmas(plan.facts.material.material.progressiveBlur)) noteFrost(plan, level, sigma);
+        for (const [sigma, box] of progressiveNeeds(plan)) noteFrost(plan, level, sigma, box);
         const low = plan.facts.material.lowSigma;
         if (low !== plan.sigma) noteFrost(plan, level, low);
         const reflection = plan.facts.material.reflectionSigma;
@@ -971,7 +973,7 @@ export class Renderer {
     const frosts = this.frosts;
     frosts.clear();
     const frostFor = (plan: Plan, level: Level, sigma = plan.sigma): Frost | null => {
-      if (sigma <= 0) return null;
+      if (sigma <= 0 || !plan.set.shapes.length) return null;
       // One frost per backdrop, sigma and gamma, made at once for every surface reading it.
       const id = frostId(level, sigma, plan.gamma);
       let frost = frosts.get(id);
@@ -1268,6 +1270,8 @@ export class Renderer {
     const shapes = plan.facts.shapes.hashes;
     const full: Box = [0, 0, plan.width, plan.height];
     const count = set.shapes.length;
+    // Coast: a surface without a body draws nothing, so it needs no pixels, however large it is.
+    if (count === 0 && !slot.shown) return EMPTY;
     hash.begin();
     hash.exact(plan.width);
     hash.exact(plan.height);
@@ -2554,6 +2558,34 @@ const STEPS = 64;
 
 function steps(pixels: number): number {
   return Math.round(pixels * STEPS);
+}
+
+const bandsOf = new WeakMap<Material, ReturnType<typeof progressiveBands>>();
+
+function progressiveNeeds(plan: Plan): (readonly [number, Box])[] {
+  const { surface, set, read } = plan;
+  const { material } = surface;
+  const maximum = material.progressiveBlur ?? 0;
+  if (maximum <= 0) return [];
+  const body = set.shapes[0];
+  const angle = (((material.progressiveAngle ?? 90) % 360) + 360) % 360;
+  // Only a flat, upright sheet is cut up: elsewhere what is read is not what is above it.
+  if (!body || set.shapes.length !== 1 || angle % 90 !== 0 || material.pull || material.dispersion)
+    return progressiveSigmas(maximum).map((sigma) => [sigma, read] as const);
+  let bands = bandsOf.get(material);
+  if (!bands) bandsOf.set(material, (bands = progressiveBands(maximum, material.progressiveCurve ?? 0)));
+  const { x, y, width, height } = body.rect;
+  const across = angle % 180 === 0;
+  const flipped = angle >= 180;
+  const length = across ? width : height;
+  // Two px spare for what a pixel's own blending reads.
+  return bands.map(({ sigma, from, to }) => {
+    const start = from <= 0 ? -1e5 : from * length - 2;
+    const end = to >= 1 ? 1e5 : to * length + 2;
+    const [near, far] = flipped ? [length - end, length - start] : [start, end];
+    const band: Box = across ? [x + near, -1e5, x + far, 1e5] : [-1e5, y + near, 1e5, y + far];
+    return [sigma, intersect(toScreen(surface, plan.scale, band), read)] as const;
+  });
 }
 
 function pixelsToCss(pixels: Box, scale: number): Box {

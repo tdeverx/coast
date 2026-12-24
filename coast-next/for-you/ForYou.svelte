@@ -3,7 +3,7 @@
   import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Text, Traveller } from '../../coastal';
   import { from, hero, film } from './media';
   import Review from './review/Review.svelte';
-  import { review } from './review/review.svelte';
+  import { review } from './review/state.svelte';
 
   const on = review.on;
   // There is one pill. It lives in the bar, and moves into the hub while that is open.

@@ -591,6 +591,8 @@ export class GlassPass {
   }
 
   draw(d: GlassDraw): void {
+    // Coast: nothing to draw, and a shader of its own to link for it (a second or more of standstill).
+    if (!d.set.shapes.length) return;
     const [x0, y0, x1, y1] = d.scissor;
     if (x1 <= x0 || y1 <= y0) return;
     const lens = d.set.lensEnd === d.set.bodyEnd + 1 ? d.set.shapes[d.set.bodyEnd] : null;

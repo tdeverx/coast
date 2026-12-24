@@ -601,6 +601,17 @@ export class DisplayList {
   }
 
   /**
+   * Coast: where everything the page itself is made of has scrolled to. What scrolls inside a
+   * surface (a list in a panel) is not in it, so the page and its blurs are kept meanwhile.
+   */
+  pageScroll(offsets: Float32Array): string {
+    this.ensureTables();
+    if (this.pageGroupsAt !== this.pageVersion) this.buildPageGroups();
+    const scrollers = new Set(this.pageGroups.flatMap((group) => group.scrollers));
+    return [...scrollers].map((at) => `${this.scrollerId(at)}@${offsets[at * 4]},${offsets[at * 4 + 1]}`).join(" ");
+  }
+
+  /**
    * The newest page version that changed anything inside `read` (screen CSS px), given this
    * frame's scroll offsets. Equal stamps mean the page looks the same there.
    */

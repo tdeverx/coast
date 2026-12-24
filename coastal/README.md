@@ -23,7 +23,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Liquid glass
 
-`materials/liquid-glass` is the glass from Coast's UI refactor, unchanged, with only the parts the kit uses. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
+`materials/liquid-glass` is the glass from Coast's UI refactor, made faster but looking the same, with only the parts the kit uses. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
 
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs, filters or pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 

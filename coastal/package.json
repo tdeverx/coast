@@ -9,7 +9,7 @@
   "scripts": {
     "check": "bun check/check.ts ../coast-next/for-you",
     "docs": "bun check/check.ts --write",
-    "test": "bun test ./check"
+    "test": "bun test ."
   },
   "peerDependencies": { "svelte": "^5.60.2" },
   "devDependencies": { "postcss": "^8.5.0", "typescript": "^6.0.3" }

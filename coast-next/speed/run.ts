@@ -1,5 +1,5 @@
 // Times the hub in a real browser on this computer.
-//   bun coast-next/speed/run.ts <folder> [<folder> ...] [--browser "/path/to/browser"] [--scale 2]
+//   bun coast-next/speed/run.ts <folder> [<folder> ...] [--browser "/path/to/browser"] [--scale 2] [--size 1440,1000]
 // Each folder is a build from coast-next/speed/vite.config.mjs. Keep the window that opens in view.
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,6 +9,7 @@ const args = process.argv.slice(2);
 const option = (name: string, or: string) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]!; };
 const browser = option('--browser', process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/opt/pw-browsers/chromium');
 const scale = option('--scale', '2');
+const size = option('--size', '1440,1000');
 const extra = option('--flags', '').split(' ').filter(Boolean);
 
 for (const folder of args) {
@@ -20,7 +21,7 @@ for (const folder of args) {
     return new Response(Bun.file(join(folder, normalize(pathname === '/' ? '/index.html' : pathname))));
   } });
   const profile = await mkdtemp(join(tmpdir(), 'coastal-speed-'));
-  const window = Bun.spawn([browser, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--window-size=1440,1000', '--window-position=0,0', `--force-device-scale-factor=${scale}`,
+  const window = Bun.spawn([browser, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--window-position=0,0', `--force-device-scale-factor=${scale}`,
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', ...extra, `--app=http://127.0.0.1:${server.port}/?speed`], { stdout: 'ignore', stderr: 'ignore' });
   const result = await Promise.race([finished, Bun.sleep(120_000).then(() => { throw new Error('the browser did not report back in two minutes'); })]).finally(async () => {
     window.kill('SIGKILL'); await window.exited; server.stop(true); await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});

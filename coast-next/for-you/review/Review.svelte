@@ -1,7 +1,7 @@
 <!-- Review tool, only for trying the structure. Switches layers on and off and lists every value. -->
 <script lang="ts">
   import { Dock, Icon, layers, Scroll, Stack, Surface, Text, type LayerName } from '../../../coastal';
-  import { review } from './review.svelte';
+  import { review } from './state.svelte';
   import { groups } from './values';
 
   let open = $state(false), view = $state<'Layers' | 'Values'>('Layers');
