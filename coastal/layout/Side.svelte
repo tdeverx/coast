@@ -18,6 +18,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import Button from '../elements/Button.svelte';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
   import Shade from '../materials/Shade.svelte';
@@ -28,7 +29,7 @@
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
   import { handKeys } from './keyboard';
-  let { open, onclose, label, header, preview, foot, footed = true, corner, covered = false, page, children }: {
+  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. Without this it stays, and what is beside it can be used meanwhile. */
     onclose?: () => void;
@@ -37,12 +38,14 @@
     header?: Snippet;
     /** Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. */
     preview?: Snippet;
-    /** Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. */
+    /** Stays put in the middle of the foot, on the blur, like a button that leads further down. */
     foot?: Snippet;
     /** Brings the foot in, and out again. */
     footed?: boolean;
     /** Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. */
     corner?: Snippet;
+    /** The way out of a page, in the left-hand corner of the foot. For a page whose button is out of sight by then. */
+    back?: () => void;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
     covered?: boolean;
     /** Takes the place of the content, under the same header. The content stays where it was, for when it is taken away again. */
@@ -82,8 +85,8 @@
     <!-- Not in sight and no stop for Tab, which has Escape. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     <Plane past>
-      <!-- Goes out of focus as a whole while the header has the side. In it a page slides over the content. -->
-      <div class="all" inert={covered} {@attach focus(() => !covered)}>
+      <!-- Steps aside as a whole while the header has the side, as the content does under a page. -->
+      <div class="all" inert={covered} {@attach under(() => (covered ? -1 : 0))}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
         <div class="column" role="group" aria-label={label} tabindex="0" inert={!!page} {@attach under(() => (page ? -1 : 0))}>{@render children()}</div>
         <Swap id={page?.id} what={page} by="push">{#snippet children(page, here)}
@@ -101,6 +104,7 @@
     {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
+    <Plane><div class="back" inert={!back || covered} {@attach slide(() => !!back && !covered, 'push')}><Button bare icon="left" label="Back" onclick={() => back?.()} /></div></Plane>
     {#if corner}<Plane><div class="corner">{@render corner()}</div></Plane>{/if}
   </div>
 </aside>
@@ -122,8 +126,9 @@
     translate: calc(var(--reach-side) + var(--space-section));
   }
   /* On one line, clear of the bar a phone draws along its bottom. */
-  .foot, .corner { bottom: max(var(--space-edge), env(safe-area-inset-bottom)); }
+  .foot, .corner, .back { bottom: max(var(--space-edge), env(safe-area-inset-bottom)); }
   .corner { position: absolute; right: var(--space-edge); }
+  .back { position: absolute; left: var(--space-edge); visibility: hidden; translate: 0 var(--reach-blur); }
   .foot { position: absolute; inset-inline: 0; display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
   .preview { position: absolute; inset: var(--reach-blur) var(--space-edge) auto; }
   /* Nothing shows through round the preview. It ends on the same curve as every blur. */
