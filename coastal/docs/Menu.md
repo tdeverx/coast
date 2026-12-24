@@ -32,6 +32,7 @@ Nobody places this one. `Button`, `Cell`, `Picker` and `Options` open it with th
 <!-- What it draws: <Menu label="More" cells={actions} ... /> -->
 ```
 
+- Its lines stand `tight` from the glass and from each other, at every level. What is chosen has a tick and no tint.
 - It stands under what opened it, or over it when there is more room, and always on the screen.
 - A cell with a `menu` of its own goes one deeper in the same glass, with a line back at the top. The glass takes the new size.
 - What is pressed closes it. A cell with `keeps` and a button with `pressed` leave it open.

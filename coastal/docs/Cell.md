@@ -12,7 +12,7 @@ One line in `Cells`: what it is on the left, what it says or does on the right. 
 | `line` | `string` |  | One line under the label. |
 | `value` | `string` |  | What it is set to, quietly on the right. |
 | `opens` | `boolean` | `false` | Leads to more, and says so with an arrow. |
-| `pressed` | `boolean` |  | The one chosen in a list. It gets a tick. |
+| `pressed` | `boolean` |  | The one chosen in a list. It gets a tick, and no tint. |
 | `disabled` | `boolean` | `false` |  |
 | `busy` | `boolean` | `false` |  |
 | `danger` | `boolean` |  | Takes something away or cannot be undone. |
@@ -39,7 +39,7 @@ Goes in [Cells](Cells.md).
 <Cell icon="check" label="Rowan wants to join" line="Night Ferry"><Button bare material="fill" icon="check" label="Let them in" onclick={accept} /></Cell>
 ```
 
-- Pointing at it, holding it and being on tint it by the same steps as a button. The light passes through the label only.
+- Pointing at it and holding it tint it by the same steps as a button. Being the chosen one does not: its tick says so. The light passes through the label only.
 - `value` is what it is set to. `line` says more about the label. Most need neither.
 - With a control of its own at the end it has no `onclick`, because a button cannot hold a button. The control takes its name from the cell, and a press anywhere on the line goes to it: [Switch](Switch.md), [Slider](Slider.md), [Field](Field.md), [Rating](Rating.md) or a small `Button`.
 - `href` makes it a link, `menu` brings up more next to it, and `details` opens more lines under it, in the same glass.
