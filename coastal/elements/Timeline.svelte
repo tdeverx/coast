@@ -42,7 +42,7 @@
   const fresh = $derived(mark === undefined ? 0 : since(placed, mark));
 
   /** Holds on to a place while what is in it gets its size. Someone who scrolls lets go of it. */
-  let anchor: 'looked' | 'now' | undefined, theirs = false, gliding = false, stop = () => {};
+  let anchor: 'looked' | 'now' | undefined, theirs = false, gliding = false, stood = 0, stop = () => {};
   /** How much of the scroller lies under a blur, above and below. */
   function under() {
     const style = getComputedStyle(scroller!);
@@ -53,11 +53,20 @@
     const line = anchor === 'looked' && list?.place('looked');
     return Math.min(end(), line ? line.top - under().top : Infinity);
   }
+  /** Someone took over. At the very end it holds on again. */
+  function moved() {
+    if (theirs && scroller!.scrollTop !== stood) anchor = end() - scroller!.scrollTop <= 1 ? 'now' : undefined;
+    stood = scroller!.scrollTop;
+  }
   function hold() {
-    if (!scroller || !anchor || gliding) return;
+    if (!scroller || gliding) return;
+    // The browser only tells of a scroll later on.
+    moved();
+    if (!anchor) return;
     const to = target();
     if (Math.abs(scroller.scrollTop - to) < 1) return;
     scroller.scrollTo({ top: to, behavior: 'instant' });
+    stood = scroller.scrollTop;
     link.moved([scroller]);
   }
   function look() {
@@ -115,11 +124,7 @@
     const view = scroller;
     if (!view) return;
     const quit = new AbortController(), { signal } = quit;
-    view.addEventListener('scroll', () => {
-      // Someone took over. At the very end it holds on again.
-      if (theirs) anchor = end() - view.scrollTop <= 1 ? 'now' : undefined;
-      look();
-    }, { signal, passive: true });
+    view.addEventListener('scroll', () => { moved(); look(); }, { signal, passive: true });
     for (const kind of ['wheel', 'touchstart', 'keydown'] as const) view.addEventListener(kind, () => { theirs = true; gliding = false; stop(); }, { signal, passive: true });
     return () => { quit.abort(); gliding = false; stop(); };
   });

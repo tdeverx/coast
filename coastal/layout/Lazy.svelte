@@ -40,12 +40,17 @@
     return lay(items.map(key), (i) => heights.get(key(items[i]!)) ?? like.guess(kind(items[i]!), first), space);
   });
 
+  /** Measured for the first time just now. */
+  const young = new Set<string>();
   let made = $state.raw<Window>({ first: 0, last: 0 });
   /** Whoever has the keyboard in one keeps it, however far away it scrolls. */
   let kept = $state<string>();
   /** How far off everything stands from where it should. While someone scrolls that is left alone, and put right after. */
   let off = $state(0), owed = 0;
   let reach = 0, seen = 0, tall = 0, busy = false, rest: ReturnType<typeof setTimeout> | undefined, alive = false;
+
+  /** Came in while someone was looking, and which of those have begun to open. */
+  const late = new SvelteSet<string>(), opened = new SvelteSet<string>();
 
   const rows = $derived.by(() => {
     const { at, index } = laid, last = Math.min(made.last, items.length), all: number[] = [];
@@ -55,6 +60,8 @@
     return all.map((i, n) => ({ item: items[i]!, id: laid.keys[i]!, i, tall: at[i + 1]! - at[i]! - space, before: n ? at[i]! - at[all[n - 1]! + 1]! : Math.max(0, at[i]! + off) }));
   });
   const after = $derived(laid.at.at(-1)! - (rows.length ? laid.at[rows.at(-1)!.i + 1]! : space));
+  /** It is never lower than this, not even while something in it has yet to get its size, or the browser would scroll back. Unless room is opening, which does start from nothing. */
+  const whole = $derived(late.size ? 0 : Math.max(0, laid.at.at(-1)! - space + off));
 
   /** Where one of them stands in the scroller, there or not: from the top of all that scrolls. */
   export function place(id: string): { top: number; high: number } | undefined {
@@ -75,9 +82,6 @@
     if (off && (!busy || next.first === 0 || laid.at[next.first]! + off < 0)) { owed -= off; off = 0; }
   }
 
-  /** Came in while someone was looking, and which of those have begun to open. */
-  const late = new SvelteSet<string>(), opened = new SvelteSet<string>();
-
   // Something above has another height, or came or went. What is in sight stays where it is.
   let was: Laid | undefined;
   $effect.pre(() => {
@@ -86,8 +90,12 @@
       const old = was;
       was = next;
       if (!old || !tall || !old.keys.length || !next.keys.length) return;
-      let i = under(old, seen - off);
-      while (i < old.keys.length && !next.index.has(old.keys[i]!)) i += 1;
+      // Something that was there before, not what was only now made next to it.
+      const top = under(old, seen - off), stays = (i: number) => next.index.has(old.keys[i]!);
+      let i = top;
+      while (i < made.last && (!stays(i) || young.has(old.keys[i]!))) i += 1;
+      if (i >= made.last) for (i = top; i < old.keys.length && !stays(i);) i += 1;
+      young.clear();
       const now = next.index.get(old.keys[i] ?? '');
       if (now === undefined) return;
       const stood = old.at[i]! + off;
@@ -105,28 +113,31 @@
     let news = 0;
     for (const node of list.children) news += Number(learn(node as HTMLElement));
     if (news) { measured += 1; return; }
-    if (owed) { const by = owed; owed = 0; link.shift(scroller, by); }
+    // Whoever went all the way up or down is there, whatever was guessed on the way.
+    const up = !made.first && scroller.scrollTop <= 1, down = made.last === items.length && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1;
+    if (owed) { const by = owed; owed = 0; if (!up && !down) link.shift(scroller, by); }
     onlaid?.();
     look();
   }
   function learn(node: HTMLElement, height = parseFloat(getComputedStyle(node).height) || 0) {
-    const id = ids.get(node), had = heights.get(id ?? '');
+    const id = node.dataset.key, had = heights.get(id ?? '');
     if (id === undefined || !height || (had !== undefined && Math.abs(had - height) < 0.05)) return false;
     const item = items[laid.index.get(id) ?? -1];
-    if (had === undefined && item !== undefined) like.learn(kind(item), height);
+    if (had === undefined) { young.add(id); if (item !== undefined) like.learn(kind(item), height); }
     heights.set(id, height);
     return true;
   }
   $effect(() => { void laid; void rows; void off; void scroller; void settle(); });
 
-  const ids = new WeakMap<Element, string>();
   let watch: ResizeObserver | undefined;
-  const row = (id: string): Attachment<HTMLElement> => (node) => {
-    ids.set(node, id);
+  // One for all rows, and not made for each, or every change to the list would attach it anew.
+  const row: Attachment<HTMLElement> = (node) => {
+    const id = node.dataset.key!;
     watch?.observe(node);
-    return () => { watch?.unobserve(node); late.delete(id); opened.delete(id); };
+    let stop: ReturnType<Attachment<HTMLElement>>;
+    if (untrack(() => late.has(id))) { share('--room', () => opened.has(id))(node); stop = arrive()(node); }
+    return () => { stop?.(); watch?.unobserve(node); late.delete(id); opened.delete(id); };
   };
-  const room = (name: string, px: number): Attachment<HTMLElement> => (node) => node.style.setProperty(name, `${px}px`);
 
   const stand: Attachment<HTMLElement> = (node) => {
     let up = node.parentElement;
@@ -135,7 +146,7 @@
     const style = getComputedStyle(node);
     space = parseFloat(style.rowGap) || 0;
     // Until one has been measured: as high as a row.
-    first = parseFloat(style.minHeight) || 1;
+    first = parseFloat(style.scrollMarginTop) || 1;
     let wide = node.clientWidth;
     watch = new ResizeObserver((entries) => {
       let news = false;
@@ -154,7 +165,7 @@
     (found === document.scrollingElement ? document : found).addEventListener('scroll', scrolled, { signal, passive: true });
     // First only what can be seen, so it opens at once, and then a little more on both sides.
     const more = setTimeout(() => { reach = found.clientHeight / 4; look(); }, SETTLED);
-    node.addEventListener('focusin', ({ target }) => { kept = ids.get((target as Element).closest('[data-arrives]')!); }, { signal });
+    node.addEventListener('focusin', ({ target }) => { kept = (target as Element).closest<HTMLElement>('[data-key]')?.dataset.key; }, { signal });
     node.addEventListener('focusout', ({ relatedTarget }) => { if (!node.contains(relatedTarget as Node | null)) kept = undefined; }, { signal });
     untrack(() => { scroller = found; });
     return () => { alive = false; quit.abort(); clearTimeout(rest); clearTimeout(more); watch?.disconnect(); scroller = undefined; };
@@ -164,15 +175,15 @@
   $effect(() => { const all = [...late]; void tick().then(() => { for (const id of all) opened.add(id); }); });
 </script>
 
-<ol aria-label={label} data-gap={gap} bind:this={list} {@attach stand} {@attach room('--after', after)}>
+<!-- The room is set together with what stands in it. A moment without, and the browser would scroll to where the list seemed to end. -->
+<ol style:--after="{after}px" style:--whole="{whole}px" aria-label={label} data-gap={gap} bind:this={list} {@attach stand}>
   {#each rows as { item, id, i, tall, before } (id)}
-    <li data-arrives aria-setsize={items.length} aria-posinset={i + 1} class:late={late.has(id)} {@attach row(id)} {@attach room('--before', before)} {@attach room('--tall', tall)}
-      {@attach late.has(id) ? share('--room', () => opened.has(id)) : undefined} {@attach arrive(() => late.has(id))}>{@render children(item)}</li>
+    <li data-arrives data-key={id} style:--before="{before}px" style:--tall="{tall}px" aria-setsize={items.length} aria-posinset={i + 1} class:late={late.has(id)} {@attach row}>{@render children(item)}</li>
   {/each}
 </ol>
 
 <style>
-  ol { --after: 0px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--height-row); margin: 0; padding: 0; padding-block-end: var(--after); list-style: none; overflow-anchor: none; }
+  ol { --after: 0px; --whole: 0px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--whole); margin: 0; padding: 0; padding-block-end: var(--after); list-style: none; overflow-anchor: none; scroll-margin-top: var(--height-row); }
   li { --before: 0px; min-width: 0; margin-block-start: var(--before); }
   /* Its room opens from nothing, the gap that comes with it too. */
   .late { --room: 0; --tall: 0px; margin-block-end: calc((var(--room) - 1) * (var(--tall) + var(--between))); }

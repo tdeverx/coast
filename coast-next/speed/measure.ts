@@ -49,6 +49,8 @@ async function activity() {
   const open = size();
   phases.push(await phase('activity open, still', 4000, () => {}));
   const end = feed().scrollTop;
+  // A hand on it, or it holds on to its place.
+  feed().dispatchEvent(new Event('touchstart'));
   phases.push(await phase('activity scrolls', 2000, (at) => { feed().scrollTop = end - at * 3000; }));
   await rest(900);
   phases.push(await phase('hub closes on activity', 1200, once(pill)));

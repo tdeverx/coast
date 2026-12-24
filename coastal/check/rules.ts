@@ -142,6 +142,27 @@ function buttonsTooClose(text: string): number[] {
   return found;
 }
 
+/** Glass costs for as long as it exists, so a list of it is a `Lazy`. In a `Group` it flows together, which needs all of it. Gives back where one is not. */
+export function glassLists(text: string): number[] {
+  const found: number[] = [];
+  const look = (value: unknown, listed: boolean): void => {
+    if (Array.isArray(value)) return value.forEach((part) => look(part, listed));
+    if (!isNode(value)) return;
+    const node = value, component = node.type === 'Component' ? node.name : undefined;
+    if (component === 'Group') return;
+    if (component === 'Surface' && listed) {
+      const material = ((node.attributes ?? []) as Node[]).find((one) => one.type === 'Attribute' && one.name === 'material');
+      if (material && /glass|clear/.test(text.slice(material.start, material.end as number))) found.push(node.start);
+    }
+    // A fixed few cannot grow: `{#each ['a', 'b'] as …}` or `{#each all.slice(0, 3) as …}`.
+    const of = node.expression as Node | undefined;
+    const each = node.type === 'EachBlock' && !/^\[|\.slice\(\d+, \d+\)$/.test(text.slice(of!.start, of!.end as number));
+    for (const part of [node.fragment, node.nodes, node.consequent, node.alternate, node.body, node.fallback]) look(part, listed || each);
+  };
+  look(parse(text, { modern: true }).fragment, false);
+  return found;
+}
+
 export function checkFile(file: string, text: string, where: Where, tokens: Set<string>): Problem[] {
   const problems: Problem[] = [];
   const add = (at: number, message: string) => problems.push({ file, line: lineOf(text, at), text: message });
@@ -171,6 +192,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('materials/Shimmer.svelte')) continue;
+      // Only the list knows how much room it keeps for what is not there.
+      if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
@@ -194,6 +217,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');
   // Comings and goings run on one of the three approved movements, and say which.
   for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');
+  if (file.endsWith('.svelte')) for (const at of glassLists(text)) add(at, 'a list of glass is a Lazy, so only what is on and near the screen exists');
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);

@@ -38,10 +38,13 @@
   </Hero>
 {/snippet}
 
+{#snippet said(note: NoteContent)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} more={note.id === 'plain' ? 2 : 0} /></Surface>{/snippet}
+
 {#snippet page()}
   <Page hero={lead}>
     <Section title="Notes in the pill" list>
-      {#each [notes.slice(0, 3), notes.slice(3)] as some, i (i)}<Stack>{#each some as note (note.id)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} more={note.id === 'plain' ? 2 : 0} /></Surface>{/each}</Stack>{/each}
+      <Stack>{#each notes.slice(0, 3) as note (note.id)}{@render said(note)}{/each}</Stack>
+      <Stack>{#each notes.slice(3, 6) as note (note.id)}{@render said(note)}{/each}</Stack>
     </Section>
     <Section title="Cells" list>
       <Cells>
