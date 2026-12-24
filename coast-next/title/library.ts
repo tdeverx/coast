@@ -101,9 +101,9 @@ const others = real ? [] : drawn.filter(({ id }) => !cases.some(({ title }) => t
 });
 export const pageOf = (id: string) => [...cases, ...others].find((one) => one.title.id === id);
 /** Where the page of a title is. Music has none of its own yet, and stands in its place in Listen. */
-export const placeOf = (id: string, music = false): At | undefined => {
-  const title = (music ? undefined : pageOf(id)?.title) ?? find(id);
-  return title && { world: music ? 'listen' : title.medium, page: title.name, title: id };
+export const placeOf = (id: string): At | undefined => {
+  const title = pageOf(id)?.title ?? find(id);
+  return title && { world: title.medium, page: title.name, title: id };
 };
 /** Of the same kind and with a genre in common, the most first. */
 export const alike = (title: Title): Title[] => {

@@ -60,8 +60,8 @@
   let wide = $state(0), over = $state(false), controls = $state(false), rises = $state(0);
   $effect(() => () => { hub.stop(); talk.stop(); });
   type Titles = ReturnType<typeof from>;
-  const open = (id: string, music = false) => { const to = placeOf(id, music); if (to) search.go(to); };
-  const play = (id: string, start = false, music = false) => { const title = music ? known(id) : titleOf(id); if (title) begin(playback, music ? { ...title, medium: 'listen' } : title, undefined, start); };
+  const open = (id: string) => { const to = placeOf(id); if (to) search.go(to); };
+  const play = (id: string, start = false) => { const title = titleOf(id); if (title) begin(playback, title, undefined, start); };
   const titles = $derived(from(start[hub.me]));
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
   const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
@@ -89,8 +89,8 @@
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
 {#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
-{#snippet cards(titles: Shown[], kind: CardKind, caption = false)}
-  {#each titles as title (title.id)}<Title {title} {kind} {caption} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={() => open(title.id, kind === 'album')} onplay={(start) => play(title.id, start, kind === 'album')} onsave={() => keep(title.id)} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
+{#snippet cards(titles: Shown[], kind: CardKind)}
+  {#each titles as title (title.id)}<Title {title} {kind} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={() => open(title.id)} onplay={(start) => play(title.id, start)} onsave={() => keep(title.id)} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
 {#snippet page(titles: Titles, leads: Featured[], here: boolean)}
@@ -98,7 +98,6 @@
   <Page {hero}>
     <Progress {titles} saved={(id) => search.later.includes(id)} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onopen={open} onplay={play} onsave={keep} onfeature={(id) => (known(id) ? () => feature(id) : undefined)} />
     <Section title="New to you">{@render cards(row('film', titles.slice(1), ({ rating, left }) => !rating && !left), 'film')}</Section>
-    <Section title="On repeat">{@render cards(row('album', titles.slice(6), ({ request, comes }) => !request && !comes), 'album', true)}</Section>
     <Section title="With friends">{@render cards(row('series', titles.slice(9), ({ friends }) => !!friends), 'series')}</Section>
   </Page>
 {/snippet}
