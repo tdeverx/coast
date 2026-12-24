@@ -2,7 +2,7 @@
 import { getContext, setContext, tick } from 'svelte';
 import { rankSearch } from '../../../src/lib/search';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
-import { about, last, pageIcons, people, sourceOf, title, titles, worlds, type Medium, type PageName, type Title } from './library';
+import { about, pageIcons, people, sourceOf, title, titles, worlds, type Medium, type PageName, type Title } from './library';
 
 export type Control =
   | { type: 'switch'; on: boolean; set: (on: boolean) => void }
@@ -227,16 +227,8 @@ export class Bar {
     { id: 'party', name: 'Party', icon: 'party', kind: 'action', fit: 'half', also: 'start watch together friends invite', next: () => this.of('watch').slice(0, 6).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })) },
     { id: 'settings', name: 'Settings', icon: 'settings', kind: 'action', fit: 'half', also: 'preferences account options', next: this.settings },
   ];
-  /** Open, before anything is typed: where you can go, what you were in, who is around, and what you reach for most. */
-  home = (): Item[] => {
-    const [pick, party, settings] = this.commands(), world = this.at.world === 'universes' ? 'watch' : this.at.world, quiet = this.settings().find((item) => item.id === 'quiet')!;
-    return [
-      ...this.places(), ...this.pages(world),
-      { ...this.asTitle(last), fit: 'banner' },
-      ...people.map((person): Item => ({ ...this.asPerson(person), fit: 'tile' })),
-      pick, party, { ...quiet, fit: 'half' }, settings,
-    ];
-  };
+  /** Open, before anything is typed: only where you can go. The rest is a few letters away. */
+  home = (): Item[] => [...this.places(), ...this.pages(this.at.world === 'universes' ? 'watch' : this.at.world)];
 
   /** Titles by name or by who made them, best first. */
   found(text: string, from: Title[]) {

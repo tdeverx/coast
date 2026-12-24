@@ -27,12 +27,12 @@ export function useArrivals() {
         return on;
       });
     }),
-    /** Whenever `when` changes, the element goes from the size it had to the size it now wants. */
-    grows(element: () => HTMLElement | undefined, when: () => unknown) {
-      type Size = { width: number; height: number };
+    /** Whenever `when` changes, the element goes from the size and corner it had to the ones it now wants. */
+    grows(element: () => HTMLElement | undefined, when: () => unknown, move: () => MotionName = () => 'push') {
+      type Size = { width: number; height: number; corner: number };
       let before: Size | undefined, stop: (() => void) | undefined;
-      const size = (node: HTMLElement): Size => ({ width: node.offsetWidth, height: node.offsetHeight });
-      const set = (node: HTMLElement, value?: Size) => { node.style.width = value ? `${value.width}px` : ''; node.style.height = value ? `${value.height}px` : ''; };
+      const size = (node: HTMLElement): Size => ({ width: node.offsetWidth, height: node.offsetHeight, corner: Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, node.offsetHeight / 2) });
+      const set = (node: HTMLElement, value?: Size) => { node.style.width = value ? `${value.width}px` : ''; node.style.height = value ? `${value.height}px` : ''; node.style.borderRadius = value ? `${value.corner}px` : ''; };
       $effect.pre(() => { when(); const node = untrack(element); if (node) before = size(node); });
       $effect(() => {
         when();
@@ -41,11 +41,11 @@ export function useArrivals() {
         stop?.(); set(node);
         const to = size(node);
         if (Math.abs(from.width - to.width) < 1 && Math.abs(from.height - to.height) < 1) return;
-        const clock = spring('push'), between = (a: number, b: number) => Math.max(0, a + (b - a) * clock.value);
+        const clock = spring(move()), between = (a: number, b: number) => Math.max(0, a + (b - a) * clock.value);
         set(node, from);
         stop = link.run((dt) => {
           const on = stepSpring(clock, dt);
-          set(node, on ? { width: between(from.width, to.width), height: between(from.height, to.height) } : undefined);
+          set(node, on ? { width: between(from.width, to.width), height: between(from.height, to.height), corner: between(from.corner, to.corner) } : undefined);
           return on;
         });
       });

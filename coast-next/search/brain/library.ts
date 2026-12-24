@@ -16,7 +16,7 @@ export type Title = {
 
 /** A real library, made by prepare.py and kept outside the repo. Only `titles` has to be there. */
 export type Library = {
-  titles: Title[]; last?: string; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
+  titles: Title[]; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
   universes?: { name: string; match: string; lead?: string }[];
 };
 
@@ -26,8 +26,6 @@ const made: Title[] = from(0).map((title, i) => ({
   id: title.id, kind: kinds[order[i % 4]], medium: order[i % 4], name: title.name, genres: ['Drama'], here: i % 6 !== 5, minutes: 96, done: i ? 0 : 0.4, tall: title.tall, wide: title.wide, large: title.wide,
 }));
 export const titles: Title[] = real?.titles ?? made;
-/** What you were in the middle of. */
-export const last = titles.find((item) => item.id === real?.last) ?? titles.find((item) => item.here && item.large && item.done && item.done < 1) ?? titles[0];
 export const title = (id: string) => titles.find((item) => item.id === id);
 export const wideOf = (item?: Title) => item?.large ?? item?.wide ?? item?.tall ?? '';
 export const smallOf = (item?: Title) => item?.wide ?? item?.tall ?? '';

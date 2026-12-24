@@ -3,8 +3,8 @@
 The navigation, search and command bar on a page to try it on. Nothing here is in the live app.
 It grew out of Chain, one of four takes (the other three are in the history of this branch, at 1ba1846).
 
-- **At rest** it says where you are. `/` or Cmd/Ctrl+K opens it.
-- **Open** it shows where you can go, what you were in, who is around and what you reach for most.
+- **At rest** it is a pill in the middle of the top that says where you are, a twin of the hub's. `/` or Cmd/Ctrl+K opens it.
+- **Open** it shows only where you can go.
 - **Typing** finds pages, universes, titles, people and settings, then what is not in the library, with a link out.
 - **Picking** goes one step further in: a title to what you can do with it, a friend to what you can do together. What you picked stands in the field, and typing then searches inside it.
 - Arrows move the way the cells stand on screen. Left and right change a setting in place. Backspace and Escape go back one step.

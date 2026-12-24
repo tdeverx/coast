@@ -6,7 +6,7 @@ Stands one thing in its layer, one panel wide and always the same distance from 
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `at` | `'bottom' \| 'center' \| 'left' \| 'top'` | required | Middle of the foot, middle of the screen, half way down the left, or the top left corner. |
+| `at` | `'bottom' \| 'center' \| 'left' \| 'top'` | required | Middle of the foot, middle of the screen, half way down the left, or middle of the top. |
 | `wide` | `boolean` | `false` | From edge to edge instead of one panel wide. |
 | `above` | `boolean` | `false` | Leaves the strip along the bottom free, for the player. |
 | `shade` | `boolean` | `false` | Darkens everything behind it, for a dialog. |
