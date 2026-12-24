@@ -34,5 +34,5 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu is open, while the keyboard is on it, and while `covered` says that something lies over it. For someone who asked for less movement nothing starts until they press play.
 - **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
 - **Height**: always `--size-hero`, whatever it shows, so nothing under it moves. The words stand on the buttons and a longer name grows upwards. The note takes two lines at most, so the buttons stay where they are.
-- **Blur and dark**: from the side where the words start, or from the foot where it is narrow, as `onPicture` in `tokens/materials.ts` says. They come later and hold on longer than the kit's one curve, and only here. On a wide screen the blur is enough for most pictures. A light one also gets a dark out of the corner, as much as it needs, and so does one from elsewhere that may not be read.
+- **Blur and dark**: a `Veil`. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
 - **No picture**: then a glow in its `tint`. Without a tint it glows in blue.

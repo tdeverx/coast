@@ -27,16 +27,11 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 export const fade = (edge: Edge, colour: string) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
 
-/** How the dark under words on a picture lets go. */
-export type Fall = keyof typeof onPicture.dark;
-const falling = (fall: Fall, colour: string, share = 1) => onPicture.dark[fall].map(([at, amount]) => `color-mix(in srgb, ${colour} ${(amount * share * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ');
-const back: Record<Edge, Edge> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
-/** A colour at an edge that lets go like that. */
-export const fall = (edge: Edge, how: Fall, colour: string) => `linear-gradient(to ${back[edge]}, ${falling(how, colour)})`;
+export { onPicture };
+/** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
+export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
+  `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
 
-/** Where a pool lies and how far it reaches, as shares of what it is in. */
-const pools = { words: '82% 125% at 10% 100%', sky: '90% 105% at 24% 20%' };
-
-/** A colour that is strongest in one place and runs out all round. In the corner where words start, or, on the curve of the blur, up where light would be. */
-export const pool = (at: keyof typeof pools, colour: string, share = 1) =>
-  at === 'words' ? `radial-gradient(${pools[at]}, ${falling('corner', colour, share)})` : `radial-gradient(${pools[at]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${((1 - amount) * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
+/** A light up where the sun would be, that runs out all round on that same curve. */
+export const glow = (colour: string) =>
+  `radial-gradient(90% 105% at 24% 20%, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${((1 - amount) * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;

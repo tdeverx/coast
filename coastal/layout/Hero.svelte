@@ -6,18 +6,16 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
-  import { darkFor, lightUnder } from '../elements/light';
   import Button from '../elements/Button.svelte';
   import Text from '../elements/Text.svelte';
   import Title from '../elements/Title.svelte';
   import Trailer from '../elements/Trailer.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
-  import Material from '../materials/liquid-glass/Material.svelte';
-  import { drawn } from '../materials/materials';
   import { resized } from '../materials/resized';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
+  import Veil from '../materials/Veil.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
@@ -51,15 +49,6 @@
   const any = $derived(titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => one.art));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
   const aside = $derived(titles.length > 1 || any || titles.some((one) => one.note));
-
-  /** How much dark the words need on this picture. Most need none beside the blur. */
-  let dark = $state(0);
-  $effect(() => {
-    if (!art) return void (dark = 0);
-    let mine = true;
-    void lightUnder(art).then((light) => { if (mine) dark = Math.round(darkFor(light) * 10) / 10; });
-    return () => { mine = false; };
-  });
 
   // The one that counts, and one that is still on its way out.
   let loaded = $state.raw<Featured[]>([]);
@@ -108,7 +97,7 @@
   const watch: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, calm = matchMedia('(prefers-reduced-motion: reduce)');
     const sight = new IntersectionObserver((entries) => { const last = entries.at(-1)!; insight = last.isIntersecting && last.intersectionRatio >= 0.3; }, { threshold: [0, 0.3] });
-    const size = resized(() => { narrow = node.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); }, node);
+    const size = resized(() => { const style = getComputedStyle(node); narrow = node.clientWidth < 2 * parseFloat(style.getPropertyValue('--size-panel')) + parseFloat(style.getPropertyValue('--space-section')); }, node);
     sight.observe(node);
     const look = () => { front = !document.hidden; };
     look();
@@ -143,7 +132,7 @@
 <header class:narrow aria-label={title.name} {@attach watch}>
   <!-- Under the blur and the dark, all of it only to look at. -->
   <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art ? undefined : title} by="fade">{#snippet children(one)}<Shade glow tint={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+    <Swap id={title.id} what={art ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
     <div class="sky"><Swap id={art} what={art ? title : undefined} by="fade">{#snippet children(one)}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
@@ -151,14 +140,7 @@
         onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
         onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
     {/each}
-    {#if scenic}<div class="veil"><Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, true)} /></div>{/if}
-    <!-- Over the blur, on a sheet of its own, or the blur would show the dark a second time. -->
-    <Plane>
-      {#if scenic}<div class="dark"><Swap id={narrow ? 'foot' : `corner ${dark}`} what={narrow ? { share: 1 } : dark ? { share: dark } : undefined} by="fade">{#snippet children(one)}<Shade pool={!narrow} edge="bottom" words="foot" solid share={one.share} />{/snippet}</Swap></div>{/if}
-      <div class="foot"><Shade edge="bottom" words="end" solid /></div>
-      {#if narrow}<div class="foot low"><Shade edge="bottom" words="end" solid /></div>{/if}
-      {#if scenic && narrow}<div class="top"><Shade edge="top" words="end" /></div>{/if}
-    </Plane>
+    <Veil {narrow} blurred={scenic} />
   </div>
   <Plane><div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
@@ -191,17 +173,8 @@
   header { --copy: calc(var(--size-panel) * 1.75); position: relative; height: var(--size-hero); }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
-  .sky, .dark { position: absolute; inset: 0; }
+  .sky { position: absolute; inset: 0; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .veil { position: absolute; inset: 0 auto 0 0; width: calc((100% - var(--space-section)) * 0.6 + var(--space-section)); }
-  .narrow .veil { inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
-  .dark { left: var(--space-section); }
-  .narrow .dark { top: calc(100% * 0.18); }
-  .veil > :global(.coastal-veil) { width: 100%; height: 100%; }
-  .foot { position: absolute; inset: auto 0 calc(-1 * var(--space-nest)); height: calc(100% * 0.42); }
-  .low { height: calc(100% * 0.22); }
-  /* For what stands in the bar. */
-  .top { position: absolute; inset: 0 0 auto; height: calc(var(--size-control) * 2.5); }
   .on { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); }
   .says { min-height: 0; }
   .words { display: grid; align-content: end; gap: var(--space-gap); height: 100%; max-width: var(--copy); pointer-events: auto; }

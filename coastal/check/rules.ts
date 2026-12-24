@@ -186,8 +186,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       // Only the browser knows how wide a piece in another layer is.
       if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
-      if (match[2] === 'mask-image' && file.endsWith('materials/Fade.svelte')) continue;
+      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.

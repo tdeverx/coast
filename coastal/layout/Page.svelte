@@ -6,13 +6,18 @@
   import type { Snippet } from 'svelte';
   import Edge from './Edge.svelte';
   let { hero, children }: { hero?: Snippet; children: Snippet } = $props();
+  const read = () => scrollY > 24;
+  /** A hero is seen as it is until something scrolls under the bar. */
+  let past = $state(read());
 </script>
+
+<svelte:window onscroll={() => { past = read(); }} />
 
 <main class:hero={!!hero}>
   {@render hero?.()}
   <div class="sections">{@render children()}</div>
   <!-- They belong to the page, so they soften what scrolls under the bar and the player, and never those. -->
-  <div class="top"><Edge at="top" /></div>
+  <div class="top"><Edge at="top" by="focus" shown={!hero || past} /></div>
   <div class="bottom"><Edge at="bottom" /></div>
 </main>
 
