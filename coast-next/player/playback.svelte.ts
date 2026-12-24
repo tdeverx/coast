@@ -94,6 +94,6 @@ export class Playback {
   get row(): NoteContent[] {
     const now = this.playing;
     return now ? [{ id: `playing-${now.id}`, title: now.title, line: now.line ?? 'Playing', art: now.art, done: now.at / now.length, actions: [
-      { text: now.paused ? 'Play' : 'Pause', icon: now.paused ? 'play' : 'pause', run: this.flip }, { text: 'Stop', icon: 'stop', run: this.stop }] }] : [];
+      { text: now.paused ? 'Play' : 'Pause', icon: now.paused ? 'play' : 'pause', run: this.flip }, { text: 'Stop', icon: 'exit', run: this.stop }] }] : [];
   }
 }

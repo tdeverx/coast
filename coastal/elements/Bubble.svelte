@@ -2,7 +2,7 @@
   One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it.
   Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel
   about it comes up at the other end, and the drop grows for it. While they still write it there are three dots, and the words come in their place.
-  Answered with a reaction, it grows for what there is to pick from, and is as it was once one is picked.
+  Answered with a reaction, its words give way to what there is to pick from, in the same glass and beside the same head, and are back once one is picked.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
@@ -23,7 +23,7 @@
     at?: 'left' | 'right';
     /** One with the glass it came out of, or pulled away from it. */
     connected?: boolean | number;
-    /** What can be felt about it. While they are handed to it they stand in it, under the words. */
+    /** What can be felt about it. While they are handed to it they stand in it, in place of the words. */
     reactions?: Reaction[];
     /** One of those is pressed. */
     onreact?: (sign: string) => void;
@@ -43,25 +43,20 @@
 </script>
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
-{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : undefined} what={count ? felt : undefined} fit>{#snippet children(what)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/snippet}</Swap></span>{/snippet}
-{#snippet says()}<Swap id={line.writing ? 'dots' : 'words'} what={line} fit>{#snippet children(what)}{#if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
+{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count && !reactions ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : 'none'} what={{ felt: count && !reactions ? felt : undefined }} fit>{#snippet children({ felt: what })}{#if what}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/if}{/snippet}</Swap></span>{/snippet}
+{#snippet says()}<Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>{#snippet children({ line: what, reactions: all })}{#if all}<span class="pick" role="group" aria-label="React to this">{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}</span>{:else if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
 
 <Surface material="glass" nest fit tinted={!line.from} holds {label} busy={line.writing} {connected} expanded={line.writing ? undefined : !!reactions} {onjoin} {onclick}>
-  <span class="both" data-at={at}>
   <span class="all" class:headed={!!who} data-at={at} data-ends>
     {@render (at === 'left' ? head : answers)()}
     {@render says()}
     {@render (at === 'left' ? answers : head)()}
   </span>
-  <!-- With nothing to pick from it is still something, so the glass goes back to its size. -->
-  <Swap id={reactions ? 'pick' : 'none'} what={reactions ?? []} fit>{#snippet children(all)}{#if all.length}<span class="pick" role="group" aria-label="React to this">{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}</span>{/if}{/snippet}</Swap>
-  </span>
 </Surface>
 
 <style>
-  .both { display: grid; justify-items: start; min-width: 0; }
-  .both[data-at='right'] { justify-items: end; }
-  .pick { --outer-height: var(--size-control); display: flex; padding-block-start: var(--space-nest); }
+  /* As large as fits in the glass as it is, so that it only gets wider. */
+  .pick { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); display: flex; margin-block: calc(-1 * var(--space-tight)); }
   .all { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   /* It is there to be read, so all of the ink stays although it can be pressed. */
   .words, .felt { --share: 100%; }

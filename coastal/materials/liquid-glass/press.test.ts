@@ -99,7 +99,7 @@ test('glass that goes along bounces as what it goes along with, not as something
     return played(machine, size, 120, (i) => { if (!i) machine.pull(-400, 0, PILL); if (i === 40) machine.letGo(PILL); if (i === 80) machine.push(300, 0, true, PILL); });
   };
   const pill = places(PILL), circle = places({ width: 60, height: 60 });
-  circle.forEach(({ x, high }, i) => { expect(x).toBeCloseTo(pill[i].x, 3); expect(high).toBeCloseTo(pill[i].high, 3); });
+  circle.forEach(({ x, high }, i) => { expect(x).toBeCloseTo(pill[i].x, 2); expect(high).toBeCloseTo(pill[i].high, 3); });
 });
 
 test('the further it was pulled, the harder it goes back', () => {

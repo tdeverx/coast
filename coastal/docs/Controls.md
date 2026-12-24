@@ -2,43 +2,34 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The controls of what has the whole screen, in one piece of glass. At rest it is a small pill: play, and how far it is. Pointed at or tapped, the same glass grows into the line and everything else, and what a button opens stands in it too. Play never leaves its place.
+What someone can do with what has the whole screen, for the pill of a `Chat`. Small it says how far it is, with room for play in its middle. Grown it is the line and everything else, and what a button opens takes the place of the line. Play never leaves its place meanwhile.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `playing` | `Playing` | required | What is playing. |
-| `line` | `string` |  | Under its title: the chapter, or who has the controls. |
-| `host` | `string` |  | Who has the controls, when that is someone else. |
-| `shown` | `boolean` | required | Out of sight it is small again, for the next time. |
-| `keys` | `boolean` | `false` | The keyboard is in it, so all of it is there. |
-| `pages` | `Part[]` | `[]` | What opens in it, each with a button of its own. |
-| `page` | `string` | `$bindable()` | The id of the one that is open. |
-| `volume` | `number` | `$bindable()` | From 0 to 100. Without it there is no volume. |
-| `muted` | `boolean` | `$bindable(false)` |  |
-| `full` | `boolean` |  | Whether the player has the whole display. Left out, there is no button for it. |
-| `moving` | `number` | `$bindable()` | Where the line is dragged to, and what is pointed at on it, in seconds. |
-| `pointing` | `number` | `$bindable()` |  |
-| `grown` | `boolean` | `$bindable(false)` | All of it is there. |
-| `broad` | `number` | `$bindable(0)` | How wide it gets, in px, to know what has room beside it. |
-| `onplay` | `() => void` | required |  |
-| `ongo` | `(by: number) => void` | required | On or back by so many seconds. |
-| `onseek` | `(seconds: number) => void` | required |  |
-| `onback` | `() => void` |  |  |
-| `onskip` | `() => void` |  |  |
-| `onstop` | `() => void` | required |  |
-| `onfull` | `() => void` |  |  |
+| `player` | `Held` | required | What is playing, and what can be done with it. |
+| `all` | `boolean` | `false` | All of it, or only how far it is. |
+| `at` | `'right' \| 'left' \| 'middle'` | `'right'` | The side the pill stands at. Play is as far from there small as grown. |
+| `count` | `number` | `0` | How many have been said and not seen. |
+| `onchat` | `() => void` |  | Someone wants to write. Without it there is nobody to talk to. |
 
 <!-- /options -->
 
 ## Use
 
-A `FullPlayer` with `pages` draws it, at its foot. By itself it is for something that plays without having the screen.
+What stands in the pill of a `Chat` that got a `player`. There is no need to place it yourself: the pill is one, and it swaps between these controls, small and grown, and the chat.
 
 ```svelte
-<Controls {playing} shown={there} pages={[{ id: 'words', icon: 'subtitles', label: 'Subtitles', content: subtitles }]} onplay={play} ongo={by} onseek={go} onstop={stop} />
+<script lang="ts">
+  const hands = new Hands(), player = { hands, playing, onplay: play, onstop: stop, onseek: go, pages };
+</script>
+<FullPlayer {playing} {hands} … />
+<Chat {lines} {player} … />
+<!-- Which draws, in its pill: -->
+<Controls {player} all onchat={write} />
 ```
 
-- At rest it is one control high, with play and both times. A pointer on it, a tap or the keyboard makes it grow, and away from it it is small again. For a song it stays as large as it gets.
-- Play stands in the middle and stays there while the glass grows, so nothing moves away from under a pointer.
-- Each of `pages` gets a button. What it opens takes the place of the line, in the same glass, until the button is pressed again. Several `Cells` in one stand side by side, a `Section` of `Card`s fits as well.
-- `broad` says how wide it gets, to know whether something fits beside it.
+- `Hands` goes between the two, since the player stands in the `stage` layer and the pill in the `player` one. The player says when the controls may be there, the pill what someone does with them.
+- Small it is one control high: the chat, both times with play between them, and the button for a reaction. Grown it has the line over everything else.
+- Play is as far from the side the pill stands at small as grown, so nothing moves away from under a pointer. In the middle it is in the middle.
+- Each of `pages` gets a button. What it opens takes the place of the line until that button is pressed again. Several `Cells` in one stand side by side, a `Section` of `Card`s fits as well.
+- On a phone there is no room for leaving next to the chat, nor for full screen when two `pages` stand there. The arrow at the top goes back to the page, and the small player has it there.
