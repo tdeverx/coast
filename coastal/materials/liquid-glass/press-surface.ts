@@ -17,11 +17,14 @@ const touches = new WeakMap<Element, Touch>();
  * The one bounce of glass that splits, joins or changes size, and of all the glass that goes along with it.
  * Every way is a speed in px per second. They all bounce on the spring of `lead`, the glass that sets it off,
  * so a small circle and a wide pill move as one. Glass that does not answer a hand stays still.
+ * What the lead stands in (`useWhole`) is knocked the same way and gives as its own size does. `alone` leaves it out, for when that is what moves.
  */
-export function bounce(lead: Element | null | undefined, ways: Iterable<readonly [Element | null | undefined, Way]>, hit = false) {
+export function bounce(lead: Element | null | undefined, ways: Iterable<readonly [Element | null | undefined, Way]>, { hit = false, alone = false } = {}) {
   if (!(lead instanceof HTMLElement)) return;
   const size = { width: lead.offsetWidth, height: lead.offsetHeight };
   for (const [glass, way] of ways) if (glass) touches.get(glass)?.nudge(way, hit, size);
+  const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), first = [...ways][0];
+  if (whole && first) touches.get(whole)?.nudge(first[1], hit, { width: whole.offsetWidth, height: whole.offsetHeight });
 }
 
 /**

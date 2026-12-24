@@ -246,7 +246,7 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => boole
           passed = true;
           const lead = carries?.(), end = middle(node), speed = top / Math.abs(far);
           const way = { x: (end.x - start.x) * speed, y: (end.y - start.y) * speed };
-          bounceAlong(lead, [lead, ...along(lead)].map((glass) => [glass, way] as const), !target);
+          bounceAlong(lead, [lead, ...along(lead)].map((glass) => [glass, way] as const), { hit: !target, alone: true });
         }
         if (!on && !target) gone?.();
         return on;
@@ -288,8 +288,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
       const spring = { response, dampingRatio: 1 - bounce };
       springTo(wide, next.wide, spring); springTo(high, next.high, spring);
       const top = { x: 0, y: 0 };
-      // Held in the corner of something else it only grows and shrinks there: knocked, it would move about in it.
-      let passed = !far || !!node.closest('[data-holds-still]');
+      let passed = !far;
       return link.run((dt) => {
         const on = [stepSpring(wide, dt), stepSpring(high, dt)].some(Boolean);
         write();
@@ -299,7 +298,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
           const speed = (moved: number, most: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved) * most);
           const way = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ x: speed(to.x - from.x, top.x), y: speed(to.y - from.y, top.y) });
           const moved = [...beside()].flatMap(([other, to]) => { const from = others.get(other); return from ? [[other, way(from, to)] as const] : []; });
-          bounceAlong(own(), [[own(), way(start, middle(node))], ...moved], far < 0);
+          bounceAlong(own(), [[own(), way(start, middle(node))], ...moved], { hit: far < 0 });
         }
         return on;
       });

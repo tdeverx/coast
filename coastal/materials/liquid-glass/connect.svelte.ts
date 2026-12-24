@@ -110,7 +110,7 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
           bounceAlong(home, [[home, out], [node.querySelector('[data-coast-liquid-material]'), out]]);
         }
         if (!target && before > MEETS && now <= MEETS) {
-          bounceAlong(home, [[home, { x: way.x * top, y: way.y * top }]], true);
+          bounceAlong(home, [[home, { x: way.x * top, y: way.y * top }]], { hit: true });
           joined?.();
         }
         draw(moving);

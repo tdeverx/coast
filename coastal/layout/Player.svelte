@@ -111,7 +111,7 @@
 </script>
 
 <div class="player" class:small class:song class:here {@attach room}>
-  <div class="hold" data-holds-still={here ? '' : undefined} {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
