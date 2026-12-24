@@ -1,21 +1,19 @@
 <!--
   Who you are, along the top of a side, and changing that. Closed it is one line: the stack of faces, your name and one word about you.
-  Opened it takes the whole side: the dial of faces over their picture, your status, a PIN when one is asked for, and what you put under it.
+  Opened it takes the whole side: the dial of faces, your status, a PIN when one is asked for, and what you put under it.
+  It has no background of its own: it takes the place of the content, on what the side stands on.
 -->
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
   import { tick, untrack } from 'svelte';
   import { useAside } from '../layout/aside.svelte';
   import Bar from '../layout/Bar.svelte';
-  import Fade from '../materials/Fade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
-  import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
   import Faces, { type Person } from './Faces.svelte';
-  import Pictures from './Pictures.svelte';
   import Dot from './Dot.svelte';
   import Pin from './Pin.svelte';
   import Segmented from './Segmented.svelte';
@@ -39,7 +37,7 @@
     children?: Snippet;
   } = $props();
 
-  const { fade, focus } = useMotion();
+  const { focus, page } = useMotion();
   // In a side that a pill opens, the face on top is the one from the pill.
   const aside = useAside();
   let top = $state.raw<HTMLElement>();
@@ -118,17 +116,13 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions (Escape goes one step back from anything in it) -->
 <div class="switcher" onkeydown={key}>
-  <!-- Darkens what the side stands on, since all of it is text now. -->
-  <div class="ground" {@attach fade(() => open, 'refocus')}><Shade /><div class="run"><Shade edge="right" /></div></div>
-  <div class="art"><Fade edge="bottom"><Fade edge="left"><Pictures all={people} shown={open ? front : undefined} /></Fade></Fade></div>
-
   <Bar shown={!open} {leave}>{#snippet start()}
     <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'} lines={1}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet lines={1}>{word}</Text></span></button>
   {/snippet}</Bar>
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
 
-  <div class="body" class:open inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
+  <div class="body" class:open inert={!open} {@attach page(() => (open ? 0 : 1))}>
     <div class="who" data-arrives aria-live="polite">
       <Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>
       <Swap what={asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>
@@ -150,12 +144,6 @@
 <style>
   .switcher { position: absolute; inset: 0; pointer-events: none; }
   .faces { position: absolute; inset: var(--space-edge) var(--space-edge) auto; }
-  /* It runs out beside the side, over as much as a blur does. */
-  .run { position: absolute; inset: 0 100% 0 auto; width: var(--reach-blur); }
-  /* This and the picture go past the screen like everything a blur sees. */
-  /* Where the side is the whole screen, that is dark all over by itself. */
-  .ground { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) 0; max-width: clamp(0px, (100vw - var(--reach-side)) * 1000, 100vw); opacity: 0; visibility: hidden; }
-  .art { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) auto 0; height: calc(var(--width-side) + 2 * var(--space-section)); }
   /* Under the stack as well, so the two are one thing to press. */
   .name {
     display: grid;

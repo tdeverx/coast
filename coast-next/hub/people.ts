@@ -1,19 +1,17 @@
-// Made-up people. Their faces are drawings and their pictures the demo's own art.
+// Made-up people. Their faces are drawings.
 import type { Person } from '../../coastal';
-import { from } from '../for-you/media';
 
 const files = import.meta.glob('./faces/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const art = (id: string) => from(0).find((title) => title.id === id)?.tall;
-const person = (name: string, line: string, picture?: string, lock = false): Person => {
+const person = (name: string, line: string, lock = false): Person => {
   const id = name.toLowerCase();
-  return { id, name, line, lock, face: files[`./faces/${id}.svg`], art: picture && art(picture) };
+  return { id, name, line, lock, face: files[`./faces/${id}.svg`] };
 };
 export const people = [
-  person('Morgan', 'Owner', 'saltglass', true),
-  person('Rowan', 'Linked', 'kestrel-station', true),
-  person('Pip', 'Managed', 'glasshouse-nine'),
-  person('June', 'Managed', 'low-sun', true),
-  person('Sol', 'Managed', 'winterkeep'),
+  person('Morgan', 'Owner', true),
+  person('Rowan', 'Linked', true),
+  person('Pip', 'Managed'),
+  person('June', 'Managed', true),
+  person('Sol', 'Managed'),
   person('Backstage', 'Server'),
 ];
 /** The page is about whoever is in use, so it starts somewhere else for each. */

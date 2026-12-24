@@ -10,8 +10,6 @@
     face: string;
     /** A few words under the name, like who this is in the home. */
     line?: string;
-    /** The picture behind them when they are in the middle. */
-    art?: string;
     /** Asks for a PIN first. */
     lock?: boolean;
   };
