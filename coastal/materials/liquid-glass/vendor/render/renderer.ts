@@ -853,7 +853,8 @@ export class Renderer {
     for (const plan of plans) {
       const screen = plan.surface.screen;
       hash.begin();
-      hash.exact(this.list.pageStamp(plan.paint, offsets));
+      const still = plan.surface.still ?? false;
+      hash.exact(this.list.pageStamp(plan.paint, offsets, still));
       const movers = this.list.pageMovers(plan.paint, view, offsets);
       hash.exact(movers.flat.length);
       for (const key of movers.flat) hash.exact(key);
@@ -904,7 +905,11 @@ export class Renderer {
       for (const lower of plans) {
         if (lower === plan) break;
         if (!isUnder(lower, plan)) continue;
-        hash.pair(lower.lo, lower.hi);
+        // Coast: what the lower one shows of a film is no change to this one either.
+        if (still) {
+          hash.pair(lower.selfLo, lower.selfHi);
+          hash.exact(this.list.pageStamp(lower.paint, offsets, true));
+        } else hash.pair(lower.lo, lower.hi);
         hash.exact(steps((lower.surface.screen.x - screen.x) * scale));
         hash.exact(steps((lower.surface.screen.y - screen.y) * scale));
       }

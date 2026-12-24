@@ -3,6 +3,10 @@ import { getContext, setContext } from 'svelte';
 const key = Symbol('coast-aside');
 /** What the side, the blur behind it and the pill that opens it know of each other. They stand in layers of their own and move as one. */
 export class Aside {
+  /** It is open and has to close before anything beside it can be used. Until then the page stays where it is. */
+  over = $state(false);
+  /** The same, until the last of it is out of sight. That long a hero shows its picture and no trailer. */
+  near = $state(false);
   /** How far a finger has pushed the side away, from 0 to 1. At 0 nobody holds it. */
   held = $state(0);
   /** The face in the side's header that is the one in the pill, for as long as the side is there. */

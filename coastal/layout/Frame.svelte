@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { GlassScene } from '../materials/liquid-glass/vendor';
-  import { linkScroll } from '../materials/liquid-glass/linked-scroll';
+  import { holdPage, linkScroll } from '../materials/liquid-glass/linked-scroll';
   import { provideHighlight } from '../materials/highlight';
   import { linkTo } from '../materials/linked.svelte';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
@@ -28,23 +28,26 @@
   } & Partial<Record<LayerName, Snippet>> = $props();
   provideHighlight(() => highlight);
   const menus = provideMenus(), dialogs = provideDialogs();
-  provideAside();
+  const aside = provideAside();
   provideFlight();
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && (!!filled[layer.name] || (layer.name === 'dialog' && dialogs.any))));
+  /** Something lies over the page, so the page stays where it is. */
+  const held = $derived(aside.over || cover > 0);
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
   const link = linkTo(() => scene);
   $effect(() => {
     if (highlight) element?.style.setProperty('--highlight', highlight);
     else element?.style.removeProperty('--highlight');
   });
-  $effect(() => (element ? linkScroll(element, link) : undefined));
+  $effect(() => (element ? linkScroll(element, link, () => held) : undefined));
+  $effect(() => (element && held ? holdPage(element) : undefined));
 </script>
 
 <MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct', hoverStyles: false }}>
   {#each reading as { layer, z } (layer.name)}
     {@const content = filled[layer.name]}
-    <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} style:z-index={z} inert={z < cover}>
+    <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} data-lg-still={'still' in layer ? '' : undefined} style:z-index={z} inert={z < cover}>
       {@render content?.()}
       <!-- Wherever they are written down, dialogs stand here, the newest in front. -->
       {#if layer.name === 'dialog'}{#each dialogs.list as one (one)}{@render one.draw()}{/each}{/if}

@@ -51,6 +51,8 @@
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
   let element = $state<HTMLElement>(), before = untrack(() => open);
+  $effect(() => { aside.over = open && !!onclose; if (aside.over) aside.near = true; return () => { aside.over = false; }; });
+  $effect(() => () => { aside.near = false; });
   // What opened it may go away with that. Then whoever is at the keyboard goes on in here.
   $effect(() => {
     if (open === before) return;
@@ -76,7 +78,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if open && onclose}<div class="outside" onclick={onclose}></div>{/if}
 <aside aria-label={label} tabindex="-1" bind:this={element}>
-  <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true })} {@attach onclose && swipe((share) => { aside.held = share; }, () => onclose())} {@attach follow('--stands', () => stands)}>
+  <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true, gone: () => { aside.near = false; } })} {@attach onclose && swipe((share) => { aside.held = share; }, () => onclose())} {@attach follow('--stands', () => stands)}>
     <!-- Not in sight and no stop for Tab, which has Escape. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     <Plane past>

@@ -4,6 +4,7 @@
  *
  * `covers`: while the layer holds something, nothing underneath it can be used.
  * `first`: read and tabbed to before the layer it names, for what opens that layer.
+ * `still`: a film behind its glass is a still picture to it. Only the hero's own glass, the search, the pill and the players follow one.
  * `flows`: the layer is the page itself, so it scrolls with the window. The rest stay put.
  */
 export const layers = [
@@ -11,17 +12,17 @@ export const layers = [
   { name: 'content', flows: true },
   { name: 'stage', covers: true },
   { name: 'bar' },
-  { name: 'blur' },
-  { name: 'hub' },
+  { name: 'blur', still: true },
+  { name: 'hub', still: true },
   // Over the hub and its blurs, so nothing ever softens it. It opens the hub, so it comes before it.
   { name: 'pill', first: 'hub' },
   { name: 'player' },
   // Rain and snow land on all of the above, and never on what asks for an answer.
   { name: 'weather' },
-  { name: 'dialog', covers: true },
-  { name: 'menu' },
-  { name: 'toast' },
-] as const satisfies readonly { name: string; flows?: true; covers?: true; first?: string }[];
+  { name: 'dialog', covers: true, still: true },
+  { name: 'menu', still: true },
+  { name: 'toast', still: true },
+] as const satisfies readonly { name: string; flows?: true; covers?: true; still?: true; first?: string }[];
 
 export type LayerName = (typeof layers)[number]['name'];
 

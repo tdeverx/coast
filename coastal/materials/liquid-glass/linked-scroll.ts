@@ -63,16 +63,20 @@ function keyed({ key, shiftKey, target }: KeyboardEvent): [Axis, (el: Element) =
  * from the material lab, where it knew one stage and its rows; here it works for the page and anything that
  * scrolls in it, and for a mouse wheel and the keyboard, which glide on `--motion`. Left to the browser are
  * a finger on the screen, dragging a scrollbar, zooming, and the bounce at an end.
+ *
+ * While something lies over the page, `held` says so, and no wheel and no key moves the page. For a finger there is `holdPage`.
  */
-export function linkScroll(host: HTMLElement, link: Link) {
+export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = () => false) {
   let last = -Infinity;
   let axis: Axis = 'y';
   let scroller: Element | null = null;
   // Where the gesture has got to. The browser may round what it is given, and slow swipes would get lost.
   let at = 0;
   const read = (el: Element) => (axis === 'x' ? el.scrollLeft : el.scrollTop);
+  const stuck = (el: Element) => held() && el === host.ownerDocument.scrollingElement;
   /** Whether it got anywhere. */
   const put = (el: Element) => {
+    if (stuck(el)) return false;
     const before = read(el);
     el.scrollTo(axis === 'x' ? { left: at, behavior: 'instant' } : { top: at, behavior: 'instant' });
     const now = read(el);
@@ -120,6 +124,7 @@ export function linkScroll(host: HTMLElement, link: Link) {
       const el = gliding && axis === way && gliding.el.contains(event.target) ? gliding.el : scrollerFor(event.target, way, delta);
       if (!el) return;
       event.preventDefault();
+      if (stuck(el)) return;
       glide(el, way, () => delta * (event.deltaMode === 1 ? LINE : event.deltaMode === 2 ? el.clientHeight : 1));
       return;
     }
@@ -137,7 +142,7 @@ export function linkScroll(host: HTMLElement, link: Link) {
     // At its end the browser takes over, for the bounce. A sideways swipe never turns into the page moving.
     if (delta && room(scroller, axis, delta) <= 0.5) return;
     event.preventDefault();
-    if (!delta) return;
+    if (!delta || stuck(scroller)) return;
     const now = read(scroller);
     if (Math.abs(now - at) > 1) at = now;
     at += delta;
@@ -152,7 +157,7 @@ export function linkScroll(host: HTMLElement, link: Link) {
     const el = gliding && axis === way && gliding.el.contains(event.target) ? gliding.el : scrollerFor(event.target, way, Math.sign(by(event.target)));
     if (!el) return;
     event.preventDefault();
-    glide(el, way, by);
+    if (!stuck(el)) glide(el, way, by);
   };
   const doc = host.ownerDocument;
   host.addEventListener('wheel', onWheel, { passive: false });
@@ -162,4 +167,23 @@ export function linkScroll(host: HTMLElement, link: Link) {
     host.removeEventListener('wheel', onWheel);
     doc.removeEventListener('keydown', onKey);
   };
+}
+
+/**
+ * Keeps a finger from moving the page, for as long as something lies over it. What scrolls by itself still does.
+ * Only there while it is needed: a browser waits for whoever may stop a finger, and that would slow every other scroll.
+ */
+export function holdPage(host: HTMLElement) {
+  const page = host.ownerDocument.scrollingElement;
+  let from: { x: number; y: number } | undefined;
+  const down = ({ touches: [one, two] }: TouchEvent) => { from = two ? undefined : { x: one.clientX, y: one.clientY }; };
+  const move = (event: TouchEvent) => {
+    const [one] = event.touches;
+    if (!from || !one || !event.cancelable || !(event.target instanceof Element)) return;
+    const x = from.x - one.clientX, y = from.y - one.clientY;
+    if (Math.abs(y) > Math.abs(x) && scrollerFor(event.target, 'y', y) === page) event.preventDefault();
+  };
+  host.addEventListener('touchstart', down, { passive: true });
+  host.addEventListener('touchmove', move, { passive: false });
+  return () => { host.removeEventListener('touchstart', down); host.removeEventListener('touchmove', move); };
 }

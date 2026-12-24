@@ -1,7 +1,7 @@
 <!--
   A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns:
   its picture, its trailer without a sound, its picture once more, and on to the next.
-  It waits while it is out of sight, while something covers it, and while someone is at it.
+  It waits while it is out of sight, while something covers it or a side is open, and while someone is at it.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
@@ -18,6 +18,7 @@
   import Sky from '../materials/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import Veil from '../materials/Veil.svelte';
+  import { useAside } from './aside.svelte';
   import { useDialogs } from './dialogs.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
@@ -39,7 +40,7 @@
     /** The `Button`s for a title: the main one first, on clear glass, then icons without glass. */
     actions?: Snippet<[title: Featured]>;
   } = $props();
-  const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion();
+  const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside();
   const title = $derived(titles[Math.min(shown, titles.length - 1)]);
 
   let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
@@ -47,7 +48,7 @@
   let stopped = $state(false), asked = $state(false), sound = $state(false);
   let phase = $state<Phase>('picture'), broken = $state<string[]>([]), failed = $state<string[]>([]);
   let turn = $state.raw<ReturnType<typeof takeTurn>>();
-  const here = $derived(insight && front && !covered && (!still || asked));
+  const here = $derived(insight && front && !covered && !side.near && (!still || asked));
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
   const art = $derived(!title?.sky && title?.art && !broken.includes(title.art) ? title.art : undefined);
   const trailer = $derived(title && !failed.includes(title.id) ? title.trailer : undefined);
@@ -139,7 +140,7 @@
   <!-- Under the blur and the dark, all of it only to look at. -->
   <div class="world" aria-hidden="true">
     <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? title : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves />{:else}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
+    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? title : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped}

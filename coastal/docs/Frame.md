@@ -25,7 +25,9 @@ Once per app, round everything. Give each layer its content by name. Leave a lay
 <Frame highlight={picked} {content} />
 ```
 
-The order is in `tokens/layers.ts`, and only there. A layer marked `covers` puts everything under it out of reach while it holds something.
+The order is in `tokens/layers.ts`, and only there. A layer marked `covers` puts everything under it out of reach while it holds something. The page does not scroll meanwhile, and neither while a side is open that has to close first.
+
+Over a film, only the hero's own glass, the search, the pill and the players follow it. In a layer marked `still` the glass shows it as a still picture.
 
 The pill has its own layer over the hub, so no blur ever covers it. It is still tabbed to before the hub, because it opens it.
 
