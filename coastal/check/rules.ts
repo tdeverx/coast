@@ -40,6 +40,15 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   return problems;
 }
 
+/** How much heavier an icon's line is than the stems of the text beside it. 1 is the same. */
+export function iconWeight(tokens: string, icon: string): number {
+  const number = (text: string, pattern: RegExp) => Number(text.match(pattern)?.[1] ?? NaN);
+  const weight = number(tokens, /--text-body:\s*(\d+)/), size = number(tokens, /--text-body:\s*\d+ ([\d.]+)px/);
+  // A stem of Inter as a part of the text size, measured in fonts/InterVariable.woff2: 0.088 at 400 and 0.137 at 650, close to a straight line.
+  const stem = size * (0.0879 + (weight - 400) * 0.000195);
+  return (number(icon, /stroke-width:\s*([\d.]+)/) * number(tokens, /--size-icon:\s*([\d.]+)px/)) / 24 / stem;
+}
+
 export function checkFile(file: string, text: string, where: Where, tokens: Set<string>): Problem[] {
   const problems: Problem[] = [];
   const add = (at: number, message: string) => problems.push({ file, line: lineOf(text, at), text: message });
