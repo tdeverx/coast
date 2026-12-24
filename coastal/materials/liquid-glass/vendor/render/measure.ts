@@ -38,7 +38,7 @@ const BUFFERS = 3;
 /** The least time between readbacks, ms. */
 const READBACK_GAP_MS = 120;
 /** Coast: a result is picked up by now, even if the way to it never got clear, ms. */
-const LATE_MS = 600;
+const LATE_MS = 3000;
 /** Coast: a scout back within this found nothing in its way, ms: two looks, for a timer that runs late. */
 const CLEAR_MS = 9;
 /** While its program links, whether it has is asked at most this often, ms. */

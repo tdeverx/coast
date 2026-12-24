@@ -7,12 +7,17 @@ const frame = () => new Promise<number>(requestAnimationFrame);
 const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / (list.length || 1);
 const round = (value: number) => Math.round(value * 10) / 10;
 
-async function phase(name: string, ms: number, act: (progress: number) => void) {
+/** After the picture that is being made, and before the next: when the browser says what a mouse or a trackpad did. */
+const between = () => new Promise<void>((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); done(); }; port2.postMessage(0); });
+
+/** `byHand`: what it does comes from a mouse. From within a frame it would reach glass that is drawn already, and be drawn twice. */
+async function phase(name: string, ms: number, act: (progress: number) => void, byHand = false) {
   speed.capture = []; speed.submit = []; speed.drawn = [];
   const gaps: number[] = [];
   let last = await frame();
   const start = last;
   while (last - start < ms) {
+    if (byHand) await between();
     act((last - start) / ms);
     const now = await frame();
     gaps.push(now - last);
@@ -85,12 +90,12 @@ async function activity() {
   feed().dispatchEvent(new Event('touchstart'));
   phases.push(await phase('activity scrolls', 2000, (at) => { feed().scrollTop = end - at * far; }));
   await rest(900);
-  phases.push(await phase('activity scrolls by hand', 2000, swipe(feed, far, false)));
+  phases.push(await phase('activity scrolls by hand', 2000, swipe(feed, far, false), true));
   await rest(900);
-  phases.push(await phase('activity scrolls under the mouse', 2000, swipe(feed, -far, true)));
+  phases.push(await phase('activity scrolls under the mouse', 2000, swipe(feed, -far, true), true));
   await rest(900);
   const hand = mouse(feed);
-  phases.push(await phase('mouse goes over activity', 2000, (at) => hand.move(0.25 + at / 2)));
+  phases.push(await phase('mouse goes over activity', 2000, (at) => hand.move(0.25 + at / 2), true));
   hand.away(); await rest(900);
   phases.push(await phase('hub closes on activity', 1200, once(pill)));
   await rest(1500);
@@ -127,7 +132,7 @@ export async function measure() {
     phases.push(await phase('hub open, still', 800, () => {}));
     phases.push(await phase('hub scrolls', 1500, (at) => { column().scrollTop = at * 400; }));
     await settle();
-    phases.push(await phase('hub scrolls under the mouse', 1500, swipe(column, 400, true)));
+    phases.push(await phase('hub scrolls under the mouse', 1500, swipe(column, 400, true), true));
     mouse(column).away();
     await settle();
     phases.push(await phase('page scrolls under hub', 1500, (at) => scrollTo(0, at * 900)));
