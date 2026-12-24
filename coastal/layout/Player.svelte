@@ -12,6 +12,7 @@
   import Text from '../elements/Text.svelte';
   import Timeline from '../elements/Timeline.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Stack from './Stack.svelte';
@@ -40,7 +41,7 @@
   } = $props();
   const { fade, follow, share } = useMotion();
 
-  let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), moving = $state<number>();
+  let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), lifted = $state(false), moving = $state<number>();
   provideCorner({ tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; } });
 
   // What was playing stays in sight until it is back in the pill.
@@ -74,8 +75,8 @@
     const stop = new AbortController(), { signal } = stop;
     const inPill = (event: Event) => !!(event.target as Element).closest('[data-pill]');
     const later = (to: boolean, wait: number) => { clearTimeout(timer); timer = setTimeout(() => { if (here && !held) open = to; }, wait); };
-    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; if (open) clearTimeout(timer); else if (inPill(event)) clearTimeout(timer); else later(true, 120); }, { signal });
-    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') later(false, 420); }, { signal });
+    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; lifted = inPill(event); if (open) clearTimeout(timer); else if (inPill(event)) clearTimeout(timer); else later(true, 120); }, { signal });
+    node.addEventListener('pointerleave', (event) => { lifted = false; if (event.pointerType !== 'touch') later(false, 420); }, { signal });
     node.addEventListener('pointerdown', () => { held = true; }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, (event) => {
       if (!held) return;
@@ -92,10 +93,10 @@
 </script>
 
 <div class="player" class:small class:song {@attach room}>
-  <div class="hold" {@attach listen} {@attach total} {@attach share('--out', () => here, 'push', () => { if (!playing) last = undefined; })} {@attach share('--open', () => open)} {@attach share('--rests', () => rests)} {@attach follow('--lead', () => lead, 'push')} {@attach follow('--pill', () => corner.width, 'push')}>
+  <div class="hold" {@attach listen} {@attach total} {@attach share('--out', () => here, 'push', () => { if (!playing) last = undefined; })} {@attach share('--open', () => open)} {@attach share('--rests', () => rests)} {@attach share('--lift', () => lifted && here)} {@attach follow('--lead', () => lead, 'push')} {@attach follow('--pill', () => corner.width, 'push')}>
     {#if what}
       <div class="glass">
-        <Surface material="glass" size="panel" shape="pill" nest interactive>
+        <Surface material="glass" size="panel" shape="pill" nest>
           <div class="picture" data-corner {@attach fade(() => here)}>
             <Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap>
             <div class="dark"><Shade edge="bottom" /></div>
@@ -104,13 +105,12 @@
       </div>
       <button class="window" type="button" aria-label={`Playing: ${what.title}`} aria-expanded={open} inert={!controls} onclick={() => { open = true; }}></button>
       <div class="size"></div>
-    {/if}
-    <div class="corner" data-pill>{@render children()}</div>
-    {#if what}
-      <div class="more" inert={!open} {@attach fade(() => open)}>
+      <!-- On a sheet of its own, or the glass under it would show the words a second time along its rim. -->
+      <Plane>
+      <div class="inside" data-corner><div class="more" inert={!open} {@attach fade(() => open)}>
         <div class="line"><Timeline label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="words"><Text>{what.title}</Text><Text role="small" quiet counts>{moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving)}</Text></div>
-      </div>
+      </div></div>
       <div class="lead" {@attach measure} inert={!controls} {@attach fade(() => controls)}>
         <i></i>
         <Stack across gap="nest">
@@ -119,15 +119,18 @@
         </Stack>
       </div>
       <div class="stop" inert={!open} {@attach fade(() => open)}><Surface material="clear" shape="circle" label="Stop" onclick={onstop}><Icon name="stop" /></Surface></div>
+      </Plane>
     {/if}
+    <!-- Last, so everything comes out from behind it. -->
+    <div class="corner" data-pill>{@render children()}</div>
   </div>
 </div>
 
 <style>
   .player { position: absolute; inset: 0 0 auto; display: flex; justify-content: flex-end; padding: var(--space-edge); pointer-events: none; }
   .hold {
-    /* Three shares, from 0 to 1: out of the pill, opened out, and showing its controls beside the pill. */
-    --out: 0; --open: 0; --rests: 0; --lead: 0px; --pill: 0px;
+    /* Shares from 0 to 1: out of the pill, opened out, showing its controls beside the pill, and lifted along with it. */
+    --out: 0; --lift: 0; --open: 0; --rests: 0; --lead: 0px; --pill: 0px;
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
@@ -139,7 +142,8 @@
   }
   .song .hold { --high: calc(2 * var(--height-row) + var(--space-gap)); }
   .hold > * { grid-area: 1 / 1; }
-  .glass { position: absolute; inset: 0; pointer-events: auto; }
+  /* The pill lifts under a pointer. What holds it gives it that much room, or the pill would stand on its rim. */
+  .glass { position: absolute; inset: calc(-1 * var(--space-tight) * var(--lift)); pointer-events: auto; }
   .glass > :global(.coastal-surface), .glass > :global(.coastal-surface > .inside) { height: 100%; }
   /* The film is set into the glass, which runs round it as a frame. */
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
@@ -152,8 +156,9 @@
   .lead {
     position: absolute;
     bottom: var(--space-nest);
-    /* From beside the pill to the foot, or the other way. */
-    right: calc(var(--space-nest) + (var(--pill) + var(--space-nest)) * (1 - var(--open)) + (var(--size-control) + var(--space-nest)) * var(--open));
+    /* Out from behind the pill to beside it, and from there to the foot. */
+    --beside: calc(var(--pill) + (var(--lead) + var(--space-nest)) * min(1, var(--rests) + var(--open)) - var(--lead));
+    right: calc(var(--space-nest) + var(--beside) * (1 - var(--open)) + (var(--size-control) + var(--space-nest)) * var(--open));
     display: flex;
     opacity: 0;
     visibility: hidden;
@@ -161,6 +166,8 @@
   /* The part of the picture that is left free at rest. */
   .lead > i { width: calc(var(--size-control) + var(--space-nest)); }
   .stop { position: absolute; bottom: var(--space-nest); right: var(--space-nest); opacity: 0; visibility: hidden; }
+  /* What opens is only there as far as there is room for it. */
+  .inside { position: absolute; inset: 0; --corner: calc(var(--height-row) / 2); --side: var(--height-row); overflow: clip; }
   .more { position: absolute; inset: auto var(--space-nest) var(--space-nest); opacity: 0; visibility: hidden; }
   .line { padding-inline: var(--space-nest); margin-block-end: var(--space-tight); }
   .words { display: grid; align-content: center; height: var(--size-control); padding-inline-start: var(--space-nest); margin-inline-end: calc(2 * (var(--size-control) + var(--space-nest))); }

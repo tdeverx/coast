@@ -81,8 +81,9 @@
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
-    const first = () => (beside && node.parentElement!.children[0] as HTMLElement) || node;
-    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; apart = beside ? (said.front && !small ? (node.previousElementSibling as HTMLElement) : node).offsetLeft - first().offsetLeft : 0; });
+    // The glass puts its own picture first, so it is not simply the first child.
+    const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
+    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; apart = node.offsetLeft - first().offsetLeft; });
     watch.observe(node);
     watch.observe(first());
     return () => watch.disconnect();
@@ -127,6 +128,9 @@
   /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
   .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
   .small:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }
+  /* Held, the drop comes out past what holds it, which keeps hugging the pill. */
+  .held:not(.small) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
+  .held:not(.dropping) :global([data-lg-piece]:has(.drop)) { height: 0; }
   /* More than fits goes out on the left, never on the right. */
   .pill > :global(.coastal-group) { flex: none; }
   .drop { display: contents; }

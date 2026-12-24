@@ -68,7 +68,7 @@
         <Button bare icon="bell" label="Activity" connected={!hub} onclick={none} />
         <Button bare icon="settings" label="Settings" connected={!hub} onclick={none} />
       {/snippet}
-      <Surface shape="circle" /><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
+      <Media size="control" shape="circle" art={people.find(({ id }) => id === me)?.face} name="" /><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
     </Pill>
   </Player>
 {/snippet}

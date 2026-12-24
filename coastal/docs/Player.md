@@ -33,5 +33,6 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - At rest it shows the picture and play or pause, and the next song for a song. The name, the time, the line and stop come when it opens.
 - It opens under a pointer, when its picture is tapped, and for the keyboard. It closes when the pointer has been away for a moment, on a press outside, and on Escape.
 - The pill stays itself. Pointing at it does not open the player, and while it says something at rest the controls step aside.
+- What comes next waits as a drop: past the player at rest, on its picture when it is open.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
