@@ -25,7 +25,7 @@ export function bounce(lead: Element | null | undefined, ways: Iterable<readonly
 }
 
 /** Apply the upstream elastic surface response without changing native click or scroll. */
-export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
+export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () => boolean = () => true) {
   const machine = createPressMachine({ reducedMotion: () => scene.reducedMotion });
   const view = node.ownerDocument.defaultView;
   let pointer: number | undefined;
@@ -79,9 +79,12 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   }
 
   const down = (event: PointerEvent) => {
-    if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== undefined || scene.reducedMotion || scene.error) return;
+    if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== undefined || !on() || scene.reducedMotion || scene.error) return;
     if (node.matches(':disabled,[aria-disabled=true]')) return;
     const inner = event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[role=button]');
+    // Glass that stands in it answers for itself.
+    const glass = event.target instanceof Element && event.target.closest('[data-lg-flex]');
+    if (glass && glass !== node && node.contains(glass)) return;
     // What it holds is pressed apart from it, except the button that stands for all of it.
     if (inner && inner !== node && node.contains(inner) && !inner.hasAttribute('data-lg-whole')) return;
     cancelMotion();
@@ -141,16 +144,16 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   touches.set(node, { nudge });
 
   // The one lift under a pointer, the same for all glass that answers a hand.
-  const hover = (on: boolean) => {
-    if (raised === on || (on && (scene.reducedMotion || scene.error || node.matches(':disabled,[aria-disabled=true]')))) return;
-    raised = on;
+  const hover = (up: boolean) => {
+    if (raised === up || (up && (!on() || scene.reducedMotion || scene.error || node.matches(':disabled,[aria-disabled=true]')))) return;
+    raised = up;
     if (!stop) {
       w = node.offsetWidth;
       h = node.offsetHeight;
       machine.size(w, h);
     }
     fit();
-    machine.hover(on);
+    machine.hover(up);
     if (!stop) run();
     else scene.requestFrame();
   };
@@ -159,7 +162,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   node.addEventListener('pointerenter', enter);
   node.addEventListener('pointerleave', leave);
 
-  return { down, destroy() {
+  return { down, settle() { release(); hover(false); }, destroy() {
     touches.delete(node);
     node.removeEventListener('pointerenter', enter);
     node.removeEventListener('pointerleave', leave);
