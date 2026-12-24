@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { wide: true, with: { material: { material: 'fill' } } };
+  export const about: About = { wide: true, with: { material: { material: 'fill' }, state: { message: 'That didn’t come through' } } };
 </script>
 <script lang="ts">
   import { Cells, Surface } from '../../index';

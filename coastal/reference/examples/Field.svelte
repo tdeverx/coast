@@ -3,7 +3,7 @@
   export const about: About = {
     wide: true, base: { value: 'Morgan', kind: 'text' },
     with: { state: { message: 'What to say about that' }, required: { value: '' }, placeholder: { value: '' }, readonly: { value: 'coast.example/i/4F7K' } },
-    more: [{ title: 'placeholder, rules', all: { Empty: { value: '', placeholder: 'Optional' }, Rules: { kind: 'password', value: 'harbour', state: 'wrong', message: 'Not strong enough yet', rules: [{ label: 'At least 12 letters', met: false }, { label: 'No spaces', met: true }] } } }],
+    more: [{ title: 'placeholder, note, rules', all: { Empty: { value: '', placeholder: 'Morgan' }, Note: { note: 'Optional' }, 'With a unit': { kind: 'number', value: '30', note: 'days' }, Rules: { kind: 'password', value: 'harbour', state: 'wrong', message: 'Not strong enough yet', rules: [{ label: 'At least 12 letters', met: false }, { label: 'No spaces', met: true }] } } }],
   };
 </script>
 <script lang="ts">
