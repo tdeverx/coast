@@ -58,8 +58,13 @@ export class Ledger {
 
   /** Apply everything adopted, retired and touched since the last commit. */
   commit(root: ElementRecord | null): void {
+    // Coast: what is told again only for its order says so (see `reordered`).
+    const reordered = new Set<Draft>();
     if (this.structural && root) {
-      assignOrders(paintSequence(root), (draft) => this.touched.set(draft.key, draft));
+      assignOrders(paintSequence(root), (draft) => {
+        if (this.touched.get(draft.key) !== draft && this.live.get(draft.key) === draft) reordered.add(draft);
+        this.touched.set(draft.key, draft);
+      });
     }
     for (const key of this.retired) {
       if (this.touched.has(key) || !this.live.has(key)) continue;
@@ -69,7 +74,7 @@ export class Ledger {
     }
     for (const draft of this.touched.values()) {
       this.live.set(draft.key, draft);
-      this.emit(draft);
+      this.emit(draft, reordered.has(draft));
     }
     for (const resource of this.released) this.store.release(resource);
     this.touched.clear();
@@ -88,7 +93,7 @@ export class Ledger {
     }
   }
 
-  private emit(draft: Draft): void {
+  private emit(draft: Draft, reordered = false): void {
     if (!Number.isFinite(draft.order)) return;
     if (draft.kind === "bitmap" && draft.res.state !== "ready") {
       if (draft.res.state === "pending") draft.res.waiting.add(draft.key);
@@ -98,7 +103,10 @@ export class Ledger {
     const previous = this.sent.get(draft.key);
     if (previous && itemEqual(previous, item)) return;
     this.sent.set(draft.key, item);
-    this.upserts.set(draft.key, item);
+    // One that has yet to be sent with a new place keeps that.
+    const waiting = this.upserts.get(draft.key);
+    const placed = reordered && previous && (!waiting || waiting.reordered);
+    this.upserts.set(draft.key, placed ? { ...item, reordered: true } : item);
     this.removes.delete(draft.key);
   }
 

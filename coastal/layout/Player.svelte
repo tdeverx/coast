@@ -111,7 +111,7 @@
     {#if what}
       <div class="glass" inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
-          <div class="picture" data-corner data-body {@attach fade(() => here)}>
+          <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
             <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
             <div class="tint"></div>
@@ -121,8 +121,8 @@
       <div class="size"></div>
       <!-- On a sheet of its own, or the glass under it would show the words a second time along its rim. -->
       <Plane>
-      <div class="pin" inert={!pin} {@attach fade(() => pin)}><Button bare material="clear" icon="pin" label="Keep it open" pressed={pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { pinned = !pinned; }} /></div>
-      <div class="foot" inert={!opened} {@attach fade(() => opened)}>
+      <div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon="pin" label="Keep it open" pressed={pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { pinned = !pinned; }} /></div>
+      <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
         <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="row">
           <Button bare material="clear" icon={what.paused ? 'play' : 'pause'} label={what.paused ? 'Play' : 'Pause'} onclick={onplay} />
@@ -162,10 +162,7 @@
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .film, .dark, .tint { position: absolute; inset: 0; }
   /* The picture covers the glass, so it takes the same answer to a pointer as the glass does. */
-  .tint { --steps: 0; background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); transition: background var(--motion); }
-  :global([data-answer='1']) .tint { --steps: 1; }
-  :global([data-answer='2']) .tint { --steps: 2; }
-  :global([data-answer='3']) .tint { --steps: 3; }
+  .tint { background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); }
   /* From what it is at rest, so it sets off at once and what is in it keeps up. */
   .hold {
     --from: calc(2 * var(--gap) + var(--pill));

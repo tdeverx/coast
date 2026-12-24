@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { kit, kitFiles, pieces, walk, withOptions } from './pieces';
-import { checkFile, greys, iconWeight, tokenNames, type Problem } from './rules';
+import { checkFile, greys, iconWeight, sameNames, tokenNames, type Problem } from './rules';
 
 const args = process.argv.slice(2), problems: Problem[] = [];
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -26,6 +26,8 @@ for (const file of kitFiles()) {
   problems.push(...checkFile(relative(kit, file), read(file), 'kit', new Set(tokens)));
 }
 
+problems.push(...sameNames(kitFiles().map((file) => relative(kit, file))));
+
 const index = read(join(kit, 'index.ts'));
 for (const piece of pieces()) {
   const tool = piece.file.startsWith('tools/'), shipped = index.includes(`./${piece.file}'`);
@@ -39,8 +41,10 @@ for (const piece of pieces()) {
 }
 
 // Anything built on the kit: bun check/check.ts ../coast-next/for-you
-for (const page of args.filter((arg) => !arg.startsWith('--'))) for (const file of walk(resolve(page))) {
-  if (/\.(svelte|css|ts)$/.test(file)) problems.push(...checkFile(relative(process.cwd(), file), read(file), 'page', new Set(tokens)));
+for (const page of args.filter((arg) => !arg.startsWith('--'))) {
+  const files = walk(resolve(page));
+  problems.push(...sameNames(files.map((file) => relative(process.cwd(), file))));
+  for (const file of files) if (/\.(svelte|css|ts)$/.test(file)) problems.push(...checkFile(relative(process.cwd(), file), read(file), 'page', new Set(tokens)));
 }
 
 for (const { file, line, text } of problems) console.error(`${file}${line ? `:${line}` : ''}  ${text}`);

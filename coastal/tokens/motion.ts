@@ -7,8 +7,8 @@
 export const motions = {
   /** Everything around you changed, so it comes into focus in place. */
   refocus: { response: 0.6, bounce: 0, travel: 12, step: 90 },
-  /** One thing slides in over another. The hub opens with it. */
-  push: { response: 0.52, bounce: 0.12, travel: 16, step: 44 },
+  /** One thing slides in over another. The hub opens with it. A page comes from `over` its own width away, the one under it steps back by `under`. */
+  push: { response: 0.52, bounce: 0.12, travel: 16, step: 44, over: 1.08, under: 0.3 },
   /** What you pressed comes along. */
   carry: { response: 0.5, bounce: 0.22, travel: 18, step: 30 },
 } as const;

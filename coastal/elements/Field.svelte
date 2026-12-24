@@ -1,7 +1,9 @@
 <!-- Something to write in: words, a number, a password, a date, a time, a file. Stands in a `Cell`, which names it, and a press anywhere on that line gets here. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { FullAutoFill } from 'svelte/elements';
   import { MediaQuery } from 'svelte/reactivity';
+  import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
   import Cell from './Cell.svelte';
   import { isDate, partsOf, read, say, shape, stepped, wrong, type Part } from './dates';
@@ -116,6 +118,12 @@
   {#each rules ?? [] as rule (rule.label)}<Cell label={rule.label} line={rule.line} icon={rule.met === undefined ? 'info' : rule.met ? 'checkCircle' : 'closeCircle'} tone={rule.met === undefined ? undefined : rule.met ? 'success' : 'danger'} />{/each}
 {/snippet}
 
+<!-- For a finger. A keyboard has the arrow keys. -->
+{#snippet by()}<Button bare size="small" material="fill" icon="minus" label={`Less${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(-1)} /><Button bare size="small" material="fill" icon="plus" label={`More${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(1)} />{/snippet}
+{#snippet eye()}<Button bare size="small" material="none" icon="eye" label="Show it" pressed={seen} whenOn={{ icon: 'eyeOff', label: 'Hide it' }} disabled={off} onclick={() => (seen = !seen)} />{/snippet}
+{#snippet copies()}<Button bare size="small" material="none" icon="copy" label="Copy" busy={copied} whenBusy={{ icon: 'check', label: 'Copied' }} onclick={copy} />{/snippet}
+{#snippet ending(there: boolean, what: Snippet)}<Swap fit id={there ? 'there' : undefined} what={there ? what : undefined}>{#snippet children(what)}<span class="part">{@render what()}</span>{/snippet}</Swap>{/snippet}
+
 <span class="field" data-fills>
   {#if says}<span id="{id}-says" hidden>{says}</span>{/if}
   {#if kind === 'lines'}
@@ -130,17 +138,15 @@
       value={time ? draft : value} bind:this={element} oninput={(event) => write(event.currentTarget.value)} onchange={done} onclick={select} onkeydown={key} />
     {#if time && name}<input type="hidden" {name} {value} disabled={off} />{/if}
   {/if}
-  {#if steps && finger.current}
-    <!-- For a finger. A keyboard has the arrow keys. -->
-    <span class="steps"><Button bare size="small" material="fill" icon="minus" label={`Less${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(-1)} /><Button bare size="small" material="fill" icon="plus" label={`More${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(1)} /></span>
-  {/if}
-  {#if kind === 'password' && !readonly && value}<Button bare size="small" material="none" icon="eye" label="Show it" pressed={seen} whenOn={{ icon: 'eyeOff', label: 'Hide it' }} disabled={off} onclick={() => (seen = !seen)} />{/if}
-  {#if readonly && value && kind !== 'file'}<Button bare size="small" material="none" icon="copy" label="Copy" busy={copied} whenBusy={{ icon: 'check', label: 'Copied' }} onclick={copy} />{/if}
-  {#if now}<Button bare size="small" material="none" icon={signs[now]} tone={tones[now]} busy={now === 'busy'} label={says ?? 'About this'} menu={says || rules?.length ? why : undefined} />{/if}
+  <!-- Whatever stands at the end comes and goes like anything in glass, and takes its gap along. -->
+  {@render ending(steps && finger.current, by)}
+  {@render ending(kind === 'password' && !readonly && !!value, eye)}
+  {@render ending(readonly && !!value && kind !== 'file', copies)}
+  <Swap fit id={now && 'sign'} what={now && { now, says, asks: !!says || !!rules?.length }}>{#snippet children({ now, says, asks })}<span class="part"><Button bare size="small" material="none" icon={signs[now]} tone={tones[now]} busy={now === 'busy'} label={says ?? 'About this'} menu={asks ? why : undefined} /></span>{/snippet}</Swap>
 </span>
 
 <style>
-  .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--space-tight); min-width: 0; pointer-events: auto; }
+  .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; min-width: 0; pointer-events: auto; }
   input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: var(--space-nest) 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
   input { field-sizing: fixed; }
   input[type='number'] { appearance: textfield; }
@@ -153,6 +159,7 @@
   .hidden { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
   .chosen { min-width: 0; }
   .chosen > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .steps { display: flex; gap: var(--space-tight); }
+  .field > :global(.swap) { flex: none; }
+  .part { display: flex; gap: var(--space-tight); margin-inline-start: var(--space-tight); }
   .why { padding-block: var(--space-nest); }
 </style>

@@ -16,6 +16,7 @@
   };
 </script>
 <script lang="ts">
+  import { tick, untrack } from 'svelte';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
   import Swap from '../materials/Swap.svelte';
@@ -37,21 +38,34 @@
     page?: SidePage;
     children: Snippet;
   } = $props();
-  const { slide, fade } = useMotion();
+  const { slide, focus, page: under } = useMotion();
+  /** Whoever closes the side or its page from in it, or with a button that leaves along with it, goes back to what opened it. */
+  function givesBack(there: () => unknown) {
+    let returns: HTMLElement | undefined;
+    $effect.pre(() => {
+      if (there()) return void (returns = untrack(() => document.activeElement as HTMLElement | null) ?? undefined);
+      if (returns) void tick().then(() => { const at = document.activeElement; if (!there() && (!at || at === document.body || at.closest('[inert]'))) returns?.focus({ preventScroll: true }); });
+    });
+  }
+  givesBack(() => open);
+  givesBack(() => page?.id);
 </script>
 
 <aside aria-label={label}>
-  <div class="body" inert={!open} {@attach slide(() => open, 'push')}>
+  <div class="body" inert={!open} {@attach slide(() => open, 'push', { rows: true })}>
     <Plane past>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-      <div class="column" role="group" aria-label={label} tabindex="0" inert={covered || !!page} {@attach fade(() => !covered && !page)}>{@render children()}</div>
-      <Swap id={covered ? undefined : page?.id} what={covered ? undefined : page} by="fade">{#snippet children(page, here)}
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex (the same) -->
-        <div class="column page" role="region" aria-label={page.title} tabindex="0">
-          <div class="title">{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
-          {@render page.content(here)}
-        </div>
-      {/snippet}</Swap>
+      <!-- Goes out of focus as a whole while the header has the side. In it a page slides over the content. -->
+      <div class="all" inert={covered} {@attach focus(() => !covered)}>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
+        <div class="column" role="group" aria-label={label} tabindex="0" inert={!!page} {@attach under(() => (page ? -1 : 0))}>{@render children()}</div>
+        <Swap id={page?.id} what={page} by="push">{#snippet children(page, here)}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (the same) -->
+          <div class="column page" role="region" aria-label={page.title} tabindex="0">
+            <div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
+            {@render page.content(here && !covered)}
+          </div>
+        {/snippet}</Swap>
+      </div>
     </Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     <Edge at="top" falloff="left" />
@@ -71,6 +85,7 @@
     translate: calc(var(--reach-side) + var(--space-section));
   }
   .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
+  .all { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */

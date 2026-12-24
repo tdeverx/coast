@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
+import { checkFile, checkStyles, greys, iconWeight, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -71,7 +71,7 @@ test('what stands in glass changes in one way', () => {
   const inside = (text: string, material = 'material="glass"') => swapsByHand(`<Surface ${material}>${text}</Surface>`).length;
   const bad = ["<Icon name={on ? 'close' : 'left'} />", "<Text>{on ? 'On' : 'Off'}</Text>", '{#if on}<Text>On</Text>{:else}<Text>Off</Text>{/if}', '{#key name}<Text>{name}</Text>{/key}', '<Swap what={name} by="fade">{#snippet children(name)}<Text>{name}</Text>{/snippet}</Swap>', "<Surface><Text>{on ? 'On' : 'Off'}</Text></Surface>", "{#each names as name (name)}<Icon name={on ? 'close' : 'left'} />{/each}"];
   for (const text of bad) { expect(inside(text)).toBe(1); expect(inside(text, 'material={finish}')).toBe(1); }
-  for (const text of bad.filter((text) => !text.startsWith('<Surface'))) expect(inside(text, '')).toBe(0);
+  for (const text of bad.filter((text) => !/^<Surface|by="fade"/.test(text))) expect(inside(text, '')).toBe(0);
   expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
   expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
 });
@@ -92,4 +92,27 @@ test('no piece picks the space at its own ends', () => {
   for (const css of ['padding: var(--space-gap)', 'padding: 0 var(--space-gap)', 'padding: 0 0 0 var(--space-gap)', 'padding-inline: var(--space-gap)', 'padding-right: var(--space-gap)']) expect(piece(css)).toBe(1);
   for (const css of ['padding: 0', 'padding: var(--space-tight) 0', 'padding-block: var(--space-gap)', 'padding: 0 0 var(--space-gap)']) expect(piece(css)).toBe(0);
   expect(piece('padding: var(--space-gap)', 'elements/Surface.svelte')).toBe(0);
+});
+test('comings and goings say which approved movement they run on', () => {
+  expect(file('<b {@attach fade(() => shown)}></b>', 'kit')).toBe(1);
+  for (const name of ['refocus', 'push', 'carry']) expect(file(`<b {@attach fade(() => id === shown, '${name}')}></b>`, 'kit')).toBe(0);
+  const swap = (inside: string) => file(`<Swap what={a} by="fade">{#snippet children(a)}${inside}{/snippet}</Swap>`, 'kit');
+  expect(swap('<img src={a} alt="" />')).toBe(0);
+  for (const inside of ['<Text>{a}</Text>', '<div><img src={a} alt="" /><Text>{a}</Text></div>', '{@render page(a)}']) expect(swap(inside)).toBe(1);
+  expect(file('<Swap what={a} by="push">{#snippet children(a)}<Text>{a}</Text>{/snippet}</Swap>', 'kit')).toBe(0);
+});
+test('whatever can be pressed answers in one way', () => {
+  expect(file("<button type=\"button\" onclick={() => { if (a > b) go({ to: 1 }); }}>x</button>", 'kit')).toBe(1);
+  expect(file("<button type=\"button\" {@attach answer.watch} onclick={() => { if (a > b) go({ to: 1 }); }}>x</button>", 'kit')).toBe(0);
+  expect(file("<b></b><style>[data-answer='1'] { --steps: 1; }</style>", 'kit')).toBe(1);
+  for (const css of ['a { color: var(--accent) }', 'a { background: color-mix(in srgb, var(--ink) var(--opacity-shimmer), transparent) }']) expect(styles(css)).toBe(1);
+});
+test('buttons beside each other keep their distance', () => {
+  expect(file('<Stack across gap="nest"><Button label="a" /><Button label="b" /></Stack>', 'page')).toBe(1);
+  expect(file('<Stack across gap="nest"><Icon name="play" /><Text>Play</Text></Stack><Stack across><Button label="a" /></Stack>', 'page')).toBe(0);
+});
+
+test('no two files go by one name on a Mac', () => {
+  expect(sameNames(['hub/Hub.svelte', 'hub/hub.svelte.ts'])).toHaveLength(1);
+  expect(sameNames(['hub/Hub.svelte', 'hub/sidebar.svelte.ts', 'hub/hub.ts', 'search/Hub.svelte'])).toEqual([]);
 });

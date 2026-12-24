@@ -24,4 +24,4 @@ One of [Tiles](Tiles.md), which draws it. It takes everything it says as one `Ti
 <Tile tile={{ id: 'saltglass', label: 'Saltglass', line: '58 min left', icon: 'film', fit: 'row', art, done: 0.4, opens: true }} onpick={open} />
 ```
 
-Give the big fit to the one that is most likely meant. `bare` is for what lies outside the app.
+Give the big fit to the one that is most likely meant. `bare` is for what lies outside the app. The one you are on is marked with the ink, like any other choice.

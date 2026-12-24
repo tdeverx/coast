@@ -29,18 +29,20 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 ```svelte
 <script lang="ts">
   import { useMotion } from '../materials/linked.svelte';
-  const { slide, fade } = useMotion();
+  const { slide, focus } = useMotion();
 </script>
 
 <!-- Its CSS says how it is when away: `visibility: hidden`, and for a slide its place, `translate: 100%`. -->
 <div {@attach slide(() => open, 'push')}>…</div>
-<div {@attach fade(() => shown)}>…</div>
+<div {@attach focus(() => shown)}>…</div>
 ```
 
 | From `linked.svelte.ts` | For |
 | --- | --- |
-| `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
-| `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. `Swap` is built on it |
+| `useMotion()` → `slide` | Something that comes from a place and goes back there. With `rows`, what is in it and says `data-arrives` follows one after the other |
+| `useMotion()` → `focus` | Something that comes into focus where it is, on refocus unless you say another. Glass in it only comes and goes, it never blurs. `Swap` is built on it |
+| `useMotion()` → `fade` | Only for a picture or a shade, which has nothing to focus on. It names its movement |
+| `useMotion()` → `page` | A page that lies over another. The deeper one comes from the right, the one under it steps left and dims. `Swap by="push"` is built on it |
 | `useMotion()` → `follow` | A length or an angle in its CSS that something else decides, like how wide the words in a pill are |
 | `useMotion()` → `share` | A shape worked out from several lengths, like the player that opens out: its CSS gets a share from 0 to 1 |
 | `useMotion()` → `arrive` | One more thing in a list that is already there, like a result while someone types: it comes into focus where it is |
@@ -52,7 +54,15 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 
 All of it can turn round halfway without a jump, and jumps straight to the end for someone who asked for less motion (`still` tells a `run` of your own).
 
-`--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
+`--motion` is only the answer in place: the tint of something a pointer is over. Whatever comes, goes or changes place uses one of the three springs in `tokens/motion.ts`:
+
+| Movement | For | Like |
+| --- | --- | --- |
+| Push | Something opens, or goes one level deeper, and back | The side and its blur, Settings and Activity in it, what changes inside glass, the player |
+| Refocus | Everything in view becomes something else, or a piece steps aside | Another page, the account switcher, the bar and the pill when they make room |
+| Carry | Something small comes out of what was pressed | A menu, the faces that fly to the dial |
+
+The check refuses a `fade` that does not name one.
 
 What stands in glass changes in one way: `Swap`. The old goes out of focus, the new comes into it, and the glass only takes the next shape. It never blurs or fades itself. What connects or pulls away does the same by itself, and the check refuses any other way.
 

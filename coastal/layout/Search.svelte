@@ -5,6 +5,7 @@
 -->
 <script lang="ts" generics="T extends object">
   import type { Snippet } from 'svelte';
+  import Button from '../elements/Button.svelte';
   import Icon from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
@@ -48,7 +49,7 @@
     children: Snippet<[list: T, now: boolean]>;
   } = $props();
   const id = $props.id(), { focus, widen } = useMotion();
-  const answer = useAnswer(() => !open, () => false), end = useAnswer(() => open, () => false);
+  const answer = useAnswer(() => !open, () => false);
   const tint = $derived(tintOf(answer.steps, element)), said = $derived({ name, line });
   // Closed it answers as one button. Open, only what is in it does.
   const ink = $derived(open ? undefined : inkOf(answer.steps));
@@ -79,7 +80,7 @@
         <input bind:this={input} value={query} aria-label={label} autocomplete="off" spellcheck="false" enterkeyhint="go"
           role="combobox" aria-expanded={open} aria-controls="{id}-list" aria-activedescendant={active}
           oninput={(event) => ontype(event.currentTarget.value)} {onkeydown} />
-        <button class="end" type="button" data-ink={inkOf(end.steps)} {@attach end.watch} aria-label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }}><Icon name="close" /></button>
+        <span class="end"><Button bare material="none" icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></span>
       </div>
     </div>
   </div>
@@ -118,8 +119,8 @@
   .steps { display: flex; align-items: center; gap: var(--space-nest); }
   .steps:not(:empty) { padding-right: var(--space-nest); }
   .step { flex: none; --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); }
-  /* As big as anything you press, with its icon as far from the edge as the magnifying glass. */
-  .end { display: grid; place-items: center; flex: none; width: var(--size-control); height: var(--size-control); margin-right: calc((var(--size-icon) - var(--size-control)) / 2); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  /* As near the glass as anything nested, with its icon as far from the edge as the magnifying glass. */
+  .end { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); flex: none; margin-inline-end: calc((var(--size-icon) - var(--outer-height)) / 2); }
   /* What is in it stands as close to the glass as to each other, and its words line up with the field. */
   .list { --outer-corner: calc(var(--corner) - var(--space-tight)); --outer-ink: calc(var(--space-gap) - var(--space-tight)); width: var(--open); max-height: calc(100svh - 2 * var(--space-edge) - var(--size-control)); padding: 0 var(--space-tight) var(--space-tight); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 </style>

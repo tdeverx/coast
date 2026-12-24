@@ -102,13 +102,14 @@
 {/if}
 
 <style>
+  /* What it stands in may be answering, and it does not until it is asked itself. */
+  :global(:where(.coastal-surface)) { --steps: 0; }
   :global(.coastal-surface) {
     --corner: var(--outer-corner, var(--radius));
     --height: var(--outer-height, var(--size-control));
     --side: var(--height);
-    /* The tint it holds, and how far it answers on top. */
+    /* The tint it holds. How far it answers comes on top. */
     --deep: 0;
-    --steps: 0;
     /* How far in from its side text and icons stand. See tokens/ends.css. */
     --gone: 0px;
     --ink-in: calc(var(--space-gap) - var(--gone));
@@ -205,7 +206,4 @@
   :global(.coastal-surface:is([data-material='fill'], [data-material='none'], [data-material='glass'][data-lg-fallback]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
   :global(.coastal-surface[data-tinted]) { --deep: 3; }
   :global(.coastal-surface[data-tinted]:is(:disabled, [aria-disabled='true'], [aria-busy='true'])) { --deep: 1; }
-  :global(.coastal-surface[data-answer='1']) { --steps: 1; }
-  :global(.coastal-surface[data-answer='2']) { --steps: 2; }
-  :global(.coastal-surface[data-answer='3']) { --steps: 3; }
 </style>

@@ -44,6 +44,6 @@
 <style>
   /* The line is thin, what you press is not. */
   .scrubber { --done: 0; position: relative; display: grid; align-items: center; height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
-  .scrubber::before { content: ''; grid-area: 1 / 1; height: var(--space-tight); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--opacity-shimmer), transparent); }
+  .scrubber::before { content: ''; grid-area: 1 / 1; height: var(--space-tight); border-radius: var(--radius-round); background: var(--fill-quiet); }
   i { grid-area: 1 / 1; height: var(--space-tight); width: calc(100% * var(--done)); min-width: var(--space-tight); border-radius: var(--radius-round); background: currentColor; }
 </style>

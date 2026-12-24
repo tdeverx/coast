@@ -34,7 +34,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
-<div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} class:here={tile.here} class:bare={tile.bare && !lit} onpointermove={onpoint}>
+<div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
   {#if behind}<span class="behind"><img src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
   {#if tile.href}<a class="hit" {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
   {:else}<button class="hit" {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
@@ -55,10 +55,6 @@
 
 <style>
   .tile { --side: var(--size-control); --corner: var(--outer-corner, var(--radius)); --in: calc(var(--outer-ink, var(--space-gap)) - var(--space-nest)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; min-height: var(--size-control); background: var(--fill-quiet); color: var(--ink); overflow: clip; pointer-events: none; transition: background var(--motion); }
-  [data-answer='1'] { --steps: 1; }
-  [data-answer='2'] { --steps: 2; }
-  [data-answer='3'] { --steps: 3; }
-  .here { color: var(--accent); }
   .bare { background: none; }
   .hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); cursor: pointer; pointer-events: auto; outline-offset: calc(-1 * var(--size-line)); }
   /* A picture stands as far from the side as from the top. Ink stands where the ink above it does. */
@@ -86,6 +82,6 @@
   .done { position: absolute; inset: auto 0 0; height: var(--space-tight); }
   progress { display: block; width: 100%; height: 100%; border: 0; appearance: none; background: var(--fill-quiet); }
   progress::-webkit-progress-bar { background: var(--fill-quiet); }
-  progress::-webkit-progress-value { background: var(--accent); }
-  progress::-moz-progress-bar { background: var(--accent); }
+  progress::-webkit-progress-value { background: var(--ink); }
+  progress::-moz-progress-bar { background: var(--ink); }
 </style>

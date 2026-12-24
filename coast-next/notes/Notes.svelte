@@ -41,7 +41,7 @@
 {#snippet bar()}
   <Bar leave={room} shown={!over}>
     {#snippet start()}
-      <Stack across gap="nest">
+      <Stack across>
         <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) talk.say(groups[0].kinds[0]); }}><Swap what={on.film ? 'close' : 'film'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Film</Text></Surface>
         <Surface material="glass" shape="round" pressed={on.player} onclick={() => (on.player = !on.player)}><Swap what={on.player ? 'close' : 'play'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Player</Text></Surface>
       </Stack>
@@ -55,7 +55,7 @@
 {/snippet}
 
 {#snippet hub()}
-  <Side label="Your hub" open={on.hub}><Stack gap="nest">{#each { length: 14 }, blank (blank)}<Surface size="row" />{/each}</Stack></Side>
+  <Side label="Your hub" open={on.hub}><Stack>{#each { length: 14 }, blank (blank)}<Surface size="row" />{/each}</Stack></Side>
 {/snippet}
 
 {#snippet pill()}

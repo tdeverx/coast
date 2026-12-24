@@ -94,7 +94,7 @@ function springClock(name: MotionName): Clock {
   };
 }
 
-/** `--motion`, the answer in place. */
+/** `--motion`, for an answer in place, like the tint of glass. Nothing comes or goes on it. */
 export function answerClock(): Clock {
   let value = 0, from = 0, target = 0, passed = 0, length = 0;
   let curve: [number, number, number, number] = [0, 0, 1, 1];
@@ -117,12 +117,14 @@ export function answerClock(): Clock {
   };
 }
 
-type Write = { away(node: HTMLElement): unknown; between(node: HTMLElement, share: number, away: unknown): void; property: string };
+/** `start` is asked where it sets off from: how far it is by now, and what it said the last time. `rest` clears what only counts on the way. */
+type Write = { start(node: HTMLElement, value: number, last: unknown): unknown; between(node: HTMLElement, share: number, away: unknown): void; rest?(away: unknown): void; property: string };
+const within = (share: number) => Math.min(1, Math.max(0, share));
 
 /** The place in its CSS, one part per direction, each a number and its unit. */
 const slide: Write = {
   property: 'translate',
-  away: (node) => getComputedStyle(node).translate.split(' ').map((part) => [parseFloat(part) || 0, /[a-z%]+$/.exec(part)?.[0] ?? 'px'] as const),
+  start: (node, value, last) => (value ? last : getComputedStyle(node).translate.split(' ').map((part) => [parseFloat(part) || 0, /[a-z%]+$/.exec(part)?.[0] ?? 'px'] as const)),
   between(node, share, away) {
     const parts = away as (readonly [number, string])[];
     node.style.translate = parts.map(([far, unit]) => `${(far * (1 - share)).toFixed(3)}${unit}`).join(' ');
@@ -130,16 +132,16 @@ const slide: Write = {
 };
 const fade: Write = {
   property: 'opacity',
-  away: () => undefined,
-  between(node, share) { node.style.opacity = share.toFixed(4); },
+  start: () => undefined,
+  between(node, share) { node.style.opacity = within(share).toFixed(4); },
 };
 
 /** Hands how far it is, from 0 to 1, to its CSS (`--here`) and to whoever draws it. */
 const deepen = (hear: (share: number) => void): Write => ({
   property: '--here',
-  away: () => undefined,
+  start: () => undefined,
   between(node, share) {
-    const now = Math.min(1, Math.max(0, share));
+    const now = within(share);
     node.style.setProperty('--here', now.toFixed(4));
     hear(now);
   },
@@ -150,29 +152,71 @@ export function outOfFocus(share: number) {
   const off = Math.max(0, 1 - share) * motions.refocus.travel;
   return off < 0.05 ? 'none' : `blur(${off.toFixed(2)}px)`;
 }
-/** For what stands in glass or in nothing. Glass above it sees it come and go, and not that it is blurred. */
+const GLASS = '[data-coast-liquid-material]';
+/** What can go out of focus in something: never glass itself, only what stands in it or beside it. */
+function soft(node: HTMLElement): HTMLElement[] {
+  if (node.matches('canvas, [data-lg-ignore]')) return [];
+  if (!node.matches(GLASS) && !node.querySelector(GLASS)) return [node];
+  return [...node.children].flatMap((part) => (part instanceof HTMLElement ? soft(part) : []));
+}
+/** Comes and goes as a whole, glass and all, and what is not glass is out of focus meanwhile. */
 const focus: Write = {
-  property: 'filter',
-  away: () => undefined,
-  between(node, share) {
-    node.style.filter = outOfFocus(share);
-    node.style.opacity = Math.min(1, Math.max(0, share)).toFixed(4);
+  property: 'opacity',
+  start: (node, _, last) => { if (last) focus.rest!(last); return soft(node); },
+  between(node, share, parts) {
+    const blur = outOfFocus(share);
+    // Text and icons ease their own blur when they are pressed. Here it is told with every picture.
+    for (const part of parts as HTMLElement[]) { if (part.dataset.share !== undefined) part.style.transition = 'none'; part.style.filter = blur; }
+    node.style.opacity = within(share).toFixed(4);
   },
+  rest(parts) { for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
 };
 
-function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean, gone?: () => void): Attachment<HTMLElement> {
+/**
+ * One after the other: whatever in it says `data-arrives` and is in sight comes from a little lower, each a step after
+ * the one before. How far and how long after belongs to the movement. For a page or a side that comes in as a whole.
+ */
+function inOrder(link: Link, view: HTMLElement, name: MotionName) {
+  const { travel, step } = motions[name];
+  let rows: { node: HTMLElement; clock: Clock; wait: number }[] | undefined, passed = 0;
+  const clear = (node: HTMLElement) => { for (const style of ['translate', 'opacity']) node.style.removeProperty(style); };
+  const stop = link.run((dt) => {
+    // Asked once it moves: until then it may still be scrolling to where it starts.
+    rows ??= [...view.querySelectorAll<HTMLElement>('[data-arrives]')]
+      .filter((node) => { const { top, bottom } = node.getBoundingClientRect(); return bottom > 0 && top < innerHeight && node.checkVisibility({ visibilityProperty: true }); })
+      .map((node, i) => { const clock = springClock(name); clock.to(1, node); return { node, clock, wait: (i * step) / 1000 }; });
+    passed += dt;
+    rows = rows.filter(({ node, clock, wait }) => {
+      const on = passed < wait || clock.step(Math.min(dt, passed - wait));
+      if (!on) { clear(node); return false; }
+      node.style.translate = `0 ${((1 - clock.value) * travel).toFixed(2)}px`;
+      node.style.opacity = within(clock.value).toFixed(4);
+      return true;
+    });
+    return rows.length > 0;
+  });
+  return () => { stop(); rows?.forEach(({ node }) => clear(node)); };
+}
+
+/** `gone` hears when it is out of sight. `rows` lets what is in it arrive in order. */
+type Also = { gone?: () => void; rows?: boolean };
+
+function comeAndGo(link: Link, on: MotionName, write: Write, here: () => boolean, { gone, rows }: Also = {}): Attachment<HTMLElement> {
   return (node) => {
-    let away: unknown, fresh = true;
+    const clock = springClock(on);
+    let away: unknown, fresh = true, halt = () => {};
     const rest = (there: boolean) => {
       // Away, its CSS has the say again, so a screen that changes size meanwhile changes nothing here.
       if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
+      write.rest?.(away);
       node.style.removeProperty('will-change');
       if (!there) gone?.();
     };
     $effect(() => {
       const there = here(), target = Number(there);
       if (!there && clock.value === 0) return void (fresh = false);
-      if (clock.value === 0) away = write.away(node);
+      const anew = clock.value === 0;
+      away = write.start(node, clock.value, away);
       node.style.visibility = 'visible';
       if (fresh || link.still) {
         fresh = false;
@@ -181,6 +225,7 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean, 
         return rest(there);
       }
       node.style.willChange = write.property;
+      if (rows && anew) { halt(); halt = inOrder(link, node, on); }
       clock.to(target, node);
       return link.run((dt) => {
         const on = clock.step(dt);
@@ -189,6 +234,38 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean, 
         return on;
       });
     });
+    return () => halt();
+  };
+}
+
+/**
+ * A page of something that has pages, on push. 0 is here, 1 is away on the right, where a deeper one comes from, and -1 is
+ * under a deeper one: a step to the left and faded. Going back undoes the same. What hears that it is `gone` is made anew the next time, so it comes from the right again.
+ */
+function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void): Attachment<HTMLElement> {
+  return (node) => {
+    const clock = springClock('push'), { over, under } = motions.push;
+    let fresh = true, halt = () => {};
+    const write = () => {
+      const at = clock.value;
+      node.style.translate = `${(at * (at > 0 ? over : under) * 100).toFixed(3)}%`;
+      node.style.opacity = within((1 + at) * 1.25).toFixed(4);
+    };
+    const rest = (to: number) => {
+      for (const name of ['will-change', 'translate', ...(to ? ['opacity', 'visibility'] : [])]) node.style.removeProperty(name);
+      if (to && gone) { clock.set(1); gone(); }
+    };
+    $effect(() => {
+      const to = where();
+      if (to && Math.abs(clock.value) === 1) return void (fresh = false);
+      node.style.visibility = 'visible';
+      if (fresh || link.still) { fresh = false; clock.set(to); write(); return rest(to); }
+      node.style.willChange = 'translate, opacity';
+      if (clock.value === 1) { halt(); halt = inOrder(link, node, 'push'); }
+      clock.to(to, node);
+      return link.run((dt) => { const on = clock.step(dt); write(); if (!on) rest(to); return on; });
+    });
+    return () => halt();
   };
 }
 
@@ -197,11 +274,12 @@ const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (no
   if (link.still || !late()) return;
   const clock = springClock('refocus');
   clock.to(1, node);
-  focus.between(node, 0, undefined);
+  const parts = focus.start(node, 0, undefined);
+  focus.between(node, 0, parts);
   return link.run((dt) => {
     const on = clock.step(dt);
-    if (on) focus.between(node, clock.value, undefined);
-    else for (const name of ['filter', 'opacity']) node.style.removeProperty(name);
+    if (on) focus.between(node, clock.value, parts);
+    else { focus.rest!(parts); node.style.removeProperty('opacity'); }
     return on;
   });
 });
@@ -361,9 +439,9 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
 
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
- * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
- * nothing, on `--motion`, and `focus` comes into focus where it is, on refocus, or in glass on push, together with the
- * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
+ * `slide` comes from the place the piece has in its CSS (`translate`), `focus` comes into focus where it is, on refocus, or
+ * in glass on push, together with the glass, and `fade` comes up from nothing, for a picture or a shade, which has nothing
+ * to focus on. All on one of the three springs, by its name. `page` is a page over another one, on push. With `rows` what is in it and says `data-arrives` comes one after the other. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
  * else decides and hears when it is there, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
@@ -376,10 +454,11 @@ export function useMotion() {
   return {
     widen: (element: () => HTMLElement | undefined, open: () => boolean) => widen(link, element, open),
     size: (read: () => Size | undefined) => resize(link, read),
-    slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
-    fade: (here: () => boolean, gone?: () => void, on?: MotionName) => comeAndGo(link, on ? springClock(on) : answerClock(), fade, here, gone),
-    focus: (here: () => boolean, gone?: () => void, on: MotionName = 'refocus') => comeAndGo(link, springClock(on), focus, here, gone),
-    deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, springClock('refocus'), deepen(hear), here),
+    slide: (here: () => boolean, on: MotionName, also?: Also) => comeAndGo(link, on, slide, here, also),
+    fade: (here: () => boolean, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
+    focus: (here: () => boolean, on: MotionName = 'refocus', also?: Also) => comeAndGo(link, on, focus, here, also),
+    page: (where: () => -1 | 0 | 1, gone?: () => void) => pageOf(link, where, gone),
+    deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),

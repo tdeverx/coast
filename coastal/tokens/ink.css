@@ -14,6 +14,11 @@
 [data-ink='press'] { --share: var(--opacity-shade); --soft: blur(var(--blur-press)); }
 [data-ink='off'] { --share: var(--opacity-off); }
 
+/* How far what is pressed answers, in steps of `--opacity-hover` (`useAnswer`). A piece paints its tint with `--steps` and never counts for itself. */
+[data-answer='1'] { --steps: 1; }
+[data-answer='2'] { --steps: 2; }
+[data-answer='3'] { --steps: 3; }
+
 /* No glass stands in a text or an icon, so there is nothing the glass would have to chase. */
 [data-share] { opacity: var(--share); filter: var(--soft); transition: opacity var(--motion), filter var(--motion); }
 [data-share='quiet'] { opacity: var(--share-quiet); }

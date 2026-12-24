@@ -53,7 +53,7 @@
     /** A control of its own, at the end. */
     children?: Snippet;
   } = $props();
-  const id = $props.id(), { follow } = useMotion();
+  const id = $props.id(), { focus, follow } = useMotion();
   let element = $state<HTMLElement>(), high = $state(0), control = $state.raw<() => void>();
   const inside = useInside(), opener = useOpener(() => ({ label, menu, element }));
   provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, holds: (press) => { control = press; return () => { control = undefined; }; } });
@@ -97,7 +97,7 @@
   </span>
 </Surface>
 {#if details}
-  <div class="more" id="{id}-more" role="group" aria-labelledby="{id}-label" inert={!open} {@attach follow('--high', () => (open ? high : 0), 'push')}><div class="lines" bind:offsetHeight={high}>{@render details()}</div></div>
+  <div class="more" id="{id}-more" role="group" aria-labelledby="{id}-label" inert={!open} {@attach follow('--high', () => (open ? high : 0), 'push')}><div class="lines" bind:offsetHeight={high} {@attach focus(() => open, 'push')}>{@render details()}</div></div>
 {/if}
 
 <style>
@@ -117,6 +117,6 @@
   /* Closed, it leaves no gap behind. */
   .more { --high: 0px; margin-block-start: calc(-1 * var(--space-tight)); height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */
-  .lines { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr); row-gap: var(--space-tight); column-gap: var(--space-nest); padding-block-start: var(--space-tight); }
+  .lines { opacity: 0; visibility: hidden; display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr); row-gap: var(--space-tight); column-gap: var(--space-nest); padding-block-start: var(--space-tight); }
   .lines > :global(*) { grid-column: 2; }
 </style>
