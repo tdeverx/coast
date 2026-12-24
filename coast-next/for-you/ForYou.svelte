@@ -8,6 +8,8 @@
   import Title from '../card/Title.svelte';
   import TitleMenu from '../card/TitleMenu.svelte';
   import { mine } from '../card/yours.svelte';
+  import Progress from '../progress/Progress.svelte';
+  import { savedAtFirst } from '../progress/titles';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -29,6 +31,7 @@
   } = $props();
   const on = review.on, talk = review.talk;
   const search = new Search();
+  search.later = savedAtFirst;
   provideBar(search);
   const home = $derived(search.at.world === 'watch' && search.at.page === 'For You' && !search.at.title);
   // On a phone the open search takes the whole width.
@@ -59,8 +62,6 @@
   type Titles = ReturnType<typeof from>;
   const open = (id: string) => { if (known(id)) search.go({ world: 'watch', page: 'For You', title: id }); };
   const play = (id: string, start = false) => { const item = known(id); if (item) search.playing = { ...item, done: start ? 0 : item.done }; };
-  /** What you hid or finished is gone the next time you come here, and does not go from under your hand. */
-  const carry = (titles: Shown[]) => untrack(() => titles.filter(({ id }) => { const { hidden, watched } = mine.of(id); return !hidden && !watched; }));
   const titles = $derived(from(start[hub.me]));
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
   const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
@@ -94,7 +95,7 @@
 {#snippet page(titles: Titles, leads: Featured[], here: boolean)}
   {#snippet hero()}<Hero titles={leads} bind:shown={lead} covered={covered || !here} onplace={place} {actions} />{/snippet}
   <Page {hero}>
-    <Section title="Carry on">{@render cards(carry(row('episode', titles.slice(4), ({ left }) => !!left)), 'episode', true)}</Section>
+    <Progress {titles} saved={(id) => search.later.includes(id)} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onopen={open} onplay={play} onsave={keep} onfeature={(id) => (known(id) ? () => feature(id) : undefined)} />
     <Section title="New to you">{@render cards(row('film', titles.slice(1), ({ rating, left }) => !rating && !left), 'film')}</Section>
     <Section title="On repeat">{@render cards(row('album', titles.slice(6), ({ request, comes }) => !request && !comes), 'album', true)}</Section>
     <Section title="With friends">{@render cards(row('series', titles.slice(9), ({ friends }) => !!friends), 'series')}</Section>
@@ -116,8 +117,8 @@
 
 {#snippet side()}
   <HubSide {hub} first={playback.row} />
-  <Dialog bind:open={on.dialog} alert title="Remove from Carry on?" message="Night Ferry goes from this row. Your place in it is kept.">
-    {#snippet actions()}<Button label="Cancel" onclick={() => (on.dialog = false)} /><Button tinted danger label="Remove" onclick={() => (on.dialog = false)} />{/snippet}
+  <Dialog bind:open={on.dialog} alert title="Hide from Progress?" message="Night Ferry goes from this row. Your place in it is kept.">
+    {#snippet actions()}<Button label="Cancel" onclick={() => (on.dialog = false)} /><Button tinted danger label="Hide" onclick={() => (on.dialog = false)} />{/snippet}
   </Dialog>
 {/snippet}
 
