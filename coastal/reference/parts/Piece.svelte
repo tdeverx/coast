@@ -1,28 +1,22 @@
-<!-- One piece on a page of its own: alive, with what its options are set to, every look, and its docs. -->
+<!-- One piece on a page of its own: alive in the middle, the way its options are set, and under it how it is written, every look and its docs. -->
 <script lang="ts">
   import { Section, Stack, Text } from '../../index';
-  import Screen from '../../tools/Screen.svelte';
-  import { examples } from '../examples';
   import type { Entry } from '../read';
-  import { aboutOf, screenOf, written, type Reference } from '../state.svelte';
+  import { aboutOf, written, type Reference } from '../state.svelte';
   import Code from './Code.svelte';
   import Docs from './Docs.svelte';
   import Looks from './Looks.svelte';
+  import Stage from './Stage.svelte';
   import Values from './Values.svelte';
-  let { reference, entry }: { reference: Reference; entry: Entry } = $props();
-  const about = $derived(aboutOf(entry)), given = $derived(reference.given(entry)), Example = $derived(examples[entry.name]?.default);
-  let screen = $state(innerWidth);
+  let { reference, entry, away }: { reference: Reference; entry: Entry; /** What is shown stands above its options instead. */ away: boolean } = $props();
+  const about = $derived(aboutOf(entry)), given = $derived(reference.given(entry));
 </script>
 
-<svelte:window bind:innerWidth={screen} />
 <Section title={entry.name} list="whole">
-  {#if entry.about}<Text long as="p" quiet>{entry.about}</Text>{/if}
+  {#if entry.knobs}<Stage {reference} {entry} {away} />{/if}
+  {#if entry.about}<Text long as="p" role="read">{entry.about}</Text>{/if}
   {#if entry.values}<Values values={entry.values} />{/if}
-  {#if entry.knobs}
-    {#if about.screen}<Stack>{#if screen > 640}<Screen src={screenOf(entry.name, given)} label={entry.name} />{/if}<Screen phone src={screenOf(entry.name, given)} label="{entry.name} on a phone" /></Stack>
-    {:else if Example}<Stack across={about.wide ? 'columns' : 'wrap'}><Example options={given} change={(name, value) => reference.change(entry, name, value)} /></Stack>{/if}
-    <Code text={written(entry, given)} />
-  {:else}<Docs blocks={entry.docs} />{/if}
+  {#if entry.knobs}<Code text={written(entry, given)} />{:else}<Docs blocks={entry.docs} />{/if}
 </Section>
 {#if entry.knobs}
   {#if !about.screen}<Section title="Side by side" list="whole"><Stack gap="section"><Looks {entry} /></Stack></Section>{/if}

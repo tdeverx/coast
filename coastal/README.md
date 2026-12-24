@@ -26,7 +26,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Reference
 
-`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, on its own page with controls to try them and with its docs, and every token.
+`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, and every token. Pick one and it stands alone in the middle, with its options as lines beside it, or under it on a phone, and with its docs further down the page. That is how Coast's editor for media cards works.
 
     bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
     bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview

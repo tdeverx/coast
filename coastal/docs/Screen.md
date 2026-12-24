@@ -9,6 +9,7 @@ A whole screen inside a page, to look at a piece that places itself at the edges
 | `src` | `string` | required | The page to show. When only what comes after the `#` changes, it hears so and does not start over. |
 | `label` | `string` | required | For a screen reader. |
 | `phone` | `boolean` | `false` |  |
+| `fit` | `boolean` | `false` | Half as high, for above the options in a side. |
 
 <!-- /options -->
 
