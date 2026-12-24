@@ -16,6 +16,7 @@
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
+  import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
 
   let { playing, shown = true, open = $bindable(false), pinned = $bindable(false), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, children }: {
@@ -62,9 +63,8 @@
   const opened = $derived(open && grown && rests);
   $effect(() => { over = small && open; });
 
-  // The one that bounces when it opens or closes. The pill and the buttons go along.
-  let body = $state<HTMLElement>();
-  const glass = () => body?.firstElementChild;
+  // Glass, picture, buttons and pill lift and give as one.
+  const whole = useWhole(() => here);
 
   let held = false, touched = false, timer: ReturnType<typeof setTimeout> | undefined;
   let sizes = $state.raw({ panel: 0, control: 0, nest: 0, gap: 0 });
@@ -109,17 +109,17 @@
 </script>
 
 <div class="player" class:small class:song class:skips={count > 1} class:here {@attach room}>
-  <div class="hold" data-as-one {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'push', { glass, hear: (share) => { grown = share > ROOM; } })} {@attach share('--rests', () => rests)} {@attach follow('--lead', () => (what && lead) || undefined, 'push')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" data-holds-still={here ? '' : undefined} {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM; } })} {@attach share('--rests', () => rests)} {@attach follow('--lead', () => (what && lead) || undefined, 'push')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
-      <div class="glass" bind:this={body}>
-        <Surface material="glass" size="panel" shape="pill" nest interactive>
+      <div class="glass" inert={!controls}>
+        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
           <div class="picture" data-corner data-body {@attach fade(() => here)}>
-            <Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap>
+            <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
+            <div class="tint"></div>
           </div>
         </Surface>
       </div>
-      <button class="window" type="button" aria-label={`Playing: ${what.title}`} aria-expanded={open} inert={!controls} onclick={() => { open = true; }}></button>
       <div class="size"></div>
       <!-- On a sheet of its own, or the glass under it would show the words a second time along its rim. -->
       <Plane>
@@ -166,9 +166,14 @@
   .glass > :global(.coastal-surface), .glass > :global(.coastal-surface > .inside) { height: 100%; }
   /* The film is set into the glass, which runs round it as a frame. */
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
+  .film > :global(*) { height: 100%; }
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .dark { position: absolute; inset: 0; }
-  .window { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--radius-round); background: none; pointer-events: auto; cursor: pointer; }
+  .film, .dark, .tint { position: absolute; inset: 0; }
+  /* The picture covers the glass, so it takes the same answer to a pointer as the glass does. */
+  .tint { --steps: 0; background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); transition: background var(--motion); }
+  :global([data-answer='1']) .tint { --steps: 1; }
+  :global([data-answer='2']) .tint { --steps: 2; }
+  :global([data-answer='3']) .tint { --steps: 3; }
   /* From what it is at rest, so it sets off at once and what is in it keeps up. */
   .size {
     --from: calc(2 * var(--gap) + var(--pill) + (var(--lead) + var(--apart)) * var(--rests));
@@ -178,8 +183,8 @@
   }
   /* It stands as far from every side as anything nested does, and its corner follows from that. */
   /* What stands in it gives as far as the frame round the picture and no further. */
-  .here .corner, .lead { --room: var(--space-tight); }
-  .corner { --outer-corner: calc(var(--height-row) / 2 - var(--gap)); padding: var(--gap); padding-inline-start: max(var(--gap), calc(var(--gap) + (var(--lead) + var(--apart)) * var(--rests) * (1 - var(--open)))); }
+  .here .hold { --room: var(--space-tight); }
+  .corner { --outer-corner: calc(var(--height-row) / 2 - var(--gap)); padding: var(--gap); padding-inline-start: max(var(--gap), calc(var(--gap) + (var(--lead) + var(--apart)) * var(--rests) * (1 - var(--open)) + (var(--panel) - var(--pill)) * min(0, var(--open)))); }
   /* One button more comes out from behind the pill as well, while the player makes room for it. */
   .lead {
     --now: var(--size-control);

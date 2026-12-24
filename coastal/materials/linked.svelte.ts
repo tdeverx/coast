@@ -225,41 +225,26 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
 
 /**
  * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
- * `glass` is what changes size with it. It bounces like all glass that does, the way its middle travels, and what stands in it goes along. `hear` is told the share on the way.
+ * `hear` is told the share on the way, `gone` that it is back at 0.
  */
-function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear, glass }: { gone?: () => void; hear?: (share: number) => void; glass?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear }: { gone?: () => void; hear?: (share: number) => void } = {}): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
     const write = () => { node.style.setProperty(name, clock.value.toFixed(4)); hear?.(clock.value); };
     $effect(() => {
       const target = Number(there());
       if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
-      const from = clock.value, far = target - from, lead = untrack(() => glass?.()), start = lead?.getBoundingClientRect();
       clock.to(target, node);
-      let top = 0, passed = !far || !start;
-      return link.run((dt) => {
-        const before = clock.value, on = clock.step(dt);
-        write();
-        if (dt) top = Math.max(top, Math.abs(clock.value - before) / dt);
-        if (!passed && (clock.value - from) / far >= SNAPS) {
-          passed = true;
-          const now = lead!.getBoundingClientRect(), whole = Math.abs(clock.value - from);
-          const speed = (moved: number, grown: number) => (Math.abs(moved) < 1 ? 0 : (Math.sign(moved) * Math.abs(grown) * top) / whole);
-          const way = { x: speed(now.left + now.right - start!.left - start!.right, now.width - start!.width), y: speed(now.top + now.bottom - start!.top - start!.bottom, now.height - start!.height) };
-          bounceAlong(lead, [lead, ...along(lead)].map((one) => [one, way]), far < 0);
-        }
-        if (!on && !target) gone?.();
-        return on;
-      });
+      return link.run((dt) => { const on = clock.step(dt); write(); if (!on && !target) gone?.(); return on; });
     });
   };
 }
 
 type Size = { wide: number; high: number };
 
-/** Glass that stands on its own and moves as one with this: what is in its group, or all there is in a piece that says `data-as-one`. */
+/** Glass that stands on its own and moves as one with this: what is in its group. */
 function along(glass: Element | null | undefined) {
-  const others = (glass?.closest('[data-as-one]') ?? glass?.closest('[data-lg-group]'))?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [];
+  const others = glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [];
   return [...others].filter((other) => other !== glass && !glass!.contains(other) && !other.contains(glass!) && !other.closest('[data-connected="true"]'));
 }
 
@@ -287,7 +272,8 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
       const spring = { response, dampingRatio: 1 - bounce };
       springTo(wide, next.wide, spring); springTo(high, next.high, spring);
       const top = { x: 0, y: 0 };
-      let passed = !far;
+      // Held in the corner of something else it only grows and shrinks there: knocked, it would move about in it.
+      let passed = !far || !!node.closest('[data-holds-still]');
       return link.run((dt) => {
         const on = [stepSpring(wide, dt), stepSpring(high, dt)].some(Boolean);
         write();
