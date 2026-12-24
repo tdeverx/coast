@@ -25,3 +25,5 @@ What opens it, the pill, stands over it in a layer of its own.
 The content scrolls to the very top and bottom of the screen. At rest, its first and last pieces stand where the blurs end, and both come from `--reach-blur`, so they cannot drift apart. Pieces keep the margin at the sides, only a `Section` runs past it.
 
 It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), on the same spring and over the same distance as the `Edge` behind it.
+
+A `header` stays put along the top, over the content and its blurs. When it opens over the whole side, like `Switcher`, set `covered`, and the content steps out of sight until it closes.

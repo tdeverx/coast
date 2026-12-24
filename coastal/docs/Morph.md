@@ -22,3 +22,11 @@ One button that opens into a few. Give it a snippet for each surface, the button
 ```
 
 What is folded away cannot be pressed or tabbed to.
+
+At the right edge use `left`: the first piece stays exactly where it is, and the rest break off from it to the left and end up whole on their own.
+
+```svelte
+<Bar bind:width={together}>{#snippet end()}<Morph open={hub} left bind:width={alone} pieces={[pill, settings, activity]} />{/snippet}</Bar>
+```
+
+`width` is the first piece by itself, for what stands beside it while closed. The room all of them take is the `width` of the `Bar`.

@@ -64,6 +64,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
       if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
+      if (match[2] === 'mask-image' && file.endsWith('materials/Fade.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
