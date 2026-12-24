@@ -191,6 +191,20 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
   };
 }
 
+/** Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either. */
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, gone?: () => void): Attachment<HTMLElement> {
+  return (node) => {
+    let fresh = true;
+    const write = () => node.style.setProperty(name, clock.value.toFixed(4));
+    $effect(() => {
+      const target = Number(there());
+      if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
+      clock.to(target, node);
+      return link.run((dt) => { const on = clock.step(dt); write(); if (!on && !target) gone?.(); return on; });
+    });
+  };
+}
+
 /**
  * Follows a finger down, and lets go past half of its own height. Let go sooner, it springs back.
  * Up is for what glass holds: the glass itself stretches along, so nothing in it has to move.
@@ -231,7 +245,7 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
  * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a finger
  * pull something away, down or up. `follow` keeps a
- * length in its CSS that something else decides. `gone` hears when it is out of sight. `arrive` is
+ * length in its CSS that something else decides, and `share` hands it a part of one, for a shape that is worked out from several lengths. `gone` hears when it is out of sight. `arrive` is
  * for one more in a list that is already there, like a result while someone types. The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
@@ -243,5 +257,6 @@ export function useMotion() {
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),
+    share: (name: `--${string}`, there: () => boolean, on: MotionName = 'push', gone?: () => void) => share(link, springClock(on), name, there, gone),
   };
 }
