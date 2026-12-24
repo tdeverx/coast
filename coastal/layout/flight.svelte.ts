@@ -7,15 +7,17 @@ export type Spot = { left: number; top: number; width: number; height: number };
 export class Flight {
   /** The large one has it, so the small one goes back into the pill. */
   open = $state(false);
-  /** How far the picture is out of the small one, from 0 to 1. One of the two has it, and near the small one they share it, so there are never two to see. */
+  /** How far the picture is out of the small one, from 0 to 1. */
   out = $state(0);
+  /** Where the large one is now. */
+  large = $state.raw<() => Spot | undefined>();
   /** Where the picture is in the small one now, or where it will stand once that has it back. */
   place = $state.raw<(back: boolean) => Spot | undefined>();
 }
-/** This near to the small one, the picture there comes up over the one that arrives, or goes from under the one that leaves. */
-const NEAR = 0.12;
-/** How much there is of the picture in the small one, from 0 to 1. Never quite 0: it is held where the large one says, and at 0 it would go on by itself. */
-export const landed = (out: number) => Math.max(0.0001, 1 - out / NEAR);
+/** On its way between the two. The small one is then a window on the large one, so there is one picture, in and out of the glass. */
+export const flies = (out: number) => out > 0 && out < 1;
+/** Where the large picture is, seen from a frame. The frame may be lifted or pressed, so `scale` is how much larger it looks than it is. */
+export const through = (large: Spot, frame: Spot, scale: number): Spot => ({ left: (large.left - frame.left) / scale, top: (large.top - frame.top) / scale, width: large.width / scale, height: large.height / scale });
 export const provideFlight = () => setContext(key, new Flight());
 /** Call it while the piece is being made. Outside a `Frame` it has only itself. */
 export const useFlight = () => getContext<Flight | undefined>(key) ?? new Flight();

@@ -71,7 +71,7 @@
   let up = $state(false), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
   onMount(() => {
     before = (document.activeElement as HTMLElement | null) ?? undefined;
-    return () => { flight.open = false; flight.out = 0; };
+    return () => { flight.open = false; flight.out = 0; flight.large = undefined; };
   });
   $effect(() => {
     const wanted = open;
@@ -166,7 +166,7 @@
   <Plane past>
     <div class="screen">
       <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
-      <div class="picture" data-corner {@attach fade(() => up || !!from, 'push')}>
+      <div class="picture" data-corner {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
       </div>
     </div>

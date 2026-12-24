@@ -19,7 +19,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
-  import { landed, useFlight } from './flight.svelte';
+  import { flies, through, useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
 
   let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
@@ -48,6 +48,7 @@
     children: Snippet;
   } = $props();
   const { fade, follow, share } = useMotion(), flight = useFlight();
+  const SIDES = ['left', 'top', 'width', 'height'] as const;
   /** How far open it is before there is room for what comes out. */
   const ROOM = { film: 0.4, song: 0.7 };
   /** Less of it than this is only the light along its rim, a line. */
@@ -74,7 +75,23 @@
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
   const whole = useWhole(() => here, () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 }));
 
-  let stand = $state<HTMLElement>(), picture = $state<HTMLElement>();
+  let stand = $state<HTMLElement>(), picture = $state<HTMLElement>(), film = $state<HTMLElement>();
+  /** All there, and held there, so it does not come or go by itself meanwhile. */
+  const HELD = 0.9999;
+  /** Goes up whenever the frame moves. */
+  let stirs = $state(0);
+  const stir = () => { stirs = untrack(() => stirs) + 1; };
+  // While the picture flies, what is in the frame is that picture where it is. After everything has moved, so the two never differ.
+  $effect(() => {
+    void stirs;
+    if (!film || !picture || !flies(flight.out)) return;
+    const large = flight.large?.(), frame = picture.getBoundingClientRect();
+    if (!large?.width || !frame.width) return;
+    const spot = through(large, frame, frame.width / picture.offsetWidth);
+    for (const name of SIDES) film.style.setProperty(`--${name}`, `${spot[name].toFixed(2)}px`);
+    film.toggleAttribute('data-flies', true);
+  });
+  $effect(() => { if (!flies(flight.out)) film?.removeAttribute('data-flies'); });
   /** Where the picture is, for the full player, which it goes over to. Coming back, it is where it will be, as the frame still has to open. */
   $effect(() => {
     if (!sizes.panel) return;
@@ -129,12 +146,12 @@
 </script>
 
 <div class="player" class:small class:here {@attach room}>
-  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { hear: stir, gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
-          <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flight.out ? landed(flight.out) : here), 'push')}>
-            <div class="film"><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
+          <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
+            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>
@@ -189,6 +206,8 @@
   /* As high as a still would be there. */
   .weather { position: relative; aspect-ratio: var(--shape-wide); }
   .film, .dark, .tint { position: absolute; inset: 0; }
+  .film { --left: 0px; --top: 0px; --width: 100%; --height: 100%; }
+  .film:global([data-flies]) { inset: var(--top) auto auto var(--left); width: var(--width); height: var(--height); }
   /* From what it is at rest, so it sets off at once and what is in it keeps up. */
   .hold {
     --from: calc(2 * var(--gap) + var(--pill));

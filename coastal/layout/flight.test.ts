@@ -1,11 +1,16 @@
 import { expect, test } from 'bun:test';
-import { landed } from './flight.svelte';
+import { flies, through } from './flight.svelte';
 
-test('near the small player both have the picture, and further away only the large one', () => {
-  expect(landed(0)).toBe(1);
-  expect(landed(0.06)).toBeCloseTo(0.5);
-  for (const far of [0.25, 0.6, 1, 1.05]) expect(landed(far)).toBeLessThan(0.001);
+test('it flies between the two, and at either end each has its own', () => {
+  expect([0, 0.01, 0.5, 0.99, 1, 1.003].map(flies)).toEqual([false, true, true, true, false, false]);
 });
-test('it is held all the way, so it never goes on by itself', () => {
-  for (let out = 0.01; out <= 1.1; out += 0.01) { expect(landed(out)).toBeGreaterThan(0); expect(landed(out)).toBeLessThan(1); }
+test('the frame shows the large picture where that is, also while the frame is lifted', () => {
+  const large = { left: 100, top: 40, width: 800, height: 450 }, frame = { left: 640, top: 20, width: 330, height: 180 };
+  for (const scale of [1, 1.1]) {
+    const seen = through(large, frame, scale);
+    expect(frame.left + seen.left * scale).toBeCloseTo(large.left);
+    expect(frame.top + seen.top * scale).toBeCloseTo(large.top);
+    expect(seen.width * scale).toBeCloseTo(large.width);
+    expect(seen.height * scale).toBeCloseTo(large.height);
+  }
 });
