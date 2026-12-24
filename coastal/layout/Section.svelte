@@ -21,7 +21,7 @@
 <style>
   section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   .title { padding-inline: var(--space-edge); }
-  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-nest); padding-inline: var(--space-edge); }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge); }
   .row {
     display: flex;
     gap: var(--space-gap);

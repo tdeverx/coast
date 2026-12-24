@@ -1,0 +1,19 @@
+# Dot
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+A small sign of how something is, beside the word that says it. The word does the telling, the colour only helps.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `tone` | `'success' \| 'warning' \| 'danger'` |  | Well or there, wants a look or away, wrong or busy. Without one it is only an outline. |
+
+<!-- /options -->
+
+## Use
+
+Always next to the word it goes with, since a colour alone is not seen by everyone. `Switcher` puts it before the status.
+
+```svelte
+<Dot tone="success" /><Text role="small" quiet>Online</Text>
+```

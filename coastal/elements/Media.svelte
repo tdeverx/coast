@@ -10,14 +10,14 @@
   } = $props();
 </script>
 
-<div class="media" data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>{#if art}<img src={art} alt={name} draggable="false" />{/if}</div>
+<div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>{#if art}<img src={art} alt={name} draggable="false" />{/if}</div>
 
 <style>
   .media { height: var(--size-card); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
   [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
   [data-shape='circle'] { border-radius: var(--radius-round); }
-  [data-size='control'] { height: var(--outer-height, var(--size-control)); }
+  [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

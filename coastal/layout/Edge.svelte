@@ -3,15 +3,18 @@
   Along the top or the foot it covers one control's strip, or as much as stands on it. Along a side it covers the column that stands there.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { drawn, fade as fading } from '../materials/materials';
-  let { at, shown = true, shade = false, above = false, stands = 0, art, falloff }: {
+  let { at, shown = true, by = 'slide', shade = false, above = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
-    /** Slides it in from its edge, and out again. */
+    /** Brings it in, and out again. */
     shown?: boolean;
+    /** Slides with a side that slides, or deepens where it is, for words that come into focus on it. The two are then one movement. */
+    by?: 'slide' | 'focus';
     /** Darkens along with the blur, for text to stand on. */
     shade?: boolean;
     /** For what stands above the player, along the bottom. */
@@ -23,19 +26,23 @@
     /** The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. */
     falloff?: 'top' | 'right' | 'bottom' | 'left';
   } = $props();
-  const { slide, follow } = useMotion();
+  const { slide, deepen, follow } = useMotion();
+  let share = $state(untrack(() => (by === 'focus' && !shown ? 0 : 1)));
+  // Leaving, it keeps its picture until it is out of sight.
+  let last = $state.raw<string>();
+  $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above data-at={at} data-falloff={falloff} aria-hidden="true" {@attach slide(() => shown, 'push')} {@attach follow('--stands', () => stands)}>
+<div class="edge" class:above data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => shown, 'push')} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
-  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={art} what={art} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
-  <Material class="coastal-edge" options={drawn('blur', at, falloff)}>
-    {#if shade}<Shade edge={at} />{/if}
+  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
+  <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share)}>
+    {#if shade}<div class="dark"><Shade edge={at} /></div>{/if}
   </Material>
 </div>
 
 <style>
-  .edge { --stands: 0px; --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+  .edge { --stands: 0px; --here: 1; --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
   /* It goes on past the screen as far as everything else that a blur has to see there, so it never ends in sight, also when the spring lands. */
   [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }
@@ -46,7 +53,8 @@
   [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
-  .art { position: absolute; inset: 0; }
+  .edge[data-by='focus'] { translate: none; }
+  .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
   /* Only as far as the screen goes, so it stands in sight as a whole. */
   [data-at='bottom'] > .art { bottom: var(--space-section); }
   [data-at='top'] > .art { top: var(--space-section); }

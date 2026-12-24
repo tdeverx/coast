@@ -20,8 +20,10 @@ Says one thing at the foot of the screen, with no box, like a subtitle. The rest
 For what is worth interrupting: an invite with a clock on it, an award, anything said over the player or a film. It goes in the toast layer, and its `Edge` in the blur layer:
 
 ```svelte
-{#snippet blur()}<Edge at="bottom" shade shown={!!said} above={playing} {stands} art={said?.art} />{/snippet}
+{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said} above={playing} {stands} art={said?.art} />{/snippet}
 {#snippet toast()}<Caption notes={notes} above={playing} aside={hub} onleave={remove} bind:saying={said} bind:stands />{/snippet}
 ```
+
+With `by="focus"` the blur, the dark and the picture come and go together with the words: the page goes out of focus as the words come into it.
 
 It says one note at a time and shows how many wait. It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull down sends it away. How long it stays comes from the note (`stays`).

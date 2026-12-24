@@ -7,6 +7,9 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
   return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
 }
 
+/** How far along something lets go: the thread of a piece that pulls away, and glass that changes size. */
+export const SNAPS = 0.9;
+
 type Touch = { nudge(x: number, y: number, hit?: boolean): void };
 const touches = new WeakMap<Element, Touch>();
 /** The touch of a glass surface, for what bumps into it. Glass that does not answer a hand has none. */
@@ -68,7 +71,8 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== undefined || scene.reducedMotion || scene.error) return;
     if (node.matches(':disabled,[aria-disabled=true]')) return;
     const inner = event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[role=button]');
-    if (inner && inner !== node && node.contains(inner)) return;
+    // What it holds is pressed apart from it, except the button that stands for all of it.
+    if (inner && inner !== node && node.contains(inner) && !inner.hasAttribute('data-lg-whole')) return;
     cancelMotion();
     box = node.getBoundingClientRect();
     w = node.offsetWidth;

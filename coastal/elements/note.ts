@@ -26,6 +26,8 @@ export type NoteContent = {
   art?: string;
   /** For when there is neither. */
   icon?: IconName;
+  /** How it went, as the colour of the icon. Say it in the words too. */
+  tone?: 'success' | 'warning' | 'danger';
   /** How far along it is, from 0 to 1. */
   done?: number;
   /** Seconds until it is too late. The app counts, this only shows it. */
