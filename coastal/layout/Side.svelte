@@ -51,7 +51,7 @@
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
   let element = $state<HTMLElement>(), before = untrack(() => open);
-  $effect(() => { aside.over = open && !!onclose; if (aside.over) aside.near = true; return () => { aside.over = false; }; });
+  $effect(() => { const over = open && !!onclose; aside.over = over; if (over) aside.near = true; return () => { aside.over = false; }; });
   $effect(() => () => { aside.near = false; });
   // What opened it may go away with that. Then whoever is at the keyboard goes on in here.
   $effect(() => {
