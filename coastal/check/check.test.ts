@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, iconWeight } from './rules';
+import { checkFile, checkStyles, greys, iconWeight } from './rules';
 
 const tokens = new Set(['space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -45,4 +45,9 @@ test('an icon is measured against the text beside it', () => {
   expect(iconWeight(tokens(800), 'stroke-width: 2.7;')).toBeLessThan(1);
   expect(iconWeight(tokens(400), 'stroke-width: 2.7;')).toBeGreaterThan(1.25);
   expect(iconWeight('', '')).toBeNaN();
+});
+test('nothing is a solid grey', () => {
+  const bad = ['#b0b7c5', '#888', 'gray', 'color-mix(in srgb, var(--ink) 60%, var(--canvas))'];
+  for (const value of bad) expect(greys(`:root { --muted: ${value}; }`)).toEqual(['--muted']);
+  expect(greys(':root { --ink: #f1f3f7; --canvas: #000; --accent: #b3c6ff; --muted: color-mix(in srgb, currentColor var(--opacity-shade), transparent); }')).toEqual([]);
 });

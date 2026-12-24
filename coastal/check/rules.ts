@@ -41,6 +41,20 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   return problems;
 }
 
+/** Tokens that are a solid grey. Only the ink and the canvas are solid without being a colour, everything between them is one of the two let through. */
+export function greys(css: string): string[] {
+  const found: string[] = [];
+  postcss.parse(css).walkDecls(/^--/, ({ prop, value }) => {
+    const hex = value.match(/^#([\da-f]{3}|[\da-f]{6})$/i)?.[1];
+    if (hex && prop !== '--ink' && prop !== '--canvas') {
+      const parts = (hex.length === 3 ? [...hex].map((part) => part + part) : hex.match(/../g)!).map((part) => parseInt(part, 16));
+      if (Math.max(...parts) - Math.min(...parts) < 48) found.push(prop);
+    }
+    if (/gr[ae]y/i.test(value) || (/color-mix\(/.test(value) && !/transparent/.test(value) && /--(ink|canvas)\b/.test(value))) found.push(prop);
+  });
+  return found;
+}
+
 /** How much heavier an icon's line is than the stems of the text beside it. 1 is the same. */
 export function iconWeight(tokens: string, icon: string): number {
   const number = (text: string, pattern: RegExp) => Number(text.match(pattern)?.[1] ?? NaN);
