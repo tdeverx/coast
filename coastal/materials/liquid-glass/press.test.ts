@@ -55,13 +55,16 @@ test('a thread that snaps springs back exactly as a finger that lets go from the
   const size = { width: 44, height: 44 }, dragged = made(size), pulled = made(size);
   dragged.press({ x: 22, y: 22 });
   // The light and the lift belong to a press, so only the way is the same.
-  dragged.move({ x: 422, y: 22 });
+  dragged.move({ x: 142, y: 22 });
   const drag = played(dragged, size, 240, () => {}), far = drag.at(-1)!.x / drag.at(-1)!.wide;
-  pulled.pull(100, 0);
-  const thread = played(pulled, size, 240, () => {}), times = far / (thread.at(-1)!.x / thread.at(-1)!.wide);
+  // As hard as takes it to that same place: the further out, the harder it goes back.
+  const reach = (machine: Machine) => { const at = played(machine, size, 240, () => {}).at(-1)!; return at.x / at.wide; };
+  const tried = made(size); tried.pull(50, 0);
+  pulled.pull((50 * far) / reach(tried), 0);
+  expect(reach(pulled)).toBeCloseTo(far, 3);
   dragged.release(); pulled.letGo();
   const a = played(dragged, size).slice(0, 100), b = played(pulled, size).slice(0, 100);
-  b.forEach(({ x, wide }, i) => expect(((x / wide) * times) / far).toBeCloseTo(a[i].x / a[i].wide / far, 2));
+  b.forEach(({ x, wide }, i) => expect(x / wide / far).toBeCloseTo(a[i].x / a[i].wide / far, 2));
 });
 
 test('a hand that is on it goes first', () => {
@@ -97,4 +100,17 @@ test('glass that goes along bounces as what it goes along with, not as something
   };
   const pill = places(PILL), circle = places({ width: 60, height: 60 });
   circle.forEach(({ x, high }, i) => { expect(x).toBeCloseTo(pill[i].x, 3); expect(high).toBeCloseTo(pill[i].high, 3); });
+});
+
+test('the further it was pulled, the harder it goes back', () => {
+  const past = (hand: number) => {
+    const machine = made(PILL), middle = { x: PILL.width / 2, y: PILL.height / 2 };
+    machine.press(middle);
+    played(machine, PILL, 60, () => machine.move({ x: middle.x + hand, y: middle.y }));
+    const out = xs(played(machine, PILL, 1, () => {})).at(-1)!;
+    machine.release();
+    return -Math.min(...xs(played(machine, PILL))) / out;
+  };
+  expect(past(80)).toBeGreaterThan(past(20));
+  expect(past(320)).toBeGreaterThan(1.5 * past(20));
 });

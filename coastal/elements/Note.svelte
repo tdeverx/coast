@@ -3,7 +3,7 @@
   It has no body of its own. Put it in a surface for a row, or on a blur for a caption.
 -->
 <script lang="ts">
-  import Avatar from './Avatar.svelte';
+  import Heads from './Heads.svelte';
   import Badge from './Badge.svelte';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
@@ -42,9 +42,8 @@
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
   {#if turned}{@render count()}{:else if faces.length || note.art || note.icon}<div class="lead">
-    {#each faces as face (face.name)}<div class="one"><Avatar art={face.art} name={face.name} status={face.status} /></div>{:else}
-      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
-    {/each}
+    {#if faces.length}<Heads {faces} />
+    {:else if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
     {#if note.done !== undefined}<Ring done={note.done} />{/if}
   </div>{/if}
   <div class="words"><Text as="p" role={loud ? 'title' : 'body'} lines={short ? 1 : undefined}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'} lines={short ? 1 : undefined}>{note.line}</Text>{/if}</div>
@@ -77,7 +76,6 @@
   .note:not(.loud) > .open { --corner: calc(var(--outer-corner, var(--radius)) + var(--space-nest)); }
   .note :global(.coastal-surface:not([data-press])) { pointer-events: none; }
   .lead { position: relative; display: flex; flex: none; }
-  .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }
   .turned .words { text-align: end; }
   .room { flex: none; width: var(--size-control); }

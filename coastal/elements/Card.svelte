@@ -16,6 +16,7 @@
   import Button from './Button.svelte';
   import { corners as all, placed, type CardBadge, type Corner, type Corners } from './card';
   import type { IconName } from './Icon.svelte';
+  import Heads from './Heads.svelte';
   import Media from './Media.svelte';
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
@@ -97,7 +98,7 @@
   {#if it.faces?.length}
     {@const many = it.faces.length > 2}
     <Surface material="clear" shape="round" size="small" nest="tight" fit label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
-      <span class="faces">{#each it.faces.slice(0, many ? 1 : 2) as face (face.name)}<span class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></span>{/each}</span>
+      <Heads faces={it.faces.slice(0, many ? 1 : 2)} />
       {#if many}<span class="count"><Text role="small" counts>+{it.faces.length - 1}</Text></span>{/if}
     </Surface>
   {:else}
@@ -157,8 +158,6 @@
   .controls { inset: 0; opacity: 0; visibility: hidden; }
   .middle { position: absolute; inset: 0; display: grid; place-content: center; }
   .more { position: absolute; top: var(--in); right: var(--in); }
-  .faces { display: flex; }
-  .one + .one { margin-inline-start: calc(-1 * var(--space-nest)); }
   .count { margin-inline-end: var(--space-tight); }
   /* As wide as the picture, however long the name is. */
   .words { width: 0; min-width: 100%; }

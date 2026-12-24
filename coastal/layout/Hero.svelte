@@ -30,7 +30,7 @@
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
 
-  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = 5, menu: offers, onopen, onplace, actions }: {
+  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = 5, menu: offers, onopen, onplace, actions, row }: {
     /** What it shows. With more than one they take turns, in this order. */
     titles: Featured[];
     /** Which of them, counted from 0. */
@@ -51,11 +51,13 @@
     onplace?: (id: string, seconds: number) => void;
     /** The `Button`s for a title: the main one first, on clear glass, then icons without glass. */
     actions?: Snippet<[title: Featured]>;
+    /** A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it. */
+    row?: Snippet;
   } = $props();
   const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside();
   const title = $derived(titles[Math.min(shown, titles.length - 1)]);
 
-  // Between the rows it answers like a card. One that runs off both sides of the page has no edge to lift by, so it only takes the tint.
+  // Between the rows it answers like a card. One that runs off both sides of the page has no edge to lift by, so it stays as it is, and only what is on it answers.
   const top = $derived(place === 'top'), card = $derived(place === 'card'), pressed = $derived(!top && !!onopen);
   const whole = useWhole(() => card && pressed), answer = useAnswer(() => pressed, () => false);
   let over = $state(false), near = $state(false);
@@ -152,6 +154,11 @@
     }, { signal, passive: true });
     return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); size(); };
   };
+  /** How high the row in it is. */
+  const holds: Attachment<HTMLElement> = (node) => {
+    const on = node.closest('header')!, stop = resized(() => on.style.setProperty('--more', `${node.offsetHeight}px`), node);
+    return () => { stop(); on.style.removeProperty('--more'); };
+  };
   const focus = (at?: string): Attachment<HTMLImageElement> => (node) => { if (at) node.style.objectPosition = at; };
 </script>
 
@@ -198,26 +205,30 @@
       {/if}
       </div>{/if}
     </div>
-  </div></Plane>
+  </div>
+  {#if row && place === 'across'}<div class="more" {@attach holds}>{@render row()}</div>{/if}</Plane>
 </header>
 {/snippet}
 
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: calc(var(--size-panel) * 1.75); --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
-  [data-place='across'] { height: calc(var(--size-panel) * 1.25); }
+  header { --copy: calc(var(--size-panel) * 1.75); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  [data-place='across'] { height: calc(var(--size-panel) * 1.25 + var(--more)); }
   /* As wide as a wide card would be at that height, and never wider than the page has room for. */
   [data-place='card'] { width: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); height: var(--size-panel); pointer-events: auto; }
   .scene { position: absolute; inset: 0; }
   .scene[data-corner], .open { --corner: var(--radius); --side: var(--size-panel); }
   .scene[data-corner] { overflow: hidden; }
   .open { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
+  .open:not([data-tint]) { background: none; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
   .sky { position: absolute; inset: 0; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .on { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
+  .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
+  /* As far from the foot as from the sides, and from the buttons, which keep that themselves. */
+  .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }
   /* Clear of a `Rail`, which the picture goes on under. */
   .railed .on { padding-inline-end: calc(2 * var(--space-edge) + var(--size-control)); }
   [data-place='card'] .on { gap: var(--space-gap); padding: var(--space-gap); }

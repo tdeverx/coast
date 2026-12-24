@@ -23,11 +23,12 @@
   import Backstage from '../settings/server/Backstage.svelte';
   import { tabsOf } from '../settings/server/tabs';
   import { titleOf as called } from '../settings/titles';
-  import { pageOf, placeOf } from '../title/library';
+  import { alike, pageOf, placeOf } from '../title/library';
   import Collection from '../title/Collection.svelte';
   import Feature from '../title/Feature.svelte';
   import Marks from '../title/Marks.svelte';
   import Poster from '../title/Poster.svelte';
+  import Titled from '../card/Title.svelte';
   import { begin } from '../title/play';
   import { from } from './media';
   import Materials from './review/Materials.svelte';
@@ -119,8 +120,15 @@
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
+<!-- What is in it, where it has episodes, and else more like it. -->
+{#snippet within(item: Title)}
+  {@const season = pageOf(item.id)?.page.seasons?.[0]}
+  {#if season}<Section title={season.name}>{#each season.episodes as one, at (one.id)}<Titled guide kind="episode" caption owner={hub.me === 'morgan'} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => open(item.id)} onplay={(start) => begin(playback, item, { season, at }, start)} />{/each}</Section>
+  {:else}<Section title="More like this">{@render cards(alike(item))}</Section>{/if}
+{/snippet}
 {#snippet between(item: Title, place: 'across' | 'card')}
-  <Feature title={item} {place} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} />
+  {#snippet row()}{@render within(item)}{/snippet}
+  <Feature title={item} {place} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} {row} />
 {/snippet}
 
 {#snippet page(titles: Titles, others: Title[], leads: Featured[], here: boolean)}

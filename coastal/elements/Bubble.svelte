@@ -10,9 +10,9 @@
   import Shimmer from '../materials/Shimmer.svelte';
   import Swap from '../materials/Swap.svelte';
   import Avatar from './Avatar.svelte';
+  import Heads from './Heads.svelte';
   import Button from './Button.svelte';
   import type { ChatLine, Reaction, Who } from './chat';
-  import Media from './Media.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   let { line, you, at = 'left', connected, reactions, onreact, onjoin, onclick }: {
@@ -43,7 +43,7 @@
 </script>
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
-{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : undefined} what={count ? felt : undefined} fit>{#snippet children(what)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<span class="heads">{#each what.heads as one (one.name)}<span><Media shape="circle" size="fill" art={one.art} name={one.name} /></span>{/each}</span>{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/snippet}</Swap></span>{/snippet}
+{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : undefined} what={count ? felt : undefined} fit>{#snippet children(what)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/snippet}</Swap></span>{/snippet}
 {#snippet says()}<Swap id={line.writing ? 'dots' : 'words'} what={line} fit>{#snippet children(what)}{#if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
 
 <Surface material="glass" nest fit tinted={!line.from} holds {label} busy={line.writing} {connected} expanded={line.writing ? undefined : !!reactions} {onjoin} {onclick}>
@@ -71,11 +71,6 @@
   .words { display: block; max-width: calc(min(100cqw, var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
   /* As high as the words that come. */
   .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
-  /* Each a little over the next, with a clear edge between the two. */
-  .heads { --next: calc(1.5 * var(--size-icon) - var(--space-tight)); display: flex; }
-  .heads > span { width: var(--size-icon); height: var(--size-icon); }
-  .heads > span + span { margin-inline-start: calc(-1 * var(--space-tight)); }
-  .heads > span:not(:last-child) { mask: radial-gradient(circle at var(--next) calc(var(--size-icon) / 2), transparent calc(var(--size-icon) / 2 + var(--size-line)), var(--canvas) calc(var(--size-icon) / 2 + var(--size-line) * 1.25)); }
   /* With nothing in it, it takes no room: what comes brings its own, and what the words kept at their end. */
   .signs { display: block; flex: none; }
   .felt { display: block; }
