@@ -1,6 +1,7 @@
 <!-- What something is called, as large as it can be: its logo when it has one, or else its name, in the largest size that takes two lines. -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
+  import { resized } from '../materials/resized';
   import Text from './Text.svelte';
   let { name, logo, as = 'h1' }: {
     name: string;
@@ -12,12 +13,10 @@
   let broken = $state<string>(), wide = $state(0), size = $state(0), body = $state<HTMLElement>();
   const picture = $derived(logo && logo !== broken ? logo : undefined);
   const measure: Attachment<HTMLElement> = (node) => {
-    const read = () => { wide = node.clientWidth; };
-    const watch = new ResizeObserver(read);
-    watch.observe(node);
+    const stop = resized(() => { wide = node.clientWidth; }, node);
     // The letters of the page may come later than the page.
     void document.fonts.ready.then(() => { size = 0; });
-    return () => watch.disconnect();
+    return stop;
   };
   /** Another name, or another width, is measured anew, from the largest size down. */
   const about = $derived(`${wide} ${picture ?? ''} ${name}`);

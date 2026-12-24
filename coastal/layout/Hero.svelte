@@ -14,6 +14,7 @@
   import { useLink, useMotion } from '../materials/linked.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
+  import { resized } from '../materials/resized';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
@@ -96,8 +97,8 @@
   const watch: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, calm = matchMedia('(prefers-reduced-motion: reduce)');
     const sight = new IntersectionObserver((entries) => { const last = entries.at(-1)!; insight = last.isIntersecting && last.intersectionRatio >= 0.3; }, { threshold: [0, 0.3] });
-    const size = new ResizeObserver(() => { narrow = node.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); });
-    sight.observe(node); size.observe(node);
+    const size = resized(() => { narrow = node.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); }, node);
+    sight.observe(node);
     const look = () => { front = !document.hidden; };
     look();
     document.addEventListener('visibilitychange', look, { signal });
@@ -122,7 +123,7 @@
       start = undefined;
       if (Math.abs(x) > 45 && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
     }, { signal, passive: true });
-    return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); size.disconnect(); };
+    return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); size(); };
   };
   const focus = (at?: string): Attachment<HTMLImageElement> => (node) => { if (at) node.style.objectPosition = at; };
 </script>

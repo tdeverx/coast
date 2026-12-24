@@ -7,6 +7,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
+  import { resized } from '../materials/resized';
   import { filled, type Part } from './crop';
   let { src, part, wait = false, from = 0, play = false, sound = false, onplay, onend, onfail, onplace, ongone }: {
     src: string;
@@ -34,11 +35,7 @@
   const place = $derived(filled(size, room, part)), ready = $derived(!!place && !wait);
   const shows = $derived(play && runs);
 
-  const measure: Attachment<HTMLElement> = (node) => {
-    const watch = new ResizeObserver(() => { room = { width: node.clientWidth, height: node.clientHeight }; });
-    watch.observe(node);
-    return () => watch.disconnect();
-  };
+  const measure: Attachment<HTMLElement> = (node) => resized(() => { room = { width: node.clientWidth, height: node.clientHeight }; }, node);
   const load: Attachment<HTMLVideoElement> = (node) => {
     video = node;
     // Told to the element itself, or a browser may hold back one that starts without being asked.
