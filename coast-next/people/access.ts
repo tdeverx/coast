@@ -79,6 +79,8 @@ export type Areas = Record<string, Level>;
 export const newAdmin = (): Areas => ({ people: 'change', requests: 'change', automations: 'view', services: 'view', server: 'view' });
 
 export type Role = 'owner' | 'admin' | 'member';
+/** How far someone gets into an area. The owner gets everywhere. */
+export const levelOf = (who: { role: Role; areas: Areas }, area: string): Level => (who.role === 'owner' ? 'change' : who.role === 'admin' ? who.areas[area] : 'hidden');
 type Someone = { id: string; role: Role; areas: Areas };
 /** Whether `who` may change `whom`. Only the owner changes an admin, and nobody changes the owner or their own access as an admin. */
 export const mayChange = (who: Someone, whom: Someone) => who.role === 'owner' || (who.role === 'admin' && who.areas.people === 'change' && whom.role === 'member');

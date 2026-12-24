@@ -1,50 +1,31 @@
 import type { ComponentProps } from 'svelte';
-import type { IconName, Switcher } from '../../coastal';
+import type { Switcher } from '../../coastal';
+import type { Group, Setting, Value } from './kinds';
+import { jellyfin } from './jellyfin';
+import { server } from './server';
+import { connected, logins } from './services';
+import { yours } from './yours';
 
 /**
- * The few settings that are worth changing on the way to something else. Everything that shows a setting takes it from
- * here, like the sidebar and the search bar, so it has the same name, icon and choices everywhere.
- * `keeps` says which of Coast's preferences it is. The rest are on the settings page itself.
+ * Every setting there is. Everything that shows one takes it from here, like the settings page, the sidebar and the
+ * search bar, so it has the same name, icon and choices everywhere. `keeps` says which of Coast's preferences it is.
  */
-type Choice = { value: string; label: string };
-type Kind =
-  | { kind: 'switch'; start: boolean }
-  | { kind: 'choice'; options: Choice[]; start: string }
-  | { kind: 'several'; options: Choice[]; start: string[]; all: string; none: string }
-  | { kind: 'slider'; start: number };
-export type Setting = Kind & {
-  id: string;
-  label: string;
-  icon: IconName;
-  /** The preferences in Coast it sets. */
-  keeps: string[];
-  /** Other words someone might search for. */
-  also: string;
-  /** Not for a managed profile, which has no such preference. */
-  own?: boolean;
-  /** Only means something while this one is on. */
-  needs?: string;
-};
+export type { Group, Setting } from './kinds';
+export { server, yours };
 
-export const groups: { name: string; settings: Setting[] }[] = [
-  { name: 'Playback', settings: [
-    { id: 'next', label: 'Autoplay', icon: 'autoplay', kind: 'switch', start: true, own: true, keeps: ['autoplayNext'], also: 'play next episode automatically' },
-    { id: 'original', label: 'Original audio', icon: 'volume', kind: 'switch', start: true, own: true, keeps: ['preferOriginalAudio'], also: 'language dub sound' },
-    { id: 'subtitles', label: 'Subtitles', icon: 'subtitles', kind: 'choice', start: 'auto', own: true, keeps: ['subtitlesAlways', 'subtitlePrompt'], also: 'captions language',
-      options: [{ value: 'auto', label: 'Automatic' }, { value: 'ask', label: 'Ask me' }, { value: 'always', label: 'Always' }] },
-  ] },
-  { name: 'People', settings: [
-    { id: 'audience', label: 'Who sees you', icon: 'user', kind: 'choice', start: 'friends', own: true, keeps: ['social.audience'], also: 'profile privacy visibility who sees private public',
-      options: [{ value: 'public', label: 'Everyone' }, { value: 'friends', label: 'Friends' }, { value: 'private', label: 'Only you' }] },
-    { id: 'notify', label: 'Notifications', icon: 'bell', kind: 'several', all: 'All', none: 'None', own: true, keeps: ['socialNotifications'], also: 'notify alerts quiet silent',
-      start: ['friend-accepted', 'recommendation', 'reaction', 'synced-invite'],
-      options: [{ value: 'friend-accepted', label: 'New friends' }, { value: 'recommendation', label: 'Recommendations' }, { value: 'reaction', label: 'Reactions' }, { value: 'synced-invite', label: 'Party invites' }] },
-  ] },
-  { name: 'Look', settings: [
-    { id: 'weather', label: 'Seasonal effects', icon: 'snow', kind: 'switch', start: true, keeps: ['seasonalEffects.mode'], also: 'snow rain weather' },
-    { id: 'strength', label: 'Strength', icon: 'sliders', kind: 'slider', start: 65, needs: 'weather', keeps: ['seasonalEffects.mix.intensity'], also: 'snow rain amount intensity' },
-  ] },
-];
+/** The few that are worth changing on the way to something else, under the name of the tab the rest is in. */
+export const groups = yours.map(({ label, groups }) => ({ name: label, settings: groups.flatMap(({ settings }) => settings).filter(({ near }) => near) })).filter(({ settings }) => settings.length);
+
+export type Found = Setting & {
+  /** The tab it is in, and how to get there. */
+  in: string; path: string[];
+};
+const places = (side: string, tabs: typeof yours): Found[] => tabs.flatMap((tab) => tab.groups.flatMap((group) => group.settings.map((setting) => ({ ...setting, in: tab.label, path: [side, tab.id, ...(group.id.startsWith('mix-') ? ['mix'] : [])] }))));
+const ofServices = (side: string, services: typeof logins): Found[] => services.flatMap(({ id, name, groups }) => groups.flatMap(({ settings }) => settings.map((setting) => ({ ...setting, in: name, path: [side, 'services', id] }))));
+export const all: Found[] = [...places('you', yours), ...ofServices('you', logins), ...places('server', server), ...ofServices('server', connected)];
+
+const named = new Map<string, Group>([...[...yours, ...server, ...logins, ...connected].flatMap(({ groups }) => groups), ...jellyfin].map((group) => [group.id, group]));
+export const group = (id: string) => named.get(id)!;
 
 /** Open: friends can join whatever you are watching, without an invite. */
 export const statuses = [
@@ -53,13 +34,31 @@ export const statuses = [
   { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' },
 ] satisfies ComponentProps<typeof Switcher>['statuses'];
 
-type Value = boolean | string | string[] | number;
+const starts = Object.fromEntries(all.map(({ id, start }) => [id, start]));
+const same = (one: Value, other: Value) => (Array.isArray(one) && Array.isArray(other) ? [...one].sort().join() === [...other].sort().join() : one === other);
+/** What a list of settings is set to. */
+export class Values {
+  now = $state<Record<string, Value>>({});
+  constructor(private list: Setting[]) { this.now = Object.fromEntries(list.map(({ id, start }) => [id, start])); }
+  of = (settings: Setting[], managed: boolean) => settings.filter((setting) => !(managed && setting.own));
+  off = ({ needs }: Setting): boolean => { const other = needs && this.list.find(({ id }) => id === needs); return !!other && (!this.now[other.id] || this.off(other)); };
+  changed = ({ id, start }: Setting) => !same(this.now[id], start);
+}
+export const jellyfinOf = () => new Values(jellyfin.flatMap(({ settings }) => settings));
 /** What everything is set to. Kept for as long as the page is open. */
-export class Settings {
-  now = $state<Record<string, Value>>(Object.fromEntries(groups.flatMap((group) => group.settings.map(({ id, start }) => [id, start]))));
+export class Settings extends Values {
   /** How you are, one of `statuses`. The hub and the search both set it. */
   status = $state('online');
-  /** The groups that have something in them for whoever is in use. */
-  for = (managed: boolean) => groups.map((group) => ({ ...group, settings: group.settings.filter((setting) => !(managed && setting.own)) })).filter((group) => group.settings.length);
-  off = (setting: Setting) => !!setting.needs && !this.now[setting.needs];
+  /** What was set before everything went back to how it started. */
+  before = $state.raw<Record<string, Value>>();
+  /** The groups in the sidebar that have something in them for whoever is in use. */
+  for = (managed: boolean) => groups.map((group) => ({ ...group, settings: this.of(group.settings, managed) })).filter((group) => group.settings.length);
+  constructor() { super(all); }
+  /** Everything someone set for themselves, back to how it started. Doing it again brings it all back. */
+  over = () => {
+    if (this.before) { this.now = { ...this.now, ...this.before }; this.before = undefined; return; }
+    const mine = all.filter(({ path }) => path[0] === 'you').map(({ id }) => id);
+    this.before = Object.fromEntries(mine.map((id) => [id, this.now[id]]));
+    this.now = { ...this.now, ...Object.fromEntries(mine.map((id) => [id, starts[id]])) };
+  };
 }

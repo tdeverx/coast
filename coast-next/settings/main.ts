@@ -1,4 +1,4 @@
 import { mount } from 'svelte';
-import Hub from '../hub/Hub.svelte';
+import Shown from './Shown.svelte';
 
-mount(Hub, { target: document.body, props: { at: 'settings' } });
+mount(Shown, { target: document.body });

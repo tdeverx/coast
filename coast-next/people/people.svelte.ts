@@ -129,6 +129,14 @@ export class People {
     this.#write(who.name, 'Deleted');
   }
 
+  /** A new profile in someone's home, with the same as the others in it. */
+  born(of: Someone): string {
+    const id = `profile-${this.#next}`;
+    this.all.push({ ...someone('New profile', of.group), id, seen: 'Not yet', home: { of: of.name, limits: { age: '12' } } });
+    this.#write('New profile', `In ${of.name}’s home`);
+    return id;
+  }
+
   settle(ask: Asked, yes?: { value: string; until: string }) {
     const who = this.one(ask.who)!;
     if (yes) this.except(who, ask.right, yes.value, yes.until); else this.#write(`${rightOf(ask.right).label} for ${who.name}`, 'Declined');
