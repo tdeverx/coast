@@ -14,6 +14,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `fit` | `boolean` | `false` | As wide as what is inside. Without it, as wide as there is room. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `expanded` | `boolean` |  | Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. |
 | `disabled` | `boolean` | `false` | Cannot be used now. |
 | `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |

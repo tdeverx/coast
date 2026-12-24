@@ -73,13 +73,14 @@
 </script>
 
 <div class="pill" class:small class:saying={!!said.front} class:dropping={!!said.front && !small} inert={!shown} {@attach room} {@attach fade(() => shown)}>
-  <Group at="top">
+  <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
+  <Group at="top" gap={small ? 'nest' : 'gap'}>
     {@render beside?.()}
     <Surface material="glass" shape="circle" size="row" nest connected={!next || small} label={drop && `Next, ${drop.title}`} onclick={() => next && said.pick(next)}>
       <span class="drop">{#if drop?.faces?.[0] ?? drop?.art}<Media size="control" shape="circle" art={drop?.faces?.[0]?.art ?? drop?.art} name="" />{:else if drop?.icon}<Icon name={drop.icon} />{/if}</span>
     </Surface>
     <div class="body" {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
-      <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} {pressed} onclick={said.front?.open ?? onclick}>
+      <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
         <div role="status">
           <Swap id={said.key ?? 'rest'} what={said.front ?? 'rest'} fit>
             {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what)} more={small ? said.others.length : 0} /></div>{/if}{/snippet}
@@ -104,7 +105,8 @@
   }
   .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
   /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
-  .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }
+  .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
+  .small:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }
   /* More than fits goes out on the left, never on the right. */
   .pill > :global(.coastal-group) { flex: none; }
   .drop { display: contents; }

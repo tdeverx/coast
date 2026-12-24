@@ -8,7 +8,7 @@
   import { drawn } from '../materials/materials';
   import { tintOf, useAnswer } from '../materials/answer.svelte';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, pressed, disabled = false, busy = false, interactive, connected, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, pressed, expanded, disabled = false, busy = false, interactive, connected, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -25,6 +25,8 @@
     label?: string;
     /** On or off, for anything that switches. */
     pressed?: boolean;
+    /** Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. */
+    expanded?: boolean;
     /** Cannot be used now. */
     disabled?: boolean;
     /** Is doing it. Cannot be pressed again meanwhile. */
@@ -53,14 +55,14 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" bind:this={under} aria-label={label} aria-pressed={pressed} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside">{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside">{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? !!onclick} {connected} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? !!onclick} {connected} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} role={button ? 'button' : undefined} type={button ? 'button' : undefined}>{@render inside()}</svelte:element>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} role={button ? 'button' : undefined} type={button ? 'button' : undefined}>{@render inside()}</svelte:element>
 {/if}
 
 <style>
