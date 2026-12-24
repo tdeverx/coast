@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The blur and the dark that words on a picture stand on, as in Everyday Coast's hero. It covers the picture it lies over. Under the words the picture keeps its light and only loses its detail, and on the other side it runs into the page. The blur goes on past the left of it by `--space-section`. Let the picture do that too, so there is something real to blur there.
+The blur and the dark that words on a picture stand on, as in Everyday Coast's hero. It covers the picture it lies over. Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page. The blur goes on past the left of it by `--space-section`. Let the picture do that too, so there is something real to blur there.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
