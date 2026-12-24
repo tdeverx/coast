@@ -1,0 +1,66 @@
+<!-- The top of the hub: who you are, switching, and the buttons that break off from the pill. The rows are blank on purpose. -->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Switcher, Text } from '../../coastal';
+  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { from } from '../for-you/media';
+  import { untrack } from 'svelte';
+  import { people, start, statuses, unlock } from './people';
+
+  let { page, open = true, switching = false }: {
+    /** Another page behind it. */
+    page?: Snippet;
+    open?: boolean;
+    /** Starts with the switcher open. */
+    switching?: boolean;
+  } = $props();
+  let hub = $state(untrack(() => open)), who = $state(untrack(() => switching)), me = $state('morgan'), status = $state('online');
+  // The room the pill takes at rest, and with its buttons, for what stands left of it in other layers.
+  let rest = $state(0), room = $state(0);
+  const titles = $derived(from(start[me]));
+  const flip = () => { hub = !hub; if (!hub) who = false; };
+  const none = () => {};
+</script>
+
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub) flip(); }} />
+
+{#snippet lead()}<Hero art={titles[0].wide}><Stack gap="nest"><Text as="h1" role="hero">{titles[0].name}</Text></Stack></Hero>{/snippet}
+{#snippet content()}
+  {#if page}{@render page()}{:else}<Page hero={lead}>
+    <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
+  </Page>{/if}
+{/snippet}
+
+{#snippet bar()}
+  <Bar leave={rest}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+{/snippet}
+
+{#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
+
+{#snippet side()}
+  <Side label="Your hub" open={hub} covered={who}>
+    {#snippet header()}
+      <Switcher {people} bind:value={me} bind:open={who} {unlock} bind:status statuses={me === 'backstage' ? undefined : statuses} leave={room}>
+        <Cells>
+          <Cell icon="friends" label="Manage profiles" opens onclick={none} />
+          <Cell icon="logout" label="Log out" onclick={none} />
+        </Cells>
+      </Switcher>
+    {/snippet}
+    <Stack gap="nest">{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack>
+  </Side>
+{/snippet}
+
+{#snippet pill()}
+  <Pill label="Your hub" pressed={hub} onclick={flip} bind:width={rest} bind:reach={room}>
+    {#snippet beside()}
+      <Button bare icon="bell" label="Activity" connected={!hub} onclick={none} />
+      <Button bare icon="settings" label="Settings" connected={!hub} onclick={none} />
+    {/snippet}
+    <Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} />
+  </Pill>
+{/snippet}
+
+<Frame {content} {bar} {blur} hub={side} {pill} />
+<FrameRate />

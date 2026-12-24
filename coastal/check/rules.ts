@@ -12,7 +12,7 @@ const colour = /#[\da-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|
 const tokenOnly: Record<string, RegExp> = {
   'font': /^(var\(--text-[\w-]+\)|inherit)$/,
   'letter-spacing': /^var\(--tracking-[\w-]+\)$/,
-  'opacity': /^(0|1|var\(--opacity-[\w-]+\))$/,
+  'opacity': /^(0|1)$/,
   'transition': /^(none|(?:(?:color|background) var\(--motion\)(?:,\s*)?)+)$/,
   'border-radius': /^(0|inherit|var\(--(radius-round|corner)\))$/,
   'corner-shape': /^inherit$/,
@@ -25,7 +25,6 @@ const never = /^(z-index|font-(size|weight|family|style)|line-height|filter|back
 const unseen: Record<string, RegExp> = {
   'animation': /^[\w-]+ var\(--motion-shimmer\) linear infinite$/,
   'transition': /^opacity var\(--motion\)$/,
-  'opacity': /^calc\(100% - var\(--opacity-shimmer\)\)$/,
 };
 
 const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length;
@@ -41,6 +40,10 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
     if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
+    // A picture behind everything, not ink.
+    if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && value === 'var(--opacity-shade)') return;
+    // How much ink there is comes from one place. Two pieces have words the glass or nothing at all draws for them.
+    if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/Segmented\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -128,6 +131,9 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
       if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
+      if (match[2] === 'mask-image' && file.endsWith('materials/Fade.svelte')) continue;
+      // The picture in a strip comes up on that same curve.
+      if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('materials/Shimmer.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
@@ -141,6 +147,9 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (from.startsWith('../../')) add(match.index, `the kit stands on its own, it cannot reach ${from}`);
     }
   }
+  // A level of ink is worked out from the state, never picked, and only text and icons take it.
+  if (file !== 'materials/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
+  if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
@@ -153,7 +162,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['outer-corner', 'outer-height', 'corner', 'side'];
+const shared = ['share', 'share-quiet', 'outer-corner', 'outer-height', 'outer-gap', 'corner', 'side'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

@@ -1,0 +1,23 @@
+# Cells
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Lines that belong together, on one piece of glass. Every `Cell` in it is as round as the glass allows.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `material` | `'glass' \| 'fill'` | `'glass'` | A fill is for cells that already stand in glass. |
+| `children` | `Snippet` | required | Each one a `Cell`. |
+
+<!-- /options -->
+
+## Use
+
+```svelte
+<Cells>
+  <Cell icon="friends" label="Manage profiles" opens onclick={manage} />
+  <Cell icon="logout" label="Log out" onclick={leave} />
+</Cells>
+```
+
+One piece of glass for lines that belong together, never one each. Lines that do not belong together go in another `Cells`, `nest` apart.

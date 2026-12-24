@@ -31,6 +31,6 @@ While something loads, round the whole block. That is one light and one cost, ho
 In the colour of a picture: `<Shimmer on colour={accent}>`.
 
 - What is inside is drawn a second time, hidden from screen readers. Text, icons and empty shapes only, never a button or glass.
-- While it shines the ink steps back a little, and is whole again where the light passes.
+- Where the light passes there is 20 points more ink: 80% becomes whole, and busy goes from 40% to 60%. On its own, outside a control, the ink steps back to 80% first.
 - What loads still says so itself, with `aria-busy`. With reduced motion there is no light at all.
 - Glass over a shimmer shows the ink without the light.

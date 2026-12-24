@@ -1,29 +1,34 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
-  Its content scrolls under the blur at both ends, right to the edge.
+  Its content scrolls under the blur at both ends, right to the edge. A header stays put over all of it.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Edge from './Edge.svelte';
-  let { open, label, children }: {
+  let { open, label, header, covered = false, children }: {
     open: boolean;
     label: string;
+    /** Stays put along the top, and may take the whole side. It places itself. */
+    header?: Snippet;
+    /** The header has the whole side, so the content steps out of sight and out of reach. */
+    covered?: boolean;
     children: Snippet;
   } = $props();
-  const { slide } = useMotion();
+  const { slide, fade } = useMotion();
 </script>
 
 <aside aria-label={label}>
   <div class="body" inert={!open} {@attach slide(() => open, 'push')}>
     <Plane past>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-      <div class="column" role="group" aria-label={label} tabindex="0">{@render children()}</div>
+      <div class="column" role="group" aria-label={label} tabindex="0" inert={covered} {@attach fade(() => !covered)}>{@render children()}</div>
     </Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     <Edge at="top" falloff="left" />
     <Edge at="bottom" falloff="left" />
+    {#if header}<Plane>{@render header()}</Plane>{/if}
   </div>
 </aside>
 
@@ -47,6 +52,8 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
     pointer-events: auto;
+    opacity: 0;
+    visibility: hidden;
   }
   /* A section runs past the margins by itself, as it does on the page. */
   .column > :global(:not(section)) { margin-inline: var(--space-edge); }

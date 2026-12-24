@@ -49,6 +49,8 @@ export interface LensMachine {
   layout(layout: LensLayout): void;
   /** A pointer hovers over segment `index`, or over none (null). */
   hover(index: number | null): void;
+  /** Coast: lifts the whole bar while a pointer is over it, through a press as well. Only for "tabBar". */
+  raise(on: boolean): void;
   /**
    * A finger or pointer went down on segment `index` at `point` (bar px); `now` is
    * performance.now() in ms.
@@ -164,7 +166,7 @@ export function createLensMachine(
 
   const hovered = (): number | null => {
     const index = hover.index;
-    if (!quiet || index === null || contact || lift.progress > 0.001 || index === selected)
+    if (index === null || contact || lift.progress > 0.001 || index === selected)
       return null;
     if (index < 0 || index >= layout.segments.length || layout.disabled?.[index]) return null;
     return index;
@@ -210,6 +212,9 @@ export function createLensMachine(
     },
     hover(index) {
       hover.index = index;
+    },
+    raise(on) {
+      if (!quiet) platter.hover(on);
     },
     press(index, point, now = performance.now()) {
       if (layout.disabled?.[index] || !layout.segments[index]) return;
@@ -317,7 +322,12 @@ export function createLensMachine(
         height: (face.height + 16 * lift.expansion) * flex.sy * sy,
       });
       const hoverFace = faceAt(hover.x.value);
-      const hoverBox: Box = { ...hoverFace, x: hover.x.value };
+      const hoverBox: Box = {
+        x: body.x + (hover.x.value - bar.x) * sx,
+        y: body.y + (hoverFace.y - bar.y) * sy,
+        width: hoverFace.width * sx,
+        height: hoverFace.height * sy,
+      };
       const progress = lift.progress;
       const hoverAlpha = clamp(hover.alpha.value, 0, 1);
       return {
