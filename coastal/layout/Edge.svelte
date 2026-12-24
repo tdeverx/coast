@@ -37,7 +37,7 @@
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share)}>
-    {#if shade}<div class="dark"><Shade edge={at} /></div>{/if}
+    {#if shade}<div class="dark"><Shade edge={at} /></div>{#if at === 'left' || at === 'right'}<div class="dark whole"><Shade /></div>{/if}{/if}
   </Material>
 </div>
 
@@ -55,6 +55,8 @@
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   .edge[data-by='focus'] { translate: none; }
   .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
+  /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
+  .whole { width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
   /* Only as far as the screen goes, so it stands in sight as a whole. */
   [data-at='bottom'] > .art { bottom: var(--space-section); }
   [data-at='top'] > .art { top: var(--space-section); }

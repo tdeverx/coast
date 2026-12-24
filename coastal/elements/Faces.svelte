@@ -173,8 +173,9 @@
     touch-action: pan-y;
     user-select: none;
   }
-  .open { pointer-events: auto; cursor: grab; }
-  .open:active { cursor: grabbing; }
+  /* Only the dial itself is taken by the hand, never what stands beside the stack above it. */
+  .open::before { content: ''; position: absolute; inset: calc(var(--size-control) + var(--space-gap)) 0 0; pointer-events: auto; cursor: grab; }
+  .open:active::before { cursor: grabbing; }
   button {
     /* Its place on the dial, counted from the middle, and in the stack, counted from the top. */
     --at: 0;
