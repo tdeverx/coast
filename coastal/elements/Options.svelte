@@ -35,4 +35,6 @@
 
 <style>
   .options { -webkit-touch-callout: none; }
+  /* A finger that stays put asks for the menu, not for the words under it. */
+  @media (pointer: coarse) { .options { user-select: none; -webkit-user-select: none; } }
 </style>

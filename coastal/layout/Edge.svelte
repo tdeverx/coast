@@ -56,7 +56,8 @@
   [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
-  .edge[data-by='focus'] { translate: none; }
+  /* Away, there is none of it: its picture is in sight by itself, so hiding what it stands in does not hide it. */
+  .edge[data-by='focus'] { --here: 0; translate: none; }
   .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
   /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
   .throughout { width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }

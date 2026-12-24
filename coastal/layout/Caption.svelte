@@ -55,5 +55,5 @@
   .room { --beside: calc(var(--width-side) - var(--space-edge)); translate: calc(var(--beside) / -2); margin-inline: auto; }
   .aside { max-width: calc(100% - var(--beside)); }
   .place { display: grid; grid-template-columns: fit-content(100%); justify-content: center; align-items: end; height: 100%; }
-  .words { min-width: 0; pointer-events: auto; touch-action: none; user-select: none; }
+  .words { min-width: 0; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 </style>

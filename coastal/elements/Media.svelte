@@ -15,11 +15,12 @@
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>{#if art}<img src={art} alt={name} draggable="false" />{:else if shape === 'circle' && name}<Text role={size === 'control' ? 'small' : 'title'}>{[...name][0]}</Text>{/if}</div>
 
 <style>
-  .media { height: var(--size-card); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; }
+  .media { position: relative; height: var(--size-card); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
   [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
   [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* Out of the flow, or Safari makes whatever stands round it as wide as the file is. */
+  img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

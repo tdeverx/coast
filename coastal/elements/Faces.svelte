@@ -183,6 +183,7 @@
     pointer-events: none;
     touch-action: pan-y;
     user-select: none;
+    -webkit-user-select: none;
   }
   /* Only the dial itself is taken by the hand, never what stands beside the stack above it. */
   .open::before { content: ''; position: absolute; inset: calc(var(--size-control) + var(--space-gap)) 0 0; pointer-events: auto; cursor: grab; }

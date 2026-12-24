@@ -144,6 +144,11 @@ test('scripts and CSS mean the same screens', () => {
   expect(px('size-panel') + 2 * px('space-edge')).toBe(SIDE);
 });
 
+test('what Safari only knows by its old name is written both ways', () => {
+  expect(styles('a { user-select: none }')).toBe(1);
+  expect(styles('a { user-select: none; -webkit-user-select: none }')).toBe(0);
+});
+
 test('what is said once is not said again by hand', () => {
   for (const css of ['a { text-overflow: ellipsis }', 'a { -webkit-line-clamp: 2 }', 'a { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent) }']) expect(styles(css)).toBe(1);
   expect(file('<script>let small = innerWidth <= 640;</script><b></b>', 'kit')).toBe(1);
