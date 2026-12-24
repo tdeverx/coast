@@ -88,6 +88,8 @@ export function createPacer(options: PacerOptions): Pacer {
     tripwire?.arm();
   };
 
+  let steppedFor: CSSNumberish | null = null;
+
   const tick = (vsyncAt?: number, immediate = false) => {
     frame = 0;
     if (destroyed || !running) return;
@@ -111,13 +113,18 @@ export function createPacer(options: PacerOptions): Pacer {
     woken = false;
     lastPollAt = now;
     const { draw: wants, awake } = options.wants(now);
-    const dt = Math.min(Math.max(0, now - lastStepAt), loop.stepCapMs) / 1000;
+    // Coast: motion takes one step for each picture on the screen, however often it is drawn. A second one
+    // would change the page again, and what watches the page would ask for the next, over and over.
+    const screen = document.timeline.currentTime;
+    const again = immediate && screen !== null && screen === steppedFor;
+    const dt = again ? 0 : Math.min(Math.max(0, now - lastStepAt), loop.stepCapMs) / 1000;
     if (
       wants &&
       (immediate || now - lastDrawAt >= minFrame()) &&
       options.inFlight() < loop.framesInFlight
     ) {
-      lastStepAt = Math.max(lastStepAt, now);
+      if (!again) lastStepAt = Math.max(lastStepAt, now);
+      steppedFor = screen;
       const previous = lastDrawAt;
       lastDrawAt = now;
       const late = now - previous - iosFrameMs + behind;

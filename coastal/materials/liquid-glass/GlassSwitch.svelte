@@ -6,6 +6,7 @@
   import { forecast, lookAhead } from './vendor/scene/ios/forecast';
   import { capture, clickGuard, controlDragPad, controlSurface, fitThumbFace, glideStyle, pointIn, reducedMotion } from './control-surface.svelte';
   import { placeThumb, thumbRoom, thumbStage, thumbTransform } from './thumb-stage.svelte';
+  import { resized } from '../resized';
 
   type Props = Omit<HTMLButtonAttributes, 'children' | 'value' | 'name' | 'onchange'> &
     Pick<SurfaceOptions, 'material'|'optics'|'appearance'|'specular'> & {
@@ -125,12 +126,9 @@
   $effect(() => { if (disabled && machine.pressed) stop(false); });
   $effect(() => {
     if (!root || !thumb) return;
-    const observer = new ResizeObserver(() => { measure(); renderer.wake(); });
-    observer.observe(root);
-    observer.observe(thumb);
     measure();
     renderer.wake();
-    return () => observer.disconnect();
+    return resized(() => { measure(); renderer.wake(); }, root, thumb);
   });
 </script>
 

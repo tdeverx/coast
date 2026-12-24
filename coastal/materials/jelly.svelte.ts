@@ -7,6 +7,7 @@ import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMach
 import { resolveColor } from './liquid-glass/vendor/core/color';
 import type { Rgba } from './liquid-glass/vendor/protocol';
 import type { Rect } from './liquid-glass/vendor';
+import { resized } from './resized';
 
 type Point = { x: number; y: number };
 const CLEAR: Rgba = [0, 0, 0, 0];
@@ -156,8 +157,9 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   $effect(() => {
     const node = track();
     if (!node || !glass.handle) return;
-    const watch = () => { size.disconnect(); size.observe(node); for (const item of choices(node)) size.observe(item); };
-    const size = new ResizeObserver(() => measure());
+    const sized = () => measure();
+    let still = () => {};
+    const watch = () => { still(); still = resized(sized, node, ...choices(node)); };
     const list = new MutationObserver(() => { watch(); measure(); });
     watch();
     list.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
@@ -183,7 +185,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     }, { signal });
     for (const name of ['pointercancel', 'lostpointercapture'] as const) node.addEventListener(name, (event) => { if (mine(event)) { end(false); point(null); } }, { signal });
     view?.()?.addEventListener('scroll', () => measure(), { signal, passive: true });
-    return () => { stop.abort(); size.disconnect(); list.disconnect(); };
+    return () => { stop.abort(); still(); list.disconnect(); };
   });
   $effect(() => {
     const index = at();

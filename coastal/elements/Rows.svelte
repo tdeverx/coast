@@ -11,6 +11,7 @@
   import Note from './Note.svelte';
   import { reads, rowsAfter, type NoteContent, type Row } from './note';
   import Surface from './Surface.svelte';
+  import { resized } from '../materials/resized';
   let { notes, label }: {
     /** In the order they stand. Take one out and it leaves, hand over a new one with the same `id` and it changes. */
     notes: NoteContent[];
@@ -42,9 +43,8 @@
   /** How much room it takes with the gap under it, and once it takes none any more it is taken out. */
   const place = (id: string): Attachment<HTMLElement> => (node) => {
     const gap = parseFloat(getComputedStyle(node.parentElement!).rowGap) || 0;
-    const size = new ResizeObserver(() => { heights[id] = node.offsetHeight + gap; });
-    size.observe(node);
-    return () => { size.disconnect(); delete heights[id]; };
+    const still = resized(() => { heights[id] = node.offsetHeight + gap; }, node);
+    return () => { still(); delete heights[id]; };
   };
   const room = (row: Row) => (row.open ? 0 : -(heights[row.note.id] ?? 0));
   const closed = (id: string) => { rows = rows.filter((row) => row.note.id !== id || row.open); };
