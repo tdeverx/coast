@@ -6,7 +6,7 @@ A chat over whatever is on the screen. At rest it is a small pill in a corner. P
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `lines` | `ChatLine[]` | required | Everything said, the newest last. |
+| `lines` | `ChatLine[]` | required | Everything said, the newest last. What someone is still writing stands after that, with `writing`. |
 | `you` | `Who` |  | You, for the picture beside what you say. |
 | `felt` | `Felt[]` | `[]` | Reactions to what is on the screen, from everyone. A new one rises. |
 | `open` | `boolean` | `$bindable(false)` | There is a line to write in. |
@@ -37,6 +37,8 @@ People who watch something together. It goes in the `player` layer, and follows 
 - With something written that button sends, in tinted glass. Enter does too, and Shift with Enter starts a new line.
 - `shown` takes the pill away along with the controls of a film. What someone says still comes, down where the pill stood, and the pill comes out of it when it is back.
 - At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last six, since a `Group` draws eight pieces of glass at most.
+- A line with `writing` is a friend who is still at it: three dots with their head, where the message will come. Give the message the same `id` and it takes their place in the same glass. Leave the line out and it flows back. It counts as nothing said, and stays for as long as it is there, so take it out when someone stops.
+- The head of whoever feels something stands behind the emoji that rises, yours too.
 - What is said can go as high as a panel. In the last stretch, as long as a blur reaches, it goes through the progressive blur and runs out: a message halfway in is less sharp at its top than at its foot. Only the messages do, so what is behind them stays sharp.
 - Heads stand at the edge the chat stands at, one under the other, and so does the button in the pill. Hand it `you` for yours.
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.

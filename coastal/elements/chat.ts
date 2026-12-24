@@ -7,14 +7,16 @@ export type ChatLine = {
   text: string;
   /** Who said it. Without anyone it was you. */
   from?: Who;
-  /** What others felt about it, the first one first. */
-  signs?: { sign: string; count: number }[];
+  /** They are still writing it, so there are no words yet. The same `id` comes back with the words, and the same drop takes them. */
+  writing?: boolean;
+  /** What others felt about it, the first one first. `by` is who, in the order they came, and `undefined` in it is you. */
+  signs?: { sign: string; count: number; by?: (Who | undefined)[] }[];
 };
 
 /** Something to feel in one press: an emoji, and what it is called for a screen reader. */
 export type Reaction = { sign: string; label: string };
 
-/** A reaction that has just been sent to everyone, and rises once. */
+/** A reaction that has just been sent to everyone, and rises once. Without anyone it was you. */
 export type Felt = { id: string; sign: string; from?: Who };
 
 export const reactions: Reaction[] = [
