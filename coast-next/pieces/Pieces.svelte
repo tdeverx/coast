@@ -12,6 +12,7 @@
   let title = $state('Night Ferry'), mail = $state(''), secret = $state('harbour'), day = $state('2026-12-24'), hour = $state('20:30'), about = $state('');
   const save = () => { saving = true; setTimeout(() => (saving = false), 3000); };
   const none = () => {};
+  const known = [{ value: 'en', label: 'English' }, { value: 'nl', label: 'Dutch' }, { value: 'fr', label: 'French' }];
   const rules = $derived([{ label: 'At least 12 letters', met: secret.length >= 12 }, { label: 'A number', met: /\d/.test(secret) }]);
 </script>
 
@@ -29,7 +30,7 @@
   <Cell icon="info" label="Details" onclick={none} />
   <Cell icon="trash" label="Remove" danger onclick={none} />
 {/snippet}
-{#snippet other()}<Cell label="Another"><Field bind:value={language} placeholder="Language" /></Cell>{/snippet}
+{#snippet other()}<Cell label="Another"><Field bind:value={() => (known.some(({ value }) => value === language) ? '' : language), (to) => (language = to)} placeholder="Language" /></Cell>{/snippet}
 {#snippet advanced()}
   <Cell label="Speed" value={`${speed}×`}><Slider bind:value={speed} min={0.5} max={2} step={0.25} marks says={(v) => `${v} times`} /></Cell>
   <Cell label="Skip the intro"><Switch on /></Cell>
@@ -75,7 +76,7 @@
         <Cell icon="autoplay" label="Play the next one"><Switch bind:on={next} /></Cell>
         <Cell icon="volume" label="Volume" value={`${volume}%`}><Slider bind:value={volume} says={(v) => `${v} percent`} /></Cell>
         <Picker icon="moon" label="Sleep timer" bind:value={timer} options={[{ value: 'off', label: 'Off' }, { value: '15', label: '15 minutes' }, { value: '30', label: '30 minutes' }, { value: 'end', label: 'End of the episode' }]} />
-        <Picker icon="subtitles" label="Subtitles" bind:value={language} more={other} options={[{ value: 'en', label: 'English' }, { value: 'nl', label: 'Dutch' }, { value: 'fr', label: 'French' }]} />
+        <Picker icon="subtitles" label="Subtitles" bind:value={language} more={other} options={known} />
         <Picker icon="filter" label="Show" bind:value={kinds} empty="Everything" options={[{ value: 'film', label: 'Films' }, { value: 'show', label: 'Shows' }, { value: 'music', label: 'Music' }]} />
         <Cell icon="settings05" label="More settings" details={advanced} />
       </Cells>
