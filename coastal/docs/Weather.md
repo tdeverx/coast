@@ -25,7 +25,7 @@ Once per screen, in a layer over everything it should land on. It finds that by 
 
 - It lands on whatever has a body in the layers up to its own: cards, buttons, the bar, the pill. What lies in another one, like a badge on a card, is part of that one.
 - Glass and blur hide what falls behind them. Nothing gets to what stands on a blur, like the side.
-- Snow lies up to 8 px high at the usual strength. It scrolls along with what it lies on. Glass that moves or changes shape shakes it off, a pointer brushes it away, and rain melts it.
+- Snow lies up to 12 px high at the usual strength, in drifts, and hangs over the edge by a little here and more there. No two pieces get the same. On something low, like a button, it hangs over by a tenth of the height at most, so a label stays free. It scrolls along with what it lies on. Glass that moves or changes shape shakes it off, a pointer brushes it away, and rain melts it.
 - Rain splashes on the top edge, and drops on the face run down and drip.
 - With `shown` off, or `strength` at 0, it stops, fades and is gone. Do that while a film plays.
 - With reduced motion there is none at all.

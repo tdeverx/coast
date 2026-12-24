@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { hides, Marks } from './marks';
+import { hides, Marks, shapes, SPAN } from './marks';
 import { makeLedge, outline, Weather, type WeatherKind } from './weather';
 
 const sizes = { line: 2, tight: 4, nest: 8, gap: 16 };
@@ -8,7 +8,7 @@ function sky(kind: WeatherKind, strength = 0.65) {
   const weather = new Weather(sizes, chance());
   Object.assign(weather, { kind, strength, width: 1440, height: 900 });
   weather.come(true);
-  const card = makeLedge(1, 0);
+  const card = makeLedge(1, 0, 3);
   weather.ledges.set('card', card);
   const stand = (box = { x: 300, y: 400, width: 173, height: 260 }, scrolls = true) => { weather.place(card, box, scrolls); card.corner = 20; };
   stand();
@@ -33,6 +33,20 @@ describe('snow', () => {
     expect(lies(card.snow)).toBe(before);
     stand({ ...card.box, y: 230 }, false);
     expect(lies(card.snow)).toBeLessThan(before);
+  });
+  test('hangs over the edge unevenly, no two alike, and by little on what is low', () => {
+    const { weather, card, run } = sky('snow');
+    run(60);
+    const over = (ledge = card) => {
+      const marks = new Marks(); weather.ledges = new Map([['card', ledge]]); marks.draw(weather, [], 1);
+      return Array.from({ length: marks.count }, (_, i) => marks.data.subarray(i * SPAN, (i + 1) * SPAN)).filter((row) => row[8] === shapes.cap).map((row) => row[6]!);
+    };
+    const hangs = over(), middle = hangs.slice(8, -8);
+    expect(Math.max(...middle)).toBeGreaterThan(3);
+    expect(Math.min(...middle)).toBeLessThan(1.5);
+    const other = makeLedge(1, 0, 40); weather.place(other, card.box, true);
+    expect(other.lip).not.toEqual(card.lip);
+    expect(Math.max(...over({ ...card, box: { ...card.box, height: 20 } }))).toBeLessThanOrEqual(2);
   });
   test('melts in the rain and out of the weather', () => {
     const { weather, card, run } = sky('snow');
