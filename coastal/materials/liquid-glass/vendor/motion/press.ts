@@ -28,8 +28,8 @@ export interface PressMachine {
   /** Where the finger is now, in the button's px. */
   move(point: { x: number; y: number }): void;
   release(): void;
-  /** Hand it a push, in px per second, and it springs back as after a press. `swell` is for what takes something in: it grows a little too. */
-  nudge(x: number, y: number, swell?: boolean): void;
+  /** Hand it a push, in px per second: it goes along and springs back as after a press. Pulled it stretches that way, `hit` it is squashed. */
+  nudge(x: number, y: number, hit?: boolean): void;
   advance(dt: number): PressFrame;
   readonly pressed: boolean;
   /** Changes whenever input changes where the motion is heading. */
@@ -148,7 +148,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       held = false;
       if (sampled || reduced()) target(false);
     },
-    nudge(vx, vy, swell = false) {
+    nudge(vx, vy, hit = false) {
       const long = Math.max(width, height), speed = Math.hypot(vx, vy);
       if (!long || !speed || reduced()) return;
       revision += 1;
@@ -163,12 +163,9 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
         s.active = true;
       };
       const share = Math.min(1, most / speed);
-      // What takes something in spends half on moving along and half on growing. What moves alone also stretches along its way.
-      const part = swell ? 0.5 : 1;
-      kick(x, vx * share * part, most * part);
-      kick(y, vy * share * part, most * part);
-      if (swell) kick(growth, (speed * share * part) / long, (most * part) / long);
-      else kick(strain, ((Math.abs(vx) - Math.abs(vy)) * share) / long / 2, most / long / 2);
+      kick(x, vx * share, most);
+      kick(y, vy * share, most);
+      kick(strain, ((hit ? -1 : 1) * (Math.abs(vx) - Math.abs(vy)) * share) / long / 2, most / long / 2);
     },
     advance(dt) {
       if (reduced()) {
