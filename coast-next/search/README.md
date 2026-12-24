@@ -16,5 +16,5 @@ Build: `bun run --bun vite build --config coast-next/search/vite.config.mjs`, in
 With no `COAST_LIBRARY` it uses made-up titles. `prepare.py` packs a real library **outside** the repo.
 A real library is private: never commit it or a build made with it.
 
-`pieces/` are drafts for the kit and use its tokens only. `jelly/` holds the refactor's segmented control, switch and slider, waiting for the pill task.
+`pieces/` are drafts for the kit and use its tokens, corners, icons and answers only. `jelly/` holds the refactor's segmented control, switch and slider, waiting for the pill task.
 `pieces/motion.svelte.ts` uses the kit's link to the glass, so the bar and the page behind it always show the same moment.

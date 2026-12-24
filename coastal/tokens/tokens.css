@@ -32,24 +32,23 @@
   --shape-wide: 16 / 9;
   --shape-square: 1;
 
-  /* Text: weight, size and line height only come as a set */
+  /* Text: weight, size and line height only come as a set. Bold by default, only the line under something is lighter. */
   --font: Inter, system-ui, sans-serif;
   --text-hero: 800 58px/1 var(--font);
   --text-title: 800 20px/1.2 var(--font);
-  --text-body: 400 14px/1.4 var(--font);
-  --text-small: 400 12px/1.4 var(--font);
+  --text-body: 650 14px/1.4 var(--font);    /* names, buttons, facts */
+  --text-small: 600 12px/1.4 var(--font);   /* the line under something */
   --tracking-tight: -0.025em;                /* hero and title only */
 
-  /* Colour */
+  /* Colour. There is no grey: what steps back is the same ink let through, so what is under it tints it. */
   --canvas: #000;
   --ink: #f1f3f7;
-  --muted: #b0b7c5;
   --accent: #b3c6ff;
 
   /* Opacity */
   --opacity-quiet: 8%;    /* a surface that is only just there */
-  --opacity-hover: 16%;   /* anything under the pointer */
-  --opacity-shade: 60%;   /* darkening what is behind */
+  --opacity-hover: 5%;    /* one step of an answer: pointed at or on is one, both is two, held down is three */
+  --opacity-shade: 60%;   /* darkening what is behind, and how much of quiet text there is */
 
   /* Motion */
   --motion: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);   /* an answer in place: a tint, a fade */
@@ -70,8 +69,8 @@
 
 /* Worked out from the values above, never chosen. */
 :root {
+  --muted: color-mix(in srgb, currentColor var(--opacity-shade), transparent);   /* quiet text and icons, in the colour they stand in */
   --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent);
-  --fill-hover: color-mix(in srgb, var(--ink) var(--opacity-hover), transparent);
   --fill-shade: color-mix(in srgb, var(--canvas) var(--opacity-shade), transparent);
   /* How far a blur reaches in from the edge of the screen: past one control. What scrolls under it rests where it ends. */
   --reach-blur: calc(2 * var(--space-edge) + var(--size-control) + var(--space-gap));

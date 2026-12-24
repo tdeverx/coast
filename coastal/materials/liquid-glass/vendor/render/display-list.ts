@@ -1,4 +1,5 @@
 import type { Atlas, Placement } from "./atlas";
+import { cornerReach } from "../capture/css";
 import { MASK_CLIP_TAG, sameClipMask, sameClipPolygon, type Clip, type DisplayListPatch, type Item, type Rect, type Rgba, type Scroller, type SurfacePlace } from "../protocol";
 import { type Box, EMPTY, expand, fromRect, intersect, isEmpty, union } from "./rect";
 
@@ -433,7 +434,7 @@ export class DisplayList {
    * scroll position, and a nested scroller carries every ancestor's movement too. The result is
    * one array rewritten by every call: copy what must outlive the next.
    */
-  scrollOffsets(scroll: Float32Array): Float32Array {
+  scrollOffsets(scroll: Float32Array, past = 0): Float32Array {
     this.ensureTables();
     const count = this.scrollerParent.length;
     if (this.offsets.length !== count * 4) {
@@ -452,6 +453,11 @@ export class DisplayList {
       if (at === undefined) continue;
       own[at * 2] = -(scroll[index + 1] ?? 0);
       own[at * 2 + 1] = -(scroll[index + 2] ?? 0);
+    }
+    // Coast: the picture of the page starts this far before the screen does, and everything hangs from the first scroller.
+    if (count) {
+      own[0] = (own[0] ?? 0) + past;
+      own[1] = (own[1] ?? 0) + past;
     }
     const resolve = (index: number, guard: number): void => {
       if (done[index]) return;
@@ -756,7 +762,7 @@ export class DisplayList {
         const clips = this.clipsAround(item.clip).map(({ rect, radii, polygon, mask, scroller: id }) => ({
           scroller: index.get(id) ?? 0,
           rect: fromRect(rect.x, rect.y, rect.width, rect.height),
-          even: polygon || mask ? EMPTY : insideOf(rect, Math.max(...radii)),
+          even: polygon || mask ? EMPTY : insideOf(rect, cornerReach(radii)),
         }));
         const scrollers = [...new Set([scroller, ...clips.map((clip) => clip.scroller)])];
         group = { scroller, clips, scrollers, bounds: box, items: [] };
@@ -1046,7 +1052,7 @@ function isPlain(box: Item & { kind: "box" }): boolean {
 function evenBox(item: Item): Box {
   if (item.kind !== "box") return EMPTY;
   // A shadow is cut out where the box is, but shows through its anti-aliased edge.
-  return insideOf(item.rect, Math.max(...item.radii) + Math.max(...item.border));
+  return insideOf(item.rect, cornerReach(item.radii) + Math.max(...item.border));
 }
 
 function insideOf(rect: Rect, by: number): Box {

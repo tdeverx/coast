@@ -11,6 +11,7 @@
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, reading, type LayerName } from '../tokens/layers';
   import '../tokens/tokens.css';
+  import '../tokens/corners.css';
   import '../tokens/base.css';
 
   const filled: Partial<Record<LayerName, Snippet>> = $props();

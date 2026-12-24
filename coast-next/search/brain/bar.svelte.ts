@@ -2,7 +2,7 @@
 import { getContext, setContext, tick } from 'svelte';
 import { rankSearch } from '../../../src/lib/search';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
-import { about, pageIcons, people, sourceOf, title, titles, universes, worlds, type Medium, type PageName, type Title } from './library';
+import { about, iconOf, pageIcons, people, sourceOf, title, titles, universes, worlds, type Medium, type PageName, type Title } from './library';
 
 export type Control =
   | { type: 'switch'; on: boolean; set: (on: boolean) => void }
@@ -165,33 +165,33 @@ export class Bar {
   actions = (item: Title): Item[] => {
     const kept = this.later.includes(item.id), source = sourceOf(item.medium);
     return [
-      { id: `play-${item.id}`, name: this.verb(item), note: this.left(item), icon: 'watch', kind: 'action', fit: 'banner', title: item, run: () => this.play(item) },
-      { id: `later-${item.id}`, name: kept ? 'Saved' : 'Later', icon: kept ? 'check' : 'later', kind: 'action', fit: 'half', stay: true, run: () => this.keep(item) },
+      { id: `play-${item.id}`, name: this.verb(item), note: this.left(item), icon: 'play', kind: 'action', fit: 'banner', title: item, run: () => this.play(item) },
+      { id: `later-${item.id}`, name: kept ? 'Saved' : 'Later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => this.keep(item) },
       ...(item.medium === 'watch' ? [{ id: `party-${item.id}`, name: 'Together', icon: 'party', kind: 'action', fit: 'half', next: () => this.friends((name) => this.play(item, name)) } satisfies Item] : []),
-      { id: `open-${item.id}`, name: 'Open page', icon: item.medium, kind: 'action', fit: 'half', run: () => this.go({ world: item.medium, page: 'For You', title: item.id }) },
-      { id: `look-${item.id}`, name: source.name, icon: 'out', kind: 'outside', fit: item.medium === 'watch' ? 'half' : 'line', href: source.find(item.name, item) },
+      { id: `open-${item.id}`, name: 'Open page', icon: iconOf[item.medium], kind: 'action', fit: 'half', run: () => this.go({ world: item.medium, page: 'For You', title: item.id }) },
+      { id: `look-${item.id}`, name: source.name, icon: 'external', kind: 'outside', fit: item.medium === 'watch' ? 'half' : 'line', href: source.find(item.name, item) },
       ...this.pages('universes').filter((page) => universes.some(({ name, inside }) => name === page.name && inside.includes(item))),
     ];
   };
   friends = (run: (name: string) => void): Item[] => people.map((person) => ({ ...this.asPerson(person), id: `with-${person.name}`, fit: 'row', next: undefined, run: () => run(person.name) }));
   asPerson = (person: Person): Item => ({
-    id: `person-${person.name}`, name: person.name, note: person.doing ? `Watching ${person.doing.name}` : person.on, icon: 'person', kind: 'person', fit: 'row', person,
+    id: `person-${person.name}`, name: person.name, note: person.doing ? `Watching ${person.doing.name}` : person.on, icon: 'user', kind: 'person', fit: 'row', person,
     next: () => [
       ...(person.doing ? [{ id: `join-${person.name}`, name: 'Join', note: person.doing.name, icon: 'party', kind: 'action', fit: 'banner', title: person.doing, run: () => this.play(person.doing!, person.name) } satisfies Item] : []),
       { id: 'invite', name: 'Watch together', icon: 'party', kind: 'action', fit: 'half', next: () => this.of('watch').slice(0, 6).map((item) => this.asTitle(item, () => this.play(item, person.name))), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => this.asTitle(item, () => this.play(item, person.name))) },
-      { id: 'profile', name: 'Profile', icon: 'person', kind: 'action', fit: 'half', run: () => this.say(person.name) },
+      { id: 'profile', name: 'Profile', icon: 'user', kind: 'action', fit: 'half', run: () => this.say(person.name) },
     ],
   });
   /** With `run`, picking it does that at once. Without it, it opens up to what can be done with it. */
-  asTitle = (item: Title, run?: () => void): Item => ({ id: item.id, name: item.name, note: this.left(item), icon: item.medium, kind: 'title', fit: 'row', title: item, next: run ? undefined : () => this.actions(item), run });
+  asTitle = (item: Title, run?: () => void): Item => ({ id: item.id, name: item.name, note: this.left(item), icon: iconOf[item.medium], kind: 'title', fit: 'row', title: item, next: run ? undefined : () => this.actions(item), run });
   asOutside = (item: Title): Item => {
     const source = sourceOf(item.medium), asked = this.asked.includes(item.id), ask = () => this.request(item);
     return {
-      id: item.id, name: item.name, note: about(item), icon: 'out', kind: 'outside', fit: 'row', title: item, href: source.find(item.name, item),
-      aside: { name: asked ? 'Requested' : 'Request', icon: asked ? 'check' : 'request', run: ask },
+      id: item.id, name: item.name, note: about(item), icon: 'external', kind: 'outside', fit: 'row', title: item, href: source.find(item.name, item),
+      aside: { name: asked ? 'Requested' : 'Request', icon: asked ? 'check' : 'plus', run: ask },
       next: () => [
-        { id: `ask-${item.id}`, name: this.asked.includes(item.id) ? 'Requested' : 'Request', icon: this.asked.includes(item.id) ? 'check' : 'request', kind: 'action', fit: 'half', stay: true, run: ask },
-        { id: `look-${item.id}`, name: source.name, icon: 'out', kind: 'outside', fit: 'half', href: source.find(item.name, item) },
+        { id: `ask-${item.id}`, name: this.asked.includes(item.id) ? 'Requested' : 'Request', icon: this.asked.includes(item.id) ? 'check' : 'plus', kind: 'action', fit: 'half', stay: true, run: ask },
+        { id: `look-${item.id}`, name: source.name, icon: 'external', kind: 'outside', fit: 'half', href: source.find(item.name, item) },
       ],
     };
   };
@@ -199,7 +199,7 @@ export class Bar {
   pages = (id: string): Item[] => {
     const world = worlds.find((entry) => entry.id === id)!, universe = id === 'universes';
     return world.pages.map((page) => ({
-      id: `page-${id}-${page.name}`, name: page.name, note: universe && page.note ? `${page.note} in your library` : page.note, icon: pageIcons[page.name as PageName] ?? 'universe', title: page.art, also: `${world.name} ${page.name}`,
+      id: `page-${id}-${page.name}`, name: page.name, note: universe && page.note ? `${page.note} in your library` : page.note, icon: pageIcons[page.name as PageName] ?? 'orbit', title: page.art, also: `${world.name} ${page.name}`,
       kind: universe ? 'universe' : 'page', fit: universe ? 'row' : 'half', run: () => this.go({ world: id, page: page.name }),
     }));
   };
@@ -212,14 +212,14 @@ export class Bar {
     const flip = (key: 'quiet' | 'next' | 'intros' | 'weather'): Control => ({ type: 'switch', on: this.set[key], set: (on) => (this.set[key] = on) });
     const choose = (key: 'status' | 'subtitles' | 'quality', ...options: string[]): Control => ({ type: 'choice', value: this.set[key], options, set: (value) => (this.set[key] = value) });
     const list: Pick<Item, 'id' | 'name' | 'icon' | 'also' | 'control'>[] = [
-      { id: 'status', name: 'Status', icon: 'person', also: 'online away busy hidden', control: choose('status', 'Online', 'Away', 'Busy', 'Hidden') },
+      { id: 'status', name: 'Status', icon: 'user', also: 'online away busy hidden', control: choose('status', 'Online', 'Away', 'Busy', 'Hidden') },
       { id: 'quiet', name: 'Quiet', icon: 'moon', also: 'do not disturb notifications silent mute', control: flip('quiet') },
       { id: 'volume', name: 'Volume', icon: 'volume', also: 'sound loud mute', control: { type: 'slider', value: this.set.volume, set: (value) => (this.set.volume = value) } },
       { id: 'subtitles', name: 'Subtitles', icon: 'subtitles', also: 'captions language', control: choose('subtitles', 'Off', 'Auto', 'Always') },
-      { id: 'quality', name: 'Quality', icon: 'quality', also: 'video resolution 4k 1080p streaming', control: choose('quality', 'Auto', '1080p', '4K') },
-      { id: 'next', name: 'Play the next episode', icon: 'next', also: 'autoplay', control: flip('next') },
+      { id: 'quality', name: 'Quality', icon: 'hd', also: 'video resolution 4k 1080p streaming', control: choose('quality', 'Auto', '1080p', '4K') },
+      { id: 'next', name: 'Play the next episode', icon: 'autoplay', also: 'autoplay', control: flip('next') },
       { id: 'intros', name: 'Skip intros', icon: 'skip', also: 'credits recap', control: flip('intros') },
-      { id: 'weather', name: 'Snow and rain', icon: 'weather', also: 'weather seasonal effects', control: flip('weather') },
+      { id: 'weather', name: 'Snow and rain', icon: 'snow', also: 'weather seasonal effects', control: flip('weather') },
     ];
     return list.map((item) => ({ ...item, kind: 'setting', fit: 'line' }));
   };
@@ -245,7 +245,7 @@ export class Bar {
   beyond(text: string, medium?: Medium): Item[] {
     const source = sourceOf(medium ?? 'watch');
     const outside = this.found(text, titles.filter((item) => !item.here && (!medium || item.medium === medium))).slice(0, 3).map(this.asOutside);
-    const list: Item[] = [...outside, { id: 'elsewhere', name: `Search ${source.name} for “${text}”`, icon: 'out', kind: 'outside', fit: 'line', href: source.find(text) }];
+    const list: Item[] = [...outside, { id: 'elsewhere', name: `Search ${source.name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: source.find(text) }];
     list[0] = { ...list[0], above: 'Not in your library' };
     return list;
   }

@@ -5,6 +5,7 @@
 import type { Radii, Rect, Shape } from "../protocol";
 import { backdropMargin } from "../core/backdrop";
 import { fitRadii } from "../core/geometry";
+import { roundness } from "../capture/css";
 
 /** One CSS corner radius ("12px", "50%", "12px 8px") as a single circular radius. */
 function cornerRadius(value: string, width: number, height: number): number {
@@ -28,12 +29,14 @@ function cornerRadius(value: string, width: number, height: number): number {
 
 /** The element's computed corner radii, fitted to its size the way CSS does. */
 export function computedRadii(style: CSSStyleDeclaration, width: number, height: number): Radii {
+  // Coast: glass that takes the shape of a plain box takes the corner that box shows.
+  const round = roundness(style);
   return fitRadii(
     [
-      cornerRadius(style.borderTopLeftRadius, width, height),
-      cornerRadius(style.borderTopRightRadius, width, height),
-      cornerRadius(style.borderBottomRightRadius, width, height),
-      cornerRadius(style.borderBottomLeftRadius, width, height),
+      cornerRadius(style.borderTopLeftRadius, width, height) * round,
+      cornerRadius(style.borderTopRightRadius, width, height) * round,
+      cornerRadius(style.borderBottomRightRadius, width, height) * round,
+      cornerRadius(style.borderBottomLeftRadius, width, height) * round,
     ],
     { width, height },
   );

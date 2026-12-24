@@ -33,7 +33,8 @@ const kindNames: Record<string, string> = { show: 'Show', movie: 'Film', album: 
 export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.year].filter(Boolean).join(', ');
 
 export type PageName = 'For You' | 'Library' | 'Discover' | 'Later' | 'Requests' | 'Upcoming';
-export const pageIcons: Record<PageName, IconName> = { 'For You': 'home', Library: 'library', Discover: 'discover', Later: 'later', Requests: 'request', Upcoming: 'calendar' };
+export const iconOf: Record<Medium, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
+export const pageIcons: Record<PageName, IconName> = { 'For You': 'home', Library: 'library', Discover: 'discover', Later: 'bookmark', Requests: 'plus', Upcoming: 'calendar' };
 const face = (medium: Medium) => real?.faces?.[medium]?.map(title).find(Boolean) ?? titles.find((item) => item.here && item.medium === medium);
 
 export type World = { id: Medium | 'universes'; name: string; icon: IconName; art?: Title; pages: { name: string; note?: string; art?: Title }[] };
@@ -46,11 +47,11 @@ const found = (real?.universes ?? []).map(({ name, match, lead }) => universe(na
 export const universes = found.length ? found : [{ name: 'Saltglass', inside: titles.slice(0, 4), art: titles[0], note: '4' }, { name: 'Night Ferry', inside: titles.slice(4, 9), art: titles[1], note: '5' }];
 
 export const worlds: World[] = [
-  { id: 'watch', name: 'Watch', icon: 'watch', art: face('watch'), pages: pagesOf('watch', 'For You', 'Library', 'Discover', 'Later', 'Requests', 'Upcoming') },
-  { id: 'listen', name: 'Listen', icon: 'listen', art: face('listen'), pages: pagesOf('listen', 'For You', 'Library', 'Discover', 'Later') },
-  { id: 'read', name: 'Read', icon: 'read', art: face('read'), pages: pagesOf('read', 'For You', 'Library', 'Discover', 'Later') },
-  { id: 'play', name: 'Play', icon: 'play', art: face('play'), pages: pagesOf('play', 'For You', 'Library', 'Discover') },
-  { id: 'universes', name: 'Universes', icon: 'universe', art: universes[0].art, pages: universes.map(({ name, note, art }) => ({ name, note, art })) },
+  { id: 'watch', name: 'Watch', icon: iconOf.watch, art: face('watch'), pages: pagesOf('watch', 'For You', 'Library', 'Discover', 'Later', 'Requests', 'Upcoming') },
+  { id: 'listen', name: 'Listen', icon: iconOf.listen, art: face('listen'), pages: pagesOf('listen', 'For You', 'Library', 'Discover', 'Later') },
+  { id: 'read', name: 'Read', icon: iconOf.read, art: face('read'), pages: pagesOf('read', 'For You', 'Library', 'Discover', 'Later') },
+  { id: 'play', name: 'Play', icon: iconOf.play, art: face('play'), pages: pagesOf('play', 'For You', 'Library', 'Discover') },
+  { id: 'universes', name: 'Universes', icon: 'orbit', art: universes[0].art, pages: universes.map(({ name, note, art }) => ({ name, note, art })) },
 ];
 
 /** Made up, as in every demo. */

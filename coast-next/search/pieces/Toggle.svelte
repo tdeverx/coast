@@ -7,5 +7,5 @@
 <GlassSwitch class="bar-toggle" aria-label={label} checked={on} onCheckedChange={onchange} />
 
 <style>
-  :global(.bar-toggle) { --lg-switch-on: var(--accent); --lg-switch-off: var(--fill-hover); --lg-switch-thumb: var(--ink); flex: none; pointer-events: auto; }
+  :global(.bar-toggle) { --lg-switch-on: var(--accent); --lg-switch-off: var(--fill-quiet); --lg-switch-thumb: var(--ink); flex: none; pointer-events: auto; }
 </style>

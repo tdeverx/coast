@@ -1,0 +1,111 @@
+// How a piece leaves its neighbour and comes back is adapted from upstream GlassMorph (MIT; see vendor/LICENSE).
+import { untrack } from 'svelte';
+import type { Attachment } from 'svelte/attachments';
+import { createSpring, springSet, springTo, stepSpring } from './vendor';
+import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
+import { motions } from '../../tokens/motion';
+import type { Link } from '../linked.svelte';
+import type { GlassScene } from './vendor';
+import { morphPose, morphScale } from './surface-context';
+
+const within = (value: number) => Math.min(1, Math.max(0, value));
+/** Slow to shrink away, quick to grow. */
+const grown = (apart: number) => 1 - (1 - within(apart)) ** 2;
+const smooth = (value: number) => value * value * (3 - 2 * value);
+
+/** Where something is laid out, whatever is moving it at the moment. */
+function placeOf(node: HTMLElement) {
+  let x = 0, y = 0;
+  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
+  return { x, y, width: node.offsetWidth, height: node.offsetHeight };
+}
+type Place = ReturnType<typeof placeOf>;
+
+/** The spot closest to `own` where it is hidden inside `other`, from one middle to the other. */
+function wayInto(own: Place, other: Place) {
+  const along = (at: number, size: number, start: number, length: number) => {
+    const inset = Math.min(size, length) / 2, middle = at + size / 2;
+    return Math.min(start + length - inset, Math.max(start + inset, middle)) - middle;
+  };
+  return { x: along(own.x, own.width, other.x, other.width), y: along(own.y, own.height, other.y, other.height) };
+}
+
+/** The nearest glass of the same group that stands on its own. */
+function nearest(node: HTMLElement) {
+  const own = placeOf(node);
+  let best: HTMLElement | undefined, least = Infinity;
+  for (const other of node.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? []) {
+    if (node.contains(other) || other.closest('[data-connected="true"]')) continue;
+    const { x, y } = wayInto(own, placeOf(other)), far = Math.hypot(x, y);
+    if (far < least) { least = far; best = other; }
+  }
+  return best;
+}
+
+/**
+ * Lets a piece be one with the nearest glass of its group, or stand on its own. Between the two it flows out of
+ * that glass or back into it, on push, in step with everything else. The movement lives here and nowhere else.
+ */
+export function connecting(connected: () => boolean, link: Link, scene: () => GlassScene | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    const spring = createSpring(Number(!untrack(connected)));
+    let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
+
+    const draw = (moving = false) => {
+      const glass = scene(), apart = spring.value;
+      const poseAt = (value: number) => ({ x: way.x * (1 - value), y: way.y * (1 - value), scale: grown(value) });
+      const styleAt = (value: number) => {
+        const { x, y, scale } = poseAt(value);
+        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: String(smooth(within((value - 0.25) * 2))) };
+      };
+      // Longer threads on the way, and none left once it stands in its place.
+      morphScale.set(node, grown(apart) * (1 + within(1 - apart) * 0.64));
+      if (glass?.controllers) {
+        // At rest nothing is told in advance, so a press on it is seen as it is.
+        if (apart === 1 && !moving) morphPose.delete(node);
+        else morphPose.set(node, poseAt(apart));
+        const ahead = moving ? lookAhead(revision, () => forecastSprings([spring], () => spring.value).map((frame) => frame.value)) : undefined;
+        glass.glide(node, styleAt(apart), ahead?.plan(styleAt));
+      } else if (apart === 1) {
+        node.style.removeProperty('transform');
+        node.style.removeProperty('opacity');
+      } else Object.assign(node.style, styleAt(apart));
+    };
+    const layout = () => {
+      // Whoever it was one with is where it comes from, also when others leave at the same time.
+      if (!home?.isConnected || (connected() && spring.value === 1)) {
+        if (home) sizes.unobserve(home);
+        home = nearest(node);
+        if (home) sizes.observe(home);
+      }
+      way = home ? wayInto(placeOf(node), placeOf(home)) : { x: 0, y: 0 };
+    };
+    const sizes = new ResizeObserver(() => { layout(); draw(spring.active); scene()?.requestFrame(); });
+    sizes.observe(node);
+
+    $effect(() => {
+      const target = Number(!connected());
+      revision += 1;
+      layout();
+      if (spring.value === target && !spring.active) return draw();
+      if (link.still) {
+        springSet(spring, target);
+        draw();
+        scene()?.requestFrame();
+        return;
+      }
+      const { response, bounce } = motions.push;
+      springTo(spring, target, { response, dampingRatio: 1 - bounce });
+      return link.run((dt) => {
+        const moving = stepSpring(spring, dt);
+        draw(moving);
+        return moving;
+      });
+    });
+    return () => {
+      sizes.disconnect();
+      morphScale.delete(node);
+      morphPose.delete(node);
+    };
+  };
+}

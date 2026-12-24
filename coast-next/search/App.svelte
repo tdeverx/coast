@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Bar as Strip, Dock, Edge, Frame, Icon, Side, Stack, Surface, Text } from '../../coastal';
   import { Bar, provideBar } from './brain/bar.svelte';
+  import { iconOf } from './brain/library';
   import Pill from './pieces/Pill.svelte';
   import Veil from './pieces/Veil.svelte';
   import Place from './Place.svelte';
@@ -26,6 +27,6 @@
 {#snippet search()}<Veil shown={bar.open} /><Dock at="top" wide><Pill /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
 {#snippet side()}<Side label="Your hub" open={hub}><Stack gap="nest">{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack></Side>{/snippet}
-{#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Icon name={bar.playing!.medium} /><Text>{bar.playing!.name}</Text></Surface></Dock>{/snippet}
+{#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Icon name={iconOf[bar.playing!.medium]} /><Text>{bar.playing!.name}</Text></Surface></Dock>{/snippet}
 
 <Frame {content} bar={search} {blur} hub={side} {pill} player={bar.playing ? player : undefined} />

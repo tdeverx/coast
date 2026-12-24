@@ -16,7 +16,7 @@
   } = $props();
 </script>
 
-{#if shade}<Plane><Shade /></Plane>{/if}
+{#if shade}<Plane past><Shade /></Plane>{/if}
 <div class="dock" class:wide class:above data-at={at}><div>{@render children()}</div></div>
 
 <style>

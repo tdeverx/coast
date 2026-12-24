@@ -6,8 +6,9 @@
   import type { Snippet } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
+  import { tintOf, useAnswer } from '../materials/answer.svelte';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, label, pressed, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, label, pressed, interactive, connected, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, or a plain tint. */
     material?: 'glass' | 'clear' | 'blur' | 'fill';
     /** Where the blur is strongest. Only for blur. */
@@ -22,10 +23,19 @@
     label?: string;
     /** On or off, for anything that switches. */
     pressed?: boolean;
+    /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
+    interactive?: boolean;
+    /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
+    connected?: boolean;
     /** Makes it a button. Every surface then answers the pointer the same way. */
     onclick?: (event: MouseEvent) => void;
     children?: Snippet;
   } = $props();
+  let element = $state<HTMLElement>();
+  const answer = useAnswer(() => !!onclick, () => !!pressed);
+  // Clear glass has no answer of its own: a tint would take its clearness away.
+  const tint = $derived(material === 'glass' ? tintOf(answer.steps, element) : undefined);
+  $effect(() => (element && onclick ? answer.watch(element) : undefined));
   const as = $derived(onclick ? 'button' as const : 'div' as const);
   // Spelled out twice on purpose: spreading an object into Material resets the element it holds, and the glass goes with it.
 </script>
@@ -33,10 +43,10 @@
 {#snippet inside()}<span class="inside">{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill'}
-  <Material {as} class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
-    data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} options={drawn(material, edge)}>{@render inside()}</Material>
+  <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
+    data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} press={interactive ?? !!onclick} {connected} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
-  <svelte:element this={as} class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
+  <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
     data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} role={onclick ? 'button' : undefined} type={onclick ? 'button' : undefined}>{@render inside()}</svelte:element>
 {/if}
 
@@ -44,6 +54,7 @@
   :global(.coastal-surface) {
     --corner: var(--outer-corner, var(--radius));
     --height: var(--outer-height, var(--size-control));
+    --side: var(--height);
     position: relative;
     display: block;
     pointer-events: auto;
@@ -54,17 +65,21 @@
     border-radius: var(--corner);
     background: none;
     color: inherit;
+    /* What the glass gives its text over something light. */
+    --lg-label-light: var(--canvas);
     font: inherit;
     text-align: inherit;
   }
   :global(.coastal-surface[data-size='row']) { --height: var(--height-row); }
-  :global(.coastal-surface[data-size='panel']) { --height: 0px; }
+  :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
   :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
   :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--height); }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
   /* Until the renderer is ready, or when there is none. */
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
   :global(.coastal-surface[data-press]) { cursor: pointer; }
+  /* Pulling at it is not selecting its text. */
+  :global(.coastal-surface[data-lg-flex]) { user-select: none; -webkit-user-select: none; }
 
   .inside {
     display: flex;
@@ -73,17 +88,22 @@
     min-height: var(--height);
     padding-inline: var(--space-gap);
     border-radius: inherit;
+    corner-shape: inherit;
+    /* Whatever stands in here is that much less round than this. */
+    --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
     transition: background var(--motion);
   }
   :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
-  :global(.coastal-surface[data-size='panel']) > .inside { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
+  :global(.coastal-surface[data-size='panel']) > .inside { --outer-corner: max(0px, calc(var(--corner) - var(--space-gap))); display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
   :global(.coastal-surface[data-nest]) > .inside {
     --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
     --outer-height: calc(var(--height) - 2 * var(--space-nest));
     padding: var(--space-nest);
   }
   :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
-  @media (hover: hover) {
-    :global(.coastal-surface[data-press]:hover) > .inside { background: var(--fill-hover); }
-  }
+  /* Glass is tinted in the glass itself. What has no glass is tinted here, by the same steps. */
+  :global(.coastal-surface:is([data-material='fill'], [data-material='glass'][data-lg-fallback])[data-answer]) > .inside { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); }
+  :global(.coastal-surface[data-answer='1']) { --steps: 1; }
+  :global(.coastal-surface[data-answer='2']) { --steps: 2; }
+  :global(.coastal-surface[data-answer='3']) { --steps: 3; }
 </style>

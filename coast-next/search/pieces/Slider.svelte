@@ -7,5 +7,5 @@
 <GlassSlider class="bar-slider" aria-label={label} {value} onValueChange={onchange} />
 
 <style>
-  :global(.bar-slider) { --lg-slider-fill: var(--accent); --lg-slider-track: var(--fill-hover); width: 100%; pointer-events: auto; }
+  :global(.bar-slider) { --lg-slider-fill: var(--accent); --lg-slider-track: var(--fill-quiet); width: 100%; pointer-events: auto; }
 </style>
