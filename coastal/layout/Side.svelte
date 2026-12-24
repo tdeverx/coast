@@ -1,17 +1,21 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
-  Its content scrolls under the blur at both ends, right to the edge. A header stays put over all of it.
+  Its content scrolls under the blur at both ends, right to the edge. A header and a foot stay put over all of it.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Edge from './Edge.svelte';
-  let { open, label, header, covered = false, children }: {
+  let { open, label, header, foot, footed = true, covered = false, children }: {
     open: boolean;
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
     header?: Snippet;
+    /** Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. */
+    foot?: Snippet;
+    /** Brings the foot in, and out again. */
+    footed?: boolean;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
     covered?: boolean;
     children: Snippet;
@@ -28,6 +32,7 @@
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     <Edge at="top" falloff="left" />
     <Edge at="bottom" falloff="left" />
+    {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
   </div>
 </aside>
@@ -41,6 +46,7 @@
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-section));
   }
+  .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */

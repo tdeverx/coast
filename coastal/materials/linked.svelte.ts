@@ -29,7 +29,7 @@ function frames(step: Step) {
  * reads the page and draws, all before the screen shows either. So the two are always the same moment.
  */
 export function linkTo(scene: () => GlassScene | undefined) {
-  return {
+  const link = {
     /** The person asked for no movement. */
     get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
     /** There is glass to stay in step with. */
@@ -58,7 +58,24 @@ export function linkTo(scene: () => GlassScene | undefined) {
     },
     /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
     glide: frames,
+    /**
+     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. Gives back a way to stop early.
+     */
+    glideTo(scroller: HTMLElement, to: () => number) {
+      const from = scroller.scrollTop, clock = springClock('push');
+      const place = (top: number) => { scroller.scrollTo({ top, behavior: 'instant' }); link.moved([scroller]); return scroller.scrollTop; };
+      if (link.still) { place(to()); return () => {}; }
+      clock.to(1, scroller);
+      let at = from;
+      return frames((dt) => {
+        if (Math.abs(scroller.scrollTop - at) > 1) return false;
+        const on = clock.step(dt);
+        at = place(from + (to() - from) * clock.value);
+        return on;
+      });
+    },
   };
+  return link;
 }
 
 /** The link to the glass a piece stands in. Call it while the piece is being made. */
