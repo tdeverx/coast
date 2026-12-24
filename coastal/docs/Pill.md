@@ -11,7 +11,7 @@ The living corner at the top right. At rest it is one button, as big as what is 
 | `onleave` | `(note: NoteContent) => void` |  | This one has been said, or was sent away. Take it out of `notes`. |
 | `you` | `Pick<ComponentProps<typeof Avatar>, 'name' \| 'art' \| 'status'>` |  | Whose it is, first in it at rest. When it opens a side, this picture goes over into the header there, and comes back when that closes. |
 | `label` | `string` | required | What the button does, for a screen reader. |
-| `pressed` | `boolean` |  | Whether the side it opens is open. Then nothing of it stays: it flows into what is `beside` it, which takes its place. |
+| `pressed` | `boolean` |  | Whether the side it opens is open. With `you` nothing of it stays then: it flows into what is `beside` it, which takes its place. Without, it stays, to close it again. |
 | `onclick` | `(event: MouseEvent) => void` | required |  |
 | `shown` | `boolean` | `true` | Lets it step aside, like when a film hides its controls. |
 | `width` | `number` | `$bindable(0)` | How wide it is at rest, in px, to pass on to the `Bar` as `leave`. |
@@ -43,7 +43,7 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 - On a small screen the note takes the whole width and the circle stands below everything. Pass `over` on to the `Bar` as `shown={!over}`.
 - It changes size on the spring of glass that splits and joins, with the same bounce in the direction of travel.
 - It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull up sends the top one away.
-- While `pressed` there is no pill. It flows into what is `beside` it, which moves up into its place, and your picture goes over into the [Switcher](Switcher.md) in the header of the side: one picture, one movement, on the spring of the side. Closing plays the same way back. What there is to say waits until the picture is home. So the pill only opens the side, and the [Side](Side.md) knows how to close.
+- With `you`, there is no pill while `pressed`. It flows into what is `beside` it, which moves up into its place, and your picture goes over into the [Switcher](Switcher.md) in the header of the side: one picture, one movement, on the spring of the side. Closing plays the same way back. What there is to say waits until the picture is home. So the pill only opens the side, and the [Side](Side.md) knows how to close. Without `you` the pill stays where it is and closes what it opened.
 - In a [Player](Player.md) it stands in that one's corner and is less round by the gap between them. Nothing else about it changes.
 - At rest it shows who you are (`you`), with your status on the picture, and how much is new. Your picture always stands there, also beside an invite. Say both in `label` too.
 - `beside` is for what belongs to the pill, like the buttons of the side. Everything in it is in the pill's own `Group`, so it only needs what the snippet gets as `connected`: that is a number while a finger pushes the side away.

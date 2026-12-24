@@ -4,7 +4,7 @@
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   let { at, wide = false, above = false, shade = false, children }: {
-    /** Middle of the foot, middle of the screen, half way down the left, or middle of the top. */
+    /** Middle of the foot, middle of the screen, the foot of the left side, or middle of the top. */
     at: 'bottom' | 'center' | 'left' | 'top';
     /** From edge to edge instead of one panel wide. */
     wide?: boolean;
@@ -25,7 +25,7 @@
   .wide > div { width: 100%; }
   .above { padding-bottom: calc(var(--space-edge) + var(--height-row) + var(--space-gap)); }
   [data-at='bottom'] { align-items: end; }
-  [data-at='left'] { align-items: center; justify-items: start; }
+  [data-at='left'] { align-items: end; justify-items: start; }
   [data-at='top'] { align-items: start; }
   [data-at='center'] { align-items: center; }
 </style>

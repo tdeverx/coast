@@ -9,7 +9,8 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
-| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side |
+| `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
+| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 
 ## The rules
@@ -19,8 +20,18 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 3. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
 4. Everything is reusable. A page only arranges pieces and has no styling of its own.
 5. A piece that changes takes its docs along.
+6. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
+
+## Reference
+
+`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, and every token. Pick one and it stands alone in the middle, with its options as lines beside it, or under it on a phone, and with its docs further down the page. That is how Coast's editor for media cards works.
+
+    bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
+    bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview
+
+It reads itself from the kit (`reference/read.ts`): the pieces and their options from the pieces, the words from `docs/` and this file, the values from `tokens/`. So nothing is written twice, and an option that is new is there by itself. What a piece needs is one example, `reference/examples/<Name>.svelte`: what to show it with, and what its options alone do not show. The check fails without one. It is a page like any other, so it only arranges pieces. Everything on it is made up.
 
 ## Motion
 
@@ -68,6 +79,16 @@ All of it can turn round halfway without a jump, and jumps straight to the end f
 The check refuses a `fade` that does not name one.
 
 What stands in glass changes in one way: `Swap`. The old goes out of focus, the new comes into it, and the glass only takes the next shape. It never blurs or fades itself. What connects or pulls away does the same by itself, and the check refuses any other way.
+
+## Speed
+
+Anything that can grow is a `Lazy`: a history, requests, search results, a queue. It makes only what is on and near the screen, however long the list is. Every piece of glass is measured and drawn for as long as it exists, and every element is read again whenever something round it changes. 300 things in Activity were 8,200 elements and 331 pieces of glass, and opening it held the page for half a second on a Mac mini. The check refuses a list of glass that is not a `Lazy`. In a `Group` glass flows together, so there all of it exists: keep that to a few.
+
+What closes is taken away, not only hidden, once it is out of sight. What stands still draws nothing: a clock on the screen changes only when what it says does, not with every tick.
+
+Glass that stands side by side on the same `Plane` shares one backdrop. Glass on top of other glass takes one more, as big as the screen, so do not stack more of it than has to be seen through.
+
+`coast-next/speed` times a page in a real browser, with a history of any length (`SPEED_ITEMS=300`), and fails when a longer one makes the page bigger or when the glass draws without a reason.
 
 ## Notes
 

@@ -13,6 +13,30 @@ const none = [0, 0, 1, 1] as const;
  */
 export const curve = 0;
 
+/**
+ * What words on a picture stand on, measured from Everyday Coast's hero as it is drawn. Only for that, everything else is on
+ * `curve`. Of the dark, each pair says how far on its way, and how much of the page colour there is.
+ */
+export const onPicture = {
+  /** The most the blur reaches, and how late it gets there: like `curve`. */
+  blur: 18, curve: 0.5,
+  dark: {
+    /** Up from the foot, where the words stand beside what the picture shows. Blurred, it holds on to its light almost to the end. */
+    wide: {
+      start: [[0, 0.6], [0.008, 0.545], [0.016, 0.467], [0.028, 0.337], [0.043, 0.2], [0.066, 0.078], [0.089, 0.027], [0.121, 0.008], [0.159, 0]],
+      middle: [[0, 0.95], [0.008, 0.828], [0.016, 0.743], [0.028, 0.645], [0.043, 0.569], [0.066, 0.472], [0.089, 0.387], [0.121, 0.277], [0.159, 0.18], [0.198, 0.11], [0.244, 0.055], [0.29, 0.024], [0.336, 0.008], [0.383, 0]],
+      end: [[0, 1], [0.42, 0]],
+    },
+    /** From the side where the words start: where the middle and the end of that take over. */
+    across: {
+      middle: [[0, 0], [0.045, 0.043], [0.09, 0.156], [0.18, 0.5], [0.27, 0.844], [0.315, 0.957], [0.36, 1]],
+      end: [[0.3, 0], [0.337, 0.043], [0.373, 0.156], [0.447, 0.5], [0.52, 0.844], [0.557, 0.957], [0.594, 1]],
+    },
+    /** Up from the foot, where the words are as wide as the picture. The last of it is behind the bar. */
+    foot: [[0, 1], [0.077, 0.962], [0.154, 0.91], [0.231, 0.852], [0.346, 0.82], [0.423, 0.798], [0.462, 0.73], [0.538, 0.59], [0.615, 0.437], [0.692, 0.278], [0.769, 0.114], [0.808, 0.078], [0.846, 0.161], [0.923, 0.376], [1, 0.596]],
+  },
+} as const;
+
 /** The kit is dark only. The light values are the lab's too, ready for when it is not. */
 const appearance: 'dark' | 'light' = 'dark';
 

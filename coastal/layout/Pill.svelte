@@ -35,7 +35,7 @@
     you?: Pick<ComponentProps<typeof Avatar>, 'name' | 'art' | 'status'>;
     /** What the button does, for a screen reader. */
     label: string;
-    /** Whether the side it opens is open. Then nothing of it stays: it flows into what is `beside` it, which takes its place. */
+    /** Whether the side it opens is open. With `you` nothing of it stays then: it flows into what is `beside` it, which takes its place. Without, it stays, to close it again. */
     pressed?: boolean;
     onclick: (event: MouseEvent) => void;
     /** Lets it step aside, like when a film hides its controls. */
@@ -72,7 +72,7 @@
   };
   const aside = useAside();
   /** How far it is one with what is beside it, in the hand of whoever pushes the side away. */
-  const gone = $derived(!!pressed && (aside.held ? 1 - aside.held : true));
+  const left = $derived(!!pressed && !!you), gone = $derived(left && (aside.held ? 1 - aside.held : true));
   const together = $derived(pressed ? aside.held || false : true);
   // While the side is open there is no pill, so what there is to say waits, also until the picture is back.
   const said = useSaying(() => news, () => shown && !pressed && !aside.away, leave, { most: MOST, lead: () => first });
@@ -85,7 +85,7 @@
   $effect.pre(() => { const now = said.now; kept = untrack(() => kept).map((note, i) => now[i + 1] ?? note); });
   // Until it is small again, not only until there is nothing to say.
   $effect(() => { over = small && (!!said.front || wide > width + 1); });
-  $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1, gone: !!pressed }));
+  $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1, gone: left }));
   /** Pressed, the circle flows in and the pill says what it was. The news it was saying splits off below. All of it in unison. */
   const take = (event: MouseEvent) => { typed = event.detail === 0; asked = true; };
   const joined = () => {
@@ -126,15 +126,15 @@
     }, node, first());
   };
   // Without the pill, what is beside it stands where that was.
-  $effect(() => { reach = wide + (room ?? 0) - (pressed ? past : 0); });
+  $effect(() => { reach = wide + (room ?? 0) - (left ? past : 0); });
 
   let root = $state<HTMLElement>(), home = $state<HTMLElement>(), traveller = $state<HTMLElement>(), from: ReturnType<typeof placeOf> | undefined;
   /** The way to the side, on the spring the side itself comes on. What is beside it moves up, and the picture goes over, from the one place to the other as they are now. */
-  const way = useSpring('push', untrack(() => Number(!!pressed)), go);
+  const way = useSpring('push', untrack(() => Number(left)), go);
   function go() {
     const share = way.value, to = aside.face;
     root?.style.setProperty('--over', share.toFixed(4));
-    if (share === Number(!!pressed) && !aside.held) return void (aside.away = false);
+    if (share === Number(left) && !aside.held) return void (aside.away = false);
     if (!you || !to || !traveller) return;
     if (home?.offsetWidth) from = placeOf(home);
     if (!from) return;
@@ -145,7 +145,7 @@
     aside.away = true;
   }
   $effect(() => {
-    const to = pressed ? 1 - aside.held : 0;
+    const to = left ? 1 - aside.held : 0;
     untrack(() => { if (aside.held) way.at(to); else if (way.value !== to) { go(); way.to(to); } else go(); });
   });
   $effect(() => () => way.stop());
@@ -165,7 +165,7 @@
         <Surface material="glass" size="panel" shape="pill" nest holds connected={gone} label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
           <div role="status">
             <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: more(0) } : 'rest'} fit>
-              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || pressed} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.()}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
+              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || left} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.()}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
             </Swap>
           </div>
         </Surface>

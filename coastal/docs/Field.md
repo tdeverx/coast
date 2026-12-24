@@ -9,7 +9,8 @@ Something to write in: words, a number, a password, a date, a time, a file. Stan
 | `value` | `string` | `$bindable('')` | Always words. A date is kept as `2026-12-24`, a month as `2026-12`, a time as `20:30`. |
 | `kind` | `'text' \| 'email' \| 'password' \| 'url' \| 'search' \| 'tel' \| 'number' \| 'lines' \| 'date' \| 'month' \| 'time' \| 'file'` | `'text'` | `lines` grows with what is written. A date is typed in words, and up and down move the part the cursor is in. |
 | `label` | `string` |  | For a screen reader, when it does not stand in a `Cell`. |
-| `placeholder` | `string` |  | What it says while it is empty, like `Optional`. |
+| `placeholder` | `string` |  | What it says while it is empty, like an example. |
+| `note` | `string` |  | A quiet word behind it that stays, like `Optional` or `days`. |
 | `state` | `'info' \| 'busy' \| 'good' \| 'wrong'` |  | How it is: something to know, being looked at, good, or wrong. What the browser finds wrong shows by itself. |
 | `message` | `string` |  | What to say about that. |
 | `rules` | `Rule[]` |  | What it has to be, each met or not. |
@@ -38,12 +39,14 @@ Something to write in: words, a number, a password, a date, a time, a file. Stan
 <Cell icon="mail" label="Email"><Field kind="email" bind:value={email} required /></Cell>
 <Cell icon="key" label="Password"><Field kind="password" bind:value={password} state={good ? 'good' : 'info'} rules={[{ label: '12 letters', met: password.length >= 12 }]} /></Cell>
 <Cell icon="calendar" label="Release"><Field kind="date" bind:value={day} min="2026-01-01" /></Cell>
+<Cell icon="clock" label="Stay signed in"><Field kind="number" bind:value={days} required note="days" /></Cell>
 <Cell icon="link" label="Invite"><Field readonly value={invite} /></Cell>
 ```
 
-A form is a `Cells` with one of these in each line. The label is the cell's, what is written stands at the end, and a press anywhere on the line starts writing. When it may stay empty, say so with `placeholder="Optional"`.
+A form is a `Cells` with one of these in each line. The label is the cell's, what is written stands at the end, and a press anywhere on the line starts writing. `note` is a quiet word behind it that stays: `Optional` when it may stay empty, or a unit like `days`. `placeholder` is an example of what goes there.
 
 - **Good or wrong.** `state` puts a sign at the end. Pressing it shows `message` and `rules`. What the browser itself finds wrong shows there too, once someone is finished with the field.
+- **Looking something up.** With `state="busy"` the light passes through the label of its line. Someone can go on writing meanwhile.
 - **Dates.** Typed in words, `24 December 2026`, or as `2026-12-24`. Up and down move the day, month or year the cursor is in. On a touch screen there are two buttons for that. A date is only handed on once it is one.
 - **Password** can be shown. **Only to read** can be copied. **File** has a button and shows the names.
 

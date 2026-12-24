@@ -1,7 +1,7 @@
 // The strict check. `bun run check` fails on anything outside the system, `bun run docs` refreshes the option tables.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { kit, kitFiles, pieces, walk, withOptions } from './pieces';
+import { kit, kitFiles, pieces, reference, walk, withOptions } from './pieces';
 import { checkFile, greys, iconWeight, sameNames, tokenNames, type Problem } from './rules';
 
 const args = process.argv.slice(2), problems: Problem[] = [];
@@ -32,6 +32,7 @@ const index = read(join(kit, 'index.ts'));
 for (const piece of pieces()) {
   const tool = piece.file.startsWith('tools/'), shipped = index.includes(`./${piece.file}'`);
   if (shipped === tool) problems.push({ file: piece.file, line: 0, text: tool ? 'is for building only, index.ts must not export it' : 'is not exported from index.ts' });
+  if (!existsSync(join(reference, 'examples', `${piece.name}.svelte`))) problems.push({ file: `reference/examples/${piece.name}.svelte`, line: 0, text: `${piece.name} has nothing to show in the reference` });
   const doc = existsSync(piece.usage) ? read(piece.usage) : '';
   const fresh = withOptions(doc, piece), shown = relative(kit, piece.usage);
   if (args.includes('--write') && doc !== fresh) writeFileSync(piece.usage, fresh);
@@ -41,7 +42,7 @@ for (const piece of pieces()) {
 }
 
 // Anything built on the kit: bun check/check.ts ../coast-next/for-you
-for (const page of args.filter((arg) => !arg.startsWith('--'))) {
+for (const page of [reference, ...args.filter((arg) => !arg.startsWith('--'))]) {
   const files = walk(resolve(page));
   problems.push(...sameNames(files.map((file) => relative(process.cwd(), file))));
   for (const file of files) if (/\.(svelte|css|ts)$/.test(file)) problems.push(...checkFile(relative(process.cwd(), file), read(file), 'page', new Set(tokens)));

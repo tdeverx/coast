@@ -1,6 +1,6 @@
 import type { SurfaceOptions } from './liquid-glass/vendor';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
-import { blur, clear, curve, glass } from '../tokens/materials';
+import { blur, clear, curve, glass, onPicture } from '../tokens/materials';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
 export type MaterialName = 'glass' | 'clear' | 'blur' | 'fill';
@@ -11,12 +11,13 @@ const angles: Record<Edge, number> = { right: 0, bottom: 90, left: 180, top: 270
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. */
-export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1): SurfaceOptions {
+/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. */
+export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, words = false): SurfaceOptions {
+  const most = words ? { progressiveBlur: onPicture.blur, progressiveCurve: onPicture.curve } : { progressiveBlur: blur.progressiveBlur! };
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material === 'glass') return { material: 'clear', optics: glass, tint };
   if (material === 'clear') return { material: 'clear', optics: clear };
-  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: blur.progressiveBlur! * share, progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
+  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, ...most, progressiveBlur: most.progressiveBlur * share, progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
 }
 
 // Sixteen is the most the glass can read out of a mask.
@@ -25,3 +26,12 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 /** A colour that builds towards an edge on the same curve as the blur. */
 export const fade = (edge: Edge, colour: string) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
+
+export { onPicture };
+/** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
+export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
+  `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
+
+/** A light up where the sun would be, that runs out all round on that same curve. */
+export const glow = (colour: string) =>
+  `radial-gradient(90% 105% at 24% 20%, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${((1 - amount) * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;

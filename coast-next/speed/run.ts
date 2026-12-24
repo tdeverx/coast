@@ -25,11 +25,16 @@ for (const folder of args) {
   const profile = await mkdtemp(join(tmpdir(), 'coastal-speed-'));
   const window = Bun.spawn([browser, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--window-position=0,0', `--force-device-scale-factor=${scale}`,
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', ...extra, `--app=http://127.0.0.1:${server.port}/?speed`], { stdout: 'ignore', stderr: 'ignore' });
-  const result = await Promise.race([finished, Bun.sleep(120_000).then(() => { throw new Error('the browser did not report back in two minutes'); })]).finally(async () => {
+  const result = await Promise.race([finished, Bun.sleep(240_000).then(() => { throw new Error('the browser did not report back in four minutes'); })]).finally(async () => {
     window.kill('SIGKILL'); await window.exited; server.stop(true); await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   });
   console.log(`\n${folder}\n${result.card}, ${result.size.join(' x ')}`);
-  for (const run of result.runs) { console.log(run.waitsForCard ? 'waiting for the graphics card' : 'as it feels'); console.table(run.phases); }
+  for (const run of result.runs) { console.log(run.waitsForCard ? 'waiting for the graphics card' : 'as it feels'); console.table(run.phases); console.table(run.sizes); }
+  // However long the history, only what is on and near the screen exists.
+  for (const { sizes } of result.runs) if (sizes.open.glass - sizes.before.glass > 40) {
+    console.error(`Activity added ${sizes.open.glass - sizes.before.glass} pieces of glass`);
+    failed = true;
+  }
   // The glass has nothing new to show between two frames of the screen, so drawing far more often means it is answering itself.
   for (const phase of result.runs.flatMap((run: any) => run.phases)) if (phase.glassFrames > 2 * phase.frames + 20) {
     console.error(`"${phase.name}" drew the glass ${phase.glassFrames} times in ${phase.frames} frames`);
