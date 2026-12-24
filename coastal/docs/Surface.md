@@ -19,6 +19,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
+| `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
 | `holds` | `boolean` | `false` | With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. |
 | `children` | `Snippet` |  |  |

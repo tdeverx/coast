@@ -27,12 +27,12 @@
 
 <div class="note" class:loud data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
-  {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
+  {#if note.open}<button class="open" data-corner type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own">{@render note.own()}</div>{/if}
   <div class="row">
   <div class="lead">
     {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
-      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} /></Surface>{/if}
+      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
     {/each}
     {#if note.done !== undefined}<Ring done={note.done} />{/if}
   </div>
@@ -56,7 +56,7 @@
     inset: calc(-1 * var(--space-nest));
     padding: 0;
     border: 0;
-    border-radius: var(--corner);
+    --side: var(--height-row);
     background: none;
     pointer-events: auto;
     cursor: pointer;
@@ -72,5 +72,7 @@
   .lead { position: relative; display: flex; flex: none; }
   .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }
+  /* Words need more room to the end than a button or a picture, which has the shape of the end itself. */
+  .note:not(.loud) > .row > :global(:last-child:not(.end)) { padding-inline-end: var(--space-nest); }
   .end { position: relative; flex: none; width: max-content; }
 </style>

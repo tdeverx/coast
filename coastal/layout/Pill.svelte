@@ -8,7 +8,7 @@
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import Note from '../elements/Note.svelte';
-  import { saying, type NoteContent } from '../elements/note';
+  import type { NoteContent } from '../elements/note';
   import { useSaying } from '../elements/saying.svelte';
   import Surface from '../elements/Surface.svelte';
   import Group from '../materials/Group.svelte';
@@ -46,11 +46,23 @@
   const said = useSaying(() => notes, () => shown && !pressed, (note) => onleave?.(note));
   const next = $derived(said.front && said.others[0]);
   // The drop keeps what it was while it flows back.
-  let drop = $state.raw<NoteContent>(), small = $state(false), wide = $state(0), apart = $state<number>();
+  let drop = $state.raw<NoteContent>(), taken = $state(false), typed = false, small = $state(false), wide = $state(0), apart = $state<number>(), body = $state<HTMLElement>();
   $effect.pre(() => { if (next) drop = next; });
   // Until it is small again, not only until there is nothing to say.
   $effect(() => { over = small && (!!said.front || wide > width + 1); });
   $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1 }));
+  /** Pressed, the drop flows in and out again, and meanwhile the two change what they say. All of it in unison. */
+  const take = (event: MouseEvent) => {
+    if (!next || taken) return;
+    taken = true; typed = event.detail === 0;
+    said.pick(next);
+  };
+  const joined = () => {
+    if (!taken) return;
+    taken = false;
+    // Whoever chose it with the keyboard goes along.
+    if (typed) body?.querySelector('button')?.focus();
+  };
   // The pill is pressed as a whole, so the note in it has no button for that itself.
   const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });
 
@@ -69,7 +81,7 @@
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
-    const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
+    const first = () => (beside && node.parentElement!.children[0] as HTMLElement) || node;
     const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; apart = beside ? (said.front && !small ? (node.previousElementSibling as HTMLElement) : node).offsetLeft - first().offsetLeft : 0; });
     watch.observe(node);
     watch.observe(first());
@@ -81,16 +93,14 @@
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
   <Group at="top" gap={small ? 'nest' : 'gap'}>
     {@render beside?.()}
-    <Surface material="glass" shape="circle" size="row" nest connected={!next || small} label={drop && `Next, ${drop.title}`} onclick={() => next && said.pick(next)}>
-      <span class="drop"><Swap id={drop && saying(drop)} what={drop}>
-        {#snippet children(note)}{@const art = note.faces?.[0]?.art ?? note.art}{#if art || note.faces?.[0]}<Media size="control" shape="circle" {art} name="" />{:else if note.icon}<Icon name={note.icon} />{/if}{/snippet}
-      </Swap></span>
+    <Surface material="glass" shape="circle" size="row" nest connected={!next || small || taken} onjoin={joined} label={drop && `Next, ${drop.title}`} onclick={take}>
+      <span class="drop"><Swap id={drop?.id} what={drop}>{#snippet children({ faces, art, icon, tone })}{#if faces?.[0] ?? art}<Media size="control" shape="circle" art={faces?.[0]?.art ?? art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}{/snippet}</Swap></span>
     </Surface>
-    <div class="body" {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
+    <div class="body" bind:this={body} {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
       <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
         <div role="status">
-          <Swap id={said.key ?? 'rest'} what={said.front ?? 'rest'} fit>
-            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what)} more={small ? said.others.length : 0} /></div>{/if}{/snippet}
+          <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: small ? said.others.length : 0 } : 'rest'} fit>
+            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what.note)} more={what.more} /></div>{/if}{/snippet}
           </Swap>
         </div>
       </Surface>
@@ -130,5 +140,7 @@
     align-items: center;
     gap: var(--space-nest);
     height: var(--outer-height);
+    /* It ends in an icon, which stands as far from the end as in a round button. */
+    padding-inline-end: var(--space-tight);
   }
 </style>

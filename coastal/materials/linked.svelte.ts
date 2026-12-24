@@ -3,6 +3,7 @@ import type { Attachment } from 'svelte/attachments';
 import type { GlassScene } from './liquid-glass';
 import { useMaterialScene } from './liquid-glass/scene-context';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
+import { SNAPS, touchOf } from './liquid-glass/press-surface';
 import { motions, type MotionName } from '../tokens/motion';
 
 /** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
@@ -115,6 +116,17 @@ const fade: Write = {
   between(node, share) { node.style.opacity = share.toFixed(4); },
 };
 
+/** Hands how far it is, from 0 to 1, to its CSS (`--here`) and to whoever draws it. */
+const deepen = (hear: (share: number) => void): Write => ({
+  property: '--here',
+  away: () => undefined,
+  between(node, share) {
+    const now = Math.min(1, Math.max(0, share));
+    node.style.setProperty('--here', now.toFixed(4));
+    hear(now);
+  },
+});
+
 /** How far out of focus something is, by as far as refocus travels. 1 is sharp. */
 export function outOfFocus(share: number) {
   const off = Math.max(0, 1 - share) * motions.refocus.travel;
@@ -205,6 +217,44 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => boole
   };
 }
 
+type Size = { wide: number; high: number };
+
+/**
+ * Hands its size to its CSS (`--wide`, `--high`) and moves there like glass that splits and joins: on push, and nearly
+ * there all the speed it picked up goes into the touch of the glass round it. Growing it is pulled along the way it
+ * grows, shrinking it is knocked back the way it came. That way is what its middle does, so nobody has to say where it is held.
+ */
+function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    const { response, bounce } = motions.push, wide = createSpring(), high = createSpring();
+    const middle = () => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
+    const write = () => { node.style.setProperty('--wide', `${wide.value.toFixed(2)}px`); node.style.setProperty('--high', `${high.value.toFixed(2)}px`); };
+    let fresh = true;
+    $effect(() => {
+      const next = read();
+      if (!next) return;
+      if (fresh || link.still) { fresh = false; springSet(wide, next.wide); springSet(high, next.high); return write(); }
+      const start = middle(), more = { x: next.wide - wide.value, y: next.high - high.value };
+      const long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
+      const spring = { response, dampingRatio: 1 - bounce };
+      springTo(wide, next.wide, spring); springTo(high, next.high, spring);
+      const top = { x: 0, y: 0 };
+      let passed = !far;
+      return link.run((dt) => {
+        const on = [stepSpring(wide, dt), stepSpring(high, dt)].some(Boolean);
+        write();
+        top.x = Math.max(top.x, Math.abs(wide.velocity)); top.y = Math.max(top.y, Math.abs(high.velocity));
+        if (!passed && (long.value - from) / far >= SNAPS) {
+          passed = true;
+          const now = middle(), way = (moved: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved));
+          touchOf(node.closest('[data-coast-liquid-material]'))?.nudge(way(now.x - start.x) * top.x, way(now.y - start.y) * top.y, far < 0);
+        }
+        return on;
+      });
+    });
+  };
+}
+
 /**
  * Follows a finger down, and lets go past half of its own height. Let go sooner, it springs back.
  * Up is for what glass holds: the glass itself stretches along, so nothing in it has to move.
@@ -242,18 +292,23 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
 
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
- * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
- * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a finger
- * pull something away, down or up. `follow` keeps a
- * length in its CSS that something else decides, and `share` hands it a part of one, for a shape that is worked out from several lengths. `gone` hears when it is out of sight. `arrive` is
- * for one more in a list that is already there, like a result while someone types. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
+ * nothing, on `--motion`, and `focus` comes into focus where it is, on refocus, or in glass on push, together with the
+ * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length in its CSS that something else
+ * decides, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * `deepen` hands on how far it is, on refocus, for what words come into focus on.
+ * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
+ * `arrive` is for one more in a list that is already there, like a result while someone types.
+ * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
+    size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
-    fade: (here: () => boolean, gone?: () => void) => comeAndGo(link, answerClock(), fade, here, gone),
-    focus: (here: () => boolean, gone?: () => void) => comeAndGo(link, springClock('refocus'), focus, here, gone),
+    fade: (here: () => boolean, gone?: () => void, on?: MotionName) => comeAndGo(link, on ? springClock(on) : answerClock(), fade, here, gone),
+    focus: (here: () => boolean, gone?: () => void, on: MotionName = 'refocus') => comeAndGo(link, springClock(on), focus, here, gone),
+    deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, springClock('refocus'), deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),

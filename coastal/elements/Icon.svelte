@@ -182,12 +182,19 @@
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
 </script>
 <script lang="ts">
-  let { name }: { name: IconName } = $props();
+  let { name, tone }: {
+    name: IconName;
+    /** How it went. Only for news of that, and next to words that say it too. */
+    tone?: 'success' | 'warning' | 'danger';
+  } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share class:solid={solid.has(name)}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share class:solid={solid.has(name)} data-tone={tone}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
   svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+  [data-tone='success'] { color: var(--success); }
+  [data-tone='warning'] { color: var(--warning); }
+  [data-tone='danger'] { color: var(--danger); }
   .solid { fill: currentColor; }
 </style>

@@ -41,7 +41,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
     if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
     // A picture behind everything, not ink.
-    if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && value === 'var(--opacity-shade)') return;
+    if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && /^var\(--(opacity-shade|here)\)$/.test(value)) return;
     // How much ink there is comes from one place. Two pieces have words the glass or nothing at all draws for them.
     if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/Segmented\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
