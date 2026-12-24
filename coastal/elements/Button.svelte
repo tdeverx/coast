@@ -18,7 +18,7 @@
     icon?: IconName;
     /** An emoji in place of the icon, for a reaction. */
     sign?: string;
-    /** The icon alone, in a circle. */
+    /** The icon alone, in a circle that never changes shape, whatever its size and however little room there is. */
     bare?: boolean;
     /** A dot at the icon: there is something new behind it. Say so in the label too. */
     news?: boolean;

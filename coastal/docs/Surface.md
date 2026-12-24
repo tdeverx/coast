@@ -58,6 +58,8 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 `art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`.
 
+An icon alone always stands in a circle, and the check looks for one that does not. A circle keeps its size: what stands in it cannot make it higher, and a full row cannot make it narrower.
+
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 
 The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.

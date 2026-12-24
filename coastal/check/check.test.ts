@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { PHONE, SIDE } from '../tokens/screen';
-import { checkFile, checkStyles, filledButtons, glassLists, greys, iconWeight, sameNames, swapsByHand } from './rules';
+import { checkFile, checkStyles, filledButtons, glassLists, greys, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -126,6 +126,13 @@ test('a button without glass has no background', () => {
   for (const text of bad) expect(filledButtons(text)).toHaveLength(1);
   const good = ['<Button label="a" onclick={go} />', '<Button label="a" material="none" onclick={go} />', '<Button label="4K" material="fill" />', '<Surface>a</Surface>', '<Surface material="line" onclick={go}>a</Surface>'];
   for (const text of good) expect(filledButtons(text)).toHaveLength(0);
+});
+
+test('an icon alone stands in a circle', () => {
+  const bad = ['<Surface><Icon name="a" /></Surface>', '<Surface shape="round" onclick={go}><Swap what={a}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap></Surface>', '<Surface shape={wide ? "round" : "circle"}><Icon name="a" /></Surface>', '<div><Surface shape="pill">{#if a}<Icon name="a" />{/if}</Surface></div>'];
+  for (const text of bad) expect(loneIcons(text)).toHaveLength(1);
+  const good = ['<Surface shape="circle"><Icon name="a" /></Surface>', '<Surface shape="round"><Icon name="a" /><Text>b</Text></Surface>', '<Surface shape="round">{@render children()}</Surface>', '<Button bare icon="a" label="b" />', '<Surface />'];
+  for (const text of good) expect(loneIcons(text)).toHaveLength(0);
 });
 
 test('no two files go by one name on a Mac', () => {

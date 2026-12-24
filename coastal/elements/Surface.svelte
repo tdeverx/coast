@@ -143,7 +143,8 @@
   :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
   :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
   :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
-  :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--height); }
+  /* As high as it is wide, whatever stands in it and however little room there is. */
+  :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--side); height: var(--side); max-width: none; }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
   /* Until the renderer is ready, or when there is none. */
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
@@ -185,7 +186,7 @@
   :global(.coastal-surface[data-holds] .coastal-surface:not([data-press], [data-holds])) { pointer-events: none; }
   /* While one thing gives way to a shorter one, what is left of it ends at the edge of the glass. */
   .inside:has(> :global(.swap), > :global(* > .swap)) { overflow: clip; }
-  :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
+  :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; height: 100%; min-height: 0; padding: 0; }
   :global(.coastal-surface[data-size='panel']) > .inside { --outer-corner: max(0px, calc(var(--corner) - var(--space-gap))); display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
   :global(.coastal-surface[data-nest]) > .inside {
     --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
