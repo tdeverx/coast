@@ -36,11 +36,11 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 | `stays` | Seconds a toast says it for. Without it, it waits |
 | `own` | Anything else, made of pieces, like the week behind an award |
 
-In a capsule one row high, like the pill, a note that starts or ends in words, a time or a count keeps 24 to the glass. One that ends in a button keeps the nested gap. `tokens/ends.css` works it out, a note picks nothing.
+In a capsule one row high, like the pill, a note that starts or ends in words, a time or a count keeps 24 to the glass. One that ends in a button has as much beside it as over and under it. `tokens/ends.css` works it out, a note picks nothing.
 
 To change what it says, hand over a new one with the same `id`. Do not make a second kind of row for a new kind of notification: use `own`, or add to `NoteContent`.
 
-The buttons are glass, in a toast and in a row alike, and the `main` one is tinted glass.
+The buttons are small glass ones, in a toast and in a row alike. Said loud, as in a caption, they are a step larger like the words. All are glass, and the `main` one is tinted glass. A small button is still pressed over the height of a normal one.
 
 `short` is for rows under each other: the title and the line stay on one line each and end in dots, so every row is as high as the next. A pill or a caption shows all of it.
 

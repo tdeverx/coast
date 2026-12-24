@@ -43,7 +43,7 @@
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#if note.news}<Badge count={note.news} />{/if}
   {#each note.actions as action (action.text)}
-    <div class="end"><Button bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
+    <div class="end"><Button size={loud ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
   {/each}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
   </div>{/if}
