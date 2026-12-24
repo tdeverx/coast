@@ -2519,6 +2519,7 @@ function hashMaterial(h: Hash, material: Material): void {
   h.json(material.progressiveBlur ?? 0);
   h.json(material.progressiveAngle ?? 90);
   h.json(material.progressiveCurve ?? 0);
+  h.text(material.progressiveFalloff?.join() ?? "");
   h.optional(material.blurGamma);
   h.json(material.frostSpread ?? -1);
   h.json(material.frostLow ?? 0);

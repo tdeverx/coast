@@ -6,5 +6,7 @@ class Review {
     backdrop: true, content: true, stage: false, bar: true, blur: true,
     hub: false, player: false, dialog: false, menu: false, toast: false,
   });
+  /** One of every material, over the page. */
+  materials = $state(false);
 }
 export const review = new Review();

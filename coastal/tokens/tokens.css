@@ -50,7 +50,6 @@
   --opacity-quiet: 8%;    /* a surface that is only just there */
   --opacity-hover: 16%;   /* anything under the pointer */
   --opacity-shade: 60%;   /* darkening what is behind */
-  --curve-shade: 63%;     /* how far along it is half as dark: starts slow, like the blur */
 
   /* Motion */
   --motion: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);   /* an answer in place: a tint, a fade */

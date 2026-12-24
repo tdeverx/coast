@@ -59,7 +59,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   }
 
   const down = (event: PointerEvent) => {
-    if (event.defaultPrevented || event.button !== 0 || pointer !== undefined || scene.reducedMotion) return;
+    if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== undefined || scene.reducedMotion || scene.error) return;
     if (node.matches(':disabled,[aria-disabled=true]')) return;
     const inner = event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[role=button]');
     if (inner && inner !== node && node.contains(inner)) return;
@@ -84,7 +84,8 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
         const ahead = frame.moving ? lookAhead(machine.revision, () => forecast(machine, (t) => machine.advance(t))) : undefined;
         scene.glide(node, { transform }, ahead?.plan((f) => ({ transform: transformFor(f.body, w, h) })));
       } else if (transform) {
-        node.style.setProperty('--_lg-action-transform', transform);
+        // Writing the same again would still count as a change and wake the glass.
+        if (node.style.getPropertyValue('--_lg-action-transform') !== transform) node.style.setProperty('--_lg-action-transform', transform);
       } else {
         node.style.removeProperty('--_lg-action-transform');
       }

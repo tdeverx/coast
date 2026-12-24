@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { GlassScene } from '../materials/liquid-glass';
+  import { linkWheelScroll } from '../materials/liquid-glass/linked-wheel-scroll';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, type LayerName } from '../tokens/layers';
   import '../tokens/tokens.css';
@@ -16,9 +18,11 @@
   } = $props();
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && !!filled[layer.name]));
+  let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
+  $effect(() => (element ? linkWheelScroll(element, () => scene) : undefined));
 </script>
 
-<MaterialScene class="coastal-frame" appearance="dark" material="regular" adaptiveTint={false} options={{ presentation: 'direct' }}>
+<MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct' }}>
   {#each layers as layer, z (layer.name)}
     {@const content = filled[layer.name]}
     <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} style:z-index={z} inert={z < cover}>

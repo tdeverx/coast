@@ -6,17 +6,19 @@
   import Material from '../materials/liquid-glass/Material.svelte';
   import Shade from '../materials/Shade.svelte';
   import { drawn } from '../materials/materials';
-  let { at, shown = true, shade = false }: {
+  let { at, shown = true, shade = false, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Slides it in from its edge, and out again. */
     shown?: boolean;
     /** Darkens along with the blur, for text to stand on. */
     shade?: boolean;
+    /** The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. */
+    falloff?: 'top' | 'right' | 'bottom' | 'left';
   } = $props();
 </script>
 
-<div class="edge" class:shown data-at={at} aria-hidden="true">
-  <Material class="coastal-edge" options={drawn('blur', at)}>
+<div class="edge" class:shown data-at={at} data-falloff={falloff} aria-hidden="true">
+  <Material class="coastal-edge" options={drawn('blur', at, falloff)}>
     {#if shade}<Shade edge={at} />{/if}
   </Material>
 </div>
@@ -28,6 +30,10 @@
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-nest)); height: calc(var(--reach-blur) + var(--space-nest)); translate: 0 100%; }
   [data-at='right'] { inset-inline: auto calc(-1 * var(--space-nest)); width: calc(var(--reach-side) + var(--space-nest)); translate: 100%; }
   [data-at='left'] { inset-inline: calc(-1 * var(--space-nest)) auto; width: calc(var(--reach-side) + var(--space-nest)); translate: -100%; }
+  [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
+  [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
+  [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
+  [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
   .shown { visibility: visible; translate: 0; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
   /* Without the renderer there is no blur, only the shade. */

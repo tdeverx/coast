@@ -6,7 +6,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `material` | `'glass' \| 'blur' \| 'fill'` | `'fill'` | Liquid glass, progressive blur, or a plain tint. |
+| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, or a plain tint. |
 | `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
 | `shape` | `'corner' \| 'round' \| 'circle'` | `'corner'` | The system's corner, a capsule, or a circle. |
 | `size` | `'control' \| 'row' \| 'panel'` | `'control'` | One control high, a row that can hold a control, or as tall as what is inside. |

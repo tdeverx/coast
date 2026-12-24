@@ -1369,8 +1369,12 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   const abort = new AbortController();
   const passive = { passive: true, capture: true, signal: abort.signal } as const;
+  // Coast: where `syncScroll` last drew the page itself. Its own scroll event then has nothing to add.
+  let syncedPage = "";
+  const pageAt = () => `${window.scrollX},${window.scrollY}`;
   const onScroll = (event: Event) => {
     if (internalScroll(event)) return;
+    if (event.type === "scroll" && event.target === doc && syncedPage === pageAt()) return;
     visibilityEpoch += 1;
     const target = event.target;
     const elementScroll = event.type === "scroll" && target instanceof Element &&
@@ -1631,7 +1635,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       : "";
     const opticsKey = optics
       ? "|" + [
-          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
+          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.progressiveFalloff?.join(), optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
           optics.bezel, optics.falloff, optics.bend, optics.dispersion,
           optics.shine, optics.sheen, optics.lightAngle, optics.shadow, optics.rimProfile,
           optics.shadowBlur, optics.shadowSpread, optics.shadowX, optics.shadowY,
@@ -2605,12 +2609,17 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     syncScroll(elements) {
       if (!elements.length || destroyed || error || !capture || !client) return;
       for (const element of elements) if (root.contains(element)) capture.noteScroll(element);
+      const page = elements.some((element) => element === doc.scrollingElement);
       visibilityEpoch += 1;
       lastScrollAt = performance.now();
       measureAll = true;
       scene.requestFrame();
       // Draw once, after both axes have reached their actual clamped DOM positions.
-      if (options.presentation === "direct" && client.inFlight() < 2) pacer.drawNow();
+      syncedPage = "";
+      if (options.presentation === "direct" && client.inFlight() < 2) {
+        pacer.drawNow();
+        if (page) syncedPage = pageAt();
+      }
     },
     get layoutChanged() {
       return measureAll || layoutMoving || activity.peek();

@@ -11,14 +11,16 @@
 <main class:hero={!!hero}>
   {@render hero?.()}
   <div class="sections">{@render children()}</div>
-  <!-- Belongs to the page, so it softens what scrolls under the bar and never the bar. -->
+  <!-- They belong to the page, so they soften what scrolls under the bar and the player, and never those. -->
   <div class="top"><Edge at="top" /></div>
+  <div class="bottom"><Edge at="bottom" /></div>
 </main>
 
 <style>
   main { pointer-events: auto; padding-block: var(--clear); min-height: 100svh; }
   .hero { padding-top: 0; }
-  .top { position: fixed; inset: 0 0 auto; pointer-events: none; }
+  .top, .bottom { position: fixed; inset: 0 0 auto; pointer-events: none; }
+  .bottom { inset: auto 0 0; }
   .sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); }
   .hero > .sections { padding-top: var(--space-section); }
 </style>

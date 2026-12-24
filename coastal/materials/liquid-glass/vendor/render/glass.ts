@@ -5,6 +5,7 @@ import { PROGRESSIVE_SIGMAS, type Frost } from "./frost";
 const progressiveSamplers = PROGRESSIVE_SIGMAS.map((_, i) => `uProgressive${i}` as const);
 const progressiveMappings = PROGRESSIVE_SIGMAS.map((_, i) => `uLocalToProgressive${i}` as const);
 const UNIT_PROGRESSIVE = 6;
+const noFalloff = [0, 0, 0, 0] as const;
 import {
   abortProgram,
   beginProgram,
@@ -50,6 +51,7 @@ const UNIFORMS = [
   "uInvFrostGamma",
   "uProgressiveParams",
   "uProgressiveCurve",
+  "uProgressiveFalloff",
   ...progressiveSamplers,
   ...progressiveMappings,
   "uLabels",
@@ -792,6 +794,7 @@ export class GlassPass {
       const angle = (surface.material.progressiveAngle ?? 90) * Math.PI / 180;
       state.uniform4f(u.uProgressiveParams, Math.cos(angle), Math.sin(angle), maximum, 1 / (d.progressive?.[0]?.gamma ?? 1));
       if (u.uProgressiveCurve) state.uniform1f(u.uProgressiveCurve, surface.material.progressiveCurve ?? 0);
+      if (u.uProgressiveFalloff) state.uniform4f(u.uProgressiveFalloff, ...(surface.material.progressiveFalloff ?? noFalloff));
       if (maximum > 0) {
         progressiveMappings.forEach((name, i) => {
           const level = d.progressive?.[i];

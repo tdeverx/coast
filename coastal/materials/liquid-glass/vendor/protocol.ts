@@ -195,6 +195,8 @@ export interface Material {
   readonly progressiveAngle?: number;
   /** -1 builds the blur early; +1 holds clear longer. */
   readonly progressiveCurve?: number;
+  /** Coast: lets the blur's opacity fall off towards a side, on the same curve: left, top, right, bottom, in multiples of the blur's own depth. */
+  readonly progressiveFalloff?: readonly [number, number, number, number];
   /** Experimental optical microtexture strength, 0..1. */
   readonly frostTexture?: number;
   /** Apply surface texture in proportion to the local frost coverage. */

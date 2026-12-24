@@ -10,7 +10,7 @@ export function progressiveSigmas(maximum = 0): readonly number[] {
  * Coast: the strength a progressive blur has reached at `t` of its way. The same ramp as
  * `progressiveSigmaAt` in glass.frag.glsl.
  */
-function progressiveRamp(t: number, curve: number): number {
+export function progressiveRamp(t: number, curve: number): number {
   const ramp = t / (2 ** (2 * curve) * (1 - t) + t);
   return ramp * ramp * (3 - 2 * ramp);
 }

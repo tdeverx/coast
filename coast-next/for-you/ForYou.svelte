@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Text, Traveller } from '../../coastal';
   import { from, hero, film } from './media';
+  import Materials from './review/Materials.svelte';
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
@@ -50,6 +51,8 @@
   <Dock at="center" shade><Surface material="glass" size="panel" nest><Surface><Text>Dialog</Text></Surface><Surface /><Surface /><Surface /><Surface /></Surface></Dock>
 {/snippet}
 
+{#snippet materials()}<Materials />{/snippet}
+
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
 
 {#snippet toast()}
@@ -62,7 +65,7 @@
   stage={on.stage ? stage : undefined}
   {bar} {blur} {hub}
   player={on.player ? player : undefined}
-  dialog={on.dialog ? dialog : undefined}
+  dialog={review.materials ? materials : on.dialog ? dialog : undefined}
   menu={on.menu ? menu : undefined}
   {toast}
 >

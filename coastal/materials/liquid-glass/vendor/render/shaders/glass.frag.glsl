@@ -60,6 +60,7 @@ uniform sampler2D uBackdrop;
 // xy: direction, z: peak Gaussian sigma (CSS px), w: inverse averaging gamma.
 uniform vec4 uProgressiveParams;
 uniform float uProgressiveCurve;
+uniform vec4 uProgressiveFalloff;
 uniform sampler2D uProgressive0;
 uniform vec4 uLocalToProgressive0;
 uniform sampler2D uProgressive1;
@@ -290,6 +291,15 @@ float progressivePosition(vec2 local, vec2 halfSize) {
   vec2 axis = uProgressiveParams.xy;
   float extent = max(dot(abs(axis), halfSize), 1.0);
   return clamp(0.5 + 0.5 * dot(local, axis) / extent, 0.0, 1.0);
+}
+
+// Coast: the opacity left by the falloff towards each side (left, top, right, bottom), on the curve of the blur.
+float progressiveFalloffAt(vec2 local, vec2 halfSize) {
+  float depth = 2.0 * max(dot(abs(uProgressiveParams.xy), halfSize), 1.0);
+  vec4 from = vec4(local + halfSize, halfSize - local);
+  vec4 sides = mix(vec4(1.0), clamp(from / max(uProgressiveFalloff * depth, 1.0), 0.0, 1.0), step(1e-4, uProgressiveFalloff));
+  sides = smoothstep(0.0, 1.0, sides / mix(vec4(exp2(2.0 * uProgressiveCurve)), vec4(1.0), sides));
+  return sides.x * sides.y * sides.z * sides.w;
 }
 
 float progressiveSigmaAt(vec2 local, vec2 halfSize) {
@@ -925,7 +935,7 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
     // Premultiplied RGB and alpha fade together, leaving the real DOM visible
     // at the zero-blur edge. The fade follows the selected direction.
     float across = progressivePosition(p - uBox[0].xy, uBox[0].zw);
-    result *= smoothstep(0.012, 0.10, across);
+    result *= smoothstep(0.012, 0.10, across) * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
   }
 #endif
   return result;

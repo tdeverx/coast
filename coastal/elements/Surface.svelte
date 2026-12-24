@@ -8,8 +8,8 @@
   import { drawn } from '../materials/materials';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, label, pressed, onclick, children }: {
-    /** Liquid glass, progressive blur, or a plain tint. */
-    material?: 'glass' | 'blur' | 'fill';
+    /** Liquid glass, the same glass without frost, progressive blur, or a plain tint. */
+    material?: 'glass' | 'clear' | 'blur' | 'fill';
     /** Where the blur is strongest. Only for blur. */
     edge?: 'top' | 'right' | 'bottom' | 'left';
     /** The system's corner, a capsule, or a circle. */

@@ -21,8 +21,7 @@
     scroll-padding-inline: var(--space-edge);
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
-  .row > :global(*) { flex: none; scroll-snap-align: start; }
+  .row > :global(*) { flex: none; }
 </style>

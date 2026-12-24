@@ -27,8 +27,16 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Liquid glass
 
-`materials/liquid-glass` is the glass from Coast's UI refactor, made faster but looking the same, with only the parts the kit uses. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
+`tokens/materials.ts` is the one place the glass is set, with every setting of the material lab. It holds the two finishes, `glass` (the lab's Regular) and `clear`, and the progressive blur. A change there reaches everything made of them. The check fails when a piece sets the glass itself.
 
-Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs, filters or pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
+One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
+
+`Surface` is one piece of glass. `Group` lets neighbours flow together, `Morph` opens one piece into several, `Highlight` is the lit spot that follows the pointer.
+
+Scrolling with a trackpad moves the page and draws the glass in one go (`linked-wheel-scroll.ts`, set up once in `Frame`), so the glass does not trail. It works for the page and for anything that scrolls in it. Touch, the keyboard, zooming and a mouse wheel stay the browser's.
+
+`materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the switches, sliders, menus and toolbars built on it, and what joined it to the old UI. The motion those need is here, waiting and not offered yet: `vendor/motion`, `control-surface.svelte.ts` and `thumb-stage.svelte.ts`. It becomes the second of two physics, touch for things that stay put and jelly for clear glass that travels over something. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
+
+Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 
 Inter is in `fonts/`, under the SIL Open Font License.

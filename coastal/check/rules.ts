@@ -60,14 +60,19 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     }
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
+      // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
+      if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
       const from = match[1];
+      if (file.endsWith('.test.ts') && from === 'bun:test') continue;
       if (!from.startsWith('.') && from !== 'svelte' && !from.startsWith('svelte/')) add(match.index, `the kit stands on its own, it cannot import ${from}`);
       if (from.startsWith('../../')) add(match.index, `the kit stands on its own, it cannot reach ${from}`);
     }
   }
+  // One place turns a finish into settings, so a change there reaches every surface.
+  if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);
   return problems;
 }

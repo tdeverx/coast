@@ -219,6 +219,8 @@ export interface OpticalTuning {
   readonly progressiveAngle?: number;
   /** -1 builds the blur early; +1 holds clear longer. */
   readonly progressiveCurve?: number;
+  /** Coast: lets the blur's opacity fall off towards a side, on the same curve: left, top, right, bottom, in multiples of the blur's own depth. */
+  readonly progressiveFalloff?: readonly [number, number, number, number];
   /** Opt-in cloud peak over the current preset and adaptive frost, CSS px. */
   readonly cloudFrostMax?: number;
   readonly frostTexture?: number;
@@ -306,6 +308,7 @@ export function tuneMaterial(material: Material, tuning?: OpticalTuning): Materi
     ...(spread === undefined || (tuning.cloudFrostMax !== undefined && spread === 0) ? {} : { frostSpread: spread }),
     ...(tuning.progressiveBlur === undefined ? {} : { progressiveBlur: bounded(tuning.progressiveBlur, 0, 0, 32) }),
     ...(tuning.progressiveCurve === undefined ? {} : { progressiveCurve: bounded(tuning.progressiveCurve, 0, -1, 1) }),
+    ...(tuning.progressiveFalloff === undefined ? {} : { progressiveFalloff: tuning.progressiveFalloff.map((side) => bounded(side, 0, 0, 8)) as [number, number, number, number] }),
     ...(tuning.progressiveAngle === undefined ? {} : { progressiveAngle: bounded(tuning.progressiveAngle, 90, 0, 360) }),
     ...(lowFrost === undefined ? {} : { frostLow: bounded(lowFrost, 0, 0, 64) }),
     ...(tuning.frostTexture === undefined ? {} : { frostTexture: bounded(tuning.frostTexture, 0, 0, 1) }),

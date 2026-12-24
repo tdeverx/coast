@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Darkens what is behind it: evenly, or stronger towards one edge.
+Darkens what is behind it: evenly, or towards one edge on the same curve as the blur.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
