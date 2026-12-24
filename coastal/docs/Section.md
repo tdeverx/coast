@@ -45,3 +45,5 @@ With `shown` one section holds several rows and shows one of them, like the seas
 ```svelte
 <Section title="Carry on" instead={loading ? waiting : undefined}>…</Section>
 ```
+
+While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.

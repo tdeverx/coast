@@ -7,6 +7,8 @@ export class Aside {
   over = $state(false);
   /** The same, until the last of it is out of sight. That long a hero shows its picture and no trailer. */
   near = $state(false);
+  /** A sliver of it stays while it is closed, so the page leaves room for that. */
+  rail = $state(false);
   /** How far a finger has pushed the side away, from 0 to 1. At 0 nobody holds it. */
   held = $state(0);
   /** The face in the side's header that is the one in the pill, for as long as the side is there. */

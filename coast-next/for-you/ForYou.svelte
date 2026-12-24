@@ -7,6 +7,7 @@
   import { goingOf, savedAtFirst, unseen } from '../progress/titles';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
+  import HubRail from '../hub/HubRail.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { start } from '../hub/people';
   import { levelOf } from '../people/access';
@@ -90,6 +91,8 @@
   const notes = $derived([...playback.offer, ...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
   const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); talk.leave(note); hub.history.leave(note); };
   const loud = (note: NoteContent) => on.toast && (on.stage || (urgent.has(note.id) && hub.history.answered !== note.id) || !!note.own);
+  /** The hub's slim strip. A phone has no room for it, and a film has the screen to itself. */
+  const rail = $derived(!!hub.settings.now.rail && !screen.phone && !on.stage);
   let stands = $state(0), said = $state<NoteContent>();
 </script>
 
@@ -136,10 +139,11 @@
 
 {#snippet blur()}
   <Edge at="bottom" by="focus" shade shown={!!said && on.blur && !controls} {stands} art={said?.art} />
-  <Edge at="right" shade shown={on.hub && on.blur} />
+  <Edge at="right" shade shown={on.hub && on.blur} rail={rail && on.blur} />
 {/snippet}
 
 {#snippet side()}
+  <HubRail {hub} there={rail} />
   <HubSide {hub} first={playback.row} />
   <Dialog bind:open={on.dialog} alert title="Hide from Progress?" message="Night Ferry goes from this row. Your place in it is kept.">
     {#snippet actions()}<Button label="Cancel" onclick={() => (on.dialog = false)} /><Button tinted danger label="Hide" onclick={() => (on.dialog = false)} />{/snippet}

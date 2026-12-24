@@ -156,7 +156,7 @@
 </script>
 
 {#snippet body()}
-<header class:narrow data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach card && whole} {@attach motion.share('--full', () => full, 'refocus')}>
+<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach card && whole} {@attach motion.share('--full', () => full, 'refocus')}>
   <div class="scene" data-corner={card ? '' : undefined}>
   <!-- Under the blur and the dark, all of it only to look at. -->
   <div class="world" aria-hidden="true">
@@ -218,6 +218,8 @@
   .sky { position: absolute; inset: 0; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .on { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
+  /* Clear of a `Rail`, which the picture goes on under. */
+  .railed .on { padding-inline-end: calc(2 * var(--space-edge) + var(--size-control)); }
   [data-place='card'] .on { gap: var(--space-gap); padding: var(--space-gap); }
   .says { min-height: 0; }
   .words { display: grid; align-content: end; gap: var(--space-gap); height: 100%; max-width: var(--copy); pointer-events: auto; }
