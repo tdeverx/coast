@@ -12,7 +12,7 @@
   import { sameSurfaceOptions } from './surface-options';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
-  type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; disabled?: boolean };
+  type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; form?: string; disabled?: boolean };
   type Props = Omit<SurfaceAttributes, 'children' | 'draggable'> & Optics & {
     options?: SurfaceOptions;
     as?: 'div' | 'section' | 'article' | 'span' | 'button' | 'a';

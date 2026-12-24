@@ -17,6 +17,7 @@ export { default as Cells } from './elements/Cells.svelte';
 export { default as Cell } from './elements/Cell.svelte';
 export { default as Media } from './elements/Media.svelte';
 export { default as Note } from './elements/Note.svelte';
+export { default as Dot } from './elements/Dot.svelte';
 export { default as Ring } from './elements/Ring.svelte';
 export { default as Text } from './elements/Text.svelte';
 export { default as Icon } from './elements/Icon.svelte';

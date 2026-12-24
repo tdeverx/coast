@@ -1,6 +1,7 @@
 <!--
-  The living corner at the top right. At rest it is one button, as big as what is in it. What there is to say pulls away
-  from it as glass of its own, grows to fit, and flows back in when it is done. So does anything else that belongs to it.
+  The living corner at the top right. At rest it is one button, as big as what is in it. When there is something to say it
+  turns into that, and back again: one piece of glass that grows and shrinks, always with the same corner.
+  What else belongs to it pulls away from it as glass of its own, and flows back in when it is done.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -14,7 +15,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
 
-  let { notes = [], onleave, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), beside, children: rest }: {
+  let { notes = [], onleave, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. One is said, the next waits in a drop beside it. */
     notes?: NoteContent[];
     /** This one has been said, or was sent away. Take it out of `notes`. */
@@ -30,60 +31,68 @@
     width?: number;
     /** How wide it is together with what is `beside` it, in px, for what stands left of both. */
     reach?: number;
+    /** On a small screen, saying something takes the whole width: let what else is up there step aside. */
+    over?: boolean;
     /** What pulls away from it to its left: glass surfaces with `connected`, like the buttons of the side it opens. */
     beside?: Snippet;
-    /** What is in it at rest. It glides along when that changes size. */
+    /** What is in it at rest, only to look at: the pill itself is the button. */
     children: Snippet;
   } = $props();
   const { fade, pull } = useMotion();
-  const said = useSaying(() => notes, () => shown, (note) => onleave?.(note));
-  const next = $derived(said.others[0]);
-  // The drop and the note keep what they said while they flow back.
-  let drop = $state.raw<NoteContent>(), tall = $state(false), under = $state(false);
+  // While what it opens is open it is the way to close that, so what there is to say waits.
+  const said = useSaying(() => notes, () => shown && !pressed, (note) => onleave?.(note));
+  const next = $derived(said.front && said.others[0]);
+  // The drop keeps what it was while it flows back.
+  let drop = $state.raw<NoteContent>(), small = $state(false), wide = $state(0);
   $effect.pre(() => { if (next) drop = next; });
+  // Until it is small again, not only until there is nothing to say.
+  $effect(() => { over = small && (!!said.front || wide > width + 1); });
+  // The pill is pressed as a whole, so the note in it has no button for that itself.
+  const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });
 
-  /** Without room for a note on the left, it comes out below, and only counts what waits. */
+  /** Without room for a drop on its left, it only counts what waits. */
   const room = (node: HTMLElement) => {
-    const watch = new ResizeObserver(() => { under = node.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')) + width; });
+    const watch = new ResizeObserver(() => { small = node.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); });
+    watch.observe(node);
+    return () => watch.disconnect();
+  };
+  /** How wide it is at rest, which counts on while it says something else. */
+  const resting = (node: HTMLElement) => {
+    const watch = new ResizeObserver(() => { if (node.offsetWidth) width = node.offsetWidth + 2 * parseFloat(getComputedStyle(node).getPropertyValue('--space-nest')); });
     watch.observe(node);
     return () => watch.disconnect();
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
-    const first = () => (beside && node.parentElement!.children[2] as HTMLElement) || node;
-    const watch = new ResizeObserver(() => { reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; });
+    const first = () => (beside && node.parentElement!.children[0] as HTMLElement) || node;
+    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; });
     watch.observe(node);
     watch.observe(first());
     return () => watch.disconnect();
   };
-  /** Too much for one line of controls, and it is a box instead of a capsule. */
-  const measure = (here: () => boolean) => (node: HTMLElement) => {
-    if (!here()) return;
-    const watch = new ResizeObserver(() => { tall = node.offsetHeight > parseFloat(getComputedStyle(node).getPropertyValue('--size-control')); });
-    watch.observe(node);
-    return () => watch.disconnect();
-  };
 </script>
 
-<div class="pill" class:under inert={!shown} {@attach room} {@attach fade(() => shown)}>
+<div class="pill" class:small class:saying={!!said.front} class:dropping={!!said.front && !small} inert={!shown} {@attach room} {@attach fade(() => shown)}>
   <Group at="top">
-    <Surface material="glass" shape="circle" nest connected={!next || !said.front || under} label={drop && `Next, ${drop.title}`} onclick={() => next && said.pick(next)}>
-      {#if drop?.faces?.[0] ?? drop?.art}<Media size="control" shape="circle" art={drop?.faces?.[0]?.art ?? drop?.art} name="" />{:else if drop?.icon}<Icon name={drop.icon} />{/if}
-    </Surface>
-    <Surface material="glass" size={tall ? 'panel' : 'row'} shape={tall ? 'corner' : 'round'} nest interactive connected={!said.front}>
-      <div class="said" role="status" {@attach said.hold}>
-        <Swap id={said.key} what={said.front} fit>
-          {#snippet children(note, here)}<div class="words" {@attach measure(() => here)} {@attach pull(() => here, said.leave, 'up')}><Note {note} more={under ? said.others.length : 0} /></div>{/snippet}
-        </Swap>
-      </div>
-    </Surface>
     {@render beside?.()}
-    <div class="rest" bind:offsetWidth={width} {@attach reaching}><Surface material="glass" shape="round" nest {label} {pressed} {onclick}><Swap id="rest" what={true} fit>{#snippet children()}<span class="line">{@render rest()}</span>{/snippet}</Swap></Surface></div>
+    <Surface material="glass" shape="circle" size="row" nest connected={!next || small} label={drop && `Next, ${drop.title}`} onclick={() => next && said.pick(next)}>
+      <span class="drop">{#if drop?.faces?.[0] ?? drop?.art}<Media size="control" shape="circle" art={drop?.faces?.[0]?.art ?? drop?.art} name="" />{:else if drop?.icon}<Icon name={drop.icon} />{/if}</span>
+    </Surface>
+    <div class="body" {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
+      <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} {pressed} onclick={said.front?.open ?? onclick}>
+        <div role="status">
+          <Swap id={said.key ?? 'rest'} what={said.front ?? 'rest'} fit>
+            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what)} more={small ? said.others.length : 0} /></div>{/if}{/snippet}
+          </Swap>
+        </div>
+      </Surface>
+    </div>
   </Group>
 </div>
 
 <style>
   .pill {
+    --most: calc(var(--size-panel) - 2 * var(--space-nest));
     position: absolute;
     inset: 0 0 auto;
     display: flex;
@@ -93,11 +102,21 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .said { --most: calc(var(--size-panel) - 2 * var(--space-nest)); touch-action: none; }
-  /* The whole width of a small screen, below what is there. */
-  .under .said { --most: min(var(--size-panel), calc(100vw - 2 * var(--space-edge) - 2 * var(--space-nest))); }
-  .under :global([data-lg-piece]:has(.said)) { position: absolute; top: calc(100% + var(--space-nest)); right: 0; width: max-content; }
-  .words { max-width: var(--most); }
-  .rest { flex: none; }
-  .line { display: flex; align-items: center; gap: var(--space-nest); }
+  .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
+  /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
+  .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }
+  /* More than fits goes out on the left, never on the right. */
+  .pill > :global(.coastal-group) { flex: none; }
+  .drop { display: contents; }
+  .body { flex: none; }
+  .saying .body { touch-action: none; }
+  .words { width: max-content; max-width: var(--most); }
+  /* At rest it is one control high, whatever it grows into. */
+  .rest {
+    --outer-height: calc(var(--size-control) - 2 * var(--space-nest));
+    display: flex;
+    align-items: center;
+    gap: var(--space-nest);
+    height: var(--outer-height);
+  }
 </style>
