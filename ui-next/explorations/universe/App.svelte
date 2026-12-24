@@ -1,18 +1,21 @@
-<!-- One universe hub, nine ways of showing it. The frame is only what a page needs to be tried: search, the title panel and the switch. -->
+<!-- One universe hub, thirteen ways of showing it. The frame is only what a page needs to be tried: search, the title panel and the switch. -->
 <script lang="ts">
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte'; import { makeMoves, setMoves } from '../../system/feel'; import { feels } from '../../system/trail.svelte'; import Pages from '../../system/Pages.svelte'; import Button from '../../components/Button.svelte'; import SegmentedControl from '../../components/SegmentedControl.svelte'; import { liquidGlass } from '../../components/internal/glass.ts';
-  import { address, current, setVerse, rounds } from './verse.svelte'; import Find from './parts/Find.svelte'; import Sheet from './parts/Sheet.svelte'; import TitlePage from './parts/TitlePage.svelte'; import World from './parts/World.svelte';
+  import { address, current, setVerse, rounds } from './verse.svelte'; import Find from './parts/Find.svelte'; import Sheet from './parts/Sheet.svelte'; import TitlePage from './parts/TitlePage.svelte'; import World from './parts/World.svelte'; import Whole from './three/Whole.svelte';
   const [id, take] = address(), v = current(id, take), moves = makeMoves(feels.push), bare = new URLSearchParams(location.search).has('bare'); setVerse(v); setMoves(() => moves);
+  import Atlas from './three/Atlas.svelte'; import Cut from './three/Cut.svelte'; import Cast from './three/Cast.svelte'; import Split from './three/Split.svelte';
+  // Round three brings its own everything. Only the switch at the bottom is shared.
+  const three = { atlas: Atlas, cut: Cut, cast: Cast, split: Split } as Record<string, typeof Atlas>, Free = $derived(three[v.take]), round = $derived(rounds.findIndex(r => r.some(t => t.id === v.take)));
   let width = $state(innerWidth), top = $state(0); const phone = $derived(width < 768);
 </script>
 <svelte:window bind:innerWidth={width} onhashchange={() => { const [i, t] = address(); if (i && (i !== v.id || t !== v.take)) v.go(i, t); }} />
 <div class="verse" style={moves.css}>
-  <main><Pages trail={v.app} solid onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'title'}<TitlePage id={page.id} {phone} />{:else}<World {page} {phone} />{/if}{/snippet}</Pages></main>
+  {#if Free}{#key v.id + v.take}<Whole {v} View={Free} />{/key}{:else}<main><Pages trail={v.app} solid onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'title'}<TitlePage id={page.id} {phone} />{:else}<World {page} {phone} />{/if}{/snippet}</Pages></main>
   {#if top > 24 && v.take !== 'chapters'}<div class="haze"><ProgressiveBlur edge="top" size="100%" radius={12} steps={3} tint="black" tintOpacity={.5} /></div>{/if}
   {#if v.app.deep}<div class="back" in:moves.pop><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => v.app.back()} /></div>{/if}
-  <Find {phone} shift={v.app.deep} /><Sheet {phone} />
+  <Find {phone} shift={v.app.deep} /><Sheet {phone} />{/if}
   {#if v.toast}{#key v.toast}<div class="toast" role="status" in:moves.pop out:moves.pop><Button static contentSpec={{ text: v.toast, icon: 'check' }} actionSize="regular" /></div>{/key}{/if}
-  {#if !bare}<div class="bar" class:phone><i use:liquidGlass={{ variant: 'clear' }}></i><SegmentedControl label="Take" value={v.take} onchange={t => v.go(v.id, t)} options={rounds[v.calm ? 0 : 1].map(t => ({ value: t.id, label: t.name }))} /><Button actionSize="small" finish="clear" contentSpec={{ text: v.calm ? 'First six' : 'Round two', icon: 'history' }} onclick={() => v.go(v.id, rounds[v.calm ? 1 : 0][0].id)} /></div>{/if}
+  {#if !bare}<div class="bar" class:phone><i use:liquidGlass={{ variant: 'clear' }}></i><SegmentedControl label="Take" value={v.take} onchange={t => v.go(v.id, t)} options={rounds[round].map(t => ({ value: t.id, label: t.name }))} /><SegmentedControl label="Round" value={String(round)} onchange={r => v.go(v.id, rounds[+r][0].id)} options={rounds.map((_, i) => ({ value: String(i), label: String(rounds.length - i) })).reverse()} /></div>{/if}
 </div>
 <style>
   .verse { position: fixed; inset: 0; background: #000; --right: 0px; --shelf-card: clamp(112px, 10vw, 152px); } main { position: absolute; inset: 0; } .haze { position: fixed; inset: 0 0 auto; height: 104px; z-index: 11; pointer-events: none; }

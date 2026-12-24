@@ -7,7 +7,7 @@ export type Universe = { id: string; name: string; tint: string; star: string; s
 export const universes = raw as unknown as Universe[], today = '2026-12-24';
 const files = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const wide = (t: Title) => files[`./art/${t.id}.webp`], tall = (t: Title) => files[`./art/${t.id}-s.webp`];
-export const rounds = [[{ id: 'thread', name: 'Thread' }, { id: 'rail', name: 'Rail' }, { id: 'shelves', name: 'Shelves' }], [{ id: 'strands', name: 'Strands' }, { id: 'orbit', name: 'Orbit' }, { id: 'chapters', name: 'Chapters' }, { id: 'flow', name: 'Flow' }, { id: 'stacks', name: 'Stacks' }, { id: 'board', name: 'Board' }]], takes = rounds.flat();
+export const rounds = [[{ id: 'atlas', name: 'Atlas' }, { id: 'cut', name: 'Cut' }, { id: 'cast', name: 'Cast' }, { id: 'split', name: 'Split' }], [{ id: 'thread', name: 'Thread' }, { id: 'rail', name: 'Rail' }, { id: 'shelves', name: 'Shelves' }], [{ id: 'strands', name: 'Strands' }, { id: 'orbit', name: 'Orbit' }, { id: 'chapters', name: 'Chapters' }, { id: 'flow', name: 'Flow' }, { id: 'stacks', name: 'Stacks' }, { id: 'board', name: 'Board' }]], takes = rounds.flat();
 export type Page = { kind: 'universe'; id: string; take: string } | { kind: 'title'; id: string };
 export const find = (u: Universe, ref: string) => { const [name, year] = ref.split('@'); return u.titles.find(t => t.name === name && (!year || t.out.startsWith(year)))!; };
 const many = (u: Universe, refs: string) => refs ? refs.split(';').map(r => find(u, r)) : [];
@@ -21,7 +21,7 @@ class Shared {
   app: Trail<Page>; id = $state('marvel'); take = $state('strands'); open = $state<string | null>(null); finding = $state(false); toast = $state<string | null>(null);
   seen = new SvelteSet<string>(); asked = new SvelteSet<string>(); away = new Set<string>(); all = new Map<string, { t: Title; u: Universe }>(); worlds = new Map<string, Verse>();
   constructor(id: string, take: string) {
-    this.id = universes.some(u => u.id === id) ? id : 'marvel'; this.take = takes.some(t => t.id === take) ? take : 'thread';
+    this.id = universes.some(u => u.id === id) ? id : 'marvel'; this.take = takes.some(t => t.id === take) ? take : 'atlas';
     for (const u of universes) { const not = new Set(many(u, u.unseen)); for (const t of [...u.titles.filter(t => t.out < u.until && !not.has(t)), ...many(u, u.plus)]) this.seen.add(t.id); for (const t of many(u, u.missing)) this.away.add(t.id); for (const t of u.titles) this.all.set(t.id, { t, u }); }
     this.app = new Trail<Page>({ kind: 'universe', id: this.id, take: this.take }, (p, picture): How => p.kind === 'universe' ? 'focus' : picture ? 'carry' : 'push');
     for (const u of universes) this.worlds.set(u.id, new Verse(this, u));
@@ -38,7 +38,7 @@ export class Verse {
   /** Star Wars holds together by era, which is story order. The others hold together as they came out. */
   get base() { return this.u.id === 'star-wars' ? 'story' : 'release'; }
   /** Whether the open take is from round two, which has one colour and no strand key. */
-  get calm() { return rounds[0].some(t => t.id === this.take); }
+  get calm() { return rounds[1].some(t => t.id === this.take); }
   /** Marvel has a main story with others beside it. The other two are all one story. */
   core = $derived.by(() => this.u.id === 'marvel' ? this.u.strands.slice(0, 1) : this.u.strands);
   paths = $derived([['release', 'Release'], ['story', 'Story'], ['essential', 'Essential'], ...this.u.routes.map((r, i) => [`r${i}`, r[0]])] as [string, string][]);

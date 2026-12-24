@@ -1,0 +1,8 @@
+/* Only round three uses these. All four families are under the SIL Open Font License. */
+@font-face { font-family: 'Archivo'; src: url('./fonts/archivo-latin-wdth-normal.woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: 'Bricolage'; src: url('./fonts/bricolage-grotesque-latin-wdth-normal.woff2'); font-weight: 200 800; font-stretch: 75% 100%; }
+@font-face { font-family: 'Syne'; src: url('./fonts/syne-latin-wght-normal.woff2'); font-weight: 400 800; }
+@font-face { font-family: 'Alegreya'; src: url('./fonts/alegreya-sans-latin-400-italic.woff2'); font-weight: 400; font-style: italic; }
+@font-face { font-family: 'Alegreya'; src: url('./fonts/alegreya-sans-latin-500-normal.woff2'); font-weight: 500; }
+@font-face { font-family: 'Alegreya'; src: url('./fonts/alegreya-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'Alegreya'; src: url('./fonts/alegreya-sans-latin-800-normal.woff2'); font-weight: 800; }
