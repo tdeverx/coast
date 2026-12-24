@@ -85,7 +85,7 @@
   $effect.pre(() => { const now = said.now; kept = untrack(() => kept).map((note, i) => now[i + 1] ?? note); });
   // Until it is small again, not only until there is nothing to say.
   $effect(() => { over = small && (!!said.front || wide > width + 1); });
-  $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1, gone: left }));
+  $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1, gone: left || !shown }));
   /** Pressed, the circle flows in and the pill says what it was. The news it was saying splits off below. All of it in unison. */
   const take = (event: MouseEvent) => { typed = event.detail === 0; asked = true; };
   const joined = () => {

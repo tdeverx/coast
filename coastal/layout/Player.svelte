@@ -45,8 +45,10 @@
   const { fade, follow, share } = useMotion();
   /** How far open it is before there is room for what comes out. */
   const ROOM = { film: 0.4, song: 0.7 };
+  /** Less of it than this is only the light along its rim, a line. */
+  const FLAT = 0.02;
 
-  let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>();
+  let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false);
   let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0 });
 
   // What was playing stays in sight until it is back in the pill.
@@ -110,9 +112,9 @@
 </script>
 
 <div class="player" class:small class:song class:here {@attach room}>
-  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone)} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
-      <div class="glass" inert={!here}>
+      <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
           <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
             <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
@@ -159,6 +161,7 @@
   .hold > * { grid-area: 1 / 1; }
   /* It goes where the pill goes: to its right, into what takes its place. */
   .glass { position: absolute; inset: 0 0 0 calc((1 - var(--there)) * 100%); pointer-events: auto; }
+  .flat { visibility: hidden; }
   .glass > :global(.coastal-surface), .glass > :global(.coastal-surface > .inside) { height: 100%; }
   /* The film is set into the glass, which runs round it as a frame. */
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
