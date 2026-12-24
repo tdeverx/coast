@@ -33,6 +33,7 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 | `left` | An invite that runs out. The app counts |
 | `actions` | Up to two buttons. The `main` one is tinted green. With an `icon` it is a circle, without one it says its `text` |
 | `open` | Where pressing the note itself goes |
+| `news` | How many new things are in it, as a badge, for a row that leads to more |
 | `stays` | Seconds a toast says it for. Without it, it waits |
 | `own` | Anything else, made of pieces, like the week behind an award |
 

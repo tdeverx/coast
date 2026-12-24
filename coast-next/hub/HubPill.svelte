@@ -18,7 +18,7 @@
 
 <Pill notes={notes ?? hub.history.notes} activity={hub.invite && hub.history.here(hub.invite)} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
-    <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
+    <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === hub.told} onclick={() => hub.go(hub.told)} />
     <Button bare icon="settings" label="Settings" {connected} pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />
   {/snippet}
   <Rest {count} invite={hub.invite} />

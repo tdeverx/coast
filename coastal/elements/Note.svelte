@@ -3,6 +3,7 @@
   It has no body of its own. Put it in a surface for a row, or on a blur for a caption.
 -->
 <script lang="ts">
+  import Badge from './Badge.svelte';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
   import Media from './Media.svelte';
@@ -10,7 +11,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
-  import { clock, type NoteContent } from './note';
+  import { called, clock, type NoteContent } from './note';
 
   let { note, loud = false, material = 'fill', more = 0, short = false }: {
     /** What it says. See `elements/note.ts`. */
@@ -30,7 +31,7 @@
 
 <div class="note" class:loud class:short data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
-  {#if note.open}<button class="open" data-corner type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
+  {#if note.open}<button class="open" data-corner type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   <div class="row" data-ends>
   {#if faces.length || note.art || note.icon}<div class="lead">
@@ -41,6 +42,7 @@
   </div>{/if}
   <div class="words"><Text as="p" role={loud ? 'title' : 'body'}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'}>{note.line}</Text>{/if}</div>
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
+  {#if note.news}<Badge count={note.news} />{/if}
   {#each note.actions as action (action.text)}
     <div class="end"><Button {material} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
   {/each}

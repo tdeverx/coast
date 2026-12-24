@@ -9,19 +9,21 @@
     /** What stands before everything else that is going on, like what is playing. */
     first?: NoteContent[];
   } = $props();
-  let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
+  const feeds = $state<Partial<Record<HubPlace, Timeline>>>({}), ahead = $state<Partial<Record<HubPlace, number>>>({});
   const none = () => {};
   const pages: Record<HubPlace, SidePage> = {
     settings: { id: 'settings', title: 'Settings', href: '#all-settings', content: set },
-    activity: { id: 'activity', title: 'Activity', href: '#all-activity', content: told },
+    activity: { id: 'activity', title: 'Activity', href: '#all-activity', content: yours },
+    backstage: { id: 'backstage', title: 'Activity', href: '#all-backstage', content: server },
   };
 </script>
 
 {#snippet set()}<Mini settings={hub.settings} managed={hub.managed} />{/snippet}
-{#snippet told(here: boolean)}<Timeline bind:this={feed} label="Activity" moments={hub.history.moments} now={hub.history.now} bind:looked={hub.looked} bind:ahead shown={here && hub.open} />{/snippet}
+{#snippet yours(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
+{#snippet server(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={hub.place && pages[hub.place]} footed={hub.place === 'activity' && ahead !== undefined}>
-  {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
+<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={hub.place && pages[hub.place]} footed={!!hub.place && ahead[hub.place] !== undefined}>
+  {#snippet foot()}{@const more = hub.place && ahead[hub.place]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.place && feeds[hub.place]?.forward()} />{/snippet}
   {#snippet header()}
     <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} statuses={hub.me === 'backstage' ? undefined : statuses} leave={hub.room}>
       <Cells>

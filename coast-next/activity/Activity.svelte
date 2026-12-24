@@ -3,7 +3,7 @@
   import { Button } from '../../coastal';
   import Hub from '../hub/Hub.svelte';
 
-  const coming = ['party', 'loved', 'plan', 'ready', 'trakt', 'race'];
+  const coming = ['party', 'loved', 'job', 'plan', 'ready', 'trakt', 'race'];
   let next = 0;
 </script>
 

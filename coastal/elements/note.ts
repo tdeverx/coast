@@ -38,6 +38,8 @@ export type NoteContent = {
   own?: Snippet;
   /** Two at most, the main one first. */
   actions?: NoteAction[];
+  /** How many new things are in it, for one that leads to more. */
+  news?: number;
   /** Where pressing it takes you. */
   open?: () => void;
   /** Seconds it is said for. Without it, it stays until someone deals with it. */
@@ -54,7 +56,10 @@ export const clock = (seconds: number) => {
   return hours ? `${hours}:${two((seconds % 3600) / 60)}:${two(seconds % 60)}` : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
 };
 /** All someone can read or press on it. Something else there is another thing to read, so what shows it swaps. */
-export const reads = ({ title, line, actions = [] }: NoteContent) => [title, line, ...actions.map(({ text }) => text)].join('\n');
+export const reads = ({ title, line, news, actions = [] }: NoteContent) => [title, line, news, ...actions.map(({ text }) => text)].join('\n');
+
+/** What a screen reader says for all of it, when it is pressed as a whole. */
+export const called = ({ title, line, news }: NoteContent) => [title, line, news && `${news} new`].filter(Boolean).join(', ');
 
 /** One line in `Rows`. `here`: it stands on its own and is not part of its neighbour. `open`: there is room for it. */
 export type Row = { note: NoteContent; here: boolean; open: boolean; fresh?: boolean };
