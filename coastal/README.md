@@ -24,7 +24,28 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Motion
 
-`--motion` is for an answer in place, like a tint. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur slide in with `--motion-push`. The other two get their CSS name when a piece first uses them. Which page change uses which is still open.
+There is one way to move something: `materials/linked.svelte.ts`. It takes each step of a movement right before the glass reads the page and draws, so the two always show the same moment. A CSS transition is run by the browser on its own and leaves the glass behind, so the check refuses one on anything but `background` and `color`, and it refuses Svelte's transitions and loose animation frames too.
+
+```svelte
+<script lang="ts">
+  import { useMotion } from '../materials/linked.svelte';
+  const { slide, fade } = useMotion();
+</script>
+
+<!-- Its CSS says how it is when away: `visibility: hidden`, and for a slide its place, `translate: 100%`. -->
+<div {@attach slide(() => open, 'push')}>…</div>
+<div {@attach fade(() => shown)}>…</div>
+```
+
+| From `linked.svelte.ts` | For |
+| --- | --- |
+| `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
+| `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
+| `useLink()` → `moved([scroller])` | What a hand moves directly. Scrolling uses it |
+
+All of it can turn round halfway without a jump, and jumps straight to the end for someone who asked for less motion (`still` tells a `run` of your own).
+
+`--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
 
 ## Liquid glass
 
@@ -34,7 +55,7 @@ One `curve`, in the same file, decides how anything goes from nothing to full: t
 
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `Morph` opens one piece into several, `Highlight` is the lit spot that follows the pointer.
 
-Scrolling with a trackpad moves the page and draws the glass in one go (`linked-wheel-scroll.ts`, set up once in `Frame`), so the glass does not trail. It works for the page and for anything that scrolls in it. Touch, the keyboard, zooming and a mouse wheel stay the browser's.
+Scrolling with a trackpad moves the page and draws the glass in one go (`linked-wheel-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it. Touch, the keyboard, zooming and a mouse wheel stay the browser's.
 
 `materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the switches, sliders, menus and toolbars built on it, and what joined it to the old UI. The motion those need is here, waiting and not offered yet: `vendor/motion`, `control-surface.svelte.ts` and `thumb-stage.svelte.ts`. It becomes the second of two physics, touch for things that stay put and jelly for clear glass that travels over something. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
 

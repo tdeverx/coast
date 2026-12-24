@@ -1,4 +1,4 @@
-import type { GlassScene } from './vendor';
+import type { Link } from '../linked.svelte';
 
 type Axis = 'x' | 'y';
 /** Wheel events have no gesture of their own. A pause this long starts a new one. */
@@ -39,7 +39,7 @@ function exact(event: WheelEvent) {
  * material lab, where it knew one stage and its rows; here it works for the page and anything that scrolls
  * in it. Touch, the keyboard, scrollbars, zooming and mouse wheels stay the browser's.
  */
-export function linkWheelScroll(host: HTMLElement, scene: () => GlassScene | undefined) {
+export function linkWheelScroll(host: HTMLElement, link: Link) {
   let last = -Infinity;
   let axis: Axis = 'y';
   let scroller: Element | null = null;
@@ -48,8 +48,7 @@ export function linkWheelScroll(host: HTMLElement, scene: () => GlassScene | und
   const read = (el: Element) => (axis === 'x' ? el.scrollLeft : el.scrollTop);
 
   const onWheel = (event: WheelEvent) => {
-    const glass = scene();
-    if (!glass || glass.error || event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey) return;
+    if (!link.drawn || event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey) return;
     if ((visualViewport?.scale ?? 1) > 1.01 || !exact(event) || !(event.target instanceof Element)) return;
     const { deltaX, deltaY } = event;
     if (!deltaX && !deltaY) return;
@@ -73,7 +72,7 @@ export function linkWheelScroll(host: HTMLElement, scene: () => GlassScene | und
     scroller.scrollTo(axis === 'x' ? { left: at, behavior: 'instant' } : { top: at, behavior: 'instant' });
     const now = read(scroller);
     if (Math.abs(now - at) > 1) at = now;
-    if (now !== before) glass.syncScroll([scroller]);
+    if (now !== before) link.moved([scroller]);
   };
   host.addEventListener('wheel', onWheel, { passive: false });
   return () => host.removeEventListener('wheel', onWheel);

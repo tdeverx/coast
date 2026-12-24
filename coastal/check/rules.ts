@@ -12,7 +12,7 @@ const tokenOnly: Record<string, RegExp> = {
   'font': /^(var\(--text-[\w-]+\)|inherit)$/,
   'letter-spacing': /^var\(--tracking-[\w-]+\)$/,
   'opacity': /^(0|1|var\(--opacity-[\w-]+\))$/,
-  'transition': /^(none|(?:[\w-]+ var\(--motion(?:-\w+)?\)(?:,\s*)?)+)$/,
+  'transition': /^(none|(?:(?:color|background) var\(--motion\)(?:,\s*)?)+)$/,
   'border-radius': /^(0|inherit|var\(--(radius|radius-round|corner|outer-corner)(, var\(--radius\))?\))$/,
   'aspect-ratio': /^var\(--shape-[\w-]+\)$/,
   'gap': /^var\(--space-[\w-]+\)$/,
@@ -73,6 +73,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (from.startsWith('../../')) add(match.index, `the kit stands on its own, it cannot reach ${from}`);
     }
   }
+  // Anything else that runs on its own is something the glass has to chase.
+  if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);

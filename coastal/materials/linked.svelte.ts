@@ -1,0 +1,149 @@
+import type { Attachment } from 'svelte/attachments';
+import type { GlassScene } from './liquid-glass';
+import { useMaterialScene } from './liquid-glass/scene-context';
+import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
+import { motions, type MotionName } from '../tokens/motion';
+
+/** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
+export type Step = (dt: number) => boolean;
+export type Link = ReturnType<typeof linkTo>;
+
+/**
+ * The one way anything moves here. A CSS transition is run by the browser on its own, and the glass, which
+ * draws what it reads from the page, comes after it. A step linked to the glass is taken first, then the glass
+ * reads the page and draws, all before the screen shows either. So the two are always the same moment.
+ */
+export function linkTo(scene: () => GlassScene | undefined) {
+  return {
+    /** The person asked for no movement. */
+    get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
+    /** There is glass to stay in step with. */
+    get drawn() { const glass = scene(); return !!glass && !glass.error; },
+    /** Takes a step with every picture of the glass until it is done. Gives back a way to stop early. */
+    run(step: Step) {
+      const glass = scene();
+      if (glass) {
+        const stop = glass.animate((_, dt) => {
+          const on = step(dt);
+          if (!on) stop();
+          return on;
+        }, { movesLayout: true });
+        return stop;
+      }
+      // Until there is glass, or when there is none, only the page moves.
+      let last = performance.now();
+      const tick = (now: number) => {
+        const on = step(Math.max(0, now - last) / 1000);
+        last = now;
+        if (on) frame = requestAnimationFrame(tick);
+      };
+      let frame = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(frame);
+    },
+    /** For what a hand moves directly, like a scroll: it has just moved, draw the glass there now. */
+    moved(scrollers: Element[]) {
+      const glass = scene();
+      if (glass && !glass.error) glass.syncScroll(scrollers);
+    },
+  };
+}
+
+/** The link to the glass a piece stands in. Call it while the piece is being made. */
+export const useLink = () => linkTo(useMaterialScene() ?? (() => undefined));
+
+/** How something gets from 0 to 1. Turned round halfway, it carries on from where it is. */
+type Clock = { readonly value: number; to(target: number, node: Element): void; set(value: number): void; step(dt: number): boolean };
+
+function springClock(name: MotionName): Clock {
+  const { response, bounce } = motions[name], spring = createSpring();
+  return {
+    get value() { return spring.value; },
+    to: (target) => springTo(spring, target, { response, dampingRatio: 1 - bounce }),
+    set: (value) => springSet(spring, value),
+    step: (dt) => stepSpring(spring, dt),
+  };
+}
+
+/** `--motion`, the answer in place. */
+function answerClock(): Clock {
+  let value = 0, from = 0, target = 0, passed = 0, length = 0;
+  let curve: [number, number, number, number] = [0, 0, 1, 1];
+  return {
+    get value() { return value; },
+    to(next, node) {
+      const token = getComputedStyle(node).getPropertyValue('--motion');
+      const [, time, unit] = /([\d.]+)(m?s)/.exec(token) ?? [];
+      const points = /cubic-bezier\(([^)]+)\)/.exec(token)?.[1].split(',').map(Number);
+      length = Number(time ?? 0) / (unit === 'ms' ? 1000 : 1);
+      if (points?.length === 4) curve = points as typeof curve;
+      from = value; target = next; passed = 0;
+    },
+    set(next) { value = target = next; },
+    step(dt) {
+      passed += dt;
+      value = passed >= length ? target : from + (target - from) * cubicBezier(curve, passed / length);
+      return value !== target;
+    },
+  };
+}
+
+type Write = { away(node: HTMLElement): unknown; between(node: HTMLElement, share: number, away: unknown): void; property: string };
+
+/** The place in its CSS, one part per direction, each a number and its unit. */
+const slide: Write = {
+  property: 'translate',
+  away: (node) => getComputedStyle(node).translate.split(' ').map((part) => [parseFloat(part) || 0, /[a-z%]+$/.exec(part)?.[0] ?? 'px'] as const),
+  between(node, share, away) {
+    const parts = away as (readonly [number, string])[];
+    node.style.translate = parts.map(([far, unit]) => `${(far * (1 - share)).toFixed(3)}${unit}`).join(' ');
+  },
+};
+const fade: Write = {
+  property: 'opacity',
+  away: () => undefined,
+  between(node, share) { node.style.opacity = share.toFixed(4); },
+};
+
+function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean): Attachment<HTMLElement> {
+  return (node) => {
+    let away: unknown, fresh = true;
+    const rest = (there: boolean) => {
+      // Away, its CSS has the say again, so a screen that changes size meanwhile changes nothing here.
+      if (!there) { node.style.removeProperty(write.property); node.style.removeProperty('visibility'); }
+      node.style.removeProperty('will-change');
+    };
+    $effect(() => {
+      const there = here(), target = Number(there);
+      if (!there && clock.value === 0) return void (fresh = false);
+      if (clock.value === 0) away = write.away(node);
+      node.style.visibility = 'visible';
+      if (fresh || link.still) {
+        fresh = false;
+        clock.set(target);
+        write.between(node, target, away);
+        return rest(there);
+      }
+      node.style.willChange = write.property;
+      clock.to(target, node);
+      return link.run((dt) => {
+        const on = clock.step(dt);
+        write.between(node, clock.value, away);
+        if (!on) rest(there);
+        return on;
+      });
+    });
+  };
+}
+
+/**
+ * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
+ * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
+ * `fade` comes up from nothing, on `--motion`. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ */
+export function useMotion() {
+  const link = useLink();
+  return {
+    slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
+    fade: (here: () => boolean) => comeAndGo(link, answerClock(), fade, here),
+  };
+}
