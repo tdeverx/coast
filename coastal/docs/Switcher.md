@@ -32,7 +32,7 @@ Goes in the `header` of a `Side`. Tell the side it is `covered` while this is op
 
 - Pressing a face, or Switch, changes who is in use. Turning the dial does not. Someone with `lock` is asked for a PIN first, and only `unlock` saying yes lets them in.
 - Only people are in it. A place, like the one for running the server, is a row in the side.
-- What is in it comes in from the right on push while the content steps left, like a page of the [Side](Side.md). It has no background of its own: the blur and the shade behind the side stay as they are.
+- What is in it comes into focus while the content goes out of it, like a `page` of the [Side](Side.md). It has no background of its own: the blur and the shade behind the side stay as they are.
 - Close it when the side closes. Escape goes back one step at a time: the PIN, then the dial, then the side.
 - The face on top is the one from the [Pill](Pill.md): it comes from there when the side opens and goes back when it closes, from wherever it is, also from the dial.
 - `leave` is the room the buttons of the pill take in the layer above. Bind it from their `Bar`.
