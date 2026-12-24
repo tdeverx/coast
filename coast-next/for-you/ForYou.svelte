@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Caption, Cell, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type Featured, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Cell, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
@@ -98,16 +98,17 @@
   <Edge at="right" shade shown={on.hub && on.blur} />
 {/snippet}
 
-{#snippet side()}<HubSide {hub} first={playback.row} />{/snippet}
+{#snippet side()}
+  <HubSide {hub} first={playback.row} />
+  <Dialog bind:open={on.dialog} alert title="Remove from Carry on?" message="Night Ferry goes from this row. Your place in it is kept.">
+    {#snippet actions()}<Button material="fill" label="Cancel" onclick={() => (on.dialog = false)} /><Button material="fill" tinted danger label="Remove" onclick={() => (on.dialog = false)} />{/snippet}
+  </Dialog>
+{/snippet}
 
 {#snippet pill()}
   <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek}>
     <HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone} />
   </Player>
-{/snippet}
-
-{#snippet dialog()}
-  <Dock at="center" shade><Surface material="glass" size="panel" nest><Surface><Text>Dialog</Text></Surface><Surface /><Surface /><Surface /><Surface /></Surface></Dock>
 {/snippet}
 
 {#snippet materials()}<Materials />{/snippet}
@@ -124,7 +125,7 @@
   content={on.content ? content : undefined}
   stage={on.stage ? stage : undefined}
   {bar} {blur} hub={side} {pill}
-  dialog={review.materials ? materials : on.dialog ? dialog : undefined}
+  dialog={review.materials ? materials : undefined}
   menu={on.menu ? menu : undefined}
   {toast}
 />

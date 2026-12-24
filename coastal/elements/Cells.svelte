@@ -28,16 +28,13 @@
   provideLines({ get disabled() { return disabled || !!outer?.disabled; } });
 </script>
 
-{#snippet body()}<Surface {material} size="panel" nest="tight"><div class="cells" role={label || title ? 'group' : undefined} aria-label={label} aria-labelledby={title && !label ? `${id}-title` : undefined} aria-describedby={message ? `${id}-says` : undefined}>{@render children()}</div></Surface>{/snippet}
-
 <div data-arrives>
-  {#if title || message}
-    <div class="named">
-      {#if title}<div class="beside" data-ends="all" id="{id}-title"><Text as="h3">{title}</Text></div>{/if}
-      {@render body()}
-      {#if message}<div class="beside" data-ends="all" id="{id}-says" role={how ? 'alert' : undefined}><Stack across gap="nest">{#if how}<Icon name="closeCircle" size="small" tone="danger" />{/if}<Text role="small" quiet>{message}</Text></Stack></div>{/if}
-    </div>
-  {:else}{@render body()}{/if}
+  <!-- One way to draw it: when a message comes, the lines are still the same ones, with what was typed and the keyboard in them. -->
+  <div class="named">
+    {#if title}<div class="beside" data-ends="all" id="{id}-title"><Text as="h3">{title}</Text></div>{/if}
+    <Surface {material} size="panel" nest="tight"><div class="cells" role={label || title ? 'group' : undefined} aria-label={label} aria-labelledby={title && !label ? `${id}-title` : undefined} aria-describedby={message ? `${id}-says` : undefined}>{@render children()}</div></Surface>
+    {#if message}<div class="beside" data-ends="all" id="{id}-says" role={how ? 'alert' : undefined}><Stack across gap="nest">{#if how}<Icon name="closeCircle" size="small" tone="danger" />{/if}<Text role="small" quiet>{message}</Text></Stack></div>{/if}
+  </div>
 </div>
 
 <style>

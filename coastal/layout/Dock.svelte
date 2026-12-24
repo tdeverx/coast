@@ -1,22 +1,17 @@
 <!-- Stands one thing in its layer, one panel wide and always the same distance from the edge. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Plane from '../materials/Plane.svelte';
-  import Shade from '../materials/Shade.svelte';
-  let { at, wide = false, above = false, shade = false, children }: {
+  let { at, wide = false, above = false, children }: {
     /** Middle of the foot, middle of the screen, the foot of the left side, or middle of the top. */
     at: 'bottom' | 'center' | 'left' | 'top';
     /** From edge to edge instead of one panel wide. */
     wide?: boolean;
     /** Leaves the strip along the bottom free, for the player. */
     above?: boolean;
-    /** Darkens everything behind it, for a dialog. */
-    shade?: boolean;
     children: Snippet;
   } = $props();
 </script>
 
-{#if shade}<Plane past><Shade /></Plane>{/if}
 <div class="dock" class:wide class:above data-at={at}><div>{@render children()}</div></div>
 
 <style>

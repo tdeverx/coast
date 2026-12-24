@@ -11,6 +11,7 @@
   import { linkTo } from '../materials/linked.svelte';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, reading, type LayerName } from '../tokens/layers';
+  import { provideDialogs } from './dialogs.svelte';
   import Menu from './Menu.svelte';
   import { provideMenus } from './menus.svelte';
   import '../tokens/tokens.css';
@@ -24,9 +25,9 @@
     highlight?: string;
   } & Partial<Record<LayerName, Snippet>> = $props();
   provideHighlight(() => highlight);
-  const menus = provideMenus();
+  const menus = provideMenus(), dialogs = provideDialogs();
   // The highest layer that covers the rest. Everything below it is out of reach.
-  const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && !!filled[layer.name]));
+  const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && (!!filled[layer.name] || (layer.name === 'dialog' && dialogs.any))));
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
   const link = linkTo(() => scene);
   $effect(() => {
@@ -41,6 +42,8 @@
     {@const content = filled[layer.name]}
     <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} style:z-index={z} inert={z < cover}>
       {@render content?.()}
+      <!-- Wherever they are written down, dialogs stand here, the newest in front. -->
+      {#if layer.name === 'dialog'}{#each dialogs.list as one (one)}{@render one.draw()}{/each}{/if}
       <!-- Whatever opens one, a menu stands here. -->
       {#if layer.name === 'menu'}{#each menus.list as { id, label, cells, from, here, returns } (id)}<Menu {label} {cells} {from} {here} {returns} onleave={() => menus.leave(id)} ongone={() => menus.gone(id)} />{/each}{/if}
     </div>
