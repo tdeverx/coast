@@ -5,7 +5,7 @@
   import { saltglass } from '../made-up';
   import type { Value } from '../read';
   let { values }: { values: Value[] } = $props();
-  const role = (name: string) => name.match(/^text-(hero|title|body|small)$/)?.[1] as 'hero' | 'title' | 'body' | 'small' | undefined;
+  const role = (name: string) => (name === 'text-hero-long' ? 'long' as const : name.match(/^text-(hero|title|body|read|small)$/)?.[1] as 'hero' | 'title' | 'body' | 'read' | 'small' | undefined);
   /** What the sizes are tried with. */
   let words = $state('Night Ferry');
   const shape = (name: string) => name.match(/^shape-(poster|wide|square)$/)?.[1] as 'poster' | 'wide' | 'square' | undefined;

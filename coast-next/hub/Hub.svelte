@@ -28,8 +28,6 @@
   const titles = $derived(from(start[hub.me]));
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
-
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]} />{/snippet}
 {#snippet content()}
   {#if page}{@render page()}{:else}<Page hero={lead}>

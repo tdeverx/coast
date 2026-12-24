@@ -32,6 +32,7 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 
 - `playing` is one `Playing` (`elements/playing.ts`): a `film` or a `song`. The app plays, this only shows it.
 - Pinned is how it starts: it stays opened out, also when the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
+- When something else plays, its name, picture and buttons come into focus in place, and from a film to a song the frame goes to its new height.
 - Let go, it closes to a frame of the picture round the pill. It opens again under a pointer, also one on the pill, and for the keyboard, and closes when the pointer has been away for a moment, on a press outside, and on Escape.
 - On a small screen it would cover the bar, so there it starts closed and has no pin. The first tap opens it, also one on the pill, and the next tap on the pill does what the pill does.
 - The player stands in line with everything at the edge of the screen, and its top right corner stays there however it grows. The pill moves in by `--space-nest` to stand in it.

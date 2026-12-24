@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
+import { PHONE, SIDE } from '../tokens/screen';
 import { checkFile, checkStyles, glassLists, greys, iconWeight, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
@@ -133,4 +134,18 @@ test('a list of glass is a Lazy', () => {
   expect(glassLists(`<Group>{#each all as one (one.id)}${row}{/each}</Group>`).length).toBe(0);
   expect(glassLists(`{#each all.slice(0, 3) as one (one.id)}${row}{/each}{#each ['a', 'b'] as one (one)}${row}{/each}`).length).toBe(0);
   expect(glassLists('{#each all as one (one.id)}<Surface>x</Surface>{/each}').length).toBe(0);
+});
+
+test('scripts and CSS mean the same screens', () => {
+  const css = readFileSync(join(import.meta.dir, '../tokens/tokens.css'), 'utf8');
+  const px = (name: string) => Number(css.match(new RegExp(`--${name}:\\s*([\\d.]+)px`))![1]);
+  expect(css).toContain(`@media (max-width: ${PHONE}px)`);
+  expect(css).toContain('--width-side: calc(var(--size-panel) + 2 * var(--space-edge))');
+  expect(px('size-panel') + 2 * px('space-edge')).toBe(SIDE);
+});
+
+test('what is said once is not said again by hand', () => {
+  for (const css of ['a { text-overflow: ellipsis }', 'a { -webkit-line-clamp: 2 }', 'a { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent) }']) expect(styles(css)).toBe(1);
+  expect(file('<script>let small = innerWidth <= 640;</script><b></b>', 'kit')).toBe(1);
+  expect(file('<script>let left = innerWidth - 3;</script><b></b>', 'kit')).toBe(0);
 });

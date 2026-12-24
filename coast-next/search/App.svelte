@@ -1,7 +1,7 @@
 <!-- The bar on a page, to try it. This file only says what goes in which layer. -->
 <script lang="ts">
   import { people } from '../hub/people';
-  import { Dock, Edge, Frame, Icon, Pill as Corner, Side, Stack, Surface, Text } from '../../coastal';
+  import { Dock, Edge, Frame, Icon, Pill as Corner, Side, Stack, Surface, Text, screen } from '../../coastal';
   import { Bar, provideBar } from './brain/bar.svelte';
   import { iconOf } from './brain/library';
   import SearchBar from './SearchBar.svelte';
@@ -9,16 +9,14 @@
 
   const bar = new Bar();
   provideBar(bar);
-  let hub = $state(false), room = $state(innerWidth);
-  // The same width at which the tokens change.
-  const phone = $derived(room <= 640);
+  let hub = $state(false);
   $effect(() => { if (bar.open) hub = false; });
 </script>
 
-<svelte:window bind:innerWidth={room} onkeydown={(event) => { bar.shortcut(event); if (event.key === 'Escape') hub = false; }} />
+<svelte:window onkeydown={(event) => { bar.shortcut(event); if (event.key === 'Escape') hub = false; }} />
 
 {#snippet content()}<Place at={bar.at} later={bar.later} from={() => undefined} onplace={() => {}} onlater={(id) => (bar.later = bar.later.includes(id) ? bar.later.filter((one) => one !== id) : [...bar.later, id])} />{/snippet}
-{#snippet pill()}<Corner you={{ name: people[0].name, art: people[0].face }} label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(phone && bar.open)} />{/snippet}
+{#snippet pill()}<Corner you={{ name: people[0].name, art: people[0].face }} label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(screen.phone && bar.open)} />{/snippet}
 {#snippet search()}<Edge at="top" whole shade shown={bar.open} /><Dock at="top" wide><SearchBar /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
 {#snippet side()}<Side label="Your hub" open={hub} onclose={() => (hub = false)}><Stack>{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack></Side>{/snippet}

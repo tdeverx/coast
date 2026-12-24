@@ -1,19 +1,17 @@
 <!-- Every look of one piece side by side, option by option. -->
 <script lang="ts">
-  import { Stack, Text } from '../../index';
+  import { Stack, Text, screen } from '../../index';
   import Screen from '../../tools/Screen.svelte';
   import type { Entry } from '../read';
   import { aboutOf, looks, screenOf } from '../state.svelte';
   import Shown from './Shown.svelte';
   let { entry }: { entry: Entry } = $props();
   const about = $derived(aboutOf(entry));
-  let screen = $state(innerWidth);
 </script>
 
-<svelte:window bind:innerWidth={screen} />
 {#if about.screen}
   <Stack>
-    {#if screen > 640}<Screen src={screenOf(entry.name, about.base ?? {})} label={entry.name} />{/if}
+    {#if !screen.phone}<Screen src={screenOf(entry.name, about.base ?? {})} label={entry.name} />{/if}
     <Screen phone src={screenOf(entry.name, about.base ?? {})} label="{entry.name} on a phone" />
   </Stack>
 {:else}

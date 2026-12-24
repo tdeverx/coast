@@ -65,4 +65,5 @@ export type { IconName } from './elements/Icon.svelte';
 export { default as Shimmer } from './materials/Shimmer.svelte';
 export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
+export { screen } from './tokens/screen';
 export { layers, type LayerName } from './tokens/layers';

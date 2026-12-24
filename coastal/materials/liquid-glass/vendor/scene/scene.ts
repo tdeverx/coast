@@ -1065,7 +1065,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     queueMicrotask(() => {
       immediateScheduled = false;
       if (destroyed || error || !dirty || !client || !capture) return;
-      if (client.inFlight() < 2) pacer.drawNow();
+      if (client.inFlight() < 2) pacer.drawWithPage();
     });
   };
 
@@ -1279,6 +1279,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     node instanceof Element &&
     (node.hasAttribute("data-lg-canvas") || node.closest("[data-lg-ignore]") !== null);
 
+  const unseen = (style: string | null) => /(?:^|;)\s*opacity:\s*0\s*(?:;|$)/.test(style ?? "");
+
   /** Coast: takes note of what changed; whether any of it can matter to the glass. */
   const note = (records: readonly MutationRecord[]): boolean => {
     let relevant = false;
@@ -1309,8 +1311,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         transformOnlyChange(record.oldValue, record.target.getAttribute("style"))
       )
         continue;
-      relevant = true;
       const target = record.target;
+      if (record.attributeName === "style" && target instanceof HTMLElement) {
+        // Coast: nobody saw it before and nobody sees it now, wherever it is moved meanwhile.
+        const now = target.getAttribute("style");
+        if (unseen(record.oldValue) && unseen(now) && transformOnlyChange(record.oldValue, now)) continue;
+      }
+      relevant = true;
       if (record.type === "childList") {
         visibilityEpoch += 1;
         ranksDirty = true;
@@ -2637,7 +2644,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       // Draw once, after both axes have reached their actual clamped DOM positions.
       syncedPage = "";
       if (options.presentation === "direct" && client.inFlight() < 2) {
-        pacer.drawNow();
+        pacer.drawWithPage();
         if (page) syncedPage = pageAt();
       }
     },

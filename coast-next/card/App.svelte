@@ -1,22 +1,21 @@
 <!-- The card in every kind, and beside it which badge goes where. A change shows on every card at once. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Edge, Frame, Icon, Page, Pill, Section, Segmented, Side, Stack, Swap, Text } from '../../coastal';
+  import { Edge, Frame, Icon, Page, Pill, Section, Segmented, Side, Stack, Swap, Text, screen } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import Plate from '../../coastal/tools/Plate.svelte';
   import { kinds, type Kind } from './badges';
   import { row, sample } from './titles';
   import Title from './Title.svelte';
   import Where from './Where.svelte';
-  let kind = $state<Kind>('film'), screen = $state(innerWidth);
-  /** Too small for the page and the side next to each other, as in the reference. */
-  const small = $derived(screen <= 2 * 408);
+  let kind = $state<Kind>('film');
+  const small = $derived(screen.narrow);
   let open = $state(untrack(() => !small));
   const rate = new URLSearchParams(location.search).has('fps');
   const rows = kinds.map(({ id, label }) => ({ id, label, titles: row(id) }));
 </script>
 
-<svelte:window bind:innerWidth={screen} onkeydown={(event) => { if (event.key === 'Escape' && small) open = false; }} />
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && small) open = false; }} />
 
 {#snippet content()}
   <Page aside={open}>

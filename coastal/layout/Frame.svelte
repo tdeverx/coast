@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { GlassScene } from '../materials/liquid-glass';
+  import type { GlassScene } from '../materials/liquid-glass/vendor';
   import { linkScroll } from '../materials/liquid-glass/linked-scroll';
   import { provideHighlight } from '../materials/highlight';
   import { linkTo } from '../materials/linked.svelte';

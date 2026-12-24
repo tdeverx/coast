@@ -111,15 +111,16 @@
   };
 </script>
 
-<div class="player" class:small class:song class:here {@attach room}>
-  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+<div class="player" class:small class:here {@attach room}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
           <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
             <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
-            <div class="tint"></div>
+            <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
+            <div class="tint" data-tint></div>
           </div>
         </Surface>
       </div>
@@ -131,8 +132,8 @@
         <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="row">
           <Button bare material="clear" icon={what.paused ? 'play' : 'pause'} label={what.paused ? 'Play' : 'Pause'} onclick={onplay} />
-          {#if song && onskip}<Button bare material="clear" icon="skip" label="Next song" onclick={onskip} />{/if}
-          <div class="words"><Text>{what.title}</Text><Text role="small" quiet counts>{moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving)}</Text></div>
+          <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
+          <div class="words"><Swap id={what.id} what={{ title: what.title, line: moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line })}<Text lines={1}>{title}</Text><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="stop" label="Stop" onclick={onstop} />
         </div>
       </div>
@@ -148,16 +149,17 @@
   .hold {
     /* Shares from 0 to 1: there is a pill to stand round, out of the pill, and opened out. */
     --there: 1; --out: 0; --open: 0; --pill: 0px;
+    /* A film or a song, and on the way from one to the other. */
+    --song: 0;
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
-    --high: calc(var(--panel) * 9 / 16);
+    --high: calc((1 - var(--song)) * var(--panel) * 9 / 16 + var(--song) * (2 * var(--height-row) + var(--space-gap)));
     position: relative;
     flex: none;
     display: grid;
     justify-items: end;
   }
-  .song .hold { --high: calc(2 * var(--height-row) + var(--space-gap)); }
   .hold > * { grid-area: 1 / 1; }
   /* It goes where the pill goes: to its right, into what takes its place. */
   .glass { position: absolute; inset: 0 0 0 calc((1 - var(--there)) * 100%); pointer-events: auto; }
@@ -168,8 +170,6 @@
   .film > :global(*) { height: 100%; }
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .film, .dark, .tint { position: absolute; inset: 0; }
-  /* The picture covers the glass, so it takes the same answer to a pointer as the glass does. */
-  .tint { background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); }
   /* From what it is at rest, so it sets off at once and what is in it keeps up. */
   .hold {
     --from: calc(2 * var(--gap) + var(--pill));
@@ -187,6 +187,8 @@
   .foot { inset: auto var(--space-nest) var(--space-nest); }
   .line { padding-inline: var(--space-nest); margin-block-end: var(--space-tight); }
   .row { display: flex; align-items: center; gap: var(--space-nest); }
-  .words { flex: 1; min-width: 0; display: grid; align-content: center; }
-  .words > :global(*) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .words { flex: 1; min-width: 0; }
+  /* It takes its gap along when it goes. */
+  .skip { flex: none; margin-inline-start: calc(-1 * var(--space-nest)); }
+  .next { display: flex; padding-inline-start: var(--space-nest); }
 </style>

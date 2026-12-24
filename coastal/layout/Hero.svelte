@@ -148,13 +148,13 @@
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
-        {#if one.story && !narrow}<div class="story"><Text as="p" role="read">{one.story}</Text></div>{/if}
+        {#if one.story && !narrow}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
       </div>
     {/snippet}</Swap></div>
     <div class="does">
       {#if actions}<div class="can">{@render actions(title)}</div>{/if}
       {#if aside}<div class="aside">
-      <div class="note">{#if title.note}<Text>{title.note}</Text>{/if}</div>
+      <div class="note"><Swap id={title.note && title.id} what={title.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
       {#if titles.length > 1 || any}
         <div class="turns">
           {#if titles.length > 1}<Button bare material="none" icon="left" label="Previous" onclick={() => void step(-1)} />{/if}
@@ -182,7 +182,7 @@
   /* One line, and whatever would start a second one is not there. */
   .facts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); font: var(--text-body); height: 1lh; overflow: hidden; }
   .facts > :global(*) { white-space: nowrap; }
-  .story > :global(.text) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-wrap: pretty; }
+  .story { text-wrap: pretty; }
   /* Always as high, whatever the note says: beside the buttons, or on a line of its own where that is too narrow. */
   .does, .can, .aside, .turns { display: flex; align-items: center; gap: var(--space-gap); min-height: var(--size-control); }
   .does { pointer-events: auto; }
@@ -190,5 +190,4 @@
   .aside, .note { flex: 1; min-width: 0; }
   .narrow .does { flex-direction: column; align-items: stretch; }
   .narrow .aside { flex: none; }
-  .note > :global(.text) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 </style>

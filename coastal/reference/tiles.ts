@@ -5,7 +5,7 @@ import { amber, ferry, rowan, saltglass } from './made-up';
 export const tiles = {
   banner: { id: 'made-up-banner', label: saltglass.name, line: 'Drama, 2 seasons', icon: 'film', fit: 'banner', art: saltglass.wide, shape: 'behind', done: 0.4 },
   tile: { id: 'made-up-tile', label: 'Watch', icon: 'film', fit: 'tile', here: true },
-  person: { id: 'made-up-person', label: 'Rowan', icon: 'user', fit: 'tile', person: { name: 'Rowan', tone: 'success' } },
+  person: { id: 'made-up-person', label: 'Rowan', icon: 'user', fit: 'tile', person: { name: 'Rowan', status: { label: 'Online', tone: 'success' } } },
   half: { id: 'made-up-half', label: 'Your list', line: '12', icon: 'bookmark', fit: 'half' },
   row: { id: 'made-up-row', label: ferry.name, line: 'Thriller', icon: 'film', fit: 'row', art: ferry.tall, shape: 'poster' },
   face: { id: 'made-up-face', label: rowan.name, line: 'Watching Low Sun', icon: 'user', fit: 'row', art: rowan.face, shape: 'circle' },

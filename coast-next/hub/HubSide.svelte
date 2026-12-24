@@ -3,7 +3,8 @@
   import { Button, Cell, Cells, Rows, Side, Switcher, Timeline, type NoteContent, type SidePage } from '../../coastal';
   import Mini from '../settings/Mini.svelte';
   import type { Hub, HubPlace } from './sidebar.svelte';
-  import { people, statuses, unlock } from './people';
+  import { statuses } from '../settings/list.svelte';
+  import { people, unlock } from './people';
   let { hub, first = [] }: {
     hub: Hub;
     /** What stands before everything else that is going on, like what is playing. */
@@ -17,6 +18,8 @@
     backstage: { id: 'backstage', title: 'Activity', href: '#all-backstage', content: server },
   };
 </script>
+
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
 {#snippet set()}<Mini settings={hub.settings} managed={hub.managed} />{/snippet}
 {#snippet yours(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}

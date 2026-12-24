@@ -23,8 +23,6 @@
   };
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
-
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]}>{#snippet actions()}
     <Button icon="film" label="Play a film" onclick={() => playback.start(film)} />
     <Button icon="headphones" label="Play a song" onclick={playback.skip} />

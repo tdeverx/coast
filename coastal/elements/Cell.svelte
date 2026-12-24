@@ -115,7 +115,7 @@
 
 {#snippet choices()}<Cell icon="retry" label="Back to the default" onclick={onreset} />{@render menu?.()}{/snippet}
 
-{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words" class:long><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
+{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words" class:long><Text lines={long ? undefined : 1}>{label}</Text>{#if line}<Text role="small" quiet lines={long ? undefined : 1}>{line}</Text>{/if}</span></Stack>{/snippet}
 
 {#if heading}<div class="heading" data-ends="all"><Text role="small" quiet>{label}</Text></div>{:else}
 <Surface material="none" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
@@ -123,7 +123,7 @@
   <span class="cell" data-ends data-ink={ink} class:held={!!control && !disabled} onclick={control && hand}>
     <span class="name" class:lone={!does && !href} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
     {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
-    {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet>{word}</Text>{/snippet}</Swap></span>{/if}
+    {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet lines={1}>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
     {#if children}<span class="end" class:one onkeydown={along}>{@render children()}</span>{/if}
     {#if sign || pressed !== undefined}<Swap what={sign}>{#snippet children(name)}<Icon {name} turned={details ? open : undefined} />{/snippet}</Swap>{/if}
@@ -144,9 +144,7 @@
   /* Beside the label, so that what is set stays where it is. */
   .reset { display: flex; flex: none; margin-inline: calc(-1 * var(--space-nest)) auto; }
   .words { min-width: 0; }
-  .words > :global(.text), .value :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .words.long { padding-block: var(--space-nest); }
-  .words.long > :global(.text) { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  .words.long { padding-block: var(--space-nest); overflow-wrap: anywhere; }
   .heading { padding-block: var(--space-nest) var(--space-tight); }
   .value { flex: 0 1 auto; min-width: 0; }
   .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }

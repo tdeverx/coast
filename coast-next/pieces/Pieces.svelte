@@ -1,6 +1,6 @@
 <!-- The approved pieces, in every state, with the hub beside them. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Field, Hero, Link, Media, Options, Page, Picker, Rating, Section, Segmented, Slider, Stack, Switch, Text } from '../../coastal';
+  import { Button, Cell, Cells, Field, Hero, Link, Media, Options, Page, Picker, Rating, Section, Segmented, Slider, Stack, Swap, Switch, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import Hub from '../hub/Hub.svelte';
   import Onboarding from './Onboarding.svelte';
@@ -92,12 +92,12 @@
       <Cells label="Quality and requests">
         {#each [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low']] as [value, label] (value)}<Cell {label} pressed={quality === value} onclick={() => (quality = value)} />{/each}
         <Cell icon="star" label="Your rating"><Rating bind:value={mine} /></Cell>
-        {#if asked}
+        <Swap id={asked ? 'rowan' : undefined} what={asked || undefined}>{#snippet children()}
           <Cell icon="friends" label="Rowan" line="Wants to join">
             <Button bare size="small" material="fill" tinted tone="success" icon="check" label="Let them in" onclick={() => (asked = false)} />
             <Button bare size="small" material="fill" icon="close" label="Not now" onclick={() => (asked = false)} />
           </Cell>
-        {/if}
+        {/snippet}</Swap>
         <Cell icon="download" label="Download" value={saving ? 'Saving' : undefined} busy={saving} onclick={save} />
         <Cell icon="external" label="On TMDB" href="https://www.themoviedb.org" away />
         <Cell icon="broadcast" label="Play on TV" disabled onclick={none} />

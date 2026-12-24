@@ -6,4 +6,4 @@
   const copy = async () => { try { await navigator.clipboard.writeText(text); copied = true; setTimeout(() => (copied = false), 2000); } catch { /* Not allowed here. It can still be selected. */ } };
 </script>
 
-<Surface size="panel"><Stack across spread><Text as="pre">{text}</Text><Button bare size="small" material="none" icon={copied ? 'check' : 'copy'} label={copied ? 'Copied' : 'Copy'} onclick={copy} /></Stack></Surface>
+<Surface size="panel"><Stack across spread><Text as="pre">{text}</Text><Button bare size="small" material="none" icon="copy" label="Copy" busy={copied} whenBusy={{ icon: 'check', label: 'Copied' }} onclick={copy} /></Stack></Surface>

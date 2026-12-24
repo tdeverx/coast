@@ -13,8 +13,6 @@
   $effect(() => () => hub.stop());
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
-
 {#snippet lead()}<Hero titles={[{ id: 'Make something happen', name: 'Make something happen', art: from(5)[0].wide }]}>{#snippet actions()}
     <Button label="Get an invite" onclick={going.invite} />
     <Button label="Someone joins you" onclick={going.company} />

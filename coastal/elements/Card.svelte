@@ -103,8 +103,8 @@
   <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
     <Media {art} {name} {shape} />
     {#if !art && shape !== 'circle'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
-    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-answer={Math.max(answer.steps, Number(used)) || undefined} {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
-    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-answer={Math.max(answer.steps, Number(used)) || undefined} {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
+    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={Math.max(answer.steps, Number(used))} {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
+    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={Math.max(answer.steps, Number(used))} {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near}
       <div class="top" {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner">{@render corner('top-left', tight.top)}</div>
@@ -126,7 +126,7 @@
 
 <div class="card">
   {#if menu}<Options label={name} {menu}>{@render picture()}</Options>{:else}{@render picture()}{/if}
-  {#if caption}<div class="words" class:round={shape === 'circle'}><Text as="p">{name}</Text>{#if line}<Text as="p" role="small" quiet>{line}</Text>{/if}</div>{/if}
+  {#if caption}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
 
 <style>
@@ -134,9 +134,8 @@
   .picture { --in: var(--space-nest); position: relative; width: max-content; }
   /* Where the round edge is as far away as a side is elsewhere. */
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }
-  .open { --corner: var(--radius); --side: var(--size-card); position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; transition: background var(--motion); }
+  .open { --corner: var(--radius); --side: var(--size-card); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
-  .open[data-answer] { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); }
   .missing { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
   .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; gap: var(--space-tight); }
@@ -155,6 +154,5 @@
   .count { margin-inline-end: var(--space-tight); }
   /* As wide as the picture, however long the name is. */
   .words { width: 0; min-width: 100%; }
-  .words > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .round { text-align: center; }
 </style>

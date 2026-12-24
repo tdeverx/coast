@@ -133,7 +133,7 @@
     <textarea rows="1" {...shared} {name} {autocomplete} {value} bind:this={element} oninput={(event) => write(event.currentTarget.value)} onchange={done}></textarea>
   {:else if kind === 'file'}
     <!-- The browser's own button cannot be drawn, so it is there and out of sight. -->
-    <span class="chosen">{#if files}<Text quiet>{files}</Text>{/if}</span>
+    <span class="chosen">{#if files}<Text quiet lines={1}>{files}</Text>{/if}</span>
     <input class="hidden" type="file" tabindex="-1" {name} {accept} {required} disabled={off} aria-label={label ?? line?.label} bind:this={element} onchange={(event) => { const all = event.currentTarget.files!; files = [...all].map((one) => one.name).join(', '); found = ''; onfiles?.(all); }} />
     <Button size="small" material="fill" label="Choose" hint={`Choose a file for ${label ?? line?.label ?? 'this'}`} disabled={off} onclick={() => element?.click()} />
   {:else}
@@ -162,7 +162,6 @@
   ::placeholder { color: inherit; opacity: 1; }
   .hidden { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
   .chosen { min-width: 0; }
-  .chosen > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field > :global(.swap) { flex: none; }
   .part { display: flex; gap: var(--space-tight); margin-inline-start: var(--space-tight); }
   .note { flex: none; margin-inline-start: var(--space-nest); }
