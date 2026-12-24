@@ -1,0 +1,27 @@
+# The player
+
+One page to try the small and the full screen player in Coast's new frame: search top left, live pill top right, the
+hub behind it. It sits on the shared demo (`../demo`). The live app is not touched and everything in it is made up.
+There is no video or sound: the film is drawn from the artwork.
+
+    EXPLORATION=player bun run --bun vite build --config ui-next/explorations/vite.config.mjs --assetsInlineLimit 10000000
+
+The page is written to `ui-next/.preview`. `#bar`, `#pill` and `#behind` choose the take. `?full`, `?hub`, `?on=album`
+and `?bare` (no review switch) start it somewhere else.
+
+## Three takes on the small player
+- **Bar.** One bar that never moves, as on main. Full screen, the film steps out of its little window and the bar stays.
+- **Pill.** It plays in the live pill. Come near and it opens into a card, and the same card is the hub's first cell.
+- **Behind.** The film never leaves. Coast is a blind you pull down over it, with a strip of film left at the bottom.
+
+## The same in all three
+- One set of controls in main's order, and one full screen. Pull down, Esc or the home button goes back; it keeps playing.
+- The timeline is cut into the film's chapters, shows the moment under the pointer, and where friends got to.
+- Music is the turntable: turn the record to move in the song, spin the wheel for another.
+- Up next is a page in the hub. In a party the host has the remote.
+- Over a film only news from people gets through. Library news waits until you are back.
+
+## Files
+`player.svelte.ts` holds the state; `Stage` moves the one picture between its places (`slots.ts`); `picture.ts` draws the
+stand-in film, which in Coast is the one `<video>`. `Deck`, `Time` and `Tray` are the controls, `Listen` the turntable,
+`Pill`, `NowCell` and `Queue` the pill and the hub, `Controls` the review switch.
