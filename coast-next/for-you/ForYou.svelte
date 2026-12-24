@@ -7,7 +7,7 @@
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { start } from '../hub/people';
-  import { groups, week, type Kind } from '../notes/kinds';
+  import { brief, urgent, week, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
   import { featured, heroOf, wideOf } from '../search/brain/library';
@@ -49,11 +49,11 @@
   $effect(() => () => { hub.stop(); talk.stop(); playback.end(); });
   type Title = ReturnType<typeof from>[number];
   const titles = $derived(from(start[hub.me]));
-  // Caption for what cannot wait or is worth a moment, the pill for the rest. What you did yourself is said, but not kept.
-  const say = (kind: Kind) => (groups.find(({ title }) => title === 'Something you did')!.kinds.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
+  // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
+  const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
   const leave = (note: NoteContent) => { talk.leave(note); hub.history.leave(note); };
-  const loud = (note: NoteContent) => on.toast && (on.stage || (note.id === 'party' && hub.history.answered !== note.id) || !!note.own);
+  const loud = (note: NoteContent) => on.toast && (on.stage || (urgent.has(note.id) && hub.history.answered !== note.id) || !!note.own);
   let stands = $state(0), said = $state<NoteContent>();
 </script>
 

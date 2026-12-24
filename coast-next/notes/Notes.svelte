@@ -5,16 +5,15 @@
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { film, hero } from '../for-you/media';
-  import { groups, week, type Kind } from './kinds';
+  import { brief, groups, urgent, week, type Kind } from './kinds';
   import { Talk } from './talk.svelte';
 
   const talk = new Talk(), hub = new Hub(), on = $state({ player: false, film: false });
   // As it suits: Caption for what cannot wait or is worth a moment, the pill for the rest.
   let way = $state<'both' | 'pill' | 'caption'>('both');
-  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || (note.id === 'party' && hub.history.answered !== note.id) || !!note.own));
-  // What you did yourself is said, but not kept in Activity.
-  const mine = groups.find(({ title }) => title === 'Something you did')!.kinds;
-  const say = (kind: Kind) => (mine.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
+  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || (urgent.has(note.id) && hub.history.answered !== note.id) || !!note.own));
+  // What is only true right now is said, but not kept in Activity.
+  const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
   const leave = (note: NoteContent) => { talk.leave(note); hub.history.leave(note); };
   let stands = $state(0), said = $state<NoteContent>();
