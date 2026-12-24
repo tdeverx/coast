@@ -121,11 +121,11 @@
   const under = new Says(false), over = new Says(true);
   const place = () => { under.place(); over.place(); };
 
-  /** How far the pill reaches down and what stays put up, with the gap to what scrolls. Between the two it is in sight, and past them under the blur. */
-  let unit = $state(0), rest = $state(0), foots = $state(0);
-  const top = $derived((Math.max(aside.past, aside.pill) || rest) + unit), bottom = $derived(foots + unit);
+  /** How far the pill reaches down and what stays put up, with the gap to what scrolls. Between the two it is in sight, and past them under the blur. At the foot the blur begins one of them earlier, so there is enough of it where the first icon stands on it. */
+  let unit = $state(0), rest = $state(0), foots = $state(0), size = $state(0);
+  const top = $derived((Math.max(aside.past, aside.pill) || rest) + unit), bottom = $derived(foots + unit + (foot.length || last ? size : 0));
   const fits: Attachment<HTMLElement> = (node) => resized(() => {
-    unit = px(node, '--space-gap'); rest = px(node, '--space-edge') + px(node, '--size-control');
+    unit = px(node, '--space-gap'); size = px(node, '--size-control'); rest = px(node, '--space-edge') + size;
     foots = few ? node.offsetHeight - few.offsetTop : px(node, '--space-edge');
   }, ...[node, few].filter((one) => one !== undefined));
 
