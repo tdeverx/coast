@@ -186,9 +186,11 @@ export class DisplayList {
         this.bump(item.owner, item);
       }
       this.items.set(item.key, item);
-      this.anchors.delete(item.key);
+      // Coast: one that only changed its place in the order still belongs to where its surface was then.
+      const anchored = item.reordered && this.anchors.has(item.key);
+      if (!anchored) this.anchors.delete(item.key);
       if (item.owner !== 0) {
-        this.waitingAnchor.add(item.key);
+        if (!anchored) this.waitingAnchor.add(item.key);
         canPatchInPlace = false;
       } else if (canPatchInPlace && !this.scrollerIndex.has(item.scroller)) {
         canPatchInPlace = false;

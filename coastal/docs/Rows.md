@@ -25,4 +25,6 @@ It only shows what it is handed. Put a note in `notes` and it pulls away from th
 
 `art` lies in the glass and runs out under the words. With `faces` those stand in front, without them a small copy of the picture does. Title and line keep to one line each, so say the thing in the title and the rest under it. A row with `open` is pressed as a whole, one without it only by its buttons.
 
+In a [Side](Side.md) that opens, the rows arrive one after the other.
+
 Keep it to a few rows, and let the last one lead to the page that has them all.

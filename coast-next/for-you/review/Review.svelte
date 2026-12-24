@@ -64,7 +64,7 @@
           </Stack>
         {/if}
       </Scroll>{/snippet}</Swap>
-      <Stack across gap="nest">
+      <Stack across>
         {#each ['Notes', 'Layers', 'Values'] as const as name (name)}<Surface pressed={view === name} onclick={() => (view = name)}><Text quiet={view !== name}>{name}</Text></Surface>{/each}
         <Surface shape="circle" label="Close" onclick={() => (open = false)}><Icon name="close" /></Surface>
       </Stack>

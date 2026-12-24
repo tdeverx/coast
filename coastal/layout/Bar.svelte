@@ -12,10 +12,10 @@
     /** How wide what stands on the right is, to pass on as `leave`. */
     width?: number;
   } = $props();
-  const { fade } = useMotion();
+  const { focus } = useMotion();
 </script>
 
-<div class="bar" inert={!shown} {@attach fade(() => shown)}><div>{@render start?.()}</div><div bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div></div>
+<div class="bar" inert={!shown} {@attach focus(() => shown)}><div>{@render start?.()}</div><div bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div></div>
 
 <style>
   .bar {

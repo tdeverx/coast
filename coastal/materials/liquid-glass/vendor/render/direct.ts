@@ -1,9 +1,9 @@
-import type { BackdropReading, FrameMessage, PreparedMotion } from "../protocol";
+import type { BackdropReading, FrameMessage } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
 
-/** Coast: how often finished links are taken in, and how long nothing must have moved before one that holds the page. */
-const WARM_POLL_MS = 50;
+/** Coast: how long nothing must have moved before the next shader is prepared, and longer where that holds the page. */
+const WARM_REST_MS = 150;
 const WARM_IDLE_MS = 400;
 
 type ClientOptions = Parameters<typeof import("./client").createRenderClient>[0];
@@ -30,7 +30,6 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   let meterTimer: ReturnType<typeof setTimeout> | undefined;
   let redrawTimer: ReturnType<typeof setTimeout> | undefined;
   let warmTimer: ReturnType<typeof setTimeout> | undefined;
-  let prepared: readonly PreparedMotion[] = [];
   let lastDraw = -Infinity;
 
   const fail = (error: unknown) => {
@@ -80,10 +79,11 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   const warm = () => {
     warmTimer = undefined;
     if (!renderer || !ready || disposed || renderer.lost) return;
+    const quiet = renderer.linksInBackground ? WARM_REST_MS : WARM_IDLE_MS;
     const idle = performance.now() - lastDraw;
-    if (!renderer.linksInBackground && idle < WARM_IDLE_MS) return scheduleWarm(WARM_IDLE_MS - idle);
+    if (idle < quiet) return scheduleWarm(quiet - idle);
     try {
-      if (renderer.warm(prepared)) scheduleWarm(renderer.linksInBackground ? WARM_POLL_MS : WARM_IDLE_MS);
+      if (renderer.warm()) scheduleWarm(quiet);
     } catch (error) { fail(error); }
   };
   const lost = (event: Event) => {
@@ -110,7 +110,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       const metrics = renderer.render(frame);
       showPictures(renderer.takePictures(), canvases);
       const at = performance.now();
-      if (lastDraw === -Infinity) { lastDraw = at; scheduleWarm(WARM_POLL_MS); }
+      if (lastDraw === -Infinity) { lastDraw = at; scheduleWarm(WARM_REST_MS); }
       lastDraw = at;
       // The scene's layout writes and sequence bookkeeping finish in this same task.
       queueMicrotask(() => {
@@ -161,7 +161,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       if (!renderer || !ready || disposed) return;
       try { draw(renderer.complete({ type: "frame", ...frame })); } catch (error) { fail(error); }
     },
-    prepare(motion) { prepared = motion; scheduleWarm(WARM_POLL_MS); },
+    prepare() {},
     inFlight: () => ready && !disposed ? 0 : Infinity,
     onPresented(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     onBackdrop(listener) { readings.add(listener); return () => readings.delete(listener); },

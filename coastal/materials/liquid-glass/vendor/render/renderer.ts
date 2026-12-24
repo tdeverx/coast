@@ -38,6 +38,7 @@ import {
   meltReach,
   readBounds,
   variantOf,
+  DIRECT_WARM_ORDER,
   warmOrder,
   type ShapeSet,
 } from "./glass";
@@ -445,12 +446,12 @@ export class Renderer {
    * take in those that finished. Returns whether there is more to do: call again later. Where links
    * can't be watched each call links one variant, holding the worker until it is done.
    */
-  warm(motion: Iterable<PreparedMotion>): boolean {
+  warm(motion?: Iterable<PreparedMotion>): boolean {
     const glass = this.gpu?.glass;
     if (!glass || this.gl.isContextLost()) return false;
     const linking = glass.settle();
     if (glass.rehearse() || linking) return true;
-    if (!glass.warmNext(warmOrder(motion))) return false;
+    if (!glass.warmNext(motion ? warmOrder(motion) : DIRECT_WARM_ORDER)) return false;
     return true;
   }
 

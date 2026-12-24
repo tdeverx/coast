@@ -14,7 +14,7 @@
   } = $props();
 </script>
 
-<Surface {material} size="panel" nest="tight"><div class="cells" role={label ? 'group' : undefined} aria-label={label}>{@render children()}</div></Surface>
+<div data-arrives><Surface {material} size="panel" nest="tight"><div class="cells" role={label ? 'group' : undefined} aria-label={label}>{@render children()}</div></Surface></div>
 
 <style>
   .cells { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-tight); }

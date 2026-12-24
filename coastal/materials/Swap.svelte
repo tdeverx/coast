@@ -12,8 +12,8 @@
     what: T | undefined;
     /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
     id?: string;
-    /** Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. */
-    by?: 'focus' | 'fade';
+    /** Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and goes back the way it came. */
+    by?: 'focus' | 'fade' | 'push';
     /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself. */
     fit?: boolean;
     /** Draws it, and hears whether it is still the one that counts. */
@@ -40,11 +40,17 @@
   // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
   $effect(() => { if (tall && which === undefined) size = { wide: 0, high: 0 }; });
   // Two places that take turns, so the one that leaves keeps what it said until it is out of sight.
-  let slots = $state.raw<{ what?: T; here: boolean }[]>([{ here: false }, { here: false }]);
+  let slots = $state.raw<{ what?: T; here: boolean; under?: boolean }[]>([{ here: false }, { here: false }]);
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
 
   /** Out of sight there is nothing left of it, so it takes no room and does no work. */
   const clear = (i: number) => untrack(() => { if (!slots[i].here) slots = slots.with(i, { here: false }); });
+
+  const comes = (i: number) => {
+    const here = () => slots[i].here, gone = () => clear(i);
+    if (by === 'push') return motion.page(() => (slots[i].here ? 0 : slots[i].under ? -1 : 1), gone);
+    return by === 'fade' ? motion.fade(here, 'refocus', { gone }) : motion.focus(here, room ? 'push' : 'refocus', { gone });
+  };
 
   $effect.pre(() => {
     const next = which, item = what;
@@ -53,7 +59,7 @@
       if (swaps && next !== undefined) turn = 1 - turn;
       last = next;
       const mine = turn;
-      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false } : next === undefined ? { ...slot, here: false } : { what: item, here: true }));
+      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true }));
       // Whoever got here with the keyboard stays here.
       if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus());
     });
@@ -61,7 +67,7 @@
 </script>
 
 <div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
-  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach by === 'fade' ? motion.fade(() => slots[i].here, () => clear(i), 'refocus') : motion.focus(() => slots[i].here, () => clear(i), room ? 'push' : 'refocus')}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>

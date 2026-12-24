@@ -10,6 +10,7 @@
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
   import Faces, { type Person } from './Faces.svelte';
   import Pictures from './Pictures.svelte';
@@ -35,7 +36,7 @@
     children?: Snippet;
   } = $props();
 
-  const { fade } = useMotion();
+  const { fade, focus } = useMotion();
   const answer = useAnswer(() => !open, () => false);
   let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
@@ -113,7 +114,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (Escape goes one step back from anything in it) -->
 <div class="switcher" onkeydown={key}>
   <!-- Darkens what the side stands on, since all of it is text now. -->
-  <div class="ground" {@attach fade(() => open)}><Shade /><div class="run"><Shade edge="right" /></div></div>
+  <div class="ground" {@attach fade(() => open, 'refocus')}><Shade /><div class="run"><Shade edge="right" /></div></div>
   <div class="art"><Fade edge="bottom"><Fade edge="left"><Pictures all={people} shown={open ? front : undefined} /></Fade></Fade></div>
 
   <Bar shown={!open} {leave}>{#snippet start()}
@@ -121,19 +122,19 @@
       onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role={long ? 'body' : 'title'}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
   {/snippet}</Bar>
 
-  <div class="back" inert={!open} {@attach fade(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
+  <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
 
-  <div class="body" class:open inert={!open} {@attach fade(() => open)}>
-    <div class="who" aria-live="polite">
-      <Text as="h2" role="title">{middle.name}</Text>
-      <Text role="small" quiet>{asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}</Text>
+  <div class="body" class:open inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
+    <div class="who" data-arrives aria-live="polite">
+      <Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>
+      <Swap what={asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>
     </div>
-    <div class="answer">
-      <div class="status" inert={showing !== 'status'} {@attach fade(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
-      <div inert={showing !== 'switch'} {@attach fade(() => showing === 'switch')}>
+    <div class="answer" data-arrives>
+      <div class="status" inert={showing !== 'status'} {@attach focus(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
+      <div inert={showing !== 'switch'} {@attach focus(() => showing === 'switch')}>
         <Button wide icon={middle.lock ? 'key' : undefined} label="Switch" onclick={() => pick(front)} />
       </div>
-      <div inert={showing !== 'pin'} {@attach fade(() => showing === 'pin')}><Pin label={`PIN for ${middle.name}`} onfull={check} bind:this={pin} /></div>
+      <div inert={showing !== 'pin'} {@attach focus(() => showing === 'pin')}><Pin label={`PIN for ${middle.name}`} onfull={check} bind:this={pin} /></div>
     </div>
     {@render children?.()}
   </div>
@@ -189,7 +190,7 @@
     visibility: hidden;
   }
   .body.open { pointer-events: auto; }
-  .who { display: grid; justify-items: center; }
+  .who { display: grid; text-align: center; }
   .answer { display: grid; min-height: var(--size-control); }
   .answer > div { grid-area: 1 / 1; opacity: 0; visibility: hidden; }
   .status { display: grid; justify-items: center; }

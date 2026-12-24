@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Caption, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Text, type NoteContent } from '../../coastal';
+  import { Bar, Caption, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
@@ -38,7 +38,8 @@
   });
   let wide = $state(0), over = $state(false);
   $effect(() => () => { hub.stop(); talk.stop(); playback.end(); });
-  const titles = $derived(from(start[hub.me])), hero = $derived(titles[0]);
+  type Title = ReturnType<typeof from>[number];
+  const titles = $derived(from(start[hub.me]));
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What you did yourself is said, but not kept.
   const say = (kind: Kind) => (groups.find(({ title }) => title === 'Something you did')!.kinds.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
@@ -49,16 +50,18 @@
 
 <svelte:window bind:innerWidth={screen} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
-{#snippet lead()}
+{#snippet lead(hero: Title)}
   <Hero art={hero.wide}>
     <Stack gap="nest"><Text as="h1" role="hero">{hero.name}</Text><Text quiet>Drama, 2 seasons</Text></Stack>
   </Hero>
 {/snippet}
 
-{#snippet content()}{#if home}{@render page()}{:else}<Place at={search.at} later={search.later} />{/if}{/snippet}
+<!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
+{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, at: search.at }}>{#snippet children(now)}{#if now.home}{@render page(now.titles)}{:else}<Place at={now.at} later={search.later} />{/if}{/snippet}</Swap>{/snippet}
 
-{#snippet page()}
-  <Page hero={lead}>
+{#snippet page(titles: Title[])}
+  {#snippet hero()}{@render lead(titles[0])}{/snippet}
+  <Page {hero}>
     <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
     <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
     <Section title="On repeat">{#each titles.slice(6) as title (title.id)}<Media shape="square" art={title.wide} name={title.name} />{/each}</Section>
@@ -98,7 +101,8 @@
 
 {#snippet toast()}
   <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
-  <Review {say} />
+  <!-- Only for trying things, so on a phone it leaves the hub alone. -->
+  {#if screen > 640 || !hub.open}<Review {say} />{/if}
 {/snippet}
 
 <Frame

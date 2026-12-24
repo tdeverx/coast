@@ -41,7 +41,7 @@
   <Hero art={art.wide}>
     <Stack>
       <Text as="h1" role="hero">{art.name}</Text>
-      <Stack across gap="nest">
+      <Stack across>
         <Button size="large" icon="play" label="Play" onclick={none} />
         <Button icon="plus" label="Add to list" pressed={listed} whenOn={{ icon: 'check', label: 'In your list' }} onclick={() => (listed = !listed)} />
         <Button bare icon="heart" label="Like" pressed={liked} onclick={() => (liked = !liked)} />

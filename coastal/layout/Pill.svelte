@@ -47,7 +47,7 @@
   const AGAIN = 6;
   /** How much news is said at once. The activity can stand on top of it, so there are as many places below. */
   const MOST = 3, below = [0, 1, 2];
-  const { fade, pull, follow } = useMotion();
+  const { focus, pull, follow } = useMotion();
   // In a `Player` it stands in that one's corner. It stays itself, and only tells how much room it takes.
   const corner = useCorner();
   /** What runs out first, then what is on its way. Only one has the circle, the others are said like any news. */
@@ -121,7 +121,7 @@
 
 {#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(note)} more={count} /></div>{/snippet}
 
-<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} {@attach measure} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach fade(() => shown)}>
+<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} {@attach measure} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach focus(() => shown)}>
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
   <Group at="top" gap={small ? 'nest' : 'gap'}>
     {@render beside?.()}

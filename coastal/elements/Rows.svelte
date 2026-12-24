@@ -53,7 +53,7 @@
 <div bind:this={list} role="list" aria-label={label}>
   <Group gap="gap" down>
     {#each rows as row (row.note.id)}
-      <div class="place" role="listitem" {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', () => closed(row.note.id))}>
+      <div class="place" role="listitem" data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', () => closed(row.note.id))}>
         <Surface material="glass" size="row" nest holds={!!row.note.open} art={row.note.art} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && [row.note.title, row.note.line].filter(Boolean).join(', ')} onclick={row.note.open}>
           <Swap id={reads(row.note)} what={row.note} fit={false}>{#snippet children(note)}<Note short note={plain(note)} />{/snippet}</Swap>
         </Surface>

@@ -108,6 +108,8 @@ interface ItemBase {
   readonly clip: number;
   /** Product of every ancestor's opacity. */
   readonly opacity: number;
+  /** Coast: only its paint order is new. Where it is was read before, when its surface may have been elsewhere. */
+  readonly reordered?: true;
 }
 
 /** A filled, bordered, shadowed, rounded rectangle: every CSS box background. */
