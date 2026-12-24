@@ -3,7 +3,7 @@
   A cell with a menu of its own goes one deeper in the same glass, which glides to its new size.
 -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import Cell from '../elements/Cell.svelte';
   import Cells from '../elements/Cells.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
@@ -46,9 +46,11 @@
   provideInside({ enter: (name, inner) => { levels = [...levels, { label: name, cells: inner }]; }, close: () => onleave() });
   $effect(() => {
     if (!shown) return;
-    // The chosen one, or the first.
-    const all = items();
-    (all.find((item) => item.getAttribute('aria-checked') === 'true') ?? all[0] ?? box?.querySelector<HTMLElement>('.list'))?.focus({ preventScroll: true });
+    // Once it can be seen: the chosen one, or the first.
+    void tick().then(() => {
+      const all = items();
+      (all.find((item) => item.getAttribute('aria-checked') === 'true') ?? all[0] ?? box?.querySelector<HTMLElement>('.list'))?.focus({ preventScroll: true });
+    });
   });
 
   /** Under what opened it, or over it where there is more room, and always on the screen. */
