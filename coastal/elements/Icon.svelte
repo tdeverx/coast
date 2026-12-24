@@ -1,4 +1,4 @@
-<!-- One size, one stroke. -->
+<!-- One size, one stroke: a little heavier than the text beside it. -->
 <script module lang="ts">
   const paths = {
     search: 'M17 17l4 4M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
@@ -28,5 +28,5 @@
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
 
 <style>
-  svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
 </style>
