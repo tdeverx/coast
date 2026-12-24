@@ -30,6 +30,7 @@
   <Cell icon="info" label="Details" onclick={none} />
   <Cell icon="trash" label="Remove" danger onclick={none} />
 {/snippet}
+{#snippet sorts()}{#each [['new', 'New'], ['name', 'Name'], ['rating', 'Rating']] as [value, label] (value)}<Cell {label} pressed={sort === value} onclick={() => (sort = value)} />{/each}{/snippet}
 {#snippet other()}<Cell label="Another"><Field bind:value={() => (known.some(({ value }) => value === language) ? '' : language), (to) => (language = to)} placeholder="Language" /></Cell>{/snippet}
 {#snippet advanced()}
   <Cell label="Speed" value={`${speed}×`}><Slider bind:value={speed} min={0.5} max={2} step={0.25} marks says={(v) => `${v} times`} /></Cell>
@@ -70,6 +71,11 @@
       <Button size="small" label="Small" icon="star" onclick={none} />
       <Button size="small" material="fill" label="4K" />
       <Button size="small" sign="🎉" label="12" onclick={none} />
+    </Section>
+    <Section title="Menus">
+      <Button label="Choose one" icon="filter" menu={sorts} />
+      <Button label="Choose several" icon="list" menu={lists} />
+      <Button label="Actions, and one deeper" icon="more" menu={actions} />
     </Section>
     <Section title="Cells" list>
       <Cells label="Playing">

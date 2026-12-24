@@ -26,7 +26,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `href` | `string` |  | Makes it a link. |
 | `submit` | `boolean` | `false` | Makes it the button that sends a form. |
 | `form` | `string` |  | The id of that form, when it does not stand in it. |
-| `tells` | `{ role?: 'menuitem' \| 'menuitemradio' \| 'menuitemcheckbox' \| 'radio'; checked?: boolean; opens?: 'menu' \| 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean }` | `{}` | What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. |
+| `tells` | `{ ticked?: boolean; role?: 'menuitem' \| 'menuitemradio' \| 'menuitemcheckbox' \| 'radio'; checked?: boolean; opens?: 'menu' \| 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean }` | `{}` | What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. `ticked`: a tick does, so it takes no tint for it. |
 | `element` | `HTMLElement` | `$bindable()` | The element itself, for what has to stand next to it. |
 | `art` | `string` |  | A picture that lies in it: whole at the end, and nothing left of it under the words at the start. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |

@@ -61,7 +61,8 @@
     const { x, y, width: wide, height: high } = { width: 0, height: 0, ...('width' in at ? { x: at.x, y: at.y, width: at.width, height: at.height } : at) };
     const under = innerHeight - y - high - gap - edge, over = y - gap - edge;
     // Decided once, so it does not jump while it grows.
-    if (!placed) above = box.scrollHeight > under && over > under;
+    // By all there is to show: the glass is still small while it comes.
+    if (!placed) above = (box.querySelector('.list')?.scrollHeight ?? 0) + 2 * parseFloat(style.getPropertyValue('--space-tight')) > under && over > under;
     placed = true;
     // From the side of the screen it is nearer to, or from the end of a line that is wider than it.
     const end = wide > box.offsetWidth || x + wide / 2 > innerWidth / 2;
@@ -134,6 +135,7 @@
   .come { opacity: 0; visibility: hidden; }
   .list {
     display: grid;
+    gap: var(--space-tight);
     width: max-content;
     min-width: min(calc(var(--size-panel) / 2 + var(--size-control)), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
     max-width: min(var(--size-panel), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));

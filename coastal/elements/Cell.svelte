@@ -24,7 +24,7 @@
     value?: string;
     /** Leads to more, and says so with an arrow. */
     opens?: boolean;
-    /** The one chosen in a list. It gets a tick. */
+    /** The one chosen in a list. It gets a tick, and no tint. */
     pressed?: boolean;
     disabled?: boolean;
     busy?: boolean;
@@ -69,7 +69,7 @@
   const sign = $derived<IconName | undefined>(pressed ? 'check' : details ? 'right' : away ? 'external' : menu && !inside ? 'choose' : opens || menu ? 'right' : undefined);
   const role = $derived(!inside || children || !(does || href) ? undefined : pressed === undefined ? 'menuitem' as const : keeps ? 'menuitemcheckbox' as const : 'menuitemradio' as const);
   const tells = $derived({
-    role, checked: role && role !== 'menuitem' ? pressed : undefined,
+    ticked: pressed !== undefined, role, checked: role && role !== 'menuitem' ? pressed : undefined,
     opens: menu ? 'menu' as const : undefined, open: menu ? opener.open : details ? open : undefined, controls: details ? `${id}-more` : undefined,
   });
   /** On the line beside the control. What can be pressed itself does that itself. */
@@ -114,8 +114,9 @@
   .cell:has(:global([data-fills])) > .name { flex: 0 1 auto; }
   .cell:has(:global([data-fills])) > .end { flex: 1 1 calc(var(--size-panel) / 2); }
   .end { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
-  .more { --high: 0px; height: var(--high); overflow: clip; }
+  /* Closed, it leaves no gap behind. */
+  .more { --high: 0px; margin-block-start: calc(-1 * var(--space-tight)); height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */
-  .lines { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr); column-gap: var(--space-nest); }
+  .lines { display: grid; grid-template-columns: var(--size-icon) minmax(0, 1fr); row-gap: var(--space-tight); column-gap: var(--space-nest); padding-block-start: var(--space-tight); }
   .lines > :global(*) { grid-column: 2; }
 </style>
