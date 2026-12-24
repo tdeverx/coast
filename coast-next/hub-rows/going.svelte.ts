@@ -29,11 +29,10 @@ export class Going {
   all = $state(false);
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  /** Everything for whoever is in use. Who runs the server also answers requests and sees Backstage. */
-  notes(who: string, news: number, backstage: () => void): NoteContent[] {
-    if (who === 'backstage') return [...this.#answers(), this.#server()];
+  /** Everything for whoever is in use. The owner answers requests, and whoever looks after the server has the way Backstage. */
+  notes(role: 'owner' | 'admin' | 'member', news: number, backstage: () => void): NoteContent[] {
     const parties = this.parties.map((party) => this.#party(party));
-    return who === 'morgan' ? [...parties, ...this.#answers(), this.#server(backstage, news)] : [...parties, ...this.mine.map((one) => this.#own(one))];
+    return [...parties, ...(role === 'owner' ? this.#answers() : this.mine.map((one) => this.#own(one))), ...(role === 'member' ? [] : [this.#server(backstage, news)])];
   }
 
   #party(party: Party): NoteContent {
@@ -75,9 +74,9 @@ export class Going {
     const action: NoteAction[] = state === 'Ready to watch' ? [{ text: `Play ${name}`, icon: 'play', run: done }] : state === 'Waiting for an answer' ? [{ text: `Cancel ${name}`, icon: 'close', run: done }] : [];
     return { id: `mine-${id}`, title: name, line: state, art: wide, actions: action };
   }
-  #server(open?: () => void, news?: number): NoteContent {
-    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: open ? 'Backstage' : 'Server', line: 'Jellyfin stopped answering', news, open }
-      : { id: 'server', icon: 'server', title: open ? 'Backstage' : 'Server', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news, open };
+  #server(open: () => void, news: number): NoteContent {
+    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: 'Backstage', line: 'Jellyfin stopped answering', news, open }
+      : { id: 'server', icon: 'server', title: 'Backstage', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news, open };
   }
 
   // For trying it.

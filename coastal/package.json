@@ -7,7 +7,7 @@
   "svelte": "./index.ts",
   "exports": { ".": { "svelte": "./index.ts", "default": "./index.ts" } },
   "scripts": {
-    "check": "bun check/check.ts ../coast-next/activity ../coast-next/card ../coast-next/dialog ../coast-next/for-you ../coast-next/full-player ../coast-next/hero ../coast-next/hub ../coast-next/hub-rows ../coast-next/notes ../coast-next/pieces ../coast-next/player ../coast-next/progress ../coast-next/search ../coast-next/settings ../coast-next/space ../coast-next/states ../coast-next/title ../coast-next/weather",
+    "check": "bun check/check.ts ../coast-next/activity ../coast-next/automations ../coast-next/card ../coast-next/dialog ../coast-next/for-you ../coast-next/full-player ../coast-next/hero ../coast-next/hub ../coast-next/hub-rows ../coast-next/notes ../coast-next/people ../coast-next/pieces ../coast-next/player ../coast-next/progress ../coast-next/search ../coast-next/settings ../coast-next/space ../coast-next/states ../coast-next/title ../coast-next/weather",
     "docs": "bun check/check.ts --write",
     "test": "bun test ."
   },

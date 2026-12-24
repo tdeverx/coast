@@ -9,6 +9,7 @@
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { start } from '../hub/people';
+  import { levelOf } from '../people/access';
   import { brief, urgent, week, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
   import Whole from '../player/Whole.svelte';
@@ -16,6 +17,9 @@
   import { featured, heroOf, made, title as known, titles as all, universes, type Title } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
+  import Backstage from '../settings/server/Backstage.svelte';
+  import { tabsOf } from '../settings/server/tabs';
+  import { titleOf as called } from '../settings/titles';
   import { pageOf, placeOf } from '../title/library';
   import Collection from '../title/Collection.svelte';
   import Feature from '../title/Feature.svelte';
@@ -27,7 +31,9 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  let { panel }: {
+  let { panel, at }: {
+    /** Opens the settings there, `you` or `server` first. */
+    at?: string[];
     /** Takes the place of the review panel. */
     panel?: Snippet<[hub: Hub]>;
   } = $props();
@@ -41,6 +47,16 @@
   $effect(() => { if (search.open) hub.open = false; });
   // The hub sets the same settings as the search, and the panel can open it too.
   const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
+  // Your own settings stand in the hub, those of the server are pages here.
+  const deep = $derived(search.at.world === 'backstage' ? search.at.path ?? [] : undefined);
+  const behind = (path: string[]) => { const { people } = hub.running, tab = tabsOf(people.me).find(({ value }) => value === path[0]); search.go({ world: 'backstage', page: path.length > 1 ? called(path, people, true) : tab?.label ?? 'Overview', path }); if (screen.phone) hub.open = false; };
+  search.reaches = ([side, tab]) => side === 'you' || levelOf(hub.running.people.me, tab) !== 'hidden';
+  search.leads = ([side, ...path]) => (side === 'you' ? hub.into(path) : behind(path));
+  untrack(() => { if (at) search.leads?.(at); });
+  // Whoever does not look after the server has nothing to look for there.
+  $effect(() => { if (deep && !hub.admin) untrack(() => search.go({ world: 'watch', page: 'For You' })); });
+  /** A link to Backstage, wherever it stands. */
+  const link = (event: MouseEvent) => { const to = event.target instanceof Element && event.target.closest('a[href^="#backstage"]')?.getAttribute('href'); if (to && !event.metaKey && !event.ctrlKey) { event.preventDefault(); behind(to.split('/').slice(1)); } };
   // Something to look at or listen to plays in the player, whether the search or the panel started it.
   const playback = new Playback({ get on() { return on.player; }, set on(playing) { on.player = playing; }, get whole() { return on.stage; }, set whole(whole) { on.stage = whole; } });
   $effect(() => { const item = search.playing; if (item) untrack(() => begin(playback, item)); });
@@ -77,7 +93,7 @@
   let stands = $state(0), said = $state<NoteContent>();
 </script>
 
-<svelte:window onkeydown={search.shortcut} />
+<svelte:window onkeydown={search.shortcut} onclick={link} />
 
 {#snippet actions(it: Featured)}
   <Button material="clear" icon="info" label="Learn more" onclick={() => open(it.id)} />
@@ -88,7 +104,7 @@
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, others, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={home ? hub.me : deep ? 'backstage' : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, others, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
 {#snippet cards(titles: Title[])}
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
@@ -113,7 +129,7 @@
 {#snippet stage()}<Whole {playback} covered={on.hub} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>
+  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across>{#if deep && deep.length > 1 && !search.open}<Button bare icon="left" label="Back" onclick={() => behind(deep.slice(0, -1))} />{/if}<SearchBar /></Stack>{/snippet}</Bar>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
