@@ -1,5 +1,5 @@
 <!--
-  The small player. It opens out from behind the pill and wraps round it. The pill never moves, and goes on as always.
+  The small player. It opens out from behind the pill, which then stands in its corner and goes on as always. Its own corner never moves.
   At rest it hugs the button you need. Pointed at, or tapped, it opens, and the rest comes out of that button.
 -->
 <script lang="ts">
@@ -46,12 +46,15 @@
   const ROOM = 0.4;
 
   let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), grown = $state(false), moving = $state<number>();
-  provideCorner({ tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; } });
 
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
   const here = $derived(!!playing && shown), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  provideCorner({
+    tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; },
+    get full() { return here; },
+  });
   $effect(() => { if (!here) open = false; else if (pinned) open = true; });
   /** The controls stand beside the pill. When it says something it needs that room: at rest they step aside, opened out they wait at the foot. */
   const rests = $derived(here && !corner.saying), controls = $derived(here && (open || !corner.saying));
@@ -79,7 +82,7 @@
   /** How wide the buttons are that it shows at rest. */
   const apart = $derived(small ? sizes.nest : sizes.gap), count = $derived(song && onskip ? 2 : 1);
   const lead = $derived(count * sizes.control + (count - 1) * apart);
-  $effect(() => { width = !here ? corner.width : pinned ? sizes.panel + sizes.nest : corner.width + lead + sizes.nest + apart; });
+  $effect(() => { width = !here ? corner.width : pinned ? sizes.panel : corner.width + lead + apart + 2 * sizes.nest; });
   /** A finger cannot point, so whoever taps the button gets the rest with it. */
   const play = () => { if (touched) open = true; onplay(); };
 
@@ -152,8 +155,6 @@
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
     --high: calc(var(--panel) * 9 / 16);
     position: relative;
-    /* It wraps round the pill, which stays where it always is, in line with the search. */
-    margin: calc(-1 * var(--gap));
     flex: none;
     display: grid;
     justify-items: end;
@@ -172,7 +173,7 @@
   .size {
     --from: calc(2 * var(--gap) + var(--pill) + (var(--lead) + var(--apart)) * var(--rests));
     --low: calc(2 * var(--gap) + var(--size-control));
-    width: calc(var(--from) + (var(--panel) + 2 * var(--space-nest) - var(--from)) * var(--open));
+    width: calc(var(--from) + (var(--panel) - var(--from)) * var(--open));
     height: calc(var(--low) + (var(--high) - var(--low)) * var(--open));
   }
   /* It stands as far from every side as anything nested does, and its corner follows from that. */

@@ -1,10 +1,14 @@
 <!-- The hub itself: who you are and switching, what is going on, and Activity and Settings in its place. Goes in the hub layer. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Rows, Side, Switcher, Timeline, type SidePage } from '../../coastal';
+  import { Button, Cell, Cells, Rows, Side, Switcher, Timeline, type NoteContent, type SidePage } from '../../coastal';
   import Mini from '../settings/Mini.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
   import { people, statuses, unlock } from './people';
-  let { hub }: { hub: Hub } = $props();
+  let { hub, first = [] }: {
+    hub: Hub;
+    /** What stands before everything else that is going on, like what is playing. */
+    first?: NoteContent[];
+  } = $props();
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
   const none = () => {};
   const pages: Record<HubPlace, SidePage> = {
@@ -26,5 +30,5 @@
       </Cells>
     </Switcher>
   {/snippet}
-  <Rows label="What’s going on" notes={hub.rows} />
+  <Rows label="What’s going on" notes={[...first, ...hub.rows]} />
 </Side>
