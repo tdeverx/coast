@@ -64,6 +64,8 @@ export class BackdropMeter {
   private linking: PendingProgram | null;
   private readonly completion: number | null;
   private linkPolledAt = -Infinity;
+  /** Coast: the card is making something slow, so nothing may be asked of it. */
+  held = false;
   private readonly target: Target;
   private readonly idle: Readback[] = [];
   private readonly pending: Readback[] = [];
@@ -104,6 +106,7 @@ export class BackdropMeter {
     const pending = this.linking;
     if (!pending) return false;
     if (this.completion !== null) {
+      if (this.held) return false;
       const now = performance.now();
       if (now - this.linkPolledAt < LINK_POLL_MS) return false;
       this.linkPolledAt = now;
