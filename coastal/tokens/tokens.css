@@ -32,12 +32,12 @@
   --shape-wide: 16 / 9;
   --shape-square: 1;
 
-  /* Text: weight, size and line height only come as a set */
+  /* Text: weight, size and line height only come as a set. Bold by default, only the line under something is lighter. */
   --font: Inter, system-ui, sans-serif;
   --text-hero: 800 58px/1 var(--font);
   --text-title: 800 20px/1.2 var(--font);
-  --text-body: 400 14px/1.4 var(--font);
-  --text-small: 400 12px/1.4 var(--font);
+  --text-body: 650 14px/1.4 var(--font);    /* names, buttons, facts */
+  --text-small: 600 12px/1.4 var(--font);   /* the line under something */
   --tracking-tight: -0.025em;                /* hero and title only */
 
   /* Colour */
