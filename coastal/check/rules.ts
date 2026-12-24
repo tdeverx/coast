@@ -21,6 +21,11 @@ const tokenOnly: Record<string, RegExp> = {
 };
 const never = /^(z-index|font-(size|weight|family|style)|line-height|filter|backdrop-filter|box-shadow|text-shadow|animation.*|text-transform)$/;
 
+/** The space at the start and end of a line comes from `Surface` and tokens/ends.css. These few have no line in them, or stand on the edge of the screen. */
+const ownSides = /^elements\/(Surface|Segmented|Faces|Switcher)\.svelte$/;
+/** The sides of a padding or margin, out of its one to four parts. */
+const sides = (value: string) => { const parts = postcss.list.space(value); return [parts[1] ?? parts[0], parts[3] ?? parts[1] ?? parts[0]]; };
+
 /** The shimmer is hidden from the glass, so nothing has to chase it, and the browser may run it on its own. Only on its tokens. */
 const unseen: Record<string, RegExp> = {
   'animation': /^[\w-]+ var\(--motion-shimmer\) linear infinite$/,
@@ -40,6 +45,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
     if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
+    if (/^elements\//.test(file) && !ownSides.test(file) && /^padding(-inline.*|-left|-right)?$/.test(prop) && (prop === 'padding' ? sides(value) : [value]).some((side) => side !== '0'))
+      return add(line, `${prop} at the sides is worked out in tokens/ends.css, stand it in a Surface and put data-ends on the line: ${value}`);
     // A picture behind everything, not ink.
     if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && value === 'var(--opacity-shade)') return;
     // How much ink there is comes from one place. Two pieces have words the glass or nothing at all draws for them.

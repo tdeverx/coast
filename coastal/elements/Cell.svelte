@@ -30,8 +30,8 @@
 
 {#snippet name()}<Stack across gap="nest">{#if icon}<Icon name={icon} />{/if}<span><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
 
-<Surface material="none" {pressed} {disabled} {busy} {onclick}>
-  <span class="cell">
+<Surface material="none" nest="tight" {pressed} {disabled} {busy} {onclick}>
+  <span class="cell" data-ends>
     <span class="name">{#if onclick}<Shimmer>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
     {#if value}<Text quiet>{value}</Text>{/if}
     {@render children?.()}
@@ -40,6 +40,7 @@
 </Surface>
 
 <style>
-  .cell { display: flex; align-items: center; gap: var(--space-nest); width: 100%; min-width: 0; padding-block: var(--space-tight); }
+  /* What it holds stays one control high, and the cell grows round it. */
+  .cell { --outer-height: var(--size-control); display: flex; align-items: center; gap: var(--space-nest); width: 100%; min-width: 0; }
   .name { flex: 1; min-width: 0; }
 </style>

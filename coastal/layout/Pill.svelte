@@ -80,7 +80,7 @@
       </div>
     </Surface>
     {@render beside?.()}
-    <div class="rest" bind:offsetWidth={width} {@attach reaching}><Surface material="glass" shape="round" nest {label} {pressed} {onclick}><Swap id="rest" what={true} fit>{#snippet children()}<span class="line">{@render rest()}</span>{/snippet}</Swap></Surface></div>
+    <div class="rest" bind:offsetWidth={width} {@attach reaching}><Surface material="glass" shape="round" nest {label} {pressed} {onclick}><Swap id="rest" what={true} fit>{#snippet children()}<span class="line" data-ends>{@render rest()}</span>{/snippet}</Swap></Surface></div>
   </Group>
 </div>
 

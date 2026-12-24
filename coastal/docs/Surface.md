@@ -37,4 +37,6 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
-Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.
+Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
+
+The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.

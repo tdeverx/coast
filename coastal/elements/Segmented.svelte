@@ -29,7 +29,7 @@
 </script>
 
 <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
-<div class="track" role="radiogroup" aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+<div class="track" data-body role="radiogroup" aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
   {#each options as option, index (option.value)}
     <button type="button" id="{id}-{index}" role="radio" data-lg-segment data-selected={index === at ? '' : undefined} aria-checked={index === at} disabled={option.disabled}
       tabindex={index === Math.max(0, at) ? 0 : -1} onclick={() => { if (!jelly.done()) pick(index); }}>

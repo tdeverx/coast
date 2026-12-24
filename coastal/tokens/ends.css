@@ -1,0 +1,9 @@
+/* The space at the start and end of a line, for everything that stands in something with a body. Worked out, never picked:
+   a body (a picture, a button)   as far from the side as from the top and the bottom, so the curves run side by side
+   ink (text, an icon, a switch)  `--space-gap` from the glass, however deep it is nested. In a capsule higher than one control it goes in
+                                  by half of what is extra, because there the curve takes more of the side away
+   `Surface` works out how far that is and hands it down as `--outer-ink`. A line says `data-ends`, and what stands first and last in it
+   is moved in when it is ink. What has a body says so with `data-body`. A line in a line only counts once.
+   In a panel things stand under each other, so there every one of them is both (`data-ends="all"`). */
+[data-ends] > :first-child:not([data-body], [data-ends], :has([data-body], [data-ends])), [data-ends='all'] > :not([data-body], [data-ends], :has([data-body], [data-ends])) { margin-inline-start: var(--outer-ink, 0px); }
+[data-ends] > :last-child:not([data-body], [data-ends], :has([data-body], [data-ends])), [data-ends='all'] > :not([data-body], [data-ends], :has([data-body], [data-ends])) { margin-inline-end: var(--outer-ink, 0px); }

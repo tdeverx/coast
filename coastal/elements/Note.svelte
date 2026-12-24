@@ -29,13 +29,13 @@
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own">{@render note.own()}</div>{/if}
-  <div class="row">
-  <div class="lead">
+  <div class="row" data-ends>
+  {#if faces.length || note.art || note.icon}<div class="lead">
     {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
       {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} /></Surface>{/if}
     {/each}
     {#if note.done !== undefined}<Ring done={note.done} />{/if}
-  </div>
+  </div>{/if}
   <div class="words"><Text as="p" role={loud ? 'title' : 'body'}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'}>{note.line}</Text>{/if}</div>
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#each note.actions as action (action.text)}
