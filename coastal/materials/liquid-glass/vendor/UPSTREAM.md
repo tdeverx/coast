@@ -55,3 +55,4 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - Glass in something marked `data-lg-rides` keeps what it shows while that lifts or gives, picture and all, and is drawn once more at rest (`ridingAlong` in `scene/scene.ts`, `rides` in `protocol.ts`). It is for a blur over a picture that moves with it. Glass over something that changes meanwhile, like a tint, must not be in it.
 - A picture that was copied up to twice as large as it is now needed is used as it is (`LARGER` in `capture/walk.ts`). Upstream made a new copy for each step.
 - A hand that lets go of something far away sends it back harder (`snaps` in `motion/physics.ts`).
+- A surface that draws no glass has nothing under it (`clear` in `capture/index.ts`), so what moves under a `Plane` is not read again for it. Upstream takes the box of every surface, and the kit has planes as large as the screen: what moved in the party chat was read again with every step.
