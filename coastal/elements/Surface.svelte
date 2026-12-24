@@ -137,7 +137,7 @@
   :global(.coastal-surface[data-size='small']) { --ink-in: var(--space-nest); }
   :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
   :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
-  :global(.coastal-surface[data-shape='pill']) { --corner: calc(var(--height-row) / 2); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
+  :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
   :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--height); }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
   /* Until the renderer is ready, or when there is none. */

@@ -8,6 +8,8 @@ export type NoteAction = {
   text: string;
   /** Stands in for the text, which a screen reader still reads out. */
   icon?: IconName;
+  /** What most people will want. It is tinted green, the others are plain. One at most. */
+  main?: boolean;
   run: () => void;
 };
 /**
@@ -44,10 +46,15 @@ export type NoteContent = {
 
 /** The same words said again are the same thing. New words are a new thing to say. */
 export const saying = (note: NoteContent) => `${note.id}: ${note.title}`;
+/** Something that is still going on: it counts down, or it is on its way. */
+export const live = (note: NoteContent) => note.left !== undefined || note.done !== undefined;
+/** 252 seconds are 4:12, and 5127 are 1:25:27. */
+export const clock = (seconds: number) => {
+  const two = (part: number) => String(Math.floor(part)).padStart(2, '0'), hours = Math.floor(seconds / 3600);
+  return hours ? `${hours}:${two((seconds % 3600) / 60)}:${two(seconds % 60)}` : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
+};
 /** All someone can read or press on it. Something else there is another thing to read, so what shows it swaps. */
 export const reads = ({ title, line, actions = [] }: NoteContent) => [title, line, ...actions.map(({ text }) => text)].join('\n');
-/** 252 seconds are 4:12. */
-export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** One line in `Rows`. `here`: it stands on its own and is not part of its neighbour. `open`: there is room for it. */
 export type Row = { note: NoteContent; here: boolean; open: boolean; fresh?: boolean };

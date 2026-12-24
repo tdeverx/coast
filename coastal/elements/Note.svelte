@@ -3,6 +3,7 @@
   It has no body of its own. Put it in a surface for a row, or on a blur for a caption.
 -->
 <script lang="ts">
+  import Button from './Button.svelte';
   import Icon from './Icon.svelte';
   import Media from './Media.svelte';
   import Ring from './Ring.svelte';
@@ -41,7 +42,7 @@
   <div class="words"><Text as="p" role={loud ? 'title' : 'body'}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'}>{note.line}</Text>{/if}</div>
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#each note.actions as action (action.text)}
-    <div class="end">{#if action.icon}<Surface {material} shape="circle" label={action.text} onclick={action.run}><Icon name={action.icon} /></Surface>{:else}<Surface {material} shape="round" onclick={action.run}><Text>{action.text}</Text></Surface>{/if}</div>
+    <div class="end"><Button {material} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
   {/each}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
   </div>

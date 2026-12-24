@@ -12,7 +12,7 @@
   const count = $derived(hub.count);
 </script>
 
-<Pill notes={notes ?? hub.history.notes} onleave={onleave ?? hub.history.leave} label={count ? `Your hub, ${count} new` : 'Your hub'} pressed={hub.open} onclick={hub.flip} {shown} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
+<Pill notes={notes ?? hub.history.notes} activity={hub.invite && hub.history.here(hub.invite)} onleave={onleave ?? hub.history.leave} label={count ? `Your hub, ${count} new` : 'Your hub'} pressed={hub.open} onclick={hub.flip} {shown} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside()}
     <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} connected={!hub.open} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
     <Button bare icon="settings" label="Settings" connected={!hub.open} pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />

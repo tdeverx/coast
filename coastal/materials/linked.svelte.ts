@@ -213,7 +213,8 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}${unit}`);
     $effect(() => {
       const next = read();
-      if (next === undefined) return;
+      // Nothing to follow: whatever comes next is there at once.
+      if (next === undefined) return void (fresh = true);
       if (fresh || link.still) { const first = fresh; fresh = false; clock.set(next); write(); return first ? undefined : untrack(() => there?.()); }
       if (clock.value === next) return;
       clock.to(next, node);
@@ -222,23 +223,58 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
   };
 }
 
+/**
+ * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
+ * `glass` is what changes size with it. It bounces like all glass that does, the way its middle travels, and what stands in it goes along. `hear` is told the share on the way.
+ */
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear, glass }: { gone?: () => void; hear?: (share: number) => void; glass?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
+  return (node) => {
+    let fresh = true;
+    const write = () => { node.style.setProperty(name, clock.value.toFixed(4)); hear?.(clock.value); };
+    $effect(() => {
+      const target = Number(there());
+      if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
+      const from = clock.value, far = target - from, lead = untrack(() => glass?.()), start = lead?.getBoundingClientRect();
+      clock.to(target, node);
+      let top = 0, passed = !far || !start;
+      return link.run((dt) => {
+        const before = clock.value, on = clock.step(dt);
+        write();
+        if (dt) top = Math.max(top, Math.abs(clock.value - before) / dt);
+        if (!passed && (clock.value - from) / far >= SNAPS) {
+          passed = true;
+          const now = lead!.getBoundingClientRect(), whole = Math.abs(clock.value - from);
+          const speed = (moved: number, grown: number) => (Math.abs(moved) < 1 ? 0 : (Math.sign(moved) * Math.abs(grown) * top) / whole);
+          const way = { x: speed(now.left + now.right - start!.left - start!.right, now.width - start!.width), y: speed(now.top + now.bottom - start!.top - start!.bottom, now.height - start!.height) };
+          bounceAlong(lead, [lead, ...along(lead)].map((one) => [one, way]), far < 0);
+        }
+        if (!on && !target) gone?.();
+        return on;
+      });
+    });
+  };
+}
+
 type Size = { wide: number; high: number };
+
+/** Glass that stands on its own and moves as one with this: what is in its group, or all there is in a piece that says `data-as-one`. */
+function along(glass: Element | null | undefined) {
+  const others = (glass?.closest('[data-as-one]') ?? glass?.closest('[data-lg-group]'))?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [];
+  return [...others].filter((other) => other !== glass && !glass!.contains(other) && !other.contains(glass!) && !other.closest('[data-connected="true"]'));
+}
 
 /**
  * Hands its size to its CSS (`--wide`, `--high`) and moves there like glass that splits and joins: on push, and nearly
  * there all the speed it picked up goes into the touch of the glass round it. Growing it is pulled along the way it
  * grows, shrinking it is knocked back the way it came. That way is what its middle does, so nobody has to say where it is held.
- * Glass of the same group that it moves along the way bounces with it, the way it travels and on the same spring, whatever its own size is.
+ * Glass that moves as one with it and is moved along the way bounces with it, the way it travels and on the same spring, whatever its own size is.
  */
 function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElement> {
   return (node) => {
     const { response, bounce } = motions.push, wide = createSpring(), high = createSpring();
     const own = () => node.closest<HTMLElement>('[data-coast-liquid-material]');
     /** What stands on its own beside it, and where. */
-    const beside = () => {
-      const glass = own(), others = [...(glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [])];
-      return new Map(others.filter((other) => !glass!.contains(other) && !other.contains(glass) && !other.closest('[data-connected="true"]')).map((other) => [other, placeOf(other)]));
-    };
+    const beside = () => new Map(along(own()).map((other) => [other, placeOf(other)]));
     const middle = () => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
     const write = () => { node.style.setProperty('--wide', `${wide.value.toFixed(2)}px`); node.style.setProperty('--high', `${high.value.toFixed(2)}px`); };
     let fresh = true;
@@ -260,8 +296,8 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
           passed = true;
           const speed = (moved: number, most: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved) * most);
           const way = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ x: speed(to.x - from.x, top.x), y: speed(to.y - from.y, top.y) });
-          const along = [...beside()].flatMap(([other, to]) => { const from = others.get(other); return from ? [[other, way(from, to)] as const] : []; });
-          bounceAlong(own(), [[own(), way(start, middle())], ...along], far < 0);
+          const moved = [...beside()].flatMap(([other, to]) => { const from = others.get(other); return from ? [[other, way(from, to)] as const] : []; });
+          bounceAlong(own(), [[own(), way(start, middle())], ...moved], far < 0);
         }
         return on;
       });
@@ -344,6 +380,7 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
  * else decides and hears when it is there, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
+ * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
@@ -361,5 +398,6 @@ export function useMotion() {
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
+    share: (name: `--${string}`, there: () => boolean, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };
 }

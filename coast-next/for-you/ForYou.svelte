@@ -32,7 +32,7 @@
   const say = (kind: Kind) => (groups.find(({ title }) => title === 'Something you did')!.kinds.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
   const leave = (note: NoteContent) => { talk.leave(note); hub.history.leave(note); };
-  const loud = (note: NoteContent) => on.toast && (on.stage || note.id === 'party' || !!note.own);
+  const loud = (note: NoteContent) => on.toast && (on.stage || (note.id === 'party' && hub.history.answered !== note.id) || !!note.own);
   let stands = $state(0), said = $state<NoteContent>();
 </script>
 

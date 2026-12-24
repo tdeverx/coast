@@ -42,6 +42,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
 | `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. `Swap` is built on it |
 | `useMotion()` → `follow` | A length or an angle in its CSS that something else decides, like how wide the words in a pill are |
+| `useMotion()` → `share` | A shape worked out from several lengths, like the player that opens out: its CSS gets a share from 0 to 1 |
 | `useMotion()` → `arrive` | One more thing in a list that is already there, like a result while someone types: it comes into focus where it is |
 | `useMotion()` → `pull` | A finger pulls it down and away |
 | `useMotion()` → `size` | Its own size, for glass that grows and shrinks round what is in it. Bounces like glass that splits and joins |

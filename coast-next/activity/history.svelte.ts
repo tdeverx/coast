@@ -15,6 +15,8 @@ export class History {
   moments = $state.raw<Moment[]>([]);
   /** Being said right now, the newest first. */
   #saying = $state.raw<string[]>([]);
+  /** Answered in the pill while it was only its activity, so what comes of it is said there too. */
+  answered = $state<string>();
   readonly notes = $derived(this.#saying.map((id) => this.moments.find(({ note }) => note.id === id)?.note).filter((note) => note !== undefined));
   readonly waiting = $derived(this.moments.filter(({ waits }) => waits).length);
   #clock = setInterval(() => {
@@ -27,15 +29,18 @@ export class History {
   /** Something happens: it is said, and it is in the list from then on. */
   say(id: string) {
     this.now = Date.now();
+    if (this.answered === id) this.answered = undefined;
     this.moments = [this.#moment(kinds.get(id)!, this.now), ...this.moments.filter(({ note }) => note.id !== id)];
     this.#saying = [id, ...this.#saying.filter((one) => one !== id)];
   }
+  /** For the pill: an answer there is said there, on top, as one of the newest three. */
+  here = (note: NoteContent): NoteContent => ({ ...note, actions: note.actions?.map((action) => ({ ...action, run: () => { this.answered = note.id; this.#saying = this.#saying.toSpliced(2, 0, note.id); action.run(); } })) });
   leave = ({ id }: NoteContent) => { this.#saying = this.#saying.filter((one) => one !== id); };
   stop() { clearInterval(this.#clock); }
 
   #moment(kind: Kind, at: number): Moment {
     const waits = kind.how === 'waits';
-    return { at, waits, note: { ...kind.note, stays: waits ? undefined : 6, open: () => {}, actions: kind.answers?.map((answer) => ({ text: answer.text, icon: answer.icon, run: () => this.#answer(kind, answer) })) } };
+    return { at, waits, note: { ...kind.note, stays: waits ? undefined : 6, open: () => {}, actions: kind.answers?.map((answer, i) => ({ text: answer.text, main: !i, icon: answer.icon, run: () => this.#answer(kind, answer) })) } };
   }
   #change(id: string, note: NoteContent, waits?: boolean) { this.moments = this.moments.map((moment) => (moment.note.id === id ? { ...moment, note, waits } : moment)); }
   #answer(kind: Kind, { then, undo }: Answer) {

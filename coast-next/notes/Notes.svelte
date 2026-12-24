@@ -8,7 +8,7 @@
   const talk = new Talk(), on = $state({ hub: false, player: false, film: false });
   // As it suits: Caption for what cannot wait or is worth a moment, the pill for the rest.
   let way = $state<'both' | 'pill' | 'caption'>('both');
-  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || note.id === 'party' || !!note.own));
+  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || (note.id === 'party' && talk.answered !== note.id) || !!note.own));
   const aloud = $derived(talk.notes.filter(loud)), quiet = $derived(talk.notes.filter((note) => !loud(note)));
   const invite = $derived(talk.waiting);
   let room = $state(0), over = $state(false), stands = $state(0), said = $state<NoteContent>();
@@ -59,7 +59,7 @@
 {/snippet}
 
 {#snippet pill()}
-  <Pill notes={quiet} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} bind:width={room} bind:over>
+  <Pill notes={quiet} activity={invite} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} bind:width={room} bind:over>
     <Swap id={invite?.id ?? 'you'} what={invite ?? 'you'} fit>{#snippet children(what)}{#if typeof what === 'string'}<Surface shape="circle" />{:else}<Stack across gap="nest"><Media size="control" shape="circle" art={what.faces?.[0].art} name="" /><Text counts>{clock(what.left ?? 0)}</Text></Stack>{/if}{/snippet}</Swap>
     <Swap fit what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
   </Pill>
