@@ -1,10 +1,10 @@
 <!-- What people ask for: what needs a yes, and what they looked for and is not there. Who may ask for how much is with People, how it is handled with Automations. -->
 <script lang="ts">
-  import { Cell, Cells, Rows, Stack, type NoteContent } from '../../../coastal';
+  import { Cell, Cells, Rows, Stack } from '../../../coastal';
   import type { Running } from '../running.svelte';
+  import { requests } from './waits';
   let { running, disabled = false, sees, onopen }: { running: Running; disabled?: boolean; sees: (area: string) => boolean; onopen: (path: string[]) => void } = $props();
-  const drop = (id: string) => { running.pending = running.pending.filter((one) => one.id !== id); };
-  const notes = $derived<NoteContent[]>(running.pending.map(({ id, title, who }) => { const one = running.people.one(who)!; return { id, title: title.name, line: one.name, art: title.wide, faces: [{ name: one.name, art: one.face! }], actions: disabled ? undefined : [{ text: `Approve ${title.name}`, icon: 'check', main: true, run: () => drop(id) }, { text: `Decline ${title.name}`, icon: 'close', run: () => drop(id) }] }; }));
+  const notes = $derived(requests(running, !disabled));
 </script>
 
 <Stack gap="nest">

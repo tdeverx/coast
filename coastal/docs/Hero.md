@@ -63,3 +63,5 @@ The same piece further down a page, for something worth stopping at. It shows pi
 - **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.
 - **Many titles as one**, like a universe: a name, a picture and how many there are in `facts`, with one button to see them all.
 - The note is for `across`. On a card the title of the `Section` says why they are there.
+
+While there is a [Rail](Rail.md), its words and buttons keep clear of it, and its picture goes on under it.

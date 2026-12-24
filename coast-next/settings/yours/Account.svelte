@@ -71,8 +71,9 @@
     <Cell icon="plus" label="Let an app in" opens disabled={!settings.now.api} onclick={() => start('token')} />
   </Lines>
   <Cells title="Start over"><Cell icon={settings.before ? 'undo' : 'retry'} label={settings.before ? 'Bring back what you had' : 'Everything as it was at first'} line="Only your settings" onclick={() => (settings.before ? settings.over() : (asker.now = { title: 'Set everything back?', message: 'All your settings go back to how they started. What you watched, rated and kept stays. You can undo this until you leave.', yes: 'Set back', run: settings.over }))} /></Cells>
-  <Cells title="About" message="Coast sends nothing about you to its makers. Facts and pictures come from TMDB, which has no part in it.">
+  <Cells title="About" message="Coast sends nothing about you to its makers.">
     <Cell icon="info" label="Coast" value="0.1.0" />
+    <Cell icon="heart" label="Credits" opens onclick={() => onopen('credits')} />
     <Cell icon="file" label="Source and licence" href="https://github.com/tdeverx/coast" away />
   </Cells>
 </Stack>

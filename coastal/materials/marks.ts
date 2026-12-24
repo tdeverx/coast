@@ -63,18 +63,20 @@ export class Marks {
   }
 
   #lying({ sizes }: Weather, ledge: Ledge, here: number) {
-    const { box, snow, beads, trails } = ledge, step = sizes.tight;
+    const { box, snow, lip, beads, trails } = ledge, step = sizes.tight;
     if (!here) return;
     for (const { u, from, to, r, left } of trails) this.#trail(box.x + u, box.y + from, box.y + to, r, here * left * 0.3);
     for (const { u, v, r, speed, from } of beads) {
       if (speed) this.#trail(box.x + u, box.y + from, box.y + v, r, here * 0.3);
       this.#sprite(shapes.bead, box.x + u, box.y + v, r, r * (1.12 + speed * 0.004), 1, 0, here * 0.85);
     }
+    // What is low, like a button, keeps its label free.
+    const low = box.height / 10;
     for (let i = 1; i < snow.length; i++) {
       const left = snow[i - 1]!, right = snow[i]!;
       if (left < 0.05 && right < 0.05) continue;
       const a = (i - 1) * step, b = Math.min(i * step, box.width);
-      this.#add(false, box.x + a, box.x + b, box.y + outline(ledge, a), box.y + outline(ledge, b), left, right, 0, 0, shapes.cap, here, 0, 0);
+      this.#add(false, box.x + a, box.x + b, box.y + outline(ledge, a), box.y + outline(ledge, b), left, right, Math.min(low, left * lip[i - 1]!), Math.min(low, right * lip[i]!), shapes.cap, here, 0, 0);
     }
   }
   #trail(x: number, from: number, to: number, r: number, alpha: number) {

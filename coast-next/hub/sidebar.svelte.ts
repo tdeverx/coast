@@ -20,24 +20,29 @@ export class Hub {
   running = new Running();
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
-  /** How far into the settings: a tab, and what is open in it. With the friends, whose page it is. */
+  /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is. */
   at = $state.raw<string[]>([]);
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
   room = $state(0);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
-  history = new History(() => this.admin);
-  going = new Going();
+  // Joss's invite is told in the pill and stands in the hub, so yes in one is yes in the other.
+  history = new History(() => this.admin, () => this.going.accept('night-ferry', ['Joss', 'Devi']));
+  going = new Going(this.running, (film) => { if (film === 'night-ferry') this.history.joined(); });
   friends = new Friends(this.going, (id) => this.meet(id));
   /** Got to a friend by way of the page with everyone, so that is where back leads. */
   #through = false;
   looked = $state({ activity: this.history.now - 60 * 60_000, backstage: this.history.now - 60 * 60_000 });
+  /** Whose activity is in sight, yours or the server's. */
+  readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at[0] === 'activity' ? 'backstage' : undefined);
   /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
   /** For the pill and the bell. The server's news is not yours, even when you run it: the row that leads Backstage says that. */
   readonly count = $derived(this.news.activity);
-  readonly rows = $derived(this.going.notes(this.running.people.me.role, this.news.backstage, () => this.go('backstage')));
+  /** What always stands first, and the rest of what is going on. */
+  readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.news.backstage, () => this.go('backstage')));
+  readonly rows = $derived(this.going.notes(this.running.people.me.role));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
@@ -71,7 +76,7 @@ export class Hub {
   meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
-  /** One step out: what is open in the settings, its page, then the hub. */
+  /** One step out: what is open in its page, the page, then the hub. */
   out = () => { if (this.at.length && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.open = false; };
   stop() { this.history.stop(); }
 }
