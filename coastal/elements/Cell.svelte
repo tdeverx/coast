@@ -147,6 +147,8 @@
   .words.long { padding-block: var(--space-nest); overflow-wrap: anywhere; }
   .heading { padding-block: var(--space-nest) var(--space-tight); }
   .value { flex: 0 1 auto; min-width: 0; }
+  /* Next to words over several lines it keeps its width, and they go round it. */
+  .cell:has(.long) .value { flex: none; }
   .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
   /* What someone fills in gets the room, the label only what it needs. */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }

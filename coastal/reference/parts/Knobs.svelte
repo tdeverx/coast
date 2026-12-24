@@ -3,15 +3,9 @@
   import { Button, Cell, Cells, Field, Picker, Slider, Stack, Switch } from '../../index';
   import { iconNames } from '../../elements/Icon.svelte';
   import type { Entry, Knob } from '../read';
-  import { aboutOf, called, ready, says, signOf, type Reference } from '../state.svelte';
+  import { aboutOf, called, groupsOf, ready, says, signOf, type Reference } from '../state.svelte';
   let { reference, entry, small }: { reference: Reference; entry: Entry; /** There is only one width it can have. */ small: boolean } = $props();
-  const knobs = $derived((entry.knobs ?? []).filter(({ takes }) => takes !== 'made')), given = $derived(reference.given(entry)), about = $derived(aboutOf(entry));
-  /** First how it looks, then how it stands there now, then what is in it. */
-  const groups = $derived([
-    { title: 'Look', all: knobs.filter(({ takes }) => takes === 'choice') },
-    { title: 'State', all: knobs.filter(({ takes }) => takes === 'switch') },
-    { title: 'Content', all: knobs.filter(({ takes }) => takes !== 'choice' && takes !== 'switch') },
-  ].filter(({ all }) => all.length));
+  const given = $derived(reference.given(entry)), about = $derived(aboutOf(entry)), groups = $derived(groupsOf(entry).filter(({ title }) => title !== 'In code'));
   const now = ({ name, start }: Knob) => given[name] ?? start;
   /** A picker only knows words. */
   const picked = (knob: Knob, value: string) => reference.change(entry, knob.name, knob.values.find((one) => String(one) === value) ?? value);

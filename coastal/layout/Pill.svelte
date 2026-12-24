@@ -255,8 +255,8 @@
     gap: var(--space-nest);
     height: calc(var(--size-control) - 2 * var(--space-nest));
   }
-  /* On its end: one control wide, and as high as what is in it. */
-  .upright { flex-direction: column; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; }
+  /* On its end: one control wide, and as high as what is in it. With one icon in it that is a circle. */
+  .upright { flex-direction: column; justify-content: center; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
   .upright > .you { margin: calc(var(--space-tight) - var(--space-nest)); margin-block-end: 0; }
   .upright > .you:last-child { margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
 </style>

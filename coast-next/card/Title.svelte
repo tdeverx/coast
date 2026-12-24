@@ -28,20 +28,23 @@
     onplay?: (start?: boolean) => void;
     onsave?: () => void; onfeature?: () => void;
   } = $props();
-  const wide = $derived(lies || kind === 'episode' || kind === 'album');
+  /** The kind whose look and badges it has. */
+  const as = $derived(kind === 'comic' || kind === 'game' ? undefined : kind);
+  // A row of wide pictures stays one, whatever shape you picked for the rest.
+  const shape = $derived(lies ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
   const now = $derived({ ...title.facts, ...mine.of(title.id), ...(saved !== undefined && { saved }) });
   // Asking for it does not bring it, so this goes by what the library says.
   const here = $derived(!away && hereOf(title.facts));
   const badges = $derived([...badgesOf(now), ...(top ? [{ id: 'here' as const, icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]);
   const corners = $derived.by(() => {
-    const set = places.now[kind === 'comic' || kind === 'game' ? 'film' : kind], placed = Object.values(set).some((ids) => ids.includes('watched'));
+    const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids.includes('watched'));
     return { ...set, ...(guide && !placed && { 'top-left': [...(set['top-left'] ?? []), 'watched'] }), ...(top && { 'top-right': ['here'] }) };
   });
 </script>
 
 <TitleMenu {title} {kind} {now} {here} {owner} {featured} {onopen} {onplay} onsave={onsave ?? (() => mine.set(title.id, { saved: !now.saved }))} {onfeature}>
   {#snippet children(menu, behind)}
-    <Card name={title.name} art={wide ? title.wide : title.tall} shape={lies || kind === 'episode' ? 'wide' : kind === 'album' ? 'square' : 'poster'} {caption} line={title.line}
+    <Card name={title.name} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
       badges={badges.map((badge) => ({ ...badge, menu: badge.id === 'here' ? undefined : behind[badge.id] }))} {corners} action={here ? { icon: 'play', label: `Play ${title.name}`, onclick: () => onplay() } : undefined} {menu} onclick={() => onopen?.()} />
   {/snippet}
 </TitleMenu>
