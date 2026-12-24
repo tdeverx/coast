@@ -20,10 +20,10 @@ export type Saved = 'Later' | 'Lists' | 'Recently added';
 const hubRule = (page: HubPage, picture: boolean): How => page.kind === 'faces' ? 'focus' : picture && ['friend', 'title', 'party'].includes(page.kind) ? 'carry' : 'push';
 const appRule = (page: Page, picture: boolean): How => page.kind === 'place' ? 'focus' : picture ? 'carry' : 'push';
 
-export type Take = { id: string; name: string; line: string; home: 'rows' | 'tabs' | 'now'; faces: 'page' | 'unfold' | 'full'; slim: 'pops' | 'opens' | 'pill' };
+export type Take = { id: string; name: string; line: string; home: 'rows' | 'tabs' | 'now'; faces: 'page' | 'line' | 'unfold' | 'full'; slim: 'pops' | 'opens' | 'pill' };
 export const takes: Take[] = [
   { id: 'rows', name: 'Rows', line: 'One long hub. The slim bar pops a card out.', home: 'rows', faces: 'page', slim: 'pops' },
-  { id: 'tabs', name: 'Tabs', line: 'Friends, Activity and Yours a tap apart. The slim bar opens the hub there.', home: 'tabs', faces: 'unfold', slim: 'opens' },
+  { id: 'tabs', name: 'Tabs', line: 'Everyone in a line across the header. Friends, Activity and Yours a tap apart. The slim bar opens the hub there.', home: 'tabs', faces: 'line', slim: 'opens' },
   { id: 'now', name: 'Now', line: 'The hub is one evening on a line. No slim bar, only the pill.', home: 'now', faces: 'full', slim: 'pill' }
 ];
 /** Which kinds of page stand a cover in the hero. Taylor has the last word on each. */
@@ -55,13 +55,13 @@ export class Coast extends Hub {
   get roomy() { return innerWidth >= 1280; }
   get invite() { return this.joined ? undefined : this.asks.find(a => a.kind === 'party'); }
   open(page?: HubPage, event?: Event) {
-    const was = this.right; this.right = true; if (!this.roomy) this.left = false;
+    const was = this.right; this.right = true; this.left = false;
     if (page && page.kind !== 'home') { if (!was) { this.side.home(); this.side.still = true; } this.side.go(page, event); if (!was) this.side.still = true; }
   }
   /** Leave the sidebar for the full page. */
   full(page: Page, event?: Event) { this.app.go(page, event); this.right = false; }
   visit(medium: Medium, name: string) {
-    this.medium = medium; this.place = name; this.app.swap({ kind: 'place', medium, name }); if (innerWidth < 768) this.left = false;
+    this.medium = medium; this.place = name; this.app.swap({ kind: 'place', medium, name });
   }
   play(id: string) {
     if (this.music?.id === id) this.music.playing = !this.music.playing;
