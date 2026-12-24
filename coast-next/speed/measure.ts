@@ -68,13 +68,14 @@ export async function measure() {
   const card = document.createElement('canvas').getContext('webgl2');
   const info = card?.getExtension('WEBGL_debug_renderer_info');
   const result = { browser: navigator.userAgent, card: String(card?.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : card.RENDERER)), size: [innerWidth, innerHeight, devicePixelRatio], runs: [] as unknown[] };
-  await rest(4000);
+  // Someone who scrolls right away, while the glass still gets its shaders ready and the first trailer starts.
+  const early = await phase('first seconds', 8000, (at) => scrollTo(0, (1 - Math.cos(at * Math.PI * 6)) * 200));
   // `?speed=activity` leaves out all but that.
   if (new URLSearchParams(location.search).get('speed') === 'activity') { result.runs.push({ waitsForCard: false, ...(await activity()) }); return result; }
   // Once as it feels, once waiting for the graphics card so its share shows.
   for (const wait of [false, true]) {
     speed.wait = wait;
-    const phases = [];
+    const phases = wait ? [] : [early];
     // On a high window everything fits and nothing scrolls: then this phase says 0 glass frames.
     const lists = () => [...document.querySelectorAll<HTMLElement>('aside [role="group"]')];
     const column = () => lists().find((list) => list.scrollHeight > list.clientHeight + 1) ?? lists()[0];

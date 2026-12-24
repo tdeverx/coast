@@ -449,6 +449,7 @@ export class Renderer {
   warm(motion?: Iterable<PreparedMotion>): boolean {
     const glass = this.gpu?.glass;
     if (!glass || this.gl.isContextLost()) return false;
+    if (glass.busy) return true;
     // Coast: a page that draws by itself has every link run side by side from the start.
     if (!motion && glass.parallel) while (glass.warmNext(DIRECT_WARM_ORDER));
     const linking = glass.settle();

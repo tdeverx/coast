@@ -459,6 +459,7 @@ export class GlassPass {
    */
   private readonly failed: (unknown[] | null)[] = Array.from({ length: VARIANT_COUNT }, () => null);
   private readonly rehearsed = new Set<number>();
+  private rehearsing: WebGLSync | null = null;
   private readonly box = new Float32Array(MAX_SHAPES * 4);
   private readonly radii = new Float32Array(MAX_SHAPES * 4);
   private readonly splits = new Float32Array(MAX_SHAPES * 4);
@@ -559,27 +560,41 @@ export class GlassPass {
   /**
    * Coast: draw one pixel with a linked program that has not drawn yet, onto a texture as a layer
    * is and onto the canvas as a picture is. A driver makes the code for its card only at the first
-   * draw into each kind of target, which is most of the wait. Returns whether there was one.
+   * draw into each kind of target, which is most of the wait. One at a time: the page shares the
+   * card's one queue, so the next waits until this one is done and the page has had its turn.
+   * Returns whether there was one.
    */
   rehearse(): boolean {
-    const variant = this.programs.findIndex((glass, at) => glass && !this.rehearsed.has(at));
-    if (variant < 0 || this.gl.isContextLost()) return false;
-    this.rehearsed.add(variant);
     const gl = this.gl;
+    if (gl.isContextLost()) return false;
+    const at = this.programs.flatMap((glass, variant) => (glass ? [variant * 2, variant * 2 + 1] : [])).find((step) => !this.rehearsed.has(step));
+    if (at === undefined) return false;
+    this.rehearsed.add(at);
     const state = drawState(gl);
     const target = createTarget(gl, 1, 1);
     for (let unit = 0; unit < UNIT_PROGRESSIVE + progressiveSamplers.length; unit += 1) state.texture(unit, this.empty);
-    state.use(this.programs[variant]!.program);
+    state.use(this.programs[at >> 1]!.program);
     state.viewport(0, 0, 1, 1);
     state.scissor(0, 0, 1, 1);
-    for (const [framebuffer, blend] of [[target.framebuffer, true], [null, false]] as const) {
-      state.framebuffer(framebuffer);
-      state.blend(blend);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
+    // Drawn into a texture and drawn to the canvas are two different first draws.
+    state.framebuffer(at % 2 ? null : target.framebuffer);
+    state.blend(at % 2 === 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
     state.clear(0, 0, 0, 0);
     deleteTarget(gl, target);
+    this.rehearsing = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
     return true;
+  }
+
+  /** Coast: whether the last first draw is still being made. Anything asked of the card now would wait for it. */
+  get busy(): boolean {
+    const { gl, rehearsing } = this;
+    if (!rehearsing || gl.isContextLost()) return false;
+    if (gl.getSyncParameter(rehearsing, gl.SYNC_STATUS) !== gl.SIGNALED) return true;
+    gl.deleteSync(rehearsing);
+    this.rehearsing = null;
+    return false;
   }
 
   /** Whether drawing `variant` would wait for nothing. */
