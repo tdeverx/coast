@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, greys, iconWeight, sameNames, swapsByHand } from './rules';
+import { checkFile, checkStyles, glassLists, greys, iconWeight, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -119,4 +119,14 @@ test('buttons beside each other keep their distance', () => {
 test('no two files go by one name on a Mac', () => {
   expect(sameNames(['hub/Hub.svelte', 'hub/hub.svelte.ts'])).toHaveLength(1);
   expect(sameNames(['hub/Hub.svelte', 'hub/sidebar.svelte.ts', 'hub/hub.ts', 'search/Hub.svelte'])).toEqual([]);
+});
+
+test('a list of glass is a Lazy', () => {
+  const row = '<Surface material="glass">x</Surface>';
+  expect(glassLists(`{#each all as one (one.id)}${row}{/each}`).length).toBe(1);
+  expect(glassLists(`{#each all as one (one.id)}<div>{#if one}${row}{/if}</div>{/each}`).length).toBe(1);
+  expect(glassLists(`<Lazy items={all}>{#snippet children(one)}${row}{/snippet}</Lazy>`).length).toBe(0);
+  expect(glassLists(`<Group>{#each all as one (one.id)}${row}{/each}</Group>`).length).toBe(0);
+  expect(glassLists(`{#each all.slice(0, 3) as one (one.id)}${row}{/each}{#each ['a', 'b'] as one (one)}${row}{/each}`).length).toBe(0);
+  expect(glassLists('{#each all as one (one.id)}<Surface>x</Surface>{/each}').length).toBe(0);
 });

@@ -7,10 +7,15 @@ const swap = (code, from, to) => {
   if (!code.includes(from)) throw new Error(`speed: this is no longer in the glass, so it cannot be timed: ${from}`);
   return code.replace(from, to);
 };
+const items = Number(process.env.SPEED_ITEMS ?? 0);
 const stopwatch = {
   name: 'stopwatch', enforce: 'pre',
   transform(code, id) {
     if (id.endsWith('for-you/main.ts')) return `import '../speed/measure';\n${code}`;
+    // A history as long as a real one gets. The same made-up notes over and over, further and further back.
+    if (items && id.endsWith('activity/history.svelte.ts')) return swap(code, 'this.moments = past.map(([ago, id]) => this.#moment(kinds.get(id)!, this.now - ago * minute));',
+      `this.moments = Array.from({ length: ${items} }, (_, i) => { const [ago, id] = past[i % past.length]!, kind = kinds.get(id)!, turn = Math.floor(i / past.length);
+        const moment = this.#moment(kind, this.now - (ago + turn * 9000) * minute); return turn ? { ...moment, waits: false, note: { ...moment.note, id: id + turn, actions: undefined } } : moment; });`);
     if (id.endsWith('scene/scene.ts')) return swap(code, 'capture.flush();', 'const speedAt = performance.now(); capture.flush(); (globalThis as any).speed?.capture.push(performance.now() - speedAt);');
     if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(frame);', `const speed = (globalThis as any).speed; const speedAt = performance.now();
       const metrics = renderer.render(frame);

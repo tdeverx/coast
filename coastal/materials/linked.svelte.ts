@@ -11,6 +11,10 @@ import { motions, type MotionName } from '../tokens/motion';
 export type Step = (dt: number) => boolean;
 export type Link = ReturnType<typeof linkTo>;
 
+/** How far each scroller was shifted in all, by `link.shift`. Whoever is scrolling it meanwhile goes along. */
+const shifts = new WeakMap<Element, number>();
+export const shifted = (scroller: Element) => shifts.get(scroller) ?? 0;
+
 /** One step for every picture the screen shows, with no glass drawn along. */
 function frames(step: Step) {
   let last = performance.now();
@@ -56,21 +60,32 @@ export function linkTo(scene: () => GlassScene | undefined) {
       const glass = scene();
       if (glass && !glass.error) glass.syncScroll(scrollers);
     },
+    /** What stands above has another height, so the scroller goes along and nobody sees anything move. A glide on its way goes on from there. */
+    shift(scroller: Element, by: number) {
+      const from = scroller.scrollTop;
+      scroller.scrollTo({ top: from + by, behavior: 'instant' });
+      shifts.set(scroller, shifted(scroller) + scroller.scrollTop - from);
+      link.moved([scroller]);
+    },
     /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
     glide: frames,
     /**
-     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. Gives back a way to stop early.
+     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. `done` hears when it has stopped by itself. Gives back a way to stop early.
      */
-    glideTo(scroller: HTMLElement, to: () => number) {
-      const from = scroller.scrollTop, clock = springClock('push');
+    glideTo(scroller: HTMLElement, to: () => number, done = () => {}) {
+      let from = scroller.scrollTop, before = shifted(scroller);
+      const clock = springClock('push');
       const place = (top: number) => { scroller.scrollTo({ top, behavior: 'instant' }); link.moved([scroller]); return scroller.scrollTop; };
-      if (link.still) { place(to()); return () => {}; }
+      if (link.still) { place(to()); done(); return () => {}; }
       clock.to(1, scroller);
       let at = from;
       return frames((dt) => {
-        if (Math.abs(scroller.scrollTop - at) > 1) return false;
+        const by = shifted(scroller) - before;
+        before += by; from += by; at += by;
+        if (Math.abs(scroller.scrollTop - at) > 1) { done(); return false; }
         const on = clock.step(dt);
         at = place(from + (to() - from) * clock.value);
+        if (!on) done();
         return on;
       });
     },
