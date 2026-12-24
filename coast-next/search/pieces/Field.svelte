@@ -7,14 +7,20 @@
   import Icon from '../../../coastal/elements/Icon.svelte';
   import Surface from '../../../coastal/elements/Surface.svelte';
   import Text from '../../../coastal/elements/Text.svelte';
+  import { inkOf, useAnswer } from '../../../coastal/materials/answer.svelte';
   import Swap from '../../../coastal/materials/Swap.svelte';
   import { useMotion } from '../../../coastal/materials/linked.svelte';
   import { useBar } from '../brain/bar.svelte';
-  const bar = useBar(), { focus } = useMotion();
+  let { steps }: {
+    /** How far the bar answers while it is closed and one button. */
+    steps: number;
+  } = $props();
+  const bar = useBar(), { focus } = useMotion(), end = useAnswer(() => bar.open, () => false);
+  const ink = $derived(bar.open ? undefined : inkOf(steps));
   const said = $derived({ name: bar.said || bar.here.name, place: bar.here.world.name });
 </script>
 
-<div class="field">
+<div class="field" data-ink={ink}>
   <Icon name="search" />
   <div class="words">
     <div class="where" class:away={bar.open} {@attach focus(() => !bar.open)}>
@@ -22,10 +28,11 @@
     </div>
     <div class="type" class:away={!bar.open} inert={!bar.open} {@attach focus(() => bar.open)}>
       {#each bar.path as step (step.id)}<span class="step"><Surface shape="round" fit label="Back from {step.name}" onclick={() => { bar.back(); bar.input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}
-      <input bind:this={bar.input} value={bar.query} placeholder={bar.path.length ? '' : 'Search'} aria-label="Search and go" autocomplete="off" spellcheck="false" enterkeyhint="go"
+      {#if !bar.query && !bar.path.length}<span class="hint" aria-hidden="true"><Text quiet>Search</Text></span>{/if}
+      <input bind:this={bar.input} value={bar.query} aria-label="Search and go" autocomplete="off" spellcheck="false" enterkeyhint="go"
         role="combobox" aria-expanded={bar.open} aria-controls="bar-list" aria-activedescendant={bar.current && `bar-${bar.current.id}`}
         oninput={(event) => bar.type(event.currentTarget.value)} onkeydown={bar.keydown} />
-      <button class="end" type="button" aria-label={bar.query ? 'Clear' : 'Close'} onclick={() => { if (bar.query) { bar.type(''); bar.input?.focus(); } else bar.hide(); }}><Icon name="close" /></button>
+      <button class="end" type="button" data-ink={inkOf(end.steps)} {@attach end.watch} aria-label={bar.query ? 'Clear' : 'Close'} onclick={() => { if (bar.query) { bar.type(''); bar.input?.focus(); } else bar.hide(); }}><Icon name="close" /></button>
     </div>
   </div>
 </div>
@@ -41,9 +48,8 @@
   .away { position: absolute; left: 0; }
   .type.away { inset: 0; }
   input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; }
-  input::placeholder { color: var(--muted); opacity: 1; }
+  .hint { position: absolute; left: 0; pointer-events: none; }
   .step { flex: none; --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); }
   /* As big as anything you press, with its icon as far from the edge as the magnifying glass. */
-  .end { display: grid; place-items: center; flex: none; width: var(--size-control); height: var(--size-control); margin-right: calc((var(--size-icon) - var(--size-control)) / 2); padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-  .end:hover { color: inherit; }
+  .end { display: grid; place-items: center; flex: none; width: var(--size-control); height: var(--size-control); margin-right: calc((var(--size-icon) - var(--size-control)) / 2); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 </style>

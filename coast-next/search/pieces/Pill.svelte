@@ -15,7 +15,7 @@
   const bar = useBar();
   let element = $state<HTMLElement>();
   const answer = useAnswer(() => !bar.open, () => false);
-  const tint = $derived(tintOf(answer.steps, element));
+  const steps = $derived(answer.steps), tint = $derived(tintOf(steps, element));
   $effect(() => { bar.button = element; });
   $effect(() => (element ? answer.watch(element) : undefined));
   grows(() => element, () => [bar.open, bar.open && bar.list, bar.path], () => (bar.path.length || bar.query ? 'push' : 'carry'));
@@ -25,7 +25,7 @@
   role={bar.open ? undefined : 'button'} tabindex={bar.open ? undefined : 0} aria-label={bar.open ? undefined : `Search and go. You are on ${bar.here.name}, ${bar.here.world.name}`}
   onclick={bar.open ? undefined : () => void bar.show()}
   onkeydown={(event: KeyboardEvent) => { if (!bar.open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void bar.show(); } }}>
-  <Field />
+  <Field {steps} />
   {#if bar.open}<Cells />{/if}
 </Material>
 

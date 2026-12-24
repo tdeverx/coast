@@ -9,7 +9,7 @@
   import Surface from '../../../coastal/elements/Surface.svelte';
   import Text from '../../../coastal/elements/Text.svelte';
   import Shade from '../../../coastal/materials/Shade.svelte';
-  import { useAnswer } from '../../../coastal/materials/answer.svelte';
+  import { inkOf, useAnswer } from '../../../coastal/materials/answer.svelte';
   import type { Item } from '../brain/bar.svelte';
   import { smallOf, sourceOf, wideOf } from '../brain/library';
   import Face from './Face.svelte';
@@ -38,7 +38,7 @@
   {#if behind}<span class="behind"><img src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
   {#if item.href}<a class="hit" id="bar-{item.id}" role="option" aria-selected={lit} aria-label={say} href={item.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
   {:else}<button class="hit" id="bar-{item.id}" type="button" role="option" aria-selected={lit} aria-current={here ? 'page' : undefined} aria-label={say} onclick={onpick} {@attach answer.watch}></button>{/if}
-  <div class="line">
+  <div class="line" data-ink={inkOf(steps)}>
     {#if item.person}<Face name={item.person.name} on={item.person.on} />
     {:else if cover}<span class="cover" data-corner data-shape={shape}><img src={cover} alt="" /></span>
     {:else}<Icon name={item.icon} />{/if}
