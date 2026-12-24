@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The small player. It opens out from behind the pill and holds it in its corner, where the pill goes on as always. At rest it is a window on the picture and the button you need. Pointed at, or tapped, it opens and says the rest.
+The small player. It opens out from behind the pill and wraps round it. The pill never moves, and goes on as always. At rest it is a window on the picture and the button you need. Pointed at, or tapped, it opens and says the rest.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -32,6 +32,8 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - `playing` is one `Playing` (`elements/playing.ts`): a `film` or a `song`. The app plays, this only shows it.
 - At rest it shows the picture and play or pause, and the next song for a song. The name, the time, the line and stop come when it opens.
 - It opens under a pointer, when its picture is tapped, and for the keyboard. It closes when the pointer has been away for a moment, on a press outside, and on Escape.
+- The pill stays where it stands without a player, in line with the search. The player goes past it by `--space-nest`, towards the edge of the screen too.
+- Play or pause and the next song stand beside the pill, at rest and opened out. When it is open and the pill says something, they wait at the foot.
 - The pill stays itself. Pointing at it does not open the player, and while it says something at rest the controls step aside.
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing.

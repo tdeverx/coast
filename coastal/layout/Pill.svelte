@@ -111,7 +111,7 @@
 <style>
   .pill {
     --most: calc(var(--size-panel) - 2 * var(--space-nest));
-    --kept: 0px; --beside: 0px;
+    --beside: 0px;
     position: absolute;
     inset: 0 0 auto;
     display: flex;
@@ -121,9 +121,9 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest) - 2 * var(--kept)); }
+  .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
-  .held { --kept: var(--space-nest); position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
+  .held { position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
   /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
   .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
   .small:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }

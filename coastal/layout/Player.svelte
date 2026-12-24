@@ -1,5 +1,5 @@
 <!--
-  The small player. It opens out from behind the pill and holds it in its corner, where the pill goes on as always.
+  The small player. It opens out from behind the pill and wraps round it. The pill never moves, and goes on as always.
   At rest it is a window on the picture and the button you need. Pointed at, or tapped, it opens and says the rest.
 -->
 <script lang="ts">
@@ -49,8 +49,8 @@
   $effect.pre(() => { if (playing) last = playing; });
   const here = $derived(!!playing && shown), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
   $effect(() => { if (!here) open = false; });
-  /** The pill needs the room when it says something, so the controls come back after it. */
-  const rests = $derived(here && !open && !corner.saying), controls = $derived(here && (open || !corner.saying));
+  /** The controls stand beside the pill. When it says something it needs that room: at rest they step aside, opened out they wait at the foot. */
+  const rests = $derived(here && !corner.saying), controls = $derived(here && (open || !corner.saying));
   $effect(() => { over = small && open; });
 
   let lead = $state(0), held = false, timer: ReturnType<typeof setTimeout> | undefined;
@@ -68,7 +68,7 @@
     watch.observe(node);
     return () => watch.disconnect();
   };
-  const total: Attachment<HTMLElement> = (node) => { width = corner.width + (here ? lead + 2 * space(node, 'nest') + space(node, small ? 'nest' : 'gap') : 0); };
+  const total: Attachment<HTMLElement> = (node) => { width = corner.width + (here ? lead + space(node, 'nest') + space(node, small ? 'nest' : 'gap') : 0); };
 
   /** Opens under a pointer that means it, and gives it a moment to come back. What the pill does is up to the pill. */
   const listen: Attachment<HTMLElement> = (node) => {
@@ -111,6 +111,7 @@
         <div class="line"><Timeline label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="words"><Text>{what.title}</Text><Text role="small" quiet counts>{moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving)}</Text></div>
       </div></div>
+      <div class="stop" inert={!open} {@attach fade(() => open)}><Surface material="clear" shape="circle" label="Stop" onclick={onstop}><Icon name="stop" /></Surface></div>
       <div class="lead" {@attach measure} inert={!controls} {@attach fade(() => controls)}>
         <i></i>
         <Stack across gap={small ? 'nest' : 'gap'}>
@@ -118,7 +119,6 @@
           {#if song && onskip}<Surface material="clear" shape="circle" label="Next song" onclick={onskip}><Icon name="skip" /></Surface>{/if}
         </Stack>
       </div>
-      <div class="stop" inert={!open} {@attach fade(() => open)}><Surface material="clear" shape="circle" label="Stop" onclick={onstop}><Icon name="stop" /></Surface></div>
       </Plane>
     {/if}
     <!-- Last, so everything comes out from behind it. -->
@@ -135,9 +135,12 @@
     --gap: calc(var(--space-nest) * var(--out));
     /* Buttons stand as far apart as beside the pill, so nothing touches when it lifts. */
     --apart: var(--space-gap);
+    --foot: calc((1 - var(--rests)) * var(--open));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
     --high: calc(var(--panel) * 9 / 16);
     position: relative;
+    /* It wraps round the pill, which stays where it always is, in line with the search. */
+    margin: calc(-1 * var(--gap));
     flex: none;
     display: grid;
     justify-items: end;
@@ -153,27 +156,27 @@
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .dark { position: absolute; inset: 0; }
   .window { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--radius-round); background: none; pointer-events: auto; cursor: pointer; }
-  .size { width: calc(var(--panel) * var(--open)); height: calc(var(--high) * var(--open)); }
+  .size { width: calc((var(--panel) + 2 * var(--space-nest)) * var(--open)); height: calc(var(--high) * var(--open)); }
   /* It stands as far from every side as anything nested does, and its corner follows from that. */
-  .corner { --outer-corner: calc(var(--height-row) / 2 - var(--gap)); padding: var(--gap); padding-inline-start: max(var(--gap), calc(var(--gap) + (var(--lead) + var(--apart)) * var(--rests))); }
+  .corner { --outer-corner: calc(var(--height-row) / 2 - var(--gap)); padding: var(--gap); padding-inline-start: max(var(--gap), calc(var(--gap) + (var(--lead) + var(--apart)) * var(--rests) * (1 - var(--open)))); }
   .lead {
     position: absolute;
-    bottom: var(--space-nest);
-    /* Out from behind the pill to beside it, and from there to the foot. */
-    --beside: calc(var(--pill) + (var(--lead) + var(--apart)) * min(1, var(--rests) + var(--open)) - var(--lead));
-    right: calc(var(--space-nest) + var(--beside) * (1 - var(--open)) + (var(--size-control) + var(--apart)) * var(--open));
+    /* Out from behind the pill to beside it. Opened out it drops to the foot instead, while the pill says something. */
+    top: calc(var(--space-nest) + (var(--high) - var(--height-row)) * var(--foot));
+    right: calc(var(--gap) + var(--pill) * (1 - var(--foot)) + (var(--lead) + var(--apart)) * var(--rests) - var(--lead) * (1 - var(--foot)) + (var(--size-control) + var(--apart)) * var(--foot));
     display: flex;
     opacity: 0;
     visibility: hidden;
   }
   /* The part of the picture that is left free at rest. */
   .lead > i { width: calc(var(--size-control) + var(--apart)); }
+  /* Away from the rest, where nobody lands on it by pointing at the picture. */
   .stop { position: absolute; bottom: var(--space-nest); right: var(--space-nest); opacity: 0; visibility: hidden; }
   /* What opens is only there as far as there is room for it. */
   .inside { position: absolute; inset: 0; --corner: calc(var(--height-row) / 2); --side: var(--height-row); overflow: clip; }
   .more { position: absolute; inset: auto var(--space-nest) var(--space-nest); opacity: 0; visibility: hidden; }
   .line { padding-inline: var(--space-nest); margin-block-end: var(--space-tight); }
-  .words { display: grid; align-content: center; height: var(--size-control); padding-inline-start: var(--space-nest); margin-inline-end: calc(2 * (var(--size-control) + var(--apart))); }
-  .song .words { margin-inline-end: calc(3 * (var(--size-control) + var(--apart))); }
+  .words { display: grid; align-content: center; height: var(--size-control); padding-inline-start: var(--space-nest); margin-inline-end: calc((1 + var(--foot)) * (var(--size-control) + var(--apart))); }
+  .song .words { margin-inline-end: calc((1 + 2 * var(--foot)) * (var(--size-control) + var(--apart))); }
   .words > :global(*) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
