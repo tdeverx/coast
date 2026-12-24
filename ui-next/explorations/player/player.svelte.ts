@@ -10,9 +10,9 @@ import { chapters, shelf } from './library';
 
 export type Way = 'bar' | 'pill' | 'behind';
 export const ways: { id: Way; name: string; line: string }[] = [
-  { id: 'bar', name: 'Bar', line: 'One bar that never moves. The film steps into it and out of it.' },
-  { id: 'pill', name: 'Pill', line: 'It plays in the live pill, opens out from there, and is the first thing in the hub.' },
-  { id: 'behind', name: 'Behind', line: 'The film never leaves. Coast is a blind you pull down over it.' }
+  { id: 'bar', name: 'Bar', line: 'Three pieces of the same glass as every button. The film sits in the middle one, like a row in the hub.' },
+  { id: 'pill', name: 'Pill', line: 'The whole pill is the player. The dynamic pill keeps its corner and still does everything it does.' },
+  { id: 'behind', name: 'Behind', line: 'The hub’s idea along the bottom. No box: the page melts into the film, and what’s next pulls up.' }
 ];
 export type Now = { id: string; kind: 'film' | 'record'; i: number; track: string; at: number; length: number; playing: boolean; party: boolean };
 export type Tray = 'sound' | 'picture' | 'words';
@@ -23,6 +23,8 @@ export class Player extends Coast {
   now = $state<Now | null>(null);
   /** 0 is small, 1 is the whole screen. Everything that opens or closes reads this one number. */
   wide = new Spring(0, { response: feels.push.response, bounce: .06 });
+  /** Behind: how high the film stands under the page, in pixels. */
+  floor = new Spring(0, { response: feels.push.response, bounce: .06 });
   big = $state(false);
   /** The film has only just been put on, so it comes up in place instead of flying in. */
   fresh = $state(false);
@@ -38,6 +40,8 @@ export class Player extends Coast {
   looking = $state(false);
   /** The pill opened out into a card. */
   unfolded = $state(false);
+  /** Behind: what follows is pulled up, like a hub along the bottom. */
+  drawer = $state(false);
   volume = $state(.8); muted = $state(false);
   quality = $state('Original'); audio = $state('English'); words = $state('English');
   /** The exact place. `now.at` follows it a few times a second. */
@@ -74,7 +78,7 @@ export class Player extends Coast {
   seek(t: number) { const n = this.now; if (!n || n.party) return; this.t = n.at = Math.max(0, Math.min(n.length - .5, t)); this.wake(); }
   back() { if (this.film) this.seek(this.t - 10); else if (this.t > 4 || !this.now?.i) this.seek(0); else this.pick(this.now.i - 1); }
   forward() { if (this.film) this.seek(this.t + 30); else this.pick((this.now!.i + 1) % this.shelf!.list.length); }
-  end() { if (this.led || this.joined) { this.joined = false; } this.now = this.music = null; this.tray = null; this.unfolded = false; if (this.side.page?.kind === 'extra') this.side.back(); this.big = false; this.wide.set(0); }
+  end() { if (this.led || this.joined) { this.joined = false; } this.now = this.music = null; this.tray = null; this.unfolded = this.drawer = false; if (this.side.page?.kind === 'extra') this.side.back(); this.big = false; this.wide.set(0); }
   /** Called for every picture drawn. */
   run(dt: number) {
     const n = this.now; if (!n?.playing || this.held) return; this.t += dt;
@@ -83,7 +87,7 @@ export class Player extends Coast {
   }
   full_() { if (!this.now) return; this.fresh = false; this.big = true; this.right = this.unfolded = this.finding = false; this.wide.set(1, { instant: reduced() }); this.wake(); }
   small() { if (!this.big) return; this.big = false; this.tray = null; this.awake = true; clearTimeout(this.#sleep); this.wide.set(0, { instant: reduced() }); const w = this.#waiting.shift(); this.#waiting = []; if (w) setTimeout(() => this.say(w), 900); }
-  wake() { this.awake = true; clearTimeout(this.#sleep); this.#sleep = setTimeout(() => { if (this.big && this.now?.playing && !this.tray && !this.right && !this.held) this.awake = false; }, 2800); }
+  wake() { this.awake = true; clearTimeout(this.#sleep); this.#sleep = setTimeout(() => { if (this.big && this.now?.playing && !this.tray && !this.right && !this.drawer && !this.held) this.awake = false; }, 2800); }
   /** Over a film only people get through. Library news waits until you are back in Coast. */
   override say(toast: Omit<Toast, 'id'>) { if (this.big && this.film && !toast.who) { this.#waiting.push(toast); return; } this.wake(); super.say(toast); }
   override full(page: Page, event?: Event) { this.small(); if (page.kind === 'extra' && page.id === 'queue' && this.now) page = { kind: 'title', id: this.now.id, part: this.shelf!.kind === 'show' ? 'season' : undefined }; super.full(page, event); }
