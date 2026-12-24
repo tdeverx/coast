@@ -22,9 +22,12 @@
   import Swap from '../materials/Swap.svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { useAside } from './aside.svelte';
   import Edge from './Edge.svelte';
-  let { open, label, header, foot, footed = true, covered = false, page, children }: {
+  let { open, onclose, label, header, foot, footed = true, covered = false, page, children }: {
     open: boolean;
+    /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. */
+    onclose: () => void;
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
     header?: Snippet;
@@ -38,21 +41,33 @@
     page?: SidePage;
     children: Snippet;
   } = $props();
-  const { slide, focus, page: under } = useMotion();
+  const { slide, focus, page: under, swipe } = useMotion(), aside = useAside();
+  let element = $state<HTMLElement>(), before = untrack(() => open);
+  // What opened it may go away with that. Then whoever is at the keyboard goes on in here.
+  $effect(() => {
+    if (open === before) return;
+    before = open;
+    if (open) void tick().then(() => { const at = document.activeElement; if (open && (!at || at === document.body || at.closest('[inert]'))) element?.focus({ preventScroll: true }); });
+  });
   /** Whoever closes the side or its page from in it, or with a button that leaves along with it, goes back to what opened it. */
   function givesBack(there: () => unknown) {
     let returns: HTMLElement | undefined;
     $effect.pre(() => {
       if (there()) return void (returns = untrack(() => document.activeElement as HTMLElement | null) ?? undefined);
-      if (returns) void tick().then(() => { const at = document.activeElement; if (!there() && (!at || at === document.body || at.closest('[inert]'))) returns?.focus({ preventScroll: true }); });
+      if (returns) void tick().then(() => { const at = document.activeElement; if (!there() && (!at || at === document.body || at === element || at.closest('[inert]'))) returns?.focus({ preventScroll: true }); });
     });
   }
   givesBack(() => open);
   givesBack(() => page?.id);
 </script>
 
-<aside aria-label={label}>
-  <div class="body" inert={!open} {@attach slide(() => open, 'push', { rows: true })}>
+<!-- Takes every press beside it, so that only closes and presses nothing. For a screen reader there is a button in it instead. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+{#if open}<div class="outside" onclick={onclose}></div>{/if}
+<aside aria-label={label} tabindex="-1" bind:this={element}>
+  <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true })} {@attach swipe((share) => { aside.held = share; }, onclose)}>
+    <!-- Not in sight and no stop for Tab, which has Escape. -->
+    <button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>
     <Plane past>
       <!-- Goes out of focus as a whole while the header has the side. In it a page slides over the content. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
@@ -76,11 +91,16 @@
 </aside>
 
 <style>
-  aside { position: absolute; inset: 0 0 0 auto; width: min(100vw, var(--width-side)); }
+  .outside { position: absolute; inset: 0; pointer-events: auto; }
+  aside { position: absolute; inset: 0 0 0 auto; width: min(100vw, var(--width-side)); outline: none; }
+  .close { position: absolute; opacity: 0; pointer-events: none; }
   .body {
     position: absolute;
     inset: 0;
     visibility: hidden;
+    /* All of it is the side, so a press between two things in it is not one outside. Up and down is for scrolling, sideways for the finger that takes it away. */
+    pointer-events: auto;
+    touch-action: pan-y;
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-section));
   }
@@ -93,7 +113,8 @@
     /* It starts and ends where the blurs do, and scrolls under them until it is out of sight. */
     padding-block: calc(var(--reach-blur) + var(--space-section));
     scroll-padding-block: calc(var(--reach-blur) + var(--space-section));
-    overflow-y: auto;
+    overflow: hidden auto;
+    touch-action: pan-y;
     overscroll-behavior: contain;
     scrollbar-width: none;
     pointer-events: auto;

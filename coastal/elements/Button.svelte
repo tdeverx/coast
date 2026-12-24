@@ -47,8 +47,8 @@
     hint?: string;
     /** The colour of its light, like one taken from a picture. */
     colour?: string;
-    /** One with its neighbour in a `Group`, or pulled away from it. */
-    connected?: boolean;
+    /** One with its neighbour in a `Group`, or pulled away from it, or held between the two. */
+    connected?: boolean | number;
     /** Goes there: a real link, that opens in a new tab like any other. */
     href?: string;
     /** Sends the form it stands in. */

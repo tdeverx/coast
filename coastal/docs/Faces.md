@@ -12,6 +12,8 @@ Everyone as a small stack of faces, the one in use on top. Opened, the same face
 | `near` | `boolean` | `false` | Lets the stack spread a little, when what opens it is under the pointer. |
 | `front` | `string` | `$bindable(value)` | The id of the one in the middle of the dial. |
 | `label` | `string` | required | What a screen reader calls the dial. |
+| `away` | `boolean` |  | The one in use is somewhere else for now. Its place is kept. |
+| `top` | `HTMLElement` | `$bindable()` | The face of the one in use, for what has to start or end where it is. |
 | `onopen` | `() => void` | required | The stack was pressed. |
 | `onpick` | `(id: string) => void` | required | A face on the dial was pressed. |
 

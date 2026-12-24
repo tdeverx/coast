@@ -24,7 +24,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. A bare one shows its label by itself. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
-| `connected` | `boolean` |  | One with its neighbour in a `Group`, or pulled away from it. |
+| `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
 | `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
 | `submit` | `boolean` |  | Sends the form it stands in. |
 | `form` | `string` |  | The id of the form it sends, when it stands outside it. |

@@ -6,6 +6,8 @@
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import type { ComponentProps } from 'svelte';
+  import Avatar from '../elements/Avatar.svelte';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import Note from '../elements/Note.svelte';
@@ -15,20 +17,25 @@
   import Surface from '../elements/Surface.svelte';
   import Group from '../materials/Group.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { placeOf } from '../materials/liquid-glass/surface-context';
+  import { useSpring } from '../materials/spring';
   import Swap from '../materials/Swap.svelte';
+  import { useAside } from './aside.svelte';
   import { useCorner } from './corner';
   import { resized } from '../materials/resized';
 
-  let { notes = [], activity: ongoing, onleave, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
+  let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. Up to three at once, one below the other. */
     notes?: NoteContent[];
     /** What is going on while it is at rest, like a party. Show it in `children` too. A note that counts down or is on its way is one by itself. */
     activity?: NoteContent;
     /** This one has been said, or was sent away. Take it out of `notes`. */
     onleave?: (note: NoteContent) => void;
+    /** Whose it is, first in it at rest. When it opens a side, this picture goes over into the header there, and comes back when that closes. */
+    you?: Pick<ComponentProps<typeof Avatar>, 'name' | 'art' | 'status'>;
     /** What the button does, for a screen reader. */
     label: string;
-    /** Whether what it opens is open. */
+    /** Whether the side it opens is open. Then nothing of it stays: it flows into what is `beside` it, which takes its place. */
     pressed?: boolean;
     onclick: (event: MouseEvent) => void;
     /** Lets it step aside, like when a film hides its controls. */
@@ -39,10 +46,10 @@
     reach?: number;
     /** On a small screen, saying something takes the whole width: let what else is up there step aside. */
     over?: boolean;
-    /** What pulls away from it to its left: glass surfaces with `connected`, like the buttons of the side it opens. */
-    beside?: Snippet;
-    /** What is in it at rest, only to look at: the pill itself is the button. */
-    children: Snippet;
+    /** What pulls away from it to its left: glass surfaces like the buttons of the side it opens. Hand each what this gets as `connected`. */
+    beside?: Snippet<[joined: boolean | number]>;
+    /** What else is in it at rest, only to look at: the pill itself is the button. */
+    children?: Snippet;
   } = $props();
   /** Seconds the activity is said for when someone asks for it. */
   const AGAIN = 6;
@@ -63,18 +70,22 @@
     if (note.id === activity?.id) asked = false;
     if (note.id !== ongoing?.id) onleave?.(note);
   };
-  // While what it opens is open it is the way to close that, so what there is to say waits.
-  const said = useSaying(() => news, () => shown && !pressed, leave, { most: MOST, lead: () => first });
+  const aside = useAside();
+  /** How far it is one with what is beside it, in the hand of whoever pushes the side away. */
+  const gone = $derived(!!pressed && (aside.held ? 1 - aside.held : true));
+  const together = $derived(pressed ? aside.held || false : true);
+  // While the side is open there is no pill, so what there is to say waits, also until the picture is back.
+  const said = useSaying(() => news, () => shown && !pressed && !aside.away, leave, { most: MOST, lead: () => first });
   const apart = $derived(!!activity && !!said.front && said.front.id !== activity.id);
   $effect(() => { if (asked && !activity) asked = false; });
   // What flows back keeps what it was until it is in.
-  let drop = $state.raw<NoteContent>(), typed = false, small = $state(false), wide = $state(0), room = $state<number>(), body = $state<HTMLElement>();
+  let drop = $state.raw<NoteContent>(), typed = false, small = $state(false), wide = $state(0), room = $state<number>(), past = $state(0), body = $state<HTMLElement>();
   let kept = $state.raw<(NoteContent | undefined)[]>(below.map(() => undefined)), foot = $state(0);
   $effect.pre(() => { if (apart) drop = activity; });
   $effect.pre(() => { const now = said.now; kept = untrack(() => kept).map((note, i) => now[i + 1] ?? note); });
   // Until it is small again, not only until there is nothing to say.
   $effect(() => { over = small && (!!said.front || wide > width + 1); });
-  $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1 }));
+  $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1, gone: !!pressed }));
   /** Pressed, the circle flows in and the pill says what it was. The news it was saying splits off below. All of it in unison. */
   const take = (event: MouseEvent) => { typed = event.detail === 0; asked = true; };
   const joined = () => {
@@ -106,26 +117,55 @@
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
-    const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
-    return resized(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; room = node.offsetLeft - first().offsetLeft; }, node, first());
+    const others = () => (beside ? [...node.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-lg-piece]:not(:has(.drop))')] : []);
+    const first = () => others()[0] ?? node;
+    return resized(() => {
+      const last = others().at(-1);
+      wide = node.offsetWidth; room = node.offsetLeft - first().offsetLeft;
+      past = last ? node.offsetLeft + wide - last.offsetLeft - last.offsetWidth : 0;
+    }, node, first());
   };
+  // Without the pill, what is beside it stands where that was.
+  $effect(() => { reach = wide + (room ?? 0) - (pressed ? past : 0); });
+
+  let root = $state<HTMLElement>(), home = $state<HTMLElement>(), traveller = $state<HTMLElement>(), from: ReturnType<typeof placeOf> | undefined;
+  /** The way to the side, on the spring the side itself comes on. What is beside it moves up, and the picture goes over, from the one place to the other as they are now. */
+  const way = useSpring('push', untrack(() => Number(!!pressed)), go);
+  function go() {
+    const share = way.value, to = aside.face;
+    root?.style.setProperty('--over', share.toFixed(4));
+    if (share === Number(!!pressed) && !aside.held) return void (aside.away = false);
+    if (!you || !to || !traveller) return;
+    if (home?.offsetWidth) from = placeOf(home);
+    if (!from) return;
+    const there = placeOf(to), base = placeOf(traveller.offsetParent as HTMLElement), at = (a: number, b: number) => a + (b - a) * share;
+    const size = at(from.width, there.width);
+    traveller.style.width = traveller.style.height = `${size.toFixed(2)}px`;
+    traveller.style.translate = `${(at(from.x, there.x) - base.x).toFixed(2)}px ${(at(from.y, there.y) - base.y).toFixed(2)}px`;
+    aside.away = true;
+  }
+  $effect(() => {
+    const to = pressed ? 1 - aside.held : 0;
+    untrack(() => { if (aside.held) way.at(to); else if (way.value !== to) { go(); way.to(to); } else go(); });
+  });
+  $effect(() => () => way.stop());
 </script>
 
 {#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(note)} more={count} /></div>{/snippet}
 
-<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} {@attach measure} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach focus(() => shown)}>
+<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} bind:this={root} {@attach measure} {@attach follow('--past-it', () => past, 'push')} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach focus(() => shown)}>
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
   <Group at="top" gap={small ? 'nest' : 'gap'}>
-    {@render beside?.()}
+    {@render beside?.(together)}
     <Surface material="glass" shape="circle" size="row" nest connected={!apart} onjoin={joined} label={drop && [drop.title, drop.line].filter(Boolean).join(', ')} onclick={take}>
       <span class="drop"><Swap id={drop?.id} what={drop}>{#snippet children({ faces, art, icon, tone, done })}<span class="one">{#if faces?.[0] ?? art}<Media size="control" shape="circle" art={faces?.[0]?.art ?? art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}{#if done !== undefined}<Ring {done} />{/if}</span>{/snippet}</Swap></span>
     </Surface>
     <div class="stack" {@attach reaching} {@attach said.hold}>
       <div class="body" bind:this={body} {@attach pull(() => !!said.front, said.leave, 'up')}>
-        <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
+        <Surface material="glass" size="panel" shape="pill" nest holds connected={gone} label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
           <div role="status">
             <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: more(0) } : 'rest'} fit>
-              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
+              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || pressed} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.()}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
             </Swap>
           </div>
         </Surface>
@@ -140,6 +180,7 @@
       </div>
     </div>
   </Group>
+  {#if you}<span class="traveller" class:away={!aside.away} aria-hidden="true" data-lg-ignore bind:this={traveller}><Avatar {...you} size="fill" /></span>{/if}
 </div>
 
 <style>
@@ -147,6 +188,9 @@
     --most: calc(var(--size-panel) - 2 * var(--space-nest));
     --beside: 0px;
     --foot: 0px;
+    /* From here, 0, to the side it opens, 1, and how far what is beside it moves up for that. */
+    --over: 0;
+    --past-it: 0px;
     /* How far what holds it reaches past it, which counts for what stands below. */
     --past: 0px;
     position: absolute;
@@ -173,7 +217,13 @@
   /* Nor does it make what holds it any higher, whether it is there or not. */
   .held :global([data-lg-piece]:has(.drop)) { margin-block-end: calc(-1 * var(--height-row)); }
   /* More than fits goes out on the left, never on the right. */
-  .pill > :global(.coastal-group) { position: relative; flex: none; }
+  .pill > :global(.coastal-group) { position: relative; flex: none; translate: calc(var(--over) * var(--past-it)); }
+  .you { flex: none; }
+  /* Over all glass, or it would go out of focus under it. Its status stays behind: over there it stands beside the name. The rim is that of the faces there. */
+  .traveller > :global(.avatar) { --marked: clamp(0, 1 - 2 * var(--over), 1); }
+  .traveller { position: absolute; top: 0; left: 0; padding: calc(clamp(0, var(--over), 1) * var(--size-line)); border-radius: var(--radius-round); background: color-mix(in srgb, var(--canvas) calc(clamp(0, var(--over), 1) * 100%), transparent); }
+  /* What a `Swap` holds says for itself whether it is in sight, so not by visibility. */
+  .away { opacity: 0; }
   .drop { display: contents; }
   .one { position: relative; display: block; }
   .stack { position: relative; flex: none; }

@@ -125,8 +125,8 @@ export function swapsByHand(text: string): [at: number, what: string][] {
   return found;
 }
 
-/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. These three answer through the glass they lie in. */
-const answersElsewhere: Record<string, RegExp> = { 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
+/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. Three answer through the glass they lie in, and the way to close a side is only for a screen reader. */
+const answersElsewhere: Record<string, RegExp> = { 'layout/Side.svelte': /class="close"/, 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
 function answersByHand(text: string): [at: number, what: string][] {
   const found: [number, string][] = [];
   for (const match of text.matchAll(/\[data-answer=/g)) found.push([match.index, 'how far something answers is counted in tokens/ink.css, use --steps']);

@@ -7,6 +7,7 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `open` | `boolean` | required |  |
+| `onclose` | `() => void` | required | Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. |
 | `label` | `string` | required |  |
 | `header` | `Snippet` |  | Stays put along the top, and may take the whole side. It places itself. |
 | `foot` | `Snippet` |  | Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. |
@@ -22,10 +23,18 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 Goes in the hub layer, with `<Edge at="right" shade />` in the blur layer behind it. Open and close both together.
 
 ```svelte
-<Side label="Your hub" open={hub}>…</Side>
+<Side label="Your hub" open={hub} onclose={() => (hub = false)}>…</Side>
 ```
 
 What opens it, the pill, stands over it in a layer of its own.
+
+There is no button to close it. `onclose` hears each of the ways, so there is one place that closes it:
+
+- A press beside it. That press only closes: it does not reach what is under the pointer.
+- A swipe to the right, anywhere on it. The side, the blur behind it, the buttons of the pill and your picture all follow the finger. Past a third of its width, or with a flick, it goes, else it springs back. Up and down still scrolls, and what moves sideways itself, like a slider, a segment or the dial of faces, keeps the finger. On a phone the side is the whole screen, so there this is the way.
+- A button that only a screen reader finds.
+
+Escape is for the page to listen for, one step at a time: the page in it, then the side. The keyboard goes into the side when it opens and back to the pill when it closes.
 
 The content scrolls to the very top and bottom of the screen. At rest, its first and last pieces stand where the blurs end, and both come from `--reach-blur`, so they cannot drift apart. Like the blurs it goes on past the screen by `--space-section`, so no blur over it is cut off. That is built in: another project that uses it gets the same. Pieces keep the margin at the sides, only a `Section` runs past it.
 
@@ -36,7 +45,7 @@ A `header` stays put along the top, over the content and its blurs. When it open
 A `page` takes the place of the content, for what one button up there opens, like settings. It comes from the right on push while the content steps left under it, and leaves the same way back. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
 
 ```svelte
-<Side label="Your hub" open={hub} page={at && pages[at]}>…</Side>
+<Side label="Your hub" open={hub} onclose={close} page={at && pages[at]}>…</Side>
 ```
 
 Each page scrolls by itself and is made anew when it opens, so what is in it can scroll to where it wants to start as it is made (`onMount`), and hears when it goes: its snippet is handed `here`, which turns false the moment it is left.
