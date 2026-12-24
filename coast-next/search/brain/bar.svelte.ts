@@ -90,7 +90,6 @@ export class Bar {
     });
     return lines;
   });
-  readonly before = $derived(this.from && named(this.from));
   readonly here = $derived({ name: named(this.at), world: worlds.find((world) => world.id === this.at.world) ?? { name: 'Backstage' } });
 
   show = async () => {
@@ -118,6 +117,7 @@ export class Bar {
   trail = $state.raw<{ at: At; top: number }[]>([]);
   /** The page to go back to. */
   readonly from = $derived(this.trail.at(-1)?.at);
+  readonly before = $derived(this.from && named(this.from));
   /** Going to where you came from is going back, and the page Coast opens with is where every way starts. */
   go(at: At) {
     if (same(at, this.at)) return void window.scrollTo({ top: 0 });

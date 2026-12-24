@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search along the top. At rest it is one button: a magnifying glass, where you are and what that is part of. Pressed, the same piece of glass opens where it stands into the field you type in, with everything you can reach under it. The magnifying glass never moves. It decides nothing: what is found, and what the keys do, is up to the page.
+The search along the top. At rest it is one button: a magnifying glass, where you are and what that is part of. Pressed, the same piece of glass opens where it stands into the field you type in, with everything you can reach under it. The magnifying glass never moves. Away from where you started, a way back splits off to its left, and it makes room for that. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -17,12 +17,14 @@ The search along the top. At rest it is one button: a magnifying glass, where yo
 | `list` | `T` | required | What it opens to. Handed on to what draws it, also while it leaves. |
 | `view` | `string` | required | Which list that is. Another one swaps, the same one only changes. |
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
+| `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The glass, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |
 | `onclose` | `() => void` | required |  |
 | `ontype` | `(text: string) => void` | required |  |
 | `onback` | `() => void` | required | One step back. |
+| `onreturn` | `() => void` |  | Back to the page before this one. |
 | `onkeydown` | `(event: KeyboardEvent) => void` | required |  |
 | `children` | `Snippet<[list: T, now: boolean]>` | required | Draws the list, and hears whether it is still the one that counts. |
 
