@@ -1,7 +1,7 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
   Its content scrolls under the blur at both ends, right to the edge. A header, a foot and what is in its corner stay put over all of it.
-  A page can take the place of the content. The header stays as it is, and what is behind it too.
+  A page can take the place of the content, and something deeper can slide over both. The header stays as it is, and what is behind it too.
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
@@ -29,9 +29,9 @@
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
   import { handKeys } from './keyboard';
-  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, children }: {
+  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, children }: {
     open: boolean;
-    /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. Without this it stays, and what is beside it can be used meanwhile. */
+    /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. The button for it is one of those `beside` the pill. Without this it stays, and what is beside it can be used meanwhile. */
     onclose?: () => void;
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
@@ -48,8 +48,10 @@
     back?: () => void;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
     covered?: boolean;
-    /** Takes the place of the content, under the same header. The content stays where it was, for when it is taken away again. */
+    /** Takes the place of the content, in and out of focus, under the same header. The content stays where it was, for when it is taken away again. */
     page?: SidePage;
+    /** One level further in, over the content or the page, which waits under it. Another `id` is further in again. */
+    deeper?: SidePage;
     children: Snippet;
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
@@ -75,27 +77,33 @@
   }
   givesBack(() => open);
   givesBack(() => page?.id);
+  givesBack(() => deeper?.id);
 </script>
+
+{#snippet column(page: SidePage, here: boolean)}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
+  <div class="column page" role="region" aria-label={page.title} tabindex="0">
+    <div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
+    {@render page.content(here && !covered, page)}
+  </div>
+{/snippet}
 
 <!-- Takes every press beside it, so that only closes and presses nothing. For a screen reader there is a button in it instead. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if open && onclose}<div class="outside" onclick={onclose}></div>{/if}
 <aside aria-label={label} tabindex="-1" bind:this={element}>
   <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true, gone: () => { aside.near = false; } })} {@attach onclose && swipe((share) => { aside.held = share; }, () => onclose())} {@attach follow('--stands', () => stands)}>
-    <!-- Not in sight and no stop for Tab, which has Escape. -->
+    <!-- Not in sight and no stop for Tab, which has Escape. It is here too, since the one in sight stands in another layer. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     <Plane past>
-      <!-- Steps aside as a whole while the header has the side, as the content does under a page. -->
-      <div class="all" inert={covered} {@attach under(() => (covered ? -1 : 0))}>
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-        <div class="column" role="group" aria-label={label} tabindex="0" inert={!!page} {@attach under(() => (page ? -1 : 0))}>{@render children()}</div>
-        <Swap id={page?.id} what={page} by="push">{#snippet children(page, here)}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex (the same) -->
-          <div class="column page" role="region" aria-label={page.title} tabindex="0">
-            <div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
-            {@render page.content(here && !covered, page)}
-          </div>
-        {/snippet}</Swap>
+      <!-- Goes out of focus as a whole while the header has the side. What a button of the frame opens takes the place of the content the same way, and what is deeper slides over both. -->
+      <div class="all" inert={covered} {@attach focus(() => !covered)}>
+        <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0))}>
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
+          <div class="column" role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
+          <Swap id={page?.id} what={page}>{#snippet children(page, here)}{@render column(page, here && !deeper)}{/snippet}</Swap>
+        </div>
+        <Swap id={deeper?.id} what={deeper} by="push">{#snippet children(page, here)}{@render column(page, here)}{/snippet}</Swap>
       </div>
     </Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
@@ -134,7 +142,7 @@
   /* Nothing shows through round the preview. It ends on the same curve as every blur. */
   .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
   .end { inset-block: calc(var(--reach-blur) + var(--space-section) + var(--stands)) auto; height: var(--space-section); }
-  .all { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .all, .level { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */
