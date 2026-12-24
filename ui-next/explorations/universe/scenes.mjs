@@ -26,7 +26,7 @@ if(S==0){ // city under a huge light
  c=C*.35+.35*B*f(p*2.+e);vec2 q=p-vec2(0,.52);float r=length(q),a=atan(q.y,q.x);float w=.3+.012*sin(a*9.+E*8.);if(r<w){vec2 v=q*rot(r*1.6);c=mix(A,B,f(v*3.+e))+K*.35*pow(f(v*5.+e*2.),2.);c+=K*.5*exp(-r*7.);}
  float sp=f(vec2(a*6.+r*9.,r*30.)+e);c+=K*.010/(abs(r-w)+.004);c+=K*1.4*T(.55,.8,f(vec2(a*20.-r*34.,r*16.)))*exp(-abs(r-w-.05)*18.)*step(w,r)*sp*2.;c+=K*.25*exp(-abs(r-w)*9.);if(y<.17)c=mix(c*.25,K*.6*T(.45,.8,f(vec2(p.x*9.,y*50.))),.3);gy=.15;
 }else if(S==4){ // storm
- float s1=f(p*vec2(2.,3.)+e+f(p*3.));c=mix(C*.45,B,T(.25,.8,s1));c=mix(c,A,T(.55,.9,s1)*.7);for(int i=0;i<3;i++){float a=float(i);float x=(a-1.)*.27+.06*h(e+a)+.13*(f(vec2(y*5.,a*7.)+e)-.5)+.03*(n(vec2(y*46.,a+E))-.5);float d=abs(p.x-x);float o=T(.22,.3,y);c+=(K*.004/(d+.002)+K*.03/(d+.06))*o*(1.-.3*a);float d2=abs(p.x-x-(.7-y)*.4*(a-.8)+.08*(f(vec2(y*9.,a+3.)+e)-.5));c+=K*.0016/(d2+.002)*step(y,.7)*o;}
+ float s1=f(p*vec2(2.,3.)+e+f(p*3.));c=mix(C*.45,B,T(.25,.8,s1));c=mix(c,A,T(.55,.9,s1)*.7);for(int i=0;i<3;i++){float a=float(i);float x=(a-1.)*.27+.06*h(e+a)+.13*(f(vec2(y*5.,a*7.)+e)-.5)+.03*(n(vec2(y*46.,a+E))-.5);float d=abs(p.x-x);float o=T(.22,.3,y);c+=(K*.004/(d+.002)+K*.03/(d+.06))*o*(1.-.3*a);float d2=abs(p.x-x-(.7-y)*.4*(a-.8)+.08*(f(vec2(y*9.,a+3.)+e)-.5));c+=K*.0016/(d2+.002)*T(.7,.55,y)*o;}
  if(y<.26){float w=.26-y;float d=f(vec2(p.x*9./(w*5.+.3),w*70./(w*5.+.35))+e);c=mix(C*.4,B*.4,d);c+=K*T(.5,.78,d)*exp(-abs(p.x)*4.)*.8;}gy=.22;
 }else if(S==5){ // mountains, northern lights
  c=mix(B*.7,C*.35,T(.3,1.,y))+stars(p,.07)*T(.45,.8,y);for(int i=0;i<3;i++){float a=float(i);float d=y-.66-.08*sin(p.x*(3.2+a)+a*2.+E*6.)-.05*f(vec2(p.x*3.,a)+e);c+=mix(K,A,T(0.,.3,d))*T(0.,.02,d)*exp(-d*7.)*(.4+.7*f(vec2(p.x*18.,a)))*.8;}

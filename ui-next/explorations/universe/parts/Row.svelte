@@ -1,0 +1,6 @@
+<!-- One title as a glass row with its picture set into the end, the same row the hub uses for people. -->
+<script lang="ts">
+  import Plate from '../../../system/Plate.svelte'; import Act from './Act.svelte'; import { kindWord, tall, useVerse, weightWord, wide, type Title } from '../verse.svelte'; let { t, sub }: { t: Title; sub?: string } = $props(); const v = useVerse();
+</script>
+<div class="row"><Plate src={wide(t)} strength={v.state(t) === 'seen' ? .45 : .9} label={t.name} current={v.open === t.id} onclick={() => v.look(t)}><div class="in"><img src={tall(t)} alt="" draggable="false" /><span class="two"><strong>{t.name}</strong><span>{sub ?? (t.touches.length && !v.core.some(s => t.touches.includes(s.id)) ? 'Multiverse, ' + weightWord[t.weight].toLowerCase() : `${kindWord[t.kind]}, ${weightWord[t.weight].toLowerCase()}`)}</span></span><Act {t} /></div></Plate></div>
+<style>.row { width: 100%; height: 72px; min-width: 0; } .row > :global(.plate) { width: 100%; } .in { width: 100%; display: flex; align-items: center; gap: 14px; height: 100%; box-sizing: border-box; padding: 8px 14px 8px 8px; } img { width: 38px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgb(255 255 255 / .12); } .two { flex: 1; text-shadow: 0 1px 6px rgb(0 0 0 / .5); } .two strong { font-size: 15px; }</style>

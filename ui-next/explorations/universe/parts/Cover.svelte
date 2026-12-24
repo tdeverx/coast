@@ -3,7 +3,7 @@
   import Icon from '../../../components/internal/Icon.svelte'; import { tall, useVerse, type Title } from '../verse.svelte';
   let { t, width = 'var(--shelf-card)', name = true, foot = true, line, onclick }: { t: Title; width?: string; name?: boolean; foot?: boolean; line?: string; onclick?: () => void } = $props(); const v = useVerse(), state = $derived(v.state(t));
 </script>
-<button type="button" class="cover" class:dim={v.u === v.all.get(t.id)!.u && !v.lit.has(t.id)} style:width aria-label={`${t.name}${state === 'seen' ? ', seen' : ''}`} onclick={onclick ?? (() => v.look(t))}>
+<button type="button" class="cover" class:dim={!v.calm && v.u === v.all.get(t.id)!.u && !v.lit.has(t.id)} style:width aria-label={`${t.name}${state === 'seen' ? ', seen' : ''}`} onclick={onclick ?? (() => v.look(t))}>
   <span class="art" data-art-host><img data-art src={tall(t)} alt="" loading="lazy" draggable="false" />{#if name}<b>{t.name}</b>{/if}{#if state !== 'ready'}<em><Icon name={state === 'seen' ? 'check' : state === 'soon' ? 'calendar' : 'request'} /></em>{/if}
     {#if foot}<i>{#each [t.strand, ...t.touches] as s}<u style:background={v.all.get(t.id)!.u.strands.find(x => x.id === s)!.hue}></u>{/each}</i>{/if}</span>
   {#if line}<span class="line">{line}</span>{/if}
