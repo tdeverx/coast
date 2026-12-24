@@ -17,12 +17,13 @@
     children: Snippet;
   } = $props();
 
-  let root = $state<HTMLElement>(), near = $state(false), shown = $state(false);
+  let root = $state<HTMLElement>(), near = $state(false), alone = $state(false), shown = $state(false);
   let control = $state.raw<Held>({ over: false, held: false });
   const lit = $derived(near && !still.current && (on ?? (control.held || control.over)));
 
   $effect(() => {
     if (!root) return;
+    alone = !root.parentElement!.closest('[data-ink]');
     const box = root.closest('button, a, [role="button"]');
     const stops = [onScreen(root, (is) => (near = is)), box && follow(box, (state) => (control = state))];
     return () => stops.forEach((stop) => stop?.());
@@ -40,7 +41,7 @@
   $effect(() => { if (light && box) sweep(light, box, on === undefined && !control.held); });
 </script>
 
-<span class="shimmer" bind:this={root}>
+<span class="shimmer" data-ink={alone && lit ? 'over' : undefined} bind:this={root}>
   <span class="ink">{@render children()}</span>
   <!-- Always there, so that what comes and goes in it is never news to the glass. -->
   <span class="over" data-lg-ignore aria-hidden="true" inert>
@@ -54,12 +55,13 @@
 
 <style>
   .shimmer { position: relative; display: grid; width: fit-content; max-width: 100%; min-width: 0; }
-  /* While the light is on, the ink steps back by just as much as the light gives, so where it passes the ink is whole.
-     Two coats of the same ink add up to exactly that, with nothing to blend, which is what makes it cheap to draw. */
-  .ink { display: grid; min-width: 0; transition: opacity var(--motion); }
-  .ink:has(+ .over > .lit) { opacity: calc(100% - var(--opacity-shimmer)); }
+  /* Where the light passes there is `--opacity-shimmer` more ink than the level it finds, whichever that is. In a control the level is the control's,
+     on its own it steps back to the one for `over` first, so the light makes it whole. */
+  .ink { display: grid; min-width: 0; }
   .over { position: absolute; inset: 0; pointer-events: none; }
-  .light { position: absolute; inset: 0; container-type: size; opacity: 0; transition: opacity var(--motion); }
+  /* Two coats of the same ink, with nothing to blend, which is what makes it cheap to draw. The second fills that share of what the first
+     leaves open: the light over the rest. CSS has no way to divide two shares but as the slope of an angle. */
+  .light { --lit: tan(atan2(var(--opacity-shimmer), 100% - var(--share))); --lit-quiet: tan(atan2(var(--opacity-shimmer), 100% - var(--share-quiet))); position: absolute; inset: 0; container-type: size; opacity: 0; transition: opacity var(--motion); }
   .lit { opacity: 1; }
   @starting-style { .lit { opacity: 0; } }
 
@@ -88,10 +90,12 @@
     display: grid;
     width: 100cqw;
     height: 100cqh;
+    --share: var(--lit);
+    --share-quiet: var(--lit-quiet);
     /* An empty shape has no ink to make whole, so it gets the light itself. */
     --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-shimmer), transparent);
   }
   /* The light brings its colour into the ink. Worked out one step up, because a name cannot hold itself. */
-  .tinted { --lit-ink: color-mix(in srgb, var(--tint) var(--opacity-shimmer), var(--ink)); --lit-muted: color-mix(in srgb, var(--tint) var(--opacity-shimmer), var(--muted)); }
-  .tinted .copy { --ink: var(--lit-ink); --muted: var(--lit-muted); color: var(--lit-ink); }
+  .tinted { --lit-ink: color-mix(in srgb, var(--tint) var(--opacity-shimmer), var(--ink)); }
+  .tinted .copy { --ink: var(--lit-ink); color: var(--lit-ink); }
 </style>

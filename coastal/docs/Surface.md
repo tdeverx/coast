@@ -33,6 +33,8 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 
 A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
 
+Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
+
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.

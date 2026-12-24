@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
-  import { tintOf, useAnswer } from '../materials/answer.svelte';
+  import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, label, pressed, disabled = false, busy = false, interactive, connected, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
@@ -39,6 +39,8 @@
   } = $props();
   let element = $state<HTMLElement>();
   const answer = useAnswer(() => !!onclick && !disabled && !busy, () => !!pressed);
+  // What cannot be pressed leaves the ink as it finds it.
+  const ink = $derived(onclick || disabled || busy ? inkOf(answer.steps, disabled || busy) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away.
   const tint = $derived(material === 'glass' ? tintOf(answer.steps, element) : undefined);
   $effect(() => (element && onclick ? answer.watch(element) : undefined));
@@ -49,7 +51,7 @@
   // Spelled out twice on purpose: spreading an object into Material resets the element it holds, and the glass goes with it.
 </script>
 
-{#snippet inside()}<span class="inside">{@render children?.()}</span>{/snippet}
+{#snippet inside()}<span class="inside" data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
@@ -89,7 +91,6 @@
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
   :global(.coastal-surface[data-press]) { cursor: pointer; }
   :global(.coastal-surface:disabled) { cursor: default; }
-  :global(.coastal-surface:is(:disabled, [aria-busy='true'])) > .inside { color: var(--muted); }
   /* Pulling at it is not selecting its text. */
   :global(.coastal-surface[data-lg-flex]) { user-select: none; -webkit-user-select: none; }
 
