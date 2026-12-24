@@ -33,4 +33,4 @@ It is one piece of glass. Under a pointer it lifts, and the choice pointed at ta
 
 The switch has the timing of the reference's segmented control, the slower of its two: it leaves when the finger lifts, and stays clear for the whole way. The lift, and the pull at an end, are those of its tab bar. The clear glass has no size of its own: it stands as far out of the bar as there, in proportion to the height of the bar.
 
-That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.
+That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. The words seen in the clear glass stretch with it. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.

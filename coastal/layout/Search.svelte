@@ -63,7 +63,7 @@
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
 <svelte:window onpointerdown={(event) => { if (open && !inside(event)) onclose(); }} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && inside(event)) event.preventDefault(); }} />
 
-<Material bind:element class="coastal-search" data-open={open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
+<Material bind:element moves class="coastal-search" data-open={open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
   role={open ? undefined : 'button'} tabindex={open ? undefined : 0} aria-label={open ? undefined : `${label}. ${name}, ${line}`}
   onclick={open ? undefined : onopen}
   onkeydown={(event: KeyboardEvent) => { if (!open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onopen(); } }}>

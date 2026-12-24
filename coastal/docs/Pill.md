@@ -41,7 +41,7 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 - What counts as an activity: `activity`, for what the pill shows at rest, and every note with `left` or `done`. If there are several, the one that runs out first has the circle and the others are said like news.
 - News that comes at once splits off below, up to three with the pill. The oldest is on top, so nothing changes places when another one comes. When one leaves, those under it move up and the last one flows in. Beyond three the last one says how many more wait.
 - On a small screen the note takes the whole width and the circle stands below everything. Pass `over` on to the `Bar` as `shown={!over}`.
-- It changes size on the spring of glass that splits and joins, with the same bounce in the direction of travel.
+- It changes size on the spring of glass that splits and joins, and bounces by the same rule ([Group](Group.md)). What it says stretches with it on the way.
 - It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull up sends the top one away.
 - With `you`, there is no pill while `pressed`. It flows into what is `beside` it, which moves up into its place, and your picture goes over into the [Switcher](Switcher.md) in the header of the side: one picture, one movement, on the spring of the side. Closing plays the same way back. What there is to say waits until the picture is home. So the pill only opens the side, and the [Side](Side.md) knows how to close. Without `you` the pill stays where it is and closes what it opened.
 - In a [Player](Player.md) it stands in that one's corner and is less round by the gap between them. Nothing else about it changes.

@@ -2,7 +2,7 @@
 export const press = { pullLimit: 32, actionLimit: 4,
   /** Coast: how much something grows under a pointer, as a share of its size and never more than a press gives it. */
   hover: 0.08,
-  /** Coast: up and down the way the reference lifts its own small glass (lift.ts): quick to rise, slower to settle. */
+  /** Coast: up and down the way the reference lifts its own small glass (lift.ts reads them here too): quick to rise, slower to settle. */
   raise: { response: 0.27, dampingRatio: 0.625 }, drop: { response: 0.5, dampingRatio: 0.7 } } as const;
 
 export const lens = {

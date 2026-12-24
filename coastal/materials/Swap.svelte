@@ -76,5 +76,6 @@
   .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
   .tall { --high: 0px; position: relative; display: block; height: var(--high); }
   .tall > .slot { position: absolute; inset: 0 0 auto; }
-  .slot { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; }
+  /* It stretches with its glass, from the corner it is held at. */
+  .slot { grid-area: 1 / 1; min-width: 0; transform-origin: 0 0; opacity: 0; visibility: hidden; }
 </style>

@@ -8,24 +8,64 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
   return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
 }
 
-/** How far along something lets go: the thread of a piece that pulls away, and glass that changes size. */
-export const SNAPS = 0.9;
+/** How far along the thread of glass snaps, and how far along what comes in has run into something. The same for all glass that splits, joins or changes size. */
+const SNAPS = 0.9;
 
-type Way = { x: number; y: number };
-type Touch = { nudge(way: Way, hit: boolean, size: { width: number; height: number }): void };
+export type Way = { x: number; y: number };
+type Size = { width: number; height: number };
+type Touch = { pull(by: object, way: Way | undefined, size: Size): void; push(way: Way, hit: boolean, size: Size): void };
 const touches = new WeakMap<Element, Touch>();
+
 /**
- * The one bounce of glass that splits, joins or changes size, and of all the glass that goes along with it.
- * Every way is a speed in px per second. They all bounce on the spring of `lead`, the glass that sets it off,
- * so a small circle and a wide pill move as one. Glass that does not answer a hand stays still.
- * What the lead stands in (`useWhole`) is knocked the same way and gives as its own size does. `alone` leaves it out, for when that is what moves.
+ * What happens to glass at the end of a way.
+ * - `leaves`: a thread holds it to what it leaves. Like a drag that pulls on both its ends, harder the longer it gets. It snaps and both let go:
+ *   what is left springs back, away from the break, and what left goes on at the speed it had.
+ * - `stops`: nothing holds it, like glass that has grown. It goes on a little at the speed it had, and comes back.
+ * - `hits`: it runs into something, like glass that flows back or shrinks. That is squashed and gets all the speed, the way it went.
  */
-export function bounce(lead: Element | null | undefined, ways: Iterable<readonly [Element | null | undefined, Way]>, { hit = false, alone = false } = {}) {
-  if (!(lead instanceof HTMLElement)) return;
-  const size = { width: lead.offsetWidth, height: lead.offsetHeight };
-  for (const [glass, way] of ways) if (glass) touches.get(glass)?.nudge(way, hit, size);
-  const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), first = [...ways][0];
-  if (whole && first) touches.get(whole)?.nudge(first[1], hit, { width: whole.offsetWidth, height: whole.offsetHeight });
+type End = 'leaves' | 'stops' | 'hits';
+
+/**
+ * The one way glass bounces by what other glass does, worked out as under a finger (`vendor/motion/physics.ts`).
+ * `parts` says who takes part and how far each travels for the whole way, in px. The first sets it off, and is what is left or hit: all of them
+ * bounce on the spring of its size, so a small circle and a wide pill move as one. What that one stands in (`useWhole`) goes along and gives as
+ * its own size does. `alone` leaves that out, for when that is what moves. Glass that does not answer a hand stays still.
+ */
+export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false } = {}) {
+  let end: End | undefined, over = true, fast = 0, held = new Map<Touch, Size>();
+  const by = {};
+  const letGo = () => { for (const [touch, size] of held) touch.pull(by, undefined, size); held = new Map(); };
+  /** Everyone who takes part with the speed it gets, for `speed` whole ways per second. The last says whether it is what is left or hit. */
+  function* each(speed: number): Generator<[Touch, Way, Size, boolean]> {
+    const all = [...parts()], lead = all[0]?.[0];
+    if (!(lead instanceof HTMLElement)) return;
+    const size = { width: lead.offsetWidth, height: lead.offsetHeight }, times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
+    for (const [glass, way] of all) { const touch = glass && touches.get(glass); if (touch) yield [touch, times(way), size, glass === lead]; }
+    const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && touches.get(whole);
+    if (touch) yield [touch, times(all[0][1]), { width: whole!.offsetWidth, height: whole!.offsetHeight }, true];
+  }
+  return {
+    /** It sets off, or is turned round halfway: then whoever was held is let go, and only the speed it has from here on counts. */
+    go(next: End, share: number) {
+      if (next !== end) letGo();
+      end = next; fast = 0; over = share >= SNAPS;
+    },
+    /** It is this far, at this speed: shares of the way it is going, so a speed back does not count. Says when it snaps, stops or hits. */
+    step(share: number, speed: number) {
+      if (over) return false;
+      // Its spring brakes it before it is there. In glass that is what it runs into, so all the speed it had goes on.
+      fast = Math.max(fast, speed);
+      over = share >= SNAPS;
+      if (over) letGo();
+      if (over) { for (const [touch, way, size, lead] of each(fast)) if (end !== 'leaves' || !lead) touch.push(way, end === 'hits', size); }
+      else if (end === 'leaves') for (const [touch, way, size, lead] of each((fast * Math.max(0, share)) / SNAPS)) {
+        touch.pull(by, lead ? way : { x: -way.x, y: -way.y }, size);
+        held.set(touch, size);
+      }
+      return over;
+    },
+    stop() { letGo(); over = true; },
+  };
 }
 
 /** All that moves is measured first and moved after, or the browser would lay out the page again for each. */
@@ -43,6 +83,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
   let stop: (() => void) | undefined;
   let play = false;
   let raised = false;
+  const pulls = new Map<object, Way>();
   let box: DOMRect;
   let w = 0;
   let h = 0;
@@ -137,12 +178,13 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
       } else {
         node.style.removeProperty('--_lg-action-transform');
       }
-      if (!machine.pressed && !frame.moving && !raised) cancelMotion();
+      if (!machine.pressed && !frame.moving && !raised && !pulls.size) cancelMotion();
       return frame.moving;
     }, { movesLayout: true });
   };
 
-  const nudge: Touch['nudge'] = ({ x, y }, hit, size) => {
+  /** Something else sets it in motion. */
+  const moved = (change: () => void) => {
     if (scene.reducedMotion || scene.error) return;
     if (!stop) {
       w = node.offsetWidth;
@@ -150,11 +192,21 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
       if (!w || !h) return;
       machine.size(w, h);
     }
-    machine.nudge(x, y, hit, size);
+    change();
     if (!stop) run();
     else scene.requestFrame();
   };
-  touches.set(node, { nudge });
+  touches.set(node, {
+    push: (way, hit, size) => moved(() => machine.push(way.x, way.y, hit, size)),
+    // Several can pull at once, like notes that leave together.
+    pull(by, way, size) {
+      if (way) pulls.set(by, way); else if (!pulls.delete(by)) return;
+      if (!way && !stop) return;
+      let x = 0, y = 0;
+      for (const one of pulls.values()) { x += one.x; y += one.y; }
+      moved(() => (pulls.size ? machine.pull(x, y, size) : machine.letGo(size)));
+    },
+  });
 
   // The one lift under a pointer, the same for all glass that answers a hand.
   const hover = (up: boolean) => {

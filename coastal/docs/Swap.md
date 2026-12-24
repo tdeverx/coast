@@ -25,7 +25,7 @@ Whenever one thing takes the place of another: an icon, a word, a whole note. Th
 <Swap id={title.id} what={title}>{#snippet children(title)}<Text>{title.name}</Text>{/snippet}</Swap>
 ```
 
-In glass this is the only way to change something. The old one goes out of focus and the new one comes into it, on push: the blur, the size and whatever merges or splits all run in unison. The glass never blurs and never fades, it goes to the size of the next one on push, with the same bounce in the direction of travel as glass that splits and joins. Each part that changes gets its own `Swap`, so what stays the same stays put. The check refuses an `{#if}` with an `{:else}`, a `{#key}`, or one icon or word or another, right in a glass `Surface`.
+In glass this is the only way to change something. The old one goes out of focus and the new one comes into it, on push: the blur, the size and whatever merges or splits all run in unison. The glass never blurs and never fades, it goes to the size of the next one on push, with the same bounce in the direction of travel as glass that splits and joins. What stands in it is held at its corner and stretches a little with the glass on the way. Each part that changes gets its own `Swap`, so what stays the same stays put. The check refuses an `{#if}` with an `{:else}`, a `{#key}`, or one icon or word or another, right in a glass `Surface`.
 
 What stands in glass that connects or pulls away (`connected`, see [Group](Group.md)) goes in and out of focus the same way, by itself.
 

@@ -1,5 +1,5 @@
 import { clamp } from "../core/geometry";
-import { createSpring, saveSprings, springSet, springTo, stepSpring } from "../core/spring";
+import { characterOf, createGive, jelly } from "./physics";
 
 // UiUi FlexInteraction (LiquidLens variant). The velocity filter differentiates
 // successive samples of the drawn centre, including the previous frame's drift.
@@ -10,10 +10,8 @@ function softLimit(x: number, low: number, high: number) {
 }
 
 export function createDeform() {
-  const width = createSpring(1);
-  const height = createSpring(1);
-  const drift = createSpring();
-  const channels = [width, height, drift];
+  const give = createGive({ width: 1, height: 1, drift: 0 });
+  const { width, height, drift } = give.springs;
   let position: number | null = null;
   let velocity = 0;
   let acceleration = 0;
@@ -24,9 +22,7 @@ export function createDeform() {
     position = null;
     sampled = false;
     velocity = acceleration = elapsed = 0;
-    springSet(width, 1);
-    springSet(height, 1);
-    springSet(drift, 0);
+    give.rest();
   }
 
   function advance(dt: number, x: number, w: number, h: number) {
@@ -48,32 +44,23 @@ export function createDeform() {
       sampled = true;
       elapsed = 0;
     }
-    for (const channel of channels) stepSpring(channel, dt);
-    const t = clamp((Math.min(w, h) - 37) / 33, 0, 1);
-    const movement = 10 + 90 * t;
-    const low = 0.9 - 0.15 * t;
-    const high = 1.1 + 0.05 * t;
-    const a = Math.abs(acceleration) < 0.001 ? 0 : acceleration / (2000 + 500 * t);
+    give.step(dt);
+    // The jelly preset at this size: what follows turns how it speeds up and slows down into how far it gives.
+    const { far: movement, least: low, most: high, stiff, hold } = characterOf(jelly, w, h);
+    const a = Math.abs(acceleration) < 0.001 ? 0 : acceleration / stiff;
     const maxX = Math.min(high, 1 + movement / w);
     const minY = Math.max(low, 1 - movement / h);
     const sx = softLimit(1 + a * (maxX - 1), Math.max(low, 1 - movement / w), maxX);
     const sy = softLimit(1 + a * (minY - 1), minY, Math.min(high, 1 + movement / h));
     const dx = (((1 - sx) * w) / 2) * (velocity < -0.001 ? -1 : 1);
-    const spring = { response: 0.444 + 0.056 * t, dampingRatio: 0.56 + 0.34 * t };
-    for (const [channel, target] of [
-      [width, sx],
-      [height, sy],
-      [drift, dx],
-    ] as const) {
-      if (channel.target !== target || channel.active) springTo(channel, target, spring);
-    }
+    give.pull({ width: sx, height: sy, drift: dx }, hold);
   }
 
   return {
     advance,
     reset,
     save() {
-      const springs = saveSprings(channels);
+      const springs = give.save();
       const before = { position, velocity, acceleration, sampled, elapsed };
       return () => {
         springs();
@@ -90,7 +77,7 @@ export function createDeform() {
       return drift.value * width.value;
     },
     get moving() {
-      return channels.some((s) => s.active);
+      return give.moving;
     },
   };
 }

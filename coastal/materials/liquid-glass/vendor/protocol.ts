@@ -287,6 +287,8 @@ export interface Shape {
   readonly lift: number;
   /** Geometry spring for lens displacement, including overshoot. Defaults to lift. */
   readonly expansion?: number;
+  /** Coast: how far a lens is stretched to the sides and up and down, 1 for not. The words seen in it stretch along. */
+  readonly give?: readonly [number, number];
   /** Center magnification, 1 for none. */
   readonly magnify: number;
   readonly alpha: number;

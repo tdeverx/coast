@@ -6,12 +6,10 @@ import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { springOf } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
-import { SNAPS, bounce as bounceAlong } from './press-surface';
+import { rebound } from './press-surface';
+import { handSpeed } from '../hand';
 import { morphPose, morphScale, placeOf } from './surface-context';
 import { resized } from '../resized';
-
-/** Where a piece coming back is taken in. */
-const MEETS = 0.1;
 
 const within = (value: number) => Math.min(1, Math.max(0, value));
 /** Slow to shrink away, quick to grow. */
@@ -52,6 +50,18 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
   return (node) => {
     const spring = createSpring(1 - Number(untrack(connected)));
     let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
+    /** Which way a finger that holds it goes: out, or back in. */
+    let held: boolean | undefined;
+    const hand = handSpeed();
+    /** Out, or back in. */
+    let out = false;
+    const bounce = rebound(() => {
+      const to = out ? { x: -way.x, y: -way.y } : way;
+      return out ? [[home, to], [node.querySelector('[data-coast-liquid-material]'), to]] : [[home, to]];
+    });
+    const share = () => (out ? spring.value : 1 - spring.value);
+    const go = (next: boolean) => { out = next; bounce.go(out ? 'leaves' : 'hits', share()); };
+    const step = (speed: number) => bounce.step(share(), out ? speed : -speed);
 
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
@@ -93,32 +103,31 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
       layout();
       if (spring.value === target && !spring.active) return draw();
       if (link.still || typeof joined === 'number') {
+        if (link.still) bounce.stop();
+        // Held by a finger the thread pulls and snaps just the same, at the speed of the finger.
+        else if (target !== spring.value && held !== target > spring.value) go((held = target > spring.value));
         springSet(spring, target);
+        hand.at(target);
+        if (!link.still) step(hand.speed());
         draw();
         scene()?.requestFrame();
         if (!target) onjoin?.();
         return;
       }
-      springTo(spring, target, springOf('push'));
-      // All the speed it picks up on the way goes into the rebound, always the way it travels. Coming loose, it
-      // pulls its neighbour along until the thread snaps, and the two bounce as one. Coming home, it knocks its neighbour on.
-      let top = 0;
+      springTo(spring, target, springOf('push'), hand.letGo());
+      held = undefined;
+      go(!!target);
+      let told = false;
       return link.run((dt) => {
-        const before = spring.value, moving = stepSpring(spring, dt), now = spring.value;
-        top = Math.max(top, Math.abs(spring.velocity));
-        if (target && before < SNAPS && now >= SNAPS) {
-          const out = { x: -way.x * top, y: -way.y * top };
-          bounceAlong(home, [[home, out], [node.querySelector('[data-coast-liquid-material]'), out]]);
-        }
-        if (!target && before > MEETS && now <= MEETS) {
-          bounceAlong(home, [[home, { x: way.x * top, y: way.y * top }]], { hit: true });
-          onjoin?.();
-        }
+        const moving = stepSpring(spring, dt);
+        // Told once, also when it was let go or turned round so close that nothing was run into.
+        if ((step(spring.velocity) || !moving) && !out && !told) { told = true; onjoin?.(); }
         draw(moving);
         return moving;
       });
     });
     return () => {
+      bounce.stop();
       still();
       leave();
       morphScale.delete(node);

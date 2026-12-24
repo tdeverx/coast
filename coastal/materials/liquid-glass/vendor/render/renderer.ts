@@ -2615,6 +2615,8 @@ function hashShape(h: Hash, shape: Shape): void {
   h.optional(shape.smoothing);
   h.json(shape.lift);
   h.optional(shape.expansion);
+  h.optional(shape.give?.[0]);
+  h.optional(shape.give?.[1]);
   h.json(shape.magnify);
   h.json(shape.alpha);
   h.json(shape.merge);

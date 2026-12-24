@@ -1,4 +1,5 @@
 import { clamp } from "../core/geometry";
+import { press } from "./constants";
 import {
   createSpring,
   saveSprings,
@@ -10,8 +11,9 @@ import {
 
 // UiUi LiquidLensView. Geometry can overshoot while the optical mix stays bounded.
 const large = { response: 0.25, dampingRatio: 1, impulse: 0 };
-const rise = { response: 0.27, dampingRatio: 0.625, impulse: 0.032 };
-const fall = { response: 0.5, dampingRatio: 0.7, impulse: 0.016 };
+// Coast: the same rise and fall as everything that lifts under a pointer.
+const rise = { ...press.raise, impulse: 0.032 };
+const fall = { ...press.drop, impulse: 0.016 };
 const fade = { response: 0.4, dampingRatio: 1, impulse: 0 };
 
 function retarget(s: Spring, target: number, params: typeof large) {

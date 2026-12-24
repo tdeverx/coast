@@ -104,6 +104,7 @@ uniform vec4 uBodyBounds;
 uniform int uLensEnd;
 uniform int uLensKind; // 0 other lens, 1 slider, 2 switch, 3 tab
 uniform float uLensExpansion;
+uniform vec2 uLensGive; // Coast: how far the lens is stretched, which the words in it are too
 uniform int uPillEnd;
 // center, half size
 uniform vec4 uBox[MAX_SHAPES];
@@ -807,7 +808,7 @@ vec2 tabRay(vec2 p, vec2 n, float within, float size, float lift, out float spre
 vec2 tabContent(vec2 p, vec2 n, float within, float size, float lift, vec2 center, float magnify) {
   float material = 0.2 * size * lift * lensProfile(within, 0.16 * size);
   float content = 17.5 * lift * lensProfile(within + material, 11.2);
-  return center + (p - n * (material + content) - center) / max(magnify, 1e-3);
+  return center + (p - n * (material + content) - center) / max(magnify * uLensGive, vec2(1e-3));
 }
 
 // Where the lens clears the track, the far edge catches a soft reflection

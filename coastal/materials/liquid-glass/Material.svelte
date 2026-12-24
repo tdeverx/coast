@@ -19,6 +19,8 @@
     type?: 'button' | 'reset' | 'submit';
     disabled?: boolean;
     press?: boolean;
+    /** Bounces by what sets it in motion, also while it does not answer a hand itself. What answers a hand does, and so does all that can split or join. */
+    moves?: boolean;
     /** One with the nearest glass of its group, or on its own, or held between the two, from 0 to 1. Left out, it cannot connect. */
     connected?: boolean | number;
     /** It has just flowed into its neighbour. */
@@ -30,7 +32,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, connected, onjoin, children,
+    options, as = 'div', href, type, disabled, press, moves, connected, onjoin, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -40,10 +42,12 @@
     ...options,
   });
   const interactive = $derived(press ?? (as === 'button' || as === 'a' || attributes.role === 'button' || typeof attributes.onclick === 'function'));
+  const answers = $derived(interactive && !disabled);
   const scene = useMaterialScene();
   const link = useLink();
   const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
+  const travels = $derived(moves ?? !!group);
   // What stands in it is glass of its own, like a button in a pill. It lies on the group and does not flow into it.
   provideMaterialGroup(undefined);
   const fallback = useFallbackAppearance();
@@ -57,6 +61,7 @@
     type: as === 'button' ? type ?? 'button' : type,
     disabled: as === 'button' ? disabled : undefined,
     'data-lg-flex': interactive ? '' : undefined,
+    'data-lg-moves': travels ? '' : undefined,
     'data-coast-liquid-material': '',
     onpointerdown: interactive ? (event) => {
       attributes.onpointerdown?.(event);
@@ -109,14 +114,15 @@
 
   $effect(() => {
     const owner = scene?.();
-    if (!owner || !element || !interactive || disabled) return;
-    const action = pressableMaterial(element, owner);
+    if (!owner || !element || !(travels || answers)) return;
+    const action = pressableMaterial(element, owner, () => untrack(() => answers));
     actionPress = action;
     return () => {
       action.destroy();
       actionPress = undefined;
     };
   });
+  $effect(() => { if (!answers) actionPress?.settle(); });
 </script>
 
 {#snippet piece()}

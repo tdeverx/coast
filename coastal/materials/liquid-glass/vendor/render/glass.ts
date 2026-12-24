@@ -66,6 +66,7 @@ const UNIFORMS = [
   "uLensEnd",
   "uLensKind",
   "uLensExpansion",
+  "uLensGive",
   "uPillEnd",
   "uBox",
   "uRadii",
@@ -1034,6 +1035,7 @@ export class GlassPass {
         lens?.role === "slider" ? 1 : lens?.role === "thumb" ? 2 : lens?.selectionLens ? 3 : 0;
       if (lensKind === 2 || lensKind === 3)
         state.uniform1f(u.uLensExpansion, lens?.expansion ?? lens?.lift ?? 0);
+      if (lensKind === 3) gl.uniform2f(u.uLensGive, lens?.give?.[0] ?? 1, lens?.give?.[1] ?? 1);
       state.uniform1i(u.uLensKind, lensKind);
     }
     state.uniform1i(u.uPillEnd, count);

@@ -1,7 +1,8 @@
 import type { Radii, Rect, Shape } from "../protocol";
 import { clamp, fitRadii, fromBox, scaleRadii } from "../core/geometry";
-import { createSpring, saveSprings, springSet, springTo, stepSpring, type Spring } from "../core/spring";
+import { springSet, springTo, type SpringParams } from "../core/spring";
 import { press as config } from "./constants";
+import { carries, characterOf, createGive, fastest, touch } from "./physics";
 import { shape } from "./shape";
 
 export interface PressOptions {
@@ -34,9 +35,16 @@ export interface PressMachine {
   release(): void;
   /** Coast: lifts it while a pointer is over it. It stays up through a press and drops when the pointer leaves. */
   hover(on: boolean): void;
-  /** Hand it a push, in px per second: it goes along and springs back as after a press. Pulled it stretches that way, `hit` it is squashed.
-   *  `as` is the size of what carries it along: it then bounces exactly as that does, and not as something of its own size. */
-  nudge(x: number, y: number, hit?: boolean, as?: { width: number; height: number }): void;
+  /**
+   * Coast: something else takes hold of it, like the thread of glass that pulls away from it: it gives that way and stretches along, as under
+   * a finger. In px per second, and it goes just as far as a push of that speed. A hand that is on it goes first.
+   * `as` is the size of what sets it off: it then gives exactly as that does, and not as something of its own size.
+   */
+  pull(x: number, y: number, as?: Size): void;
+  /** Coast: and that lets go. It springs back from where it is with the speed it has, as after a press. */
+  letGo(as?: Size): void;
+  /** Coast: it gets a speed, in px per second, goes along and springs back as after a press. Its own speed stretches it. `hit` by something, it is squashed first. */
+  push(x: number, y: number, hit?: boolean, as?: Size): void;
   advance(dt: number): PressFrame;
   readonly pressed: boolean;
   /** Changes whenever input changes where the motion is heading. */
@@ -45,19 +53,10 @@ export interface PressMachine {
   save(): () => void;
 }
 
-// FlexInteraction's automatic variant interpolates lift by the short side,
-// spring response by the long side. Compact buttons use the ultra-small preset.
+// FlexInteraction's automatic variant. The numbers and what size does to them are the touch preset (physics.ts).
 function flexSize(width: number, height: number) {
-  const long = Math.max(width, height);
-  const compact = long < 120;
-  const t = compact ? 0 : clamp((Math.min(width, height) - 44) / 116, 0, 1);
-  const spring = compact ? 0 : clamp((long - 44) / 116, 0, 1);
-  return {
-    scale: long > 0 ? 1 + (16 - 12 * t) / long : 1,
-    threshold: compact ? 2000 : 6000 + 18000 * t,
-    tracking: { response: 0.262 + 0.052 * spring, dampingRatio: 0.625 },
-    release: { response: 0.4 - 0.04 * spring, dampingRatio: 0.375 + 0.225 * spring },
-  };
+  const long = Math.max(width, height), like = characterOf(touch, width, height);
+  return { ...like, scale: long > 0 ? 1 + like.far / long : 1, threshold: like.stiff };
 }
 
 export function pressScale(width: number, height = 0): number {
@@ -86,12 +85,8 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     raised = false;
   let origin = { x: 0, y: 0 };
   let revision = 0;
-  const growth = createSpring(1);
-  const x = createSpring(),
-    y = createSpring(),
-    strain = createSpring(),
-    light = createSpring();
-  const channels = [growth, x, y, strain, light];
+  const give = createGive({ growth: 1, x: 0, y: 0, strain: 0, light: 0 });
+  const { growth, x, y, strain, light } = give.springs;
   let as: Size | undefined;
   const limit = () => options.pullLimit ?? config.pullLimit;
   /** The spec of its size, or of the size it answers as, with the lift that has in px. */
@@ -103,7 +98,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
   const reduced = () => options.reducedMotion?.() ?? false;
   const rest = () => (raised ? 1 + Math.min(spec.scale - 1, config.hover) : 1);
   function target(active: boolean, point = origin, back = spec.release) {
-    const spring = active ? spec.tracking : back;
+    const spring = active ? spec.hold : back;
     function amount(p: number, start: number, length: number) {
       const travel = p - start;
       const inside = clamp(p, 0, length) - clamp(start, 0, length);
@@ -117,11 +112,18 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     }
     const dx = amount(point.x, origin.x, width);
     const dy = amount(point.y, origin.y, height);
-    springTo(growth, active ? (options.scale ?? spec.scale) : rest(), spring);
-    springTo(x, dx * width, spring);
-    springTo(y, dy * height, spring);
-    springTo(strain, Math.abs(dx) - Math.abs(dy), spring);
+    give.pull({ growth: active ? (options.scale ?? spec.scale) : rest(), x: dx * width, y: dy * height, strain: Math.abs(dx) - Math.abs(dy) }, spring);
     springTo(light, Number(active), { response: active ? 0.1 : 0.5, dampingRatio: 1 });
+  }
+  /** A force from outside, never more than takes it as far as a press would, also when several arrive together. */
+  function force(vx: number, vy: number, { width: w, height: h }: Size) {
+    const like = characterOf(touch, w, h), long = Math.max(w, h), most = fastest(like), share = Math.min(1, most / (Math.hypot(vx, vy) || 1));
+    return { like, most, long, x: vx * share, y: vy * share, strain: ((Math.abs(vx) - Math.abs(vy)) * share) / long / 2 };
+  }
+  /** Whoever held it lets go, and it goes back on that spring. */
+  function loose(back: SpringParams) {
+    sampled = true;
+    target(false, origin, back);
   }
   return {
     get pressed() {
@@ -131,7 +133,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       return revision;
     },
     save() {
-      const springs = saveSprings(channels);
+      const springs = give.save();
       const before = sampled;
       return () => {
         springs();
@@ -177,31 +179,33 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       sampled = true;
       springTo(growth, rest(), on ? config.raise : config.drop);
     },
-    nudge(vx, vy, hit = false, as = { width, height }) {
-      const like = flexSize(as.width, as.height);
-      const long = Math.max(as.width, as.height), speed = Math.hypot(vx, vy);
-      if (!long || !speed || reduced()) return;
+    pull(vx, vy, as = { width, height }) {
+      if (held || reduced() || !Math.max(as.width, as.height)) return;
       revision += 1;
-      if (!held) {
-        sampled = true;
-        target(false, origin, like.release);
-      }
-      // Never further than a press would take it, also when several arrive together.
-      const most = ((like.scale - 1) * long * 2 * Math.PI) / like.release.response;
-      const kick = (s: Spring, by: number, limit: number) => {
-        s.velocity = clamp(s.velocity + by, -limit, limit);
-        s.active = true;
-      };
-      const share = Math.min(1, most / speed);
-      kick(x, vx * share, most);
-      kick(y, vy * share, most);
-      kick(strain, ((hit ? -1 : 1) * (Math.abs(vx) - Math.abs(vy)) * share) / long / 2, most / long / 2);
+      sampled = true;
+      const by = force(vx, vy, as), far = carries(by.like.release);
+      give.pull({ x: by.x * far, y: by.y * far, strain: by.strain * far }, by.like.hold);
+    },
+    letGo(as = { width, height }) {
+      if (held || reduced()) return;
+      revision += 1;
+      loose(characterOf(touch, as.width, as.height).release);
+    },
+    push(vx, vy, hit = false, as = { width, height }) {
+      if (reduced() || !Math.max(as.width, as.height) || !(vx || vy)) return;
+      revision += 1;
+      const by = force(vx, vy, as);
+      if (!held) loose(by.like.release);
+      give.push('x', by.x, by.most);
+      give.push('y', by.y, by.most);
+      give.push('strain', hit ? -by.strain : by.strain, by.most / by.long / 2);
     },
     advance(dt) {
       if (reduced()) {
-        for (const s of channels) springSet(s, s === growth ? 1 : s === light ? Number(held) : 0);
+        give.rest();
+        springSet(light, Number(held));
       } else {
-        for (const s of channels) stepSpring(s, dt);
+        give.step(dt);
         if (!sampled && dt > 0) {
           sampled = true;
           if (!held && light.target) target(false);
@@ -235,7 +239,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
         scale,
         radiusScale: short > 0 ? Math.min(body.width, body.height) / short : 1,
         light: light.value,
-        moving: channels.some((s) => s.active),
+        moving: give.moving,
       };
     },
   };

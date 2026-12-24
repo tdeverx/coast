@@ -45,7 +45,22 @@ Glass that stands inside a surface of the group, like a button in a pill, lies o
 
 `at="top"` lines them up along the top, when one of them grows down.
 
-What pulls away rebounds as its thread snaps, and pulls its neighbour along that far. What it flows back into is knocked on the way it was going. So everything bounces in the direction of travel, and springs back. That is the touch of the glass itself (`nudge` in `vendor/motion/press.ts`), on the spring of a released press and never further than a press goes, so every connection moves the same. The same bounce comes at the end when glass changes size, and glass beside it that has to make room goes along. Whatever takes part in one movement bounces on one spring, that of the piece that sets it off, so a small circle and a wide pill move as one. It all goes through `bounce` in `materials/liquid-glass/press-surface.ts`, and nothing calls the touch of a single piece. Glass that does not answer a hand (`interactive`) stands still.
+### How it bounces
+
+Every split, join and change of size bounces by the same calculation as a drag that is let go. What it does depends only on how the way ends (`rebound` in `materials/liquid-glass/press-surface.ts`):
+
+| Ends | When | What it does |
+| --- | --- | --- |
+| It leaves | A piece splits off | While the thread holds, both are pulled towards each other, harder the longer it gets, like a drag. It snaps and both let go: what is left springs back, away from the break, and the piece goes on at the speed it had. |
+| It hits | A piece flows back, or glass shrinks | What it runs into is squashed, gets all its speed and goes the way it was going. |
+| It stops | Glass has grown | It goes on a little at the speed it had, stretched, and comes back. |
+
+- The force is the speed it really had, that way. Turned round halfway only the way back counts, and a thread that did not snap just lets go. A finger that holds it halfway pulls the thread too, and what it lets go of goes on at the speed of the finger.
+- Whatever takes part in one movement bounces on one spring, that of the piece that is left, hit or grown, so a small circle and a wide pill move as one. Never further than a press goes.
+- What can split or join always bounces, also when it cannot be pressed. Other glass that does not answer a hand (`interactive`) stands still.
+- What stands in glass is held at its corner and stretches with it, while it bounces and while it goes to another size, never more than under a hand. No piece does that itself.
+
+The numbers are in `materials/liquid-glass/vendor/motion/physics.ts`: two presets, `touch` for glass that stays in its place and `jelly` for clear glass that travels over something. A preset is only springs and distances for small and for large glass, and `grown` in it is the one place that says what size does.
 
 Each surface in the group answers with a tint of its own. Where two flow together the one runs out into the other.
 

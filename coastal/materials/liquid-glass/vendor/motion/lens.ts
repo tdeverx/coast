@@ -35,6 +35,8 @@ export interface LensFrame {
   /** 0..1: how lifted the lens is (drives magnification and shadow). */
   readonly lift: number;
   readonly expansion?: number;
+  /** Coast: how far the lens is stretched, for the words in it. */
+  readonly give: readonly [number, number];
   /** The lens's centre magnification. */
   readonly magnify: number;
   /** The faint pill on the hovered segment, null while there is none to draw. */
@@ -349,6 +351,7 @@ export function createLensMachine(
         lensAlpha: progress < 1 / 512 ? 0 : Math.min(1, 4 * progress),
         lift: progress,
         expansion: lift.expansion,
+        give: [flex.sx, flex.sy],
         magnify: 1 + (quiet ? 0.19 : 0.16) * lift.expansion,
         hoverPill: hoverAlpha > 0.001 ? fromBox(hoverBox) : null,
         hoverAlpha,
@@ -428,6 +431,7 @@ export function lensShapes(
         lift: frame.lift,
         expansion: frame.expansion,
         magnify: frame.magnify,
+        give: frame.give,
         selectionLens: radius.tabBar ? "tab" : "segment",
       }),
     );
