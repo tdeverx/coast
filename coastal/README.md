@@ -47,6 +47,12 @@ All of it can turn round halfway without a jump, and jumps straight to the end f
 
 `--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
 
+## Corners
+
+Every corner is worked out, never picked. `--radius` is the outside one. Whatever stands inside a surface has that surface's corner minus the gap between them, so the two curves run side by side.
+
+Every corner is continuous unless the thing is round by name (a capsule, a circle). Glass draws that curve itself. Every other box takes it from `tokens/corners.css`: put `data-corner` on it, with its `--corner` and the length of its shorter side as `--side`. It is the same curve, to within half a pixel, and the glass draws it the same way when it shows that box. A browser that cannot draw it (`corner-shape`) shows a plain round corner of the same size.
+
 ## Liquid glass
 
 `tokens/materials.ts` is the one place the glass is set, with every setting of the material lab. It holds the two finishes, `glass` (the lab's Regular) and `clear`, and the progressive blur. A change there reaches everything made of them. The check fails when a piece sets the glass itself. Glass that is given another finish eases into it with `--motion`, from the look it has at that moment.

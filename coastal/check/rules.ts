@@ -13,7 +13,8 @@ const tokenOnly: Record<string, RegExp> = {
   'letter-spacing': /^var\(--tracking-[\w-]+\)$/,
   'opacity': /^(0|1|var\(--opacity-[\w-]+\))$/,
   'transition': /^(none|(?:(?:color|background) var\(--motion\)(?:,\s*)?)+)$/,
-  'border-radius': /^(0|inherit|var\(--(radius|radius-round|corner|outer-corner)(, var\(--radius\))?\))$/,
+  'border-radius': /^(0|inherit|var\(--(radius-round|corner)\))$/,
+  'corner-shape': /^inherit$/,
   'aspect-ratio': /^var\(--shape-[\w-]+\)$/,
   'gap': /^var\(--space-[\w-]+\)$/,
 };
@@ -82,6 +83,6 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['outer-corner', 'outer-height'];
+const shared = ['outer-corner', 'outer-height', 'corner', 'side'];
 
 export const tokenNames = (css: string) => [...new Set([...css.matchAll(/^\s*--([\w-]+)\s*:|[{;]\s*--([\w-]+)\s*:/gm)].map((match) => match[1] ?? match[2]))];

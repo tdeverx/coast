@@ -59,6 +59,20 @@ function corner(value: string, width: number, height: number): [number, number] 
 }
 
 /**
+ * Coast: how round a corner looks next to a circle with the same `border-radius`: 1 for a plain one, less for one that
+ * eases into its edges (`corner-shape: superellipse(k)`). Times the CSS radius it gives the radius a glass corner has.
+ */
+export function roundness(style: CSSStyleDeclaration): number {
+  const shape = (style as { cornerTopLeftShape?: string }).cornerTopLeftShape;
+  const k = shape ? Number(/^superellipse\(([\d.]+)\)$/.exec(shape)?.[1] ?? (shape === "squircle" ? 2 : 1)) : 1;
+  return k > 1 ? (1 - 2 ** (-1 / 2 ** k)) / (1 - Math.SQRT1_2) : 1;
+}
+
+/** Coast: the most a corner takes of the edges it joins. A continuous one is told by a negative radius (`items.frag.glsl`). */
+export const cornerReach = (radii: Radii): number =>
+  Math.max(...radii.map((radius) => (radius < 0 ? -1.8125 * radius : radius)));
+
+/**
  * Per-corner radii of a box, scaled down together when adjacent corners overlap, as CSS does.
  * Elliptical corners become circular with the smaller radius. `width`/`height` are in the same
  * (layout) units as the computed values; the result is multiplied by `zoom`.
@@ -86,7 +100,8 @@ export function radiiOf(
   fit(d[0] + c[0], width);
   fit(a[1] + d[1], height);
   fit(b[1] + c[1], height);
-  const r = (pair: [number, number]) => Math.min(pair[0], pair[1]) * f * zoom;
+  const round = roundness(style);
+  const r = (pair: [number, number]) => Math.min(pair[0], pair[1]) * f * zoom * (round < 0.999 ? -round : 1);
   return [r(a), r(b), r(c), r(d)];
 }
 
@@ -98,11 +113,12 @@ export function insetRadii(
   bottom: number,
   left: number,
 ): Radii {
+  const less = (radius: number, by: number) => Math.sign(radius) * Math.max(0, Math.abs(radius) - by);
   return [
-    Math.max(0, radii[0] - Math.max(top, left)),
-    Math.max(0, radii[1] - Math.max(top, right)),
-    Math.max(0, radii[2] - Math.max(bottom, right)),
-    Math.max(0, radii[3] - Math.max(bottom, left)),
+    less(radii[0], Math.max(top, left)),
+    less(radii[1], Math.max(top, right)),
+    less(radii[2], Math.max(bottom, right)),
+    less(radii[3], Math.max(bottom, left)),
   ];
 }
 
