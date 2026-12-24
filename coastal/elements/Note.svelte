@@ -10,6 +10,7 @@
   import Ring from './Ring.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
+  import Waiting from './Waiting.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { called, clock, type NoteContent } from './note';
 
@@ -33,7 +34,7 @@
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" data-corner type="button" data-tint data-answer={answer.steps} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
-  <div class="row" data-ends>
+  {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
   {#if faces.length || note.art || note.icon}<div class="lead">
     {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
       {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
@@ -47,7 +48,7 @@
     <div class="end"><Button {material} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
   {/each}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
-  </div>
+  </div>{/if}
 </div>
 
 <style>

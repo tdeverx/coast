@@ -12,6 +12,7 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 | `shown` | `string` | `''` | Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. |
 | `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
+| `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
 <!-- /options -->
@@ -37,4 +38,10 @@ With `shown` one section holds several rows and shows one of them, like the seas
   {#snippet end()}<Segmented label="Season" options={seasons} bind:value={season} />{/snippet}
   {#snippet children(which)}{#each episodesOf(which) as one}<Card shape="wide" caption art={one.art} name={one.name} />{/each}{/snippet}
 </Section>
+```
+
+`instead` stands in the place of the row while there is nothing in it: a [Waiting](Waiting.md) with the shape of its cards, or an [Empty](Empty.md) that says why. The title stays. Take it away and the cards come into focus.
+
+```svelte
+<Section title="Carry on" instead={loading ? waiting : undefined}>…</Section>
 ```

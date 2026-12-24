@@ -149,4 +149,5 @@
   h2 { margin: 0; font: inherit; }
   /* A section runs past the margins by itself, as it does on the page. */
   .column > :global(:not(section)) { margin-inline: var(--space-edge); }
+  .column > :global(.swap) { width: auto; }
 </style>

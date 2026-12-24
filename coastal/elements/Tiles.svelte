@@ -4,15 +4,18 @@
   import { useMotion } from '../materials/linked.svelte';
   import Text from './Text.svelte';
   import Tile from './Tile.svelte';
+  import Waiting from './Waiting.svelte';
   import type { TileContent } from './tile';
-  let { tiles, lit, now = true, empty, onpick, onpoint, end: last, under, lower }: {
+  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower }: {
     tiles: T[];
     /** Which one the keys are on. */
     lit?: number;
     /** Whether these are the ones that count, and not the ones that are leaving. */
     now?: boolean;
-    /** Said when there is nothing. */
-    empty: string;
+    /** Said when there is nothing, or an `Empty` that also says what to do about it. */
+    empty: string | Snippet;
+    /** How many more are on their way, like from somewhere else. While there are, it does not say there is nothing. */
+    loading?: number;
     onpick: (tile: T) => void;
     /** The pointer is on this one, to take the keys along. */
     onpoint?: (at: number) => void;
@@ -37,7 +40,8 @@
       <Tile {tile} {now} lit={now && i === lit} onpick={() => onpick(tile)} onpoint={() => onpoint?.(i)} under={under && lower?.(tile) ? low : undefined}>{#snippet end()}{@render last?.(tile)}{/snippet}</Tile>
       {#snippet low()}{@render under?.(tile)}{/snippet}
     </div>
-  {:else}{@render above(empty, false)}{/each}
+  {:else}{#if !loading}{#if typeof empty === 'string'}{@render above(empty, false)}{:else}<div class="slot" {@attach arrive(() => there)}>{@render empty()}</div>{/if}{/if}{/each}
+  {#if loading}<div class="slot"><Waiting as="tiles" many={loading} /></div>{/if}
 </div>
 
 <style>

@@ -10,10 +10,12 @@
   import Text from '../elements/Text.svelte';
   import Title from '../elements/Title.svelte';
   import Trailer from '../elements/Trailer.svelte';
+  import Waiting from '../elements/Waiting.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Sky from '../materials/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import Veil from '../materials/Veil.svelte';
   import { useDialogs } from './dialogs.svelte';
@@ -21,13 +23,15 @@
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
 
-  let { titles, shown = $bindable(0), covered = false, hold = 5, onplace, actions }: {
+  let { titles, shown = $bindable(0), covered = false, full = false, hold = 5, onplace, actions }: {
     /** What it shows. With more than one they take turns, in this order. */
     titles: Featured[];
     /** Which of them, counted from 0. */
     shown?: number;
     /** Something lies over it, like a film or an open search. Everything in it waits. */
     covered?: boolean;
+    /** As high as the screen, for a page that has nothing under it, like one that did not load. */
+    full?: boolean;
     /** How long a picture stays, before its trailer and after it, in seconds. */
     hold?: number;
     /** Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. */
@@ -45,9 +49,9 @@
   let turn = $state.raw<ReturnType<typeof takeTurn>>();
   const here = $derived(insight && front && !covered && (!still || asked));
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
-  const art = $derived(title?.art && !broken.includes(title.art) ? title.art : undefined);
+  const art = $derived(!title?.sky && title?.art && !broken.includes(title.art) ? title.art : undefined);
   const trailer = $derived(title && !failed.includes(title.id) ? title.trailer : undefined);
-  const any = $derived(titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => one.art));
+  const any = $derived(titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => one.art || one.sky));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
   const aside = $derived(titles.length > 1 || any || titles.some((one) => one.note));
 
@@ -131,11 +135,11 @@
 </script>
 
 {#if title}
-<header class:narrow aria-label={title.name} {@attach watch}>
+<header class:narrow aria-label={title.name} {@attach watch} {@attach motion.share('--full', () => full, 'refocus')}>
   <!-- Under the blur and the dark, all of it only to look at. -->
   <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={art} what={art ? title : undefined} by="fade">{#snippet children(one)}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/snippet}</Swap></div>
+    <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? title : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves />{:else}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped}
@@ -147,14 +151,16 @@
   <Plane><div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
       <div class="words">
+        {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
-        {#if one.story && !narrow}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
+        {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
+        {/if}
       </div>
     {/snippet}</Swap></div>
     <div class="does">
-      {#if actions}<div class="can">{@render actions(title)}</div>{/if}
+      {#if title.loading}<div class="can"><Waiting as="buttons" label={title.name} /></div>{:else if actions}<div class="can">{@render actions(title)}</div>{/if}
       {#if aside}<div class="aside">
       <div class="note"><Swap id={title.note && title.id} what={title.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
       {#if titles.length > 1 || any}
@@ -172,7 +178,7 @@
 {/if}
 
 <style>
-  header { --copy: calc(var(--size-panel) * 1.75); position: relative; height: var(--size-hero); }
+  header { --copy: calc(var(--size-panel) * 1.75); --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
   .sky { position: absolute; inset: 0; }
