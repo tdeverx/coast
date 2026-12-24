@@ -31,7 +31,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
-    if (never.test(prop)) return add(line, `${prop} is not for a piece to set`);
+    if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
     if (colour.test(value)) add(line, `raw colour in ${prop}: ${value}`);

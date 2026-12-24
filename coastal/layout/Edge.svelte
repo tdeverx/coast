@@ -29,4 +29,6 @@
   [data-at='right'] { left: auto; width: var(--reach-side); }
   [data-at='left'] { right: auto; width: var(--reach-side); }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
+  /* Without the renderer there is no blur, only the shade. */
+  .edge > :global(.coastal-edge[data-lg-fallback]) { background: none; border: 0; box-shadow: none; backdrop-filter: none; }
 </style>

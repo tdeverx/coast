@@ -14,6 +14,6 @@
 <style>
   header { position: relative; display: grid; align-items: end; height: var(--size-hero); }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .foot { position: absolute; inset: auto 0 calc(-1 * var(--size-line)); height: calc(3 * var(--reach-blur)); }
+  .foot { position: absolute; inset: auto 0 calc(-1 * var(--space-nest)); height: calc(3 * var(--reach-blur)); }
   .words { position: relative; padding: var(--space-edge); }
 </style>

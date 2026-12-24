@@ -12,7 +12,7 @@ test.each([
   'a { padding: 12px }', 'a { gap: 1rem }', 'a { color: #fff }', 'a { color: white }', 'a { background: rgb(0 0 0 / .5) }',
   'a { opacity: .2 }', 'a { z-index: 3 }', 'a { font-size: var(--ink) }', 'a { font: 700 14px Inter }', 'a { border-radius: 50% }',
   'a { transition: opacity 200ms }', 'a { color: var(--made-up) }', '@media (max-width: 640px) { a { width: 100% } }', 'a { height: calc(100% - 3px) }',
-  'a { box-shadow: none }', 'a { width: 40% }',
+  'a { box-shadow: var(--ink) }', 'a { width: 40% }',
 ])('%s fails', (css) => { expect(styles(css)).toBe(1); });
 
 test('a page cannot carry styling', () => {
