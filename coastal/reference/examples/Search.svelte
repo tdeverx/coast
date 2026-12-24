@@ -3,7 +3,7 @@
   export const about: About = { screen: true, base: { open: false, label: 'Search', about: 'Results', name: 'For You', line: 'Watch', hint: 'Search', query: '' } };
 </script>
 <script lang="ts">
-  import { Bar, Edge, Frame, Search, Tiles, type TileContent } from '../../index';
+  import { Bar, Frame, Search, Tiles, type TileContent } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import { tiles } from '../tiles';
   import type { Shown } from '../examples';
@@ -13,7 +13,7 @@
 </script>
 
 {#snippet content()}<Behind />{/snippet}
-{#snippet bar()}<Edge at="top" whole shade shown={options.open} /><Bar>{#snippet start()}
+{#snippet bar()}<Bar>{#snippet start()}
   <Search {...options} list={found} view="found" onopen={() => change('open', true)} onclose={leave} ontype={(text) => change('query', text)} onback={leave} onkeydown={(event) => { if (event.key === 'Escape') leave(); }}>
     {#snippet children(list: TileContent[], now: boolean)}<Tiles tiles={list} {now} empty="Nothing called that" onpick={leave} />{/snippet}
   </Search>

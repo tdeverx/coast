@@ -33,7 +33,6 @@ The search along the top. At rest it is one button: a magnifying glass, where yo
 The search of a whole app, at the start of a `Bar`. It is the bar and the field and nothing more: the page says what is found and what the keys do.
 
 ```svelte
-<Edge at="top" whole shade shown={search.open} />
 <Bar>
   {#snippet start()}
     <Search open={search.open} label="Search" about="Results" name="For You" line="Watch" hint="Search" query={search.query} list={search.found} view="found"
@@ -45,5 +44,7 @@ The search of a whole app, at the start of a `Bar`. It is the bar and the field 
 ```
 
 Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.
+
+It opens on its own glass, with no blur and no darkening behind it.
 
 On a phone it takes the whole width, so let what stands on the right step aside while it is open.

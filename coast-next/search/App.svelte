@@ -17,7 +17,7 @@
 
 {#snippet content()}<Place at={bar.at} later={bar.later} from={() => undefined} onplace={() => {}} onlater={(id) => (bar.later = bar.later.includes(id) ? bar.later.filter((one) => one !== id) : [...bar.later, id])} />{/snippet}
 {#snippet pill()}<Corner you={{ name: people[0].name, art: people[0].face }} label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(screen.phone && bar.open)} />{/snippet}
-{#snippet search()}<Edge at="top" whole shade shown={bar.open} /><Dock at="top" wide><SearchBar /></Dock>{/snippet}
+{#snippet search()}<Dock at="top" wide><SearchBar /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
 {#snippet side()}<Side label="Your hub" open={hub} onclose={() => (hub = false)}><Stack>{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack></Side>{/snippet}
 {#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Icon name={iconOf[bar.playing!.medium]} /><Text>{bar.playing!.name}</Text></Surface></Dock>{/snippet}

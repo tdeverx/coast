@@ -1,4 +1,4 @@
-<!-- Coast's search: what the brain knows, in the kit's pieces. The blur it opens on is `Edge at="top" whole`, in the page. -->
+<!-- Coast's search: what the brain knows, in the kit's pieces. It opens on its own glass, without a blur behind it. -->
 <script lang="ts">
   import { Button, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type TileContent } from '../../coastal';
   import { statuses } from '../settings/list.svelte';
