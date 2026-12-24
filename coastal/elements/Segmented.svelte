@@ -163,11 +163,13 @@
   /* Each as wide as what it says, and the whole as wide as they are together. */
   .list { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; width: max-content; height: 100%; }
   button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0 calc(var(--space-gap) - var(--space-tight)); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  /* Inside, because the row is cut off at its ends. */
+  :is(button, a):focus-visible { outline-offset: calc(-1 * var(--size-line)); }
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */
   button, a { color: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }
   .track:global([data-lg-fallback]) { background: var(--fill-shade); }
-  .track:global([data-lg-fallback]) [data-selected] { --own: var(--highlight); --_lg-selection: var(--own); background: color-mix(in srgb, var(--own) var(--opacity-quiet), transparent); color: var(--own); }
+  .track:global([data-lg-fallback]) [data-selected] { --own: var(--highlight); --_lg-selection: var(--own); background: color-mix(in srgb, var(--own) var(--opacity-hover), transparent); color: var(--own); }
   .track:global([data-lg-fallback]) [data-tone='success'] { --own: var(--success); }
   .track:global([data-lg-fallback]) [data-tone='warning'] { --own: var(--warning); }
   .track:global([data-lg-fallback]) [data-tone='info'] { --own: var(--info); }

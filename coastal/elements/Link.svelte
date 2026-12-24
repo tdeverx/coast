@@ -17,9 +17,10 @@
   const answer = useAnswer(() => true, () => false);
 </script>
 
-<a {href} {onclick} data-ink={inkOf(answer.steps)} {@attach answer.watch}><Shimmer><span class="words">{#if icon}<Icon name={icon} {size} />{/if}<Text {role}>{label}</Text><Icon name={away ? 'external' : 'right'} {size} /></span></Shimmer></a>
+<a {href} {onclick} data-ink={inkOf(answer.steps)} {@attach answer.watch}><Shimmer><span class="words" data-size={size}>{#if icon}<Icon name={icon} {size} />{/if}<Text {role}>{label}</Text><Icon name={away ? 'external' : 'right'} {size} /></span></Shimmer></a>
 
 <style>
   a { display: inline-block; max-width: 100%; border-radius: var(--radius-round); color: inherit; text-decoration: none; pointer-events: auto; }
-  .words { display: flex; align-items: center; gap: var(--space-tight); min-width: 0; }
+  .words { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
+  [data-size='small'] { gap: var(--space-tight); }
 </style>

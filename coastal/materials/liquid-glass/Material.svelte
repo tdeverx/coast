@@ -20,7 +20,6 @@
     type?: 'button' | 'reset' | 'submit';
     disabled?: boolean;
     press?: boolean;
-    enter?: boolean;
     /** A centered stage that bounds the upstream demo's optional drag. */
     dragWithin?: HTMLElement | null;
     dragInset?: number;
@@ -35,7 +34,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, enter = false, dragWithin, dragInset = 12, connected, onjoin, children,
+    options, as = 'div', href, type, disabled, press, dragWithin, dragInset = 12, connected, onjoin, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -60,7 +59,6 @@
     type: as === 'button' ? type ?? 'button' : type,
     disabled: as === 'button' ? disabled : undefined,
     'data-lg-flex': interactive && !dragWithin ? '' : undefined,
-    'data-lg-enter': enter && !group ? '' : undefined,
     'data-coast-liquid-material': '',
     'data-movable': dragWithin ? '' : undefined,
     onpointerdown: interactive && !dragWithin ? (event) => {
