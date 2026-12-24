@@ -8,13 +8,13 @@ const face = (name: string): Face => ({ name, art: Object.entries(pictures).find
 const film = (id: string) => from(0).find((title) => title.id === id)!;
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 
-type Party = { id: string; film: string; with: string[]; how: 'asked' | 'open' | 'in' | 'joined'; before?: 'asked' | 'open' };
+type Party = { id: string; film: string; with: string[]; how: 'asked' | 'open' | 'in' | 'joined'; before?: 'asked' | 'open'; paused?: boolean };
 type Ask = { id: string; film: string; who: string; said?: 'Approved' | 'Declined' };
 type Mine = { film: string; state: 'Ready to watch' | 'Waiting for an answer' | 'On its way' };
 
 /** How long an answer can be taken back. */
 const undoable = 4000;
-/** More than this and the rest is on the page that has them all. */
+/** More than this and the rest waits behind one row. In Coast that will lead to the page of requests, here it shows them. */
 const most = 3;
 
 export class Going {
@@ -26,6 +26,7 @@ export class Going {
   mine = $state.raw<Mine[]>([{ film: 'winterkeep', state: 'Ready to watch' }, { film: 'amber-route', state: 'Waiting for an answer' }]);
   watching = $state(3);
   down = $state(false);
+  all = $state(false);
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /** Everything for whoever is in use. Who runs the server also answers requests and sees Backstage. */
@@ -37,30 +38,32 @@ export class Going {
 
   #party(party: Party): NoteContent {
     const { id, how } = party, { name, wide } = film(party.film), [first] = party.with;
-    const line = { asked: `${first} saved you a seat`, open: `${first} is open to company`, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
+    const line = { asked: `${first} saved you a seat`, open: `${first} is open`, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
     const inside = how === 'in' || how === 'joined';
     const actions: NoteAction[] = inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', run: () => this.#join(party) }];
+    // They are watching along with you, so you still have the controls.
+    if (how === 'joined') actions.unshift({ text: party.paused ? 'Play' : 'Pause', icon: party.paused ? 'play' : 'pause', run: () => this.#swap({ ...party, paused: !party.paused }) });
     if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', run: () => this.#drop(party) });
     return { id: `party-${id}`, title: name, line, art: wide, faces: (how === 'asked' ? [first] : party.with.slice(0, 2)).map(face), actions };
   }
-  #put = (party: Party, how: Party['how'], before?: Party['before']) => { this.parties = this.parties.map((one) => (one.id === party.id ? { ...party, how, before } : one)); };
+  #swap(party: Party) { this.parties = this.parties.map((one) => (one.id === party.id ? party : one)); }
   /** One party at a time, so joining one leaves the other. */
   #join(party: Party) {
     for (const other of this.parties) if (other.id !== party.id && (other.how === 'in' || other.how === 'joined')) this.#leave(other);
-    this.#put(party, 'in', party.how as Party['before']);
+    this.#swap({ ...party, how: 'in', before: party.how === 'open' ? 'open' : 'asked' });
   }
-  #leave(party: Party) { if (party.before) this.#put(party, party.before); else this.#drop(party); }
+  #leave(party: Party) { if (party.before) this.#swap({ ...party, how: party.before, before: undefined }); else this.#drop(party); }
   #drop(party: Party) { this.parties = this.parties.filter(({ id }) => id !== party.id); }
 
   #answers(): NoteContent[] {
-    const shown = this.asks.slice(0, most), rest = this.asks.length - shown.length;
+    const shown = this.asks.slice(0, this.all ? undefined : most), rest = this.asks.length - shown.length;
     const notes = shown.map((ask): NoteContent => {
       const { name, wide } = film(ask.film);
       return { id: `ask-${ask.id}`, title: name, line: ask.said ?? `${ask.who} asked for it`, art: wide, faces: [face(ask.who)], actions: ask.said
         ? [{ text: 'Undo', run: () => this.#say(ask) }]
         : [{ text: `Approve ${name}`, icon: 'check' as IconName, run: () => this.#say(ask, 'Approved') }, { text: `Decline ${name}`, icon: 'close' as IconName, run: () => this.#say(ask, 'Declined') }] };
     });
-    return rest ? [...notes, { id: 'asks', icon: 'ticket', title: 'Requests', line: `${rest} more waiting` }] : notes;
+    return rest ? [...notes, { id: 'asks', icon: 'ticket', title: 'Requests', line: `${rest} more waiting`, open: () => { this.all = true; } }] : notes;
   }
   #say(ask: Ask, said?: Ask['said']) {
     clearTimeout(this.#timers.get(ask.id));
@@ -73,8 +76,8 @@ export class Going {
     return { id: `mine-${id}`, title: name, line: state, art: wide, actions: action };
   }
   #server(open?: () => void): NoteContent {
-    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: 'Backstage', line: 'Jellyfin stopped answering', open }
-      : { id: 'server', icon: 'server', title: 'Backstage', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', open };
+    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: open ? 'Backstage' : 'Server', line: 'Jellyfin stopped answering', open }
+      : { id: 'server', icon: 'server', title: open ? 'Backstage' : 'Server', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', open };
   }
 
   // For trying it.

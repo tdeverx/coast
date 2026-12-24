@@ -3,7 +3,7 @@
   one that is dealt with flows back into it and the rest close up. One that says something else changes in its place.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Group from '../materials/Group.svelte';
   import { useMotion } from '../materials/linked.svelte';
@@ -21,7 +21,17 @@
   let rows = $state.raw<Row[]>(untrack(() => notes.map((note) => ({ note, here: true, open: true }))));
   let heights = $state<Record<string, number>>({});
 
-  $effect.pre(() => { const next = notes; untrack(() => { rows = rowsAfter(rows, next); }); });
+  let list = $state<HTMLElement>();
+  $effect.pre(() => {
+    const next = notes;
+    untrack(() => {
+      const standing = [...(list?.querySelectorAll<HTMLElement>('[role="listitem"]') ?? [])], at = standing.findIndex((node) => node.contains(document.activeElement));
+      const id = rows[at]?.note.id;
+      rows = rowsAfter(rows, next);
+      // Whoever was on a row with the keyboard goes on to the next one when it leaves.
+      if (id && !next.some((note) => note.id === id)) void tick().then(() => [...standing.slice(at + 1), ...standing.slice(0, at).toReversed()].flatMap((node) => [...node.querySelectorAll<HTMLElement>('button')]).find((button) => !button.closest('[inert]'))?.focus());
+    });
+  });
   // A new one is made as part of its neighbour first, and then let go.
   $effect(() => { if (rows.some((row) => row.fresh)) rows = rows.map((row) => (row.fresh ? { note: row.note, here: true, open: true } : row)); });
 
@@ -42,7 +52,7 @@
   const closed = (id: string) => { rows = rows.filter((row) => row.note.id !== id || row.open); };
 </script>
 
-<div role="list" aria-label={label}>
+<div bind:this={list} role="list" aria-label={label}>
   <Group gap="gap" down>
     {#each rows as row (row.note.id)}
       <div class="place" role="listitem" {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', () => closed(row.note.id))}>

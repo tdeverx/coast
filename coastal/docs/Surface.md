@@ -51,7 +51,7 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 `holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
 
-`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`.
+`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`.
 
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 

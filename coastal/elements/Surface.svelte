@@ -85,7 +85,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></Fade></span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
@@ -161,6 +161,8 @@
   .art { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; overflow: clip; pointer-events: none; }
   .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .art ~ .inside { position: relative; }
+  /* On a picture a light tint can disappear, so there a body is a shade. */
+  .art ~ .inside :global(.coastal-surface[data-material='fill']) { background: var(--fill-shade); }
   .under { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; background: none; cursor: pointer; }
   :global(.coastal-surface[data-holds]) > .inside { position: relative; pointer-events: none; }
   /* Only what is a button itself is pressed instead of it. */
