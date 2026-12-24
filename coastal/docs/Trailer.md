@@ -11,6 +11,7 @@ A trailer that plays by itself over the picture it stands on, without its black 
 | `wait` | `boolean` | `false` | Where its film is, is still being looked up. It loads, and does not start. |
 | `from` | `number` | `0` | Where it starts, in seconds. |
 | `play` | `boolean` | `false` | Plays and is in sight. Without it, it loads and stands ready. |
+| `stays` | `boolean` | `false` | Paused, it stays in sight where it is for now. Without it, what is under it comes back at once. |
 | `sound` | `boolean` | `false` |  |
 | `onplay` | `() => void` |  | It has started. |
 | `onend` | `() => void` |  | It has come to its end. |

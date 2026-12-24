@@ -74,8 +74,8 @@ All of it can turn round halfway without a jump, and jumps straight to the end f
 
 | Movement | For | Like |
 | --- | --- | --- |
-| Push | Something opens, or goes one level deeper, and back | The side and its blur, Settings, Activity and the account switcher in it, what changes inside glass, the player |
-| Refocus | Everything in view becomes something else, or a piece steps aside | Another page, the bar and the pill when they make room |
+| Push | Something opens, or goes one level deeper, and back | The side and its blur, what a line in it leads to, what changes inside glass, the player |
+| Refocus | Everything in view becomes something else, or a piece steps aside | Another page, Activity, Settings and the account switcher in the side, the bar and the pill when they make room |
 | Carry | Something small comes out of what was pressed | A menu, the faces that fly to the dial |
 
 The check refuses a `fade` that does not name one.

@@ -55,7 +55,7 @@
   {:else if deep && service}<Page><Section title={service.name} list><Service {service} on={!!running.services[service.id]} {settings} disabled={!may('services')} more={often} {last} onchange={(on) => { running.services[service.id] = on; }} /></Section></Page>
   {:else}
     <Page>
-      <Section title="Backstage" list {end} shown={tab}>{#snippet children(tab)}
+      <Section title="Backstage" list alone {end} shown={tab}>{#snippet children(tab)}
         {#if tab === 'people'}<PeopleTab {people} onopen={into} />
         {:else if tab === 'requests'}<Requests {running} {sees} disabled={!may('requests')} onopen={onpath} />
         {:else if tab === 'automations'}<AutomationTab {automations} onopen={into} />
