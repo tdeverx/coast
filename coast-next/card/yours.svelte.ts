@@ -9,8 +9,9 @@ export type Yours = Facts & {
   again?: Date;
   planned?: Date;
   paused?: boolean;
-  /** Out of what you carry on with, or put there by hand. */
+  /** Dropped: out of what you are in the middle of. */
   hidden?: boolean;
+  /** Up next, because it follows on what you finished or because you put it there. */
   queued?: boolean;
   collected?: boolean;
   liked?: boolean;

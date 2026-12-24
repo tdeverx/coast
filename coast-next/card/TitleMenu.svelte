@@ -29,7 +29,7 @@
   // A button can go on to another title, and what was picked for the last one stays behind.
   $effect(() => { void id; seasons = []; refreshed = false; });
   const album = $derived(kind === 'album'), screened = $derived(kind === 'film' || kind === 'series' || kind === 'episode'), say = $derived(words[kind]), group = $derived(kind === 'series' || album);
-  const resumes = $derived(!!now.left || !!now.behind), carries = $derived(!now.hidden && (resumes || !!now.queued));
+  const resumes = $derived(!!now.left || !!now.behind), goes = $derived(!now.hidden && (resumes || !!now.queued));
   const checked = $derived(mine.checkedIn?.id === id ? mine.checkedIn : undefined);
   const wants = $derived(now.request === 'asked' || now.request === 'coming');
   const day = (date?: Date) => date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -90,7 +90,7 @@
 
 {#snippet tracking()}
   {#if resumes || now.paused}<Cell icon={now.paused ? 'play' : 'pause'} label={now.paused ? 'Resume tracking' : 'Pause tracking'} onclick={() => set({ paused: !now.paused })} />{/if}
-  <Cell icon="list" label={carries ? 'Hide from Carry on' : 'Show in Carry on'} onclick={() => set(carries ? { hidden: true, queued: false } : { hidden: false, queued: true })} />
+  <Cell icon="list" label={goes ? 'Hide from Progress' : now.hidden ? 'Show in Progress' : 'Add to Next'} onclick={() => set(goes ? { hidden: true, queued: false } : { hidden: false, queued: !resumes })} />
 {/snippet}
 {#snippet history()}
   <Cell icon="clock" label="View history" value={day(now.last)} disabled={!onopen} onclick={() => onopen?.()} />

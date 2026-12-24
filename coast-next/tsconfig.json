@@ -1,1 +1,1 @@
-{ "extends": "../coastal/tsconfig.json", "include": ["activity", "card", "dialog", "title", "for-you", "hero", "hub", "hub-rows", "notes", "pieces", "search", "settings", "speed", "full-player", "player", "space", "weather", "states", "shimmer", "../coastal"] }
+{ "extends": "../coastal/tsconfig.json", "include": ["activity", "card", "dialog", "title", "for-you", "hero", "hub", "hub-rows", "notes", "pieces", "search", "settings", "speed", "full-player", "player", "progress", "space", "weather", "states", "shimmer", "../coastal"] }

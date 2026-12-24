@@ -21,7 +21,9 @@
     onopen?: (id: string) => void;
   } = $props();
   const whole = $derived(at.title && at.world === 'watch' ? pageOf(at.title) : undefined);
-  const open = $derived(at.title ? title(at.title) : undefined);
+  const found = $derived(at.title ? title(at.title) : undefined);
+  /** What is opened from music is music, whatever else goes by that name. */
+  const open = $derived(found && at.world === 'listen' && found.medium !== 'listen' ? { ...found, medium: 'listen' as const, kind: 'album' } : found);
   const inside = $derived(universes.find((item) => at.world === 'universes' && item.name === at.page)?.inside ?? titles.filter((item) => item.here && item.medium === at.world));
   const lead = $derived(open ?? (at.page === 'For You' || at.world === 'universes' ? inside.find((item) => item.large) : undefined));
   // Read once for each title: where its trailer is goes on changing, and must not start it again.
