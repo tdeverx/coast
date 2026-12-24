@@ -31,9 +31,8 @@ export function groupRect(node: HTMLElement, host: HTMLElement): Rect {
   const piece = node.closest<HTMLElement>('[data-lg-piece]');
   const pose = piece && morphPose.get(piece);
   if (!piece || !pose || piece.parentElement !== host) return rectWithin(node, host);
-  const at = node.offsetParent === piece
-    ? { x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }
-    : rectWithin(node, piece);
+  // Within the piece, so that a press or a rebound of its own shows while the piece is still on its way.
+  const at = rectWithin(node, piece);
   return {
     x: piece.offsetLeft + pose.x + piece.offsetWidth * (1 - pose.scale) / 2 + at.x * pose.scale,
     y: piece.offsetTop + pose.y + piece.offsetHeight * (1 - pose.scale) / 2 + at.y * pose.scale,

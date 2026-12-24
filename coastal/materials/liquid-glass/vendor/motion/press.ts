@@ -1,6 +1,6 @@
 import type { Radii, Rect, Shape } from "../protocol";
 import { clamp, fitRadii, fromBox, scaleRadii } from "../core/geometry";
-import { createSpring, saveSprings, springSet, springTo, stepSpring } from "../core/spring";
+import { createSpring, saveSprings, springSet, springTo, stepSpring, type Spring } from "../core/spring";
 import { press as config } from "./constants";
 import { shape } from "./shape";
 
@@ -28,6 +28,8 @@ export interface PressMachine {
   /** Where the finger is now, in the button's px. */
   move(point: { x: number; y: number }): void;
   release(): void;
+  /** Hand it a push, in px per second, and it springs back as after a press. `swell` is for what takes something in: it grows a little too. */
+  nudge(x: number, y: number, swell?: boolean): void;
   advance(dt: number): PressFrame;
   readonly pressed: boolean;
   /** Changes whenever input changes where the motion is heading. */
@@ -145,6 +147,28 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       revision += 1;
       held = false;
       if (sampled || reduced()) target(false);
+    },
+    nudge(vx, vy, swell = false) {
+      const long = Math.max(width, height), speed = Math.hypot(vx, vy);
+      if (!long || !speed || reduced()) return;
+      revision += 1;
+      if (!held) {
+        sampled = true;
+        target(false);
+      }
+      // Never further than a press would take it, also when several arrive together.
+      const most = ((spec.scale - 1) * long * 2 * Math.PI) / spec.release.response;
+      const kick = (s: Spring, by: number, limit: number) => {
+        s.velocity = clamp(s.velocity + by, -limit, limit);
+        s.active = true;
+      };
+      const share = Math.min(1, most / speed);
+      // What takes something in spends half on moving along and half on growing. What moves alone also stretches along its way.
+      const part = swell ? 0.5 : 1;
+      kick(x, vx * share * part, most * part);
+      kick(y, vy * share * part, most * part);
+      if (swell) kick(growth, (speed * share * part) / long, (most * part) / long);
+      else kick(strain, ((Math.abs(vx) - Math.abs(vy)) * share) / long / 2, most / long / 2);
     },
     advance(dt) {
       if (reduced()) {
