@@ -6,7 +6,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `for-you/review/`: a panel for trying it, which switches layers on and off and lists every value. Not part of the page.
 - `hero/`: the hero in every case it has to carry: long names, no logo, no picture, a trailer. `clip.py` makes the clip that stands in for trailers. Its `vite.config.mjs` says how to run it.
 - `notes/`: the pill, Caption, and all 69 kinds of notes as rows, on a page of their own. `told.md` lists every toast and notification Coast has today beside its note. Its `vite.config.mjs` says how to run it.
-- `card/`: the card in every kind, with a panel for which badge goes where. `badges.ts` is what Coast has a badge for, `Title.svelte` a title as any page shows it. `?fps` counts frames. Its `vite.config.mjs` says how to run it.
+- `card/`: the card in every kind, with a panel for which badge goes where. `badges.ts` is what Coast has a badge for, `Title.svelte` a title as any page shows it. `TitleMenu.svelte` is everything you can do with one, `TitleAsk.svelte` what it asks first, and `yours.svelte.ts` keeps what you did. `?fps` counts frames. Its `vite.config.mjs` says how to run it.
 - `hub/`: the top of the hub, with who you are, switching, and the buttons that break off from the pill. Its `vite.config.mjs` says how to run it.
 - `hub-rows/`: the first rows under the hub's header: party, requests, Backstage. Its `vite.config.mjs` says how to run it.
 - `dialog/`: the dialog in every case Coast has for it, each behind its own button. Its `vite.config.mjs` says how to run it.
