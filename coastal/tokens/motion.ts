@@ -1,0 +1,15 @@
+/**
+ * The three movements Taylor locked in, as springs. `materials/linked.svelte.ts` moves things on them, in step
+ * with the glass. They have no CSS name on purpose: CSS would move things on its own.
+ * response: how long it takes, in seconds. bounce: 0 settles, more overshoots.
+ * travel: how far something arriving comes from, in px. step: the wait between one row and the next, in ms.
+ */
+export const motions = {
+  /** Everything around you changed, so it comes into focus in place. */
+  refocus: { response: 0.6, bounce: 0, travel: 12, step: 90 },
+  /** One thing slides in over another. The hub opens with it. */
+  push: { response: 0.52, bounce: 0.12, travel: 16, step: 44 },
+  /** What you pressed comes along. */
+  carry: { response: 0.5, bounce: 0.22, travel: 18, step: 30 },
+} as const;
+export type MotionName = keyof typeof motions;

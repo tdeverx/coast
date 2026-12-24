@@ -1,0 +1,38 @@
+<!--
+  For building, never for an app, so index.ts leaves it out. The frame rate now, and the longest pause of the last ten seconds.
+  Put it next to Frame and not in it. The glass redraws for anything that changes inside Frame, and this changes all the time.
+-->
+<script lang="ts">
+  import { frameCounter } from './frames';
+  /** Longer than this is a pause you can see. */
+  const VISIBLE = 50, REFRESH = 500;
+  let now = $state.raw({ fps: 0, longest: 0 });
+
+  $effect(() => {
+    const counter = frameCounter();
+    let shown = 0;
+    let frame = requestAnimationFrame(function tick(at) {
+      frame = requestAnimationFrame(tick);
+      counter.frame(at);
+      if (at - shown < REFRESH) return;
+      shown = at;
+      const read = counter.read();
+      if (read.fps !== now.fps || read.longest !== now.longest) now = read;
+    });
+    const away = () => counter.restart();
+    document.addEventListener('visibilitychange', away);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', away);
+    };
+  });
+</script>
+
+<div class="rate" class:slow={now.longest > VISIBLE} aria-hidden="true"><span>{now.fps} fps, longest pause {now.longest} ms</span></div>
+
+<style>
+  /* In the margin along the foot, the one strip nothing else stands in. */
+  .rate { position: fixed; inset: auto 0 0; height: var(--space-edge); display: grid; place-items: center; pointer-events: none; color: var(--muted); font: var(--text-small); font-variant-numeric: tabular-nums; contain: strict; }
+  .slow { color: var(--ink); }
+  span { padding-inline: var(--space-nest); border-radius: var(--radius-round); background: var(--fill-shade); }
+</style>

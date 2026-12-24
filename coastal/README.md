@@ -1,0 +1,88 @@
+# Coastal
+
+A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or about any app, it only gets used by them.
+
+| Folder | What it holds |
+| --- | --- |
+| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `materials.ts` for the glass and the blur |
+| `materials/` | Liquid glass and progressive blur. Any surface can be made of either |
+| `layout/` | The bones. They own every distance |
+| `elements/` | What stands in them. They take options, never styling |
+| `docs/` | How to use each piece |
+| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause |
+| `check/` | The strict check |
+
+## The rules
+
+1. A value comes from `tokens/`. If it is not there, it does not exist.
+2. Values can move. A new token needs a good reason and Taylor's yes, then its name goes in `tokens/approved.json`. Until that yes it waits in `tokens/proposed.json`, and every check says so.
+3. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
+4. Everything is reusable. A page only arranges pieces and has no styling of its own.
+5. A piece that changes takes its docs along.
+
+`bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
+
+## Motion
+
+There is one way to move something: `materials/linked.svelte.ts`. It takes each step of a movement right before the glass reads the page and draws, so the two always show the same moment. A CSS transition is run by the browser on its own and leaves the glass behind, so the check refuses one on anything but `background` and `color`, and it refuses Svelte's transitions and loose animation frames too.
+
+```svelte
+<script lang="ts">
+  import { useMotion } from '../materials/linked.svelte';
+  const { slide, fade } = useMotion();
+</script>
+
+<!-- Its CSS says how it is when away: `visibility: hidden`, and for a slide its place, `translate: 100%`. -->
+<div {@attach slide(() => open, 'push')}>…</div>
+<div {@attach fade(() => shown)}>…</div>
+```
+
+| From `linked.svelte.ts` | For |
+| --- | --- |
+| `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
+| `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. `Swap` is built on it |
+| `useMotion()` → `follow` | A length in its CSS that something else decides, like how wide the words in a pill are |
+| `useMotion()` → `arrive` | One more thing in a list that is already there, like a result while someone types: it comes into focus where it is |
+| `useMotion()` → `pull` | A finger pulls it down and away |
+| `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
+| `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
+
+All of it can turn round halfway without a jump, and jumps straight to the end for someone who asked for less motion (`still` tells a `run` of your own).
+
+`--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
+
+What stands in glass changes in one way: `Swap`. The old goes out of focus, the new comes into it, and the glass only takes the next shape. It never blurs or fades itself. What connects or pulls away does the same by itself, and the check refuses any other way.
+
+## Notes
+
+Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Note` draws it as a row, `Caption` says it at the foot of the screen, and `Pill` says it at the top right. Which one is said, and for how long, is the same for both (`elements/saying.svelte.ts`). A kind that needs more brings its own content in `own`. See `docs/Note.md`.
+
+## Corners
+
+Every corner is worked out, never picked. `--radius` is the outside one. Whatever stands inside a surface has that surface's corner minus the gap between them, so the two curves run side by side.
+
+Every corner is continuous unless the thing is round by name (a capsule, a circle). Glass draws that curve itself. Every other box takes it from `tokens/corners.css`: put `data-corner` on it, with its `--corner` and the length of its shorter side as `--side`. It is the same curve, to within half a pixel, and the glass draws it the same way when it shows that box. A browser that cannot draw it (`corner-shape`) shows a plain round corner of the same size.
+
+## Shimmer
+
+`Shimmer` is the one light that passes through ink, for a pointer over a control, for something that is on, and for loading. It is the only thing that runs outside `materials/linked.svelte.ts`: it is marked `data-lg-ignore`, so the glass never sees it and never redraws for it. It lights a copy of what is inside, so it always has the corners of what it runs over.
+
+## Liquid glass
+
+`tokens/materials.ts` is the one place the glass is set, with every setting of the material lab. It holds the two finishes, `glass` (the lab's Regular) and `clear`, and the progressive blur. A change there reaches everything made of them. The check fails when a piece sets the glass itself. Glass that is given another finish eases into it with `--motion`, from the look it has at that moment.
+
+One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
+
+`Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off, `Highlight` is the lit spot that follows the pointer.
+
+Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
+
+`materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the switches, sliders, menus and toolbars built on it, and what joined it to the old UI. The motion those need is here, waiting and not offered yet: `vendor/motion`, `control-surface.svelte.ts` and `thumb-stage.svelte.ts`. It becomes the second of two physics, touch for things that stay put and jelly for clear glass that travels over something. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
+
+The page is drawn past the edges of the screen, as far as the strongest blur on it reaches, so what leaves the screen fades out of a blur instead of dropping out of it. The pieces that cover the screen go past it too, by `--space-section`. Where the page itself ends, its last line goes on.
+
+A button's tint for pointing, being on and being held is one rule for every material (`materials/answer.svelte.ts`).
+
+Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
+
+Inter is in `fonts/`, under the SIL Open Font License.

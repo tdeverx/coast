@@ -1,0 +1,38 @@
+import type { Attachment } from 'svelte/attachments';
+
+/** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. */
+const PRESS = 3;
+
+/**
+ * How far something answers, in steps: pointed at, reached by keyboard, held down, or on.
+ * Every surface answers through this, so the same state looks the same everywhere. Attach `watch` to what is pressed.
+ */
+export function useAnswer(live: () => boolean, on: () => boolean) {
+  let over = $state(false), focus = $state(false), down = $state(false);
+  const steps = $derived(!live() ? 0 : down ? PRESS : Number(on()) + Number(over || focus));
+  const watch: Attachment<HTMLElement> = (node) => {
+    const stop = new AbortController(), { signal } = stop, view = node.ownerDocument.defaultView!;
+    const listen = (target: EventTarget, names: string[], act: (event: Event) => void) => { for (const name of names) target.addEventListener(name, act, { signal }); };
+    // A finger does not point at anything before it presses.
+    listen(node, ['pointerenter'], (event) => { over = (event as PointerEvent).pointerType !== 'touch'; });
+    listen(node, ['pointerleave'], () => { over = false; });
+    listen(node, ['focus'], () => { focus = node.matches(':focus-visible'); });
+    // The browser also says this while it takes a focused button off the page, and nothing may change just then.
+    listen(node, ['blur'], () => queueMicrotask(() => { if (!signal.aborted) focus = down = false; }));
+    listen(node, ['pointerdown'], (event) => { if ((event as PointerEvent).button === 0) down = true; });
+    listen(node, ['keydown'], (event) => { if (['Enter', ' '].includes((event as KeyboardEvent).key)) down = true; });
+    listen(view, ['pointerup', 'pointercancel', 'keyup', 'blur'], () => { down = false; });
+    return () => stop.abort();
+  };
+  return { watch, get steps() { return steps; } };
+}
+
+/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. */
+export const inkOf = (steps: number, off = false) => (off ? 'off' : steps >= PRESS ? 'press' : steps ? 'over' : 'rest');
+
+/** The tint for so many steps, as the glass takes it. */
+export function tintOf(steps: number, node: Element | undefined) {
+  if (!steps || !node) return undefined;
+  const style = getComputedStyle(node), share = parseFloat(style.getPropertyValue('--opacity-hover')) * steps;
+  return `color-mix(in srgb, ${style.getPropertyValue('--ink').trim()} ${share}%, transparent)`;
+}

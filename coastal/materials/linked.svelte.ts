@@ -1,0 +1,247 @@
+import { untrack } from 'svelte';
+import type { Attachment } from 'svelte/attachments';
+import type { GlassScene } from './liquid-glass';
+import { useMaterialScene } from './liquid-glass/scene-context';
+import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
+import { motions, type MotionName } from '../tokens/motion';
+
+/** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
+export type Step = (dt: number) => boolean;
+export type Link = ReturnType<typeof linkTo>;
+
+/** One step for every picture the screen shows, with no glass drawn along. */
+function frames(step: Step) {
+  let last = performance.now();
+  const tick = (now: number) => {
+    const on = step(Math.max(0, now - last) / 1000);
+    last = now;
+    if (on) frame = requestAnimationFrame(tick);
+  };
+  let frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+}
+
+/**
+ * The one way anything moves here. A CSS transition is run by the browser on its own, and the glass, which
+ * draws what it reads from the page, comes after it. A step linked to the glass is taken first, then the glass
+ * reads the page and draws, all before the screen shows either. So the two are always the same moment.
+ */
+export function linkTo(scene: () => GlassScene | undefined) {
+  return {
+    /** The person asked for no movement. */
+    get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
+    /** There is glass to stay in step with. */
+    get drawn() { const glass = scene(); return !!glass && !glass.error; },
+    /**
+     * Takes a step with every picture of the glass until it is done. Gives back a way to stop early.
+     * `places` is false for one that changes how something looks and not where anything is, which is less work.
+     */
+    run(step: Step, { places = true } = {}) {
+      const glass = scene();
+      if (glass) {
+        const stop = glass.animate((_, dt) => {
+          const on = step(dt);
+          if (!on) stop();
+          return on;
+        }, { movesLayout: places });
+        return stop;
+      }
+      // Until there is glass, or when there is none, only the page moves.
+      return frames(step);
+    },
+    /** For a scroll: this has just been scrolled, draw the glass there now. */
+    moved(scrollers: Element[]) {
+      const glass = scene();
+      if (glass && !glass.error) glass.syncScroll(scrollers);
+    },
+    /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
+    glide: frames,
+  };
+}
+
+/** The link to the glass a piece stands in. Call it while the piece is being made. */
+export const useLink = () => linkTo(useMaterialScene() ?? (() => undefined));
+
+/** How something gets from 0 to 1. Turned round halfway, it carries on from where it is. */
+type Clock = { readonly value: number; to(target: number, node: Element): void; set(value: number): void; step(dt: number): boolean };
+
+function springClock(name: MotionName): Clock {
+  const { response, bounce } = motions[name], spring = createSpring();
+  return {
+    get value() { return spring.value; },
+    to: (target) => springTo(spring, target, { response, dampingRatio: 1 - bounce }),
+    set: (value) => springSet(spring, value),
+    step: (dt) => stepSpring(spring, dt),
+  };
+}
+
+/** `--motion`, the answer in place. */
+export function answerClock(): Clock {
+  let value = 0, from = 0, target = 0, passed = 0, length = 0;
+  let curve: [number, number, number, number] = [0, 0, 1, 1];
+  return {
+    get value() { return value; },
+    to(next, node) {
+      const token = getComputedStyle(node).getPropertyValue('--motion');
+      const [, time, unit] = /([\d.]+)(m?s)/.exec(token) ?? [];
+      const points = /cubic-bezier\(([^)]+)\)/.exec(token)?.[1].split(',').map(Number);
+      length = Number(time ?? 0) / (unit === 'ms' ? 1000 : 1);
+      if (points?.length === 4) curve = points as typeof curve;
+      from = value; target = next; passed = 0;
+    },
+    set(next) { value = target = next; },
+    step(dt) {
+      passed += dt;
+      value = passed >= length ? target : from + (target - from) * cubicBezier(curve, passed / length);
+      return value !== target;
+    },
+  };
+}
+
+type Write = { away(node: HTMLElement): unknown; between(node: HTMLElement, share: number, away: unknown): void; property: string };
+
+/** The place in its CSS, one part per direction, each a number and its unit. */
+const slide: Write = {
+  property: 'translate',
+  away: (node) => getComputedStyle(node).translate.split(' ').map((part) => [parseFloat(part) || 0, /[a-z%]+$/.exec(part)?.[0] ?? 'px'] as const),
+  between(node, share, away) {
+    const parts = away as (readonly [number, string])[];
+    node.style.translate = parts.map(([far, unit]) => `${(far * (1 - share)).toFixed(3)}${unit}`).join(' ');
+  },
+};
+const fade: Write = {
+  property: 'opacity',
+  away: () => undefined,
+  between(node, share) { node.style.opacity = share.toFixed(4); },
+};
+
+/** How far out of focus something is, by as far as refocus travels. 1 is sharp. */
+export function outOfFocus(share: number) {
+  const off = Math.max(0, 1 - share) * motions.refocus.travel;
+  return off < 0.05 ? 'none' : `blur(${off.toFixed(2)}px)`;
+}
+/** For what stands in glass or in nothing. Glass above it sees it come and go, and not that it is blurred. */
+const focus: Write = {
+  property: 'filter',
+  away: () => undefined,
+  between(node, share) {
+    node.style.filter = outOfFocus(share);
+    node.style.opacity = Math.min(1, Math.max(0, share)).toFixed(4);
+  },
+};
+
+function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean, gone?: () => void): Attachment<HTMLElement> {
+  return (node) => {
+    let away: unknown, fresh = true;
+    const rest = (there: boolean) => {
+      // Away, its CSS has the say again, so a screen that changes size meanwhile changes nothing here.
+      if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
+      node.style.removeProperty('will-change');
+      if (!there) gone?.();
+    };
+    $effect(() => {
+      const there = here(), target = Number(there);
+      if (!there && clock.value === 0) return void (fresh = false);
+      if (clock.value === 0) away = write.away(node);
+      node.style.visibility = 'visible';
+      if (fresh || link.still) {
+        fresh = false;
+        clock.set(target);
+        write.between(node, target, away);
+        return rest(there);
+      }
+      node.style.willChange = write.property;
+      clock.to(target, node);
+      return link.run((dt) => {
+        const on = clock.step(dt);
+        write.between(node, clock.value, away);
+        if (!on) rest(there);
+        return on;
+      });
+    });
+  };
+}
+
+/** Something new: from the moment it is made it comes into focus where it is, on refocus. */
+const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (node) => untrack(() => {
+  if (link.still || !late()) return;
+  const clock = springClock('refocus');
+  clock.to(1, node);
+  focus.between(node, 0, undefined);
+  return link.run((dt) => {
+    const on = clock.step(dt);
+    if (on) focus.between(node, clock.value, undefined);
+    else for (const name of ['filter', 'opacity']) node.style.removeProperty(name);
+    return on;
+  });
+});
+
+/** Hands a number to its CSS, in px, and glides there whenever it changes. */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined): Attachment<HTMLElement> {
+  return (node) => {
+    let fresh = true;
+    const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}px`);
+    $effect(() => {
+      const next = read();
+      if (next === undefined) return;
+      if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
+      clock.to(next, node);
+      return link.run((dt) => { const on = clock.step(dt); write(); return on; });
+    });
+  };
+}
+
+/**
+ * Follows a finger down, and lets go past half of its own height. Let go sooner, it springs back.
+ * Up is for what glass holds: the glass itself stretches along, so nothing in it has to move.
+ */
+function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down' | 'up'): Attachment<HTMLElement> {
+  return (node) => {
+    const spring = createSpring(), { response, bounce } = motions.carry;
+    let start: number | undefined, held = false, pulled = false, stop = () => {};
+    const write = (step: Step) => { stop(); stop = link.run((dt) => { const on = step(dt); if (way === 'down') node.style.translate = `0 ${spring.value.toFixed(2)}px`; return on; }); };
+    const down = (event: PointerEvent) => { pulled = false; if (event.isPrimary && event.button === 0) start = event.clientY - (way === 'down' ? spring.value : 0); };
+    const move = (event: PointerEvent) => {
+      if (start === undefined) return;
+      const far = way === 'up' ? start - event.clientY : event.clientY - start;
+      // A press that trembles is still a press.
+      if (!held && far > node.offsetHeight / 8) { held = true; node.setPointerCapture(event.pointerId); }
+      if (held) { springSet(spring, Math.max(0, far)); write(() => false); }
+    };
+    const up = (event: PointerEvent) => {
+      if (held && event.type === 'pointerup' && spring.value > node.offsetHeight / 2) away();
+      else if (held) { springTo(spring, 0, { response, dampingRatio: 1 - bounce }); write((dt) => stepSpring(spring, dt)); }
+      pulled = held; start = undefined; held = false;
+    };
+    // What was pulled was not pressed.
+    const click = (event: Event) => { if (pulled) event.stopPropagation(); pulled = false; };
+    node.addEventListener('click', click, true); node.addEventListener('pointerdown', down); node.addEventListener('pointermove', move);
+    for (const name of ['pointerup', 'pointercancel'] as const) node.addEventListener(name, up);
+    // The next time it is back in its place.
+    $effect(() => { if (here()) { stop(); springSet(spring, 0); node.style.removeProperty('translate'); } });
+    return () => {
+      stop(); node.removeEventListener('click', click, true); node.removeEventListener('pointerdown', down); node.removeEventListener('pointermove', move);
+      for (const name of ['pointerup', 'pointercancel'] as const) node.removeEventListener(name, up);
+    };
+  };
+}
+
+/**
+ * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
+ * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
+ * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a finger
+ * pull something away, down or up. `follow` keeps a
+ * length in its CSS that something else decides. `gone` hears when it is out of sight. `arrive` is
+ * for one more in a list that is already there, like a result while someone types. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ */
+export function useMotion() {
+  const link = useLink();
+  return {
+    slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
+    fade: (here: () => boolean, gone?: () => void) => comeAndGo(link, answerClock(), fade, here, gone),
+    focus: (here: () => boolean, gone?: () => void) => comeAndGo(link, springClock('refocus'), focus, here, gone),
+    pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
+    arrive: (late: () => boolean = () => true) => arrive(link, late),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),
+  };
+}

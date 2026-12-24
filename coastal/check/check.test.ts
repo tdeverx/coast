@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from 'bun:test';
+import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
+
+const tokens = new Set(['muted', 'opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
+const styles = (css: string) => checkStyles(css, tokens).length;
+const file = (text: string, where: 'kit' | 'page', name = 'x.svelte') => checkFile(name, text, where, tokens).length;
+
+test('tokens pass', () => {
+  expect(styles('a { gap: var(--space-gap); color: var(--ink); border-radius: var(--radius-round); font: var(--text-body); opacity: 0; width: 100%; transition: background var(--motion), color var(--motion); }')).toBe(0);
+});
+test.each([
+  'a { padding: 12px }', 'a { gap: 1rem }', 'a { color: #fff }', 'a { color: white }', 'a { background: rgb(0 0 0 / .5) }',
+  'a { opacity: .2 }', 'a { z-index: 3 }', 'a { font-size: var(--ink) }', 'a { font: 700 14px Inter }', 'a { border-radius: 50% }', 'a { border-radius: var(--radius) }', 'a { corner-shape: squircle }',
+  'a { transition: background 200ms }', 'a { transition: translate var(--motion) }', 'a { transition: opacity var(--motion) }', 'a { transition: all var(--motion) }', 'a { transition: background var(--motion), width var(--motion) }',
+  'a { color: var(--made-up) }', '@media (max-width: 640px) { a { width: 100% } }', 'a { height: calc(100% - 3px) }',
+  'a { box-shadow: var(--ink) }', 'a { width: 40% }',
+])('%s fails', (css) => { expect(styles(css)).toBe(1); });
+
+test('a page cannot carry styling', () => {
+  expect(file('<Surface><Text>Fine</Text></Surface>', 'page')).toBe(0);
+  expect(file('<Surface class="big" />', 'page')).toBe(1);
+  expect(file('<Surface style="padding: 0" />', 'page')).toBe(1);
+  expect(file('<div></div>', 'page')).toBe(1);
+  expect(file('<Surface /><style>a { width: 100% }</style>', 'page')).toBe(1);
+  expect(file('a { width: 100% }', 'page', 'x.css')).toBe(1);
+});
+test('the kit never imports the app', () => {
+  expect(file("<script>import a from '#lib/a';</script>", 'kit')).toBe(1);
+  expect(file("<script>import a from '../../src/a';</script>", 'kit')).toBe(1);
+  expect(file("<script>import a from '../tokens/layers';</script>", 'kit')).toBe(0);
+});
+test('only the frame stacks', () => {
+  expect(file('<div style:z-index={1}></div>', 'kit', 'elements/x.svelte')).toBe(1);
+  expect(file('<div style:z-index={1}></div>', 'kit', 'layout/Frame.svelte')).toBe(0);
+});
+test('nothing moves on its own', () => {
+  const lines = ['<div transition:fade></div>', '<div in:fly={{ y: 8 }}></div>', "<script>import { fly } from 'svelte/transition';</script>", '<script>node.animate([], 200);</script>', '<script>requestAnimationFrame(go);</script>', "<script>node.style.transition = 'none';</script>"];
+  for (const line of lines) expect(file(line, 'kit', 'layout/x.svelte')).toBe(1);
+  expect(file('<div {@attach slide(() => open, "push")}></div>', 'kit', 'layout/x.svelte')).toBe(0);
+  expect(file('requestAnimationFrame(go);', 'kit', 'materials/linked.svelte.ts')).toBe(0);
+});
+test('an icon is measured against the text beside it', () => {
+  const tokens = (weight: number) => `--size-icon: 20px; --text-body: ${weight} 14px/1.4 var(--font);`;
+  expect(iconWeight(tokens(650), 'stroke-width: 2.7;')).toBeCloseTo(1.18, 1);
+  expect(iconWeight(tokens(800), 'stroke-width: 2.7;')).toBeLessThan(1);
+  expect(iconWeight(tokens(400), 'stroke-width: 2.7;')).toBeGreaterThan(1.25);
+  expect(iconWeight('', '')).toBeNaN();
+});
+test('nothing is a solid grey', () => {
+  const bad = ['#b0b7c5', '#888', 'gray', 'color-mix(in srgb, var(--ink) 60%, var(--canvas))'];
+  for (const value of bad) expect(greys(`:root { --muted: ${value}; }`)).toEqual(['--muted']);
+  expect(greys(':root { --ink: #f1f3f7; --canvas: #000; --accent: #b3c6ff; --muted: color-mix(in srgb, currentColor var(--opacity-shade), transparent); }')).toEqual([]);
+});
+test('icons come from one library, through one piece', () => {
+  const from = "<script>import { HomeIcon } from '@hugeicons/core-free-icons';</script>";
+  expect(file(from, 'kit', 'elements/Icon.svelte')).toBe(0);
+  expect(file(from, 'kit', 'elements/Media.svelte')).toBe(1);
+  expect(file('<svg><path /></svg>', 'kit')).toBe(1);
+  expect(file('<svg><path /></svg>', 'page')).toBeGreaterThan(0);
+});
+test('only the shimmer runs on its own, and only on its tokens', () => {
+  const css = (time: string) => `a { animation: pass ${time} linear infinite; }`;
+  const all = new Set([...tokens, 'motion-shimmer']);
+  expect(checkStyles(css('var(--motion-shimmer)'), all, 'materials/Shimmer.svelte')).toHaveLength(0);
+  expect(checkStyles(css('2s'), all, 'materials/Shimmer.svelte')).toHaveLength(1);
+  expect(checkStyles(css('var(--motion-shimmer)'), all, 'elements/x.svelte')).toHaveLength(1);
+});
+test('what stands in glass changes in one way', () => {
+  const inside = (text: string, material = 'material="glass"') => swapsByHand(`<Surface ${material}>${text}</Surface>`).length;
+  const bad = ["<Icon name={on ? 'close' : 'left'} />", "<Text>{on ? 'On' : 'Off'}</Text>", '{#if on}<Text>On</Text>{:else}<Text>Off</Text>{/if}', '{#key name}<Text>{name}</Text>{/key}', '<Swap what={name} by="fade">{#snippet children(name)}<Text>{name}</Text>{/snippet}</Swap>', "<Surface><Text>{on ? 'On' : 'Off'}</Text></Surface>", "{#each names as name (name)}<Icon name={on ? 'close' : 'left'} />{/each}"];
+  for (const text of bad) { expect(inside(text)).toBe(1); expect(inside(text, 'material={finish}')).toBe(1); }
+  for (const text of bad.filter((text) => !text.startsWith('<Surface'))) expect(inside(text, '')).toBe(0);
+  expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
+  expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
+});
+test('text and icons let their ink through in one way', () => {
+  for (const css of ['a { color: var(--muted) }', 'a { color: color-mix(in srgb, currentColor var(--opacity-hover), transparent) }', 'a { opacity: var(--opacity-shade) }']) expect(styles(css)).toBe(1);
+  expect(styles('a { color: transparent }')).toBe(0);
+  expect(file('<b data-ink="rest"></b>', 'kit')).toBe(1);
+  expect(file("<b data-ink={'over'}></b>", 'kit')).toBe(1);
+  expect(file('<b data-ink={inkOf(answer.steps)}></b><b data-ink={open && inkOf(answer.steps)}></b>', 'kit')).toBe(0);
+  expect(file('<b data-share></b>', 'kit')).toBe(1);
+});
+test('every level of ink is a token', () => {
+  const css = readFileSync(join(import.meta.dir, '../tokens/ink.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => found !== '100%')).toEqual([]);
+});

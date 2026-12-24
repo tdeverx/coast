@@ -1,0 +1,70 @@
+<!--
+  One thing gives way to the next in the same place: the old one goes out of focus while the new one comes into it.
+  It is the only way what stands in glass changes. The glass itself never blurs or fades, it only takes the next shape.
+-->
+<script lang="ts" generics="T extends string | number | boolean | object">
+  import { tick, untrack, type Snippet } from 'svelte';
+  import { useMotion } from './linked.svelte';
+  import { useRoom } from './room';
+  const room = useRoom();
+  let { what, id, by = 'focus', fit, children }: {
+    /** What is handed to `children`. Without it there is nothing. */
+    what: T | undefined;
+    /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
+    id?: string;
+    /** Comes into focus, on refocus, or fades, on `--motion`. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. */
+    by?: 'focus' | 'fade';
+    /** As big as what is in it, and it glides from one size to the next. The glass round it goes along. In a surface that is a control or a row it does so by itself. */
+    fit?: boolean;
+    /** Draws it, and hears whether it is still the one that counts. */
+    children: Snippet<[what: T, here: boolean]>;
+  } = $props();
+  const motion = useMotion();
+  const which = $derived(id ?? (what === undefined || typeof what === 'object' ? undefined : String(what)));
+  const fits = $derived(fit ?? room?.now === 'fit');
+  const tall = $derived(!fits && room?.now === 'fill');
+  let wide = $state<number>(), high = $state<number>();
+  /** Only the one that counts says how big it is, not the one that leaves. */
+  const measure = (here: () => boolean) => (node: HTMLElement) => {
+    if (!(fits || tall) || !here()) return;
+    const read = () => { wide = node.offsetWidth; high = node.offsetHeight; };
+    const watch = new ResizeObserver(read);
+    read();
+    watch.observe(node);
+    return () => watch.disconnect();
+  };
+  // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
+  $effect(() => { if (tall && which === undefined) high = 0; });
+  // Two places that take turns, so the one that leaves keeps what it said until it is out of sight.
+  let slots = $state.raw<{ what?: T; here: boolean }[]>([{ here: false }, { here: false }]);
+  let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
+
+  /** Out of sight there is nothing left of it, so it takes no room and does no work. */
+  const clear = (i: number) => untrack(() => { if (!slots[i].here) slots = slots.with(i, { here: false }); });
+
+  $effect.pre(() => {
+    const next = which, item = what;
+    untrack(() => {
+      const swaps = next !== last, had = swaps && !!element?.contains(document.activeElement);
+      if (swaps && next !== undefined) turn = 1 - turn;
+      last = next;
+      const mine = turn;
+      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false } : next === undefined ? { ...slot, here: false } : { what: item, here: true }));
+      // Whoever got here with the keyboard stays here.
+      if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus());
+    });
+  });
+</script>
+
+<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.follow('--wide', () => wide, 'push')} {@attach motion.follow('--high', () => high, 'push')}>
+  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach motion[by](() => slots[i].here, () => clear(i))}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+</div>
+
+<style>
+  .swap { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; height: 100%; }
+  .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
+  .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
+  .tall { --high: 0px; position: relative; display: block; height: var(--high); }
+  .tall > .slot { position: absolute; inset: 0 0 auto; }
+  .slot { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; }
+</style>
