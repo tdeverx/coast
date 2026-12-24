@@ -2,7 +2,7 @@
 <script lang="ts">
   import Plate from '../../../system/Plate.svelte'; import Face from '../../../system/Face.svelte'; import Icon, { type IconName } from '../../../components/internal/Icon.svelte'; import Button from '../../../components/Button.svelte';
   import { allTitles, household, kindIcon, people, titles, wide, type Person } from '../../shared/data'; import { useCoast, type Medium } from '../coast.svelte';
-  let { phone, squeezed }: { phone: boolean; squeezed: boolean } = $props();
+  let { phone, squeezed, away }: { phone: boolean; squeezed: boolean; away: boolean } = $props();
   const coast = useCoast(); let q = $state(''), pick = $state(0), field = $state<HTMLInputElement>(), box: HTMLElement;
   type Hit = { id: string; label: string; line: string; words: string; art?: string; face?: Pick<Person, 'name' | 'face' | 'status'>; icon: IconName; flag?: 'share' | 'glass' | 'season' | 'reflections'; run?: (e?: Event) => void };
   const place = (medium: Medium, name: string, icon: IconName): Hit => ({ id: medium + name, label: name, line: { watch: 'Watch', listen: 'Listen', read: 'Read', play: 'Play' }[medium], words: 'go to page', icon, run: () => coast.visit(medium, name) });
@@ -22,7 +22,7 @@
   function keys(e: KeyboardEvent) { if (e.key === 'ArrowDown') { pick = Math.min(found.length - 1, pick + 1); e.preventDefault(); } if (e.key === 'ArrowUp') { pick = Math.max(0, pick - 1); e.preventDefault(); } if (e.key === 'Enter') run(found[pick]); if (e.key === 'Escape') { e.stopPropagation(); close(); } }
 </script>
 <svelte:window onkeydown={e => { const typing = (e.target as HTMLElement).closest('input, textarea'); if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' || e.key === '/' && !typing) { e.preventDefault(); field?.focus(); } }} onpointerdown={e => { if (coast.finding && !box.contains(e.target as Node)) close(); }} />
-<div class="command" class:open={coast.finding} class:phone class:squeezed role="search" bind:this={box}><Plate radius="24px">
+<div class="command" class:open={coast.finding} class:phone class:squeezed class:away inert={away} role="search" bind:this={box}><Plate radius="24px">
   <label class="ask"><Icon name="search" /><input bind:this={field} bind:value={q} placeholder={squeezed && !coast.finding ? '' : 'Search'} aria-label="Search Coast" autocomplete="off" spellcheck="false" role="combobox" aria-expanded={coast.finding} aria-controls="found" onfocus={() => coast.finding = true} onkeydown={keys} />{#if !phone && !squeezed && !coast.finding}<kbd>⌘K</kbd>{/if}{#if coast.finding}<Button actionSize="small" iconShape="circle" finish="clear" contentSpec={{ icon: 'close', label: 'Close search' }} onclick={close} />{/if}</label>
   <div class="fold"><div class="list" id="found" role="listbox" aria-label="Results"><i class="glow" style:translate={`0 ${pick * 52}px`} class:none={!found.length}></i>
     {#each found as h, i (h.id)}<button type="button" role="option" aria-selected={i === pick} tabindex={coast.finding ? 0 : -1} data-art-host onpointermove={() => pick = i} onclick={e => run(h, e)}>
@@ -36,6 +36,6 @@
   .list > button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; padding: 0 12px 0 8px; border: 0; background: none; cursor: pointer; pointer-events: auto; border-radius: 16px; } .two { flex: 1; } img, .ic { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; display: grid; place-items: center; flex: none; } .ic { background: rgb(255 255 255 / .1); } .ic :global(svg) { width: 18px; } .kind :global(svg) { width: 16px; height: 16px; display: block; opacity: .7; }
   .glow { position: absolute; inset: 0 6px auto; height: 52px; border-radius: 16px; background: rgb(255 255 255 / .1); transition: translate var(--move); } .none { display: none; } .empty { display: flex; align-items: center; justify-content: space-between; height: 52px; padding-inline: 10px; pointer-events: auto; } .empty strong { font: var(--title); }
   u { width: 40px; height: 24px; box-sizing: border-box; border-radius: 99px; background: rgb(255 255 255 / .18); padding: 3px; transition: background var(--action-feedback); } u::after { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: translate var(--move); } u.on { background: var(--live); } u.on::after { translate: 16px 0; }
-  .phone.squeezed:not(.open) { opacity: 0; pointer-events: none; } .phone { top: 16px; left: 64px; translate: 0 0; width: var(--middle); } .phone.open { left: 16px; width: calc(100vw - 32px); }
+  .command.away { opacity: 0; pointer-events: none; } .phone.squeezed:not(.open) { opacity: 0; pointer-events: none; } .phone { top: 16px; left: 64px; translate: 0 0; width: var(--middle); } .phone.open { left: 16px; width: calc(100vw - 32px); }
   @media (pointer: coarse) { input { font-size: 16px; } }
 </style>

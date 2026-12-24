@@ -18,3 +18,4 @@ Three, in `system/trail.svelte.ts`. Carry: you pressed a picture and it becomes 
 
 ## Another demo on this frame
 Copy `App.svelte`, `index.html` and `main.ts` into a new folder beside this one and import the rest from here. Add a page by giving it a kind in `coast.svelte.ts` and a case in `hub/HubPage.svelte` or `pages/AppPage.svelte`. Keep new general parts in `ui-next/system/`, with nothing from Coast in them.
+- A demo can also bring its own parts without copying the hub: set `coast.parts` (`home`, `row`, `under`, `page`) and open `{ kind: 'extra', id, name }`. Extend `Coast` and override `faces`, `face` and `card` to put someone else on the dial.

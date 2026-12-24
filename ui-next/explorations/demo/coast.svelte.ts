@@ -1,16 +1,18 @@
 // Everything the demo knows. One copy, shared by every take, so flipping a take keeps your place.
-import { getContext, setContext } from 'svelte';
+import { getContext, setContext, type Snippet } from 'svelte';
 import { Hub, type Ask, type Page as Side } from '../sidebar/system/hub.svelte';
 import { household, profiles, titles } from '../shared/data';
 import { Trail, type How } from '../../system/trail.svelte';
 
 export type Medium = 'watch' | 'listen' | 'read' | 'play';
 /** What the hub can open. The kinds the exploration parts already ask for, and a few more. */
-export type HubPage = Side | { kind: 'home' } | { kind: 'faces' } | { kind: 'activity' } | { kind: 'saved'; name: Saved };
+export type HubPage = Side | { kind: 'home' } | { kind: 'faces' } | { kind: 'activity' } | { kind: 'saved'; name: Saved } | Extra;
 /** What the app itself can show. */
 export type Page =
-  | { kind: 'place'; medium: Medium; name: string } | { kind: 'title'; id: string; part?: 'season' | 'episode' } | { kind: 'person'; id: string }
-  | { kind: 'activity' } | { kind: 'week' } | { kind: 'settings' } | { kind: 'requests' } | { kind: 'soon' } | { kind: 'friends' } | { kind: 'saved'; name: Saved };
+  | { kind: 'place'; medium: Medium; name: string } | { kind: 'title'; id: string; part?: 'season' | 'episode'; name?: string } | { kind: 'person'; id: string }
+  | { kind: 'activity' } | { kind: 'week' } | { kind: 'settings' } | { kind: 'requests' } | { kind: 'soon' } | { kind: 'friends' } | { kind: 'saved'; name: Saved } | Extra;
+/** A page another demo brings with it. */
+export type Extra = { kind: 'extra'; id: string; name: string };
 export type Saved = 'Later' | 'Lists' | 'Recently added';
 
 /** The one rule for page changes. A picture you press comes with you; the same place for someone else, or
@@ -74,8 +76,15 @@ export class Coast extends Hub {
     this.profile = id; const p = this.app.now.page; this.app.swap(p.kind === 'place' ? { ...p } : { kind: 'place', medium: this.medium, name: 'For You' }); this.place = p.kind === 'place' ? p.name : 'For You';
   }
   leave() { this.joined = false; }
+  /** What another demo adds: a different first page, a row under what is live, something under the chosen face, and its own pages. */
+  parts = $state.raw<{ home?: Snippet; row?: Snippet; under?: Snippet; page?: Snippet<[id: string, full: boolean]> }>({});
+  /** Who is on the dial, who is in front, and what the header calls them. */
+  get faces(): Home[] { return household; }
+  get face() { return this.profile; }
+  get card() { return { name: this.me.name, line: { online: 'Online', away: 'Away', busy: 'Busy', offline: 'Hidden' }[this.status] }; }
   override stop() { super.stop(); clearInterval(this.#beat); clearTimeout(this.#said); }
 }
+export type Home = (typeof household)[number];
 export const faceArt = Object.fromEntries(household.map(p => [p.id, p.art])) as Record<string, string>;
 export const linked = profiles.map(p => p.id);
 const key = Symbol('coast');
