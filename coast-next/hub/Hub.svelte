@@ -6,7 +6,7 @@
   import type { History } from '../activity/history.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';
-  import { Hub, type HubPlace } from './hub.svelte';
+  import { Hub, type HubPlace } from './sidebar.svelte';
   import HubPill from './HubPill.svelte';
   import HubSide from './HubSide.svelte';
   import { start } from './people';

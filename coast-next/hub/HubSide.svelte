@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Button, Cell, Cells, Rows, Side, Switcher, Timeline, type NoteContent, type SidePage } from '../../coastal';
   import Mini from '../settings/Mini.svelte';
-  import type { Hub, HubPlace } from './hub.svelte';
+  import type { Hub, HubPlace } from './sidebar.svelte';
   import { people, statuses, unlock } from './people';
   let { hub, first = [] }: {
     hub: Hub;
