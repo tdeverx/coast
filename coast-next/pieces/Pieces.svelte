@@ -1,26 +1,50 @@
 <!-- The approved pieces, in every state, with the hub beside them. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Hero, Page, Section, Segmented, Stack, Text } from '../../coastal';
+  import { Button, Cell, Cells, Field, Hero, Link, Media, Options, Page, Picker, Rating, Section, Segmented, Slider, Stack, Switch, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import Hub from '../hub/Hub.svelte';
 
-  const art = from(3)[0];
-  const roomy = matchMedia('(min-width: 1100px)').matches;
-  let place = $state('watch'), sort = $state('new'), quality = $state('auto');
-  let watched = $state(true), liked = $state(false), saving = $state(false), asked = $state(true);
-  const save = () => { saving = true; setTimeout(() => (saving = false), 4000); };
+  const some = from(3).slice(0, 4), art = some[0];
+  let place = $state('watch'), sort = $state('new'), quality = $state('auto'), genre = $state('drama'), tab = $state('#films'), status = $state('online');
+  let watched = $state(true), liked = $state(false), saving = $state(false), asked = $state(true), listed = $state(false), said = $state('');
+  let next = $state(true), rain = $state(false), volume = $state(60), speed = $state(1), mine = $state(3.5);
+  let language = $state('en'), kinds = $state(['film']), timer = $state('off');
+  let title = $state('Night Ferry'), mail = $state(''), secret = $state('harbour'), day = $state('2026-12-24'), hour = $state('20:30'), about = $state('');
+  const save = () => { saving = true; setTimeout(() => (saving = false), 3000); };
   const none = () => {};
+  const known = [{ value: 'en', label: 'English' }, { value: 'nl', label: 'Dutch' }, { value: 'fr', label: 'French' }];
+  const rules = $derived([{ label: 'At least 12 letters', met: secret.length >= 12 }, { label: 'A number', met: /\d/.test(secret) }]);
 </script>
+
+{#snippet lists()}
+  {#each ['Winter evenings', 'With Rowan', 'For the train'] as name (name)}<Cell label={name} pressed={said === name} keeps onclick={() => (said = said === name ? '' : name)} />{/each}
+{/snippet}
+{#snippet share()}
+  <Cell icon="copy" label="Copy the link" onclick={none} />
+  <Cell icon="external" label="On TMDB" href="https://www.themoviedb.org" away />
+{/snippet}
+{#snippet actions()}
+  <Cell icon="plus" label="Add to a list" menu={lists} />
+  <Cell icon="share" label="Share" menu={share} />
+  <Cell icon="moon" label="Rain"><Switch bind:on={rain} /></Cell>
+  <Cell icon="info" label="Details" onclick={none} />
+  <Cell icon="trash" label="Remove" danger onclick={none} />
+{/snippet}
+{#snippet other()}<Cell label="Another"><Field bind:value={() => (known.some(({ value }) => value === language) ? '' : language), (to) => (language = to)} placeholder="Language" /></Cell>{/snippet}
+{#snippet advanced()}
+  <Cell label="Speed" value={`${speed}×`}><Slider bind:value={speed} min={0.5} max={2} step={0.25} marks says={(v) => `${v} times`} /></Cell>
+  <Cell label="Skip the intro"><Switch on /></Cell>
+{/snippet}
 
 {#snippet lead()}
   <Hero art={art.wide}>
     <Stack>
       <Text as="h1" role="hero">{art.name}</Text>
       <Stack across gap="nest">
-        <Button icon="play" label="Play" onclick={none} />
-        <Button icon="check" label="Watched" pressed={watched} onclick={() => (watched = !watched)} />
+        <Button size="large" icon="play" label="Play" onclick={none} />
+        <Button icon="plus" label="Add to list" pressed={listed} whenOn={{ icon: 'check', label: 'In your list' }} onclick={() => (listed = !listed)} />
         <Button bare icon="heart" label="Like" pressed={liked} onclick={() => (liked = !liked)} />
-        <Button bare icon="more" label="More" onclick={none} />
+        <Button bare icon="more" label="More" menu={actions} />
       </Stack>
     </Stack>
   </Hero>
@@ -30,32 +54,61 @@
   <Page hero={lead}>
     <Section title="Segments" list>
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
-      <Segmented label="Sort by" bind:value={sort} options={[{ value: 'new', label: 'New' }, { value: 'name', label: 'Name' }, { value: 'rating', label: 'Rating' }, { value: 'year', label: 'Year' }, { value: 'mine', label: 'Mine', disabled: true }]} />
-    </Section>
-    <Section title="Cells" list>
-      <Cells>
-        <Cell icon="moon" label="Sleep timer" value="Off" opens onclick={none} />
-        <Cell icon="subtitles" label="Subtitles" value="English" opens onclick={none} />
-        <Cell icon="download" label="Download" value={saving ? 'Saving' : undefined} busy={saving} onclick={save} />
-        <Cell icon="broadcast" label="Play on TV" disabled onclick={none} />
-      </Cells>
-      <Cells>
-        {#each [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low']] as [value, label] (value)}<Cell {label} pressed={quality === value} onclick={() => (quality = value)} />{/each}
-        {#if asked}
-          <Cell icon="friends" label="Rowan" line="Wants to join">
-            <Button bare material="fill" icon="check" label="Let them in" onclick={() => (asked = false)} />
-            <Button bare material="fill" icon="close" label="Not now" onclick={() => (asked = false)} />
-          </Cell>
-        {/if}
-      </Cells>
+      <Segmented label="Sort by" bind:value={sort} options={[{ value: 'new', label: 'New' }, { value: 'name', label: 'Name' }, { value: 'rating', label: 'Rating' }, { value: 'mine', label: 'Mine', disabled: true }]} />
+      <Segmented label="Genre" arrows bind:value={genre} options={['Drama', 'Comedy', 'Thriller', 'Adventure', 'Documentary', 'Animation', 'Romance', 'Mystery'].map((name) => ({ value: name.toLowerCase(), label: name }))} />
+      <Segmented label="Your status" bind:value={status} options={[{ value: 'online', label: 'Online', tone: 'success' }, { value: 'away', label: 'Away', tone: 'warning' }, { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' }]} />
+      <Segmented label="Library" value={tab} onchange={(to) => (tab = to)} options={['Films', 'Shows', 'Music'].map((name) => ({ value: `#${name.toLowerCase()}`, label: name, href: `#${name.toLowerCase()}` }))} />
     </Section>
     <Section title="Buttons">
-      <Button label="Save" icon="save" busy={saving} onclick={save} />
+      <Button label="Watched" icon="check" pressed={watched} onclick={() => (watched = !watched)} />
+      <Button label="Save" icon="save" busy={saving} whenBusy={{ icon: 'refresh', label: 'Saving' }} onclick={save} />
+      <Button label="Remove" icon="trash" danger onclick={none} />
       <Button label="Not yet" disabled onclick={none} />
+      <Button label="Open TMDB" icon="external" href="https://www.themoviedb.org" />
       <Button label="Clear" icon="sparkle" material="clear" onclick={none} />
       <Button label="Fill" icon="layers" material="fill" onclick={none} />
+      <Button size="small" label="Small" icon="star" onclick={none} />
+      <Button size="small" material="fill" label="4K" />
+      <Button size="small" sign="🎉" label="12" onclick={none} />
+    </Section>
+    <Section title="Cells" list>
+      <Cells label="Playing">
+        <Cell icon="autoplay" label="Play the next one"><Switch bind:on={next} /></Cell>
+        <Cell icon="volume" label="Volume" value={`${volume}%`}><Slider bind:value={volume} says={(v) => `${v} percent`} /></Cell>
+        <Picker icon="moon" label="Sleep timer" bind:value={timer} options={[{ value: 'off', label: 'Off' }, { value: '15', label: '15 minutes' }, { value: '30', label: '30 minutes' }, { value: 'end', label: 'End of the episode' }]} />
+        <Picker icon="subtitles" label="Subtitles" bind:value={language} more={other} options={known} />
+        <Picker icon="filter" label="Show" bind:value={kinds} empty="Everything" options={[{ value: 'film', label: 'Films' }, { value: 'show', label: 'Shows' }, { value: 'music', label: 'Music' }]} />
+        <Cell icon="settings05" label="More settings" details={advanced} />
+      </Cells>
+      <Cells label="Quality and requests">
+        {#each [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low']] as [value, label] (value)}<Cell {label} pressed={quality === value} onclick={() => (quality = value)} />{/each}
+        <Cell icon="star" label="Your rating"><Rating bind:value={mine} /></Cell>
+        {#if asked}
+          <Cell icon="friends" label="Rowan" line="Wants to join">
+            <Button bare size="small" material="fill" icon="check" label="Let them in" onclick={() => (asked = false)} />
+            <Button bare size="small" material="fill" icon="close" label="Not now" onclick={() => (asked = false)} />
+          </Cell>
+        {/if}
+        <Cell icon="download" label="Download" value={saving ? 'Saving' : undefined} busy={saving} onclick={save} />
+        <Cell icon="external" label="On TMDB" href="https://www.themoviedb.org" away />
+        <Cell icon="broadcast" label="Play on TV" disabled onclick={none} />
+      </Cells>
+      <Cells label="Something to fill in">
+        <Cell icon="film" label="Title"><Field bind:value={title} required /></Cell>
+        <Cell icon="mail" label="Email"><Field kind="email" bind:value={mail} placeholder="Optional" /></Cell>
+        <Cell icon="key" label="Password"><Field kind="password" bind:value={secret} {rules} state={rules.every(({ met }) => met) ? 'good' : 'wrong'} message={rules.every(({ met }) => met) ? 'That is a good one' : 'Not strong enough yet'} /></Cell>
+        <Cell icon="calendar" label="Date"><Field kind="date" bind:value={day} /></Cell>
+        <Cell icon="clock" label="Time"><Field kind="time" bind:value={hour} /></Cell>
+        <Cell icon="image" label="Cover"><Field kind="file" accept="image/*" /></Cell>
+        <Cell icon="list" label="About"><Field kind="lines" bind:value={about} placeholder="Optional" /></Cell>
+        <Cell icon="link" label="Invite"><Field readonly value="coast.example/i/4F7K" /></Cell>
+      </Cells>
+    </Section>
+    <Section title="Right click or hold" href="#all">
+      {#each some as film (film.name)}<Options label={film.name} menu={actions}><Media art={film.tall} name={film.name} /></Options>{/each}
+      <Link role="small" label="All of them" href="#all" />
     </Section>
   </Page>
 {/snippet}
 
-<Hub {page} open={roomy} switching={roomy} />
+<Hub {page} />

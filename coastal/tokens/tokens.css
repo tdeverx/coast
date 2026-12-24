@@ -80,7 +80,6 @@
 
 /* Worked out from the values above, never chosen. */
 :root {
-  --muted: color-mix(in srgb, currentColor var(--opacity-shade), transparent);   /* quiet text and icons, in the colour they stand in */
   --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent);
   --fill-shade: color-mix(in srgb, var(--canvas) var(--opacity-shade), transparent);
   /* How far a blur reaches in from the edge of the screen: past one control. What scrolls under it rests where it ends. */

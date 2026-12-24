@@ -8,6 +8,8 @@ One size, one stroke: a little heavier than the text beside it. The pictures are
 | --- | --- | --- | --- |
 | `name` | `IconName` | required |  |
 | `tone` | `'success' \| 'warning' \| 'danger'` |  | How it went. Only for news of that, and next to words that say it too. |
+| `on` | `boolean` | `false` | Filled in, where the picture is one closed shape, like a heart. The others stay as they are. |
+| `turned` | `boolean` |  | Turns a quarter round and back, like the arrow of something that opens in place. |
 
 <!-- /options -->
 

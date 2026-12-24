@@ -65,7 +65,7 @@ export interface LensMachine {
    */
   release(commit: boolean, now?: number): number;
   /** The selection changed from outside (keyboard, a controlled value). */
-  select(index: number, animate?: boolean): void;
+  select(index: number, animate?: boolean, now?: number): void;
   /** Advance by `dt` seconds; `now` is performance.now() in ms. */
   advance(dt: number, now: number): LensFrame;
   readonly selected: number;
@@ -79,20 +79,28 @@ export interface LensMachine {
  */
 export type LensProfile = "tabBar" | "segmented";
 
+/** Coast: how much higher the lifted lens is than the pill it comes from, by the height of the bar. */
+const lensRise = (bar: number, pill: number) => Math.max(0, bar * config.overBar - pill);
+
 export function createLensMachine(
   initial: LensLayout,
   selected: number,
-  options: { reducedMotion?: () => boolean; profile?: LensProfile } = {},
+  options: { reducedMotion?: () => boolean; profile?: LensProfile;
+    /** Coast: the bar moves like a tab bar, the lens switches like the segmented control: it rises and leaves when the finger lifts, also for a key. */
+    calm?: boolean } = {},
 ): LensMachine {
   let layout = initial;
   const reduced = () => options.reducedMotion?.() ?? false;
   const quiet = options.profile === "segmented";
+  const calm = quiet || !!options.calm;
 
   const lift = createLensLift(false);
   const flex = createDeform();
   const platter = createPressMachine(options);
   platter.size(layout.bar.width, layout.bar.height);
-  const outset = quiet ? 24 : 16;
+  // Coast: in a tab bar the lens grows with the size of the bar, just as much to the sides as up and down.
+  const rise = (high: number) => (quiet ? 16 : lensRise(layout.bar.height, high));
+  const outset = (high: number) => (quiet ? 24 : rise(high));
 
   const centre = (index: number): number => {
     const seg = layout.segments[clamp(index, 0, Math.max(0, layout.segments.length - 1))];
@@ -224,7 +232,7 @@ export function createLensMachine(
       if (!quiet && !reduced())
         platter.press({ x: point.x - layout.bar.x, y: point.y - layout.bar.y });
       // Only a grab of the selected segment initiates free sliding.
-      if (quiet && selected !== index && !reduced()) return;
+      if (calm && selected !== index && !reduced()) return;
       travel(index, centre(index), config.settle);
       if (!reduced()) lift.press(now);
     },
@@ -246,8 +254,8 @@ export function createLensMachine(
         return;
       }
       if (next >= 0) contact.highlighted = next;
-      if (quiet && contact.index !== selected && !reduced()) return;
       if (!quiet && !reduced()) platter.move({ x: point.x - bar.x, y: point.y - bar.y });
+      if (calm && contact.index !== selected && !reduced()) return;
       if (delta === 0 && !contact.dragged) return;
       contact.dragged = true;
       const raw = centre(contact.index) + delta;
@@ -264,24 +272,26 @@ export function createLensMachine(
       contact = null;
       if (!quiet) platter.release();
       if (commit && !layout.disabled?.[highlighted] && layout.segments[highlighted]) {
-        if (quiet && selected !== highlighted && !lift.raised && !reduced()) lift.press(now);
+        if (calm && selected !== highlighted && !lift.raised && !reduced()) lift.press(now);
         selected = highlighted;
       }
       travel(selected, centre(selected), config.settle);
       waitingForArrival =
-        !quiet && lift.raised && Math.abs(x.value - x.target) >= config.releaseDistance;
+        !calm && lift.raised && Math.abs(x.value - x.target) >= config.releaseDistance;
       if (!waitingForArrival) lift.release(now);
       return selected;
     },
-    select(index, animate = true) {
+    select(index, animate = true, now = performance.now()) {
       if (contact) return;
+      const rises = !!options.calm && animate && index !== selected && !reduced();
       selected = index;
+      if (rises) lift.press(now);
       travel(index, centre(index), config.settle, animate);
       if (!animate || reduced()) {
         waitingForArrival = false;
         lift.reset(false);
         flex.reset();
-      }
+      } else if (rises) lift.release(now);
     },
     advance(dt, now) {
       if (reduced()) {
@@ -311,15 +321,15 @@ export function createLensMachine(
         flex.advance(
           dt,
           body.x + (x.value - bar.x) * sx,
-          width.target + outset * model,
-          face.height + 16 * model,
+          width.target + outset(face.height) * model,
+          face.height + rise(face.height) * model,
         );
       else flex.reset();
       const selection = fromBox({
         x: body.x + (x.value - bar.x + flex.offset) * sx,
         y: body.y + (face.y - bar.y) * sy,
-        width: (width.value + outset * lift.expansion) * flex.sx * sx,
-        height: (face.height + 16 * lift.expansion) * flex.sy * sy,
+        width: (width.value + outset(face.height) * lift.expansion) * flex.sx * sx,
+        height: (face.height + rise(face.height) * lift.expansion) * flex.sy * sy,
       });
       const hoverFace = faceAt(hover.x.value);
       const hoverBox: Box = {
@@ -445,16 +455,17 @@ export function lensRoom(
   const bar = layout.bar;
   const floating = profile === "tabBar";
 
-  const lensHeight = pill + 16;
+  const rise = (high: number) => (floating ? lensRise(bar.height, high) : 16);
+  const lensHeight = pill + rise(pill);
   // faceAt interpolates both edges between segments. The large lift is critical
-  // (+16), and Flex targets at most 1.15 + (1.15 - .75) / 3. Allow 1.4
+  // (+16 at the reference's size), and Flex targets at most 1.15 + (1.15 - .75) / 3. Allow 1.4
   // through its spring, including a reversal from the opposite soft limit.
   const centre = bar.y + bar.height / 2;
   let half = bar.height / 2;
   for (const s of layout.segments)
-    half = Math.max(half, Math.abs(s.y + s.height / 2 - centre) + (s.height + 16) * 0.7);
+    half = Math.max(half, Math.abs(s.y + s.height / 2 - centre) + (s.height + rise(s.height)) * 0.7);
   if (floating) half = pressedHalfHeight(bar.width, bar.height, half, travel);
-  const widest = Math.max(0, ...layout.segments.map((s) => s.width)) + (floating ? 16 : 24);
+  const widest = Math.max(0, ...layout.segments.map((s) => s.width)) + (floating ? rise(pill) : 24);
   // Allow for the Flex translation and scaling as well as end overscroll.
   const overhang = Math.max((lensHeight * 1.4 - bar.height) / 2, widest * 0.26 + 12);
   return {

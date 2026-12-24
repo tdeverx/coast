@@ -11,6 +11,8 @@
   import { linkTo } from '../materials/linked.svelte';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, reading, type LayerName } from '../tokens/layers';
+  import Menu from './Menu.svelte';
+  import { provideMenus } from './menus.svelte';
   import '../tokens/tokens.css';
   import '../tokens/corners.css';
   import '../tokens/ends.css';
@@ -22,6 +24,7 @@
     highlight?: string;
   } & Partial<Record<LayerName, Snippet>> = $props();
   provideHighlight(() => highlight);
+  const menus = provideMenus();
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && !!filled[layer.name]));
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
@@ -38,6 +41,8 @@
     {@const content = filled[layer.name]}
     <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} style:z-index={z} inert={z < cover}>
       {@render content?.()}
+      <!-- Whatever opens one, a menu stands here. -->
+      {#if layer.name === 'menu'}{#each menus.list as { id, label, cells, from, here, returns } (id)}<Menu {label} {cells} {from} {here} {returns} onleave={() => menus.leave(id)} ongone={() => menus.gone(id)} />{/each}{/if}
     </div>
   {/each}
 </MaterialScene>

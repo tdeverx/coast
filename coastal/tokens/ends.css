@@ -4,6 +4,10 @@
                                   by half of what is extra, because there the curve takes more of the side away
    `Surface` works out how far that is and hands it down as `--outer-ink`. A line says `data-ends`, and what stands first and last in it
    is moved in when it is ink. What has a body says so with `data-body`. A line in a line only counts once.
-   In a panel things stand under each other, so there every one of them is both (`data-ends="all"`). */
+   In a panel things stand under each other, so there every one of them is both (`data-ends="all"`).
+   A small button is lower than its line, so it stands further in, by as much as there is over and under it. One that shows no body
+   until it is pointed at goes on to where its icon ends with the ink of the other lines. */
 [data-ends] > :first-child:not([data-body], [data-ends], :has([data-body], [data-ends])), [data-ends='all'] > :not([data-body], [data-ends], :has([data-body], [data-ends])) { margin-inline-start: var(--outer-ink, 0px); }
 [data-ends] > :last-child:not([data-body], [data-ends], :has([data-body], [data-ends])), [data-ends='all'] > :not([data-body], [data-ends], :has([data-body], [data-ends])) { margin-inline-end: var(--outer-ink, 0px); }
+[data-ends] > :is([data-size='small']:last-child, :last-child:has(> [data-size='small']:last-child, > * > [data-size='small']:last-child)) { margin-inline-end: calc(var(--space-nest) - var(--space-tight)); }
+[data-ends] > :is([data-size='small'][data-material='none'][data-shape='circle']:last-child, :last-child:has(> [data-size='small'][data-material='none'][data-shape='circle']:last-child, > * > [data-size='small'][data-material='none'][data-shape='circle']:last-child)) { margin-inline-end: calc(var(--outer-ink, 0px) - (var(--size-control) - 2 * var(--space-nest) - var(--size-icon)) / 2); }

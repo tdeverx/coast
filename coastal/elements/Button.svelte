@@ -2,34 +2,85 @@
   The one button: an icon, a word, or both. Light passes through what it says while it is pointed at, on or busy.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { useInside, useOpener } from '../layout/menus.svelte';
   import Shimmer from '../materials/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Stack from '../layout/Stack.svelte';
+  import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { label, icon, bare = false, wide = false, material = 'glass', pressed, disabled, busy, connected, onclick }: {
+  type Says = { icon?: IconName; label?: string };
+  let { label, icon, sign, bare = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tone, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
+    /** An emoji in place of the icon, for a reaction. */
+    sign?: string;
     /** The icon alone, in a circle. */
     bare?: boolean;
     /** As wide as there is room. Without it, as wide as what it says. */
     wide?: boolean;
+    /** Small is for a badge or a control in a line. Large is for the one thing a screen is about. */
+    size?: 'small' | 'normal' | 'large';
     /** Glass on its own, clear over a picture that should stay sharp, a fill or nothing inside glass. */
     material?: 'glass' | 'clear' | 'fill' | 'none';
     /** On or off, for one that switches. */
     pressed?: boolean;
+    /** What it shows instead while it is on. With another label the words tell it is on. */
+    whenOn?: Says;
     disabled?: boolean;
-    /** Is doing it. It keeps its size and its words. */
+    /** Is doing it. It keeps the keyboard, and its size unless `whenBusy` says something else. */
     busy?: boolean;
+    /** What it shows instead while it is busy. */
+    whenBusy?: Says;
+    /** Takes something away or cannot be undone. */
+    danger?: boolean;
+    /** How it went, in its icon. Only next to words that say it too. */
+    tone?: 'success' | 'warning' | 'danger';
+    /** A few words more, shown when a pointer rests on it. A bare one shows its label by itself. */
+    hint?: string;
+    /** The colour of its light, like one taken from a picture. */
+    colour?: string;
     /** One with its neighbour in a `Group`, or pulled away from it. */
     connected?: boolean;
-    onclick: (event: MouseEvent) => void;
+    /** Goes there: a real link, that opens in a new tab like any other. */
+    href?: string;
+    /** Sends the form it stands in. */
+    submit?: boolean;
+    /** The id of the form it sends, when it stands outside it. */
+    form?: string;
+    /** `Cell`s that come up next to it when it is pressed. */
+    menu?: Snippet;
+    /** What it opens, when that is not its own `menu`. */
+    opens?: 'menu' | 'dialog';
+    /** Whether what it opens is open. An arrow as its icon turns along. */
+    open?: boolean;
+    /** The id of what it opens, when that is on the page. */
+    controls?: string;
+    /** Without this, `href`, `submit` or `menu` it is a badge: it says something and cannot be pressed. */
+    onclick?: (event: MouseEvent) => void;
   } = $props();
+  let element = $state<HTMLElement>();
+  const opener = useOpener(() => ({ label, menu, element })), inside = useInside();
+  const now = $derived<Says>({ ...(pressed && whenOn), ...(busy && whenBusy) });
+  const says = $derived(now.label ?? label), picture = $derived(sign ? undefined : now.icon ?? icon);
+  const isOpen = $derived(menu ? opener.open : open);
+  const press = $derived(onclick || menu ? (event: MouseEvent) => {
+    onclick?.(event);
+    if (menu) opener.toggle();
+    // An action in a menu is the end of it. One that switches can be looked at.
+    else if (pressed === undefined && !event.defaultPrevented) inside?.close();
+  } : undefined);
 </script>
 
-<Surface {material} shape={bare ? 'circle' : 'round'} fit={!wide && !bare} label={bare ? label : undefined} {pressed} {disabled} {busy} {connected} {onclick}>
-  <span class="middle"><Shimmer><Stack across gap="nest">{#if icon}<Icon name={icon} />{/if}{#if !bare}<Text>{label}</Text>{/if}</Stack></Shimmer></span>
+<Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
+  {pressed} {disabled} {busy} {danger} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
+  <span class="middle"><Shimmer {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
+    {#if sign}<Text>{sign}</Text>{/if}
+    {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
+    {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
+  </Stack></Shimmer></span>
 </Surface>
 
 <style>
