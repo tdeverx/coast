@@ -16,6 +16,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `onskip` | `() => void` |  | On to the next one. Only for a song. |
 | `onstop` | `() => void` | required |  |
 | `onseek` | `(seconds: number) => void` | required | Go there, in seconds. |
+| `onfull` | `() => void` |  | Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. |
 | `children` | `Snippet` | required | The `Pill`. |
 
 <!-- /options -->
@@ -46,3 +47,4 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
+- `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.

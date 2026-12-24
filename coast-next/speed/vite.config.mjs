@@ -1,6 +1,10 @@
 // The For You page with stopwatches in the glass, for coast-next/speed/run.ts. Nothing here ships.
+// SPEED_PAGE=full-player times the full screen player on its own page instead.
 import { resolve } from 'node:path';
-import base from '../vite.config.mjs';
+import page from '../vite.config.mjs';
+import player from '../full-player/vite.config.mjs';
+
+const full = process.env.SPEED_PAGE === 'full-player', base = full ? player : page;
 
 /** Puts `to` in place of `from`, and says so when the code it measures has changed. */
 const swap = (code, from, to) => {
@@ -12,6 +16,7 @@ const stopwatch = {
   name: 'stopwatch', enforce: 'pre',
   transform(code, id) {
     if (id.endsWith('for-you/main.ts')) return `import '../speed/measure';\n${code}`;
+    if (full && id.endsWith('full-player/main.ts')) return `import '../speed/measure';\ndocument.documentElement.dataset.speed = 'player';\n${code}`;
     // A history as long as a real one gets. The same made-up notes over and over, further and further back.
     if (items && id.endsWith('activity/history.svelte.ts')) return swap(code, 'this.moments = past.map(([ago, id]) => this.#moment(kinds.get(id)!, this.now - ago * minute));',
       `this.moments = Array.from({ length: ${items} }, (_, i) => { const [ago, id] = past[i % past.length]!, kind = kinds.get(id)!, turn = Math.floor(i / past.length);

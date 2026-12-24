@@ -1,11 +1,13 @@
 <!--
   Where something is, on one line from its start to its end. Press or drag along it to go somewhere else.
+  With chapters the line is cut where each begins.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { clock } from './note';
+  import type { Chapter } from './playing';
 
-  let { label, at, length, onseek, moving = $bindable() }: {
+  let { label, at, length, onseek, chapters = [], disabled = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
     label: string;
     /** Where it is, in seconds. */
@@ -14,36 +16,52 @@
     length: number;
     /** Hears where to go, once it is let go. */
     onseek: (seconds: number) => void;
+    /** The line is cut where each of them begins. */
+    chapters?: Chapter[];
+    /** It still says where it is, and cannot be moved, like when someone else has the controls. */
+    disabled?: boolean;
     /** Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. */
     moving?: number;
+    /** What a mouse points at, in seconds, to say what is there. Nothing while none does. */
+    pointing?: number;
   } = $props();
   const now = $derived(Math.min(length, Math.max(0, moving ?? at)));
 
-  const done: Attachment<HTMLElement> = (node) => { node.style.setProperty('--done', String(length ? now / length : 0)); };
+  /** From where to where each part goes. Without chapters it is one. */
+  const parts = $derived.by(() => {
+    const cuts = [0, ...chapters.map(({ at }) => at).filter((at) => at > 0 && at < length), length];
+    return cuts.slice(1).map((to, i) => ({ from: cuts[i]!, to }));
+  });
+  const done = ({ from, to }: { from: number; to: number }): Attachment<HTMLElement> => (node) => {
+    node.style.setProperty('--long', String(length ? (to - from) / length : 1));
+    node.style.setProperty('--done', String(to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 0));
+  };
   const drag: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     const read = (event: PointerEvent) => { const box = node.getBoundingClientRect(); return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * length; };
     // What holds it may stretch along with a hand. This one goes along the line instead.
-    node.addEventListener('pointerdown', (event) => { if (event.button) return; event.stopPropagation(); node.setPointerCapture(event.pointerId); moving = read(event); }, { signal });
-    node.addEventListener('pointermove', (event) => { if (moving !== undefined && node.hasPointerCapture(event.pointerId)) moving = read(event); }, { signal });
+    node.addEventListener('pointerdown', (event) => { if (event.button || disabled) return; event.stopPropagation(); node.setPointerCapture(event.pointerId); moving = read(event); }, { signal });
+    node.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') pointing = read(event); if (moving !== undefined && node.hasPointerCapture(event.pointerId)) moving = read(event); }, { signal });
     node.addEventListener('pointerup', () => { if (moving !== undefined) onseek(moving); moving = undefined; }, { signal });
+    node.addEventListener('pointerleave', () => { pointing = undefined; }, { signal });
     node.addEventListener('pointercancel', () => { moving = undefined; }, { signal });
-    return () => stop.abort();
+    return () => { stop.abort(); pointing = undefined; };
   };
   const steps: Record<string, number> = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10, PageDown: -60, PageUp: 60, Home: -Infinity, End: Infinity };
   function key(event: KeyboardEvent) {
     const by = steps[event.key];
-    if (by === undefined) return;
+    if (by === undefined || disabled) return;
     event.preventDefault();
     onseek(Math.min(length, Math.max(0, at + by)));
   }
 </script>
 
-<div class="scrubber" role="slider" tabindex="0" aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} {@attach drag} {@attach done}><i></i></div>
+<div class="scrubber" role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} {@attach drag}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */
-  .scrubber { --done: 0; position: relative; display: grid; align-items: center; height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
-  .scrubber::before { content: ''; grid-area: 1 / 1; height: var(--space-tight); border-radius: var(--radius-round); background: var(--fill-quiet); }
-  i { grid-area: 1 / 1; height: var(--space-tight); width: calc(100% * var(--done)); min-width: var(--space-tight); border-radius: var(--radius-round); background: currentColor; }
+  .scrubber { display: flex; align-items: center; gap: var(--space-tight); height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
+  .scrubber[aria-disabled] { cursor: default; }
+  .part { --done: 0; --long: 1; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
+  i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: currentColor; }
 </style>

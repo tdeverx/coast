@@ -17,9 +17,10 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
+  import { useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
 
-  let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, children }: {
+  let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -39,22 +40,24 @@
     onstop: () => void;
     /** Go there, in seconds. */
     onseek: (seconds: number) => void;
+    /** Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. */
+    onfull?: () => void;
     /** The `Pill`. */
     children: Snippet;
   } = $props();
-  const { fade, follow, share } = useMotion();
+  const { fade, follow, share } = useMotion(), flight = useFlight();
   /** How far open it is before there is room for what comes out. */
   const ROOM = { film: 0.4, song: 0.7 };
   /** Less of it than this is only the light along its rim, a line. */
   const FLAT = 0.02;
 
   let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false);
-  let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0 });
+  let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0, edge: 0, tight: 0, screen: 0 });
 
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  const here = $derived(!!playing && shown && !flight.open), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
   provideCorner({
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here; },
@@ -69,7 +72,19 @@
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
   const whole = useWhole(() => here, () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 }));
 
-  let stand = $state<HTMLElement>();
+  let stand = $state<HTMLElement>(), picture = $state<HTMLElement>();
+  /** Where the picture is, for the full player, which it goes over to. Coming back, it is where it will be, as the frame still has to open. */
+  $effect(() => {
+    if (!sizes.panel) return;
+    const place = (back: boolean) => {
+      if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
+      const { panel, row, nest, gap, edge, tight, screen } = sizes, wide = pinned && !small ? panel : corner.width + 2 * nest;
+      const high = !(pinned && !small) ? row : song ? 2 * row + gap : (panel * 9) / 16;
+      return { left: screen - edge - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };
+    };
+    flight.place = place;
+    return () => { if (flight.place === place) flight.place = undefined; };
+  });
   /** The glass of the pill itself, not of what hangs out of it. */
   const pill = $derived(stand?.querySelector('[data-lg-whole]')?.closest('[data-coast-liquid-material]'));
 
@@ -80,7 +95,7 @@
       const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name));
       const panel = size('--size-panel');
       small = screen.clientWidth < 2 * panel;
-      sizes = { panel: Math.min(panel, screen.clientWidth - 2 * size('--space-edge')), row: size('--height-row'), nest: size('--space-nest'), gap: size('--space-gap') };
+      sizes = { panel: Math.min(panel, screen.clientWidth - 2 * size('--space-edge')), row: size('--height-row'), nest: size('--space-nest'), gap: size('--space-gap'), edge: size('--space-edge'), tight: size('--space-tight'), screen: screen.clientWidth };
     };
     return resized(read, screen);
   };
@@ -115,8 +130,8 @@
   <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" class:flat inert={!here}>
-        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
-          <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
+        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
+          <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => here, 'push')}>
             <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->

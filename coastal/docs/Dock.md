@@ -8,7 +8,7 @@ Stands one thing in its layer, one panel wide and always the same distance from 
 | --- | --- | --- | --- |
 | `at` | `'bottom' \| 'center' \| 'left' \| 'top'` | required | Middle of the foot, middle of the screen, the foot of the left side, or middle of the top. |
 | `wide` | `boolean` | `false` | From edge to edge instead of one panel wide. |
-| `above` | `boolean` | `false` | Leaves the strip along the bottom free, for the player. |
+| `above` | `boolean \| number` | `false` | Leaves the strip along the bottom free, for the player. Or this much of it, in px, and it goes along when that changes. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->

@@ -108,10 +108,40 @@ async function activity() {
   return { phases, sizes: { before, open, closed } };
 }
 
+/** The full screen player on its own page: opened, with its controls, resting, its shelf, and back. */
+async function player() {
+  const named = (name: string) => [...document.querySelectorAll<HTMLElement>('button')].find((one) => (one.ariaLabel ?? one.textContent?.trim()) === name && !one.closest('[inert]'))!;
+  const size = () => ({ elements: document.querySelectorAll('*').length, glass: document.querySelectorAll('[data-coast-liquid-material]').length });
+  const wake = () => document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+  const phases = [], before = size();
+  let open = before;
+  for (const [what, shelf] of [['Film', ''], ['Series', 'Episodes'], ['Music', 'Up next']] as const) {
+    phases.push(await phase(`${what} opens`, 1000, once(() => named(what).click())));
+    await rest(800); open = size();
+    phases.push(await phase(`${what} plays, controls`, 1500, () => {}));
+    if (shelf) {
+      phases.push(await phase(`${what} shelf opens`, 800, once(() => named(shelf).click())));
+      await rest(500); named(shelf).click(); await rest(900);
+    } else {
+      await rest(4500);
+      phases.push(await phase('Film plays, at rest', 2000, () => {}));
+      wake(); await rest(700);
+    }
+    phases.push(await phase(`${what} closes`, 1000, once(() => named('Back to the page').click())));
+    await rest(1200);
+  }
+  return { phases, sizes: { before, open, closed: size() } };
+}
+
 export async function measure() {
   const card = document.createElement('canvas').getContext('webgl2');
   const info = card?.getExtension('WEBGL_debug_renderer_info');
   const result = { browser: navigator.userAgent, card: String(card?.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : card.RENDERER)), size: [innerWidth, innerHeight, devicePixelRatio], runs: [] as unknown[] };
+  if (document.querySelector('[data-speed=player]')) {
+    await rest(2500);
+    for (const wait of [false, true]) { speed.wait = wait; result.runs.push({ waitsForCard: wait, ...(await player()) }); }
+    return result;
+  }
   // Someone who scrolls right away, while the glass still gets its shaders ready and the first trailer starts.
   const early = await phase('first seconds', 8000, (at) => scrollTo(0, (1 - Math.cos(at * Math.PI * 6)) * 200));
   // `?speed=activity` leaves out all but that.

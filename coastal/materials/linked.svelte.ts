@@ -330,12 +330,14 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
  * `hear` is told the share on the way, `gone` that it is back at 0. `carries` is glass that stands in it: nearly there it gets
  * the speed the middle of this had, whichever way that goes, as glass does that splits off or joins: pulled along when this grows, hit when it shrinks.
  */
-function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear, carries }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here, { gone, hear, carries }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
     const write = () => { node.style.setProperty(name, clock.value.toFixed(4)); hear?.(clock.value); };
     $effect(() => {
       const target = Number(there());
+      // Held somewhere between the two by a finger.
+      if (target > 0 && target < 1) { fresh = false; clock.set(target); return link.run(() => { write(); return false; }); }
       if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
       const from = clock.value, start = middle(node);
       let top = 0, passed = !carries || Math.abs(target - from) < 1 - SNAPS;
@@ -456,13 +458,16 @@ function takesSideways(from: Element, until: Element) {
 /**
  * Follows a finger to the right, back to where a side came from. `held` hears how far of the way that is, from 0 to 1, for
  * everything that comes and goes along with it. Let go past a third of its width, or with a flick, it goes away.
+ * Or down, for something that has the whole screen: the same with its height.
  */
-function swipeAway(held: (share: number) => void, away: () => void): Attachment<HTMLElement> {
+function swipeAway(held: (share: number) => void, away: () => void, way: 'right' | 'down'): Attachment<HTMLElement> {
   return (node) => {
-    const stop = new AbortController(), { signal } = stop;
-    let start: { id: number; x: number; y: number; far: number } | undefined, holds = false, swiped = false, trail: { x: number; at: number }[] = [];
+    const stop = new AbortController(), { signal } = stop, down = way === 'down', size = () => (down ? node.offsetHeight : node.offsetWidth);
+    const along = (event: PointerEvent) => (down ? event.clientY : event.clientX);
+    let start: { id: number; x: number; y: number; from: number; far: number } | undefined, holds = false, swiped = false, trail: { to: number; at: number }[] = [];
     /** How far away its place in the CSS is. */
     const whole = () => {
+      if (down) return size();
       const now = node.style.translate;
       node.style.removeProperty('translate');
       const far = parseFloat(getComputedStyle(node).translate) || node.offsetWidth;
@@ -472,7 +477,7 @@ function swipeAway(held: (share: number) => void, away: () => void): Attachment<
     node.addEventListener('pointerdown', (event) => {
       swiped = false;
       if (event.pointerType === 'mouse' || !event.isPrimary || takesSideways(event.target as Element, node)) return;
-      start = { id: event.pointerId, x: event.clientX, y: event.clientY, far: whole() };
+      start = { id: event.pointerId, x: event.clientX, y: event.clientY, from: along(event), far: whole() };
       trail = [];
     }, { signal });
     node.addEventListener('pointermove', (event) => {
@@ -480,26 +485,26 @@ function swipeAway(held: (share: number) => void, away: () => void): Attachment<
       const x = event.clientX - start.x, y = event.clientY - start.y;
       if (!holds) {
         if (Math.hypot(x, y) < 10) return;
-        if (x < 2 * Math.abs(y)) return void (start = undefined);
+        if (down ? y < 2 * Math.abs(x) : x < 2 * Math.abs(y)) return void (start = undefined);
         // Whatever was being pressed under the finger no longer is.
         if (event.target !== node) event.target?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, bubbles: false }));
         holds = true;
-        start.x = event.clientX;
-        trail = [{ x: event.clientX, at: event.timeStamp }];
+        start.from = along(event);
+        trail = [{ to: along(event), at: event.timeStamp }];
         node.setPointerCapture(event.pointerId);
         return;
       }
-      trail = [...trail.filter(({ at }) => event.timeStamp - at < 80), { x: event.clientX, at: event.timeStamp }];
-      held(Math.min(0.999, Math.max(0, x / start.far)));
+      trail = [...trail.filter(({ at }) => event.timeStamp - at < 80), { to: along(event), at: event.timeStamp }];
+      held(Math.min(0.999, Math.max(0, (along(event) - start.from) / start.far)));
     }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) node.addEventListener(name, (event) => {
       if (start?.id !== event.pointerId) return;
-      const x = event.clientX - start.x, first = trail[0], time = first ? event.timeStamp - first.at : 0;
+      const by = along(event) - start.from, first = trail[0], time = first ? event.timeStamp - first.at : 0;
       start = undefined;
       if (!holds) return;
       holds = false; swiped = true;
-      const speed = time > 0 ? (event.clientX - first.x) / time : 0;
-      if (name === 'pointerup' && speed > -0.2 && (x > node.offsetWidth / 3 || speed > 0.5)) away();
+      const speed = time > 0 ? (along(event) - first.to) / time : 0;
+      if (name === 'pointerup' && speed > -0.2 && (by > size() / 3 || speed > 0.5)) away();
       held(0);
     }, { signal });
     // What was swiped was not pressed.
@@ -549,7 +554,7 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
- * `swipe` lets a finger push a side back to where it came from: hand `slide` what it hears, as how far it still is here.
+ * `swipe` lets a finger push a side back to where it came from, or pull down what has the whole screen: hand `slide` or `share` what it hears, as how far it still is here.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
@@ -559,7 +564,7 @@ export function useMotion() {
     widen: (element: () => HTMLElement | undefined, open: () => boolean) => widen(link, element, open),
     size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, slide, here, also),
-    fade: (here: () => boolean, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
+    fade: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
     focus: (here: () => boolean, on: MotionName = 'refocus', also?: Also) => comeAndGo(link, on, focus, here, also),
     page: (where: () => -1 | 0 | 1, gone?: () => void) => pageOf(link, where, gone),
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
@@ -567,7 +572,7 @@ export function useMotion() {
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
-    swipe: (held: (share: number) => void, away: () => void) => swipeAway(held, away),
-    share: (name: `--${string}`, there: () => boolean, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
+    swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
+    share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };
 }

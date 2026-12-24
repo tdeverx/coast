@@ -7,7 +7,7 @@ Says one thing at the foot of the screen, with no box, like a subtitle. The rest
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `notes` | `NoteContent[]` | required | Everything there is to say, the newest first. |
-| `above` | `boolean` | `false` | Leaves the strip along the bottom free, for the player. |
+| `above` | `boolean \| number` | `false` | Leaves the strip along the bottom free, for the player. Or this much of it, in px, like what the controls of a `FullPlayer` take. |
 | `aside` | `boolean` | `false` | Leaves the right side free while it is open. Where that leaves no room at all, it waits. |
 | `onleave` | `(note: NoteContent) => void` | required | This one has been said, or was sent away. Take it out of `notes`. |
 | `saying` | `NoteContent` | `$bindable()` | The one on screen right now, to pass on to the `Edge` it stands on. |

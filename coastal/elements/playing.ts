@@ -13,4 +13,7 @@ export type Playing = {
   at: number;
   /** How long it is, in seconds. */
   length: number;
+  /** Its parts, in order, and where each begins, in seconds. */
+  chapters?: Chapter[];
 };
+export type Chapter = { at: number; title: string };
