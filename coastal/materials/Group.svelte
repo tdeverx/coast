@@ -14,11 +14,9 @@
     at?: 'middle' | 'top';
     children: Snippet;
   } = $props();
-  // One of them growing can move the whole group. Steady keeps the glass that is shown in its place until the new one is drawn.
-  const options = $derived({ ...drawn(material), steady: true });
 </script>
 
-<GlassGroup class="coastal-group" data-gap={gap} data-at={at} {options}>{@render children()}</GlassGroup>
+<GlassGroup class="coastal-group" data-gap={gap} data-at={at} options={drawn(material)}>{@render children()}</GlassGroup>
 
 <style>
   :global(.coastal-group) { display: flex; align-items: center; width: max-content; }
