@@ -88,7 +88,9 @@ What closes is taken away, not only hidden, once it is out of sight. What stands
 
 Glass that stands side by side on the same `Plane` shares one backdrop. Glass on top of other glass takes one more, as big as the screen, so do not stack more of it than has to be seen through.
 
-`coast-next/speed` times a page in a real browser, with a history of any length (`SPEED_ITEMS=300`), and fails when a longer one makes the page bigger or when the glass draws without a reason.
+What scrolls past under a pointer that lies still is not pointed at. Otherwise every row would lift, tint and shine on its way, and the glass is drawn for all of it. It hears of the pointer when the scroll ends. `pointed()` in `materials/pointed.ts` is the one way to know, and the check refuses `pointerenter` and `:hover` anywhere else.
+
+`coast-next/speed` times a page in a real browser, with a history of any length (`SPEED_ITEMS=300`), and scrolls it with a mouse lying on the rows too, and fails when a longer one makes the page bigger or when the glass draws without a reason.
 
 ## Notes
 

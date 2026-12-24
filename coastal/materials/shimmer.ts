@@ -1,3 +1,4 @@
+import { pointed } from './pointed';
 import { curve } from '../tokens/materials';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
 
@@ -37,16 +38,12 @@ export type Held = { over: boolean; held: boolean };
 export function follow(control: Element, tell: (state: Held) => void) {
   let over = false;
   const say = () => tell({ over, held: ['aria-pressed', 'aria-checked', 'aria-busy'].some((state) => control.getAttribute(state) === 'true') });
-  const enter = (event: Event) => { over = (event as PointerEvent).pointerType !== 'touch'; say(); };
-  const leave = () => { over = false; say(); };
   const states = new MutationObserver(say);
   states.observe(control, { attributes: true, attributeFilter: ['aria-pressed', 'aria-checked', 'aria-busy'] });
-  control.addEventListener('pointerenter', enter);
-  control.addEventListener('pointerleave', leave);
+  const past = pointed(control, (is) => { over = is; say(); });
   say();
   return () => {
     states.disconnect();
-    control.removeEventListener('pointerenter', enter);
-    control.removeEventListener('pointerleave', leave);
+    past();
   };
 }

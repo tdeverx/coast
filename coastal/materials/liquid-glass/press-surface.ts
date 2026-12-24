@@ -1,5 +1,6 @@
 // Adapted from upstream useActionPress (MIT; see vendor/LICENSE).
 import { createPressMachine, type GlassScene, type Rect } from './vendor';
+import { pointed } from '../pointed';
 import { forecast, lookAhead } from './vendor/scene/ios/forecast';
 
 function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
@@ -161,15 +162,11 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
     if (!stop) run();
     else scene.requestFrame();
   };
-  const enter = (event: PointerEvent) => { if (event.pointerType !== 'touch') hover(true); };
-  const leave = () => hover(false);
-  node.addEventListener('pointerenter', enter);
-  node.addEventListener('pointerleave', leave);
+  const past = pointed(node, hover);
 
   return { down, settle() { release(); hover(false); }, destroy() {
     touches.delete(node);
-    node.removeEventListener('pointerenter', enter);
-    node.removeEventListener('pointerleave', leave);
+    past();
     raised = false;
     release();
     cancelMotion();
