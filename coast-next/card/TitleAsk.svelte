@@ -21,7 +21,7 @@
   const at = () => new Date(`${date}T${time}`);
   let called = $state(''), taken = $state(false), server = $state('home'), sharp = $state(untrack(() => ask === 'request4k')), friend = $state('');
   let hours = $state('6'), after = $state(false), track = $state(false), made = $state(false), party = $state(false);
-  const friends = people.filter(({ id }) => id !== 'backstage' && id !== 'morgan');
+  const friends = people.filter(({ id }) => id !== 'morgan');
   const which = $derived(kind === 'series' && seasons.length ? `This asks for season${seasons.length > 1 ? 's' : ''} ${new Intl.ListFormat('en-GB').format([...seasons].sort().map(String))}.` : undefined);
 
   const sure: Partial<Record<Ask, { title: string; message: string; no?: string; yes: string; safe?: boolean; run: () => void }>> = untrack(() => ({
