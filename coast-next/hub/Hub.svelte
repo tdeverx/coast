@@ -1,7 +1,7 @@
 <!-- The whole hub: who you are and switching, what is going on, and Activity and Settings behind the buttons that break off from the pill. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Bar, Edge, Frame, Hero, Icon, Media, Page, Section, Stack, Surface, Text } from '../../coastal';
+  import { Bar, Edge, Frame, Hero, Icon, Card, Page, Section, Stack, Surface, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import type { History } from '../activity/history.svelte';
   import { from } from '../for-you/media';
@@ -33,8 +33,8 @@
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]} />{/snippet}
 {#snippet content()}
   {#if page}{@render page()}{:else}<Page hero={lead}>
-    <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
-    <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
+    <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Card art={title.tall} name={title.name} />{/each}</Section>
   </Page>{/if}
 {/snippet}
 

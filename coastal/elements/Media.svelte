@@ -1,4 +1,4 @@
-<!-- The one media card. The same height everywhere, and the shape sets the width. -->
+<!-- One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. -->
 <script lang="ts">
   import Text from './Text.svelte';
   let { art, name, shape = 'poster', size = 'card' }: {

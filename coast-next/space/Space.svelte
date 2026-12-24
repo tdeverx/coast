@@ -1,6 +1,6 @@
 <!-- Every way a line can start and end, in every piece that has lines, beside the hub. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Hero, Icon, Media, Note, Page, Section, Segmented, Stack, Surface, Text, type NoteContent } from '../../coastal';
+  import { Button, Cell, Cells, Hero, Icon, Card, Note, Page, Section, Segmented, Stack, Surface, Text, type NoteContent } from '../../coastal';
   import Spaces from '../../coastal/tools/Spaces.svelte';
   import { from } from '../for-you/media';
   import { people } from '../hub/people';
@@ -61,7 +61,7 @@
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
       <Surface material="glass" size="row"><Icon name="headphones" /><Text>Low Sun</Text></Surface>
     </Section>
-    <Section title="Carry on">{#each from(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="Carry on">{#each from(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
   </Page>
 {/snippet}
 

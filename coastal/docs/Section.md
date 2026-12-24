@@ -18,7 +18,7 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 One row of a page. Put any pieces in it, they line up and scroll together.
 
 ```svelte
-<Section title="Carry on">{#each titles as title}<Media shape="wide" art={title.art} name={title.name} />{/each}</Section>
+<Section title="Carry on">{#each titles as title}<Card shape="wide" art={title.art} name={title.name} />{/each}</Section>
 ```
 
 `list` is for rows, like notes or settings: all of them in view, in as many columns as fit.

@@ -31,6 +31,8 @@ export { default as Slider } from './elements/Slider.svelte';
 export { default as Rating } from './elements/Rating.svelte';
 export { default as Field } from './elements/Field.svelte';
 export { default as Picker } from './elements/Picker.svelte';
+export { default as Card } from './elements/Card.svelte';
+export { corners, moved, placed, type CardBadge, type Corner, type Corners } from './elements/card';
 export { default as Media } from './elements/Media.svelte';
 export { default as Note } from './elements/Note.svelte';
 export { default as Timeline } from './elements/Timeline.svelte';
