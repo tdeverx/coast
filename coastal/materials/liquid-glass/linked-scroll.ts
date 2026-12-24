@@ -1,4 +1,4 @@
-import { answerClock, type Link } from '../linked.svelte';
+import { answerClock, shifted, type Link } from '../linked.svelte';
 
 type Axis = 'x' | 'y';
 /** Wheel events have no gesture of their own. A pause this long starts a new one. */
@@ -90,11 +90,14 @@ export function linkScroll(host: HTMLElement, link: Link) {
     scroller = el;
     at = read(el);
     const end = way === 'x' ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
-    const start = at, to = Math.max(0, Math.min(end, (from ?? at) + by(el)));
+    let start = at, to = Math.max(0, Math.min(end, (from ?? at) + by(el))), before = shifted(el);
     if (link.still) { at = to; put(el); return; }
     const clock = answerClock();
     clock.to(1, host);
     gliding = { el, to, stop: link.glide((dt) => {
+      // A list above found its height. An end stays the end.
+      const by = shifted(el) - before;
+      if (by) { before += by; at += by; start += by; if (to > 0) to += by; if (gliding) gliding.to = to; }
       // Somebody else scrolled it meanwhile, like a drag of its scrollbar. Theirs goes first.
       if (Math.abs(read(el) - at) > 1) { gliding = undefined; return false; }
       const on = clock.step(dt);
