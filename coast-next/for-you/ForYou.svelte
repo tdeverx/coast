@@ -52,6 +52,7 @@
   const behind = (path: string[]) => { const { people } = hub.running, tab = tabsOf(people.me).find(({ value }) => value === path[0]); search.go({ world: 'backstage', page: path.length > 1 ? called(path, people, true) : tab?.label ?? 'Overview', path }); if (screen.phone) hub.open = false; };
   search.reaches = ([side, tab]) => side === 'you' || levelOf(hub.running.people.me, tab) !== 'hidden';
   search.leads = ([side, ...path]) => (side === 'you' ? hub.into(path) : behind(path));
+  search.meets = hub.meet;
   untrack(() => { if (at) search.leads?.(at); });
   // Whoever does not look after the server has nothing to look for there.
   $effect(() => { if (deep && !hub.admin) untrack(() => search.go({ world: 'watch', page: 'For You' })); });

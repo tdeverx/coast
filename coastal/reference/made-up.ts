@@ -21,6 +21,7 @@ const none = () => {};
 export const notes = {
   invite: { id: 'invite', title: 'June saved you a seat', line: 'Night Ferry, with Sol', faces: faces(june, sol), art: ferry.wide, left: 252, actions: [{ text: 'Join', main: true, run: none }] },
   asked: { id: 'asked', title: 'Rowan asked for a film', line: 'The Amber Route', faces: faces(rowan), art: amber.wide, actions: [{ text: 'Approve', icon: 'check', main: true, run: none }, { text: 'Turn down', icon: 'close', run: none }] },
+  friend: { id: 'friend', title: 'Rowan', line: 'Saltglass', faces: [{ name: rowan.name, art: rowan.face, status: { label: 'Online', tone: 'success' } }], art: saltglass.wide, sign: 'film', open: none },
   coming: { id: 'coming', title: 'Winterkeep is coming', line: 'Downloading', art: winter.wide, done: 0.6 },
   ready: { id: 'ready', title: 'Low Sun is ready', line: 'You asked for it on Monday', art: sun.wide, stays: 6 },
   wrong: { id: 'wrong', title: 'Your rating didn’t save', line: 'The server didn’t answer', icon: 'warning', tone: 'danger', actions: [{ text: 'Try again', run: none }] },
