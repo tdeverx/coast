@@ -2,15 +2,18 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something covers it or a side is open, and while someone is at it.
+A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something covers it or a side is open, and while someone is at it. It also stands further down between the rows: across the whole page, or as a card, a few of them in a row.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `titles` | `Featured[]` | required | What it shows. With more than one they take turns, in this order. |
 | `shown` | `number` | `$bindable(0)` | Which of them, counted from 0. |
+| `place` | `'top' \| 'across' \| 'card'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and lifts like every card. Between the rows only pictures are shown, no trailers. |
 | `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
 | `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load. |
 | `hold` | `number` | `5` | How long a picture stays, before its trailer and after it, in seconds. |
+| `menu` | `Snippet` |  | `Cell`s, on a right click or a long press. The same ones as behind the More button in `actions`. |
+| `onopen` | `(title: Featured) => void` |  | What a press anywhere on it does, for one between the rows. The same as its main button. |
 | `onplace` | `(id: string, seconds: number) => void` |  | Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. |
 | `actions` | `Snippet<[title: Featured]>` |  | The `Button`s for a title: the main one first, on clear glass, then icons without glass. |
 
@@ -39,3 +42,24 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **No picture**: then a glow in its `tint`. Without a tint it glows in blue.
 - **Nothing to show**: a page that is empty, did not load or does not exist is one `full` hero, on a `Page` without sections, with a `sky`, a name, a story and the button that helps. Its story is there on a phone too. See [Sky](Sky.md).
 - **Loading**: a title with `loading` and `sky: 'dawn'` shows where the words and the buttons will be. When the real one comes, the sky gives way to its picture.
+
+### Between the rows
+
+The same piece further down a page, for something worth stopping at. It shows pictures only: no trailer plays there, so the glass on it has nothing to follow.
+
+```svelte
+<Page {hero}>
+  <Section title="New to you">…</Section>
+  <Hero place="across" titles={[film]} {menu} onopen={open} {actions} />
+  <Section title="Universes">
+    {#each universes as universe (universe.id)}<Hero place="card" titles={[universe]} onopen={open} {actions} />{/each}
+  </Section>
+</Page>
+```
+
+- **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
+- **`card`** stands in a `Section`, as many as there are. It has the corners of a [Card](Card.md) and its wide shape, larger. On a phone it is as wide as the page has room for.
+- **Pressing it** anywhere but on a button does `onopen`, and it takes the tint a card takes. A `card` lifts and gives under the hand too. One that runs off both sides has no edge to lift by, so it stays where it is.
+- **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.
+- **Many titles as one**, like a universe: a name, a picture and how many there are in `facts`, with one button to see them all.
+- The note is for `across`. On a card the title of the `Section` says why they are there.

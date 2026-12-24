@@ -8,6 +8,7 @@ The blur and the dark that words on a picture stand on, as in Everyday Coast's h
 | --- | --- | --- | --- |
 | `narrow` | `boolean` | `false` | The words are as wide as the picture. Then the blur and the dark come up from the foot, and there is a dark behind the bar too. |
 | `blurred` | `boolean` | `true` | Without a picture there is nothing to blur, and it only runs into the page. |
+| `card` | `boolean` | `false` | The picture is a card, with an edge of its own to keep. Then the dark stops at the shade there is everywhere else, and does not run into the page. |
 
 <!-- /options -->
 
@@ -21,3 +22,5 @@ Between a picture and the words on it, over what the picture is in. On a screen'
 ```
 
 It looks like Everyday Coast's hero, measured from the page as it is drawn. How much and where is `onPicture` in `tokens/materials.ts`, the one place that does not follow the kit's curve.
+
+For a picture that is a `card`, the dark is the shade there is everywhere else, on the kit's own curve. It stops short of the page colour, so the card keeps its edge.
