@@ -1,18 +1,19 @@
 <!-- Direction 2. The cover is the hero. Whatever sits either side of it (seasons, issues,
      parts of a set) stands beside it, and you flick through them with your hand. -->
 <script lang="ts">
-  import { Spring } from 'svelte/motion';
+  import { Spring } from '../spring.svelte';
   import { fade } from 'svelte/transition';
   import Face from '../Face.svelte'; import Segment from '../../components/SegmentedControl.svelte';
   import { reduced, useMoves } from '../feel';
   import { resolve, type Hero } from './hero'; import { land } from './flight';
   import Cover from './Cover.svelte'; import Words from './Words.svelte'; import Actions from './Actions.svelte'; import Meter from './Meter.svelte';
-  let { hero, phone = false }: { hero: Hero; phone?: boolean } = $props();
+  /** `beside`: the words stay on the left, where every other page has them, and the covers stand on the right. */
+  let { hero, phone = false, beside = false, at = $bindable(hero.here ?? 0), onprimary, onaction }: { hero: Hero; phone?: boolean; beside?: boolean; at?: number; onprimary?: (e: MouseEvent) => void; onaction?: (label: string) => void } = $props();
   const moves = useMoves();
   const all = $derived(hero.near?.length ? hero.near.map((_, i) => resolve(hero, i)) : [hero]);
-  let at = $state(0), view = $state(''), held = $state(false), step = $state(200), id = '';
+  let view = $state(hero.views?.[0] ?? ''), held = $state(false), step = $state(200), id = hero.id;
   // svelte-ignore state_referenced_locally
-  const place = new Spring(hero.here ?? 0, moves.spring);
+  const place = new Spring(at, moves.spring);
   $effect.pre(() => { if (hero.id === id) return; id = hero.id; at = hero.here ?? 0; view = hero.views?.[0] ?? ''; place.set(at, { instant: true }); });
   const now = $derived(all[at] ?? hero), clamp = (v: number) => Math.max(0, Math.min(all.length - 1, v));
   const go = (i: number) => { at = clamp(i); place.set(at, { instant: reduced() }); };
@@ -26,11 +27,12 @@
     place.set(edge + (raw - edge) * .28, { instant: true }); at = clamp(Math.round(raw)); }
   function up() { if (grab?.moved) go(Math.round(place.current - grab.speed * 160 / step)); grab = undefined; held = false; }
   const pose = (i: number) => {
+    if (beside) { const d = i - place.current, gone = Math.max(0, -d), next = Math.max(0, d); return `transform:translate3d(calc(-50% + ${-gone * step * .9 + Math.min(1, next) * step * .92 + Math.max(0, next - 1) * step * .5}px),0,${-Math.min(1, next) * 150 - Math.max(0, next - 1) * 40}px) rotateY(${-Math.min(1, next) * 48 + gone * 30}deg);z-index:${50 - Math.round(Math.abs(d) * 10)};opacity:${Math.max(0, 1 - gone * 1.6)};--dim:${(Math.min(1, next) * .42).toFixed(3)}${gone > .7 ? ';pointer-events:none' : ''}`; }
     const d = i - place.current, side = Math.sign(d), far = Math.min(1, Math.abs(d)), more = Math.max(0, Math.abs(d) - 1);
     return `transform:translate3d(calc(-50% + ${side * (far * step + more * step * .5)}px),0,${-far * 150 - more * 40}px) rotateY(${-side * far * 48}deg);z-index:${50 - Math.round(Math.abs(d) * 10)};--dim:${(far * .42).toFixed(3)}`; };
 </script>
-<section class="hero" class:bare={!hero.cover} class:muted={hero.muted} style:--tint={hero.tint} aria-label={hero.title}>
-  {#key hero.id}<div class="world" aria-hidden="true" transition:fade|global={{ duration: moves.duration * .6 }}>{#if hero.art}<img src={hero.art} alt="" style:object-position={hero.focus} /><i></i>{:else}<span></span>{/if}</div>{/key}
+<section class="hero" class:beside class:bare={!hero.cover} class:muted={hero.muted} style:--tint={now.tint} aria-label={hero.title}>
+  {#key now.art ?? hero.id}<div class="world" aria-hidden="true" transition:fade|global={{ duration: moves.duration * .6 }}>{#if now.art}<img src={now.art} alt="" style:object-position={now.focus} /><i></i>{:else}<span></span>{/if}</div>{/key}
   {#if hero.cover}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="stage" class:held data-carousel={all.length > 1 || undefined} role="group" aria-roledescription={all.length > 1 ? 'carousel' : undefined} aria-label={now.title} tabindex={all.length > 1 ? 0 : undefined} bind:clientWidth={null, w => step = Math.min(phone ? 150 : 236, (w ?? 800) * .36)}
@@ -41,9 +43,9 @@
           <span class="mirror" aria-hidden="true"><Cover cover={one.cover} /></span></div></div>{/if}{/each}{/key}
     </div>{/if}
   <div class="under">
-    {#key hero.id + at}<Words hero={now} centre sizes={phone ? [28, 20] : [58, 34, 28]} logoHeight={phone ? 60 : 84} story={!phone} />{/key}
+    {#key hero.id + at}<Words hero={now} centre={!beside} sizes={phone ? [28, 20] : [58, 34, 28]} logoHeight={phone ? 60 : 84} story={!phone} />{/key}
     {#if now.line.state !== 'none'}<div class="state" class:ridden={!!now.line.riders}><div class="track"><Meter line={now.line} thick={4} />{#each now.line.riders ?? [] as person, i (person.id)}<span class="rider" style:left={person.at !== undefined ? `${person.at * 100}%` : `calc(${(now.line.at ?? 0) * 100}% + ${(i - 1) * 20}px)`}><Face {person} size={28} dot={false} /></span>{/each}</div>{#if now.line.text}<p>{now.line.text}</p>{/if}</div>{/if}
-    <Actions hero={now} out={phone ? 2 : 3} />
+    <Actions hero={now} out={phone ? 2 : 3} {onprimary} {onaction} />
     {#if hero.views}<Segment label="Sections" options={hero.views.map(value => ({ value, label: value }))} bind:value={view} />{/if}
   </div>
 </section>
@@ -66,5 +68,7 @@
   .state { display: grid; justify-items: center; gap: 12px; width: min(320px, 100%); } .state p { font: 650 14px/20px var(--font-sans); color: var(--soft-ink); font-variant-numeric: tabular-nums; } .track { position: relative; width: 100%; } .track > :global(.meter) { border-radius: 4px; overflow: hidden; }
   .ridden { gap: 24px; margin-top: 10px; }
   .rider { position: absolute; top: 50%; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 2px #fff; transition: left var(--move); }
+  .beside .under { justify-items: start; align-content: end; } .beside .under > :global(.actions) { justify-content: flex-start; } .beside .slot { left: 34%; }
+  @media (min-width: 768px) { .beside { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: end; padding-top: 120px; } .beside .under { order: -1; padding: 0 0 46px var(--page); } }
   @media (max-width: 767px) { .hero { --edge: 196px; padding: 72px 0 24px; } .bare { padding-top: 112px; } .stage { height: 290px; } .slot { bottom: 40px; } .mirror { height: 40px; } .under { gap: 16px; } }
 </style>
