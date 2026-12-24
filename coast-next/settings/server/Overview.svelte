@@ -21,9 +21,9 @@
 <Stack>
   <Cells title="Waits for you">
     {#if sees('people')}<Cell icon="friends" label="Asks for access" value={count(running.people.asked.length)} opens onclick={() => onopen(['people'])} />{/if}
-    {#if sees('requests')}<Cell icon="ticket" label="Requests" value={count(running.pending.length)} opens onclick={() => onopen(['requests'])} />{/if}
+    {#if sees('requests')}<Cell icon="ticket" label="Requests" value={count(running.open)} opens onclick={() => onopen(['requests'])} />{/if}
     {#each running.failed as one (one.id)}
-      {#snippet menu()}<Cell icon="retry" label="Try again" onclick={() => { running.failed = running.failed.filter(({ id }) => id !== one.id); }} /><Cell icon="trash" label="Let it go" danger onclick={() => { running.failed = running.failed.filter(({ id }) => id !== one.id); }} />{/snippet}
+      {#snippet menu()}<Cell icon="retry" label="Try again" onclick={() => running.drop(one.id)} /><Cell icon="trash" label="Let it go" danger onclick={() => running.drop(one.id)} />{/snippet}
       <Cell icon="warning" tone="warning" label={one.what} line={`Did not reach ${one.on}`} value={one.when} disabled={!may('services')} {menu} />
     {/each}
   </Cells>

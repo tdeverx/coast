@@ -17,7 +17,7 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `back` | `() => void` |  | The way out of a page, in the left-hand corner of the foot. For a page whose button is out of sight by then. |
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
 | `page` | `SidePage` |  | Takes the place of the content, in and out of focus, under the same header. The content stays where it was, for when it is taken away again. |
-| `deeper` | `SidePage` |  | One level further in, over the content or the page, which waits under it. Another `id` is further in again. |
+| `deeper` | `SidePage` |  | One level further in, over the content or the page, which waits under it. Another `id` is further in again, and one it came past goes back. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -65,6 +65,6 @@ A `page` takes the place of the content, for what one button in the header or th
 
 Each page scrolls by itself and is made anew when it opens, so what is in it can scroll to where it wants to start as it is made (`onMount`), and hears when it goes: its snippet is handed `here`, which turns false the moment it is left. It is handed the page too, for a snippet that draws several of them: go by its `id`, so one that slides away keeps showing what it was.
 
-What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`. So a button of the frame changes what is there, and a line in it goes further in.
+What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`, and the one before to go back a step. So a button of the frame changes what is there, and a line in it goes further in.
 
 With a [Rail](Rail.md) it is never quite gone: a slim strip of what is in it stays while it is closed.

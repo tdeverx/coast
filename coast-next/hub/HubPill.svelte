@@ -14,13 +14,15 @@
   } = $props();
   const count = $derived(hub.count), status = $derived(statuses.find(({ value }) => value === hub.status));
   const you = $derived(people.find(({ id }) => id === hub.me)!);
-  const label = $derived(['Your hub', status?.label, count && `${count} new`].filter(Boolean).join(', '));
+  /** An invite runs out, so it goes before the party you are in. */
+  const ongoing = $derived(hub.invite ? hub.history.here(hub.invite) : hub.going.party);
+  const label = $derived(['Your hub', status?.label, !hub.invite && hub.going.party?.line, count && `${count} new`].filter(Boolean).join(', '));
 </script>
 
-<Pill notes={notes ?? hub.history.notes} activity={hub.invite && hub.history.here(hub.invite)} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
+<Pill notes={notes ?? hub.history.notes} activity={ongoing} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
     <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
     <Button bare icon="close" label="Close" {connected} onclick={hub.close} />
   {/snippet}
-  <Rest {count} invite={hub.invite} />
+  <Rest {count} {ongoing} />
 </Pill>

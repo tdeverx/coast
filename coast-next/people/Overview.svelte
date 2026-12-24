@@ -1,18 +1,16 @@
 <!-- The first lines of the tab: what people ask for, and who runs the server. They go in a `Section` with a list. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Dialog, Picker, Rows, Stack, type NoteContent } from '../../coastal';
-  import { areas, mayChange, rightOf, says } from './access';
+  import { Button, Cell, Cells, Dialog, Picker, Rows, Stack } from '../../coastal';
+  import { access } from '../settings/server/waits';
+  import { areas, rightOf, says } from './access';
   import { lengths, type Asked, type People, type Someone } from './people.svelte';
   let { people, onopen }: { people: People; onopen: (id: string) => void } = $props();
   let ask = $state.raw<Asked>(), answering = $state(false), value = $state(''), until = $state('');
 
   const name = (id: string) => people.one(id)!.name;
-  const says1 = ({ right, value }: Asked) => `${rightOf(right).label}: ${says(rightOf(right), value)}`;
   const look = (one: Asked) => { ask = one; value = one.value; until = ''; answering = true; };
   const settle = (yes: boolean) => { answering = false; if (ask) people.settle(ask, yes ? { value, until } : undefined); };
-  const mine = (one: Asked) => mayChange(people.me, people.one(one.who)!);
-  const asks = $derived<NoteContent[]>(people.asked.map((one) => ({ id: one.id, title: says1(one), line: `${name(one.who)}, ${one.why.replace(/^./, (first) => first.toLowerCase())}`, faces: [{ name: name(one.who), art: people.one(one.who)!.face! }],
-    open: mine(one) ? () => look(one) : undefined, actions: mine(one) ? [{ text: `Yes, ${says1(one)}`, icon: 'check', main: true, run: () => people.settle(one, { value: one.value, until: '' }) }, { text: `No, ${says1(one)}`, icon: 'close', run: () => people.settle(one) }] : undefined })));
+  const asks = $derived(access(people, look));
 
   const runs = $derived(people.all.filter(({ role }) => role !== 'member').sort((one) => (one.role === 'owner' ? -1 : 1)));
   const reach = (one: Someone) => { const open = areas.filter(({ id }) => one.areas[id] === 'change'); return open.length === areas.length ? 'Everything' : open.map(({ label }) => label).join(', ') || 'Only looks'; };

@@ -8,7 +8,7 @@ One thing gives way to the next in the same place: the old one goes out of focus
 | --- | --- | --- | --- |
 | `what` | `T \| undefined` | required | What is handed to `children`. Without it there is nothing. |
 | `id` | `string` |  | Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. |
-| `by` | `'focus' \| 'fade' \| 'push'` | `'focus'` | Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and goes back the way it came. |
+| `by` | `'focus' \| 'fade' \| 'push'` | `'focus'` | Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and an `id` it came past goes back the way it came. |
 | `fit` | `boolean \| 'high'` |  | As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. |
 | `children` | `Snippet<[what: T, here: boolean]>` | required | Draws it, and hears whether it is still the one that counts. |
 

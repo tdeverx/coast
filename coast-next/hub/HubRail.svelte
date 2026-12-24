@@ -13,10 +13,9 @@
   const asked = $derived(hub.rows.filter(({ id }) => id.startsWith('ask')));
   const top = $derived<NoteContent[]>([
     { id: 'activity', icon: 'bell', title: 'Activity', news: hub.count || undefined, open: to('activity') },
-    ...hub.rows.filter(({ id }) => id.startsWith('party')).map(seen),
+    ...hub.pinned.map(seen),
     // One for all of them: which film it is about is for the hub to say.
-    ...(asked.length ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests', news: hub.going.asks.length, open: to() }] : []),
-    ...hub.rows.filter(({ id }) => id === 'server').map(seen),
+    ...(asked.length ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests', news: hub.running.pending.length, open: to() }] : []),
   ]);
   const friends = $derived(hub.settings.now.social ? hub.friends.all.map(({ note }) => note) : []);
   const foot: NoteContent[] = [{ id: 'settings', icon: 'settings', title: 'Settings', open: to('settings') }];

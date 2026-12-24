@@ -14,7 +14,7 @@
     what: T | undefined;
     /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
     id?: string;
-    /** Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and goes back the way it came. */
+    /** Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and an `id` it came past goes back the way it came. */
     by?: 'focus' | 'fade' | 'push';
     /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. */
     fit?: boolean | 'high';
@@ -40,7 +40,9 @@
   // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
   $effect(() => { if (tall && which === undefined) size = { wide: 0, high: 0 }; });
   // Two places that take turns, so the one that leaves keeps what it said until it is out of sight.
-  let slots = $state.raw<{ what?: T; here: boolean; under?: boolean }[]>([{ here: false }, { here: false }]);
+  let slots = $state.raw<{ what?: T; here: boolean; under?: boolean; back?: boolean }[]>([{ here: false }, { here: false }]);
+  /** The pages on the way to this one. Another one goes further in, one of these goes back. */
+  let trail: string[] = [];
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
 
   /** Out of sight there is nothing left of it, so it takes no room and does no work. */
@@ -48,7 +50,7 @@
 
   const comes = (i: number) => {
     const here = () => slots[i].here, gone = () => clear(i);
-    if (by === 'push') return motion.page(() => (slots[i].here ? 0 : slots[i].under ? -1 : 1), gone);
+    if (by === 'push') return motion.page(() => (slots[i].here ? 0 : slots[i].under ? -1 : 1), gone, () => !!slots[i].back);
     return by === 'fade' ? motion.fade(here, 'refocus', { gone }) : motion.focus(here, room ? 'push' : 'refocus', { gone });
   };
 
@@ -58,8 +60,9 @@
       const swaps = next !== last, had = swaps && !!element?.contains(document.activeElement);
       if (swaps && next !== undefined) turn = 1 - turn;
       last = next;
-      const mine = turn;
-      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true }));
+      const mine = turn, on = next === undefined ? -1 : trail.indexOf(next), back = swaps && on >= 0;
+      if (swaps) trail = next === undefined ? [] : back ? trail.slice(0, on + 1) : [...trail, next];
+      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.here && back ? false : slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true, back }));
       // Whoever got here with the keyboard stays here.
       if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus());
     });
