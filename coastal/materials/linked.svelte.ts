@@ -335,6 +335,7 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
  * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
  * `hear` is told the share on the way, `gone` that it is back at 0. `carries` is glass that stands in it: it bounces the way glass does that
  * something splits off or joins (`rebound`). It gets the speed the middle of this had: growing it is carried on, shrinking it is hit.
+ * What moves inside glass has to carry the share itself: on something around the glass, the glass takes it for its own move and keeps the old picture.
  */
 function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here, { gone, hear, carries }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
   return (node) => {

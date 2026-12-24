@@ -36,6 +36,8 @@
   const here = $derived(shown && (at === 'right' ? 1 - aside.held : true));
   /** How much of the blur there is, and of the sliver. */
   let share = $state(untrack(() => ((side || by === 'focus') && !shown ? 0 : 1))), railed = $state(untrack(() => Number(!!rail)));
+  /** The dark carries these itself: glass reads what stands in it anew when that is written to, not when something around it is. */
+  const whole = () => part('--whole', () => here, 'push'), rails = () => part('--rail', () => !!rail, 'push');
   /** How far it goes on past the screen, in px. */
   let over = $state(0), deep = $state(0);
   const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; }, node);
@@ -52,8 +54,8 @@
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed] })}>
     {#if side && shade}
-      {#if rail !== undefined}<div class="dim sliver"><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div></div>{/if}
-      <div class="dim"><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
+      {#if rail !== undefined}<div class="dim sliver" {@attach whole()} {@attach rails()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div></div>{/if}
+      <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
     {:else if shade}<div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div>{/if}
   </Material>
   {#if rail !== undefined}<div class="deep" bind:this={sliver}></div>{/if}
