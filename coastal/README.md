@@ -9,7 +9,8 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
-| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side |
+| `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
+| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 
 ## The rules
@@ -22,6 +23,15 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 6. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
+
+## Reference
+
+`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, on its own page with controls to try them and with its docs, and every token.
+
+    bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
+    bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview
+
+It reads itself from the kit (`reference/read.ts`): the pieces and their options from the pieces, the words from `docs/` and this file, the values from `tokens/`. So nothing is written twice, and an option that is new is there by itself. What a piece needs is one example, `reference/examples/<Name>.svelte`: what to show it with, and what its options alone do not show. The check fails without one. It is a page like any other, so it only arranges pieces. Everything on it is made up.
 
 ## Motion
 

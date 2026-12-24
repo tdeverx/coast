@@ -75,6 +75,8 @@
     else if (menu) opener.toggle();
     else if (!keeps) inside?.close();
   } : undefined);
+  /** Where the line itself answers, that sets the ink. Otherwise it rests, so all lines in one glass read the same. */
+  const ink = $derived(does || href || control || disabled || busy ? undefined : inkOf(0));
   /** What it does, at the very end. */
   const sign = $derived<IconName | undefined>(pressed ? 'check' : details ? 'right' : away ? 'external' : menu && !inside ? 'choose' : opens || menu ? 'right' : undefined);
   const role = $derived(!inside || children || !(does || href) ? undefined : pressed === undefined ? 'menuitem' as const : keeps ? 'menuitemcheckbox' as const : 'menuitemradio' as const);
@@ -118,7 +120,7 @@
 {#if heading}<div class="heading" data-ends="all"><Text role="small" quiet>{label}</Text></div>{:else}
 <Surface material="none" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
-  <span class="cell" data-ends data-ink={does || href || control || disabled || busy ? undefined : inkOf(0)} class:held={!!control && !disabled} onclick={control && hand}>
+  <span class="cell" data-ends data-ink={ink} class:held={!!control && !disabled} onclick={control && hand}>
     <span class="name" class:lone={!does && !href} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
     {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet>{word}</Text>{/snippet}</Swap></span>{/if}
