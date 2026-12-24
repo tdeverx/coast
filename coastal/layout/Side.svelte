@@ -17,17 +17,22 @@
 </script>
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
+  import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
-  let { open, label, header, foot, footed = true, covered = false, page, children }: {
+  let { open, label, header, preview, foot, footed = true, covered = false, page, children }: {
     open: boolean;
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
     header?: Snippet;
+    /** Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. */
+    preview?: Snippet;
     /** Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. */
     foot?: Snippet;
     /** Brings the foot in, and out again. */
@@ -38,7 +43,10 @@
     page?: SidePage;
     children: Snippet;
   } = $props();
-  const { slide, focus, page: under } = useMotion();
+  const { slide, focus, follow, page: under } = useMotion();
+  /** How high the preview is. The content starts under it. */
+  let stands = $state(0);
+  const measure: Attachment<HTMLElement> = (node) => { const stop = resized(() => { stands = node.offsetHeight; }, node); return () => { stop(); stands = 0; }; };
   /** Whoever closes the side or its page from in it, or with a button that leaves along with it, goes back to what opened it. */
   function givesBack(there: () => unknown) {
     let returns: HTMLElement | undefined;
@@ -52,7 +60,7 @@
 </script>
 
 <aside aria-label={label}>
-  <div class="body" inert={!open} {@attach slide(() => open, 'push', { rows: true })}>
+  <div class="body" inert={!open} {@attach slide(() => open, 'push', { rows: true })} {@attach follow('--stands', () => stands)}>
     <Plane past>
       <!-- Goes out of focus as a whole while the header has the side. In it a page slides over the content. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
@@ -70,6 +78,7 @@
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     <Edge at="top" falloff="left" />
     <Edge at="bottom" falloff="left" />
+    {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
   </div>
@@ -78,6 +87,8 @@
 <style>
   aside { position: absolute; inset: 0 0 0 auto; width: min(100vw, var(--width-side)); }
   .body {
+    --stands: 0px;
+    --under: clamp(0px, var(--stands), var(--space-edge));
     position: absolute;
     inset: 0;
     visibility: hidden;
@@ -85,14 +96,18 @@
     translate: calc(var(--reach-side) + var(--space-section));
   }
   .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
+  .preview { position: absolute; inset: var(--reach-blur) var(--space-edge) auto; }
+  /* Nothing shows through round the preview. It ends on the same curve as every blur. */
+  .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
+  .end { inset-block: calc(var(--reach-blur) + var(--space-section) + var(--stands)) auto; height: var(--space-section); }
   .all { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */
     inset: 0 var(--space-section);
     /* It starts and ends where the blurs do, and scrolls under them until it is out of sight. */
-    padding-block: calc(var(--reach-blur) + var(--space-section));
-    scroll-padding-block: calc(var(--reach-blur) + var(--space-section));
+    padding-block: calc(var(--reach-blur) + var(--space-section) + var(--stands) + var(--under)) calc(var(--reach-blur) + var(--space-section));
+    scroll-padding-block: calc(var(--reach-blur) + var(--space-section) + var(--stands) + var(--under)) calc(var(--reach-blur) + var(--space-section));
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;

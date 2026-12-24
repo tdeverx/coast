@@ -9,6 +9,7 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `open` | `boolean` | required |  |
 | `label` | `string` | required |  |
 | `header` | `Snippet` |  | Stays put along the top, and may take the whole side. It places itself. |
+| `preview` | `Snippet` |  | Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. |
 | `foot` | `Snippet` |  | Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. |
 | `footed` | `boolean` | `true` | Brings the foot in, and out again. |
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
@@ -32,6 +33,8 @@ The content scrolls to the very top and bottom of the screen. At rest, its first
 It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), on push and over the same distance as the `Edge` behind it. What is in it and says `data-arrives`, like each of the [Rows](Rows.md) and [Cells](Cells.md), follows one after the other. Closing it, or a page in it, gives the keyboard back to what opened it.
 
 A `header` stays put along the top, over the content and its blurs. When it opens over the whole side, like `Switcher`, set `covered`, and the content goes out of focus until it closes.
+
+A `preview` stays put at the top while the content scrolls away under it. It is for a side that is as wide as the screen and changes something you then could not see: that stands there, and its options under it. Where the page is still in sight next to the side, leave it out.
 
 A `page` takes the place of the content, for what one button up there opens, like settings. It comes from the right on push while the content steps left under it, and leaves the same way back. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
 

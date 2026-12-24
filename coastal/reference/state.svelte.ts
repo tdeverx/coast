@@ -1,5 +1,6 @@
 import entries from 'virtual:coastal';
 import { examples } from './examples';
+import type { IconName } from '../index';
 import type { Entry, Knob } from './read';
 
 type Given = Record<string, unknown>;
@@ -12,16 +13,25 @@ export const aboutOf = (entry: Entry) => examples[entry.name]?.about ?? {};
 
 /** There is something to try by hand. */
 export const settable = (entry: Entry) => !!entry.knobs?.some(({ takes }) => takes !== 'made');
-const says = (value: unknown) => (value === true ? 'on' : value === false ? 'off' : String(value));
+/** A name from the code as words: `onLeave` is On leave. */
+export const called = (name: unknown) => { const words = String(name).replace(/([A-Z])/g, ' $1').toLowerCase(); return words[0]!.toUpperCase() + words.slice(1); };
+export const says = (value: unknown) => (value === true ? 'On' : value === false ? 'Off' : called(value));
+/** What stands in front of an option. The same option has the same icon in every piece. */
+const signs: Record<string, IconName> = {
+  size: 'ruler', width: 'ruler', reach: 'ruler', gap: 'ruler', pad: 'ruler', min: 'ruler', max: 'ruler', step: 'ruler', shape: 'crop', material: 'layers', role: 'uppercase', tone: 'sparkle', status: 'sparkle', tint: 'sparkle', tinted: 'sparkle', highlight: 'sparkle',
+  icon: 'smile', art: 'image', src: 'image', logo: 'image', label: 'uppercase', name: 'uppercase', title: 'uppercase', value: 'lowercase', line: 'subtitles', hint: 'info', placeholder: 'lowercase', count: 'bell', news: 'bell', href: 'link', away: 'external',
+  open: 'eye', shown: 'eye', covered: 'eye', disabled: 'close', danger: 'warning', busy: 'refresh', pressed: 'check', on: 'check', play: 'play', sound: 'volume', hold: 'clock', from: 'clock', wait: 'clock', pinned: 'pin', at: 'fullscreen', edge: 'fullscreen', arrows: 'arrow', opens: 'right', long: 'subtitles', quiet: 'moon', shade: 'moon',
+};
+export const signOf = ({ name, takes }: Knob): IconName => signs[name] ?? ({ switch: 'checklist', choice: 'sliders', words: 'lowercase', number: 'ruler', icon: 'smile', made: 'file' } as const)[takes];
 /** Everything a piece can look like, option by option, straight from its options. */
 export function looks(entry: Entry): { title: string; all: Look[] }[] {
   const { base = {}, with: needs = {}, same = [], more = [] } = aboutOf(entry), knobs = (entry.knobs ?? []).filter(({ name }) => !same.includes(name));
   const look = (knob: Knob, value: unknown): Given => ({ ...base, ...needs[knob.name], [knob.name]: value });
   const switches = knobs.filter(({ takes, name }) => takes === 'switch' && !(name in base));
   return [
-    { title: switches.length ? 'On or off' : '', all: [{ name: 'Normal', options: base }, ...switches.map((knob) => ({ name: knob.start ? `${knob.name} off` : knob.name, options: look(knob, !knob.start) }))] },
-    ...knobs.filter(({ takes }) => takes === 'choice').map((knob) => ({ title: knob.name, all: knob.values.map((value) => ({ name: says(value), options: look(knob, value) })) })),
-    ...more.map(({ title, all }) => ({ title, all: Object.entries(all).map(([name, options]) => ({ name, options: { ...base, ...options } })) })),
+    { title: switches.length ? 'On or off' : '', all: [{ name: 'Normal', options: base }, ...switches.map((knob) => ({ name: knob.start ? `${called(knob.name)} off` : called(knob.name), options: look(knob, !knob.start) }))] },
+    ...knobs.filter(({ takes }) => takes === 'choice').map((knob) => ({ title: called(knob.name), all: knob.values.map((value) => ({ name: says(value), options: look(knob, value) })) })),
+    ...more.map(({ title, all }) => ({ title: called(title), all: Object.entries(all).map(([name, options]) => ({ name: name[0]!.toUpperCase() + name.slice(1), options: { ...base, ...options } })) })),
   ];
 }
 /** Without the ones it would have anyway. */
@@ -40,10 +50,14 @@ export class Reference {
   open = $state(false);
   panel = $state<Panel>('browse');
   query = $state('');
+  folder = $state('');
+  /** For what stands on a screen: that of a phone. */
+  phone = $state(false);
   background = $state('');
   highlight = $state('');
   spaces = $state(false);
   rate = $state(false);
+  picking = false;
   /** Where it was left, to come back to the same place. */
   last: string | undefined;
   #given = $state<Record<string, Given>>({});
@@ -55,11 +69,13 @@ export class Reference {
     if (next?.id === this.at?.id) return;
     this.last = next ? undefined : this.at?.id;
     this.at = next;
-    this.panel = next && settable(next) ? 'options' : 'browse';
+    // Picked out of the list it stays there, so you can look at one after the other.
+    if (!next || !settable(next)) this.panel = 'browse'; else if (!this.picking) this.panel = 'options';
+    this.picking = false;
   };
   get found() {
     const words = this.query.trim().toLowerCase();
-    return entries.filter((entry) => !words || `${entry.name} ${entry.folder} ${entry.about}`.toLowerCase().includes(words));
+    return entries.filter((entry) => (!this.folder || entry.folder === this.folder) && (!words || `${entry.name} ${entry.folder} ${entry.about}`.toLowerCase().includes(words)));
   }
   given = (entry: Entry): Given => ({ ...aboutOf(entry).base, ...this.#given[entry.id] });
   change = (entry: Entry, name: string, value: unknown) => { this.#given[entry.id] = { ...this.#given[entry.id], [name]: value === '' && !(name in (aboutOf(entry).base ?? {})) ? undefined : value }; };
