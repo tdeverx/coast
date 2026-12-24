@@ -1,4 +1,4 @@
-import { BEHIND, outline, type Box, type Ledge, type Weather } from './weather';
+import { BEHIND, hangs, outline, type Box, type Ledge, type Weather } from './weather';
 
 /** What the drawing knows how to draw. `cap` is a stretch of snow, `body` and `strip` take away what is under them. */
 export const shapes = { flake: 0, streak: 1, bead: 2, trail: 3, cap: 4, body: 5, strip: 6 } as const;
@@ -38,11 +38,11 @@ export class Marks {
     this.#falling(weather, here, (depth) => depth <= BEHIND);
     for (const ledge of ledges) if (ledge.layer === page) this.#cover({ ...ledge, share: 1 });
     this.#falling(weather, here, (depth) => depth > BEHIND);
-    // From the back to the front: a layer hides the weather under it, then shows its own.
+    // From the back to the front: a layer hides the weather under it, then shows its own. What lies on the page stands in the page, see `settled.ts`.
     const layers = [...new Set([page, ...covers.map(({ layer }) => layer), ...ledges.map(({ layer }) => layer)])].sort((a, b) => a - b);
     for (const layer of layers) {
       for (const cover of covers) if (cover.layer === layer && cover.share) this.#cover(cover);
-      for (const ledge of ledges) if (ledge.layer === layer) this.#lying(weather, ledge, here * ledge.share);
+      for (const ledge of ledges) if (ledge.layer === layer && layer !== page) this.#lying(weather, ledge, here * ledge.share);
     }
   }
 
@@ -63,20 +63,18 @@ export class Marks {
   }
 
   #lying({ sizes }: Weather, ledge: Ledge, here: number) {
-    const { box, snow, lip, beads, trails } = ledge, step = sizes.tight;
+    const { box, snow, beads, trails } = ledge, step = sizes.tight;
     if (!here) return;
     for (const { u, from, to, r, left } of trails) this.#trail(box.x + u, box.y + from, box.y + to, r, here * left * 0.3);
     for (const { u, v, r, speed, from } of beads) {
       if (speed) this.#trail(box.x + u, box.y + from, box.y + v, r, here * 0.3);
       this.#sprite(shapes.bead, box.x + u, box.y + v, r, r * (1.12 + speed * 0.004), 1, 0, here * 0.85);
     }
-    // What is low, like a button, keeps its label free.
-    const low = box.height / 10;
     for (let i = 1; i < snow.length; i++) {
       const left = snow[i - 1]!, right = snow[i]!;
       if (left < 0.05 && right < 0.05) continue;
       const a = (i - 1) * step, b = Math.min(i * step, box.width);
-      this.#add(false, box.x + a, box.x + b, box.y + outline(ledge, a), box.y + outline(ledge, b), left, right, Math.min(low, left * lip[i - 1]!), Math.min(low, right * lip[i]!), shapes.cap, here, 0, 0);
+      this.#add(false, box.x + a, box.x + b, box.y + outline(ledge, a), box.y + outline(ledge, b), left, right, hangs(ledge, i - 1), hangs(ledge, i), shapes.cap, here, 0, 0);
     }
   }
   #trail(x: number, from: number, to: number, r: number, alpha: number) {
