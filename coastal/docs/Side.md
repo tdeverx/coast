@@ -29,11 +29,11 @@ What opens it, the pill, stands over it in a layer of its own.
 
 The content scrolls to the very top and bottom of the screen. At rest, its first and last pieces stand where the blurs end, and both come from `--reach-blur`, so they cannot drift apart. Like the blurs it goes on past the screen by `--space-section`, so no blur over it is cut off. That is built in: another project that uses it gets the same. Pieces keep the margin at the sides, only a `Section` runs past it.
 
-It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), on the same spring and over the same distance as the `Edge` behind it.
+It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), on push and over the same distance as the `Edge` behind it. What is in it and says `data-arrives`, like each of the [Rows](Rows.md) and [Cells](Cells.md), follows one after the other. Closing it, or a page in it, gives the keyboard back to what opened it.
 
-A `header` stays put along the top, over the content and its blurs. When it opens over the whole side, like `Switcher`, set `covered`, and the content steps out of sight until it closes.
+A `header` stays put along the top, over the content and its blurs. When it opens over the whole side, like `Switcher`, set `covered`, and the content goes out of focus until it closes.
 
-A `page` takes the place of the content, for what one button up there opens, like settings. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
+A `page` takes the place of the content, for what one button up there opens, like settings. It comes from the right on push while the content steps left under it, and leaves the same way back. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
 
 ```svelte
 <Side label="Your hub" open={hub} page={at && pages[at]}>…</Side>

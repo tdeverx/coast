@@ -16,6 +16,7 @@
   };
 </script>
 <script lang="ts">
+  import { tick, untrack } from 'svelte';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
   import Swap from '../materials/Swap.svelte';
@@ -38,6 +39,16 @@
     children: Snippet;
   } = $props();
   const { slide, focus, page: under } = useMotion();
+  /** Whoever closes the side or its page from in it, or with a button that leaves along with it, goes back to what opened it. */
+  function givesBack(there: () => unknown) {
+    let returns: HTMLElement | undefined;
+    $effect.pre(() => {
+      if (there()) return void (returns = untrack(() => document.activeElement as HTMLElement | null) ?? undefined);
+      if (returns) void tick().then(() => { const at = document.activeElement; if (!there() && (!at || at === document.body || at.closest('[inert]'))) returns?.focus({ preventScroll: true }); });
+    });
+  }
+  givesBack(() => open);
+  givesBack(() => page?.id);
 </script>
 
 <aside aria-label={label}>
