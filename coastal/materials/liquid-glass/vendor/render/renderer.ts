@@ -372,6 +372,8 @@ export class Renderer {
   private layers: Layer[] = [];
   /** Coast: how far the picture of the page goes on past the screen, CSS px. It only grows, a new size makes everything again. */
   private past = 0;
+  /** Coast: whether there is any page beside the screen. Most only go on above and below it, and what is not there costs nothing. */
+  private sideways = false;
   /** Coast: where a row or column of the page waits to be repeated (see `repeatPast`). */
   private line: { row: Target; column: Target } | null = null;
   private sceneWidth = 0;
@@ -656,14 +658,16 @@ export class Renderer {
     // can reach, so what stands just outside is in it. Everything below counts from that corner.
     for (const surface of frame.surfaces) this.past = Math.max(this.past, Math.min(PAST_MOST, Math.ceil(this.factsFor(surface).material.frostReach / 16) * 16));
     const past = this.past;
-    const vw = seenWidth + 2 * past;
-    const vh = seenHeight + 2 * past;
-    const seen: Box = [past, past, past + seenWidth, past + seenHeight];
-    const shifted = <T extends SurfacePlace>(place: T): T => ({ ...place, screen: { ...place.screen, x: place.screen.x + past, y: place.screen.y + past } });
-    const surfaces = frame.surfaces.map(shifted);
     // Where there is no page any more, its last px repeats, as it does past the edge of the picture.
     const [pageLeft, pageTop, pageRight, pageBottom] = frame.viewport.page ?? [0, 0, seenWidth, seenHeight];
-    const page: Box = [Math.max(0, pageLeft + past), Math.max(0, pageTop + past), Math.min(vw, pageRight + past), Math.min(vh, pageBottom + past)];
+    this.sideways ||= pageLeft < 0 || pageRight > seenWidth + 1;
+    const beside = this.sideways ? past : 0;
+    const vw = seenWidth + 2 * beside;
+    const vh = seenHeight + 2 * past;
+    const seen: Box = [beside, past, beside + seenWidth, past + seenHeight];
+    const shifted = <T extends SurfacePlace>(place: T): T => ({ ...place, screen: { ...place.screen, x: place.screen.x + beside, y: place.screen.y + past } });
+    const surfaces = frame.surfaces.map(shifted);
+    const page: Box = [Math.max(0, pageLeft + beside), Math.max(0, pageTop + past), Math.min(vw, pageRight + beside), Math.min(vh, pageBottom + past)];
     // The backdrop is at device resolution unless the viewport is larger than a texture can be.
     const scale = Math.min(dpr, this.maxTexture / vw, this.maxTexture / vh);
     const pw = Math.max(1, Math.round(vw * scale));
@@ -677,7 +681,7 @@ export class Renderer {
 
     // Display list and per-frame tables. The display list rewrites its offsets every frame, so
     // they are kept in `lastOffsets`, which only changes when they do.
-    const scrolled = this.list.scrollOffsets(frame.scroll, past);
+    const scrolled = this.list.scrollOffsets(frame.scroll, beside, past);
     if (!sameFloats(scrolled, this.lastOffsets)) {
       this.scrollVersion += 1;
       if (this.lastOffsets.length !== scrolled.length)
