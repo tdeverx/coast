@@ -1,0 +1,26 @@
+# Rating
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Stars, by halves. Press the same again to take it back. Stands in a `Cell`, which names it.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `value` | `number` | `$bindable(0)` | 0 is not rated. |
+| `of` | `number` | `5` | How many stars there are. |
+| `label` | `string` |  | For a screen reader, when it does not stand in a `Cell`. |
+| `disabled` | `boolean` | `false` |  |
+| `name` | `string` |  | Sends it along with a form under this name. |
+| `onchange` | `(value: number) => void` |  |  |
+
+<!-- /options -->
+
+# Rating
+
+## Use
+
+```svelte
+<Cell icon="star" label="Your rating"><Rating bind:value={mine} onchange={rate} /></Cell>
+```
+
+Half stars. Pressing the same again takes it back. The arrow keys go by halves, a digit sets that many, Delete clears.

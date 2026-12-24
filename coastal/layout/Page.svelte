@@ -1,0 +1,26 @@
+<!--
+  The scrolling page: an optional hero that runs to every edge, then sections.
+  It owns the space between sections and the room the bar and the player need. Nothing blurs it but what comes over it, like a `Caption`.
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  let { hero, aside = false, children }: {
+    hero?: Snippet;
+    /** Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. */
+    aside?: boolean;
+    children: Snippet;
+  } = $props();
+</script>
+
+<main class:hero={!!hero}>
+  {@render hero?.()}
+  <div class="sections" class:aside>{@render children()}</div>
+</main>
+
+<style>
+  main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
+  .hero { padding-top: 0; }
+  .sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); }
+  .aside { padding-inline-end: clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side)); }
+  .hero > .sections { padding-top: var(--space-section); }
+</style>

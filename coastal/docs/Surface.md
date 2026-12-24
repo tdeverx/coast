@@ -1,0 +1,62 @@
+# Surface
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Anything with a body, made of one of the materials. Nesting works itself out: inside a surface, the corner is the outer one minus the gap, and so is the height.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill' \| 'none'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. |
+| `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
+| `shape` | `'corner' \| 'round' \| 'circle' \| 'pill'` | `'corner'` | The system's corner, a capsule, a circle, or a pill: a capsule up to a row high, and never rounder than that when it grows. |
+| `size` | `'small' \| 'control' \| 'row' \| 'panel'` | `'control'` | One control high, as high as what stands nested in one, a row that can hold a control, or as tall as what is inside. |
+| `nest` | `boolean \| 'tight'` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. `tight` is for what fills it side by side. |
+| `fit` | `boolean` | `false` | As wide as what is inside. Without it, as wide as there is room. |
+| `label` | `string` |  | For a screen reader, when there is no text inside. |
+| `hint` | `string` |  | A few words more, shown when a pointer rests on it. |
+| `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `expanded` | `boolean` |  | Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. |
+| `disabled` | `boolean` | `false` | Cannot be used now. |
+| `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
+| `danger` | `boolean` | `false` | Takes something away or cannot be undone. What it says and how it answers are in `--danger`. |
+| `tinted` | `boolean \| 'success' \| 'warning' \| 'info' \| 'danger'` |  | Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too. |
+| `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
+| `pointed` | `boolean` | `false` | Someone points at something that stands on it, which it cannot see itself. |
+| `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
+| `connected` | `boolean \| number` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. |
+| `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
+| `href` | `string` |  | Makes it a link. |
+| `submit` | `boolean` | `false` | Makes it the button that sends a form. |
+| `form` | `string` |  | The id of that form, when it does not stand in it. |
+| `tells` | `{ ticked?: boolean; role?: 'menuitem' \| 'menuitemradio' \| 'menuitemcheckbox' \| 'radio'; checked?: boolean; opens?: 'menu' \| 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean }` | `{}` | What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. `ticked`: a tick does, so it takes no tint for it. |
+| `element` | `HTMLElement` | `$bindable()` | The element itself, for what has to stand next to it. |
+| `art` | `string` |  | A picture that lies in it: whole at the end, and nothing left of it under the words at the start. |
+| `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
+| `holds` | `boolean` | `false` | With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. |
+| `children` | `Snippet` |  |  |
+
+<!-- /options -->
+
+## Use
+
+Anything with a body: a button, a row, a panel, a pill. Before making a new piece, see if it is one of these.
+
+```svelte
+<Surface material="glass" shape="round" nest label="Your hub" onclick={open}><Surface shape="circle" /></Surface>
+```
+
+A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
+
+With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. Clear glass takes this one too.
+
+Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
+
+`interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
+
+`holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
+
+`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`.
+
+Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
+
+The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.
