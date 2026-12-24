@@ -85,7 +85,7 @@
   <Group at="top">
     {@render beside?.()}
     <Surface material="glass" shape="circle" size="row" nest connected={!next || small || !!taken} onjoin={joined} label={drop && `Next, ${drop.title}`} onclick={take}>
-      <span class="drop">{#if drop?.faces?.[0] ?? drop?.art}<Media size="control" shape="circle" art={drop?.faces?.[0]?.art ?? drop?.art} name="" />{:else if drop?.icon}<Icon name={drop.icon} tone={drop.tone} />{/if}</span>
+      <span class="drop"><Swap id={drop?.id} what={drop}>{#snippet children({ faces, art, icon, tone })}{#if faces?.[0] ?? art}<Media size="control" shape="circle" art={faces?.[0]?.art ?? art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}{/snippet}</Swap></span>
     </Surface>
     <div class="body" bind:this={body} {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
       <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} {pressed} onclick={said.front?.open ?? onclick}>

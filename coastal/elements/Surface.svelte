@@ -7,6 +7,7 @@
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
   import { tintOf, useAnswer } from '../materials/answer.svelte';
+  import { provideRoom } from '../materials/room';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, holds = false, label, pressed, interactive, connected, onjoin, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, or a plain tint. */
@@ -37,6 +38,7 @@
   } = $props();
   let element = $state<HTMLElement>(), under = $state<HTMLElement>();
   const button = $derived(!!onclick && !holds);
+  provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   const answer = useAnswer(() => !!onclick, () => !!pressed);
   // Clear glass has no answer of its own: a tint would take its clearness away.
   const tint = $derived(material === 'glass' ? tintOf(answer.steps, element) : undefined);
@@ -104,6 +106,8 @@
   :global(.coastal-surface[data-holds]) > .inside { position: relative; pointer-events: none; }
   /* Only what is a button itself is pressed instead of it. */
   :global(.coastal-surface[data-holds] .coastal-surface:not([data-press], [data-holds])) { pointer-events: none; }
+  /* While one thing gives way to a shorter one, what is left of it ends at the edge of the glass. */
+  .inside:has(> :global(.swap), > :global(* > .swap)) { overflow: clip; }
   :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
   :global(.coastal-surface[data-size='panel']) > .inside { --outer-corner: max(0px, calc(var(--corner) - var(--space-gap))); display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
   :global(.coastal-surface[data-nest]) > .inside {

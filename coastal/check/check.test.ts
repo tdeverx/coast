@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, greys, iconWeight } from './rules';
+import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
 
 const tokens = new Set(['space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -57,4 +57,19 @@ test('icons come from one library, through one piece', () => {
   expect(file(from, 'kit', 'elements/Media.svelte')).toBe(1);
   expect(file('<svg><path /></svg>', 'kit')).toBe(1);
   expect(file('<svg><path /></svg>', 'page')).toBeGreaterThan(0);
+});
+test('only the shimmer runs on its own, and only on its tokens', () => {
+  const css = (time: string) => `a { animation: pass ${time} linear infinite; }`;
+  const all = new Set([...tokens, 'motion-shimmer']);
+  expect(checkStyles(css('var(--motion-shimmer)'), all, 'materials/Shimmer.svelte')).toHaveLength(0);
+  expect(checkStyles(css('2s'), all, 'materials/Shimmer.svelte')).toHaveLength(1);
+  expect(checkStyles(css('var(--motion-shimmer)'), all, 'elements/x.svelte')).toHaveLength(1);
+});
+test('what stands in glass changes in one way', () => {
+  const inside = (text: string, material = 'material="glass"') => swapsByHand(`<Surface ${material}>${text}</Surface>`).length;
+  const bad = ["<Icon name={on ? 'close' : 'left'} />", "<Text>{on ? 'On' : 'Off'}</Text>", '{#if on}<Text>On</Text>{:else}<Text>Off</Text>{/if}', '{#key name}<Text>{name}</Text>{/key}', '<Swap what={name} by="fade">{#snippet children(name)}<Text>{name}</Text>{/snippet}</Swap>', "<Surface><Text>{on ? 'On' : 'Off'}</Text></Surface>", "{#each names as name (name)}<Icon name={on ? 'close' : 'left'} />{/each}"];
+  for (const text of bad) { expect(inside(text)).toBe(1); expect(inside(text, 'material={finish}')).toBe(1); }
+  for (const text of bad.filter((text) => !text.startsWith('<Surface'))) expect(inside(text, '')).toBe(0);
+  expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
+  expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
 });

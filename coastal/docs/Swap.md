@@ -2,26 +2,33 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One thing gives way to the next in the same place. Halfway, both are there.
+One thing gives way to the next in the same place: the old one goes out of focus while the new one comes into it. It is the only way what stands in glass changes. The glass itself never blurs or fades, it only takes the next shape.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `id` | `string \| undefined` | required | Which one it is. Another one swaps, the same one only changes. Without one there is nothing. |
-| `what` | `T \| undefined` | required | What is handed to `children`. |
-| `by` | `'focus' \| 'fade'` | `'focus'` | Comes into focus, on refocus, or fades, on `--motion`. Focus is only for what no glass stands over. |
-| `fit` | `boolean` | `false` | As big as what is in it, and it moves from one size to the next the way glass splits and joins. The glass round it goes along. |
+| `what` | `T \| undefined` | required | What is handed to `children`. Without it there is nothing. |
+| `id` | `string` |  | Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. |
+| `by` | `'focus' \| 'fade'` | `'focus'` | Comes into focus, on refocus, or fades, on `--motion`. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. |
+| `fit` | `boolean` |  | As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself. |
 | `children` | `Snippet<[what: T, here: boolean]>` | required | Draws it, and hears whether it is still the one that counts. |
 
 <!-- /options -->
 
 ## Use
 
-When one thing takes the place of another. The one that leaves keeps what it said until it is out of sight, and someone on the keyboard stays where they are.
+Whenever one thing takes the place of another: an icon, a word, a whole note. The one that leaves keeps what it said until it is out of sight, and someone on the keyboard stays where they are.
 
 ```svelte
+<Surface material="glass" shape="round" onclick={turn}>
+  <Swap what={open ? 'close' : 'menu'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
+</Surface>
 <Swap id={title.id} what={title}>{#snippet children(title)}<Text>{title.name}</Text>{/snippet}</Swap>
 ```
 
-`focus` blurs with CSS, which the glass cannot see, so under glass use `fade`.
+In glass this is the only way to change something. The old one goes out of focus and the new one comes into it, on refocus. The glass never blurs and never fades, it goes to the size of the next one on push, with the same bounce in the direction of travel as glass that splits and joins. Each part that changes gets its own `Swap`, so what stays the same stays put. The check refuses an `{#if}` with an `{:else}`, a `{#key}`, or one icon or word or another, right in a glass `Surface`.
 
-With `fit` it is as big as what is in it, and goes to the next size with the glass round it, on the same spring and with the same bounce as glass that splits and joins.
+What stands in glass that connects or pulls away (`connected`, see [Group](Group.md)) goes in and out of focus the same way, by itself.
+
+In a surface that is a control or a row, the surface takes the size of what is in it. In a panel it fills the width and only the height glides, unless you set `fit`. Outside a surface it fills the place it is given.
+
+`fade` is for a picture that lies under glass, like the art in a strip along the edge, since glass cannot see a blur.

@@ -24,5 +24,6 @@ export { default as Shade } from './materials/Shade.svelte';
 export { default as Swap } from './materials/Swap.svelte';
 export { clock, saying, type Face, type NoteAction, type NoteContent } from './elements/note';
 export type { IconName } from './elements/Icon.svelte';
+export { default as Shimmer } from './materials/Shimmer.svelte';
 export type { MaterialName } from './materials/materials';
 export { layers, type LayerName } from './tokens/layers';

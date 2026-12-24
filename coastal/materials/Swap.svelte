@@ -1,25 +1,38 @@
-<!-- One thing gives way to the next in the same place. Halfway, both are there. -->
-<script lang="ts" generics="T">
+<!--
+  One thing gives way to the next in the same place: the old one goes out of focus while the new one comes into it.
+  It is the only way what stands in glass changes. The glass itself never blurs or fades, it only takes the next shape.
+-->
+<script lang="ts" generics="T extends string | number | boolean | object">
   import { tick, untrack, type Snippet } from 'svelte';
   import { useMotion } from './linked.svelte';
-  let { id, what, by = 'focus', fit = false, children }: {
-    /** Which one it is. Another one swaps, the same one only changes. Without one there is nothing. */
-    id: string | undefined;
-    /** What is handed to `children`. */
+  import { useRoom } from './room';
+  const room = useRoom();
+  let { what, id, by = 'focus', fit, children }: {
+    /** What is handed to `children`. Without it there is nothing. */
     what: T | undefined;
-    /** Comes into focus, on refocus, or fades, on `--motion`. Focus is only for what no glass stands over. */
+    /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
+    id?: string;
+    /** Comes into focus, on refocus, or fades, on `--motion`. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. */
     by?: 'focus' | 'fade';
-    /** As big as what is in it, and it moves from one size to the next the way glass splits and joins. The glass round it goes along. */
+    /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself. */
     fit?: boolean;
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
   } = $props();
   const motion = useMotion();
+  const which = $derived(id ?? (what === undefined || typeof what === 'object' ? undefined : String(what)));
+  const fits = $derived(fit ?? room?.now === 'fit');
+  const tall = $derived(!fits && room?.now === 'fill');
   let size = $state.raw<{ wide: number; high: number }>();
   /** Only the one that counts says how big it is, not the one that leaves. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
-    if (!fit || !here()) return;
-    const watch = new ResizeObserver(() => { if (node.offsetWidth !== size?.wide || node.offsetHeight !== size.high) size = { wide: node.offsetWidth, high: node.offsetHeight }; });
+    if (!(fits || tall) || !here()) return;
+    const read = () => {
+      const wide = fits ? node.offsetWidth : 0, high = node.offsetHeight;
+      if (wide !== size?.wide || high !== size.high) size = { wide, high };
+    };
+    const watch = new ResizeObserver(read);
+    read();
     watch.observe(node);
     return () => watch.disconnect();
   };
@@ -27,8 +40,11 @@
   let slots = $state.raw<{ what?: T; here: boolean }[]>([{ here: false }, { here: false }]);
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
 
+  /** Out of sight there is nothing left of it, so it takes no room and does no work. */
+  const clear = (i: number) => untrack(() => { if (!slots[i].here) slots = slots.with(i, { here: false }); });
+
   $effect.pre(() => {
-    const next = id, item = what;
+    const next = which, item = what;
     untrack(() => {
       const swaps = next !== last, had = swaps && !!element?.contains(document.activeElement);
       if (swaps && next !== undefined) turn = 1 - turn;
@@ -41,13 +57,15 @@
   });
 </script>
 
-<div class="swap" class:fit bind:this={element} {@attach motion.size(() => size)}>
-  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach motion[by](() => slot.here)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
+  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach motion[by](() => slots[i].here, () => clear(i))}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>
   .swap { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; height: 100%; }
-  .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); clip-path: inset(calc(-1 * var(--space-nest))); }
+  .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
   .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
+  .tall { --high: 0px; position: relative; display: block; height: var(--high); }
+  .tall > .slot { position: absolute; inset: 0 0 auto; }
   .slot { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; }
 </style>

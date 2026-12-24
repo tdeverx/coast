@@ -1,6 +1,6 @@
 <!-- The pill, Caption, and the note they share with everything else. The rows on the page are that same note. -->
 <script lang="ts">
-  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Note, Page, Pill, Section, Side, Stack, Stage, Surface, Text, clock, type NoteContent } from '../../coastal';
+  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Note, Page, Pill, Section, Side, Stack, Stage, Surface, Swap, Text, clock, type NoteContent } from '../../coastal';
   import { film, hero } from '../for-you/media';
   import { groups, week, type Kind } from './kinds';
   import { Talk } from './talk.svelte';
@@ -42,8 +42,8 @@
   <Bar leave={room} shown={!over}>
     {#snippet start()}
       <Stack across gap="nest">
-        <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) talk.say(groups[0].kinds[0]); }}><Icon name={on.film ? 'close' : 'film'} /><Text>Film</Text></Surface>
-        <Surface material="glass" shape="round" pressed={on.player} onclick={() => (on.player = !on.player)}><Icon name={on.player ? 'close' : 'play'} /><Text>Player</Text></Surface>
+        <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) talk.say(groups[0].kinds[0]); }}><Swap what={on.film ? 'close' : 'film'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Film</Text></Surface>
+        <Surface material="glass" shape="round" pressed={on.player} onclick={() => (on.player = !on.player)}><Swap what={on.player ? 'close' : 'play'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Player</Text></Surface>
       </Stack>
     {/snippet}
   </Bar>
@@ -60,8 +60,8 @@
 
 {#snippet pill()}
   <Pill notes={quiet} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} bind:width={room} bind:over>
-    {#if invite}<Media size="control" shape="circle" art={invite.faces?.[0].art} name="" /><Text counts>{clock(invite.left ?? 0)}</Text>{:else}<Surface shape="circle" />{/if}
-    <Icon name={on.hub ? 'close' : 'left'} />
+    <Swap id={invite?.id ?? 'you'} what={invite ?? 'you'} fit>{#snippet children(what)}{#if typeof what === 'string'}<Surface shape="circle" />{:else}<Stack across gap="nest"><Media size="control" shape="circle" art={what.faces?.[0].art} name="" /><Text counts>{clock(what.left ?? 0)}</Text></Stack>{/if}{/snippet}</Swap>
+    <Swap fit what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
   </Pill>
 {/snippet}
 
