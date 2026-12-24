@@ -9,7 +9,7 @@
   const { fade } = useMotion();
 </script>
 
-{#each all as { id, art } (id)}{#if art}<img src={art} alt="" {@attach fade(() => id === shown)} />{/if}{/each}
+{#each all as { id, art } (id)}{#if art}<img src={art} alt="" {@attach fade(() => id === shown, 'refocus')} />{/if}{/each}
 
 <style>
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; visibility: hidden; }

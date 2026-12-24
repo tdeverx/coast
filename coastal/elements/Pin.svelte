@@ -1,5 +1,6 @@
 <!-- Four digits, hidden as you type. It says when all four are there. -->
 <script lang="ts">
+  import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   let { label, onfull }: {
@@ -29,7 +30,7 @@
 
 <label class="pin">
   <input bind:this={field} type="password" inputmode="numeric" autocomplete="off" aria-label={label} oninput={type} />
-  {#each places as place (place)}<Surface shape="circle">{#if digits.length > place}<Text role="title">•</Text>{/if}</Surface>{/each}
+  {#each places as place (place)}<Surface shape="circle"><Swap what={digits.length > place ? '•' : undefined}>{#snippet children(dot)}<Text role="title">{dot}</Text>{/snippet}</Swap></Surface>{/each}
 </label>
 
 <style>

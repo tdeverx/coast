@@ -20,7 +20,7 @@
 {#snippet pill()}<Corner label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(phone && bar.open)}><Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} /></Corner>{/snippet}
 {#snippet search()}<Edge at="top" whole shade shown={bar.open} /><Dock at="top" wide><SearchBar /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
-{#snippet side()}<Side label="Your hub" open={hub}><Stack gap="nest">{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack></Side>{/snippet}
+{#snippet side()}<Side label="Your hub" open={hub}><Stack>{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack></Side>{/snippet}
 {#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Icon name={iconOf[bar.playing!.medium]} /><Text>{bar.playing!.name}</Text></Surface></Dock>{/snippet}
 
 <Frame {content} bar={search} {blur} hub={side} {pill} player={bar.playing ? player : undefined} />

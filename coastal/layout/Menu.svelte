@@ -113,7 +113,7 @@
 <!-- The first press beside it only sends it away. -->
 <div class="beside" class:here role="presentation" onpointerdown={onleave} oncontextmenu={(event) => { event.preventDefault(); onleave(); }}></div>
 <div class="menu" class:above role="presentation" bind:this={box} inert={!here} onkeydown={key} {@attach keepPlace} {@attach slide(() => shown, 'carry')}>
-  <div class="come" {@attach fade(() => shown)}>
+  <div class="come" {@attach fade(() => shown, 'carry')}>
     <Cells>
       <Swap id={String(levels.length)} what={level} fit>
         {#snippet children(now)}

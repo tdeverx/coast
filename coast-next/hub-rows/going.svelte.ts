@@ -40,7 +40,7 @@ export class Going {
     const { id, how } = party, { name, wide } = film(party.film), [first] = party.with;
     const line = { asked: `${first} saved you a seat`, open: `${first} is open`, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
     const inside = how === 'in' || how === 'joined';
-    const actions: NoteAction[] = inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', run: () => this.#join(party) }];
+    const actions: NoteAction[] = inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', main: true, run: () => this.#join(party) }];
     // They are watching along with you, so you still have the controls.
     if (how === 'joined') actions.unshift({ text: party.paused ? 'Play' : 'Pause', icon: party.paused ? 'play' : 'pause', run: () => this.#swap({ ...party, paused: !party.paused }) });
     if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', run: () => this.#drop(party) });
@@ -61,7 +61,7 @@ export class Going {
       const { name, wide } = film(ask.film);
       return { id: `ask-${ask.id}`, title: name, line: ask.said ?? `${ask.who} asked for it`, art: wide, faces: [face(ask.who)], actions: ask.said
         ? [{ text: 'Undo', run: () => this.#say(ask) }]
-        : [{ text: `Approve ${name}`, icon: 'check' as IconName, run: () => this.#say(ask, 'Approved') }, { text: `Decline ${name}`, icon: 'close' as IconName, run: () => this.#say(ask, 'Declined') }] };
+        : [{ text: `Approve ${name}`, icon: 'check' as IconName, main: true, run: () => this.#say(ask, 'Approved') }, { text: `Decline ${name}`, icon: 'close' as IconName, run: () => this.#say(ask, 'Declined') }] };
     });
     return rest ? [...notes, { id: 'asks', icon: 'ticket', title: 'Requests', line: `${rest} more waiting`, open: () => { this.all = true; } }] : notes;
   }

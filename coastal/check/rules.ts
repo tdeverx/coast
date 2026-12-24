@@ -51,6 +51,9 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && /^var\(--(opacity-shade|here)\)$/.test(value)) return;
     // How much ink there is comes from one place. Three pieces have words the glass, the browser or nothing at all draws for them.
     if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/(Segmented|Field)\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
+    // The accent is for the ring round what the keyboard is on, and the shimmer's share for the shimmer.
+    if (/var\(--accent\)/.test(value)) return add(line, `${prop} takes the accent, which is only for the focus ring: ${value}`);
+    if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('materials/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -86,6 +89,12 @@ export function iconWeight(tokens: string, icon: string): number {
 type Node = { type: string; start: number; name?: string } & Record<string, unknown>;
 const isNode = (value: unknown): value is Node => typeof (value as Node | null)?.type === 'string';
 
+/** Nothing but an `<img>` in what a `Swap` draws. */
+const onlyPicture = (swap: Node) => {
+  const drawn = JSON.stringify(swap.fragment);
+  return /"type":"RegularElement"[^{}]*"name":"img"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!img")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
+};
+
 /**
  * What stands in glass changes in one way: the old goes out of focus, the new comes into it, and the glass only takes
  * the next shape. `Swap` does that. So in glass nothing is exchanged by hand. Gives back where it is, and what it is.
@@ -99,6 +108,8 @@ export function swapsByHand(text: string): [at: number, what: string][] {
     const attribute = (name: string) => attributes.find((one) => one.type === 'Attribute' && one.name === name);
     const said = (name: string) => { const one = attribute(name); return one && text.slice(one.start, one.end as number); };
     if (node.type === 'Component' && node.name === 'Surface') glass ||= /glass|clear|=\{(?!'(fill|blur)')|^\{/.test(said('material') ?? '');
+    // Only a picture has nothing to come into focus on. Everything else that fades is a second way of doing the same.
+    if (node.type === 'Component' && node.name === 'Swap' && /fade/.test(said('by') ?? '') && !glass && !onlyPicture(node)) found.push([node.start, 'a fade of more than a picture']);
     if (glass && node.type === 'Component' && node.name === 'Swap') {
       if (/fade/.test(said('by') ?? '')) found.push([node.start, 'a fade']);
       return;
@@ -114,6 +125,23 @@ export function swapsByHand(text: string): [at: number, what: string][] {
   return found;
 }
 
+/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. These three answer through the glass they lie in. */
+const answersElsewhere: Record<string, RegExp> = { 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
+function answersByHand(text: string): [at: number, what: string][] {
+  const found: [number, string][] = [];
+  for (const match of text.matchAll(/\[data-answer=/g)) found.push([match.index, 'how far something answers is counted in tokens/ink.css, use --steps']);
+  for (const match of text.matchAll(/<(button|a)\s(?:\{[^{}]*(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[^{}]*)*\}|"[^"]*"|[^>{"])*>/g))
+    if (!/\.watch\b/.test(match[0]) && !Object.values(answersElsewhere).some((known) => known.test(match[0]))) found.push([match.index, `<${match[1]}> does not answer a pointer, attach useAnswer().watch or use Surface`]);
+  return found;
+}
+
+/** Rows of buttons with less than the gap between them. */
+function buttonsTooClose(text: string): number[] {
+  const found: number[] = [];
+  for (const match of text.matchAll(/<Stack across gap="(?:nest|tight)">\s*(?:\{#(?:each|if)[^\n]*?\}\s*)?<Button\b/g)) found.push(match.index);
+  return found;
+}
+
 export function checkFile(file: string, text: string, where: Where, tokens: Set<string>): Problem[] {
   const problems: Problem[] = [];
   const add = (at: number, message: string) => problems.push({ file, line: lineOf(text, at), text: message });
@@ -125,7 +153,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');
     for (const match of markup.matchAll(/\s(class|style)(=|:[\w-]+)/g)) add(match.index, `a page only arranges pieces, it never sets ${match[1]}`);
     if (file.endsWith('.svelte')) for (const match of markup.matchAll(/<([a-z][\w-]*)[\s>/]/g)) {
-      if (!['script', 'svelte'].includes(match[1])) add(match.index, `<${match[1]}> has no piece behind it`);
+      if (!['script', 'svelte', 'typeof'].includes(match[1])) add(match.index, `<${match[1]}> has no piece behind it`);
     }
   } else {
     for (const match of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
@@ -161,7 +189,11 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
-  if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
+  if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, /more than/.test(what) ? `${what}, use Swap as it is, or by="push" for a page` : `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
+  if (file.endsWith('.svelte')) for (const [at, what] of answersByHand(text)) add(at, what);
+  if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');
+  // Comings and goings run on one of the three approved movements, and say which.
+  for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);
@@ -169,7 +201,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['share', 'share-quiet', 'outer-corner', 'outer-height', 'outer-gap', 'outer-ink', 'corner', 'side'];
+const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-gap', 'outer-ink', 'corner', 'side'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 
