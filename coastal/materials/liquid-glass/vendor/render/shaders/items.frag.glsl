@@ -26,8 +26,24 @@ out vec4 outColor;
 
 // Signed distance to a rounded box centred at the origin, radii clockwise from the top left
 // (y grows downwards).
+// Coast: a negative radius is a continuous corner, the curve of `corners.glsl` as CSS draws it (`tokens/corners.css`):
+// a superellipse that reaches further along the edges and passes the same point halfway.
+float continuousBox(vec2 p, vec2 halfSize, float radius) {
+  float room = min(halfSize.x, halfSize.y);
+  radius = max(min(radius, room), 1e-3);
+  float ease = clamp(room / radius - 1.0, 0.0, 0.8125);
+  float reach = radius * (1.0 + ease);
+  vec2 q = abs(p) - halfSize + reach;
+  if (min(q.x, q.y) <= 0.0) return max(q.x, q.y) - reach;
+  float n = 0.6931472 / -log(1.0 - 0.2928932 / (1.0 + ease));
+  vec2 u = q / reach;
+  float m = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+  return reach * (m - 1.0) / length(pow(u / m, vec2(n - 1.0)));
+}
+
 float roundedBox(vec2 p, vec2 halfSize, vec4 radii) {
   float radius = p.x < 0.0 ? (p.y < 0.0 ? radii.x : radii.w) : (p.y < 0.0 ? radii.y : radii.z);
+  if (radius < 0.0) return continuousBox(p, halfSize, -radius);
   radius = min(radius, min(halfSize.x, halfSize.y));
   vec2 q = abs(p) - halfSize + radius;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
@@ -134,15 +150,15 @@ void main() {
     else if (page == 2) color = texture(uPage[2], uv);
     else color = texture(uPage[3], uv);
     // Most bitmaps (text runs) are square: no rounded box to cover.
-    if (max(max(vRadii.x, vRadii.y), max(vRadii.z, vRadii.w)) > 0.0) color *= cover(roundedBox(p, halfSize, vRadii));
+    if (any(notEqual(vRadii, vec4(0.0)))) color *= cover(roundedBox(p, halfSize, vRadii));
   } else if (vKind == 2) {
     float outer = cover(roundedBox(p, halfSize, vRadii));
     float spread = vExtra.y;
     vec4 radii = vec4(
-      vRadii.x > 0.0 ? max(vRadii.x + spread, 0.0) : 0.0,
-      vRadii.y > 0.0 ? max(vRadii.y + spread, 0.0) : 0.0,
-      vRadii.z > 0.0 ? max(vRadii.z + spread, 0.0) : 0.0,
-      vRadii.w > 0.0 ? max(vRadii.w + spread, 0.0) : 0.0);
+      sign(vRadii.x) * max(abs(vRadii.x) + spread, 0.0),
+      sign(vRadii.y) * max(abs(vRadii.y) + spread, 0.0),
+      sign(vRadii.z) * max(abs(vRadii.z) + spread, 0.0),
+      sign(vRadii.w) * max(abs(vRadii.w) + spread, 0.0));
     float d = roundedBox(p - vExtra.zw, max(halfSize + spread, vec2(0.0)), radii);
     float shade = vExtra.x > 0.0 ? 1.0 - gaussianEdge(d / vExtra.x) : cover(d);
     // An outer shadow only shows outside the border box it belongs to.
@@ -154,7 +170,7 @@ void main() {
     if (max(max(border.x, border.y), max(border.z, border.w)) > 0.0) {
       vec2 innerLow = vec2(border.w, border.x);
       vec2 innerSize = max(vRect.zw - vec2(border.y + border.w, border.x + border.z), vec2(0.0));
-      vec4 innerRadii = max(vRadii - vec4(max(border.w, border.x), max(border.x, border.y), max(border.y, border.z), max(border.z, border.w)), vec4(0.0));
+      vec4 innerRadii = sign(vRadii) * max(abs(vRadii) - vec4(max(border.w, border.x), max(border.x, border.y), max(border.y, border.z), max(border.z, border.w)), vec4(0.0));
       float inner = innerSize.x > 0.0 && innerSize.y > 0.0
         ? cover(roundedBox(vPoint - vRect.xy - innerLow - innerSize * 0.5, innerSize * 0.5, innerRadii))
         : 0.0;
