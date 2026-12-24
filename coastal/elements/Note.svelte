@@ -27,7 +27,7 @@
 
 <div class="note" class:loud>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
-  {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
+  {#if note.open}<button class="open" data-corner type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own">{@render note.own()}</div>{/if}
   <div class="row">
   <div class="lead">
@@ -56,7 +56,7 @@
     inset: calc(-1 * var(--space-nest));
     padding: 0;
     border: 0;
-    border-radius: var(--corner);
+    --side: var(--height-row);
     background: none;
     pointer-events: auto;
     cursor: pointer;

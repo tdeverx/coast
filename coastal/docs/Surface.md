@@ -32,4 +32,4 @@ A button is tinted by one step of `--opacity-hover` when it is pointed at or on,
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
-Corners and heights nest by themselves. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.
+Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.

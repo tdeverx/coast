@@ -67,6 +67,8 @@ int clipChain(int first, vec2 base, vec2 low, vec2 high, float margin) {
     ivec2 at = ivec2((index % 256) * 3, index / 256);
     vec4 rect = texelFetch(uClips, at, 0);
     vec4 radii = texelFetch(uClips, at + ivec2(1, 0), 0);
+    // Coast: a continuous corner reaches further along its edges.
+    radii = max(radii, -1.8125 * radii);
     vec4 link = texelFetch(uClips, at + ivec2(2, 0), 0);
     vec2 cMin = rect.xy + scrollerAt(int(link.x + 0.5)).xy - base;
     vec2 cMax = cMin + rect.zw;

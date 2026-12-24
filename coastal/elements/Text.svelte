@@ -16,7 +16,6 @@
 <style>
   .text { display: block; margin: 0; color: inherit; font: var(--text-body); }
   .quiet { color: var(--muted); }
-  :global([data-lg-tone='light']) .quiet { color: color-mix(in srgb, currentColor var(--opacity-shade), transparent); }
   [data-role='hero'] { font: var(--text-hero); letter-spacing: var(--tracking-tight); }
   [data-role='title'] { font: var(--text-title); letter-spacing: var(--tracking-tight); }
   [data-role='small'] { font: var(--text-small); }

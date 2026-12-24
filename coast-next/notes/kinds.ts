@@ -32,7 +32,7 @@ export const groups: { title: string; kinds: Kind[] }[] = [
   { title: 'Something you did', kinds: [
     kind('passes', { id: 'saved', art: art('saltglass'), title: 'Saved for later', line: 'Saltglass' }, undefined, { undo: true }),
     kind('passes', { id: 'adding', art: art('parallax-motel'), title: 'Adding 24 films', line: 'Rainy Sundays', done: 0 }),
-    kind('waits', { id: 'failed', icon: 'trouble', title: 'Your rating didn’t save', line: 'Jellyfin didn’t answer' }, [{ text: 'Try again', then: { title: 'Rating saved', line: 'Saltglass, 9 out of 10', icon: 'check' } }]),
+    kind('waits', { id: 'failed', icon: 'warning', title: 'Your rating didn’t save', line: 'Jellyfin didn’t answer' }, [{ text: 'Try again', then: { title: 'Rating saved', line: 'Saltglass, 9 out of 10', icon: 'check' } }]),
   ] },
   { title: 'Goals', kinds: [
     kind('stays', { id: 'award', art: art('saltglass'), title: 'Whole shore', line: 'A season in a week' }, undefined, { week: true }),
@@ -40,7 +40,7 @@ export const groups: { title: string; kinds: Kind[] }[] = [
     kind('stays', { id: 'recap', art: art('hollow-tide'), title: 'Your week is ready', line: '14 hours, 9 titles' }),
   ] },
   { title: 'Coast', kinds: [
-    kind('waits', { id: 'down', icon: 'trouble', title: 'Jellyfin stopped answering', line: 'You can still browse' }, [{ text: 'Try again', then: { title: 'Jellyfin is back', icon: 'check' } }]),
+    kind('waits', { id: 'down', icon: 'warning', title: 'Jellyfin stopped answering', line: 'You can still browse' }, [{ text: 'Try again', then: { title: 'Jellyfin is back', icon: 'check' } }]),
     kind('waits', { id: 'trakt', icon: 'link', title: 'Trakt signed you out', line: 'Nothing is lost' }, [{ text: 'Sign in', then: { title: 'Trakt is connected', icon: 'check' } }]),
     kind('stays', { id: 'check', icon: 'refresh', title: 'Trakt and Coast disagree', line: '2 ratings to check' }),
     kind('stays', { id: 'admin', icon: 'shield', title: 'Coast restarts at 11', line: 'Back in a minute' }),

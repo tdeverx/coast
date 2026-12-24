@@ -13,7 +13,8 @@ const tokenOnly: Record<string, RegExp> = {
   'letter-spacing': /^var\(--tracking-[\w-]+\)$/,
   'opacity': /^(0|1|var\(--opacity-[\w-]+\))$/,
   'transition': /^(none|(?:(?:color|background) var\(--motion\)(?:,\s*)?)+)$/,
-  'border-radius': /^(0|inherit|var\(--(radius|radius-round|corner|outer-corner)(, var\(--radius\))?\))$/,
+  'border-radius': /^(0|inherit|var\(--(radius-round|corner)\))$/,
+  'corner-shape': /^inherit$/,
   'aspect-ratio': /^var\(--shape-[\w-]+\)$/,
   'gap': /^var\(--space-[\w-]+\)$/,
 };
@@ -38,6 +39,29 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     for (const [, name] of value.matchAll(/var\(--([\w-]+)/g)) if (!tokens.has(name)) add(line, `--${name} is not in the system`);
   });
   return problems;
+}
+
+/** Tokens that are a solid grey. Only the ink and the canvas are solid without being a colour, everything between them is one of the two let through. */
+export function greys(css: string): string[] {
+  const found: string[] = [];
+  postcss.parse(css).walkDecls(/^--/, ({ prop, value }) => {
+    const hex = value.match(/^#([\da-f]{3}|[\da-f]{6})$/i)?.[1];
+    if (hex && prop !== '--ink' && prop !== '--canvas') {
+      const parts = (hex.length === 3 ? [...hex].map((part) => part + part) : hex.match(/../g)!).map((part) => parseInt(part, 16));
+      if (Math.max(...parts) - Math.min(...parts) < 48) found.push(prop);
+    }
+    if (/gr[ae]y/i.test(value) || (/color-mix\(/.test(value) && !/transparent/.test(value) && /--(ink|canvas)\b/.test(value))) found.push(prop);
+  });
+  return found;
+}
+
+/** How much heavier an icon's line is than the stems of the text beside it. 1 is the same. */
+export function iconWeight(tokens: string, icon: string): number {
+  const number = (text: string, pattern: RegExp) => Number(text.match(pattern)?.[1] ?? NaN);
+  const weight = number(tokens, /--text-body:\s*(\d+)/), size = number(tokens, /--text-body:\s*\d+ ([\d.]+)px/);
+  // A stem of Inter as a part of the text size, measured in fonts/InterVariable.woff2: 0.088 at 400 and 0.137 at 650, close to a straight line.
+  const stem = size * (0.0879 + (weight - 400) * 0.000195);
+  return (number(icon, /stroke-width:\s*([\d.]+)/) * number(tokens, /--size-icon:\s*([\d.]+)px/)) / 24 / stem;
 }
 
 export function checkFile(file: string, text: string, where: Where, tokens: Set<string>): Problem[] {
@@ -71,10 +95,14 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
       const from = match[1];
       if (file.endsWith('.test.ts') && from === 'bun:test') continue;
+      // The one library the kit draws from, and one place that does it.
+      if (from === '@hugeicons/core-free-icons' && file.endsWith('elements/Icon.svelte')) continue;
       if (!from.startsWith('.') && from !== 'svelte' && !from.startsWith('svelte/')) add(match.index, `the kit stands on its own, it cannot import ${from}`);
       if (from.startsWith('../../')) add(match.index, `the kit stands on its own, it cannot reach ${from}`);
     }
   }
+  // Icons come from one library, through one piece.
+  for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
   // One place turns a finish into settings, so a change there reaches every surface.
@@ -84,6 +112,6 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['outer-corner', 'outer-height'];
+const shared = ['outer-corner', 'outer-height', 'corner', 'side'];
 
 export const tokenNames = (css: string) => [...new Set([...css.matchAll(/^\s*--([\w-]+)\s*:|[{;]\s*--([\w-]+)\s*:/gm)].map((match) => match[1] ?? match[2]))];

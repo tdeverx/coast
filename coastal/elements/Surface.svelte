@@ -46,7 +46,7 @@
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
     data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} press={interactive ?? !!onclick} {connected} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
-  <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
+  <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
     data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} role={onclick ? 'button' : undefined} type={onclick ? 'button' : undefined}>{@render inside()}</svelte:element>
 {/if}
 
@@ -54,6 +54,7 @@
   :global(.coastal-surface) {
     --corner: var(--outer-corner, var(--radius));
     --height: var(--outer-height, var(--size-control));
+    --side: var(--height);
     position: relative;
     display: block;
     pointer-events: auto;
@@ -70,7 +71,7 @@
     text-align: inherit;
   }
   :global(.coastal-surface[data-size='row']) { --height: var(--height-row); }
-  :global(.coastal-surface[data-size='panel']) { --height: 0px; }
+  :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
   :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
   :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--height); }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
@@ -87,10 +88,13 @@
     min-height: var(--height);
     padding-inline: var(--space-gap);
     border-radius: inherit;
+    corner-shape: inherit;
+    /* Whatever stands in here is that much less round than this. */
+    --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
     transition: background var(--motion);
   }
   :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
-  :global(.coastal-surface[data-size='panel']) > .inside { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
+  :global(.coastal-surface[data-size='panel']) > .inside { --outer-corner: max(0px, calc(var(--corner) - var(--space-gap))); display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
   :global(.coastal-surface[data-nest]) > .inside {
     --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
     --outer-height: calc(var(--height) - 2 * var(--space-nest));
