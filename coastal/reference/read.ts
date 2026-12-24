@@ -10,7 +10,10 @@ import { blocks, plain, type Block } from './markdown';
 /** How an option can be set by hand. `made` is for what is made of pieces or does something, which only code can give. */
 export type Knob = Option & { takes: 'switch' | 'choice' | 'words' | 'number' | 'icon' | 'made'; values: (string | boolean)[]; start?: string | boolean | number };
 export type Value = { name: string; value: string; phone?: string; note?: string };
-export type Entry = { id: string; name: string; folder: string; about: string; docs: Block[]; knobs?: Knob[]; values?: Value[] };
+export type Entry = { id: string; name: string; folder: string; about: string; docs: Block[]; knobs?: Knob[]; values?: Value[]; /** Where it is written, in the kit. */ file?: string; /** The pieces it is made of, and the ones made with it. */ made?: string[]; used?: string[] };
+
+/** The pieces another file brings in, by name. */
+export const brings = (text: string) => [...new Set([...text.matchAll(/^\s*import (?!type )[^;]*?['"][^'"]*?([A-Z]\w+)\.svelte['"]/gm)].map((match) => match[1]!))];
 
 const word = /^'([^']*)'$/;
 /** The parts of a type like `boolean | 'tight'`, or nothing when it is not a short list of words. */
@@ -42,11 +45,13 @@ export function tokens(css: string): { title: string; values: Value[] }[] {
 const folders = ['Guide', 'Elements', 'Layout', 'Materials', 'Tokens', 'Tools'];
 export function entries(): Entry[] {
   const file = (path: string) => readFileSync(join(kit, path), 'utf8');
+  const all = pieces().sort((a, b) => a.name.localeCompare(b.name)), made = new Map(all.map(({ name, file: path }) => [name, brings(file(path)).filter((other) => other !== name && all.some((piece) => piece.name === other)).sort()]));
   const found: Entry[] = [
     ...tokens(file('tokens/tokens.css')).map(({ title, values }) => ({ id: `tokens-${title.toLowerCase().replaceAll(' ', '-')}`, name: title, folder: 'Tokens', about: '', docs: [], values })),
-    ...pieces().sort((a, b) => a.name.localeCompare(b.name)).map((piece): Entry => ({
+    ...all.map((piece): Entry => ({
       id: piece.name.toLowerCase(), name: piece.name, folder: folders.find((folder) => piece.file.startsWith(`${folder.toLowerCase()}/`)) ?? 'Tools',
       about: plain(piece.about), docs: blocks(readFileSync(piece.usage, 'utf8').split(/^## Use$/m)[1] ?? ''), knobs: piece.options.map(knob),
+      file: piece.file, made: made.get(piece.name), used: all.filter(({ name }) => made.get(name)!.includes(piece.name)).map(({ name }) => name),
     })),
   ];
   // Two kinds of value are not in the CSS, since no CSS may use them.

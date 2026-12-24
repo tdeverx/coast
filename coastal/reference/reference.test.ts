@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { pieces } from '../check/pieces';
 import { blocks, plain } from './markdown';
-import { entries, knob, tokens, values } from './read';
+import { brings, entries, knob, tokens, values } from './read';
 
 const option = (type: string, fallback = '') => ({ name: 'x', type, required: false, fallback, note: '' });
 
@@ -25,6 +25,12 @@ test('docs are read in the few shapes they have', () => {
 test('a token knows what it is on a phone', () => {
   const [space] = tokens(':root {\n  /* Space */\n  --edge: 24px;  /* the side */\n}\n@media (max-width: 640px) {\n  :root {\n    --edge: 16px;\n  }\n}');
   expect(space).toEqual({ title: 'Space', values: [{ name: 'edge', value: '24px', phone: '16px', note: 'the side' }] });
+});
+test('a piece knows what it is made of', () => {
+  expect(brings("  import Icon, { type IconName } from './Icon.svelte';\n  import type { X } from './Cell.svelte';\n  import { useMotion } from '../materials/linked.svelte';\n  import Swap from '../materials/Swap.svelte';")).toEqual(['Icon', 'Swap']);
+  const button = entries().find(({ name }) => name === 'Button')!;
+  expect(button.made).toContain('Surface');
+  expect(button.used).toContain('Cell');
 });
 test('everything is in it, once, under a name of its own', () => {
   const all = entries(), ids = all.map(({ id }) => id);
