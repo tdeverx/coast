@@ -2,6 +2,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, type NoteContent, type SidePage } from '../../coastal';
+  import Everyone from '../friends/Everyone.svelte';
+  import One from '../friends/One.svelte';
   import Asking from '../settings/Asking.svelte';
   import Mini from '../settings/Mini.svelte';
   import Quick from '../settings/server/Quick.svelte';
@@ -27,7 +29,9 @@
     activity: { id: 'activity', title: 'Activity', href: '#all-activity', content: yours },
   };
   /** What a line in the sidebar leads to. */
-  const deeper = $derived<SidePage | undefined>(hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people), content: further }
+  const deeper = $derived<SidePage | undefined>(hub.friend ? { id: `friends/${hub.friend}`, title: hub.friends.of(hub.friend)?.name ?? '', href: `#profile-${hub.friend}`, content: one }
+    : hub.place === 'friends' ? { id: 'friends', title: 'Friends', content: everyone }
+    : hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people), content: further }
     : hub.place === 'backstage' ? { id: 'backstage', title: 'Backstage', href: '#backstage', content: server } : undefined);
   /** Activity and Settings close with their own button, what is deeper has a way back. */
   const back = $derived(deeper && hub.out);
@@ -37,6 +41,8 @@
 
 {#snippet set()}<Mini settings={hub.settings} managed={hub.managed} onopen={(tab) => (hub.at = [tab])} />{/snippet}
 <!-- One that leaves goes on showing what it was, so it goes by its own page. -->
+{#snippet everyone()}<Everyone friends={hub.friends} />{/snippet}
+{#snippet one(_: boolean, page: SidePage)}{@const friend = hub.friends.of(page.id.split('/')[1]!)}{#if friend}<One {friend} friends={hub.friends} going={hub.going} ongone={hub.out} />{/if}{/snippet}
 {#snippet further(_: boolean, page: SidePage)}<Stack><Yours path={page.id.split('/').slice(1)} me={hub.me} mine={hub.mine} running={hub.running} settings={hub.settings} managed={hub.managed} onopen={(at) => (hub.at = at)} onback={hub.out} /></Stack>{/snippet}
 {#snippet yours(here: boolean)}{#if instead}<Swap fit="high" id={instead.activity ? 'instead' : 'activity'} what={{ now: instead.activity }}>{#snippet children({ now }, counts)}{#if now}{@render now()}{:else}{@render line(here && counts)}{/if}{/snippet}</Swap>{:else}{@render line(here)}{/if}{/snippet}
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
@@ -53,6 +59,6 @@
       </Cells>
     </Switcher>
   {/snippet}
-  {#if instead?.rows}{@render instead.rows()}{:else}<Rows label="What’s going on" notes={rows ?? [...first, ...hub.rows]} />{/if}
+  {#if instead?.rows}{@render instead.rows()}{:else}<Stack><Rows label="What’s going on" notes={rows ?? [...first, ...hub.rows]} />{#if !rows && hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>{/if}
 </Side>
 <Asking />

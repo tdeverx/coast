@@ -64,7 +64,7 @@
   {@const face = note.faces?.[0]}
   <div class="one" {@attach watch(note.id)}>
     <Surface material="none" shape="circle" label={called(note)} onclick={note.open}>
-      {#if face || note.art}<Avatar name={face?.name ?? note.title} art={face ? face.art : note.art} status={(face as any)?.status} /><i data-tint></i>{:else if note.icon}<span class="icon"><Icon name={note.icon} tone={note.tone} />{#if note.news}<span class="news"><Dot full /></span>{/if}</span>{/if}
+      {#if face || note.art}<Avatar name={face?.name ?? note.title} art={face ? face.art : note.art} status={face?.status} /><i data-tint></i>{:else if note.icon}<span class="icon"><Icon name={note.icon} tone={note.tone} />{#if note.news}<span class="news"><Dot full /></span>{/if}</span>{/if}
       {#if note.done !== undefined}<Ring done={note.done} />{/if}
     </Surface>
   </div>

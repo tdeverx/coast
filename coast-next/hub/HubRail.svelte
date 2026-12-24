@@ -1,7 +1,6 @@
 <!-- The hub while it is closed: what is going on, your friends in the order the hub has them, and Settings in the corner where the hub has it. Pressing one opens the hub there. Goes in the hub layer, before the hub. -->
 <script lang="ts">
   import { Rail, type NoteContent } from '../../coastal';
-  import { friends as standin } from './standin';
   import type { Hub, HubPlace } from './sidebar.svelte';
   let { hub, there = true }: {
     hub: Hub;
@@ -19,7 +18,7 @@
     ...(asked.length ? [{ id: 'asks', icon: 'ticket' as const, title: 'Requests', news: hub.going.asks.length, open: to() }] : []),
     ...hub.rows.filter(({ id }) => id === 'server').map(seen),
   ]);
-  const friends = $derived<NoteContent[]>(standin);
+  const friends = $derived(hub.settings.now.social ? hub.friends.all.map(({ note }) => note) : []);
   const foot: NoteContent[] = [{ id: 'settings', icon: 'settings', title: 'Settings', open: to('settings') }];
 </script>
 

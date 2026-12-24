@@ -14,7 +14,7 @@
   import Swap from '../materials/Swap.svelte';
   import { together } from '../materials/together';
   const side = useAside();
-  let { title, href, list = false, shown = '', at = 0, end, instead, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -26,6 +26,8 @@
     at?: number;
     /** What chooses between the rows, beside the title. Under it where that is too narrow. */
     end?: Snippet;
+    /** What chooses says it all, so the title is only heard. */
+    alone?: boolean;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
     children: Snippet<[shown: string]>;
@@ -42,7 +44,7 @@
 </script>
 
 <section class:railed={side.rail} aria-label={title}>
-  <div class="title">{#if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
+  <div class="title">{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'}>{@render content(now.shown)}</div>{:else}
