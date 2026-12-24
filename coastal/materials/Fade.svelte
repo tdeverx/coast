@@ -34,7 +34,7 @@
 
 <div class="fade" class:late data-edge={edge} style:mask-image={fade(back[edge], 'var(--canvas)') + (late ? ', linear-gradient(var(--canvas), var(--canvas))' : '')} style:filter={on ? `url(#${id})` : undefined}>
   {@render children()}
-  {#if blurs}<div class="reach" {@attach measure}></div>{/if}
+  {#if blurs || late}<div class="reach" data-reach {@attach measure}></div>{/if}
 </div>
 {#if on}
   <svg width="0" height="0" aria-hidden="true" data-lg-ignore>
@@ -57,7 +57,7 @@
 <style>
   .fade { position: absolute; inset: 0; pointer-events: none; }
   svg { position: absolute; }
-  .reach { position: absolute; width: 0; height: var(--reach-blur); visibility: hidden; }
+  .reach { position: absolute; top: 0; width: 0; height: var(--reach-blur); visibility: hidden; }
   .late { mask-repeat: no-repeat; }
   .late:is([data-edge='top'], [data-edge='bottom']) { mask-size: 100% var(--reach-blur), 100% calc(100% - var(--reach-blur)); }
   .late:is([data-edge='left'], [data-edge='right']) { mask-size: var(--reach-blur) 100%, calc(100% - var(--reach-blur)) 100%; }

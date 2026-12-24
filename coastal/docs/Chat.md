@@ -32,12 +32,13 @@ People who watch something together. It goes in the `player` layer, and follows 
 <Chat {lines} {you} {felt} bind:open aside={hub.open} above={stands} shown={controls} onsend={send} onreact={react} ongone={gone} />
 ```
 
-- At rest it is a chat icon with how many you missed, and the button for a reaction nested at its end. That one stays there when it opens.
+- At rest it is a chat icon, filled and with how many you missed in it when there are any, and the button for a reaction nested at its end. That one stays there when it opens.
+- All that is said stands `--space-gap` apart, whoever said it.
 - With something written that button sends, in tinted glass. Enter does too, and Shift with Enter starts a new line.
 - `shown` takes the pill away along with the controls of a film. What someone says still comes, down where the pill stood, and the pill comes out of it when it is back.
 - At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last six, since a `Group` draws eight pieces of glass at most.
 - What is said can go as high as a panel. In the last stretch, as long as a blur reaches, it goes through the progressive blur and runs out: a message halfway in is less sharp at its top than at its foot. Only the messages do, so what is behind them stays sharp.
-- Heads stand at the edge the chat stands at, one under the other. Hand it `you` for yours.
+- Heads stand at the edge the chat stands at, one under the other, and so does the button in the pill. Hand it `you` for yours.
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
 - Pressing something said turns the line into reactions to that.
