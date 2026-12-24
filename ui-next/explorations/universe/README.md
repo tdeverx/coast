@@ -9,3 +9,5 @@ Run: `EXPLORATION=universe bun run --bun vite --config ui-next/explorations/vite
 - `verse.svelte.ts`: `Verse` is one universe and how you are looking at it (order, how much, route, strand). Every take reads only this.
 - `takes/`: Strands, Orbit, Chapters, Flow, Stacks, Board.
 - `parts/`: Find (search with navigation and universes), Sheet and TitlePage (both use Place, where a title sits), Lens, Works (routes, coming up, friends, under every take but Board).
+
+To publish: `EXPLORATION=universe bun run --bun vite build --config ui-next/explorations/vite.config.mjs --assetsInlineLimit 10000000`. The artwork ends up inside one script per universe.

@@ -22,5 +22,5 @@ export default {
     svelte({ configFile: false, preprocess: vitePreprocess() }), tailwind()
   ],
   server: { port: 4360, host: '127.0.0.1', fs: { allow: [repo] } },
-  build: { outDir: resolve(repo, 'ui-next/.preview'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 2000, rollupOptions: { output: { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } } }
+  build: { outDir: resolve(repo, 'ui-next/.preview'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 2000, rollupOptions: { output: { manualChunks: id => /universe\/art\/(marvel|dc|star-wars)-/.exec(id)?.[1], entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } } }
 };
