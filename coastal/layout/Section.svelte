@@ -25,7 +25,7 @@
   section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   h2 { margin: 0; font: inherit; }
   .title { padding-inline: var(--space-edge); }
-  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge); }
+  .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge); }
   .row {
     display: flex;
     align-items: center;

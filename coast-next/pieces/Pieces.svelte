@@ -3,6 +3,9 @@
   import { Button, Cell, Cells, Field, Hero, Link, Media, Options, Page, Picker, Rating, Section, Segmented, Slider, Stack, Switch, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import Hub from '../hub/Hub.svelte';
+  import Onboarding from './Onboarding.svelte';
+  import Preferences from './Preferences.svelte';
+  import SignIn from './SignIn.svelte';
 
   const some = from(3).slice(0, 4), art = some[0];
   let place = $state('watch'), sort = $state('new'), quality = $state('auto'), genre = $state('drama'), tab = $state('#films'), status = $state('online');
@@ -48,6 +51,7 @@
 
 {#snippet page()}
   <Page hero={lead}>
+    <Section title="Forms" list><SignIn /><Onboarding /><Preferences /></Section>
     <Section title="Segments" list>
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
       <Segmented label="Sort by" bind:value={sort} options={[{ value: 'new', label: 'New' }, { value: 'name', label: 'Name' }, { value: 'rating', label: 'Rating' }, { value: 'mine', label: 'Mine', disabled: true }]} />
@@ -100,12 +104,12 @@
       </Cells>
       <Cells label="Something to fill in">
         <Cell icon="film" label="Title"><Field bind:value={title} required /></Cell>
-        <Cell icon="mail" label="Email"><Field kind="email" bind:value={mail} placeholder="Optional" /></Cell>
+        <Cell icon="mail" label="Email"><Field kind="email" bind:value={mail} note="Optional" /></Cell>
         <Cell icon="key" label="Password"><Field kind="password" bind:value={secret} {rules} state={rules.every(({ met }) => met) ? 'good' : 'wrong'} message={rules.every(({ met }) => met) ? 'That is a good one' : 'Not strong enough yet'} /></Cell>
         <Cell icon="calendar" label="Date"><Field kind="date" bind:value={day} /></Cell>
         <Cell icon="clock" label="Time"><Field kind="time" bind:value={hour} /></Cell>
         <Cell icon="image" label="Cover"><Field kind="file" accept="image/*" /></Cell>
-        <Cell icon="list" label="About"><Field kind="lines" bind:value={about} placeholder="Optional" /></Cell>
+        <Cell icon="list" label="About"><Field kind="lines" bind:value={about} note="Optional" /></Cell>
         <Cell icon="link" label="Invite"><Field readonly value="coast.example/i/4F7K" /></Cell>
       </Cells>
     </Section>

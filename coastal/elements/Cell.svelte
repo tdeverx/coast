@@ -2,26 +2,33 @@
   One line in `Cells`: what it is on the left, what it says or does on the right. A control at its end takes its name from it, and a press anywhere on the line.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { useInside, useOpener } from '../layout/menus.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
+  import { inkOf } from '../materials/answer.svelte';
   import Shimmer from '../materials/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  import { provideLine } from './line';
+  import { provideLine, useLines } from './line';
+  import Button from './Button.svelte';
+  import Cell from './Cell.svelte';
   import Media from './Media.svelte';
   import Stack from '../layout/Stack.svelte';
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { label, icon, art, line, value, opens = false, pressed, disabled = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, details, open = $bindable(false), onclick, children }: {
+  let { label, icon, art, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, details, open = $bindable(false), onreset, onclick, children }: {
     label: string;
     icon?: IconName;
     /** A small picture in front, in place of the icon. */
     art?: string;
     /** One line under the label. */
     line?: string;
+    /** The line under it may take as many lines as it needs, for a few words of help. */
+    long?: boolean;
     /** What it is set to, quietly on the right. */
     value?: string;
+    /** Only names the lines under it, up to the next heading. */
+    heading?: boolean;
     /** Leads to more, and says so with an arrow. */
     opens?: boolean;
     /** The one chosen in a list. It gets a tick, and no tint. */
@@ -48,15 +55,18 @@
     details?: Snippet;
     /** Whether they are open. */
     open?: boolean;
+    /** Brings back what it was set to at first. Hand it over only while it is set to something else: a button for it then comes up beside the label, or a line on top of its `menu`. */
+    onreset?: () => void;
     /** Makes the whole line one button. Leave it out when the line holds a control of its own. */
     onclick?: (event: MouseEvent) => void;
     /** A control of its own, at the end. */
     children?: Snippet;
   } = $props();
-  const id = $props.id(), { focus, follow } = useMotion();
-  let element = $state<HTMLElement>(), high = $state(0), control = $state.raw<() => void>();
-  const inside = useInside(), opener = useOpener(() => ({ label, menu, element }));
-  provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, holds: (press) => { control = press; return () => { control = undefined; }; } });
+  const id = $props.id(), { focus, follow } = useMotion(), link = useLink();
+  let element = $state<HTMLElement>(), high = $state(0), control = $state.raw<() => void>(), works = $state(false), more = $state<HTMLElement>();
+  const inside = useInside(), lines = useLines(), disabled = $derived(off || !!lines?.disabled);
+  const opener = useOpener(() => ({ label, menu: menu && (onreset ? choices : menu), element }));
+  provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, holds: (press) => { control = press; return () => { control = undefined; }; }, works: (now) => { works = now; } });
 
   const does = $derived(!!onclick || !!menu || !!details);
   const press = $derived(does || (href && inside) ? (event: MouseEvent) => {
@@ -74,6 +84,23 @@
   });
   /** On the line beside the control. What can be pressed itself does that itself. */
   const hand = (event: MouseEvent) => { if (!disabled && !busy && !(event.target as Element).closest('button, a, input, textarea, [role="slider"]')) control?.(); };
+  /** Something under it is not filled in right, and nobody can see it: it opens, and the first of those gets the keyboard. */
+  async function reveal(event: Event) {
+    if (open) return;
+    const field = event.target as HTMLInputElement;
+    event.preventDefault();
+    if (more?.querySelector(':is(input, textarea):invalid') !== field) return;
+    open = true;
+    await tick();
+    // It is out of sight until the first step of its movement, and cannot have the keyboard before.
+    let tries = 0;
+    link.run(() => {
+      field.focus();
+      if (document.activeElement !== field) return ++tries < 60;
+      field.reportValidity();
+      return false;
+    }, { places: false });
+  }
   /** Several buttons at the end are one row to the arrow keys. */
   function along(event: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key], all = [...(event.currentTarget as Element).querySelectorAll<HTMLElement>('button:not(:disabled), a')];
@@ -84,12 +111,16 @@
   }
 </script>
 
-{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words"><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
+{#snippet choices()}<Cell icon="retry" label="Back to the default" onclick={onreset} />{@render menu?.()}{/snippet}
 
+{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words" class:long><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
+
+{#if heading}<div class="heading" data-ends="all"><Text role="small" quiet>{label}</Text></div>{:else}
 <Surface material="none" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
-  <span class="cell" data-ends class:held={!!control && !disabled} onclick={control && hand}>
-    <span class="name" id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
+  <span class="cell" data-ends data-ink={does || href || control || disabled || busy ? undefined : inkOf(0)} class:held={!!control && !disabled} onclick={control && hand}>
+    <span class="name" class:lone={!does && !href} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
+    {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
     {#if children}<span class="end" class:one onkeydown={along}>{@render children()}</span>{/if}
@@ -97,7 +128,8 @@
   </span>
 </Surface>
 {#if details}
-  <div class="more" id="{id}-more" role="group" aria-labelledby="{id}-label" inert={!open} {@attach follow('--high', () => (open ? high : 0), 'push')}><div class="lines" bind:offsetHeight={high} {@attach focus(() => open, 'push')}>{@render details()}</div></div>
+  <div class="more" id="{id}-more" bind:this={more} role="group" oninvalidcapture={reveal} aria-labelledby="{id}-label" inert={!open} {@attach follow('--high', () => (open ? high : 0), 'push')}><div class="lines" bind:offsetHeight={high} {@attach focus(() => open, 'push')}>{@render details()}</div></div>
+{/if}
 {/if}
 
 <style>
@@ -106,14 +138,19 @@
   /* A press right at the top or the bottom counts too. */
   .held { margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); cursor: pointer; }
   .name { flex: 1 1 auto; min-width: 0; }
+  .lone { flex: 0 1 auto; }
+  /* Beside the label, so that what is set stays where it is. */
+  .reset { display: flex; flex: none; margin-inline: calc(-1 * var(--space-nest)) auto; }
   .words { min-width: 0; }
   .words > :global(.text), .value :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .words.long { padding-block: var(--space-nest); }
+  .words.long > :global(.text) { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  .heading { padding-block: var(--space-nest) var(--space-tight); }
   .value { flex: 0 1 auto; min-width: 0; }
   .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
   /* What someone fills in gets the room, the label only what it needs. */
-  .cell:has(:global([data-fills])) > .name { flex: 0 1 auto; }
-  .cell:has(:global([data-fills])) > .end { flex: 1 1 calc(var(--size-panel) / 2); }
-  .end { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
+  .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }
+  .end { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
   /* Closed, it leaves no gap behind. */
   .more { --high: 0px; margin-block-start: calc(-1 * var(--space-tight)); height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */

@@ -10,15 +10,17 @@
   import { useLine } from './line';
   import Text from './Text.svelte';
   type Rule = { label: string; line?: string; met?: boolean };
-  let { value = $bindable(''), kind = 'text', label, placeholder, state: how, message, rules, required = false, readonly = false, disabled = false, min, max, step, length, pattern, accept, autocomplete, name, onchange, ondone, onfiles }: {
+  let { value = $bindable(''), kind = 'text', label, placeholder, note, state: how, message, rules, required = false, readonly = false, disabled = false, min, max, step, length, pattern, accept, autocomplete, name, onchange, ondone, onfiles }: {
     /** Always words. A date is kept as `2026-12-24`, a month as `2026-12`, a time as `20:30`. */
     value?: string;
     /** `lines` grows with what is written. A date is typed in words, and up and down move the part the cursor is in. */
     kind?: 'text' | 'email' | 'password' | 'url' | 'search' | 'tel' | 'number' | 'lines' | 'date' | 'month' | 'time' | 'file';
     /** For a screen reader, when it does not stand in a `Cell`. */
     label?: string;
-    /** What it says while it is empty, like `Optional`. */
+    /** What it says while it is empty, like an example. */
     placeholder?: string;
+    /** A quiet word behind it that stays, like `Optional` or `days`. */
+    note?: string;
     /** How it is: something to know, being looked at, good, or wrong. What the browser finds wrong shows by itself. */
     state?: 'info' | 'busy' | 'good' | 'wrong';
     /** What to say about that. */
@@ -106,10 +108,11 @@
   $effect(() => () => clearTimeout(forget));
 
   const now = $derived(found ? 'wrong' as const : how), says = $derived(found || message);
+  $effect(() => { line?.works(now === 'busy'); });
   const signs = { info: 'info', busy: 'refresh', good: 'checkCircle', wrong: 'closeCircle' } as const, tones = { info: undefined, busy: undefined, good: 'success', wrong: 'danger' } as const;
   const shared = $derived({
     disabled: off, readonly, required, placeholder: placeholder ?? (time && shape[time]), 'aria-label': label, 'aria-labelledby': label ? undefined : line?.id,
-    'aria-invalid': now === 'wrong' || undefined, 'aria-busy': now === 'busy' || undefined, 'aria-describedby': says ? `${id}-says` : undefined, maxlength: length,
+    'aria-invalid': now === 'wrong' || undefined, 'aria-busy': now === 'busy' || undefined, 'aria-describedby': [note && `${id}-note`, says && `${id}-says`].filter(Boolean).join(' ') || undefined, oninvalid: () => { found = element?.validationMessage ?? ''; }, maxlength: length,
   });
 </script>
 
@@ -138,6 +141,7 @@
       value={time ? draft : value} bind:this={element} oninput={(event) => write(event.currentTarget.value)} onchange={done} onclick={select} onkeydown={key} />
     {#if time && name}<input type="hidden" {name} {value} disabled={off} />{/if}
   {/if}
+  {#if note}<span class="note" id="{id}-note"><Text quiet>{note}</Text></span>{/if}
   <!-- Whatever stands at the end comes and goes like anything in glass, and takes its gap along. -->
   {@render ending(steps && finger.current, by)}
   {@render ending(kind === 'password' && !readonly && !!value, eye)}
@@ -147,19 +151,20 @@
 
 <style>
   .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; min-width: 0; pointer-events: auto; }
-  input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: var(--space-nest) 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
+  input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: var(--space-nest) 0; border: 0; border-radius: 0; outline: none; background: none; color: color-mix(in srgb, currentColor var(--share), transparent); font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
   input { field-sizing: fixed; }
   input[type='number'] { appearance: textfield; }
   textarea { max-height: calc(4 * var(--size-control)); overscroll-behavior: contain; scrollbar-width: none; }
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button, input::-webkit-search-cancel-button { display: none; }
   /* The browser paints what it filled in itself. This keeps that to the letters. */
   input:autofill { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: var(--ink); }
-  ::placeholder { color: color-mix(in srgb, currentColor var(--opacity-shade), transparent); opacity: 1; }
-  :disabled { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); }
+  :placeholder-shown { color: color-mix(in srgb, currentColor var(--share-quiet), transparent); }
+  ::placeholder { color: inherit; opacity: 1; }
   .hidden { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
   .chosen { min-width: 0; }
   .chosen > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .field > :global(.swap) { flex: none; }
   .part { display: flex; gap: var(--space-tight); margin-inline-start: var(--space-tight); }
+  .note { flex: none; margin-inline-start: var(--space-nest); }
   .why { padding-block: var(--space-nest); }
 </style>
