@@ -28,6 +28,10 @@ export function bounce(lead: Element | null | undefined, ways: Iterable<readonly
   if (whole && first) touches.get(whole)?.nudge(first[1], hit, { width: whole.offsetWidth, height: whole.offsetHeight });
 }
 
+/** All that moves is measured first and moved after, or the browser would lay out the page again for each. */
+const lifted = new Set<() => void>();
+let readAt = NaN;
+
 /**
  * Apply the upstream elastic surface response without changing native click or scroll.
  * `like` is the size it answers as, for glass that grows and shrinks under the hand.
@@ -62,6 +66,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
   const cancelMotion = () => {
     stop?.();
     stop = undefined;
+    lifted.delete(read);
     if (play) {
       scene.glide(node, null);
       node.style.removeProperty('transform');
@@ -108,16 +113,19 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
     if (scene.controllers && event.pointerType === 'touch') node.addEventListener('touchmove', touch, { passive: true });
     run();
   };
+  /** It can grow under the pointer, and is then lifted as what it has become. */
+  const read = () => {
+    if (!raised || (node.offsetWidth === w && node.offsetHeight === h)) return;
+    w = node.offsetWidth;
+    h = node.offsetHeight;
+    machine.size(w, h);
+  };
   /** Moves the surface until it is at rest. */
   const run = () => {
     play = scene.controllers && !node.style.transform && !node.closest('[data-lg-menu-submenu],[data-lg-menu-subpanel]');
-    stop = scene.animate((_now, dt) => {
-      // It can grow under the pointer, and is then lifted as what it has become.
-      if (raised && (node.offsetWidth !== w || node.offsetHeight !== h)) {
-        w = node.offsetWidth;
-        h = node.offsetHeight;
-        machine.size(w, h);
-      }
+    lifted.add(read);
+    stop = scene.animate((now, dt) => {
+      if (readAt !== now) { readAt = now; for (const read of lifted) read(); }
       const frame = machine.advance(dt);
       const transform = transformFor(frame.body, w, h);
       if (play) {

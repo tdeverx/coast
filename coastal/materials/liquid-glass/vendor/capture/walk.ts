@@ -247,6 +247,24 @@ function childNodesOf(element: Element): ArrayLike<Node> {
   return element.childNodes;
 }
 
+/**
+ * Coast: the size something has in the page's layout, when it is drawn a little larger or smaller than that. Glass that
+ * lifts or bounces stretches what is in it a little differently in every picture, and a copy made for each of those sizes
+ * was most of what a hover cost. One copy at its own size is drawn stretched instead.
+ */
+function unstretched(style: CSSStyleDeclaration, now: { width: number; height: number }): { width: number; height: number } {
+  const own = { width: parseFloat(style.width), height: parseFloat(style.height) };
+  const near = (is: number, size: number) => size > 0 && is / size > 0.75 && is / size < 1.33;
+  return near(now.width, own.width) && near(now.height, own.height) ? own : { width: now.width, height: now.height };
+}
+
+/** Coast: how large the whole picture is in its box when nothing stretches that. */
+function objectAtRest(style: CSSStyleDeclaration, content: Rect, natural: { width: number; height: number }, zoom: number) {
+  const { width, height } = unstretched(style, { width: content.width / zoom, height: content.height / zoom });
+  const by = zoom > 0.75 && zoom < 1.33 ? 1 : zoom;
+  return fitObject(style.objectFit, style.objectPosition, { x: 0, y: 0, width: width * by, height: height * by }, natural, by)?.object;
+}
+
 export class Walker {
   readonly records = new Map<Element, ElementRecord>();
   /** Surfaces whose labels the worker draws (their DOM text is transparent). */
@@ -1434,7 +1452,7 @@ export class Walker {
       this.placeholder(record, place.dest, radii, base);
       return;
     }
-    const size = bitmapSize(natural, place.object, this.dpr, natural.vector);
+    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, natural.vector);
     const key = `img|${size.width}x${size.height}|${src}`;
     const resource =
       this.store.get(key) ??
@@ -1463,13 +1481,9 @@ export class Walker {
     const wide = rect.width / zoom;
     const high = rect.height / zoom;
     if (!(wide > 0 && high > 0)) return;
-    // Coast: glass that bounces stretches its icon a little differently in every picture. That is the
-    // icon at its own size, drawn stretched, as the page does, and not a new one to rasterise each time.
-    const own = { width: parseFloat(style.width), height: parseFloat(style.height) };
-    const near = (now: number, size: number) => size > 0 && now / size > 0.75 && now / size < 1.33;
-    const kept = near(wide, own.width) && near(high, own.height);
-    const width = kept ? own.width : wide;
-    const height = kept ? own.height : high;
+    // Coast: the icon at its own size, drawn stretched, as the page does.
+    const own = unstretched(style, { width: wide, height: high });
+    const { width, height } = own;
     const scale = Math.min(
       rasterScale(zoom, this.labelDpr(svg, base.owner)),
       4096 / width,
@@ -1510,7 +1524,7 @@ export class Walker {
     if (!place) return;
     const radii = rectEqual(place.dest, content) ? contentRadii(content) : ZERO_RADII;
     const key = this.key(el, partContent(0));
-    const size = bitmapSize(natural, place.object, this.dpr, false);
+    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, false);
     const live = this.host.sourceOf(el, size);
     if (live) {
       const k = live.state === "ready" ? live.width / natural.width : 0;
@@ -1561,7 +1575,7 @@ export class Walker {
     const natural = { width: image.naturalWidth, height: image.naturalHeight };
     const place = fitObject(style.objectFit, style.objectPosition, content, natural, zoom);
     if (!place) return;
-    const size = bitmapSize(natural, place.object, this.dpr, false);
+    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, false);
     const key = `img|${size.width}x${size.height}|${video.poster}`;
     const resource =
       this.store.get(key) ??
