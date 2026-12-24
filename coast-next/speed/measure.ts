@@ -82,7 +82,7 @@ function swipe(over: () => Element, far: number, pointed: boolean) {
 /** Activity, with as many items as the build was given (SPEED_ITEMS). */
 async function activity() {
   const phases = [], bell = () => [...document.querySelectorAll<HTMLElement>('button')].find((one) => /^Activity/.test(one.ariaLabel ?? ''))!.click();
-  const feed = () => document.querySelector('ol')!.closest<HTMLElement>('.column')!, size = () => ({ elements: document.querySelectorAll('*').length, glass: document.querySelectorAll('[data-coast-liquid-material]').length });
+  const feed = () => document.querySelector('aside ol')!.closest<HTMLElement>('.column')!, size = () => ({ elements: document.querySelectorAll('*').length, glass: document.querySelectorAll('[data-coast-liquid-material]').length });
   const before = size();
   pill(); await rest(1200);
   phases.push(await phase('activity opens', 1200, once(bell)));
@@ -199,6 +199,14 @@ export async function measure() {
     await rest(600);
     phases.push(await phase('pill pressed, closes', 1500, once(press)));
     await rest(600);
+    phases.push(await phase('page still', 3000, () => {}));
+    // The slim strip the hub leaves while it is closed: a mouse that goes down it, from one to the next.
+    const strip = () => document.querySelector<HTMLElement>('[data-layer=hub] [role=group]:not(aside *)')!;
+    if (strip()) {
+      const hand = mouse(strip);
+      phases.push(await phase('mouse goes down the strip', 3000, (at) => hand.move(0.15 + at * 0.8), true));
+      hand.away(); await rest(900);
+    }
     const more = await activity();
     result.runs.push({ waitsForCard: wait, phases: [...phases, ...more.phases], sizes: more.sizes });
   }

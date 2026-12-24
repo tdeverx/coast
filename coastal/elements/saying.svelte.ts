@@ -1,4 +1,4 @@
-import type { NoteContent } from './note';
+import type { Ends, NoteContent } from './note';
 import { saying } from './note';
 import { pointed } from '../materials/pointed';
 
@@ -28,17 +28,20 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
 
   // What is left of the time of each. One that comes or goes changes nothing for the others.
   const left = new Map<string, number>();
+  /** When each goes, for a note that shows it. */
+  let ends = $state.raw(new Map<string, Ends>());
   const timed = $derived(now.map((note) => `${note.stays ?? ''}|${saying(note)}`).join('\n'));
   $effect(() => {
     const lines = timed ? timed.split('\n') : [];
     for (const line of left.keys()) if (!lines.includes(line)) left.delete(line);
     // Once it is let go it is there for its whole time again.
-    if (held) return left.clear();
+    if (held) { ends = new Map(lines.filter((line) => !line.startsWith('|')).map((line) => [line.slice(line.indexOf('|') + 1), { at: Infinity, over: 1 }])); return left.clear(); }
     const start = performance.now(), waits = lines.filter((line) => !line.startsWith('|')).map((line) => {
       const time = left.get(line) ?? parseFloat(line) * 1000;
       left.set(line, time);
       return { line, time, wait: setTimeout(() => leave(now.find((note) => line.endsWith(`|${saying(note)}`))), time) };
     });
+    ends = new Map(waits.map(({ line, time }) => [line.slice(line.indexOf('|') + 1), { at: start + time, over: parseFloat(line) * 1000 }]));
     return () => { for (const { line, time, wait } of waits) { clearTimeout(wait); left.set(line, Math.max(0, time - (performance.now() - start))); } };
   });
   $effect(() => {
@@ -59,6 +62,8 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
     get now() { return now; },
     /** The ones that wait. */
     get others() { return others; },
+    /** The same note, with when it goes. */
+    timed: (note: NoteContent): NoteContent => ({ ...note, ends: ends.get(saying(note)) ?? note.ends }),
     /** Sends one away, or else the one in front. */
     leave: (note?: NoteContent) => leave(note),
     /** For what the notes stand in: they hold still under a pointer or the keyboard. */

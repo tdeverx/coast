@@ -29,8 +29,8 @@ export class History {
     for (const { note } of this.moments) if (note.left) this.#change(note.id, { ...note, left: note.left - 1 }, true);
   }, 1000);
 
-  /** `runs`: whoever is in use runs the server, so they hear of it too. */
-  constructor(private runs: () => boolean = () => true) { this.moments = past.map(([ago, id]) => this.#moment(kinds.get(id)!, this.now - ago * minute)); }
+  /** `runs`: whoever is in use runs the server, so they hear of it too. `onjoin`: the invite to a party was answered here. */
+  constructor(private runs: () => boolean = () => true, private onjoin: () => void = () => {}) { this.moments = past.map(([ago, id]) => this.#moment(kinds.get(id)!, this.now - ago * minute)); }
 
   /** Something happens: it is said, and it is in the list from then on. */
   say(id: string) {
@@ -41,6 +41,8 @@ export class History {
   }
   /** For the pill: an answer there is said there, on top, as one of the newest three. */
   here = (note: NoteContent): NoteContent => ({ ...note, actions: note.actions?.map((action) => ({ ...action, run: () => { this.answered = note.id; this.#saying = this.#saying.toSpliced(2, 0, note.id); action.run(); } })) });
+  /** Joined from somewhere else, so the invite is answered. */
+  joined() { const kind = kinds.get('party')!, was = this.moments.find(({ note }) => note.id === 'party'); if (was?.note.left !== undefined) this.#answer(kind, kind.answers![0]!); }
   leave = ({ id }: NoteContent) => { this.#saying = this.#saying.filter((one) => one !== id); };
   stop() { clearInterval(this.#clock); }
 
@@ -51,6 +53,7 @@ export class History {
   #change(id: string, note: NoteContent, waits?: boolean) { this.moments = this.moments.map((moment) => (moment.note.id === id ? { ...moment, note, waits } : moment)); }
   #answer(kind: Kind, { then, undo }: Answer) {
     const { note } = this.#moment(kind, 0), was = this.moments.find((moment) => moment.note.id === note.id)!;
-    this.#change(note.id, { ...note, left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', run: () => this.#change(note.id, was.note, was.waits) }] : undefined });
+    this.#change(note.id, { ...note, left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => this.#change(note.id, was.note, was.waits) }] : undefined });
+    if (note.id === 'party') this.onjoin();
   }
 }

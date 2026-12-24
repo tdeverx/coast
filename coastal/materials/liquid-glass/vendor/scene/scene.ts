@@ -2507,7 +2507,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       cssRadii: null,
       styleDirty: true,
       surfaceParent: null,
-      still: !!element.closest("[data-lg-still]"),
+      still: !!element.closest("[data-lg-still], [data-lg-live]")?.hasAttribute("data-lg-still"),
       radii: capsuleRadii({ width: 0, height: 0 }),
       size: { width: 0, height: 0 },
       border: { left: 0, top: 0 },

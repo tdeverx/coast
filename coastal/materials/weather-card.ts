@@ -4,17 +4,17 @@ const vertex = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 uniform vec2 screen;
-out vec2 at; flat out vec4 box; flat out vec4 more; flat out vec4 kind; out vec2 snow;
+out vec2 at; flat out vec4 box; flat out vec4 more; flat out vec4 kind; out vec3 snow;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 place;
-  box = a; more = b; kind = c; snow = vec2(0.);
+  box = a; more = b; kind = c; snow = vec3(0.);
   if (c.x == 4.) {
     float base = mix(a.z, a.w, corner.x), high = mix(b.x, b.y, corner.x);
-    // A hair over the edge it lies on, so nothing shows between them.
-    float y = mix(base - high - 1., base + 1.5, corner.y);
+    // At least a hair over the edge it lies on, so nothing shows between them, and room for its shade under that.
+    float over = 1.5 + mix(b.z, b.w, corner.x), y = mix(base - high - 1., base + over + 4., corner.y);
     place = vec2(mix(a.x, a.y, corner.x), y);
-    snow = vec2(high, y - (base - high));
+    snow = vec3(high, y - (base - high), over);
     at = vec2(0.);
   } else {
     at = (corner * 2. - 1.) * (a.zw + (c.x >= 5. ? 1. : 1.5));
@@ -24,7 +24,7 @@ void main() {
 }`;
 const fragment = `#version 300 es
 precision highp float;
-in vec2 at; flat in vec4 box; flat in vec4 more; flat in vec4 kind; in vec2 snow;
+in vec2 at; flat in vec4 box; flat in vec4 more; flat in vec4 kind; in vec3 snow;
 uniform vec3 ink; uniform vec3 canvas; uniform float dot;
 out vec4 colour;
 float rounded(vec2 p, vec2 half_, float r) { vec2 q = abs(p) - half_ + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
@@ -47,8 +47,13 @@ void main() {
     alpha *= edge(rounded(at, box.zw, min(box.z, box.w))) * smoothstep(-1., .9, at.y / box.w) * (.55 + .45 * abs(at.x / box.z));
   } else if (shape == 4) {
     // Lit from above, and a little in its own shade where it lies.
-    alpha *= clamp(snow.y / dot + .5, 0., 1.) * smoothstep(0., 1.2, snow.x) * clamp((snow.x + 1.5 - snow.y) / dot, 0., 1.);
-    paint = mix(ink, canvas, .26 * smoothstep(1., 9., snow.y) + .05 * smoothstep(0., 2.5, snow.y));
+    float thick = snow.x + snow.z, under = snow.y - thick, there = alpha * smoothstep(0., 1.2, snow.x);
+    alpha = there * clamp(snow.y / dot + .5, 0., 1.) * clamp(-under / dot, 0., 1.);
+    paint = mix(ink, canvas, .05 * smoothstep(0., 2.5, snow.y) + .22 * smoothstep(.3, 1., snow.y / thick) * smoothstep(2., 9., thick));
+    // What hangs over throws a little shade on what is under it.
+    float shade = there * .4 * smoothstep(0., 3., snow.z - 1.5) * (1. - smoothstep(0., 4., under)) * (1. - alpha) * step(0., under + dot);
+    colour = vec4(paint * alpha + canvas * shade, alpha + shade);
+    return;
   } else if (shape == 5) {
     alpha *= edge(rounded(at, box.zw, more.x));
   } else {

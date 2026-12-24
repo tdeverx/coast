@@ -14,14 +14,15 @@
   import { people, unlock } from './people';
   let { hub, first = [], rows, instead }: {
     hub: Hub;
-    /** What stands before everything else that is going on, like what is playing. */
+    /** What stands before the rest of what is going on, like what is playing. */
     first?: NoteContent[];
     /** What is going on, when that is not simply everything there is, like while it loads. */
     rows?: NoteContent[];
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
-    instead?: Partial<Record<'rows' | 'activity' | 'backstage', Snippet>>;
+    instead?: Partial<Record<'rows' | 'activity', Snippet>>;
   } = $props();
-  const feeds = $state<Partial<Record<HubPlace, Timeline>>>({}), ahead = $state<Partial<Record<HubPlace, number>>>({});
+  type Feed = NonNullable<Hub['feed']>;
+  const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
   /** What the bell and the settings button bring, in the place of the rows. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
@@ -31,8 +32,9 @@
   /** What a line in the sidebar leads to. */
   const deeper = $derived<SidePage | undefined>(hub.friend ? { id: `friends/${hub.friend}`, title: hub.friends.of(hub.friend)?.name ?? '', href: `#profile-${hub.friend}`, content: one }
     : hub.place === 'friends' ? { id: 'friends', title: 'Friends', content: everyone }
-    : hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people), content: further }
-    : hub.place === 'backstage' ? { id: 'backstage', title: 'Backstage', href: '#backstage', content: server } : undefined);
+    : hub.feed === 'backstage' ? { id: 'backstage/activity', title: 'Backstage activity', content: theirs }
+    : hub.place === 'backstage' ? { id: 'backstage', title: 'Backstage', href: '#backstage', content: server }
+    : hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people), content: further } : undefined);
   /** Activity and Settings close with their own button, what is deeper has a way back. */
   const back = $derived(deeper && hub.out);
 </script>
@@ -46,10 +48,11 @@
 {#snippet further(_: boolean, page: SidePage)}<Stack><Yours path={page.id.split('/').slice(1)} me={hub.me} mine={hub.mine} running={hub.running} settings={hub.settings} managed={hub.managed} onopen={(at) => (hub.at = at)} onback={hub.out} /></Stack>{/snippet}
 {#snippet yours(here: boolean)}{#if instead}<Swap fit="high" id={instead.activity ? 'instead' : 'activity'} what={{ now: instead.activity }}>{#snippet children({ now }, counts)}{#if now}{@render now()}{:else}{@render line(here && counts)}{/if}{/snippet}</Swap>{:else}{@render line(here)}{/if}{/snippet}
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
-{#snippet server(here: boolean)}<Stack><Quick running={hub.running} /><Timeline under bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} /></Stack>{/snippet}
+{#snippet server()}<Quick running={hub.running} news={hub.news.backstage} onactivity={() => (hub.at = ['activity'])} />{/snippet}
+{#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={hub.place && pages[hub.place]} {deeper} {back} footed={!!hub.place && ahead[hub.place] !== undefined}>
-  {#snippet foot()}{@const more = hub.place && ahead[hub.place]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.place && feeds[hub.place]?.forward()} />{/snippet}
+<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={hub.place && pages[hub.place]} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
+  {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
     <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
@@ -59,6 +62,6 @@
       </Cells>
     </Switcher>
   {/snippet}
-  {#if instead?.rows}{@render instead.rows()}{:else}<Stack><Rows label="What’s going on" notes={rows ?? [...first, ...hub.rows]} />{#if !rows && hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>{/if}
+  {#if instead?.rows}{@render instead.rows()}{:else}<Stack><Rows label="What’s going on" notes={rows ?? [...hub.pinned, ...first, ...hub.rows]} />{#if !rows && hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>{/if}
 </Side>
 <Asking />
