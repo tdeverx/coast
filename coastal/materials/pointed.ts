@@ -9,7 +9,10 @@ const moves = (node: Node) => { for (const scroller of scrolling.keys()) if (scr
 /** This has just been scrolled. Whoever scrolls from code says so, and the browser says the rest itself. */
 export function scrolled(scroller: Node) {
   clearTimeout(scrolling.get(scroller));
+  const due = performance.now() + STILL;
   scrolling.set(scroller, setTimeout(() => {
+    // Late itself: the page was too busy to scroll on, so this says nothing yet.
+    if (performance.now() - due > STILL / 2) return scrolled(scroller);
     scrolling.delete(scroller);
     for (const [key, { node, act }] of [...waiting]) if (!moves(node)) { waiting.delete(key); act(); }
   }, STILL));
