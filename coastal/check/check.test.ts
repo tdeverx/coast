@@ -87,3 +87,9 @@ test('every level of ink is a token', () => {
   const css = readFileSync(join(import.meta.dir, '../tokens/ink.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => found !== '100%')).toEqual([]);
 });
+test('no piece picks the space at its own ends', () => {
+  const piece = (css: string, name = 'elements/x.svelte') => checkFile(name, `<style>a { ${css} }</style>`, 'kit', new Set(['space-gap', 'space-tight'])).length;
+  for (const css of ['padding: var(--space-gap)', 'padding: 0 var(--space-gap)', 'padding: 0 0 0 var(--space-gap)', 'padding-inline: var(--space-gap)', 'padding-right: var(--space-gap)']) expect(piece(css)).toBe(1);
+  for (const css of ['padding: 0', 'padding: var(--space-tight) 0', 'padding-block: var(--space-gap)', 'padding: 0 0 var(--space-gap)']) expect(piece(css)).toBe(0);
+  expect(piece('padding: var(--space-gap)', 'elements/Surface.svelte')).toBe(0);
+});

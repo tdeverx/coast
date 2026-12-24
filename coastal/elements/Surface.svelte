@@ -61,13 +61,13 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} {disabled} onclick={press}></button>{/if}<span class="inside" data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} {disabled} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
-  <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
+  <Material {as} bind:element class="coastal-surface" data-body data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? !!onclick} {connected} {onjoin} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
-  <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
+  <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-body data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} role={button ? 'button' : undefined} type={button ? 'button' : undefined}>{@render inside()}</svelte:element>
 {/if}
 
@@ -76,6 +76,9 @@
     --corner: var(--outer-corner, var(--radius));
     --height: var(--outer-height, var(--size-control));
     --side: var(--height);
+    /* How far in from its side text and icons stand. See tokens/ends.css. */
+    --gone: 0px;
+    --ink-in: calc(var(--space-gap) - var(--gone));
     position: relative;
     display: block;
     pointer-events: auto;
@@ -91,11 +94,14 @@
     font: inherit;
     text-align: inherit;
   }
+  /* Without a body of its own, what is round it already counts. */
+  :global(.coastal-surface[data-material='none']) { --gone: var(--outer-gap, 0px); }
   :global(.coastal-surface[data-fit]) { width: max-content; max-width: 100%; }
   :global(.coastal-surface[data-size='row']) { --height: var(--height-row); }
+  :global(.coastal-surface[data-shape='round']) { --ink-in: calc(var(--space-gap) - var(--gone) + max(0px, (var(--height) - var(--size-control)) / 2)); }
   :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
   :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
-  :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); }
+  :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
   :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--height); }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
   /* Until the renderer is ready, or when there is none. */
@@ -110,8 +116,9 @@
     align-items: center;
     gap: var(--space-nest);
     min-height: var(--height);
-    /* What is inside starts just as far from the outermost edge, however it is nested. */
-    padding-inline: calc(var(--space-gap) - var(--outer-gap, 0px));
+    padding-inline: var(--ink-in);
+    --outer-gap: 0px;
+    --outer-ink: 0px;
     border-radius: inherit;
     corner-shape: inherit;
     /* Whatever stands in here is that much less round than this. */
@@ -129,14 +136,19 @@
   :global(.coastal-surface[data-nest]) > .inside {
     --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
     --outer-height: calc(var(--height) - 2 * var(--space-nest));
+    --outer-ink: calc(var(--ink-in) - var(--space-nest));
     padding: var(--space-nest);
   }
   :global(.coastal-surface[data-nest='tight']) > .inside {
-    --outer-gap: var(--space-tight);
+    --outer-gap: calc(var(--gone) + var(--space-tight));
+    --outer-ink: calc(var(--ink-in) - var(--space-tight));
+    gap: var(--space-tight);
     --outer-corner: max(0px, calc(var(--corner) - var(--space-tight)));
     --outer-height: calc(var(--height) - 2 * var(--space-tight));
     padding: var(--space-tight);
   }
+  /* What stands alone in a circle is in the middle of it. */
+  :global(.coastal-surface[data-nest][data-shape='circle']) > .inside { --outer-ink: 0px; }
   :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
   /* Glass is tinted in the glass itself. What has no glass is tinted here, by the same steps. */
   :global(.coastal-surface:is([data-material='fill'], [data-material='none'], [data-material='glass'][data-lg-fallback])[data-answer]) > .inside { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); }

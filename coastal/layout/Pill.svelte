@@ -81,7 +81,6 @@
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
-    // The glass puts its own picture first, so it is not simply the first child.
     const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
     const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; apart = node.offsetLeft - first().offsetLeft; });
     watch.observe(node);
@@ -101,7 +100,7 @@
       <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
         <div role="status">
           <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: small ? said.others.length : 0 } : 'rest'} fit>
-            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what.note)} more={what.more} /></div>{/if}{/snippet}
+            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what.note)} more={what.more} /></div>{/if}{/snippet}
           </Swap>
         </div>
       </Surface>
@@ -140,11 +139,10 @@
   /* At rest it is one control high, whatever it grows into. */
   .rest {
     --outer-height: calc(var(--size-control) - 2 * var(--space-nest));
+    --outer-ink: calc(var(--space-gap) - var(--space-nest));
     display: flex;
     align-items: center;
     gap: var(--space-nest);
     height: var(--outer-height);
-    /* It ends in an icon, which stands as far from the end as in a round button. */
-    padding-inline-end: var(--space-tight);
   }
 </style>

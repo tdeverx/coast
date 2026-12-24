@@ -139,9 +139,9 @@
   .name {
     display: grid;
     align-content: center;
-    /* A long name comes as near the buttons as they are to each other. */
+    /* A long name may come close to the buttons, so it stays whole on a phone. */
     width: max-content;
-    max-width: calc(100% + var(--space-nest));
+    max-width: calc(100% + var(--space-gap) - var(--space-tight));
     height: var(--size-control);
     margin: 0;
     padding: 0 0 0 calc(var(--size-control) + 3 * var(--space-nest));
