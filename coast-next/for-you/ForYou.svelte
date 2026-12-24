@@ -138,7 +138,7 @@
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across>{#if deep && deep.length > 1 && !search.open}<Button bare icon="left" label="Back" onclick={() => behind(deep.slice(0, -1))} />{/if}<SearchBar /></Stack>{/snippet}</Bar>
+  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
