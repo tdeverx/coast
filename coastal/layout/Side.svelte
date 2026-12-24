@@ -22,6 +22,7 @@
   import Text from '../elements/Text.svelte';
   import Swap from '../materials/Swap.svelte';
   import Bar from './Bar.svelte';
+  import Shade from '../materials/Shade.svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Edge from './Edge.svelte';
@@ -57,6 +58,8 @@
 <aside aria-label={label}>
   <div class="body" inert={!open} {@attach slide(() => open, 'push')}>
     <Plane past>
+      <!-- A page has words in places the blur leaves light, like its left side on a phone. -->
+      <div class="ground" {@attach fade(() => !!page)}><Shade edge="right" soon /></div>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
       <div class="column" role="group" aria-label={label} tabindex="0" bind:this={column} inert={covered || !!page} {@attach fade(() => !covered && !page)}>{@render children()}</div>
       <Swap id={page?.id} what={page} by="fade">{#snippet children(page, here)}
@@ -85,6 +88,8 @@
     translate: calc(var(--reach-side) + var(--space-section));
   }
   .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
+  /* It starts beside the side, by as much as a blur reaches. */
+  .ground { position: absolute; inset: 0 0 0 calc(var(--space-section) - var(--reach-blur)); opacity: 0; visibility: hidden; }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */

@@ -20,9 +20,11 @@ What happened, on one line that runs down to now. It opens at now, or where you 
 The history of everything the app told someone, in a `Side` or anything else that scrolls. It takes the same `NoteContent` as the toasts, so there is no second kind of row.
 
 ```svelte
-<Side label="Activity" open={hub} footed={ahead !== undefined}>
+{#snippet told(here: boolean)}<Timeline bind:this={feed} label="Activity" {moments} {now} bind:looked bind:ahead shown={here} />{/snippet}
+
+<Side label="Your hub" open={hub} page={{ id: 'activity', title: 'Activity', href, content: told }} footed={ahead !== undefined}>
   {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
-  <Timeline bind:this={feed} label="Activity" {moments} {now} bind:looked bind:ahead shown={hub} />
+  …
 </Side>
 ```
 

@@ -10,7 +10,7 @@
   import Swap from '../materials/Swap.svelte';
   import Dot from './Dot.svelte';
   import Note from './Note.svelte';
-  import { saying, type NoteContent } from './note';
+  import { reads, type NoteContent } from './note';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import { lay, short, since, time, type Moment } from './timeline';
@@ -76,6 +76,8 @@
     stop = link.glideTo(scroller, target);
   }
 
+  // Made anew each time it opens, or kept: either way, gone means nothing is ahead.
+  $effect(() => () => { ahead = undefined; });
   // Before anything is drawn, so it opens in its place and never jumps there.
   $effect.pre(() => {
     if (!shown) return;
@@ -136,8 +138,8 @@
       {:else if line.kind === 'moment'}
         {@const { note, at } = line.moment}
         {@render when(at, line.moment.waits ? short(at, now) : undefined)}<Dot full={line.fresh} />
-        <Surface material="glass" size="panel" nest holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
-          <Swap id={there.has(note.id) ? saying(note) : undefined} what={there.has(note.id) ? note : undefined}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
+        <Surface material="glass" size="panel" nest art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
+          <Swap id={there.has(note.id) ? reads(note) : undefined} what={there.has(note.id) ? note : undefined}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
         </Surface>
       {:else}{@render when(line.at)}<Dot full /><Text as="h2" role="title">{line.kind === 'now' ? 'Now' : 'Last looked'}</Text>{/if}
     </li>

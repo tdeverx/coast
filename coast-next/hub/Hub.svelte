@@ -1,22 +1,25 @@
 <!-- The top of the hub: who you are, switching, and the buttons that break off from the pill. The rows are blank on purpose. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Swap, Switcher, Text } from '../../coastal';
+  import { Bar, Button, Cell, Cells, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Swap, Switcher, Text, Timeline, since, type SidePage } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';
+  import { History } from '../activity/history.svelte';
   import { Settings } from '../settings/list.svelte';
   import Mini from '../settings/Mini.svelte';
   import { people, start, statuses, unlock } from './people';
 
-  let { page, open = true, switching = false, at }: {
+  let { page, open = true, switching = false, at, start: first }: {
     /** Another page behind it. */
     page?: Snippet;
     open?: boolean;
     /** Starts with the switcher open. */
     switching?: boolean;
     /** Starts with this page of the hub open. */
-    at?: 'settings';
+    at?: 'settings' | 'activity';
+    /** What stands top left, in place of the search. It can make something happen. */
+    start?: Snippet<[History]>;
   } = $props();
   let hub = $state(untrack(() => open)), who = $state(untrack(() => switching)), me = $state('morgan'), status = $state('online');
   // The page the hub is on, when it is not on its own rows.
@@ -30,6 +33,15 @@
   const go = (to: typeof place) => { place = place === to ? undefined : to; who = false; };
   const back = () => { place = undefined; };
   const none = () => {};
+
+  const history = new History();
+  $effect(() => () => history.stop());
+  let looked = $state(history.now - 60 * 60_000), feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
+  const news = $derived(since(history.moments, looked)), count = $derived(news + history.waiting);
+  const pages: Record<'settings' | 'activity', SidePage> = {
+    settings: { id: 'settings', title: 'Settings', href: '#all-settings', content: set },
+    activity: { id: 'activity', title: 'Activity', href: '#all-activity', content: told },
+  };
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub) (place ? back : flip)(); }} />
@@ -43,15 +55,18 @@
 {/snippet}
 
 {#snippet bar()}
-  <Bar leave={rest} shown={!over}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Bar leave={rest} shown={!over}>{#snippet start()}{#if first}{@render first(history)}{:else}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/if}{/snippet}</Bar>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
 
 {#snippet set()}<Mini {settings} {managed} />{/snippet}
 
+{#snippet told(here: boolean)}<Timeline bind:this={feed} label="Activity" moments={history.moments} now={history.now} bind:looked bind:ahead shown={here && hub} />{/snippet}
+
 {#snippet side()}
-  <Side label="Your hub" open={hub} covered={who} page={place && { id: 'settings', title: 'Settings', href: '#all-settings', content: set }} leave={room} onback={back}>
+  <Side label="Your hub" open={hub} covered={who} page={place && pages[place]} leave={room} onback={back} footed={place === 'activity' && ahead !== undefined}>
+    {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
     {#snippet header()}
       <Switcher {people} bind:value={me} bind:open={who} {unlock} bind:status statuses={me === 'backstage' ? undefined : statuses} leave={room}>
         <Cells>
@@ -65,12 +80,12 @@
 {/snippet}
 
 {#snippet pill()}
-  <Pill label="Your hub" pressed={hub} onclick={flip} bind:width={rest} bind:reach={room} bind:over>
+  <Pill notes={history.notes} onleave={history.leave} label={count ? `Your hub, ${count} new` : 'Your hub'} pressed={hub} onclick={flip} bind:width={rest} bind:reach={room} bind:over>
     {#snippet beside()}
-      <Button bare icon="bell" label="Activity" connected={!hub} onclick={none} />
+      <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} connected={!hub} pressed={place === 'activity'} onclick={() => go('activity')} />
       <Button bare icon="settings" label="Settings" connected={!hub} pressed={place === 'settings'} onclick={() => go('settings')} />
     {/snippet}
-    <Surface shape="circle" /><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
+    <Surface shape="circle" /><Swap fit what={hub || !count ? undefined : count}>{#snippet children(count)}<Text counts>{count}</Text>{/snippet}</Swap><Swap fit what={hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
   </Pill>
 {/snippet}
 

@@ -22,6 +22,6 @@ export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bot
 // Sixteen is the most the glass can read out of a mask.
 const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progressiveRamp(i / 15, curve) }));
 
-/** A colour that builds towards an edge on the same curve as the blur. */
-export const fade = (edge: Edge, colour: string) =>
-  `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
+/** A colour that builds towards an edge on the same curve as the blur. `over` is how far it takes, and past that it stays. */
+export const fade = (edge: Edge, colour: string, over = '100%') =>
+  `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${over === '100%' ? `${at * 100}%` : `calc(${at.toFixed(4)} * ${over})`}`).join(', ')})`;

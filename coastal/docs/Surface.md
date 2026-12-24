@@ -28,6 +28,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `form` | `string` |  | The id of that form, when it does not stand in it. |
 | `tells` | `{ role?: 'menuitem' \| 'menuitemradio' \| 'menuitemcheckbox' \| 'radio'; checked?: boolean; opens?: 'menu' \| 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean }` | `{}` | What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. |
 | `element` | `HTMLElement` | `$bindable()` | The element itself, for what has to stand next to it. |
+| `art` | `string` |  | A picture that lies in it: whole at the end, and nothing left of it under the words at the start. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
 | `holds` | `boolean` | `false` | With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. |
 | `children` | `Snippet` |  |  |
@@ -49,6 +50,8 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
 `holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
+
+`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`.
 
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 
