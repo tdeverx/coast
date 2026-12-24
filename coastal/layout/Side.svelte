@@ -1,6 +1,6 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
-  Its content scrolls under the blur at both ends, right to the edge. A header stays put over all of it.
+  Its content scrolls under the blur at both ends, right to the edge. A header and a foot stay put over all of it.
   A page can take the place of the content, with its title and the way back in place of the header.
 -->
 <script module lang="ts">
@@ -25,11 +25,15 @@
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Edge from './Edge.svelte';
-  let { open, label, header, covered = false, page, leave = 0, onback, children }: {
+  let { open, label, header, foot, footed = true, covered = false, page, leave = 0, onback, children }: {
     open: boolean;
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
     header?: Snippet;
+    /** Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. */
+    foot?: Snippet;
+    /** Brings the foot in, and out again. */
+    footed?: boolean;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
     covered?: boolean;
     /** Takes the place of the content and the header. The content stays where it was, for the way back. */
@@ -67,6 +71,7 @@
     <Plane><Bar shown={!!page} {leave}>{#snippet start()}
       <div class="title"><Button bare icon="left" label="Back" onclick={back} /><Swap id={page?.id} what={page}>{#snippet children(page)}<div class="name">{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/snippet}</Swap></div>
     {/snippet}</Bar></Plane>
+    {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
   </div>
 </aside>
 
@@ -79,6 +84,7 @@
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-section));
   }
+  .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */

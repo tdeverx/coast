@@ -51,7 +51,7 @@
 {#snippet set()}<Mini {settings} {managed} />{/snippet}
 
 {#snippet side()}
-  <Side label="Your hub" open={hub} covered={who} page={place && { id: 'settings', title: 'Settings', href: '#settings', content: set }} leave={room} onback={back}>
+  <Side label="Your hub" open={hub} covered={who} page={place && { id: 'settings', title: 'Settings', href: '#all-settings', content: set }} leave={room} onback={back}>
     {#snippet header()}
       <Switcher {people} bind:value={me} bind:open={who} {unlock} bind:status statuses={me === 'backstage' ? undefined : statuses} leave={room}>
         <Cells>

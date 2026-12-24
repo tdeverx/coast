@@ -12,7 +12,7 @@ One or several out of a list, in one line: what is chosen stands at its end, the
 | `options` | `Choice[]` | required |  |
 | `value` | `string \| string[] \| undefined` | required | The one that is chosen. A list means several can be, and the choices stay open. |
 | `empty` | `string` | `'Choose'` | What it says while nothing is chosen. |
-| `all` | `string` |  | What it says when several can be chosen and every one is. Without it, it names them all. |
+| `all` | `string` |  | For several that are too many to name: what it says when every one is chosen. Two or more of them are then counted. |
 | `disabled` | `boolean` | `false` |  |
 | `busy` | `boolean` | `false` |  |
 | `name` | `string` |  | Sends it along with a form under this name. |

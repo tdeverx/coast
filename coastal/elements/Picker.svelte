@@ -14,7 +14,7 @@
     value: string | string[] | undefined;
     /** What it says while nothing is chosen. */
     empty?: string;
-    /** What it says when several can be chosen and every one is. Without it, it names them all. */
+    /** For several that are too many to name: what it says when every one is chosen. Two or more of them are then counted. */
     all?: string;
     disabled?: boolean;
     busy?: boolean;
@@ -26,7 +26,8 @@
   } = $props();
   const chosen = $derived(Array.isArray(value) ? value : value === undefined || value === '' ? [] : [value]);
   // Something typed in is not one of the choices, and says itself.
-  const says = $derived((all && Array.isArray(value) && options.every((option) => chosen.includes(option.value)) ? all : '') || chosen.map((one) => options.find((option) => option.value === one)?.label ?? one).join(', ') || empty);
+  const counted = $derived(all && Array.isArray(value) && chosen.length > 1 ? (chosen.length === options.length ? all : `${chosen.length} of ${options.length}`) : undefined);
+  const says = $derived(counted ?? (chosen.map((one) => options.find((option) => option.value === one)?.label ?? one).join(', ') || empty));
   function pick(one: string) {
     value = !Array.isArray(value) ? one : value.includes(one) ? value.filter((other) => other !== one) : [...value, one];
     onchange?.(value);
