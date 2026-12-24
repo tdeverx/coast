@@ -55,6 +55,8 @@ interface Damage {
   readonly scroller: number;
   scrollerIdx: number;
   readonly global: boolean;
+  /** Coast: only the next frame of a film or a canvas, in the place of the last. */
+  readonly film: boolean;
   readonly x0: number;
   readonly y0: number;
   readonly x1: number;
@@ -109,6 +111,8 @@ export class DisplayList {
   private damage: Damage[] = [];
   /** Every page version up to this one may have touched anything. */
   private damageFloor = 0;
+  /** Coast: the same without the frames of films. */
+  private stillFloor = 0;
   private readonly ownerVersions = new Map<number, number>();
   private readonly anchors = new Map<number, Anchor>();
   private readonly waitingAnchor = new Set<number>();
@@ -228,7 +232,7 @@ export class DisplayList {
       if (owners.has(0))
         for (const item of this.items.values())
           if (item.owner === 0 && item.kind === "bitmap" && item.bitmap === upload.id)
-            this.bump(0, item);
+            this.bump(0, item, null, true);
     }
     if (canPatchInPlace && patch.upsert.length > 0 && this.builtGeneration === atlas.generation) {
       let patchedAll = true;
@@ -264,6 +268,7 @@ export class DisplayList {
     this.pageVersion = 0;
     this.damage = [];
     this.damageFloor = 0;
+    this.stillFloor = 0;
     this.ownerVersions.clear();
     this.anchors.clear();
     this.waitingAnchor.clear();
@@ -579,7 +584,7 @@ export class DisplayList {
    * A change to an owner's items; for the page, `item` says where (null or none: anywhere), or
    * `box` when only part of it changed.
    */
-  private bump(owner: number, item: Item | null = null, box: Box | null = null): void {
+  private bump(owner: number, item: Item | null = null, box: Box | null = null, film = false): void {
     if (owner !== 0) {
       this.spans = null;
       this.ownerVersions.set(owner, (this.ownerVersions.get(owner) ?? 0) + 1);
@@ -597,6 +602,7 @@ export class DisplayList {
       scroller,
       scrollerIdx: this.scrollerIndex.get(scroller) ?? 0,
       global: !item,
+      film,
       x0,
       y0,
       x1,
@@ -605,6 +611,7 @@ export class DisplayList {
     if (this.damage.length > DAMAGE_LIMIT) {
       const dropped = this.damage.splice(0, DAMAGE_LIMIT / 2);
       this.damageFloor = dropped[dropped.length - 1]?.version ?? this.damageFloor;
+      this.stillFloor = dropped.findLast((entry) => !entry.film)?.version ?? this.stillFloor;
     }
   }
 
@@ -622,9 +629,11 @@ export class DisplayList {
   /**
    * The newest page version that changed anything inside `read` (screen CSS px), given this
    * frame's scroll offsets. Equal stamps mean the page looks the same there.
+   * Coast: with `still`, the next frame of a film is no change.
    */
-  pageStamp(read: Box, offsets: Float32Array): number {
-    if (!this.damage.length) return this.damageFloor;
+  pageStamp(read: Box, offsets: Float32Array, still = false): number {
+    const floor = still ? this.stillFloor : this.damageFloor;
+    if (!this.damage.length) return floor;
     // Item boxes may grow a little in the painter (shadows, anti-aliasing).
     const reads = !isEmpty(read);
     const left = read[0] - 32;
@@ -634,7 +643,8 @@ export class DisplayList {
     // Versions rise along `damage`, so the newest entry that touches `read` is the stamp.
     for (let at = this.damage.length - 1; at >= 0; at -= 1) {
       const entry = this.damage[at];
-      if (!entry || entry.version <= this.damageFloor) break;
+      if (!entry || entry.version <= floor) break;
+      if (still && entry.film) continue;
       if (entry.global) return entry.version;
       if (!reads) continue;
       const index = entry.scrollerIdx;
@@ -647,7 +657,7 @@ export class DisplayList {
       if (x1 > x0 && y1 > y0 && x0 < right && left < x1 && y0 < bottom && top < y1)
         return entry.version;
     }
-    return this.damageFloor;
+    return floor;
   }
 
   /** Everything drawn inside `changed` clips, or clips nested in them. */

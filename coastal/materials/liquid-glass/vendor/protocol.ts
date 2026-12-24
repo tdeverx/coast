@@ -338,6 +338,8 @@ export interface SurfaceFrame {
   readonly labelsInGlass: boolean;
   /** False when neither adaptation channel needs backdrop measurements. */
   readonly meterBackdrop?: boolean;
+  /** Coast: a film behind it is a still picture to it, taken when something else about it changed. */
+  readonly still?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -339,6 +339,8 @@ interface SurfaceRecord {
   styleDirty: boolean;
   /** The nearest surface element above it, as of the last ranking (see `ranksDirty`). */
   surfaceParent: SurfaceRecord | null;
+  /** Coast: it stands in something marked `data-lg-still`, so it does not follow a film behind it. */
+  still: boolean;
   radii: Radii;
   size: { width: number; height: number };
   border: { left: number; top: number };
@@ -2189,6 +2191,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         bleed: record.bleed,
         ...(cast && { cast: cast.bleed }),
         ...(metersBackdrop(record) ? {} : { meterBackdrop: false }),
+        ...(record.still && { still: true }),
         labelsInGlass,
       };
       // Only what changed crosses to the worker, which keeps the rest.
@@ -2504,6 +2507,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       cssRadii: null,
       styleDirty: true,
       surfaceParent: null,
+      still: !!element.closest("[data-lg-still]"),
       radii: capsuleRadii({ width: 0, height: 0 }),
       size: { width: 0, height: 0 },
       border: { left: 0, top: 0 },
