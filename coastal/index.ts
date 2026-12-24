@@ -32,6 +32,8 @@ export { default as Media } from './elements/Media.svelte';
 export { default as Note } from './elements/Note.svelte';
 export { default as Timeline } from './elements/Timeline.svelte';
 export { default as Rows } from './elements/Rows.svelte';
+export { default as Avatar } from './elements/Avatar.svelte';
+export { default as Badge } from './elements/Badge.svelte';
 export { default as Dot } from './elements/Dot.svelte';
 export { default as Ring } from './elements/Ring.svelte';
 export { default as Scrubber } from './elements/Scrubber.svelte';

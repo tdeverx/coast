@@ -1,21 +1,29 @@
 <!-- The pill, Caption, and the note they share with everything else. The rows on the page are that same note. -->
 <script lang="ts">
-  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Note, Page, Pill, Section, Side, Stack, Stage, Surface, Swap, Text, clock, type NoteContent } from '../../coastal';
+  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Note, Page, Section, Stack, Stage, Surface, Swap, Text, type NoteContent } from '../../coastal';
+  import { Hub } from '../hub/sidebar.svelte';
+  import HubPill from '../hub/HubPill.svelte';
+  import HubSide from '../hub/HubSide.svelte';
   import { film, hero } from '../for-you/media';
   import { groups, week, type Kind } from './kinds';
   import { Talk } from './talk.svelte';
 
-  const talk = new Talk(), on = $state({ hub: false, player: false, film: false });
+  const talk = new Talk(), hub = new Hub(), on = $state({ player: false, film: false });
   // As it suits: Caption for what cannot wait or is worth a moment, the pill for the rest.
   let way = $state<'both' | 'pill' | 'caption'>('both');
-  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || (note.id === 'party' && talk.answered !== note.id) || !!note.own));
-  const aloud = $derived(talk.notes.filter(loud)), quiet = $derived(talk.notes.filter((note) => !loud(note)));
-  const invite = $derived(talk.waiting);
-  let room = $state(0), over = $state(false), stands = $state(0), said = $state<NoteContent>();
-  $effect(() => () => talk.stop());
+  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || (note.id === 'party' && hub.history.answered !== note.id) || !!note.own));
+  // What you did yourself is said, but not kept in Activity.
+  const mine = groups.find(({ title }) => title === 'Something you did')!.kinds;
+  const say = (kind: Kind) => (mine.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
+  const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
+  const leave = (note: NoteContent) => { talk.leave(note); hub.history.leave(note); };
+  let stands = $state(0), said = $state<NoteContent>();
+  $effect(() => () => { talk.stop(); hub.stop(); });
   /** As a row it says the same, and pressing it says it as a caption. */
-  const row = (kind: Kind): NoteContent => ({ ...talk.note(kind), open: () => talk.say(kind, shore) });
+  const row = (kind: Kind): NoteContent => ({ ...talk.note(kind), open: () => say(kind) });
 </script>
+
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
@@ -39,10 +47,10 @@
 {#snippet stage()}<Stage art={film.wide} />{/snippet}
 
 {#snippet bar()}
-  <Bar leave={room} shown={!over}>
+  <Bar leave={hub.open ? hub.rest : hub.room} shown={!hub.over}>
     {#snippet start()}
       <Stack across>
-        <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) talk.say(groups[0].kinds[0]); }}><Swap what={on.film ? 'close' : 'film'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Film</Text></Surface>
+        <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) say(groups[0].kinds[0]); }}><Swap what={on.film ? 'close' : 'film'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Film</Text></Surface>
         <Surface material="glass" shape="round" pressed={on.player} onclick={() => (on.player = !on.player)}><Swap what={on.player ? 'close' : 'play'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Player</Text></Surface>
       </Stack>
     {/snippet}
@@ -51,22 +59,14 @@
 
 {#snippet blur()}
   <Edge at="bottom" by="focus" shade shown={!!said} above={on.player} {stands} art={said?.art} />
-  <Edge at="right" shade shown={on.hub} />
+  <Edge at="right" shade shown={hub.open} />
 {/snippet}
 
-{#snippet hub()}
-  <Side label="Your hub" open={on.hub}><Stack>{#each { length: 14 }, blank (blank)}<Surface size="row" />{/each}</Stack></Side>
-{/snippet}
-
-{#snippet pill()}
-  <Pill notes={quiet} activity={invite} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} bind:width={room} bind:over>
-    <Swap id={invite?.id ?? 'you'} what={invite ?? 'you'} fit>{#snippet children(what)}{#if typeof what === 'string'}<Surface shape="circle" />{:else}<Stack across gap="nest"><Media size="control" shape="circle" art={what.faces?.[0].art} name="" /><Text counts>{clock(what.left ?? 0)}</Text></Stack>{/if}{/snippet}</Swap>
-    <Swap fit what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
-  </Pill>
-{/snippet}
+{#snippet side()}<HubSide {hub} />{/snippet}
+{#snippet pill()}<HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} />{/snippet}
 
 {#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Text>Player</Text></Surface></Dock>{/snippet}
 
-{#snippet toast()}<Caption notes={aloud} above={on.player} aside={on.hub} onleave={talk.leave} bind:saying={said} bind:stands />{/snippet}
+{#snippet toast()}<Caption notes={notes.filter(loud)} above={on.player} aside={hub.open} onleave={leave} bind:saying={said} bind:stands />{/snippet}
 
-<Frame {content} stage={on.film ? stage : undefined} {bar} {blur} {hub} {pill} player={on.player ? player : undefined} {toast} />
+<Frame {content} stage={on.film ? stage : undefined} {bar} {blur} hub={side} {pill} player={on.player ? player : undefined} {toast} />
