@@ -9,7 +9,7 @@
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { resized } from '../materials/resized';
   import { filled, type Part } from './crop';
-  let { src, part, wait = false, from = 0, play = false, sound = false, onplay, onend, onfail, onplace, ongone }: {
+  let { src, part, wait = false, from = 0, play = false, stays = false, sound = false, onplay, onend, onfail, onplace, ongone }: {
     src: string;
     /** The part of it that is film, in px of the video itself. The rest are black bars, and stays outside. */
     part?: Part;
@@ -19,6 +19,8 @@
     from?: number;
     /** Plays and is in sight. Without it, it loads and stands ready. */
     play?: boolean;
+    /** Paused, it stays in sight where it is for now. Without it, what is under it comes back at once. */
+    stays?: boolean;
     sound?: boolean;
     /** It has started. */
     onplay?: () => void;
@@ -33,7 +35,7 @@
   const { fade } = useMotion(), scene = useMaterialScene();
   let video = $state.raw<HTMLVideoElement>(), size = $state.raw({ width: 0, height: 0 }), room = $state.raw({ width: 0, height: 0 }), runs = $state(false), seen = $state(false);
   const place = $derived(filled(size, room, part)), ready = $derived(!!place && !wait);
-  const shows = $derived(play && runs);
+  const shows = $derived((play && runs) || (stays && seen));
 
   const measure: Attachment<HTMLElement> = (node) => resized(() => { room = { width: node.clientWidth, height: node.clientHeight }; }, node);
   const load: Attachment<HTMLVideoElement> = (node) => {

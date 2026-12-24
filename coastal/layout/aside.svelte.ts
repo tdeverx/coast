@@ -5,8 +5,10 @@ const key = Symbol('coast-aside');
 export class Aside {
   /** It is open and has to close before anything beside it can be used. Until then the page stays where it is. */
   over = $state(false);
-  /** The same, until the last of it is out of sight. That long a hero shows its picture and no trailer. */
+  /** The same, until the last of it is out of sight. That long a hero plays no trailer. */
   near = $state(false);
+  /** It stands in its place, and until it is out of sight. Only then does a hero change back to its picture, or every glass over it would be drawn anew while the side comes in. */
+  there = $state(false);
   /** How far a finger has pushed the side away, from 0 to 1. At 0 nobody holds it. */
   held = $state(0);
   /** The face in the side's header that is the one in the pill, for as long as the side is there. */
