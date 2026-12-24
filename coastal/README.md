@@ -66,7 +66,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
 
-To know when something changes size, use `resized(hear, element)` from `materials/resized.ts`. One watcher answers for the whole page, so the glass is drawn once for everything that changed. The check refuses a `ResizeObserver` of its own.
+To know when something changes size, use `resized(hear, element)` from `materials/resized.ts`. One watcher answers for the whole page, so the glass is drawn once for everything that changed. The check refuses a `ResizeObserver` of its own. What has to know its size before it is first shown reads it with `together(node, read)` from `materials/together.ts`: all that came at once is read in one go, where reading one by one made the browser lay out the page again for each.
 
 All of it can turn round halfway without a jump, and jumps straight to the end for someone who asked for less motion (`still` tells a `run` of your own).
 
