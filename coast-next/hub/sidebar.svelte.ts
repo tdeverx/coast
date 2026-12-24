@@ -10,8 +10,6 @@ import { people } from './people';
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
 export type HubPlace = 'settings' | 'activity' | 'backstage';
-/** Who runs the server, as themselves and as the server. */
-const runs = ['morgan', 'backstage'];
 
 export class Hub {
   who = $state(false);
@@ -28,16 +26,14 @@ export class Hub {
   room = $state(0);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
-  history = new History(() => runs.includes(this.me));
+  history = new History(() => this.admin);
   going = new Going();
   looked = $state({ activity: this.history.now - 60 * 60_000, backstage: this.history.now - 60 * 60_000 });
-  /** The activity of whoever is in use. The server's is not yours, even when you run it. */
-  readonly told = $derived(this.me === 'backstage' ? 'backstage' : 'activity');
   /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
-  readonly count = $derived(this.news[this.told]);
-  /** Going Backstage with something new there opens on it. */
-  readonly rows = $derived(this.going.notes(this.me, this.news.backstage, () => { if (this.news.backstage) this.place = 'backstage'; this.me = 'backstage'; }));
+  /** For the pill and the bell. The server's news is not yours, even when you run it: the row that leads Backstage says that. */
+  readonly count = $derived(this.news.activity);
+  readonly rows = $derived(this.going.notes(this.running.people.me.role, this.news.backstage, () => this.go('backstage')));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
@@ -50,9 +46,9 @@ export class Hub {
     if (me === this.#me) return;
     this.#me = me; this.at = [];
     const { people, automations } = this.running;
-    // Backstage is the server, with whoever owns it looking.
-    people.you = people.one(me)?.id ?? people.all.find(({ role }) => role === 'owner')!.id;
+    people.you = me;
     automations.as = people.me.role === 'owner' ? 'owner' : 'admin';
+    if (!this.admin && this.place === 'backstage') this.place = undefined;
   }
   /** Looks after the server, all of it or a part. */
   get admin() { return this.running.people.me.role !== 'member'; }

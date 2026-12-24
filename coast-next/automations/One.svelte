@@ -28,7 +28,7 @@
     return offered.filter((other) => other.as === block.as && !against(other, stood) && JSON.stringify(other.ways) === JSON.stringify(block.ways));
   };
   const swap = (step: Step, to: string) => { if (to !== step.block) change(() => { const { list, at } = find(one.steps, step.id)!; const next = made(to, { may }); list[at] = { ...next, ways: next.ways && step.ways }; }); };
-  const titles = from(0).map(({ id, name, tall }) => ({ value: id, label: name, art: tall })), everyone = people.filter(({ id }) => id !== 'backstage').map(({ id, name, face }) => ({ value: id, label: name, art: face }));
+  const titles = from(0).map(({ id, name, tall }) => ({ value: id, label: name, art: tall })), everyone = people.map(({ id, name, face }) => ({ value: id, label: name, art: face }));
   const still = $derived(who ? [...touches(one.steps)].some((scope) => !may.has(scope)) : !automations.mine(one)), shares = $derived(flat(one.steps).find(({ block }) => block === 'share'));
   const acts = $derived([{ value: 'try', label: 'Only tries it out', line: one.needed ? 'Coast keeps its default timing' : 'Writes down what it would do' }, ...(one.about === 'tasks' || who ? [] : [{ value: 'ask', label: 'Asks an admin first' }]), { value: 'does', label: 'By itself' }]);
   const said = $derived(still ? (who ? 'You can turn it on, but not change it.' : one.by ? `${people.find(({ id }) => id === one.by)!.name} made this, and it only acts for them.` : 'Only the owner can change this.') : automations.state(one) === 'Default timing' ? 'Coast keeps doing this on its default timing.' : !automations.runs ? 'Coast can’t run this yet. What you set is kept.' : missing);

@@ -15,7 +15,7 @@
   import Text from './Text.svelte';
   import { lay, short, since, time, type Line, type Moment } from './timeline';
 
-  let { label, moments, now, looked = $bindable(), shown = true, ahead = $bindable() }: {
+  let { label, moments, now, looked = $bindable(), under = false, shown = true, ahead = $bindable() }: {
     /** For a screen reader. */
     label: string;
     /** In any order. Each is a note, when it happened, and whether it still waits for an answer. */
@@ -24,6 +24,8 @@
     now: number;
     /** When someone last saw all of it. It moves up to now by itself once now has been in sight. */
     looked: number;
+    /** Something that comes first stands above it. Then it opens there, and not at its own place. */
+    under?: boolean;
     /** Whether it can be seen. Each time it opens it goes back to its place. */
     shown?: boolean;
     /** What is further down and out of sight, for a button that goes there: how many are new, or 0 for now itself. */
@@ -44,14 +46,14 @@
   /** Holds on to a place while what is in it gets its size. Someone who scrolls lets go of it. */
   let anchor: 'looked' | 'now' | undefined, theirs = false, gliding = false, stood = 0, stop = () => {};
   /** How much of the scroller lies under a blur, above and below. */
-  function under() {
+  function hidden() {
     const style = getComputedStyle(scroller!);
     return { top: parseFloat(style.scrollPaddingTop) || 0, bottom: parseFloat(style.scrollPaddingBottom) || 0 };
   }
   const end = () => scroller!.scrollHeight - scroller!.clientHeight;
   function target() {
     const line = anchor === 'looked' && list?.place('looked');
-    return Math.min(end(), line ? line.top - under().top : Infinity);
+    return Math.min(end(), line ? line.top - hidden().top : Infinity);
   }
   /** Someone took over. At the very end it holds on again. */
   function moved() {
@@ -71,7 +73,7 @@
   }
   function look() {
     if (!scroller || !shown) return;
-    const foot = scroller.scrollTop + scroller.clientHeight - under().bottom, last = end() - scroller.scrollTop <= 1;
+    const foot = scroller.scrollTop + scroller.clientHeight - hidden().bottom, last = end() - scroller.scrollTop <= 1;
     const below = (id: string) => { const line = !last && list?.place(id); return !!line && line.top + line.high > foot + 1; };
     const far = below('now');
     ahead = below('looked') ? fresh : far ? 0 : undefined;
@@ -102,7 +104,7 @@
       seen = looked;
       caught = false;
       mark = since(placed, looked) ? looked : undefined;
-      anchor = mark === undefined ? 'now' : 'looked';
+      anchor = under ? undefined : mark === undefined ? 'now' : 'looked';
       theirs = false;
     });
   });
