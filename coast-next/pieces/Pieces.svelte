@@ -5,7 +5,7 @@
   import Hub from '../hub/Hub.svelte';
 
   const some = from(3).slice(0, 4), art = some[0];
-  let place = $state('watch'), sort = $state('new'), quality = $state('auto'), genre = $state('drama'), tab = $state('#films');
+  let place = $state('watch'), sort = $state('new'), quality = $state('auto'), genre = $state('drama'), tab = $state('#films'), status = $state('online');
   let watched = $state(true), liked = $state(false), saving = $state(false), asked = $state(true), listed = $state(false), said = $state('');
   let next = $state(true), rain = $state(false), volume = $state(60), speed = $state(1), mine = $state(3.5);
   let language = $state('en'), kinds = $state(['film']), timer = $state('off');
@@ -55,6 +55,7 @@
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
       <Segmented label="Sort by" bind:value={sort} options={[{ value: 'new', label: 'New' }, { value: 'name', label: 'Name' }, { value: 'rating', label: 'Rating' }, { value: 'mine', label: 'Mine', disabled: true }]} />
       <Segmented label="Genre" arrows bind:value={genre} options={['Drama', 'Comedy', 'Thriller', 'Adventure', 'Documentary', 'Animation', 'Romance', 'Mystery'].map((name) => ({ value: name.toLowerCase(), label: name }))} />
+      <Segmented label="Your status" bind:value={status} options={[{ value: 'online', label: 'Online', tone: 'success' }, { value: 'away', label: 'Away', tone: 'warning' }, { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' }]} />
       <Segmented label="Library" value={tab} onchange={(to) => (tab = to)} options={['Films', 'Shows', 'Music'].map((name) => ({ value: `#${name.toLowerCase()}`, label: name, href: `#${name.toLowerCase()}` }))} />
     </Section>
     <Section title="Buttons">

@@ -10,6 +10,8 @@ export const lens = {
   follow: { dampingRatio: 0.85, response: 0.2 },
   size: { dampingRatio: 1, response: 0.25 },
   releaseDistance: 8,
+  /** Coast: how tall the lifted lens is against its bar. The reference has 54 + 16 in a tab bar of 62, and the same everywhere. */
+  overBar: 70 / 62,
 } as const;
 
 /** A faint pill on the segment under a hovering pointer, sliding between segments. */

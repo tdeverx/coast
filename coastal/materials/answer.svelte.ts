@@ -30,9 +30,9 @@ export function useAnswer(live: () => boolean, on: () => boolean) {
 /** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. */
 export const inkOf = (steps: number, off = false) => (off ? 'off' : steps >= PRESS ? 'press' : steps ? 'over' : 'rest');
 
-/** The tint for so many steps, as the glass takes it. */
-export function tintOf(steps: number, node: Element | undefined) {
+/** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. */
+export function tintOf(steps: number, node: Element | undefined, colour?: string) {
   if (!steps || !node) return undefined;
   const style = getComputedStyle(node), share = parseFloat(style.getPropertyValue('--opacity-hover')) * steps;
-  return `color-mix(in srgb, ${style.getPropertyValue('--ink').trim()} ${share}%, transparent)`;
+  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, transparent)`;
 }

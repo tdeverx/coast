@@ -9,11 +9,11 @@
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
-  type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string };
+  type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'danger' };
   let { label, options, value = $bindable(), arrows = false, item, onchange }: {
     /** For a screen reader. */
     label: string;
-    /** With `href` they are links, and the whole is a way to get round the app. */
+    /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
     options: Choice[];
     value: string;
     /** A button at either end, for the one before and the one after. */
@@ -30,7 +30,7 @@
   /** Going round, the whole list stands there three times. The middle one is the real one, the others only fill the view. */
   let turn = $state(0);
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
-  const jelly = useJelly({ track: () => track, view: () => view, choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)) });
+  const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)) });
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
   const slots = $derived(Array.from({ length: copies }, (_, copy) => options.map((option, index) => ({ option, index, copy, real: copy === (copies - 1) / 2 }))).flat());
 
@@ -144,12 +144,12 @@
 </div>
 
 <style>
-  .row { display: flex; align-items: center; width: 100%; min-width: 0; }
+  .row { display: flex; align-items: center; width: fit-content; max-width: 100%; min-width: 0; }
   .track {
     --lg-segment-selected-color: var(--highlight);
     position: relative;
     display: block;
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
     height: var(--outer-height, var(--size-control));
     padding: var(--space-tight);
@@ -160,9 +160,9 @@
   }
   .view { height: 100%; border-radius: inherit; overflow: hidden; }
   .view.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
-  .list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); height: 100%; }
-  .scrolls > .list { width: max-content; }
-  button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0 var(--space-nest); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  /* Each as wide as what it says, and the whole as wide as they are together. */
+  .list { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; width: max-content; height: 100%; }
+  button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0 calc(var(--space-gap) - var(--space-tight)); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */
   button, a { color: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }

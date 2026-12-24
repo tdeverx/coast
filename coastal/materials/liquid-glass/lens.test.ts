@@ -26,3 +26,15 @@ test('a switch goes like the segmented control it comes from, by finger and by k
 test('asked for no movement, it is there at once', () => {
   expect(played({ profile: 'tabBar', calm: true, reducedMotion: () => true }, 'key')[0]).toEqual({ at: 1, clear: 0 });
 });
+test('the clear glass grows with the size of its bar, as much as in the reference at its own', () => {
+  const tallest = (high: number, inset: number) => {
+    const bar = { x: 0, y: 0, width: 5 * high, height: high }, pill = high - 2 * inset;
+    const machine = createLensMachine({ bar, segments: [0, 1].map((i) => ({ x: inset + i * 2 * high, y: inset, width: 2 * high, height: pill })), dpr: 2 }, 0, { profile: 'tabBar', calm: true });
+    let now = 1000, body = bar.height, lens = 0;
+    machine.press(0, { x: high, y: high / 2 }, now);
+    for (let i = 0; i < 240; i += 1) { now += 1000 / 120; const frame = machine.advance(1 / 120, now); body = frame.bar.height; lens = frame.lens.height; }
+    return lens / body;
+  };
+  expect(tallest(62, 4)).toBeCloseTo(70 / 62, 2);
+  for (const high of [28, 44, 60]) expect(tallest(high, 4)).toBeCloseTo(70 / 62, 2);
+});

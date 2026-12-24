@@ -14,13 +14,18 @@ type Point = { x: number; y: number };
  * follows the hand and colours what it passes over. At the end of its path it takes the glass below along.
  *
  * `view` is what scrolls in it when there are more than fit.
+ * On its way from one choice to another the colour turns from that of the one into that of the other.
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, view, choices, at, pick }: {
+export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick }: {
   track: () => HTMLElement | undefined;
   view?: () => HTMLElement | undefined;
   choices: (track: HTMLElement) => HTMLElement[];
+  /** How many times the same choices stand in `view`, for a row that goes round. */
+  lists?: () => number;
+  /** A colour of its own per choice, for while it is chosen. Without one it is `--highlight`. */
+  colours?: () => (string | undefined)[];
   /** Which one is chosen, or -1. */
   at: () => number;
   pick: (index: number) => void;
@@ -37,18 +42,36 @@ export function useJelly({ track, view, choices, at, pick }: {
       const node = track();
       if (!node || !machine || !layout || !handle) return false;
       const frame = machine.advance(dt, now);
-      const colour = resolveColor('var(--highlight)', node), rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
+      const own = tones(node), lead = middle(frame.lensAlpha > 0.5 ? frame.lens : frame.pill);
+      const colour = blend(own.map(({ colour }) => colour), lead), rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
       const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, tabBar: true });
       // The same steps as everything else: on is one, pointed at is one more, held is three.
       const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
-      const chosen = resolveColor(tintOf(steps, node)!, node), pointed = resolveColor(tintOf(1, node)!, node);
+      const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
       const pills = shapes.filter(({ role }) => role === 'pill');
       const isOver = (shape: (typeof shapes)[number]) => frame.hoverPill && shape === pills[0];
       glass.setShapes(shapes.map((shape) => shape.role !== 'pill' ? shape
         : isOver(shape) ? { ...shape, alpha: frame.hoverAlpha, tint: pointed } : { ...shape, tint: chosen }), 'jelly');
       return frame.moving;
     });
+
+  const middle = (box: Rect) => box.x + box.width / 2;
+  /** The ink of each choice while it is chosen, and its tint for so many steps. */
+  const tones = (node: HTMLElement) => items.map((_, index) => {
+    const own = colours?.()[index];
+    return { colour: resolveColor(own ?? 'var(--highlight)', node), tint: (steps: number) => resolveColor(tintOf(steps, node, own)!, node) };
+  });
+  /** The colour at `x`, between those of the choices on either side of it. */
+  function blend<T extends readonly number[] | null | undefined>(all: T[], x: number): T {
+    const spots = layout!.segments.map(middle), order = spots.map((_, index) => index).sort((a, b) => spots[a] - spots[b]);
+    const next = order.findIndex((index) => spots[index] >= x);
+    if (next < 0) return all[order.at(-1)!];
+    const b = order[next], a = order[Math.max(0, next - 1)], from = all[a], to = all[b];
+    if (!from || !to || a === b) return to;
+    const share = Math.max(0, (x - spots[a]) / (spots[b] - spots[a] || 1));
+    return to.map((value, index) => from[index] + (value - from[index]) * share) as unknown as T;
+  }
 
   /** There are more than fit, so a hand on it scrolls and only a press chooses. */
   let scrolls = $state(false);
@@ -61,7 +84,7 @@ export function useJelly({ track, view, choices, at, pick }: {
     if (!node?.offsetWidth) return;
     items = choices(node);
     const row = view?.();
-    scrolls = !!row && row.scrollWidth > row.clientWidth + 1;
+    scrolls = !!row && row.scrollWidth / lists() > row.clientWidth + 1;
     layout = {
       bar: { x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight },
       segments: items.map((item): Rect => (scrolls ? inSight(rectIn(item, node), node.offsetWidth) : rectIn(item, node))),

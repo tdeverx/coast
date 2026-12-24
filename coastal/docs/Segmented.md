@@ -7,7 +7,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `label` | `string` | required | For a screen reader. |
-| `options` | `Choice[]` | required | With `href` they are links, and the whole is a way to get round the app. |
+| `options` | `Choice[]` | required | With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. |
 | `value` | `string` | required |  |
 | `arrows` | `boolean` | `false` | A button at either end, for the one before and the one after. |
 | `item` | `Snippet<[option: Choice]>` |  | Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. |
@@ -25,10 +25,12 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 <Segmented label="Library" arrows options={places.map(({ name, path }) => ({ value: path, label: name, href: path }))} value={here} />
 ```
 
-Short words, an icon beside them if it helps. It is as wide as what it stands in, and every choice is just as wide while they fit. With more than fit each is as wide as its words, they scroll, and they go round without an end. With `href` they are links.
+Short words, an icon beside them if it helps. Every choice is as wide as what it says, and the whole is as wide as they are together, never stretched. The clear glass changes its width on the way. With more than fit they scroll, and they go round without an end. With `href` they are links.
+
+A choice with a `tone` is in that colour while it is chosen, its words and its tint, like a status. The colour turns on the way from one to the other. Without one it is `--highlight`, white unless someone picks their own.
 
 It is one piece of glass. Under a pointer it lifts, and the choice pointed at takes a step of tint. Let go of another choice and clear glass comes up over the one it leaves, travels, stretches and settles, and what it passes over gets its whole ink, in `--highlight`. Arrow keys, Home, End and a change from outside look the same. A hand on the chosen one takes the glass along, and pulled past the end it takes the glass below with it.
 
-The switch has the timing of the reference's segmented control, the slower of its two: it leaves when the finger lifts, and stays clear for the whole way. The lift, and the pull at an end, are those of its tab bar.
+The switch has the timing of the reference's segmented control, the slower of its two: it leaves when the finger lifts, and stays clear for the whole way. The lift, and the pull at an end, are those of its tab bar. The clear glass has no size of its own: it stands as far out of the bar as there, in proportion to the height of the bar.
 
 That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.
