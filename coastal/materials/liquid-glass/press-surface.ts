@@ -7,6 +7,11 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
   return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
 }
 
+type Touch = { nudge(x: number, y: number, swell?: boolean): void };
+const touches = new WeakMap<Element, Touch>();
+/** The touch of a glass surface, for what bumps into it. Glass that does not answer a hand has none. */
+export const touchOf = (node: Element | null | undefined) => (node ? touches.get(node) : undefined);
+
 /** Apply the upstream elastic surface response without changing native click or scroll. */
 export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   const machine = createPressMachine({ reducedMotion: () => scene.reducedMotion });
@@ -76,6 +81,10 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     view?.addEventListener('pointercancel', end, true);
     view?.addEventListener('blur', release);
     if (scene.controllers && event.pointerType === 'touch') node.addEventListener('touchmove', touch, { passive: true });
+    run();
+  };
+  /** Moves the surface until it is at rest. */
+  const run = () => {
     play = scene.controllers && !node.style.transform && !node.closest('[data-lg-menu-submenu],[data-lg-menu-subpanel]');
     stop = scene.animate((_now, dt) => {
       const frame = machine.advance(dt);
@@ -94,7 +103,22 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     }, { movesLayout: true });
   };
 
+  const nudge = (x: number, y: number, swell = false) => {
+    if (scene.reducedMotion || scene.error) return;
+    if (!stop) {
+      w = node.offsetWidth;
+      h = node.offsetHeight;
+      if (!w || !h) return;
+      machine.size(w, h);
+    }
+    machine.nudge(x, y, swell);
+    if (!stop) run();
+    else scene.requestFrame();
+  };
+  touches.set(node, { nudge });
+
   return { down, destroy() {
+    touches.delete(node);
     release();
     cancelMotion();
   } };

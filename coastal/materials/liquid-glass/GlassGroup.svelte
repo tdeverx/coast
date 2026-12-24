@@ -2,7 +2,8 @@
   // Shape composition adapted from upstream GlassGroup (MIT; see vendor/LICENSE).
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
-  import { resolveRadii, type GlassSurfaceHandle, type Radii, type Shape, type SurfaceOptions } from './vendor';
+  import { resolveRadii, type GlassSurfaceHandle, type Radii, type Rgba, type Shape, type SurfaceOptions } from './vendor';
+  import { parseColor } from './vendor/core/color';
   import { useLink } from '../linked.svelte';
   import { easedOptions } from './eased-options.svelte';
   import { computedRadii } from './vendor/scene/surface';
@@ -69,7 +70,7 @@
   };
   const readOptions = (): SurfaceOptions => {
     const own = untrack(shown);
-    const first = <K extends 'material' | 'tint' | 'appearance' | 'specular'>(key: K) => {
+    const first = <K extends 'material' | 'appearance' | 'specular'>(key: K) => {
       for (const { options } of members.values()) {
         if (options[key] !== undefined && options[key] !== null) return options[key];
       }
@@ -86,7 +87,8 @@
     return {
       ...own,
       material: own.material ?? first('material'),
-      tint: own.tint ?? first('tint') ?? null,
+      // A member's own tint stays on that member, see below.
+      tint: own.tint ?? null,
       appearance: own.appearance ?? first('appearance'),
       specular: own.specular ?? first('specular'),
       overhang: Math.max(overhang + 2, extent),
@@ -141,7 +143,13 @@
       const connects = !!host.querySelector('[data-lg-piece]');
       const shapes: Shape[] = [];
       let reach = 0;
+      const tints = [...members.values()].map(({ options: { tint } }) => (tint ? parseColor(tint) : null));
+      // Where two flow together the tint runs out. Without one of its own a member takes the colour at no strength, so it does not turn grey on the way.
+      const plain = tints.find((tint) => tint);
+      const none: Rgba | null = plain ? [plain[0], plain[1], plain[2], 0] : null;
+      let at = 0;
       for (const [node, member] of members) {
+        const own = tints[at++] ?? none;
         if (!node.isConnected || node.hasAttribute('data-lg-hidden')) continue;
         const box = groupRect(node, host);
         const piece = node.closest<HTMLElement>('[data-lg-piece]');
@@ -167,6 +175,7 @@
           reach = Math.max(reach, -rect.x, -rect.y, rect.x + rect.width - host.offsetWidth, rect.y + rect.height - host.offsetHeight);
           shapes.push({
             ...placed, stretchLabels: false,
+            tint: body && shape.role === 'body' ? shape.tint ?? own : shape.tint,
             taperMerge: connects && body && shape.role === 'body',
             merge: body && shape.role === 'body' ? merge : shape.merge,
           });
