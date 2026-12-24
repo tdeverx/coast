@@ -219,13 +219,13 @@ function inOrder(link: Link, view: HTMLElement, name: MotionName) {
   return () => { stop(); rows?.forEach(({ node }) => clear(node)); };
 }
 
-/** `gone` hears when it is out of sight. `rows` lets what is in it arrive in order. */
-type Also = { gone?: () => void; rows?: boolean };
+/** `came` hears when it stands in its place, `gone` when it is out of sight. `rows` lets what is in it arrive in order. */
+type Also = { came?: () => void; gone?: () => void; rows?: boolean };
 
 /** Here, away, or held somewhere between the two by a finger, from 0 to 1. Let go, it carries on from there. */
 export type Here = boolean | number;
 
-function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, { gone, rows }: Also = {}): Attachment<HTMLElement> {
+function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, { came, gone, rows }: Also = {}): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock(on), hand = handSpeed();
     let away: unknown, fresh = true, halt = () => {};
@@ -234,7 +234,7 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
       if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
       write.rest?.(away);
       node.style.removeProperty('will-change');
-      if (!there) gone?.();
+      (there ? came : gone)?.();
     };
     $effect(() => {
       const target = Number(here()), there = target > 0;

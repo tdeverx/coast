@@ -164,7 +164,7 @@
     <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? title : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
-      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped}
+      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
         onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
         onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
     {/each}

@@ -39,7 +39,7 @@ What opens it, the pill, stands over it in a layer of its own.
 - A swipe to the right, anywhere on it. The side, the blur behind it, the buttons of the pill and your picture all follow the finger. Past a third of its width, or with a flick, it goes, else it springs back. Up and down still scrolls, and what moves sideways itself, like a slider, a segment or the dial of faces, keeps the finger.
 - A button that only a screen reader finds, in the side itself.
 
-While it is open the page stays where it is, and a hero on it shows its picture and no trailer. The trailer goes on once the side is out of sight.
+While it is open the page stays where it is, and a hero on it pauses its trailer. Its picture comes back when the side stands in its place, and the trailer goes on once the side is out of sight.
 
 Leave `onclose` out for a side that stands beside the page and stays, like the one of the reference. Then nothing covers the page and it has no swipe.
 
