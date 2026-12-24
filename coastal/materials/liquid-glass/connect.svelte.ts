@@ -35,7 +35,7 @@ function wayInto(own: Place, other: Place) {
 function nearest(node: HTMLElement) {
   const own = placeOf(node);
   let best: HTMLElement | undefined, least = Infinity;
-  for (const other of node.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? []) {
+  for (const other of node.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-lg-member]') ?? []) {
     if (node.contains(other) || other.closest('[data-connected="true"]')) continue;
     const { x, y } = wayInto(own, placeOf(other)), far = Math.hypot(x, y);
     if (far < least) { least = far; best = other; }
@@ -56,7 +56,7 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
       // Only what is in it blurs, the glass takes its shape.
-      for (const inside of node.querySelectorAll<HTMLElement>('[data-coast-liquid-material] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
+      for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
       const poseAt = (value: number) => ({ x: way.x * (1 - value), y: way.y * (1 - value), scale: grown(value) });
       const styleAt = (value: number) => {
         const { x, y, scale } = poseAt(value);

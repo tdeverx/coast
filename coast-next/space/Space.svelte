@@ -33,7 +33,7 @@
   {/snippet}</Hero>
 {/snippet}
 
-{#snippet said(note: NoteContent)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} more={note.id === 'plain' ? 2 : 0} /></Surface>{/snippet}
+{#snippet said(note: NoteContent)}<Surface material="glass" shape="round" size="row" nest fit><Note {note} material="glass" more={note.id === 'plain' ? 2 : 0} /></Surface>{/snippet}
 
 {#snippet page()}
   <Page hero={lead}>

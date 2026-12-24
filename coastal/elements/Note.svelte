@@ -17,7 +17,7 @@
     note: NoteContent;
     /** Says it in the size of a title, for when it is the only thing being said. */
     loud?: boolean;
-    /** What its buttons are made of. Glass where the note stands on the page or a blur, a tint inside another surface. */
+    /** What its buttons are made of. Glass wherever it is a toast, in the pill as in a caption. A tint in a list, where many stand under each other. */
     material?: 'glass' | 'fill';
     /** How many wait behind it. */
     more?: number;
