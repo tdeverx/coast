@@ -2,6 +2,8 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
+  import PartyChat from '../chat/PartyChat.svelte';
+  import { Talk } from '../chat/talk.svelte';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import Progress from '../progress/Progress.svelte';
   import { goingOf, savedAtFirst, unseen } from '../progress/titles';
@@ -75,7 +77,7 @@
   /** Something lies over the page. */
   const covered = $derived(playback.there || on.dialog || on.menu || review.materials || search.open);
   let wide = $state(0), over = $state(false), controls = $state(false), rises = $state(0);
-  $effect(() => () => { hub.stop(); talk.stop(); });
+  $effect(() => () => { hub.stop(); talk.stop(); chat.stop(); });
   type Titles = ReturnType<typeof from>;
   const open = (id: string) => { const to = placeOf(id); if (to) search.go(to); };
   const play = (id: string, start = false) => { const title = titleOf(id); if (title) begin(playback, title, undefined, start); };
@@ -95,6 +97,9 @@
   /** The hub's slim strip. A phone has no room for it, and a film has the screen to itself. */
   const rail = $derived(!!hub.settings.now.rail && !screen.phone && !on.stage);
   let stands = $state(0), said = $state<NoteContent>();
+  /** The chat is there for as long as you are in a party. */
+  const chat = new Talk(() => hub.going.friends), party = $derived(hub.settings.now.parties ? hub.going.inside?.id : undefined);
+  let writes = $state(false);
 </script>
 
 <svelte:window onkeydown={search.shortcut} onclick={link} />
@@ -130,7 +135,7 @@
   </Page>
 {/snippet}
 
-{#snippet stage()}<Whole {playback} covered={on.hub} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
+{#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
   <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across>{#if deep && deep.length > 1 && !search.open}<Button bare icon="left" label="Back" onclick={() => behind(deep.slice(0, -1))} />{/if}<SearchBar /></Stack>{/snippet}</Bar>
@@ -157,6 +162,9 @@
   </Player>
 {/snippet}
 
+<!-- On a phone what Caption says takes the whole foot, so it stands on that. -->
+{#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} bind:open={writes} />{/snippet}
+
 <!-- Not over a film: that has the screen to itself. -->
 {#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage} />{/snippet}
 
@@ -173,7 +181,7 @@
 <Frame
   content={on.content ? content : undefined}
   stage={playback.there ? stage : undefined}
-  {bar} {blur} hub={side} {pill}
+  {bar} {blur} hub={side} {pill} {player}
   weather={on.weather ? weather : undefined}
   dialog={review.materials ? materials : undefined}
   menu={on.menu ? menu : undefined}

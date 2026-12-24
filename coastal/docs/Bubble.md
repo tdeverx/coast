@@ -9,7 +9,6 @@ One thing someone said, in a drop of glass. It stands in a `Group`: it splits of
 | `line` | `ChatLine` | required |  |
 | `you` | `Who` |  | You, for the picture beside what you said. |
 | `at` | `'left' \| 'right'` | `'left'` | The side the pictures stand at, which is the one the chat stands at. |
-| `away` | `number` | `0` | How far it is on its way out of sight, from 0 to 1. What is in it goes out of focus with that. |
 | `connected` | `boolean \| number` |  | One with the glass it came out of, or pulled away from it. |
 | `pressed` | `boolean` |  | It is the one that is being answered. |
 | `onjoin` | `() => void` |  | It has flowed back, and is out of sight. |
@@ -29,7 +28,7 @@ Something said, in a `Group` with the glass it comes out of. `Chat` does all of 
 
 - Lines in a row from the same person stand `tight`, so they flow into one drop. Between two people it is `gap`.
 - `at` is the side the chat stands at. The picture stands there and reactions at the other end. Without `you` your own lines have none.
-- `away` takes what is in it out of focus. The glass itself runs out in a `Fade` round the whole `Group`.
+- On its way out of sight it goes out of focus in a `Fade` with `blurs` round the whole `Group`, glass and words together.
 - It is as wide as what it says, up to what it stands in, and has the corner of the system however long that is.
 - Its words keep all of the ink although it can be pressed, since they are there to be read.
 - `signs` on a line come up inside it, opposite the picture, and the glass grows for them.

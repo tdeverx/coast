@@ -7,17 +7,14 @@
   import Swap from '../materials/Swap.svelte';
   import Avatar from './Avatar.svelte';
   import type { ChatLine, Who } from './chat';
-  import { useMotion } from '../materials/linked.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { line, you, at = 'left', away = 0, connected, pressed, onjoin, onclick }: {
+  let { line, you, at = 'left', connected, pressed, onjoin, onclick }: {
     line: ChatLine;
     /** You, for the picture beside what you said. */
     you?: Who;
     /** The side the pictures stand at, which is the one the chat stands at. */
     at?: 'left' | 'right';
-    /** How far it is on its way out of sight, from 0 to 1. What is in it goes out of focus with that. */
-    away?: number;
     /** One with the glass it came out of, or pulled away from it. */
     connected?: boolean | number;
     /** It is the one that is being answered. */
@@ -27,7 +24,7 @@
     /** Answers it with a reaction. */
     onclick?: () => void;
   } = $props();
-  const { soften } = useMotion(), who = $derived(line.from ?? you);
+  const who = $derived(line.from ?? you);
   const signs = $derived(line.signs ?? []), count = $derived(signs.reduce((sum, one) => sum + one.count, 0));
   const felt = $derived(signs.slice(0, 3).map(({ sign }) => sign).join('') + (count > 1 ? ` ${count}` : ''));
   const label = $derived([line.from?.name ?? 'You', line.text].join(': ') + (count ? `. Reactions: ${felt}` : ''));
@@ -37,7 +34,7 @@
 {#snippet answers()}<span class="signs"><Swap id={felt || undefined} what={felt || undefined} fit>{#snippet children(says)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small" counts>{says}</Text></Surface></span>{/snippet}</Swap></span>{/snippet}
 
 <Surface material="glass" nest fit tinted={!line.from} {label} {connected} {pressed} {onjoin} {onclick}>
-  <span class="all" data-at={at} data-ends {@attach soften(() => away)}>
+  <span class="all" data-at={at} data-ends>
     {@render (at === 'left' ? head : answers)()}
     <span class="words"><Text>{line.text}</Text></span>
     {@render (at === 'left' ? answers : head)()}

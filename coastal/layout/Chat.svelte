@@ -16,12 +16,12 @@
   import Fade from '../materials/Fade.svelte';
   import Group from '../materials/Group.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  import { ramp } from '../materials/materials';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
   import Rise from '../materials/Rise.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
+  import { useAside } from './aside.svelte';
 
   let { lines, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
     /** Everything said, the newest last. */
@@ -36,7 +36,7 @@
     shown?: boolean;
     /** The corner it lives in. A person may want the other one. */
     at?: 'right' | 'left';
-    /** The side is open. On the right it moves over for it, and where that leaves no room it waits. */
+    /** The side is open, or a page of it beside its strip. On the right it moves over for it, and where that leaves no room it waits. For the strip itself it does so by itself. */
     aside?: boolean;
     /** Leaves this much free under it, in px, like what the controls of a `FullPlayer` take. */
     above?: number;
@@ -52,7 +52,7 @@
   } = $props();
   /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. One `Group` draws eight pieces of glass at most: these, the pill and one on its way out. */
   const MOST = 6, FEW = 3, STAYS = 6;
-  const { focus, follow, share } = useMotion();
+  const { focus, follow, share } = useMotion(), side = useAside();
 
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
   const text = $derived(draft.trim()), view = $derived(!open ? 'rest' : picking ? 'pick' : 'write'), sends = $derived(view === 'write' && !!text);
@@ -110,11 +110,8 @@
   /** How high what is said can go, and how much of that is the way out at the top. */
   let room = $state({ high: Infinity, last: 1 });
   const reach: Attachment<HTMLElement> = (node) => resized(() => { room = { high: node.offsetHeight, last: (node.firstElementChild as HTMLElement).offsetHeight }; }, node);
-  /** How far each is out of sight up there, by its middle. */
-  const gone = $derived.by(() => {
-    let under = 0;
-    return new Map(rows.toReversed().map(({ line, up }) => { const high = up ? highs[line.id] ?? 0 : 0, at = under + high / 2; under += high; return [line.id, ramp((at - room.high + room.last) / room.last)]; }));
-  });
+  /** Something stands on its way out, or has yet to come down from there. */
+  const tall = $derived(rows.reduce((sum, { line }) => sum + (highs[line.id] ?? 0), 0) > room.high - room.last);
 
   /** The keyboard of a phone only comes up in the same breath as the press. */
   function write() { flushSync(() => { open = true; picking = false; about = undefined; }); input?.focus(); }
@@ -169,15 +166,15 @@
 <!-- A press anywhere else closes it. Escape first leaves the reactions. -->
 <svelte:window onpointerdown={(event) => { if (open && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} />
 
-<div class="chat" data-at={at} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && at === 'right' && !screen.narrow), 'push', '')} {@attach focus(() => there)}>
+<div class="chat" data-at={at} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && at === 'right' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && at === 'right'), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach reach}><div></div></div>
-  <Fade edge="top" late><div class="stand"><Group>
+  <Fade edge="top" late blurs={tall}><div class="stand"><Group>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <div class="said" role="log" aria-label="Chat" {@attach (node) => pointed(node, (is) => { over = is; })}>
         {#each rows as { line, out, up }, i (line.id)}
           {@const next = rows[i + 1]?.line}
           <div class="row" class:close={sameVoice(line, next)} {@attach follow('--high', () => (up ? highs[line.id] ?? 0 : 0), 'push')}>
-            <div class="line" {@attach measure(line.id)}><Bubble {line} {you} {at} away={gone.get(line.id)} connected={!out} pressed={about === line.id} onjoin={() => joined(line.id)} onclick={() => pick(line)} /></div>
+            <div class="line" {@attach measure(line.id)}><Bubble {line} {you} {at} connected={!out} pressed={about === line.id} onjoin={() => joined(line.id)} onclick={() => pick(line)} /></div>
           </div>
         {/each}
       </div>
@@ -201,7 +198,7 @@
 
 <style>
   .chat {
-    --above: 0px; --aside: 0;
+    --above: 0px; --aside: 0; --railed: 0;
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
     --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     position: absolute;
@@ -214,7 +211,7 @@
     pointer-events: none;
   }
   /* As far from what is in the side as from the edge. */
-  [data-at='right'] { right: 0; translate: calc(-1 * var(--aside) * (var(--width-side) - var(--space-edge))); }
+  [data-at='right'] { right: 0; translate: calc(-1 * var(--aside) * (var(--width-side) - var(--space-edge)) - var(--railed) * (var(--space-edge) + var(--size-control))); }
   [data-at='left'] { left: 0; }
   .all, .said, .row, .foot { grid-template-columns: minmax(0, 1fr); }
   .stand { display: grid; align-content: end; height: 100%; padding: 0 var(--space-edge) var(--under); }

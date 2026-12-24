@@ -27,9 +27,6 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 export const fade = (edge: Edge, colour: string) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
 
-/** The same curve as a number: how much of it there is at a place between 0 and 1. */
-export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at)), curve);
-
 export { onPicture };
 /** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
 export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>

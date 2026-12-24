@@ -12,7 +12,7 @@ A chat over whatever is on the screen. At rest it is a small pill in a corner. P
 | `open` | `boolean` | `$bindable(false)` | There is a line to write in. |
 | `shown` | `boolean` | `true` | Lets the pill step aside, like when a film hides its controls. What someone says still comes, without the pill. |
 | `at` | `'right' \| 'left'` | `'right'` | The corner it lives in. A person may want the other one. |
-| `aside` | `boolean` | `false` | The side is open. On the right it moves over for it, and where that leaves no room it waits. |
+| `aside` | `boolean` | `false` | The side is open, or a page of it beside its strip. On the right it moves over for it, and where that leaves no room it waits. For the strip itself it does so by itself. |
 | `above` | `number` | `0` | Leaves this much free under it, in px, like what the controls of a `FullPlayer` take. |
 | `hint` | `string` | `'Say something'` | Stands in the empty line. |
 | `reactions` | `Reaction[]` | `usual` | What can be felt in one press. Six fit on a phone. |
@@ -36,10 +36,10 @@ People who watch something together. It goes in the `player` layer, and follows 
 - With something written that button sends, in tinted glass. Enter does too, and Shift with Enter starts a new line.
 - `shown` takes the pill away along with the controls of a film. What someone says still comes, down where the pill stood, and the pill comes out of it when it is back.
 - At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last six, since a `Group` draws eight pieces of glass at most.
-- What is said can go as high as a panel. In the last stretch, as long as a blur reaches, it goes out of focus and runs out. Only the messages do, so what is behind them stays sharp.
+- What is said can go as high as a panel. In the last stretch, as long as a blur reaches, it goes through the progressive blur and runs out: a message halfway in is less sharp at its top than at its foot. Only the messages do, so what is behind them stays sharp.
 - Heads stand at the edge the chat stands at, one under the other. Hand it `you` for yours.
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
 - Pressing something said turns the line into reactions to that.
 - A press outside or Escape closes it.
-- `aside` moves it over for the side, on the same movement. With `at="left"` it has no need to.
+- `aside` moves it over for the side, on the same movement, and it leaves the strip of a `Rail` free by itself. With `at="left"` it has no need to.

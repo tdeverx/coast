@@ -66,6 +66,8 @@ export const yours: Tab[] = [
       onOff('social', 'Friends', 'friends', true, { keeps: 'features.social', own, also: 'social recommendations reactions' }),
       onOff('presence', 'Show when you’re here', 'broadcast', true, { keeps: 'features.presence', own, needs: 'social', also: 'online status live activity presence' }),
       onOff('parties', 'Parties', 'party', true, { keeps: 'features.parties', own, needs: 'social', also: 'watch together synced' }),
+      // New: Coast has no chat yet, and no such preference.
+      one('chat-side', 'Chat stands', 'chat', choices({ right: 'On the right', left: 'On the left' }), { keeps: 'partyChatSide', own, needs: 'parties', also: 'party chat messages reactions position corner side' }),
     ] },
     { id: 'hear', name: 'What you hear about', settings: [
       several('notify', 'Notifications', 'bell', choices({ 'friend-accepted': 'New friends', recommendation: 'Recommendations', reaction: 'Reactions', 'synced-invite': 'Party invites' }), { keeps: 'socialNotifications', own, near, also: 'notify alerts quiet silent' }),

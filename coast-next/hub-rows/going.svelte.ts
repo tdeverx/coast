@@ -68,6 +68,8 @@ export class Going {
   about = (name: string) => { const party = this.parties.find((one) => one.with.includes(name)); return party && this.#party(party); };
   /** The party you are in. */
   readonly inside = $derived(this.parties.find(on));
+  /** Who is in it with you. */
+  readonly friends = $derived((this.inside?.with ?? []).map(face));
   /** The same as it is said, for as long as it lasts. */
   readonly party = $derived(this.inside && this.#party(this.inside));
   /** Straight in with a friend who is Open. The one that invited you to the same is that party too. */

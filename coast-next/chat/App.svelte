@@ -1,6 +1,6 @@
 <!-- A party that talks: a film on the whole screen, and the chat in its corner. Leave the film and the chat stays with you on the page. -->
 <script lang="ts">
-  import { Bar, Button, Card, Cell, Chat, Edge, Frame, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
+  import { Bar, Button, Card, Cell, Edge, Frame, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -8,15 +8,16 @@
   import { Hub } from '../hub/sidebar.svelte';
   import { film, Playback } from '../player/playback.svelte';
   import Whole from '../player/Whole.svelte';
+  import PartyChat from './PartyChat.svelte';
   import { Talk } from './talk.svelte';
 
-  const titles = from(0), playback = new Playback(), hub = new Hub(), talk = new Talk();
-  const me = people.find(({ id }) => id === 'morgan')!, you = { name: me.name, art: me.face };
+  const titles = from(0), playback = new Playback(), hub = new Hub(), friends = ['rowan', 'june', 'sol'].map((id) => { const { name, face } = people.find((one) => one.id === id)!; return { name, art: face }; }), talk = new Talk(() => friends);
   playback.start(film);
   playback.subtitles = 'Off';
   playback.full();
   $effect(() => () => { hub.stop(); talk.stop(); });
-  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), open = $state(false), at = $state<'right' | 'left'>('right');
+  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), open = $state(false);
+  const at = $derived(hub.settings.now['chat-side']);
 </script>
 
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]}>{#snippet actions()}<Button icon="play" label="Back to the film" onclick={playback.full} />{/snippet}</Hero>{/snippet}
@@ -31,8 +32,8 @@
   <Cell label="A friend says something" icon="chat" onclick={talk.speak} />
   <Cell label="Friends react" icon="smile" onclick={talk.cheer} />
   <Cell label="Where the chat lives" heading />
-  <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (at = 'right')} />
-  <Cell label="Bottom left" pressed={at === 'left'} one keeps onclick={() => (at = 'left')} />
+  <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'right')} />
+  <Cell label="Bottom left" pressed={at === 'left'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'left')} />
   <Cell label="Friends start by themselves" pressed={talk.alive} keeps onclick={() => (talk.alive = !talk.alive)} />
 {/snippet}
 {#snippet bar()}
@@ -47,7 +48,7 @@
 {/snippet}
 {#snippet player()}
   <Bar shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Bar>
-  <Chat lines={talk.lines} {you} felt={talk.felt} bind:open {at} aside={hub.open} above={playback.whole ? stands : 0} shown={!playback.whole || controls || hub.open} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
+  <PartyChat {hub} {talk} party="demo" bind:open above={playback.whole ? stands : 0} shown={!playback.whole || controls || hub.open} />
 {/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} />
