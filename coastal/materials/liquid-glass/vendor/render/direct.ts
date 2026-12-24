@@ -2,8 +2,8 @@ import type { BackdropReading, FrameMessage } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
 
-/** Coast: how long nothing must have moved before the next shader is prepared, and longer where that holds the page. */
-const WARM_REST_MS = 150;
+/** Coast: how often the next shader is prepared, and how long nothing must have moved first where that holds the page. */
+const WARM_POLL_MS = 50;
 const WARM_IDLE_MS = 400;
 
 type ClientOptions = Parameters<typeof import("./client").createRenderClient>[0];
@@ -79,11 +79,11 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   const warm = () => {
     warmTimer = undefined;
     if (!renderer || !ready || disposed || renderer.lost) return;
-    const quiet = renderer.linksInBackground ? WARM_REST_MS : WARM_IDLE_MS;
-    const idle = performance.now() - lastDraw;
-    if (idle < quiet) return scheduleWarm(quiet - idle);
+    const { linksInBackground } = renderer, idle = performance.now() - lastDraw;
+    // Never put off otherwise: a page that keeps moving would still be unprepared when a side opens.
+    if (!linksInBackground && idle < WARM_IDLE_MS) return scheduleWarm(WARM_IDLE_MS - idle);
     try {
-      if (renderer.warm()) scheduleWarm(quiet);
+      if (renderer.warm()) scheduleWarm(linksInBackground ? WARM_POLL_MS : WARM_IDLE_MS);
     } catch (error) { fail(error); }
   };
   const lost = (event: Event) => {
@@ -110,7 +110,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       const metrics = renderer.render(frame);
       showPictures(renderer.takePictures(), canvases);
       const at = performance.now();
-      if (lastDraw === -Infinity) { lastDraw = at; scheduleWarm(WARM_REST_MS); }
+      if (lastDraw === -Infinity) { lastDraw = at; scheduleWarm(WARM_POLL_MS); }
       lastDraw = at;
       // The scene's layout writes and sequence bookkeeping finish in this same task.
       queueMicrotask(() => {
