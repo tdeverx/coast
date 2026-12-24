@@ -13,10 +13,12 @@
   import { Playback } from '../player/playback.svelte';
   import Whole from '../player/Whole.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { featured, heroOf, made, title as known, type Title } from '../search/brain/library';
+  import { featured, heroOf, made, title as known, titles as all, universes, type Title } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { pageOf, placeOf } from '../title/library';
+  import Collection from '../title/Collection.svelte';
+  import Feature from '../title/Feature.svelte';
   import Marks from '../title/Marks.svelte';
   import Poster from '../title/Poster.svelte';
   import { begin } from '../title/play';
@@ -62,6 +64,10 @@
   const titles = $derived(from(start[hub.me]));
   /** What you have not started, in another order for everyone. */
   const others = $derived.by(() => { const all = made.filter(({ id }) => unseen[id]), at = start[hub.me]!; return [...all.slice(at), ...all.slice(0, at)]; });
+  /** In minutes. A clip is not worth a whole row. */
+  const LONG = 60;
+  /** Between the rows: what is worth finding out about and does not already stand on top. */
+  const worth = $derived(all.filter((item) => item.medium === 'watch' && item.large && !item.done && (item.minutes ?? LONG) >= LONG && !heroes.some(({ id }) => id === item.id)).slice(0, 5));
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
   const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   // The next episode is offered along with the rest, and staying with this one sends that away.
@@ -88,12 +94,19 @@
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
+{#snippet between(item: Title, place: 'across' | 'card')}
+  <Feature title={item} {place} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} />
+{/snippet}
+
 {#snippet page(titles: Titles, others: Title[], leads: Featured[], here: boolean)}
   {#snippet hero()}<Hero titles={leads} bind:shown={lead} covered={covered || !here} onplace={place} {actions} />{/snippet}
   <Page {hero}>
     <Progress {titles} saved={(id) => search.later.includes(id)} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onopen={open} onplay={play} onsave={keep} onfeature={(id) => (known(id) ? () => feature(id) : undefined)} />
     <Section title="New to you">{@render cards(others.filter((title) => goingOf(title).type === 'film'))}</Section>
+    {#if worth[0]}{@render between(worth[0], 'across')}{/if}
     <Section title="With friends">{@render cards(others.filter((title) => goingOf(title).type === 'series'))}</Section>
+    {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}{@render between(item, 'card')}{/each}</Section>{/if}
+    <Section title="Universes">{#each universes as { name, inside, art } (name)}<Collection {name} {inside} {art} onopen={() => search.go({ world: 'universes', page: name })} />{/each}</Section>
   </Page>
 {/snippet}
 
