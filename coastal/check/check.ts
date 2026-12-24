@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { kit, kitFiles, pieces, walk, withOptions } from './pieces';
-import { checkFile, iconWeight, tokenNames, type Problem } from './rules';
+import { checkFile, greys, iconWeight, tokenNames, type Problem } from './rules';
 
 const args = process.argv.slice(2), problems: Problem[] = [];
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -15,6 +15,8 @@ const proposed: Record<string, string> = JSON.parse(read(join(kit, 'tokens/propo
 for (const name of tokens) if (!approved.includes(name) && !(name in proposed)) problems.push({ file: 'tokens/tokens.css', line: 0, text: `--${name} is new. It needs a good reason and Taylor's yes, then a line in approved.json` });
 for (const name of Object.keys(proposed)) if (!tokens.includes(name) || approved.includes(name)) problems.push({ file: 'tokens/proposed.json', line: 0, text: `--${name} is no longer waiting, take it out` });
 for (const name of approved) if (!tokens.includes(name)) problems.push({ file: 'tokens/approved.json', line: 0, text: `--${name} is approved but no longer exists` });
+
+for (const name of greys(read(join(kit, 'tokens/tokens.css')))) problems.push({ file: 'tokens/tokens.css', line: 0, text: `${name} is a solid grey. Use the ink at an opacity, so what is under it can tint it` });
 
 const heavier = iconWeight(read(join(kit, 'tokens/tokens.css')), read(join(kit, 'elements/Icon.svelte')));
 if (!(heavier >= 1.1 && heavier <= 1.25)) problems.push({ file: 'elements/Icon.svelte', line: 0, text: `an icon is 10 to 25% heavier than the text beside it, this is ${Math.round((heavier - 1) * 100)}%. Move its stroke-width` });

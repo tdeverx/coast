@@ -12,5 +12,6 @@
     "test": "bun test ."
   },
   "peerDependencies": { "svelte": "^5.60.2" },
+  "dependencies": { "@hugeicons/core-free-icons": "^4.5.0" },
   "devDependencies": { "postcss": "^8.5.0", "typescript": "^6.0.3" }
 }

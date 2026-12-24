@@ -35,4 +35,6 @@ A clock, a count or a price that changes uses `counts`.
 | `body` | Names, buttons and facts. What you read first in a row | 650 |
 | `small` | The line under something, usually `quiet` | 600 |
 
+`quiet` is never a grey. It is the text's own colour at `--opacity-shade`, so the picture or glass under it tints it, and it follows when the text turns dark. Do not put `quiet` inside `quiet`, it would fade twice.
+
 Text is bold unless it only explains something else. What matters less gets smaller and `quiet`, never a weight of its own. There is no role for a long piece of reading yet, `body` is too heavy for more than two lines.

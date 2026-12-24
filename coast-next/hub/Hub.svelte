@@ -34,8 +34,8 @@
     {#snippet header()}
       <Switcher {people} bind:value={me} bind:open={who} {unlock} bind:status statuses={me === 'backstage' ? undefined : statuses} leave={room}>
         <Stack gap="nest">
-          <Surface size="row" onclick={none}><Icon name="people" /><Text>Manage profiles</Text></Surface>
-          <Surface size="row" onclick={none}><Icon name="leave" /><Text>Log out</Text></Surface>
+          <Surface size="row" onclick={none}><Icon name="friends" /><Text>Manage profiles</Text></Surface>
+          <Surface size="row" onclick={none}><Icon name="logout" /><Text>Log out</Text></Surface>
         </Stack>
       </Switcher>
     {/snippet}
