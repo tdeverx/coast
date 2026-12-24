@@ -151,7 +151,7 @@
   $effect(() => () => way.stop());
 </script>
 
-{#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(note)} more={count} /></div>{/snippet}
+{#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(note)} material="glass" more={count} /></div>{/snippet}
 
 <div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} bind:this={root} {@attach measure} {@attach follow('--past-it', () => past, 'push')} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach focus(() => shown)}>
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->

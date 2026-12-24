@@ -8,7 +8,7 @@
   import { movableSurface } from './drag';
   import { pressableMaterial } from './press-surface';
   import { useMaterialScene } from './scene-context';
-  import { provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
+  import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
   import { sameSurfaceOptions } from './surface-options';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
@@ -48,6 +48,8 @@
   const link = useLink();
   const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
+  // What stands in it is glass of its own, like a button in a pill. It lies on the group and does not flow into it.
+  provideMaterialGroup(undefined);
   const fallback = useFallbackAppearance();
   let surface = $state.raw<GlassSurfaceHandle>();
   provideSurface(() => surface);

@@ -10,7 +10,7 @@ export type MaterialGroup = {
 
 export const provideSurface = (read: () => GlassSurfaceHandle | undefined) => setContext(surfaceKey, read);
 export const useMaterialSurface = () => getContext<(() => GlassSurfaceHandle | undefined) | undefined>(surfaceKey);
-export const provideMaterialGroup = (group: MaterialGroup) => setContext(groupKey, group);
+export const provideMaterialGroup = (group: MaterialGroup | undefined) => setContext(groupKey, group);
 export const provideFallbackAppearance = (read: () => Appearance | undefined) => setContext(fallbackKey, read);
 export const useFallbackAppearance = () => getContext<(() => Appearance | undefined) | undefined>(fallbackKey);
 export const useMaterialGroup = () => getContext<MaterialGroup | undefined>(groupKey);
