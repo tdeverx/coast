@@ -196,7 +196,8 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}${unit}`);
     $effect(() => {
       const next = read();
-      if (next === undefined) return;
+      // Nothing to follow: whatever comes next is there at once.
+      if (next === undefined) return void (fresh = true);
       if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
       clock.to(next, node);
       return link.run((dt) => { const on = clock.step(dt); write(); return on; });
@@ -206,12 +207,12 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
 
 /**
  * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
- * `glass` is what changes size with it. It bounces like all glass that does, the way its middle travels.
+ * `glass` is what changes size with it. It bounces like all glass that does, the way its middle travels, and what stands in it goes along. `hear` is told the share on the way.
  */
-function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, glass }: { gone?: () => void; glass?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear, glass }: { gone?: () => void; hear?: (share: number) => void; glass?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
-    const write = () => node.style.setProperty(name, clock.value.toFixed(4));
+    const write = () => { node.style.setProperty(name, clock.value.toFixed(4)); hear?.(clock.value); };
     $effect(() => {
       const target = Number(there());
       if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
@@ -226,7 +227,8 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => boole
           passed = true;
           const now = lead!.getBoundingClientRect(), whole = Math.abs(clock.value - from);
           const speed = (moved: number, grown: number) => (Math.abs(moved) < 1 ? 0 : (Math.sign(moved) * Math.abs(grown) * top) / whole);
-          bounceAlong(lead, [[lead, { x: speed(now.left + now.right - start!.left - start!.right, now.width - start!.width), y: speed(now.top + now.bottom - start!.top - start!.bottom, now.height - start!.height) }]], far < 0);
+          const way = { x: speed(now.left + now.right - start!.left - start!.right, now.width - start!.width), y: speed(now.top + now.bottom - start!.top - start!.bottom, now.height - start!.height) };
+          bounceAlong(lead, [lead, ...along(lead)].map((one) => [one, way]), far < 0);
         }
         if (!on && !target) gone?.();
         return on;
@@ -237,21 +239,24 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => boole
 
 type Size = { wide: number; high: number };
 
+/** Glass that stands on its own and moves as one with this: what is in its group, or all there is in a piece that says `data-as-one`. */
+function along(glass: Element | null | undefined) {
+  const others = (glass?.closest('[data-as-one]') ?? glass?.closest('[data-lg-group]'))?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [];
+  return [...others].filter((other) => other !== glass && !glass!.contains(other) && !other.contains(glass!) && !other.closest('[data-connected="true"]'));
+}
+
 /**
  * Hands its size to its CSS (`--wide`, `--high`) and moves there like glass that splits and joins: on push, and nearly
  * there all the speed it picked up goes into the touch of the glass round it. Growing it is pulled along the way it
  * grows, shrinking it is knocked back the way it came. That way is what its middle does, so nobody has to say where it is held.
- * Glass of the same group that it moves along the way bounces with it, the way it travels and on the same spring, whatever its own size is.
+ * Glass that moves as one with it and is moved along the way bounces with it, the way it travels and on the same spring, whatever its own size is.
  */
 function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElement> {
   return (node) => {
     const { response, bounce } = motions.push, wide = createSpring(), high = createSpring();
     const own = () => node.closest<HTMLElement>('[data-coast-liquid-material]');
     /** What stands on its own beside it, and where. */
-    const beside = () => {
-      const glass = own(), others = [...(glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [])];
-      return new Map(others.filter((other) => !glass!.contains(other) && !other.contains(glass) && !other.closest('[data-connected="true"]')).map((other) => [other, placeOf(other)]));
-    };
+    const beside = () => new Map(along(own()).map((other) => [other, placeOf(other)]));
     const middle = () => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
     const write = () => { node.style.setProperty('--wide', `${wide.value.toFixed(2)}px`); node.style.setProperty('--high', `${high.value.toFixed(2)}px`); };
     let fresh = true;
@@ -273,8 +278,8 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
           passed = true;
           const speed = (moved: number, most: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved) * most);
           const way = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ x: speed(to.x - from.x, top.x), y: speed(to.y - from.y, top.y) });
-          const along = [...beside()].flatMap(([other, to]) => { const from = others.get(other); return from ? [[other, way(from, to)] as const] : []; });
-          bounceAlong(own(), [[own(), way(start, middle())], ...along], far < 0);
+          const moved = [...beside()].flatMap(([other, to]) => { const from = others.get(other); return from ? [[other, way(from, to)] as const] : []; });
+          bounceAlong(own(), [[own(), way(start, middle())], ...moved], far < 0);
         }
         return on;
       });
