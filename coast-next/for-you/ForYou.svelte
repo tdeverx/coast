@@ -1,14 +1,16 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
-  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Stack, Stage, Surface, Swap, Text, type NoteContent } from '../../coastal';
+  import { untrack } from 'svelte';
+  import { Bar, Caption, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { Hub } from '../hub/hub.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { start } from '../hub/people';
   import { groups, week, type Kind } from '../notes/kinds';
+  import { Playback } from '../player/playback.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { iconOf } from '../search/brain/library';
+  import { wideOf } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { from, film } from './media';
@@ -26,7 +28,16 @@
   $effect(() => { if (search.open) hub.open = false; });
   // The hub sets the same settings as the search, and the panel can open it too.
   const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
-  $effect(() => () => { hub.stop(); talk.stop(); });
+  // Something to look at or listen to plays in the player, whether the search or the panel started it.
+  const playback = new Playback({ get on() { return on.player; }, set on(playing) { on.player = playing; } });
+  $effect(() => {
+    const item = search.playing;
+    if (!item || (item.medium !== 'watch' && item.medium !== 'listen')) return;
+    const { id, name, medium, by, minutes, done } = item, length = (minutes ?? 90) * 60;
+    untrack(() => playback.start({ id, title: name, line: by ?? undefined, art: wideOf(item), kind: medium === 'watch' ? 'film' : 'song', at: Math.round(length * (done ?? 0)), length }));
+  });
+  let wide = $state(0), over = $state(false);
+  $effect(() => () => { hub.stop(); talk.stop(); playback.end(); });
   const titles = $derived(from(start[hub.me])), hero = $derived(titles[0]);
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What you did yourself is said, but not kept.
   const say = (kind: Kind) => (groups.find(({ title }) => title === 'Something you did')!.kinds.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
@@ -59,21 +70,23 @@
 
 {#snippet bar()}
   <Edge at="top" whole shade shown={search.open} />
-  <Bar shown={on.bar && !hub.over} leave={alone ? 0 : hub.rest}>{#snippet start()}<SearchBar />{/snippet}</Bar>
+  <Bar shown={on.bar && !hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
 {#snippet blur()}
-  <Edge at="bottom" by="focus" shade shown={!!said && on.blur} above={on.player || !!search.playing} {stands} art={said?.art} />
+  <Edge at="bottom" by="focus" shade shown={!!said && on.blur} {stands} art={said?.art} />
   <Edge at="right" shade shown={on.hub && on.blur} />
 {/snippet}
 
-{#snippet side()}<HubSide {hub} />{/snippet}
+{#snippet side()}<HubSide {hub} first={playback.row} />{/snippet}
 
-{#snippet pill()}<HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone} />{/snippet}
-
-{#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Swap id={search.playing?.id ?? 'none'} what={{ name: 'Player', ...search.playing }}>{#snippet children({ name, medium })}<Stack across gap="nest">{#if medium}<Icon name={iconOf[medium]} />{/if}<Text>{name}</Text></Stack>{/snippet}</Swap></Surface></Dock>{/snippet}
+{#snippet pill()}
+  <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek}>
+    <HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone} />
+  </Player>
+{/snippet}
 
 {#snippet dialog()}
   <Dock at="center" shade><Surface material="glass" size="panel" nest><Surface><Text>Dialog</Text></Surface><Surface /><Surface /><Surface /><Surface /></Surface></Dock>
@@ -84,7 +97,7 @@
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
 
 {#snippet toast()}
-  <Caption notes={notes.filter(loud)} above={on.player || !!search.playing} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
+  <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
   <Review {say} />
 {/snippet}
 
@@ -92,7 +105,6 @@
   content={on.content ? content : undefined}
   stage={on.stage ? stage : undefined}
   {bar} {blur} hub={side} {pill}
-  player={on.player || search.playing ? player : undefined}
   dialog={review.materials ? materials : on.dialog ? dialog : undefined}
   menu={on.menu ? menu : undefined}
   {toast}
