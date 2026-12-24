@@ -10,6 +10,8 @@ export type NoteAction = {
   icon?: IconName;
   /** What most people will want. It is tinted green, the others are plain. One at most. */
   main?: boolean;
+  /** Only for as long as the note is there, like Undo: with an `icon`, a line round it runs out until the note goes. */
+  runs?: boolean;
   run: () => void;
 };
 /**
@@ -48,7 +50,13 @@ export type NoteContent = {
   open?: () => void;
   /** Seconds it is said for. Without it, it stays until someone deals with it. */
   stays?: number;
+  /** When it goes by itself, for a row the app takes out. What says it for as long as `stays` fills this in. */
+  ends?: Ends;
 };
+/** `at` is on the clock of `performance.now()`, and never comes (`Infinity`) while someone holds it. `over` is all the time it had. Both in milliseconds. */
+export type Ends = { at: number; over: number };
+/** How much of its time is left, from 1 to 0. */
+export const leftOf = ({ at, over }: Ends, now = performance.now()) => Math.min(1, Math.max(0, (at - now) / over));
 
 /** The same words said again are the same thing. New words are a new thing to say. */
 export const saying = (note: NoteContent) => `${note.id}: ${note.title}`;

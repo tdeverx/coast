@@ -13,9 +13,9 @@ export const capped = (notes: NoteContent[], all: boolean, rest: Pick<NoteConten
   all || notes.length <= most ? notes : [...notes.slice(0, most), { id: 'more', ...rest, line: `${notes.length - most} more waiting` }];
 
 export const requests = (running: Running, may = true): NoteContent[] => running.pending.map((ask) => {
-  const { id, title: { name, wide }, said } = ask, who = faceOf(running.people, ask.who);
-  return { id: `ask-${id}`, title: name, line: said ?? `${who.name} asked for it`, art: wide, faces: [who], actions: !may ? undefined : said
-    ? [{ text: 'Undo', run: () => running.answer(ask) }]
+  const { id, title: { name, wide }, said, ends } = ask, who = faceOf(running.people, ask.who);
+  return { id: `ask-${id}`, title: name, line: said ?? `${who.name} asked for it`, art: wide, faces: [who], ends, actions: !may ? undefined : said
+    ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => running.answer(ask) }]
     : [{ text: `Approve ${name}`, icon: 'check', main: true, run: () => running.answer(ask, 'Approved') }, { text: `Decline ${name}`, icon: 'close', run: () => running.answer(ask, 'Declined') }] };
 });
 

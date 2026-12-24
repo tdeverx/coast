@@ -16,7 +16,7 @@
     { id: 'time', faces: [face('Rowan'), face('Sol')], title: 'Rowan saved you a seat', line: 'Night Ferry, with Sol', left },
     { id: 'icon', icon: 'check', title: 'Saved to your list' },
     { id: 'answer', faces: [face('Pip')], title: 'Pip wants to be friends', line: 'Knows June', actions: [{ text: 'Accept', icon: 'check', run: none }, { text: 'Decline', icon: 'close', run: none }] },
-    { id: 'undo', art: art.wide, title: 'Marked as watched', line: art.name, actions: [{ text: 'Undo', run: none }] },
+    { id: 'undo', art: art.wide, title: 'Marked as watched', line: art.name, actions: [{ text: 'Undo', icon: 'undo', run: none }] },
     { id: 'plain', title: 'You are offline' },
   ]);
 </script>

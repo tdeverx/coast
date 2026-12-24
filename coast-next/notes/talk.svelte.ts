@@ -30,9 +30,9 @@ export class Talk {
   stop() { clearInterval(this.#count); }
 
   #change(id: string, change: Partial<NoteContent>) { this.notes = this.notes.map((note) => (note.id === id ? { ...note, ...change } : note)); }
-  #undo(id: string) { return { text: 'Undo', run: () => this.#change(id, { title: 'Put back', actions: undefined, stays: 2 }) }; }
+  #undo(id: string) { return { text: 'Undo', icon: 'undo' as const, runs: true, run: () => this.#change(id, { title: 'Put back', actions: undefined, stays: 2 }) }; }
   #answer(kind: Kind, { then, undo }: Answer) {
-    this.#change(kind.note.id, { left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', run: () => this.#change(kind.note.id, this.note(kind)) }] : undefined });
+    this.#change(kind.note.id, { left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => this.#change(kind.note.id, this.note(kind)) }] : undefined });
   }
   #work(id: string) {
     const beat = setInterval(() => {

@@ -1,13 +1,14 @@
 // What an admin looks after, beside the settings themselves. The People and Automations pages read the same one. All made up.
 import { Automations } from '../automations/automations.svelte';
 import { Queue } from '../automations/queue.svelte';
+import type { NoteContent } from '../../coastal';
 import { from, type Title } from '../for-you/media';
 import { People } from '../people/people.svelte';
 import { another } from './mine.svelte';
 
 const film = (id: string) => from(0).find((title) => title.id === id)!;
 /** Something someone asked for. Once it is answered it says so for a moment, and that can be taken back. */
-export type Ask = { id: string; title: Title; who: string; said?: 'Approved' | 'Declined' };
+export type Ask = { id: string; title: Title; who: string; said?: 'Approved' | 'Declined'; ends?: NoteContent['ends'] };
 /** How long an answer can be taken back. */
 const undoable = 4000;
 
@@ -27,7 +28,7 @@ export class Running {
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
   answer(ask: Ask, said?: Ask['said']) {
     clearTimeout(this.#timers.get(ask.id));
-    this.pending = this.pending.map((one) => (one.id === ask.id ? { ...one, said } : one));
+    this.pending = this.pending.map((one) => (one.id === ask.id ? { ...one, said, ends: said && { at: performance.now() + undoable, over: undoable } } : one));
     if (said) this.#timers.set(ask.id, setTimeout(() => { this.pending = this.pending.filter(({ id }) => id !== ask.id); }, undoable));
   }
   /** What people looked for and is not there. */
