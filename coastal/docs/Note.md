@@ -30,7 +30,7 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 | `tone` | How it went, as the colour of the icon: `danger` for a failure |
 | `done` | A download or a long job, as a ring round the picture |
 | `left` | An invite that runs out. The app counts |
-| `actions` | Up to two buttons. With an `icon` it is a circle, without one it says its `text` |
+| `actions` | Up to two buttons. The `main` one is tinted green. With an `icon` it is a circle, without one it says its `text` |
 | `open` | Where pressing the note itself goes |
 | `stays` | Seconds a toast says it for. Without it, it waits |
 | `own` | Anything else, made of pieces, like the week behind an award |

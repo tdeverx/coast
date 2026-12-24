@@ -8,6 +8,8 @@ export type NoteAction = {
   text: string;
   /** Stands in for the text, which a screen reader still reads out. */
   icon?: IconName;
+  /** What most people will want. It is tinted green, the others are plain. One at most. */
+  main?: boolean;
   run: () => void;
 };
 /**

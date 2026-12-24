@@ -21,7 +21,7 @@ export class Talk {
     return {
       ...note, ...(kind.week && { own }), stays: note.done === 0 ? undefined : stays[kind.how],
       open: () => this.leave(this.notes.find(({ id }) => id === note.id) ?? note),
-      actions: kind.undo ? [this.#undo(note.id)] : kind.answers?.map((answer) => ({ text: answer.text, icon: answer.icon, run: () => this.#answer(kind, answer) })),
+      actions: kind.undo ? [this.#undo(note.id)] : kind.answers?.map((answer, i) => ({ text: answer.text, main: !i, icon: answer.icon, run: () => this.#answer(kind, answer) })),
     };
   }
   say(kind: Kind, own?: Snippet) {
