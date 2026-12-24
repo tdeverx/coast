@@ -5,7 +5,6 @@
   import Hub from '../hub/Hub.svelte';
 
   const some = from(3).slice(0, 4), art = some[0];
-  const roomy = matchMedia('(min-width: 1100px)').matches;
   let place = $state('watch'), sort = $state('new'), quality = $state('auto'), genre = $state('drama'), tab = $state('#films');
   let watched = $state(true), liked = $state(false), saving = $state(false), asked = $state(true), listed = $state(false), said = $state('');
   let next = $state(true), rain = $state(false), volume = $state(60), speed = $state(1), mine = $state(3.5);
@@ -110,4 +109,4 @@
   </Page>
 {/snippet}
 
-<Hub {page} open={roomy} switching={roomy} />
+<Hub {page} />

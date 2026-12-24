@@ -19,6 +19,7 @@
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
   const answer = useAnswer(() => !off, () => value > 0);
   let element = $state<HTMLElement>(), over = $state<number>();
+  $effect(() => line?.holds(() => element?.focus()));
   const shown = $derived(over ?? value);
   const put = (next: number) => { const to = Math.min(of, Math.max(0, next)); if (off || to === value) return; value = to; onchange?.(to); };
   /** The half star under a point. */

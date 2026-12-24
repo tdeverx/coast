@@ -139,7 +139,7 @@
 </span>
 
 <style>
-  .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--space-tight); min-width: 0; pointer-events: auto; }
+  .field { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--space-tight); min-width: 0; margin-block: calc(-1 * var(--space-tight)); pointer-events: auto; }
   input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: inherit; font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
   input { height: var(--outer-height, var(--size-control)); field-sizing: fixed; }
   input[type='number'] { appearance: textfield; }

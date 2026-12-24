@@ -22,10 +22,12 @@
     ondone?: (value: number) => void;
   } = $props();
   const line = useLine();
+  let element = $state<HTMLElement>();
+  $effect(() => line?.holds(() => element?.querySelector<HTMLElement>('[role=slider]')?.focus()));
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
 </script>
 
-<span class="slider" data-fills><GlassSlider {value} {min} {max} {step} ticks={marks} getValueText={says} disabled={off} {name} aria-label={label ?? line?.label} onValueChange={(next) => { value = next; onchange?.(next); }} onValueCommit={ondone} /></span>
+<span class="slider" data-fills bind:this={element}><GlassSlider {value} {min} {max} {step} ticks={marks} getValueText={says} disabled={off} {name} aria-label={label ?? line?.label} onValueChange={(next) => { value = next; onchange?.(next); }} onValueCommit={ondone} /></span>
 
 <style>
   .slider {
