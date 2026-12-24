@@ -13,6 +13,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `nest` | `boolean` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `expanded` | `boolean` |  | Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |

@@ -9,7 +9,7 @@
   import { tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, holds = false, label, pressed, interactive, connected, onjoin, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, holds = false, label, pressed, expanded, interactive, connected, onjoin, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, or a plain tint. */
     material?: 'glass' | 'clear' | 'blur' | 'fill';
     /** Where the blur is strongest. Only for blur. */
@@ -24,6 +24,8 @@
     label?: string;
     /** On or off, for anything that switches. */
     pressed?: boolean;
+    /** Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. */
+    expanded?: boolean;
     /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
     interactive?: boolean;
     /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
@@ -48,14 +50,14 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" bind:this={under} aria-label={label} aria-pressed={pressed} {onclick}></button>{/if}<span class="inside">{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} {onclick}></button>{/if}<span class="inside">{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill'}
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} onclick={button ? onclick : undefined} press={interactive ?? !!onclick} {connected} {onjoin} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} onclick={button ? onclick : undefined} press={interactive ?? !!onclick} {connected} {onjoin} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} onclick={button ? onclick : undefined} role={button ? 'button' : undefined} type={button ? 'button' : undefined}>{@render inside()}</svelte:element>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} onclick={button ? onclick : undefined} role={button ? 'button' : undefined} type={button ? 'button' : undefined}>{@render inside()}</svelte:element>
 {/if}
 
 <style>

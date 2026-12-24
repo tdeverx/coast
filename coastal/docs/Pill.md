@@ -35,7 +35,7 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 
 - It says the same `NoteContent` as a `Caption`, both lines at once. Pressing it does what the note opens, or else opens the side.
 - One corner for every size, `shape="pill"` of `Surface`: a capsule while it is up to a row high, and the same corner still when a note needs more.
-- The next note waits as a drop beside it. Pressing the drop swaps the two: it flows into the pill, which turns into it, and what the pill said pulls away as the next drop.
+- The next note waits as a drop beside it. Pressing the drop swaps the two: it flows into the pill and out again, and meanwhile the two change what they say, all in unison.
 - On a small screen it takes the whole width and only counts what waits. Pass `over` on to the `Bar` as `shown={!over}`.
 - It changes size on the spring of glass that splits and joins, with the same bounce in the direction of travel.
 - It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull up sends it away.

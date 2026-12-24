@@ -72,5 +72,7 @@
   .lead { position: relative; display: flex; flex: none; }
   .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }
+  /* Words need more room to the end than a button or a picture, which has the shape of the end itself. */
+  .note:not(.loud) > .row > :global(:last-child:not(.end)) { padding-inline-end: var(--space-nest); }
   .end { position: relative; flex: none; width: max-content; }
 </style>
