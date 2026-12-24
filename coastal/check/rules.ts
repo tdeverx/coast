@@ -93,10 +93,14 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
       const from = match[1];
       if (file.endsWith('.test.ts') && from === 'bun:test') continue;
+      // The one library the kit draws from, and one place that does it.
+      if (from === '@hugeicons/core-free-icons' && file.endsWith('elements/Icon.svelte')) continue;
       if (!from.startsWith('.') && from !== 'svelte' && !from.startsWith('svelte/')) add(match.index, `the kit stands on its own, it cannot import ${from}`);
       if (from.startsWith('../../')) add(match.index, `the kit stands on its own, it cannot reach ${from}`);
     }
   }
+  // Icons come from one library, through one piece.
+  for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
   // One place turns a finish into settings, so a change there reaches every surface.

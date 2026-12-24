@@ -51,3 +51,10 @@ test('nothing is a solid grey', () => {
   for (const value of bad) expect(greys(`:root { --muted: ${value}; }`)).toEqual(['--muted']);
   expect(greys(':root { --ink: #f1f3f7; --canvas: #000; --accent: #b3c6ff; --muted: color-mix(in srgb, currentColor var(--opacity-shade), transparent); }')).toEqual([]);
 });
+test('icons come from one library, through one piece', () => {
+  const from = "<script>import { HomeIcon } from '@hugeicons/core-free-icons';</script>";
+  expect(file(from, 'kit', 'elements/Icon.svelte')).toBe(0);
+  expect(file(from, 'kit', 'elements/Media.svelte')).toBe(1);
+  expect(file('<svg><path /></svg>', 'kit')).toBe(1);
+  expect(file('<svg><path /></svg>', 'page')).toBeGreaterThan(0);
+});
