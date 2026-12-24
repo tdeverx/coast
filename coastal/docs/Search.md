@@ -48,3 +48,5 @@ Give `view` a new name when the list becomes another one, like when someone goes
 It opens on its own glass, with no blur and no darkening behind it.
 
 On a phone it takes the whole width, so let what stands on the right step aside while it is open.
+
+Give it `before` once there is a page to go back to. A round button splits off to its left and the search makes room; without `before` it flows back in. What `onreturn` does is up to the page, like landing as far down as they had scrolled. On a phone the button also steps in while the search is open.

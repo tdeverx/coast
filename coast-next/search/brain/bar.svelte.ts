@@ -43,11 +43,15 @@ export type At = { world: string; page: string; title?: string; path?: string[] 
 const spans = { tile: 1, half: 2, line: 4, row: 4, banner: 4 };
 const verbs: Record<string, 'play' | 'later' | 'party'> = { play: 'play', watch: 'play', listen: 'play', read: 'play', resume: 'play', later: 'later', save: 'later', party: 'party' };
 
+const home: At = { world: 'watch', page: 'For You' };
+const same = (a: At, b: At) => a.world === b.world && a.page === b.page && a.title === b.title && `${a.path}` === `${b.path}`;
+const named = ({ title: id, page }: At) => (id ? title(id)?.name : undefined) ?? page;
+
 export class Bar {
   open = $state(false);
   query = $state('');
   cursor = $state(0);
-  at = $state<At>({ world: 'watch', page: 'For You' });
+  at = $state<At>(home);
   /** What was picked on the way. */
   path = $state<Item[]>([]);
   later = $state<string[]>([]);
@@ -86,7 +90,8 @@ export class Bar {
     });
     return lines;
   });
-  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? this.at.page : this.at.page, world: worlds.find((world) => world.id === this.at.world) ?? { name: 'Backstage' } });
+  readonly before = $derived(this.from && named(this.from));
+  readonly here = $derived({ name: named(this.at), world: worlds.find((world) => world.id === this.at.world) ?? { name: 'Backstage' } });
 
   show = async () => {
     if (this.open) return this.input?.focus();
@@ -109,7 +114,26 @@ export class Bar {
     clearTimeout(this.#quiet);
     this.#quiet = setTimeout(() => (this.said = ''), 2400);
   }
-  go(at: At) { this.at = at; window.scrollTo({ top: 0 }); }
+  /** Where you came from, the last one at the end, and how far down you were. */
+  trail = $state.raw<{ at: At; top: number }[]>([]);
+  /** The page to go back to. */
+  readonly from = $derived(this.trail.at(-1)?.at);
+  /** Going to where you came from is going back, and the page Coast opens with is where every way starts. */
+  go(at: At) {
+    if (same(at, this.at)) return void window.scrollTo({ top: 0 });
+    if (same(at, home)) this.trail = [];
+    else if (this.from && same(at, this.from)) this.trail = this.trail.slice(0, -1);
+    // Another tab of the same page takes its place.
+    else if (!(at.path?.length === 1 && this.at.path?.length === 1)) this.trail = [...this.trail, { at: this.at, top: window.scrollY }];
+    this.at = at; window.scrollTo({ top: 0 });
+  }
+  /** One page back, as far down as you were. */
+  return = () => {
+    const last = this.trail.at(-1);
+    if (!last) return;
+    this.trail = this.trail.slice(0, -1); this.at = last.at;
+    void tick().then(() => window.scrollTo({ top: last.top }));
+  };
 
   /** Further in, to what can be done with it. */
   into = (item: Item | undefined) => {

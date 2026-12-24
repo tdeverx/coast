@@ -44,7 +44,7 @@
 
 <Search open={bar.open} label="Search and go" about="Places, people, settings and results" name={bar.said || bar.here.name} line={bar.here.world.name}
   query={bar.query} hint="Search" path={bar.path} list={tiles} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
-  active={bar.current && `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
+  active={bar.current && `bar-${bar.current.id}`} before={bar.before} onreturn={bar.return} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={nothing ?? 'Nothing called that'} {loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>
