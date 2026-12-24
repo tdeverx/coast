@@ -85,6 +85,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     if (!linksInBackground && idle < WARM_IDLE_MS) return scheduleWarm(WARM_IDLE_MS - idle);
     try {
       if (renderer.warm()) scheduleWarm(linksInBackground ? WARM_POLL_MS : WARM_IDLE_MS);
+      else renderer.roomAhead();
     } catch (error) { fail(error); }
   };
   const lost = (event: Event) => {

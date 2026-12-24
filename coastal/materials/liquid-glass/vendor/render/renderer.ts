@@ -1980,6 +1980,28 @@ export class Renderer {
   }
 
   /**
+   * Coast: how high the canvas may be at this width for what the last frames needed, so it never counts as oversized.
+   * Safari's engine copies all of it with every picture, so there it gets no more than it has to have.
+   */
+  private roomy(width: number, height: number): number {
+    if (!this.linksInBackground) return height;
+    let most = width * height;
+    for (let index = 0; index < this.recentCount; index += 1) most = Math.max(most, (this.recentWidths[index] ?? 0) * (this.recentHeights[index] ?? 0));
+    return Math.max(height, Math.min(this.maxCanvas, Math.floor((2 * most) / width / CANVAS_STEP) * CANVAS_STEP));
+  }
+
+  /** Coast: grows the canvas at a quiet moment. A side that opens needs more, and growing step by step held the page each time. */
+  roomAhead(): void {
+    if (this.recentCount) this.resize(this.canvas.width, this.roomy(this.canvas.width, this.canvas.height));
+  }
+
+  /** Coast: each of the two makes a new drawing buffer, also with the size it has. */
+  private resize(width: number, height: number): void {
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
+  }
+
+  /**
    * Where each dirty surface is drawn in the GL canvas, sized for this frame. The whole canvas is
    * snapshot every frame (transferToImageBitmap), which costs in proportion to its area in some
    * engines (Gecko reads it back), so it is kept close to what the dirty surfaces need: it grows
@@ -2042,8 +2064,8 @@ export class Renderer {
     }
     oversized ||= this.recentCount >= SHRINK_AFTER_FRAMES && areaNow > 2 * keepWidth * keepHeight;
     if (!oversized && pack(this.canvas.width, this.canvas.height)) return spots;
-    this.canvas.width = Math.max(width, keepWidth);
-    this.canvas.height = Math.max(height, keepHeight);
+    const wide = Math.max(width, keepWidth), high = Math.max(height, keepHeight);
+    this.resize(wide, oversized ? high : this.roomy(wide, high));
     if (!pack(this.canvas.width, this.canvas.height)) spots.clear();
     return spots;
   }
