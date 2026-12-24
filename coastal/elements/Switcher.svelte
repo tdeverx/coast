@@ -37,7 +37,7 @@
 
   const { fade } = useMotion();
   const answer = useAnswer(() => !open, () => false);
-  let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false);
+  let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
   const me = $derived(people.find((person) => person.id === value)!);
   const middle = $derived(people.find((person) => person.id === front) ?? me);
@@ -54,6 +54,21 @@
   });
   $effect(() => {
     if (!open) near = false;
+  });
+  // A name too long for a title is said in body, so it stays whole for longer.
+  $effect(() => {
+    void me.name;
+    const column = name!.parentElement!;
+    const fit = async () => {
+      long = false;
+      await tick();
+      const words = name?.querySelector('[data-role=title]');
+      long = !!words && words.scrollWidth > words.clientWidth;
+    };
+    const watch = new ResizeObserver(() => void fit());
+    void fit();
+    watch.observe(column);
+    return () => watch.disconnect();
   });
 
   async function show() {
@@ -103,7 +118,7 @@
 
   <Bar shown={!open} {leave}>{#snippet start()}
     <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
-      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role="title">{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
+      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role={long ? 'body' : 'title'}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
   {/snippet}</Bar>
 
   <div class="back" inert={!open} {@attach fade(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
@@ -139,9 +154,9 @@
   .name {
     display: grid;
     align-content: center;
-    /* A long name may come close to the buttons, so it stays whole on a phone. */
+    /* A long name comes as near the buttons as things in glass are to each other. */
     width: max-content;
-    max-width: calc(100% + var(--space-gap) - var(--space-tight));
+    max-width: calc(100% + var(--space-nest));
     height: var(--size-control);
     margin: 0;
     padding: 0 0 0 calc(var(--size-control) + 3 * var(--space-nest));
