@@ -41,11 +41,12 @@
   const { fade, pull } = useMotion();
   // While what it opens is open it is the way to close that, so what there is to say waits.
   const said = useSaying(() => notes, () => shown && !pressed, (note) => onleave?.(note));
-  const next = $derived(said.others[0]);
+  const next = $derived(said.front && said.others[0]);
   // The drop keeps what it was while it flows back.
-  let drop = $state.raw<NoteContent>(), small = $state(false);
+  let drop = $state.raw<NoteContent>(), small = $state(false), wide = $state(0);
   $effect.pre(() => { if (next) drop = next; });
-  $effect(() => { over = small && !!said.front; });
+  // Until it is small again, not only until there is nothing to say.
+  $effect(() => { over = small && (!!said.front || wide > width + 1); });
   // The pill is pressed as a whole, so the note in it has no button for that itself.
   const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });
 
@@ -64,7 +65,7 @@
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
     const first = () => (beside && node.parentElement!.children[0] as HTMLElement) || node;
-    const watch = new ResizeObserver(() => { reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; });
+    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; });
     watch.observe(node);
     watch.observe(first());
     return () => watch.disconnect();
