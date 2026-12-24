@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import type { Kind as CardKind } from '../card/badges';
   import { row, type Shown } from '../card/titles';
@@ -14,11 +14,14 @@
   import { start } from '../hub/people';
   import { brief, urgent, week, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
+  import Whole from '../player/Whole.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { factsOf, featured, heroOf, madeOf, title as known, wideOf } from '../search/brain/library';
+  import { factsOf, featured, heroOf, madeOf, title as known } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
-  import { from, film } from './media';
+  import { pageOf, placeOf } from '../title/library';
+  import { begin } from '../title/play';
+  import { from } from './media';
   import Materials from './review/Materials.svelte';
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
@@ -37,35 +40,33 @@
   // The hub sets the same settings as the search, and the panel can open it too.
   const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
   // Something to look at or listen to plays in the player, whether the search or the panel started it.
-  const playback = new Playback({ get on() { return on.player; }, set on(playing) { on.player = playing; } });
-  $effect(() => {
-    const item = search.playing;
-    if (!item || (item.medium !== 'watch' && item.medium !== 'listen')) return;
-    const { id, name, medium, by, minutes, done } = item, length = (minutes ?? 90) * 60;
-    untrack(() => playback.start({ id, title: name, line: by ?? undefined, art: wideOf(item), kind: medium === 'watch' ? 'film' : 'song', at: Math.round(length * (done ?? 0)), length }));
-  });
+  const playback = new Playback({ get on() { return on.player; }, set on(playing) { on.player = playing; }, get whole() { return on.stage; }, set whole(whole) { on.stage = whole; } });
+  $effect(() => { const item = search.playing; if (item) untrack(() => begin(playback, item)); });
   // On top, what is worth finding out about. What you are in the middle of is further down.
   const seen = new Map<string, number>();
   const place = (id: string, seconds: number) => void seen.set(id, seconds);
+  /** A film or a series is what its own page says it is. */
+  const titleOf = (id: string) => pageOf(id)?.title ?? known(id);
   let heroes = $state.raw(featured);
   const feature = (id: string) => { const item = known(id); if (item) heroes = heroes.some((one) => one.id === id) ? heroes.filter((one) => one.id !== id) : [...heroes, item]; };
-  const leads = $derived(home ? heroes.map((item) => heroOf(item, { note: item.why, from: seen.get(item.id) })) : []);
+  const leads = $derived(home ? heroes.map((item) => heroOf(titleOf(item.id) ?? item, { note: item.why, from: seen.get(item.id) })) : []);
   let lead = $state(0);
   const keep = (id: string) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; };
   /** Something lies over the page. */
-  const covered = $derived(on.stage || on.dialog || on.menu || review.materials || search.open);
-  let wide = $state(0), over = $state(false);
-  $effect(() => () => { hub.stop(); talk.stop(); playback.end(); });
+  const covered = $derived(playback.there || on.dialog || on.menu || review.materials || search.open);
+  let wide = $state(0), over = $state(false), controls = $state(false), rises = $state(0);
+  $effect(() => () => { hub.stop(); talk.stop(); });
   type Titles = ReturnType<typeof from>;
-  const open = (id: string) => { if (known(id)) search.go({ world: 'watch', page: 'For You', title: id }); };
-  const play = (id: string, start = false) => { const item = known(id); if (item) search.playing = { ...item, done: start ? 0 : item.done }; };
+  const open = (id: string, music = false) => { const to = placeOf(id, music); if (to) search.go(to); };
+  const play = (id: string, start = false, music = false) => { const title = music ? known(id) : titleOf(id); if (title) begin(playback, music ? { ...title, medium: 'listen' } : title, undefined, start); };
   /** What you hid or finished is gone the next time you come here, and does not go from under your hand. */
   const carry = (titles: Shown[]) => untrack(() => titles.filter(({ id }) => { const { hidden, watched } = mine.of(id); return !hidden && !watched; }));
   const titles = $derived(from(start[hub.me]));
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
   const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
-  const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
-  const leave = (note: NoteContent) => { talk.leave(note); hub.history.leave(note); };
+  // The next episode is offered along with the rest, and staying with this one sends that away.
+  const notes = $derived([...playback.offer, ...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
+  const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); talk.leave(note); hub.history.leave(note); };
   const loud = (note: NoteContent) => on.toast && (on.stage || (urgent.has(note.id) && hub.history.answered !== note.id) || !!note.own);
   let stands = $state(0), said = $state<NoteContent>();
 </script>
@@ -73,10 +74,10 @@
 <svelte:window onkeydown={search.shortcut} />
 
 {#snippet actions(it: Featured)}
-  <Button material="clear" icon="info" label="Learn more" onclick={() => search.go({ world: 'watch', page: 'For You', title: it.id })} />
+  <Button material="clear" icon="info" label="Learn more" onclick={() => open(it.id)} />
   <Button bare material="none" icon="bookmark" label="Keep for later" pressed={search.later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => keep(it.id)} />
   <Button bare material="none" icon="heart" label="Like" pressed={!!mine.of(it.id).liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(it.id, { liked: !mine.of(it.id).liked })} />
-  {@const item = known(it.id)}
+  {@const item = titleOf(it.id)}
   {#if item}
     <TitleMenu title={item} kind={madeOf(item)} now={{ ...factsOf(item), ...mine.of(it.id), saved: search.later.includes(it.id) }} here={item.here} owner={hub.me === 'morgan'} featured onopen={() => open(it.id)} onplay={(start) => play(it.id, start)} onsave={() => keep(it.id)} onfeature={() => feature(it.id)}>
       {#snippet children(menu)}<Button bare material="none" icon="more" label="More" {menu} />{/snippet}
@@ -85,10 +86,10 @@
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} from={(id) => seen.get(id)} onlater={keep} onplace={place} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
 {#snippet cards(titles: Shown[], kind: CardKind, caption = false)}
-  {#each titles as title (title.id)}<Title {title} {kind} {caption} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={() => open(title.id)} onplay={(start) => play(title.id, start)} onsave={() => keep(title.id)} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
+  {#each titles as title (title.id)}<Title {title} {kind} {caption} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={() => open(title.id, kind === 'album')} onplay={(start) => play(title.id, start, kind === 'album')} onsave={() => keep(title.id)} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
 {#snippet page(titles: Titles, leads: Featured[], here: boolean)}
@@ -101,16 +102,16 @@
   </Page>
 {/snippet}
 
-{#snippet stage()}<Stage art={film.wide} />{/snippet}
+{#snippet stage()}<Whole {playback} covered={on.hub} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar && !hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>
+  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
 {#snippet blur()}
-  <Edge at="bottom" by="focus" shade shown={!!said && on.blur} {stands} art={said?.art} />
+  <Edge at="bottom" by="focus" shade shown={!!said && on.blur && !controls} {stands} art={said?.art} />
   <Edge at="right" shade shown={on.hub && on.blur} />
 {/snippet}
 
@@ -122,8 +123,8 @@
 {/snippet}
 
 {#snippet pill()}
-  <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek}>
-    <HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone} />
+  <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+    <HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone && (!on.stage || controls || on.hub)} />
   </Player>
 {/snippet}
 
@@ -135,14 +136,14 @@
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
 
 {#snippet toast()}
-  <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
+  <Caption notes={notes.filter(loud)} above={rises} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
   <!-- Only for trying things, so on a phone it leaves the hub alone. -->
-  {#if !screen.phone || !hub.open}{#if panel}{@render panel(hub)}{:else}<Review {say} above={screen.phone} />{/if}{/if}
+  {#if !playback.there && (!screen.phone || !hub.open)}{#if panel}{@render panel(hub)}{:else}<Review {say} above={screen.phone} />{/if}{/if}
 {/snippet}
 
 <Frame
   content={on.content ? content : undefined}
-  stage={on.stage ? stage : undefined}
+  stage={playback.there ? stage : undefined}
   {bar} {blur} hub={side} {pill}
   weather={on.weather ? weather : undefined}
   dialog={review.materials ? materials : undefined}

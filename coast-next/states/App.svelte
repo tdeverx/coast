@@ -14,7 +14,7 @@
 
   const states = new States(), hub = new Hub(), playback = new Playback(), search = new Search();
   provideBar(search);
-  $effect(() => () => { states.stop(); hub.stop(); playback.end(); });
+  $effect(() => () => { states.stop(); hub.stop(); });
   // The address can say where to start, like `#rows-empty`.
   const read = () => { const [place, look] = location.hash.slice(1).split('-'); if (place in places) states.go(place as PlaceName, look); };
   read();

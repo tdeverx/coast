@@ -7,6 +7,7 @@ import clip from '../hero/clip.webm';
 import { say } from '../hero/said';
 import { people } from '../hub/people';
 import { film, titles, type Title } from '../search/brain/library';
+import type { At } from '../search/brain/bar.svelte';
 import type { Episode, Season, TitlePageOf } from './pages';
 
 const DAY = 24 * 60 * 60_000, ago = (days: number) => new Date(Date.now() - days * DAY);
@@ -41,10 +42,10 @@ const stories = [
   'The night train makes a stop that is not on any map.', 'Somebody has been answering the radio, and it is not the crew.', 'The archive floods. What floats up was never written down.', 'An old friend asks for a small favour.', 'Everyone gets off, one way or another.',
 ];
 const names = ['The Late Post', 'One Lit Window', 'What We Both Saw', 'Unlisted Stop', 'Dead Air', 'High Water', 'A Small Favour', 'Everyone Off'];
-const season = (number: number, count: number, facts: (at: number) => Facts, last = 400): Season => ({
+const season = (number: number, count: number, facts: (at: number) => Facts, last = 400, of = 'kestrel-station'): Season => ({
   id: `season-${number}`, name: `Season ${number}`,
   episodes: Array.from({ length: count }, (_, i): Episode => ({
-    id: `kestrel-s${number}e${i + 1}`, name: names[(i + number * 3) % names.length]!, art: art(i * 5 + number * 3), out: ago(last - 7 * i), minutes: 44 + ((i * 7) % 15), story: stories[(i + number * 3) % stories.length], facts: facts(i),
+    id: `${of}-s${number}e${i + 1}`, name: names[(i + number * 3) % names.length]!, art: art(i * 5 + number * 3), out: ago(last - 7 * i), minutes: 44 + ((i * 7) % 15), story: stories[(i + number * 3) % stories.length], facts: facts(i),
   })),
 });
 const known: Facts = { watched: true };
@@ -54,7 +55,7 @@ const clips = (i: number) => [{ id: 'trailer', name: 'Trailer', art: art(i), src
 
 const made = (id: string, more: Partial<Title>): Title => {
   const one = drawn.find((title) => title.id === id)!;
-  return { id: `made-${id}`, kind: 'movie', medium: 'watch', name: one.name, year: 2025, genres: ['Drama', 'Mystery'], here: true, minutes: 114, certificate: '12', tall: one.tall, wide: one.wide, large: one.wide, ...say(id), ...more };
+  return { id, kind: 'movie', medium: 'watch', name: one.name, year: 2025, genres: ['Drama', 'Mystery'], here: true, minutes: 114, certificate: '12', tall: one.tall, wide: one.wide, large: one.wide, trailer: titles.find((title) => title.id === id)?.trailer, ...say(id), ...more };
 };
 const sun = made('low-sun', { year: 2023 }), ferry = made('night-ferry', { trailer: clip, story: 'Twelve strangers board the last crossing of the year. By midnight there are thirteen of them, and nobody can say who was not there before.' }), ember = made('emberline', { year: 2027 });
 const like = drawn.slice(4).map(({ id }) => made(id, {}));
@@ -91,10 +92,22 @@ const realCase = (id: string, { clips = [], seasons, set, ...page }: RealPage): 
   } };
 };
 export const cases: Case[] = [...Object.entries((real?.pages ?? {}) as Record<string, RealPage>).map(([id, page]) => realCase(id, page)).filter((one) => !!one), ...makeBelieve];
-export const pageOf = (id: string) => cases.find((one) => one.title.id === id);
+/** Without a real library every made-up title has a page: a series where the library says so, or else a film. */
+const others = real ? [] : drawn.filter(({ id }) => !cases.some(({ title }) => title.id === id)).map(({ id }, i): Case => {
+  const series = find(id)?.kind === 'show', facts: Facts = { match: 71 + ((i * 7) % 25) };
+  return { name: id, title: made(id, series ? { kind: 'show', minutes: null } : {}), page: {
+    facts, people: crew, friends: seen(), clips: clips(i + 2), scores, reviews, about, seasons: series ? [season(1, 6, () => ({}), 120, id)] : undefined,
+  } };
+});
+export const pageOf = (id: string) => [...cases, ...others].find((one) => one.title.id === id);
+/** Where the page of a title is. Music has none of its own yet, and stands in its place in Listen. */
+export const placeOf = (id: string, music = false): At | undefined => {
+  const title = (music ? undefined : pageOf(id)?.title) ?? find(id);
+  return title && { world: music ? 'listen' : title.medium, page: title.name, title: id };
+};
 /** Of the same kind and with a genre in common, the most first. */
 export const alike = (title: Title): Title[] => {
-  if (title.id.startsWith('made-')) return like.filter(({ id }) => id !== title.id);
+  if (makeBelieve.some((one) => one.title === title) || !real) return like.filter(({ id }) => id !== title.id);
   const shared = (one: Title) => one.genres.filter((genre) => title.genres.includes(genre)).length + Number(one.kind === title.kind);
   return titles.filter((one) => one.medium === title.medium && one.id !== title.id && one.tall && shared(one) > 1).sort((a, b) => shared(b) - shared(a)).slice(0, 16);
 };
