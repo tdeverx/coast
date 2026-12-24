@@ -1,4 +1,4 @@
-<!-- What the bar opens to: cells of every size on one grid, ten parts wide. -->
+<!-- What the bar opens to: cells of every size on one grid, four parts wide. -->
 <script lang="ts">
   import Text from '../../../coastal/elements/Text.svelte';
   import { useBar } from '../brain/bar.svelte';
@@ -21,9 +21,9 @@
 {/key}
 
 <style>
-  .cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-content: start; gap: var(--space-nest); max-height: calc(100svh - 2 * var(--space-edge) - var(--size-control)); padding: 0 var(--space-nest) var(--space-nest); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .slot { grid-column: span 10; }
-  [data-fit='tile'] { grid-column: span 2; }
-  [data-fit='half'] { grid-column: span 5; }
-  .above { grid-column: span 10; padding: var(--space-nest) var(--space-nest) 0; }
+  .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: var(--space-nest); max-height: calc(100svh - 2 * var(--space-edge) - var(--size-control)); padding: 0 var(--space-nest) var(--space-nest); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .slot { grid-column: span 4; }
+  [data-fit='tile'] { grid-column: span 1; }
+  [data-fit='half'] { grid-column: span 2; }
+  .above { grid-column: span 4; padding: var(--space-nest) var(--space-nest) 0; }
 </style>

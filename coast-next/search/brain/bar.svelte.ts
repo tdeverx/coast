@@ -2,7 +2,7 @@
 import { getContext, setContext, tick } from 'svelte';
 import { rankSearch } from '../../../src/lib/search';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
-import { about, pageIcons, people, sourceOf, title, titles, worlds, type Medium, type PageName, type Title } from './library';
+import { about, pageIcons, people, sourceOf, title, titles, universes, worlds, type Medium, type PageName, type Title } from './library';
 
 export type Control =
   | { type: 'switch'; on: boolean; set: (on: boolean) => void }
@@ -11,7 +11,7 @@ export type Control =
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
   kind: 'title' | 'world' | 'page' | 'universe' | 'person' | 'action' | 'setting' | 'outside';
-  /** How much room it takes: a fifth of the line, half of it, one line, a row with a picture, or the big one. */
+  /** How much room it takes: a quarter of the line, half of it, one line, a row with a picture, or the big one. */
   fit?: 'tile' | 'half' | 'line' | 'row' | 'banner';
   title?: Title; person?: Person;
   /** What else it answers to. */
@@ -35,7 +35,7 @@ export type Item = {
 type Person = (typeof people)[number];
 export type At = { world: string; page: string; title?: string };
 
-const spans = { tile: 2, half: 5, line: 10, row: 10, banner: 10 };
+const spans = { tile: 1, half: 2, line: 4, row: 4, banner: 4 };
 const verbs: Record<string, 'play' | 'later' | 'party'> = { play: 'play', watch: 'play', listen: 'play', read: 'play', resume: 'play', later: 'later', save: 'later', party: 'party' };
 
 export class Bar {
@@ -69,7 +69,7 @@ export class Bar {
     const lines: number[][] = []; let room = 0;
     this.list.forEach((item, i) => {
       const span = spans[item.fit ?? 'line'];
-      if (span > room || item.above) { lines.push([]); room = 10; }
+      if (span > room || item.above) { lines.push([]); room = 4; }
       lines.at(-1)!.push(i); room -= span;
     });
     return lines;
@@ -170,6 +170,7 @@ export class Bar {
       ...(item.medium === 'watch' ? [{ id: `party-${item.id}`, name: 'Together', icon: 'party', kind: 'action', fit: 'half', next: () => this.friends((name) => this.play(item, name)) } satisfies Item] : []),
       { id: `open-${item.id}`, name: 'Open page', icon: item.medium, kind: 'action', fit: 'half', run: () => this.go({ world: item.medium, page: 'For You', title: item.id }) },
       { id: `look-${item.id}`, name: source.name, icon: 'out', kind: 'outside', fit: item.medium === 'watch' ? 'half' : 'line', href: source.find(item.name, item) },
+      ...this.pages('universes').filter((page) => universes.some(({ name, inside }) => name === page.name && inside.includes(item))),
     ];
   };
   friends = (run: (name: string) => void): Item[] => people.map((person) => ({ ...this.asPerson(person), id: `with-${person.name}`, fit: 'row', next: undefined, run: () => run(person.name) }));
@@ -227,8 +228,9 @@ export class Bar {
     { id: 'party', name: 'Party', icon: 'party', kind: 'action', fit: 'half', also: 'start watch together friends invite', next: () => this.of('watch').slice(0, 6).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })) },
     { id: 'settings', name: 'Settings', icon: 'settings', kind: 'action', fit: 'half', also: 'preferences account options', next: this.settings },
   ];
-  /** Open, before anything is typed: only where you can go. The rest is a few letters away. */
-  home = (): Item[] => [...this.places(), ...this.pages(this.at.world === 'universes' ? 'watch' : this.at.world)];
+  /** Open, before anything is typed: only where you can go. The rest is a few letters away.
+   *  Universes cut across all four places, so they are found by name and from the titles in them. */
+  home = (): Item[] => [...this.places().filter((item) => item.id !== 'world-universes'), ...this.pages(this.at.world === 'universes' ? 'watch' : this.at.world)];
 
   /** Titles by name or by who made them, best first. */
   found(text: string, from: Title[]) {
