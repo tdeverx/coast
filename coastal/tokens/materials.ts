@@ -22,8 +22,9 @@ const shared: OpticalTuning = {
   bend: 1, rimProfile: 0, lightAngle: 0,
   // Light along the top and the bottom only.
   reflectionEdges: { left: none, right: none }, reflectionFrost: 3,
-  // Cloudy frost and surface texture, both off. Styles 0 to 11: satin, reeded, hammered, water and so on.
-  frostSpread: 0, frostTexture: 0, textureStyle: 1, textureScale: 1, textureFollowsFrost: true,
+  // Surface texture, off. Styles 0 to 11: satin, reeded, hammered, water and so on.
+  // Cloudy frost is off by leaving `frostSpread` out: at 0 the frost covers nothing and the glass is sharp.
+  frostTexture: 0, textureStyle: 1, textureScale: 1, textureFollowsFrost: true,
 };
 
 const modes = {
