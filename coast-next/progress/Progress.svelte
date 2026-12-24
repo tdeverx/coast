@@ -58,7 +58,7 @@
     <Button bare icon="filter" label="Filters" menu={choices} />
   </Stack>
 {/snippet}
-{#snippet nothing()}<Empty sky="clear" title="Nothing like that here" line="There is more in this part than you are showing.">{#if filtered}<Button material="clear" label="Show everything" onclick={() => set(everything)} />{/if}</Empty>{/snippet}
+{#snippet nothing()}<Empty caption sky="clear" title="Nothing like that here" line="There is more in this part than you are showing.">{#if filtered}<Button material="clear" label="Show everything" onclick={() => set(everything)} />{/if}</Empty>{/snippet}
 
 {#if profile || firstOf(views, all)}
   <Section title={profile ? 'Watching' : 'Progress'} {href} {shown} {end} instead={none ? nothing : undefined}>

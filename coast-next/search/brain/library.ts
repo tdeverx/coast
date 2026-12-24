@@ -1,7 +1,8 @@
 // Everything the bar can reach: titles, places, universes and people. No looks in here.
 import real from 'virtual:library';
 import { from } from '../../for-you/media';
-import type { Facts, Made } from '../../card/badges';
+import { hereOf, type Facts, type Made } from '../../card/badges';
+import { goingOf, unseen } from '../../progress/titles';
 import type { Featured } from '../../../coastal';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
 import clip from '../../hero/clip.webm';
@@ -30,16 +31,31 @@ export type Library = {
   universes?: { name: string; match: string; lead?: string }[];
 };
 
-const order: Medium[] = ['watch', 'listen', 'read', 'play'];
-const kinds = { watch: 'show', listen: 'album', read: 'comic', play: 'game' };
-const made: Title[] = from(0).map((title, i) => ({
-  id: title.id, kind: kinds[order[i % 4]], medium: order[i % 4], name: title.name, genres: ['Drama'], here: i % 6 !== 5, minutes: 96, done: i ? 0 : 0.4, tall: title.tall, wide: title.wide, large: title.wide, ...say(title.id), trailer: i % 3 ? undefined : clip,
-}));
+/** A film is 114 minutes and an episode has its own, so a series has none. */
+const LONG = 114;
+const base = { medium: 'watch' as const, genres: ['Drama', 'Mystery'], certificate: '12' };
+const drawn = from(0), looks = (id: string) => { const { tall, wide } = drawn.find((title) => title.id === id)!; return { tall, wide, large: wide }; };
+/** What everyone is in the middle of, as `progress/titles.ts` has it. */
+const known = [...drawn.map(({ id, name }) => ({ id, name, art: id, away: false })), ...Object.entries(unseen).map(([id, { name, art, away }]) => ({ id, name, art, away }))].map(({ id, name, art, away }, i): Title => {
+  const { type, year, facts } = goingOf({ id }), series = type === 'series';
+  return { id, name, ...base, kind: series ? 'show' : 'movie', year, here: !away && hereOf(facts), minutes: series || facts.comes ? null : LONG, done: facts.left ? (series ? 0.4 : 1 - facts.left / LONG) : 0, ...looks(art), ...say(id), trailer: i % 3 ? undefined : clip };
+});
+/** Music, comics and games. They borrow a picture, and have a name of their own. */
+const sorts: Record<Medium, string[]> = { watch: base.genres, listen: ['Folk'], read: ['Mystery'], play: ['Adventure'] };
+const other = (kind: string, medium: Medium, ...all: [id: string, name: string, art: string, more?: Partial<Title>][]) => all.map(([id, name, art, more]): Title => ({ id, name, kind, medium, genres: sorts[medium], year: 2025, here: true, ...looks(art), ...more }));
+const rest = [
+  ...other('movie', 'watch', ['room-nine', 'Room Nine', 'glasshouse-nine', { year: null, minutes: null, certificate: null, genres: [], large: null }]),
+  ...other('album', 'listen', ['slow-harbour', 'Slow Harbour', 'emberline', { by: 'June Alder' }], ['glass-weather', 'Glass Weather', 'low-sun', { by: 'The Low Tides' }], ['paper-lanterns', 'Paper Lanterns', 'paper-astronomers', { by: 'Harbour Choir' }], ['first-frost', 'First Frost', 'winterkeep', { by: 'Ada Finch' }]),
+  ...other('comic', 'read', ['below-the-trees', 'Below the Trees', 'understory'], ['the-courier', 'The Courier', 'amber-route'], ['vacancy', 'Vacancy', 'parallax-motel']),
+  ...other('game', 'play', ['signal-lost', 'Signal Lost', 'kestrel-station'], ['undertow', 'Undertow', 'hollow-tide'], ['keeper', 'Keeper', 'saltglass']),
+];
+/** The made-up ones, which are there beside a real library too. */
+export const made: Title[] = [...known, ...rest];
 export const titles: Title[] = real?.titles ?? made;
 export const title = (id: string) => titles.find((item) => item.id === id);
 export const wideOf = (item?: Title) => item?.large ?? item?.wide ?? item?.tall ?? '';
 export const smallOf = (item?: Title) => item?.wide ?? item?.tall ?? '';
-const kindNames: Record<string, string> = { show: 'Show', movie: 'Film', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
+const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
 export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.year].filter(Boolean).join(', ');
 
 const length = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');

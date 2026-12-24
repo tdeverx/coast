@@ -41,7 +41,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 ```
 
 - Hand the snippet to `Frame` from the moment it opens until `ongone`, or the picture has nothing to go back with.
-- It is one picture: it sets off where the small player has it and lands where that will have it, whether that is pinned open or not. The small one goes back into the pill meanwhile (`layout/flight.svelte.ts`). Without a `Player` it is simply there.
+- It is one picture: it sets off where the small player has it and lands where that will have it, whether that is pinned open or not. The small one shows its own only for the last stretch, where the two lie on each other, so there are never two to see. It goes back into the pill meanwhile (`layout/flight.svelte.ts`). Without a `Player` it is simply there.
 - The page is out of reach and under black. A finger can pull the picture down: it follows, gets smaller and lets the page through. Let go past a third, or with a flick, it goes back to the small player.
 - A `film` is as large as fits. A double press, or `C`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or `more` is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.

@@ -28,4 +28,5 @@ In a player, over its controls. It moves only when `at` does, so the app says wh
 - Nothing jumps while it is dragged: `onseek` hears once, when it is let go. Until then `moving` says where that would be.
 - The arrow keys go 10 seconds, Page Up and Page Down a minute, Home and End to either end.
 - `chapters` cut the line where each begins. `pointing` says what a mouse points at, to show the time and the chapter there.
+- Pointed at or held, the line gets clearer, as an icon does.
 - `disabled` still says where it is, for when someone else has the controls.

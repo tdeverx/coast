@@ -19,7 +19,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
-  import { useFlight } from './flight.svelte';
+  import { landed, useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
 
   let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
@@ -133,7 +133,7 @@
     {#if what}
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
-          <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => here, 'push')}>
+          <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flight.out ? landed(flight.out) : here), 'push')}>
             <div class="film"><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->

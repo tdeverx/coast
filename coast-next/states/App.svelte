@@ -69,13 +69,12 @@
 
 {#snippet wideCards()}<Waiting shape="wide" caption />{/snippet}
 {#snippet tallCards()}<Waiting />{/snippet}
-{#snippet none()}<Empty sky="clear" title="Nothing on the go" line="What you start and don’t finish waits here."><Button material="clear" icon="shuffle" label="Pick for me" onclick={() => states.go('rows', 'fine')} /></Empty>{/snippet}
-{#snippet noneSaved()}<Empty sky="dusk" title="Nothing new this week" line="You’ve seen all of it." />{/snippet}
-{#snippet broken()}<Empty sky="overcast" title={tried('This row didn’t load', 'Still not loading')} line="The rest of the page is fine.">{@render again()}</Empty>{/snippet}
+{#snippet none()}<Empty caption sky="clear" title="Nothing on the go" line="What you start and don’t finish waits here."><Button material="clear" icon="shuffle" label="Pick for me" onclick={() => states.go('rows', 'fine')} /></Empty>{/snippet}
+{#snippet broken()}<Empty caption sky="overcast" title={tried('This row didn’t load', 'Still not loading')} line="The rest of the page is fine.">{@render again()}</Empty>{/snippet}
 
 {#snippet lookout()}<Hero titles={[lead]} covered={search.open} full={!!says} {actions} />{/snippet}
 {#snippet sections()}
-      <Section title="Carry on" instead={page === 'loading' || row === 'loading' ? wideCards : row === 'empty' ? none : row === 'failed' ? broken : undefined}>{#each titles.slice(4) as title (title.id)}<Card shape="wide" caption line="42 min left" art={title.wide} name={title.name} onclick={() => {}} />{/each}</Section>
+      <Section title="Progress" instead={page === 'loading' || row === 'loading' ? wideCards : row === 'empty' ? none : row === 'failed' ? broken : undefined}>{#each titles.slice(4) as title (title.id)}<Card shape="wide" caption line="42 min left" art={title.wide} name={title.name} onclick={() => {}} />{/each}</Section>
       <Section title="New to you" instead={page === 'loading' || row === 'loading' ? tallCards : undefined}>{#each titles.slice(1) as title (title.id)}<Card art={title.tall} name={title.name} onclick={() => {}} />{/each}</Section>
 {/snippet}
 {#snippet content()}<Page hero={lookout} children={says ? undefined : sections} />{/snippet}

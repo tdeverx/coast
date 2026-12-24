@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
+  import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { clock } from './note';
   import type { Chapter } from './playing';
 
@@ -26,6 +27,9 @@
     pointing?: number;
   } = $props();
   const now = $derived(Math.min(length, Math.max(0, moving ?? at)));
+
+  // The line answers as an icon does, by how much of its ink there is. Held, it stays as clear as pointed at: someone is looking at where it goes.
+  const answer = useAnswer(() => !disabled, () => false);
 
   /** From where to where each part goes. Without chapters it is one. */
   const parts = $derived.by(() => {
@@ -56,12 +60,12 @@
   }
 </script>
 
-<div class="scrubber" role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} {@attach drag}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
+<div class="scrubber" role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */
   .scrubber { display: flex; align-items: center; gap: var(--space-tight); height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
   .scrubber[aria-disabled] { cursor: default; }
   .part { --done: 0; --long: 1; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
-  i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: currentColor; }
+  i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--share), transparent); transition: background var(--motion); }
 </style>

@@ -5,9 +5,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
-  import { skies, type SkyName } from '../tokens/sky';
+  import { springOf } from '../tokens/motion';
+import { skies, type SkyName } from '../tokens/sky';
   import { useLink } from './linked.svelte';
-  import { useMaterialScene } from './liquid-glass/scene-context';
+  import { createSpring, springSet, springTo, stepSpring } from './liquid-glass/vendor';
+import { useMaterialScene } from './liquid-glass/scene-context';
   import { vouchFor } from './liquid-glass/vendor/capture/media';
   import { resized } from './resized';
   import Shade from './Shade.svelte';
@@ -40,13 +42,16 @@
     if (!brush) { broken = true; return; }
     vouchFor(node);
     canvas = node;
-    let at = untrack(() => flat(skies[now])), pace = untrack(() => skies[now].pace), turn = 2.2, stop = () => {};
+    // One spring from where it is to where it goes, on refocus: the weather is everything around you, and changes along with the words on it.
+    let at = untrack(() => flat(skies[now])), from = at, to = untrack(() => now), pace = skies[to].pace, was = pace, turn = 2.2, stop = () => {};
+    const spring = createSpring(1);
     const draw = () => brush.paint(at, performance.now() / 1000, turn);
     const step = (dt: number) => {
-      const to = skies[now], time = Math.min(0.1, dt);
-      at = toward(at, flat(to), 1 - Math.exp(-time * 2.4));
-      pace += (to.pace - pace) * (1 - Math.exp(-time * 2));
-      turn += time * pace;
+      if (to !== now) { from = at; was = pace; to = now; springSet(spring, 0); springTo(spring, 1, springOf('refocus')); }
+      stepSpring(spring, dt);
+      at = toward(from, flat(skies[to]), spring.value);
+      pace = was + (skies[to].pace - was) * spring.value;
+      turn += Math.min(0.1, dt) * pace;
       draw();
       return true;
     };

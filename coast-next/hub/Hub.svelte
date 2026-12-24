@@ -31,7 +31,7 @@
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]} />{/snippet}
 {#snippet content()}
   {#if page}{@render page()}{:else}<Page hero={lead}>
-    <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="Progress">{#each titles.slice(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
     <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Card art={title.tall} name={title.name} />{/each}</Section>
   </Page>{/if}
 {/snippet}

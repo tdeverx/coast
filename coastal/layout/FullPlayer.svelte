@@ -71,7 +71,7 @@
   let up = $state(false), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
   onMount(() => {
     before = (document.activeElement as HTMLElement | null) ?? undefined;
-    return () => { flight.open = false; };
+    return () => { flight.open = false; flight.out = 0; };
   });
   $effect(() => {
     const wanted = open;
@@ -159,7 +159,7 @@
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->
-<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there} bind:this={element} {@attach screen} {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone })} {@attach share('--pulled', () => pulled, 'push')} {@attach follow('--rise', () => (there ? foot : 0), 'refocus')}
+<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there} bind:this={element} {@attach screen} {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach follow('--rise', () => (there ? foot : 0), 'refocus')}
   onfocusin={({ target }) => { keys = target !== element && (target as Element).matches(':focus-visible'); }} onfocusout={() => { keys = false; }}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys for the same are on the window) -->
   <div class="hand" onclick={tap} ondblclick={() => { whole = !whole; }} {@attach swipe((far) => { pulled = far; }, onclose, 'down')}></div>

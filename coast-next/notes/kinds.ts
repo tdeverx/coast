@@ -35,7 +35,7 @@ export const groups: { title: string; kinds: Kind[] }[] = [
     kind('stays', { id: 'stuck', icon: 'warning', tone: 'warning', title: 'Emberline didn’t arrive', line: 'Something went wrong on the way' }),
     kind('waits', { id: 'unsent', icon: 'warning', tone: 'danger', title: 'Your request didn’t go out', line: 'Emberline' }, [{ text: 'Try again', then: { title: 'Asked for Emberline', line: 'Waiting for a yes', icon: 'check', tone: 'success' } }]),
     kind('stays', { id: 'withdrawn', art: art('emberline'), title: 'Your request was cancelled', line: 'Emberline' }),
-    kind('stays', { id: 'added', art: art('parallax-motel'), title: 'Parallax Motel is here', line: 'From your list' }, [{ text: 'Play', icon: 'play', then: { title: 'Playing Parallax Motel', line: 'Living room' } }]),
+    kind('stays', { id: 'added', art: art('parallax-motel'), title: 'Parallax Motel is here', line: 'You kept it for later' }, [{ text: 'Play', icon: 'play', then: { title: 'Playing Parallax Motel', line: 'Living room' } }]),
     kind('stays', { id: 'airs', art: art('kestrel-station'), title: 'Kestrel Station is on', line: 'S3 E7, just now' }),
   ] },
   { title: 'Something you did', kinds: [

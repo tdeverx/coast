@@ -37,7 +37,7 @@ export const badges: { id: BadgeId; label: string; icon: IconName; on: Kind[] }[
   { id: 'match', label: 'Taste match', icon: 'sparkle', on: ['film', 'series', 'album'] },
   { id: 'friends', label: 'Friends', icon: 'friends', on: ['film', 'series', 'episode', 'album'] },
   { id: 'watched', label: 'Watched', icon: 'check', on: ['film', 'series', 'episode'] },
-  { id: 'saved', label: 'On your list', icon: 'bookmark', on: ['film', 'series', 'album'] },
+  { id: 'saved', label: 'Kept for later', icon: 'bookmark', on: ['film', 'series', 'album'] },
 ];
 export const kinds: { id: Kind; label: string }[] = [{ id: 'film', label: 'Films' }, { id: 'series', label: 'Series' }, { id: 'episode', label: 'Episodes' }, { id: 'album', label: 'Albums' }];
 
@@ -76,7 +76,7 @@ export function badgesOf({ rating, match = 0, friends, left, behind, request, co
     match >= MATCH.some && (match >= MATCH.yours ? { id: 'match', icon: 'sparkle', label: 'For you', bare: 'tight', lit: true, colour } : { id: 'match', icon: 'sparkle', label: `${match}%` }),
     !!friends?.length && { id: 'friends', label: and(friends.map(({ name }) => name)), faces: friends },
     watched && { id: 'watched', icon: 'check', label: 'Watched', bare: true },
-    saved && { id: 'saved', icon: 'bookmark', on: true, label: 'On your list', bare: true },
+    saved && { id: 'saved', icon: 'bookmark', on: true, label: 'Kept for later', bare: true },
   ];
   return all.filter((one) => !!one);
 }

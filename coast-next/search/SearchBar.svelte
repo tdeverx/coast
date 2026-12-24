@@ -24,7 +24,7 @@
     person: item.person && { name: item.person.name, status: statuses.find(({ label }) => label === item.person!.on) },
     done: item.title?.done && item.title.done < 1 && (item.kind === 'title' || item.fit === 'banner') ? item.title.done : undefined,
     bare: item.kind === 'outside', here: bar.isHere(item) || item.id === `world-${bar.at.world}`, opens: !!item.next && !item.aside && !item.control,
-    says: [item.name, item.note, item.href && `opens ${sourceOf(item.title?.medium ?? 'watch').name}`].filter(Boolean).join(', '),
+    says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
   });
   const tiles = $derived((nothing ? [] : loading ? bar.list.filter(({ kind }) => kind !== 'outside') : bar.list).map(tile));
 </script>

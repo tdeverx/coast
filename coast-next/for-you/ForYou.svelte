@@ -3,13 +3,8 @@
   import { untrack, type Snippet } from 'svelte';
   import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
-  import type { Kind as CardKind } from '../card/badges';
-  import { row, type Shown } from '../card/titles';
-  import Title from '../card/Title.svelte';
-  import TitleMenu from '../card/TitleMenu.svelte';
-  import { mine } from '../card/yours.svelte';
   import Progress from '../progress/Progress.svelte';
-  import { savedAtFirst } from '../progress/titles';
+  import { goingOf, savedAtFirst, unseen } from '../progress/titles';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -18,10 +13,12 @@
   import { Playback } from '../player/playback.svelte';
   import Whole from '../player/Whole.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { factsOf, featured, heroOf, madeOf, title as known } from '../search/brain/library';
+  import { featured, heroOf, made, title as known, type Title } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { pageOf, placeOf } from '../title/library';
+  import Marks from '../title/Marks.svelte';
+  import Poster from '../title/Poster.svelte';
   import { begin } from '../title/play';
   import { from } from './media';
   import Materials from './review/Materials.svelte';
@@ -63,6 +60,8 @@
   const open = (id: string) => { const to = placeOf(id); if (to) search.go(to); };
   const play = (id: string, start = false) => { const title = titleOf(id); if (title) begin(playback, title, undefined, start); };
   const titles = $derived(from(start[hub.me]));
+  /** What you have not started, in another order for everyone. */
+  const others = $derived.by(() => { const all = made.filter(({ id }) => unseen[id]), at = start[hub.me]!; return [...all.slice(at), ...all.slice(0, at)]; });
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
   const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   // The next episode is offered along with the rest, and staying with this one sends that away.
@@ -76,29 +75,25 @@
 
 {#snippet actions(it: Featured)}
   <Button material="clear" icon="info" label="Learn more" onclick={() => open(it.id)} />
-  <Button bare material="none" icon="bookmark" label="Keep for later" pressed={search.later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => keep(it.id)} />
-  <Button bare material="none" icon="heart" label="Like" pressed={!!mine.of(it.id).liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(it.id, { liked: !mine.of(it.id).liked })} />
   {@const item = titleOf(it.id)}
   {#if item}
-    <TitleMenu title={item} kind={madeOf(item)} now={{ ...factsOf(item), ...mine.of(it.id), saved: search.later.includes(it.id) }} here={item.here} owner={hub.me === 'morgan'} featured onopen={() => open(it.id)} onplay={(start) => play(it.id, start)} onsave={() => keep(it.id)} onfeature={() => feature(it.id)}>
-      {#snippet children(menu)}<Button bare material="none" icon="more" label="More" {menu} />{/snippet}
-    </TitleMenu>
+    <Marks title={item} saved={search.later.includes(it.id)} owner={hub.me === 'morgan'} featured onopen={() => open(it.id)} onplay={(start) => play(it.id, start)} onsave={() => keep(it.id)} onfeature={() => feature(it.id)} />
   {/if}
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, others, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
-{#snippet cards(titles: Shown[], kind: CardKind)}
-  {#each titles as title (title.id)}<Title {title} {kind} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={() => open(title.id)} onplay={(start) => play(title.id, start)} onsave={() => keep(title.id)} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
+{#snippet cards(titles: Title[])}
+  {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
-{#snippet page(titles: Titles, leads: Featured[], here: boolean)}
+{#snippet page(titles: Titles, others: Title[], leads: Featured[], here: boolean)}
   {#snippet hero()}<Hero titles={leads} bind:shown={lead} covered={covered || !here} onplace={place} {actions} />{/snippet}
   <Page {hero}>
     <Progress {titles} saved={(id) => search.later.includes(id)} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onopen={open} onplay={play} onsave={keep} onfeature={(id) => (known(id) ? () => feature(id) : undefined)} />
-    <Section title="New to you">{@render cards(row('film', titles.slice(1), ({ rating, left }) => !rating && !left), 'film')}</Section>
-    <Section title="With friends">{@render cards(row('series', titles.slice(9), ({ friends }) => !!friends), 'series')}</Section>
+    <Section title="New to you">{@render cards(others.filter((title) => goingOf(title).type === 'film'))}</Section>
+    <Section title="With friends">{@render cards(others.filter((title) => goingOf(title).type === 'series'))}</Section>
   </Page>
 {/snippet}
 

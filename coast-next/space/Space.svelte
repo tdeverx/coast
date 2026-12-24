@@ -61,7 +61,7 @@
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
       <Surface material="glass" size="row"><Icon name="headphones" /><Text>Low Sun</Text></Surface>
     </Section>
-    <Section title="Carry on">{#each from(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="Progress">{#each from(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
   </Page>
 {/snippet}
 

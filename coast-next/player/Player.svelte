@@ -30,7 +30,7 @@
   {/snippet}</Hero>{/snippet}
 {#snippet content()}
   <Page hero={lead}>
-    <Section title="Carry on">{#each titles.slice(4) as one (one.id)}<Card shape="wide" art={one.wide} name={one.name} />{/each}</Section>
+    <Section title="Progress">{#each titles.slice(4) as one (one.id)}<Card shape="wide" art={one.wide} name={one.name} />{/each}</Section>
     <Section title="New to you">{#each titles.slice(1) as one (one.id)}<Card art={one.tall} name={one.name} />{/each}</Section>
   </Page>
 {/snippet}

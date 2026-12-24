@@ -172,7 +172,7 @@ export class Bar {
     const kept = this.later.includes(item.id), source = sourceOf(item.medium);
     return [
       { id: `play-${item.id}`, name: this.verb(item), note: this.left(item), icon: 'play', kind: 'action', fit: 'banner', title: item, run: () => this.play(item) },
-      { id: `later-${item.id}`, name: kept ? 'Saved' : 'Later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => this.keep(item) },
+      { id: `later-${item.id}`, name: kept ? 'Kept for later' : 'Keep for later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => this.keep(item) },
       ...(item.medium === 'watch' ? [{ id: `party-${item.id}`, name: 'Together', icon: 'party', kind: 'action', fit: 'half', next: () => this.friends((name) => this.play(item, name)) } satisfies Item] : []),
       { id: `open-${item.id}`, name: 'Open page', icon: iconOf[item.medium], kind: 'action', fit: 'half', run: () => this.go({ world: item.medium, page: 'For You', title: item.id }) },
       { id: `look-${item.id}`, name: source.name, icon: 'external', kind: 'outside', fit: item.medium === 'watch' ? 'half' : 'line', href: source.find(item.name, item) },

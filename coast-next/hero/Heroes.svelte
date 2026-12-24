@@ -24,7 +24,7 @@
 {#snippet hero()}<Hero titles={now.titles} bind:shown {actions} />{/snippet}
 {#snippet content()}
   <Page {hero}>
-    <Section title="Carry on">{#each seen as item (item.id)}<Card shape="wide" art={item.wide ?? undefined} name={item.name} />{/each}</Section>
+    <Section title="Progress">{#each seen as item (item.id)}<Card shape="wide" art={item.wide ?? undefined} name={item.name} />{/each}</Section>
     <Section title="New to you">{#each seen as item (item.id)}<Card art={item.tall ?? undefined} name={item.name} />{/each}</Section>
   </Page>
 {/snippet}

@@ -32,6 +32,7 @@ For where there is nothing to show and something to say. It fills what it stands
 
 - The same weather always says the same thing, and the words say it too.
 - It is one place. Going from one weather to the next, the sun moves and the clouds come over, so keep one `Sky` and change its `weather`.
+- The sun goes on refocus, the same movement as the words that change along with it.
 - `moves` is for one as large as a `Hero`. The glass over it is drawn with every one of its pictures, as with a trailer. Out of sight it stops. Without it, it is one picture, painted once and kept.
 - With reduced motion it never moves. Without a graphics card there is a glow.
 - Its colours are in `tokens/sky.ts` and are only for this picture.

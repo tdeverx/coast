@@ -4,9 +4,9 @@ import type { Face, NoteContent } from '../../coastal';
 import type { Facts } from '../card/badges';
 import { from } from '../for-you/media';
 import clip from '../hero/clip.webm';
-import { say } from '../hero/said';
 import { people } from '../hub/people';
-import { film, titles, type Title } from '../search/brain/library';
+import { goingOf } from '../progress/titles';
+import { factsOf, film, made, titles, type Title } from '../search/brain/library';
 import type { At } from '../search/brain/bar.svelte';
 import type { Episode, Season, TitlePageOf } from './pages';
 
@@ -53,25 +53,32 @@ const cast = (...rows: [name: string, as: string, face?: string][]) => rows.map(
 const crew = cast(['Ida Brandt', 'Director', 'june'], ['Tomas Vale', 'The keeper', 'rowan'], ['Wren Okafor', 'Marit', 'pip'], ['Elias Noor', 'The captain', 'sol'], ['Ada Finch', 'Dr. Holm', 'morgan'], ['Jonah Reyes', 'The boy'], ['Mei Tanaka', 'Voice on the radio'], ['Oskar Lind', 'Harbour master']);
 const clips = (i: number) => [{ id: 'trailer', name: 'Trailer', art: art(i), src: clip, part: film }, { id: 'teaser', name: 'Teaser', art: art(i + 4), src: clip, part: film }, { id: 'making', name: 'Behind the scenes', art: art(i + 7), src: clip, part: film }];
 
-const made = (id: string, more: Partial<Title>): Title => {
-  const one = drawn.find((title) => title.id === id)!;
-  return { id, kind: 'movie', medium: 'watch', name: one.name, year: 2025, genres: ['Drama', 'Mystery'], here: true, minutes: 114, certificate: '12', tall: one.tall, wide: one.wide, large: one.wide, trailer: titles.find((title) => title.id === id)?.trailer, ...say(id), ...more };
+/** A made-up one, as the search has it too. */
+const one = (id: string, more: Partial<Title> = {}): Title => ({ ...made.find((title) => title.id === id)!, ...more });
+const tide = one('hollow-tide', { story: 'Once a year the sea goes out further than it should. This year somebody walks after it.' }), ferry = one('night-ferry', { trailer: clip }), ember = one('last-ember');
+const crossings = { name: 'The crossings', titles: [tide, ferry, ember] };
+const like = drawn.slice(4).map(({ id }) => one(id));
+/** Where you are in it, as every other page has it. Of a series that is about its episodes, and those say it themselves. */
+const yours = (id: string): Facts => { const { type, facts } = goingOf({ id }); return type === 'series' ? { ...facts, left: undefined } : facts; };
+/** The episodes of a season, seen up to the one you are at. */
+const upTo = (id: string, number: number) => {
+  const { at = '', facts } = goingOf({ id }), [, season = 0, episode = 0] = /^Season (\d+), episode (\d+)$/.exec(at)?.map(Number) ?? [];
+  return (i: number): Facts => (facts.watched || number < season || (number === season && i + 1 < episode) ? known : number === season && i + 1 === episode ? { left: facts.left } : {});
 };
-const sun = made('low-sun', { year: 2023 }), ferry = made('night-ferry', { trailer: clip, story: 'Twelve strangers board the last crossing of the year. By midnight there are thirteen of them, and nobody can say who was not there before.' }), ember = made('emberline', { year: 2027 });
-const like = drawn.slice(4).map(({ id }) => made(id, {}));
+const seasonsOf = (id: string) => Number(/^Season (\d+)/.exec(goingOf({ id }).at ?? '')?.[1] ?? 1);
 
 type Case = { name: string; title: Title; page: TitlePageOf };
 const makeBelieve: Case[] = [
-  { name: 'Film', title: ferry, page: { facts: { left: 71, match: 92 }, people: crew, friends: seen(), clips: clips(1), set: { name: 'The crossings', titles: [sun, ferry, ember] }, scores, reviews, about } },
-  { name: 'Series', title: made('kestrel-station', { kind: 'show', minutes: null, story: 'The last crew of a weather station keeps sending reports. Somebody has begun to answer.' }), page: {
-    facts: { match: 88 }, people: crew, clips: clips(5), scores, reviews, about,
-    seasons: [season(1, 8, (i) => ({ ...known, rating: [4, undefined, 5][i % 3] }), 900), season(2, 8, (i) => (i < 3 ? known : i === 3 ? { left: 24 } : {}), 500), season(3, 6, (i) => (i > 3 ? { comes: new Date(Date.now() + (i - 3) * 7 * DAY) } : {}), 23)],
+  { name: 'Film', title: ferry, page: { facts: yours('night-ferry'), people: crew, friends: seen(), clips: clips(1), set: crossings, scores, reviews, about } },
+  { name: 'Series', title: one('kestrel-station', { story: 'The last crew of a weather station keeps sending reports. Somebody has begun to answer.' }), page: {
+    facts: yours('kestrel-station'), people: crew, clips: clips(5), scores, reviews, about,
+    seasons: [season(1, 8, (i) => ({ ...known, rating: [4, undefined, 5][i % 3] }), 900), season(2, 8, upTo('kestrel-station', 2), 500), season(3, 6, (i) => (i > 3 ? { comes: new Date(Date.now() + (i - 3) * 7 * DAY) } : {}), 23)],
     friends: watching('Season 3, episode 2', 'On season 2, episode 6', art(8)),
   } },
-  { name: 'Seen', title: { ...sun, story: 'On the longest day of the year the sun stops a hand above the water, and stays there.' }, page: { facts: { watched: true, rating: 4.5 }, people: crew, friends: seen(), clips: clips(10), set: { name: 'The crossings', titles: [sun, ferry, ember] }, scores, reviews, about } },
-  { name: 'To request', title: made('winterkeep', { here: false, story: 'A house that is only there while it snows.' }), page: { facts: { match: 84 }, people: crew, friends: seen().slice(0, 2), clips: clips(11), scores, reviews, about: about.slice(0, 3) } },
-  { name: 'Still to come', title: made('emberline', { id: ember.id, year: 2027, here: false, minutes: null }), page: { facts: { comes: new Date(Date.now() + 24 * DAY) }, people: crew.slice(0, 5), clips: clips(7).slice(0, 2), set: { name: 'The crossings', titles: [sun, ferry, ember] }, about: about.slice(1, 3) } },
-  { name: 'Bare', title: { ...made('glasshouse-nine', { story: null, year: null, minutes: null, certificate: null, genres: [] }), large: null }, page: {} },
+  { name: 'Seen', title: tide, page: { facts: yours('hollow-tide'), people: crew, friends: seen(), clips: clips(10), set: crossings, scores, reviews, about } },
+  { name: 'To request', title: one('first-snow'), page: { facts: yours('first-snow'), people: crew, friends: seen().slice(0, 2), clips: clips(11), scores, reviews, about: about.slice(0, 3) } },
+  { name: 'Still to come', title: ember, page: { facts: yours('last-ember'), people: crew.slice(0, 5), clips: clips(7).slice(0, 2), set: crossings, about: about.slice(1, 3) } },
+  { name: 'Bare', title: one('room-nine'), page: {} },
 ];
 
 /** What a real library knows about a title, as `search/prepare.py` packs it. */
@@ -93,12 +100,15 @@ const realCase = (id: string, { clips = [], seasons, set, ...page }: RealPage): 
 };
 export const cases: Case[] = [...Object.entries((real?.pages ?? {}) as Record<string, RealPage>).map(([id, page]) => realCase(id, page)).filter((one) => !!one), ...makeBelieve];
 /** Without a real library every made-up title has a page: a series where the library says so, or else a film. */
-const others = real ? [] : drawn.filter(({ id }) => !cases.some(({ title }) => title.id === id)).map(({ id }, i): Case => {
-  const series = find(id)?.kind === 'show', facts: Facts = { match: 71 + ((i * 7) % 25) };
-  return { name: id, title: made(id, series ? { kind: 'show', minutes: null } : {}), page: {
-    facts, people: crew, friends: seen(), clips: clips(i + 2), scores, reviews, about, seasons: series ? [season(1, 6, () => ({}), 120, id)] : undefined,
+const others = made.filter(({ id, medium }) => medium === 'watch' && !cases.some(({ title }) => title.id === id)).map((title, i): Case => {
+  const { id } = title, many = seasonsOf(id);
+  return { name: id, title, page: {
+    facts: yours(id), people: crew, friends: seen(), clips: clips(i + 2), scores, reviews, about,
+    seasons: title.kind === 'show' && !goingOf(title).facts.comes ? Array.from({ length: many }, (_, s) => season(s + 1, 8, upTo(id, s + 1), 120 + 365 * (many - s - 1), id)) : undefined,
   } };
 });
+/** What is known about it, the same wherever it stands. */
+export const factsAt = (title: Title): Facts => (title.medium === 'watch' && pageOf(title.id)?.page.facts) || factsOf(title);
 export const pageOf = (id: string) => [...cases, ...others].find((one) => one.title.id === id);
 /** Where the page of a title is. Music has none of its own yet, and stands in its place in Listen. */
 export const placeOf = (id: string): At | undefined => {

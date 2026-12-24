@@ -7,6 +7,7 @@
   import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Swap, Text, screen, type Featured } from '../../coastal';
   import { long } from '../card/badges';
   import Titled from '../card/Title.svelte';
+  import Poster from './Poster.svelte';
   import TitleMenu from '../card/TitleMenu.svelte';
   import { mine, type Yours } from '../card/yours.svelte';
   import { heroOf, madeOf, type Title } from '../search/brain/library';
@@ -61,7 +62,6 @@
   const here = $derived(episode ? !of(episode.episode).comes : title.here && !facts.comes);
   const halfway = $derived(episode ? !!of(episode.episode).left : !!(next ? of(next.episode).left : facts.left));
   const again = $derived(!episode && !next && !facts.left && (!!facts.watched || (series && seasons.length > 0)));
-  const shown = (one: Title) => ({ id: one.id, name: one.name, tall: one.tall ?? '', wide: one.wide ?? '', facts: {} });
 </script>
 
 {#snippet actions(it: Featured)}
@@ -83,7 +83,7 @@
 {#snippet hero()}<Hero titles={[lead]} hold={clip ? 0 : undefined} {covered} {actions} onplace={(id, seconds) => { if (id === title.id) onplace(id, seconds); }} />{/snippet}
 
 {#snippet posters(list: Title[])}
-  {#each list as one (one.id)}<Titled title={shown(one)} kind={one.kind === 'show' ? 'series' : 'film'} saved={saved(one.id)} {owner} onopen={() => onopen(one.id)} onplay={() => onplay(one)} onsave={() => onsave(one.id)} />{/each}
+  {#each list as one (one.id)}<Poster title={one} saved={saved(one.id)} {owner} {onopen} onplay={(one, start) => onplay(one, undefined, start)} {onsave} />{/each}
 {/snippet}
 {#snippet choices()}<Segmented label="Season" options={seasons.map(({ id, name }) => ({ value: id, label: name }))} bind:value={season} />{/snippet}
 {#snippet reviews()}{#each page.reviews ?? [] as { by, says, value } (by)}<Cell label={by} line={says} long value={value ? String(value) : undefined} />{/each}{/snippet}

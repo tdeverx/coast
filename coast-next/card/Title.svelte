@@ -1,13 +1,13 @@
 <!-- A title as Coast shows it anywhere: its card, with what is known about it, in the corners someone picked, and its menu. -->
 <script lang="ts">
   import { Card } from '../../coastal';
-  import { badgesOf, hereOf, type Kind } from './badges';
+  import { badgesOf, hereOf, type Made } from './badges';
   import { places } from './places.svelte';
   import TitleMenu from './TitleMenu.svelte';
   import type { Shown } from './titles';
   import { mine } from './yours.svelte';
-  let { title, kind = 'film', wide: lies = false, caption = false, guide = false, here: top = false, saved, owner = false, featured, onopen, onplay = () => {}, onsave, onfeature }: {
-    title: Shown; kind?: Kind;
+  let { title, kind = 'film', wide: lies = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, featured, onopen, onplay = () => {}, onsave, onfeature }: {
+    title: Shown; kind?: Made;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
     caption?: boolean;
@@ -15,6 +15,8 @@
     guide?: boolean;
     /** It is what the page is showing now. */
     here?: boolean;
+    /** Not in the library, so there is nothing to play. */
+    away?: boolean;
     /** Whether it is on your list, for a page that keeps that itself. */
     saved?: boolean;
     /** Looks after the server, so its menu has more in it. */
@@ -29,10 +31,10 @@
   const wide = $derived(lies || kind === 'episode' || kind === 'album');
   const now = $derived({ ...title.facts, ...mine.of(title.id), ...(saved !== undefined && { saved }) });
   // Asking for it does not bring it, so this goes by what the library says.
-  const here = $derived(hereOf(title.facts));
+  const here = $derived(!away && hereOf(title.facts));
   const badges = $derived([...badgesOf(now), ...(top ? [{ id: 'here' as const, icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]);
   const corners = $derived.by(() => {
-    const set = places.now[kind], placed = Object.values(set).some((ids) => ids.includes('watched'));
+    const set = places.now[kind === 'comic' || kind === 'game' ? 'film' : kind], placed = Object.values(set).some((ids) => ids.includes('watched'));
     return { ...set, ...(guide && !placed && { 'top-left': [...(set['top-left'] ?? []), 'watched'] }), ...(top && { 'top-right': ['here'] }) };
   });
 </script>
