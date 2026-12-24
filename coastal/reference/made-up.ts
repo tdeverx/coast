@@ -12,8 +12,8 @@ export const titles = [
 export const [saltglass, ferry, amber, sun, kestrel, winter] = titles as [Title, Title, Title, Title, Title, Title];
 type Title = (typeof titles)[number];
 
-const person = (name: string, line: string, art: string, lock = false): Person => ({ id: name.toLowerCase(), name, line, lock, art, face: drawings[`./faces/${name.toLowerCase()}.svg`]! });
-export const people = [person('Morgan', 'Owner', saltglass.tall), person('Rowan', 'Linked', kestrel.tall, true), person('Pip', 'Managed', amber.tall), person('June', 'Managed', sun.tall), person('Sol', 'Managed', winter.tall)];
+const person = (name: string, line: string, lock = false): Person => ({ id: name.toLowerCase(), name, line, lock, face: drawings[`./faces/${name.toLowerCase()}.svg`]! });
+export const people = [person('Morgan', 'Owner'), person('Rowan', 'Linked', true), person('Pip', 'Managed'), person('June', 'Managed'), person('Sol', 'Managed')];
 export const [morgan, rowan, pip, june, sol] = people as [Person, Person, Person, Person, Person];
 const faces = (...who: Person[]) => who.map(({ name, face }) => ({ name, art: face }));
 

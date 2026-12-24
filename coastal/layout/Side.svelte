@@ -82,8 +82,8 @@
     <!-- Not in sight and no stop for Tab, which has Escape. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     <Plane past>
-      <!-- Goes out of focus as a whole while the header has the side. In it a page slides over the content. -->
-      <div class="all" inert={covered} {@attach focus(() => !covered)}>
+      <!-- Steps aside as a whole while the header has the side, as the content does under a page. -->
+      <div class="all" inert={covered} {@attach under(() => (covered ? -1 : 0))}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
         <div class="column" role="group" aria-label={label} tabindex="0" inert={!!page} {@attach under(() => (page ? -1 : 0))}>{@render children()}</div>
         <Swap id={page?.id} what={page} by="push">{#snippet children(page, here)}
