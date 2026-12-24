@@ -8,4 +8,4 @@
   let { options }: Shown = $props();
 </script>
 
-<Empty {...options}><Button material={options.sky ? 'clear' : 'fill'} icon="plus" label="New list" onclick={() => {}} /></Empty>
+<Empty {...options}><Button material={options.sky ? 'clear' : 'glass'} icon="plus" label="New list" onclick={() => {}} /></Empty>

@@ -2,6 +2,7 @@
 import real from 'virtual:library';
 import { from } from '../../for-you/media';
 import { hereOf, type Facts, type Made } from '../../card/badges';
+import { friends } from '../../friends/who';
 import { goingOf, unseen } from '../../progress/titles';
 import type { Featured } from '../../../coastal';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
@@ -96,11 +97,12 @@ export const worlds: World[] = [
   { id: 'universes', name: 'Universes', icon: 'orbit', art: universes[0].art, pages: universes.map(({ name, note, art }) => ({ name, note, art })) },
 ];
 
-/** Made up, as in every demo. */
-const seen = titles.filter((item) => item.here && item.medium === 'watch');
-export const people = [
-  { name: 'Mira', on: 'Online', doing: seen[2] }, { name: 'Joss', on: 'Online' }, { name: 'Devi', on: 'Away' }, { name: 'Ana', on: 'Online', doing: seen[5] }, { name: 'Oskar', on: 'Busy' },
-];
+const doings = { watch: 'Watching', read: 'Reading', play: 'Playing' };
+/** The friends of the hub. `doing` is what you could join them in. */
+export const people = friends.map(({ id, name, how, doing, seen }) => ({
+  id, name, on: doing ? `${doings[doing.medium]} ${doing.name}` : seen ?? how[0]!.toUpperCase() + how.slice(1),
+  doing: how === 'open' && doing?.medium === 'watch' ? made.find((item) => item.id === doing.id) : undefined,
+}));
 
 /** Where something can be looked up that is not here. Coast knows the exact page. The demo has no ids, so it asks for the name. */
 const ask = encodeURIComponent;

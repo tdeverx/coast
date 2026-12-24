@@ -22,7 +22,7 @@
     for (const root of document.querySelectorAll('.coastal-surface[data-lg-surface], .coastal-surface, .bar-pill, .cell[data-fit]')) {
       if (!seen(root) || root.matches('[data-shape="circle"]')) continue;
       const side = root.getBoundingClientRect();
-      const inside = [...root.querySelectorAll(`${bodies}, [data-share]`)].filter((node) => node.parentElement!.closest(bodies) === root && !node.closest('[data-lg-ignore]') && !node.matches('[data-material="none"]') && seen(node));
+      const inside = [...root.querySelectorAll(`${bodies}, [data-share]`)].filter((node) => node.parentElement!.closest(bodies) === root && !node.closest('[data-lg-ignore]') && !node.matches('[data-material="line"], [data-material="none"]') && seen(node));
       if (!inside.length) continue;
       const boxes = inside.map((node) => ({ box: boxOf(node), body: node.matches(bodies) }));
       const first = boxes.reduce((a, b) => (b.box.left < a.box.left ? b : a)), last = boxes.reduce((a, b) => (b.box.right > a.box.right ? b : a));

@@ -16,7 +16,7 @@
     { id: 'time', faces: [face('Rowan'), face('Sol')], title: 'Rowan saved you a seat', line: 'Night Ferry, with Sol', left },
     { id: 'icon', icon: 'check', title: 'Saved to your list' },
     { id: 'answer', faces: [face('Pip')], title: 'Pip wants to be friends', line: 'Knows June', actions: [{ text: 'Accept', icon: 'check', run: none }, { text: 'Decline', icon: 'close', run: none }] },
-    { id: 'undo', art: art.wide, title: 'Marked as watched', line: art.name, actions: [{ text: 'Undo', run: none }] },
+    { id: 'undo', art: art.wide, title: 'Marked as watched', line: art.name, actions: [{ text: 'Undo', icon: 'undo', run: none }] },
     { id: 'plain', title: 'You are offline' },
   ]);
 </script>
@@ -50,11 +50,11 @@
       </Cells>
       <Cells>
         <Cell icon="friends" label="Rowan" line="Wants to join">
-          <Button bare material="fill" icon="check" label="Let them in" onclick={none} />
-          <Button bare material="fill" icon="close" label="Not now" onclick={none} />
+          <Button bare icon="check" label="Let them in" onclick={none} />
+          <Button bare icon="close" label="Not now" onclick={none} />
         </Cell>
         <Cell icon="download" label="Night Ferry" line="2 of 8 episodes" value="24%" onclick={none} />
-        <Cell icon="film" label="Trailer"><Button material="fill" label="Watch" onclick={none} /></Cell>
+        <Cell icon="film" label="Trailer"><Button label="Watch" onclick={none} /></Cell>
       </Cells>
     </Section>
     <Section title="On one line" list>

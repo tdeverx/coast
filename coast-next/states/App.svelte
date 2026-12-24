@@ -56,7 +56,7 @@
     if (look === 'failed') return { ...now, paused: true, wrong: states.busy ? 'Trying again' : tried('Jellyfin is away', 'Still away'), loading: states.busy, sky: states.busy ? 'search' as const : 'night' as const };
     return now;
   });
-  const rows = $derived<NoteContent[] | undefined>(side === 'loading' ? hub.rows.slice(0, 4).map(({ id }) => ({ id, title: 'Loading', loading: true })) : undefined);
+  const rows = $derived<NoteContent[] | undefined>(side === 'loading' ? [...hub.pinned, ...hub.rows].slice(0, 4).map(({ id }) => ({ id, title: 'Loading', loading: true })) : undefined);
   const instead = $derived({ rows: { empty: quiet, failed: rowsFailed }[side], activity: { loading: coming, empty: caught, failed: activityFailed }[states.of('activity')] });
 </script>
 

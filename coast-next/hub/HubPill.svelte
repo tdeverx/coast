@@ -1,25 +1,30 @@
-<!-- The pill that opens the hub and says what happens, with the bell that breaks off from it. Goes in the pill layer. -->
+<!-- The pill that opens the hub and says what happens, with the bell and the close button that break off from it. Goes in the pill layer. -->
 <script lang="ts">
   import { Button, Pill, type NoteContent } from '../../coastal';
   import type { Hub } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
   import { people } from './people';
   import Rest from './Rest.svelte';
-  let { hub, notes, onleave, shown = true }: {
+  let { hub, notes, onleave, shown = true, upright = false }: {
     hub: Hub;
     /** What it says, when that is not simply everything that happens. */
     notes?: NoteContent[];
     onleave?: (note: NoteContent) => void;
     shown?: boolean;
+    /** On top of the strip it stands on its end. */
+    upright?: boolean;
   } = $props();
-  const count = $derived(hub.count), status = $derived(hub.me === 'backstage' ? undefined : statuses.find(({ value }) => value === hub.status));
+  const count = $derived(hub.count), status = $derived(statuses.find(({ value }) => value === hub.status));
   const you = $derived(people.find(({ id }) => id === hub.me)!);
-  const label = $derived(['Your hub', status?.label, count && `${count} new`].filter(Boolean).join(', '));
+  /** An invite runs out, so it goes before the party you are in. */
+  const ongoing = $derived(hub.invite ? hub.history.here(hub.invite) : hub.going.party);
+  const label = $derived(['Your hub', status?.label, !hub.invite && hub.going.party?.line, count && `${count} new`].filter(Boolean).join(', '));
 </script>
 
-<Pill notes={notes ?? hub.history.notes} activity={hub.invite && hub.history.here(hub.invite)} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
+<Pill notes={notes ?? hub.history.notes} activity={ongoing} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
-    <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === hub.told} onclick={() => hub.go(hub.told)} />
+    <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
+    <Button bare icon="close" label="Close" {connected} onclick={hub.close} />
   {/snippet}
-  <Rest {count} invite={hub.invite} />
+  {#snippet children(upright)}<Rest {count} {ongoing} {upright} />{/snippet}
 </Pill>

@@ -219,13 +219,13 @@ function inOrder(link: Link, view: HTMLElement, name: MotionName) {
   return () => { stop(); rows?.forEach(({ node }) => clear(node)); };
 }
 
-/** `gone` hears when it is out of sight. `rows` lets what is in it arrive in order. */
-type Also = { gone?: () => void; rows?: boolean };
+/** `came` hears when it stands in its place, `gone` when it is out of sight. `rows` lets what is in it arrive in order. */
+type Also = { came?: () => void; gone?: () => void; rows?: boolean };
 
 /** Here, away, or held somewhere between the two by a finger, from 0 to 1. Let go, it carries on from there. */
 export type Here = boolean | number;
 
-function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, { gone, rows }: Also = {}): Attachment<HTMLElement> {
+function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, { came, gone, rows }: Also = {}): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock(on), hand = handSpeed();
     let away: unknown, fresh = true, halt = () => {};
@@ -234,7 +234,7 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
       if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
       write.rest?.(away);
       node.style.removeProperty('will-change');
-      if (!there) gone?.();
+      (there ? came : gone)?.();
     };
     $effect(() => {
       const target = Number(here()), there = target > 0;
@@ -268,9 +268,10 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
 
 /**
  * A page of something that has pages, on push. 0 is here, 1 is away on the right, where a deeper one comes from, and -1 is
- * under a deeper one: a step to the left and faded. Going back undoes the same. What hears that it is `gone` is made anew the next time, so it comes from the right again.
+ * under a deeper one: a step to the left and faded. Going back undoes the same. What hears that it is `gone` is made anew the next time, so it comes from the right again,
+ * or from under the one that leaves when `back` says so.
  */
-function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void): Attachment<HTMLElement> {
+function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock('push'), { over, under } = motions.push;
     let fresh = true, halt = () => {};
@@ -286,6 +287,7 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void): Attachm
     $effect(() => {
       const to = where();
       if (to && Math.abs(clock.value) === 1) return void (fresh = false);
+      if (!to && clock.value === 1 && back?.()) clock.set(-1);
       node.style.visibility = 'visible';
       if (fresh || link.still) { fresh = false; clock.set(to); write(); return rest(to); }
       node.style.willChange = 'translate, opacity';
@@ -349,6 +351,7 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
  * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
  * `hear` is told the share on the way, `gone` that it is back at 0. `carries` is glass that stands in it: it bounces the way glass does that
  * something splits off or joins (`rebound`). It gets the speed the middle of this had: growing it is carried on, shrinking it is hit.
+ * What moves inside glass has to carry the share itself: on something around the glass, the glass takes it for its own move and keeps the old picture.
  */
 function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here, { gone, hear, carries }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
   return (node) => {
@@ -618,7 +621,7 @@ export function useMotion() {
     slide: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, slide, here, also),
     fade: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
     focus: (here: () => boolean, on: MotionName = 'refocus', also?: Also) => comeAndGo(link, on, focus, here, also),
-    page: (where: () => -1 | 0 | 1, gone?: () => void) => pageOf(link, where, gone),
+    page: (where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean) => pageOf(link, where, gone, back),
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
     soften: (read: () => number) => soften(link, read),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),

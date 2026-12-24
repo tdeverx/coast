@@ -37,7 +37,7 @@
     children?: Snippet;
   } = $props();
 
-  const { focus, page } = useMotion();
+  const { focus } = useMotion();
   // In a side that a pill opens, the face on top is the one from the pill.
   const aside = useAside();
   let top = $state.raw<HTMLElement>();
@@ -122,7 +122,7 @@
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
 
-  <div class="body" class:open inert={!open} {@attach page(() => (open ? 0 : 1))}>
+  <div class="body" class:open inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
     <div class="who" data-arrives aria-live="polite">
       <Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>
       <Swap what={asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>

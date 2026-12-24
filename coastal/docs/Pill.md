@@ -14,11 +14,12 @@ The living corner at the top right. At rest it is one button, as big as what is 
 | `pressed` | `boolean` |  | Whether the side it opens is open. With `you` nothing of it stays then: it flows into what is `beside` it, which takes its place. Without, it stays, to close it again. |
 | `onclick` | `(event: MouseEvent) => void` | required |  |
 | `shown` | `boolean` | `true` | Lets it step aside, like when a film hides its controls. |
+| `upright` | `boolean` | `false` | Stands upright at rest, with what is in it below each other, on top of a `Rail`. In a `Player` it lies down. Lay out `children` the same way: they hear it. |
 | `width` | `number` | `$bindable(0)` | How wide it is at rest, in px, to pass on to the `Bar` as `leave`. |
 | `reach` | `number` | `$bindable(0)` | How wide it is together with what is `beside` it, in px, for what stands left of both. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, saying something takes the whole width: let what else is up there step aside. |
 | `beside` | `Snippet<[joined: boolean \| number]>` |  | What pulls away from it to its left: glass surfaces like the buttons of the side it opens. Hand each what this gets as `connected`. |
-| `children` | `Snippet` |  | What else is in it at rest, only to look at: the pill itself is the button. |
+| `children` | `Snippet<[upright: boolean]>` |  | What else is in it at rest, only to look at: the pill itself is the button. |
 
 <!-- /options -->
 
@@ -44,6 +45,7 @@ Once, in the pill layer. It is the button of the side, and it turns into everyth
 - It changes size on the spring of glass that splits and joins, and bounces by the same rule ([Group](Group.md)). What it says stretches with it on the way.
 - It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull up sends the top one away.
 - With `you`, there is no pill while `pressed`. It flows into what is `beside` it, which moves up into its place, and your picture goes over into the [Switcher](Switcher.md) in the header of the side: one picture, one movement, on the spring of the side. Closing plays the same way back. What there is to say waits until the picture is home. So the pill only opens the side, and the [Side](Side.md) knows how to close. Without `you` the pill stays where it is and closes what it opened.
+- `upright` stands it on its end at rest: your picture, and below it how much is new, or who is with you. That is for on top of a [Rail](Rail.md), so both are one column. A note still grows out of it to the left, and it stands up again when that has been said. `children` gets it too, to lay out what is in it the same way. In a small [Player](Player.md) there is no height for it, so there it lies down.
 - In a [Player](Player.md) it stands in that one's corner and is less round by the gap between them. Nothing else about it changes.
 - At rest it shows who you are (`you`), with your status on the picture, and how much is new. Your picture always stands there, also beside an invite, as near to the edge as the picture in a [Player](Player.md) is to its own. Say both in `label` too.
 - `beside` is for what belongs to the pill, like the buttons of the side. Everything in it is in the pill's own `Group`, so it only needs what the snippet gets as `connected`: that is a number while a finger pushes the side away.

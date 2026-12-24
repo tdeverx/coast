@@ -2,13 +2,14 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A strip of material along one edge of the screen, clear on the inside and strongest at the edge. Along the top or the foot it covers one control's strip, or as much as stands on it. Along a side it covers the column that stands there.
+A strip of material along one edge of the screen, clear on the inside and strongest at the edge. Along the top or the foot it covers one control's strip, or as much as stands on it. Along a side it covers the column that stands there: the blur stays where it is and only gets stronger, while the dark slides in with the side.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
 | `shown` | `boolean` | `true` | Brings it in, and out again. |
-| `by` | `'slide' \| 'focus'` | `'slide'` | Slides with a side that slides, or deepens where it is, for words that come into focus on it. The two are then one movement. |
+| `rail` | `boolean` |  | For a side that has a `Rail`: while it is closed a sliver stays, and the rest comes to that. Says whether the rail is there. |
+| `by` | `'slide' \| 'focus'` | `'slide'` | Along the top or the foot: slides in, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
 | `stands` | `number` | `0` | How high what stands on it is, in px, when that can be more than one control. |
@@ -27,8 +28,10 @@ As the ground a `Side` or a `Caption` stands on, and for what scrolls under the 
 
 Where a strip ends in the middle of the screen, `falloff` names that side, so it never ends in a line. The shade does not fall off with it, so use the two together only on a full side.
 
-It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it.
+It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it. Its curve is complete at the edge of the screen and stays full past it, so a sliver and a whole side both follow all of the same curve in sight.
 
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
 
 Under a `Caption` it comes `by="focus"`, in place and in unison with the words, and it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.
+
+Behind a side that has a [Rail](Rail.md), `rail` says whether that is there. While the side is closed a sliver of the strip stays, as wide as the ones along the top and the foot, and it widens into the whole as the side opens. Such a strip follows a trailer on the page, which the others do not.

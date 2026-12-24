@@ -70,7 +70,7 @@
       <Button tinted danger label="Leave" icon="close" onclick={none} />
       <Button label="Open TMDB" icon="external" href="https://www.themoviedb.org" />
       <Button label="Clear" icon="sparkle" material="clear" onclick={none} />
-      <Button label="Fill" icon="layers" material="fill" onclick={none} />
+      <Button label="No glass" icon="layers" material="none" onclick={none} />
       <Button size="small" label="Small" icon="star" onclick={none} />
       <Button size="small" material="fill" label="4K" />
       <Button size="small" sign="🎉" label="12" onclick={none} />
@@ -94,8 +94,8 @@
         <Cell icon="star" label="Your rating"><Rating bind:value={mine} /></Cell>
         <Swap id={asked ? 'rowan' : undefined} what={asked || undefined}>{#snippet children()}
           <Cell icon="friends" label="Rowan" line="Wants to join">
-            <Button bare size="small" material="fill" tinted tone="success" icon="check" label="Let them in" onclick={() => (asked = false)} />
-            <Button bare size="small" material="fill" icon="close" label="Not now" onclick={() => (asked = false)} />
+            <Button bare size="small" tinted tone="success" icon="check" label="Let them in" onclick={() => (asked = false)} />
+            <Button bare size="small" icon="close" label="Not now" onclick={() => (asked = false)} />
           </Cell>
         {/snippet}</Swap>
         <Cell icon="download" label="Download" value={saving ? 'Saving' : undefined} busy={saving} onclick={save} />

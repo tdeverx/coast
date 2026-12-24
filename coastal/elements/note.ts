@@ -1,8 +1,8 @@
 import type { Snippet } from 'svelte';
 import type { IconName } from './Icon.svelte';
 
-/** Someone, or something, with a picture. */
-export type Face = { name: string; art: string };
+/** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. */
+export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' } };
 /** One thing you can do about it, right where it is said. */
 export type NoteAction = {
   text: string;
@@ -10,6 +10,8 @@ export type NoteAction = {
   icon?: IconName;
   /** What most people will want. It is tinted green, the others are plain. One at most. */
   main?: boolean;
+  /** Only for as long as the note is there, like Undo: with an `icon`, a line round it runs out until the note goes. */
+  runs?: boolean;
   run: () => void;
 };
 /**
@@ -38,6 +40,8 @@ export type NoteContent = {
   left?: number;
   /** Anything this kind has that others do not, made of pieces. It stands on the words, and what shows the note grows for it. */
   own?: Snippet;
+  /** What kind of thing it is about, like a film or a game, as a quiet icon at the end. It steps aside for `actions`. */
+  sign?: IconName;
   /** Two at most, the main one first. */
   actions?: NoteAction[];
   /** How many new things are in it, for one that leads to more. */
@@ -46,7 +50,13 @@ export type NoteContent = {
   open?: () => void;
   /** Seconds it is said for. Without it, it stays until someone deals with it. */
   stays?: number;
+  /** When it goes by itself, for a row the app takes out. What says it for as long as `stays` fills this in. */
+  ends?: Ends;
 };
+/** `at` is on the clock of `performance.now()`, and never comes (`Infinity`) while someone holds it. `over` is all the time it had. Both in milliseconds. */
+export type Ends = { at: number; over: number };
+/** How much of its time is left, from 1 to 0. */
+export const leftOf = ({ at, over }: Ends, now = performance.now()) => Math.min(1, Math.max(0, (at - now) / over));
 
 /** The same words said again are the same thing. New words are a new thing to say. */
 export const saying = (note: NoteContent) => `${note.id}: ${note.title}`;
@@ -61,7 +71,7 @@ export const clock = (seconds: number) => {
 export const reads = ({ title, line, loading, news, actions = [] }: NoteContent) => [title, loading, line, news, ...actions.map(({ text }) => text)].join('\n');
 
 /** What a screen reader says for all of it, when it is pressed as a whole. */
-export const called = ({ title, line, news }: NoteContent) => [title, line, news && `${news} new`].filter(Boolean).join(', ');
+export const called = ({ title, line, news, faces = [] }: NoteContent) => [title, line, ...faces.map(({ status }) => status?.label !== line && status?.label), news && `${news} new`].filter(Boolean).join(', ');
 
 /** One line in `Rows`. `here`: it stands on its own and is not part of its neighbour. `open`: there is room for it. */
 export type Row = { note: NoteContent; here: boolean; open: boolean; fresh?: boolean };

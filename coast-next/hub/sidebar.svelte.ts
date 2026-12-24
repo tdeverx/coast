@@ -1,36 +1,48 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
 import type { NoteContent } from '../../coastal';
 import { History } from '../activity/history.svelte';
+import { Friends } from '../friends/friends.svelte';
 import { Going } from '../hub-rows/going.svelte';
 import { Settings } from '../settings/list.svelte';
+import { Mine } from '../settings/mine.svelte';
+import { Running } from '../settings/running.svelte';
 import { people } from './people';
 
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
-export type HubPlace = 'settings' | 'activity' | 'backstage';
-/** Who runs the server, as themselves and as the server. */
-const runs = ['morgan', 'backstage'];
+export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends' | 'requests';
 
 export class Hub {
   who = $state(false);
-  me = $state('morgan');
+  #me = $state('morgan');
+  /** What is yours beside your settings, and what an admin looks after. */
+  mine = new Mine();
+  running = new Running();
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
+  /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is. */
+  at = $state.raw<string[]>([]);
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
   room = $state(0);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
-  history = new History(() => runs.includes(this.me));
-  going = new Going();
+  // Joss's invite is told in the pill and stands in the hub, so yes in one is yes in the other.
+  history = new History(() => this.admin, () => this.going.accept('night-ferry', ['Joss', 'Devi']));
+  going = new Going(this.running, (film) => { if (film === 'night-ferry') this.history.joined(); });
+  friends = new Friends(this.going, (id) => this.meet(id));
+  /** Got to a friend by way of the page with everyone, so that is where back leads. */
+  #through = false;
   looked = $state({ activity: this.history.now - 60 * 60_000, backstage: this.history.now - 60 * 60_000 });
-  /** The activity of whoever is in use. The server's is not yours, even when you run it. */
-  readonly told = $derived(this.me === 'backstage' ? 'backstage' : 'activity');
+  /** Whose activity is in sight, yours or the server's. */
+  readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at[0] === 'activity' ? 'backstage' : undefined);
   /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
-  readonly count = $derived(this.news[this.told]);
-  /** Going Backstage with something new there opens on it. */
-  readonly rows = $derived(this.going.notes(this.me, this.news.backstage, () => { if (this.news.backstage) this.place = 'backstage'; this.me = 'backstage'; }));
+  /** For the pill and the bell. The server's news is not yours, even when you run it: the row that leads Backstage says that. */
+  readonly count = $derived(this.news.activity);
+  /** What always stands first, and the rest of what is going on. */
+  readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.news.backstage, () => this.go('backstage')));
+  readonly rows = $derived(this.going.notes(this.running.people.me.role));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
@@ -38,14 +50,35 @@ export class Hub {
 
   /** `door` is whatever already knows whether it is open. `settings` are shared with the search. */
   constructor(public settings = new Settings(), door: { open: boolean } = new Door()) { this.#door = door; }
+  get me() { return this.#me; }
+  set me(me) {
+    if (me === this.#me) return;
+    this.#me = me; this.at = [];
+    const { people, automations } = this.running;
+    people.you = me;
+    automations.as = people.me.role === 'owner' ? 'owner' : 'admin';
+    if (!this.admin && this.place === 'backstage') this.place = undefined;
+  }
+  /** Looks after the server, all of it or a part. */
+  get admin() { return this.running.people.me.role !== 'member'; }
   get status() { return this.settings.status; }
   set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
-  set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; } }
+  set open(open) { this.#door.open = open; /* The hub has these on its own rows. */ if (this.place === 'requests') this.home(); if (!open) { this.who = false; this.place = undefined; this.at = []; } }
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
-  go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.who = false; };
-  /** One step out: its page, then the hub. */
-  out = () => { if (this.place) this.place = undefined; else this.open = false; };
+  go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };
+  /** The same page beside the strip, while the hub stays closed. Pressed again it goes. Open the hub and it is there. */
+  peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
+  /** Back to its own rows. */
+  home = () => { this.place = undefined; this.at = []; };
+  /** Straight to somewhere in the settings. */
+  into = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
+  /** The page of a friend, or without an id the one with everyone. */
+  meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
+  /** Whose page is open. */
+  readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
+  /** One step out: what is open in its page, the page, then the hub. */
+  out = () => { if (this.at.length && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.open = false; };
   stop() { this.history.stop(); }
 }

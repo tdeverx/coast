@@ -12,13 +12,13 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, news = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
     /** An emoji in place of the icon, for a reaction. */
     sign?: string;
-    /** The icon alone, in a circle. */
+    /** The icon alone, in a circle that never changes shape, whatever its size and however little room there is. */
     bare?: boolean;
     /** A dot at the icon: there is something new behind it. Say so in the label too. */
     news?: boolean;
@@ -26,10 +26,12 @@
     wide?: boolean;
     /** Small is for a badge or a control in a line. Large is for the one thing a screen is about. */
     size?: 'small' | 'normal' | 'large';
-    /** Glass on its own, clear over a picture that should stay sharp, a fill or nothing inside glass. */
+    /** Glass on its own, clear over a picture that should stay sharp, or nothing: then only its icon and words answer, never a background. A fill is for a badge. */
     material?: 'glass' | 'clear' | 'fill' | 'none';
     /** On or off, for one that switches. */
     pressed?: boolean;
+    /** Another one beside it is picked. What it says steps back until it is pointed at. For things without a second look, like an emoji. */
+    passed?: boolean;
     /** What it shows instead while it is on. With another label the words tell it is on. */
     whenOn?: Says;
     disabled?: boolean;
@@ -39,7 +41,7 @@
     whenBusy?: Says;
     /** Takes something away or cannot be undone. */
     danger?: boolean;
-    /** Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. */
+    /** Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. Without glass only what it says is in that colour. */
     tinted?: boolean;
     /** How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. */
     tone?: 'success' | 'warning' | 'info' | 'danger';
@@ -82,7 +84,7 @@
 </script>
 
 <Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
-  {pressed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
+  {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   <span class="middle"><Shimmer on={lit || undefined} {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign"><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}

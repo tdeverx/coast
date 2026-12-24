@@ -72,7 +72,7 @@
       {#if here}<Button material="clear" icon="play" label={halfway ? 'Resume' : again ? 'Watch again' : 'Play'} onclick={() => play()} />
       {:else if facts.comes}<Button material="clear" icon="bell" label="Tell me" pressed={saved(title.id)} whenOn={{ icon: 'check', label: 'You will hear' }} onclick={() => onsave(title.id)} />
       {:else}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} menu={behind.request} />{/if}
-      {#if it_is}<Button bare material="none" icon="check" label="Mark as watched" pressed={!!now.watched} whenOn={{ label: 'Watched' }} disabled={!here} onclick={() => (now.watched ? mine.set(it_is.id, { watched: false }) : mine.watched(it_is.id))} />
+      {#if it_is}<Button bare material="none" icon="check" label="Mark as watched" pressed={!!now.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={!here} onclick={() => (now.watched ? mine.set(it_is.id, { watched: false }) : mine.watched(it_is.id))} />
       {:else}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={saved(title.id)} whenOn={{ label: 'Kept for later' }} onclick={() => onsave(title.id)} />{/if}
       <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(it_is?.id ?? title.id, { liked: !now.liked })} />
       <Button bare material="none" icon="more" label="More" {menu} />

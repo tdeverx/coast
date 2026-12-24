@@ -11,13 +11,13 @@ const angles: Record<Edge, number> = { right: 0, bottom: 90, left: 180, top: 270
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. */
-export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, words = false): SurfaceOptions {
-  const most = words ? { progressiveBlur: onPicture.blur, progressiveCurve: onPicture.curve } : { progressiveBlur: blur.progressiveBlur! };
+/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. */
+export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number] } = {}): SurfaceOptions {
+  const most = words ? onPicture.blur : blur.progressiveBlur!;
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material === 'glass') return { material: 'clear', optics: glass, tint };
   if (material === 'clear') return { material: 'clear', optics: clear };
-  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, ...most, progressiveBlur: most.progressiveBlur * share, progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
+  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
 }
 
 // Sixteen is the most the glass can read out of a mask.

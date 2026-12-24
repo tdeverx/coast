@@ -75,7 +75,7 @@
         <Swap id="{name}, {line}" what={said} fit>{#snippet children({ name, line })}<div class="name"><span role="status"><Text lines={1}>{name}</Text></span><Text role="small" quiet lines={1}>{line}</Text></div>{/snippet}</Swap>
       </div>
       <div class="type" class:away={!open} inert={!open} {@attach focus(() => open)}>
-        <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path as step (step.id)}<span class="step"><Surface shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
+        <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path.slice(-3) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         {#if !query}<span class="hint" aria-hidden="true"><Swap what={path.length ? undefined : hint} fit>{#snippet children(hint)}<Text quiet>{hint}</Text>{/snippet}</Swap></span>{/if}
         <input bind:this={input} value={query} aria-label={label} autocomplete="off" spellcheck="false" enterkeyhint="go"
           role="combobox" aria-expanded={open} aria-controls="{id}-list" aria-activedescendant={active}

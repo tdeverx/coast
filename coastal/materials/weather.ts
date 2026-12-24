@@ -24,6 +24,10 @@ export type Ledge = {
   dry: boolean;
   /** How high the snow lies, one for every `tight` px. */
   snow: Float32Array;
+  /** How far it hangs over the edge in the same places, as a share of its height. */
+  lip: Float32Array;
+  /** Makes its drifts its own: no two look alike. */
+  seed: number;
   beads: Bead[];
   trails: Trail[];
   /** When it was last on the screen. */
@@ -50,8 +54,8 @@ export function outline({ box: { width, height }, corner }: Pick<Ledge, 'box' | 
   return off <= 0 ? 0 : round - Math.sqrt(Math.max(0, round * round - off * off));
 }
 
-export function makeLedge(layer: number, now: number): Ledge {
-  return { box: { x: 0, y: 0, width: 0, height: 0 }, corner: 0, layer, share: 1, dry: false, snow: new Float32Array(0), beads: [], trails: [], seen: now };
+export function makeLedge(layer: number, now: number, seed = Math.random() * 100): Ledge {
+  return { box: { x: 0, y: 0, width: 0, height: 0 }, corner: 0, layer, share: 1, dry: false, snow: new Float32Array(0), lip: new Float32Array(0), seed, beads: [], trails: [], seen: now };
 }
 
 export class Weather {
@@ -86,22 +90,31 @@ export class Weather {
     const t = this.now;
     return 9 * Math.sin(t * 0.13) + 7 * Math.sin(t * 0.31 + 2) + 26 * Math.max(0, Math.sin(t * 0.17 + 1) * Math.sin(t * 0.41)) ** 3;
   }
-  /** The highest snow lies: a nested gap at the usual strength. */
-  get most() { return this.sizes.nest * (0.35 + this.strength); }
+  /** The highest snow lies: the top of a drift, most of a gap at the usual strength. */
+  get most() { return this.sizes.gap * (0.25 + this.strength); }
   /** As high as snow can lie there. Uneven, and nothing on the steep part of a corner. */
   #room(ledge: Ledge, i: number) {
     const { width, height } = ledge.box, step = this.sizes.tight, u = Math.min(i * step, width), round = Math.min(ledge.corner, width / 2, height / 2);
     const edge = Math.min(u, width - u), flat = round ? clamp((edge / round - 0.25) / 0.75) : clamp(edge / this.sizes.nest + 0.3);
-    const bumps = 0.82 + 0.12 * Math.sin(u * 0.057 + width) + 0.06 * Math.sin(u * 0.19 + height);
+    // The drifts wander, a few px a minute, so it never settles however long it snows.
+    const bumps = 0.62 + 0.25 * Math.sin(u * 0.041 + ledge.seed + this.now * 0.021) + 0.13 * Math.sin(u * 0.13 + ledge.seed * 3 - this.now * 0.034);
     // What is narrow holds less.
     return this.most * bumps * flat * flat * (3 - 2 * flat) * clamp(width / (4 * this.sizes.gap), 0.4);
   }
 
+  /** Snow hangs over the edge in lobes, some long and some short, with stretches between them where it only just does. */
+  #lip(seed: number, count: number) {
+    return Float32Array.from({ length: count }, (_, i) => {
+      const u = i * this.sizes.tight;
+      return 0.08 + 0.8 * clamp(0.36 + 0.4 * Math.sin(u * 0.067 + seed * 5) + 0.24 * Math.sin(u * 0.029 + seed * 2) + 0.16 * Math.sin(u * 0.21 + seed)) ** 1.4;
+    });
+  }
   /** It stands here now. What moves or changes by itself shakes off its snow, what scrolls takes it along. */
   place(ledge: Ledge, box: Box, scrolls: boolean) {
     const before = ledge.box, step = this.sizes.tight, count = Math.max(2, Math.ceil(box.width / step) + 1);
     const grown = Math.abs(box.width - before.width) + Math.abs(box.height - before.height), gone = scrolls ? 0 : Math.hypot(box.x - before.x, box.y - before.y);
     ledge.box = box;
+    if (ledge.lip.length !== count) ledge.lip = this.#lip(ledge.seed, count);
     if (!before.width) { ledge.snow = new Float32Array(count); return; }
     if (grown + gone > 0.5) this.shake(ledge, clamp((grown + gone) / (3 * this.sizes.gap), 0.03, 0.6));
     if (ledge.snow.length !== count) {
@@ -217,10 +230,11 @@ export class Weather {
 
   /** A flake comes to lie, and makes its spot a little higher. */
   #lie(ledge: Ledge, u: number, r: number) {
-    const at = u / this.sizes.tight, much = 1 + 0.6 * r;
-    for (let i = Math.max(0, Math.floor(at) - 2); i <= Math.min(ledge.snow.length - 1, Math.ceil(at) + 2); i++) {
+    const at = u / this.sizes.tight, much = 1.4 * (1 + 0.6 * r);
+    for (let i = Math.max(0, Math.floor(at) - 4); i <= Math.min(ledge.snow.length - 1, Math.ceil(at) + 4); i++) {
       const room = this.#room(ledge, i);
-      if (ledge.snow[i]! < room) ledge.snow[i] = Math.min(room, ledge.snow[i]! + much * Math.exp(-((i - at) ** 2) / 1.8));
+      // More of it stays where a drift is, so it is uneven from the first flakes on.
+      if (ledge.snow[i]! < room) ledge.snow[i] = Math.min(room, ledge.snow[i]! + (much * room * 1.6 / this.most) * Math.exp(-((i - at) ** 2) / 6));
     }
   }
   #splash(ledge: Ledge, x: number, y: number, u: number) {
@@ -238,7 +252,7 @@ export class Weather {
     const { snow, box } = ledge, { tight, line } = this.sizes, seen = box.y > -box.height && box.y < this.height && box.x < this.width && box.x + box.width > 0;
     if (this.kind === 'snow' && !ledge.dry && this.strength) {
       // It snowed out of sight too, so what scrolls into view is not bare.
-      if (seen) { const away = this.now - ledge.seen; if (away > 1) for (let i = 0; i < snow.length; i++) snow[i] = Math.max(snow[i]!, this.#room(ledge, i) * clamp((away * this.strength) / 75, 0, 0.9)); }
+      if (seen) { const away = this.now - ledge.seen; if (away > 1) for (let i = 0; i < snow.length; i++) snow[i] = Math.max(snow[i]!, this.#room(ledge, i) * clamp((away * this.strength) / 40, 0, 0.9)); }
     } else for (let i = 0; i < snow.length; i++) if (snow[i]) snow[i] = Math.max(0, snow[i]! - dt * (this.kind === 'rain' ? 2.2 : 9));
     if (!seen) { if (ledge.beads.length || ledge.trails.length) { ledge.beads = []; ledge.trails = []; } return; }
     ledge.seen = this.now;
@@ -249,7 +263,10 @@ export class Weather {
     }
     // And it rounds off with time.
     for (let i = 1, before = snow[0]!; i < snow.length - 1; i++) { const was = snow[i]!; snow[i] = was + ((before + snow[i + 1]!) / 2 - was) * Math.min(1, dt * 0.9); before = was; }
-    if (this.kind === 'snow') for (let i = 0; i < snow.length; i++) { const room = this.#room(ledge, i); if (snow[i]! > room) snow[i] = Math.max(room, snow[i]! - dt * 6); }
+    // Fine snow, too small to see, gets everywhere: also to what lies in the lee of something else.
+    if (this.kind === 'snow') for (let i = 0; i < snow.length; i++) { const room = this.#room(ledge, i); if (snow[i]! > room) snow[i] = Math.max(room, snow[i]! - dt * 6); else if (!ledge.dry && snow[i]! < room * 0.6) snow[i]! += (dt * this.strength * 0.2 * room) / this.most; }
+    // Now and then a lump gets too heavy and comes down.
+    if (this.kind === 'snow' && !ledge.dry && chance() < dt * 0.012) { const i = Math.floor(chance() * snow.length); if (snow[i]! > this.most * 0.6) this.shake(ledge, 0.55, i * tight); }
 
     const wet = this.kind === 'rain' && !ledge.dry;
     // Rain on the face of it, and not only along the top.

@@ -10,9 +10,11 @@
   import type { Attachment } from 'svelte/attachments';
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
+  import { useAside } from './aside.svelte';
   import Swap from '../materials/Swap.svelte';
   import { together } from '../materials/together';
-  let { title, href, list = false, shown = '', at = 0, end, instead, children: content }: {
+  const side = useAside();
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -24,6 +26,8 @@
     at?: number;
     /** What chooses between the rows, beside the title. Under it where that is too narrow. */
     end?: Snippet;
+    /** What chooses says it all, so the title is only heard. */
+    alone?: boolean;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
     children: Snippet<[shown: string]>;
@@ -39,8 +43,8 @@
   };
 </script>
 
-<section aria-label={title}>
-  <div class="title">{#if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
+<section class:railed={side.rail} aria-label={title}>
+  <div class="title">{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'}>{@render content(now.shown)}</div>{:else}
@@ -50,12 +54,14 @@
 </section>
 
 <style>
-  section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
+  /* It ends clear of a `Rail`, where there is one. A row goes on under it. */
+  section { --end: var(--space-edge); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
+  .railed { --end: calc(2 * var(--space-edge) + var(--size-control)); }
   h2 { margin: 0; font: inherit; }
-  .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge); }
+  .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   .end { min-width: 0; max-width: 100%; pointer-events: auto; }
-  .instead { padding-inline: var(--space-edge); }
-  .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge); }
+  .instead { padding-inline: var(--space-edge) var(--end); }
+  .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   .whole { grid-template-columns: minmax(0, 1fr); }
   .row {
     display: flex;
@@ -64,8 +70,8 @@
     /* What scrolls cuts off what stands out of it, so there is room for glass that lifts or is pulled at. It takes no space. */
     margin-block: calc(-1 * var(--space-gap));
     padding-block: var(--space-gap);
-    padding-inline: var(--space-edge);
-    scroll-padding-inline: var(--space-edge);
+    padding-inline: var(--space-edge) var(--end);
+    scroll-padding-inline: var(--space-edge) var(--end);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;

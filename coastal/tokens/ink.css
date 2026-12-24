@@ -4,7 +4,7 @@
    rest      70%  anything you can press
    press     60%  held down, and a little out of focus
    quiet     60%  the line under something, never more than what it stands in
-   off       40%  cannot be used now, or is busy
+   off       40%  cannot be used now, is busy, or another one beside it is picked
    What can be pressed says which with `data-ink` (`inkOf` in materials/answer.svelte.ts). Each text and icon (`data-share`) lets its own ink through,
    so levels never pile up when things nest, and a picture or glass in between keeps all of itself. */
 :root { --share: 100%; --share-quiet: var(--opacity-shade); --soft: none; }

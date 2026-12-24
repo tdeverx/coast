@@ -18,6 +18,7 @@
   import Sky from '../materials/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
+  import { useAside } from './aside.svelte';
   import { provideCorner, type InCorner } from './corner';
   import { flies, through, useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
@@ -47,7 +48,7 @@
     /** The `Pill`. */
     children: Snippet;
   } = $props();
-  const { fade, follow, share } = useMotion(), flight = useFlight();
+  const { fade, follow, share } = useMotion(), flight = useFlight(), aside = useAside();
   const SIDES = ['left', 'top', 'width', 'height'] as const;
   /** How far open it is before there is room for what comes out. */
   const ROOM = { film: 0.4, song: 0.7 };
@@ -67,6 +68,7 @@
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
   const stays = $derived(here && pinned && !small && sizes.panel > 0);
+  $effect(() => { aside.past = !here ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && !small && !corner.saying);
   $effect(() => { over = small && open; });

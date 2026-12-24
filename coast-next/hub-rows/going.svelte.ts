@@ -1,93 +1,99 @@
-// What is going on, all made up. What each kind can do follows Coast: a party is joined, left or declined, someone who is Open
-// is joined without an invite (not in Coast yet), a request is approved, declined or cancelled, Backstage counts who is watching.
-import type { Face, IconName, NoteAction, NoteContent } from '../../coastal';
+// What is going on, all made up. What each kind can do follows Coast: a party is joined, left or declined, an invite is taken back, a request is approved, declined or cancelled, Backstage counts who is watching.
+import type { Face, NoteAction, NoteContent } from '../../coastal';
 import { from } from '../for-you/media';
+import type { Running } from '../settings/running.svelte';
+import { capped, requests } from '../settings/server/waits';
 
 const pictures = { ...import.meta.glob('../notes/faces/*.svg', { eager: true, query: '?url', import: 'default' }), ...import.meta.glob('../hub/faces/*.svg', { eager: true, query: '?url', import: 'default' }) } as Record<string, string>;
-const face = (name: string): Face => ({ name, art: Object.entries(pictures).find(([path]) => path.endsWith(`/${name.toLowerCase()}.svg`))![1] });
+const face = (name: string): Face => ({ name, art: Object.entries(pictures).find(([path]) => path.endsWith(`/${name.toLowerCase()}.svg`))?.[1] });
 const film = (id: string) => from(0).find((title) => title.id === id)!;
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 
-type Party = { id: string; film: string; with: string[]; how: 'asked' | 'open' | 'in' | 'joined'; before?: 'asked' | 'open'; paused?: boolean };
-type Ask = { id: string; film: string; who: string; said?: 'Approved' | 'Declined' };
+type Party = { id: string; film: string; with: string[]; how: 'asked' | 'sent' | 'in' | 'joined'; before?: 'asked'; paused?: boolean };
 type Mine = { film: string; state: 'Ready to watch' | 'Waiting for an answer' | 'On its way' };
 
-/** How long an answer can be taken back. */
-const undoable = 4000;
-/** More than this and the rest waits behind one row. In Coast that will lead to the page of requests, here it shows them. */
-const most = 3;
+/** You are in it. */
+const on = ({ how }: Party) => how === 'in' || how === 'joined';
+
+/** How long a friend takes to come. */
+const arrives = 4000;
 
 export class Going {
-  parties = $state.raw<Party[]>([{ id: 'ferry', film: 'night-ferry', with: ['Joss', 'Devi'], how: 'asked' }, { id: 'mira', film: 'saltglass', with: ['Mira'], how: 'open' }]);
-  asks = $state.raw<Ask[]>([
-    { id: 'amber', film: 'amber-route', who: 'Rowan' }, { id: 'low', film: 'low-sun', who: 'June' },
-    { id: 'winter', film: 'winterkeep', who: 'Sol' }, { id: 'parallax', film: 'parallax-motel', who: 'Pip' },
-  ]);
+  parties = $state.raw<Party[]>([{ id: 'ferry', film: 'night-ferry', with: ['Joss', 'Devi'], how: 'asked' }]);
   mine = $state.raw<Mine[]>([{ film: 'winterkeep', state: 'Ready to watch' }, { film: 'amber-route', state: 'Waiting for an answer' }]);
   watching = $state(3);
-  down = $state(false);
+  /** All requests are in sight. In Coast the row for the rest will lead to the page of requests, here it shows them. */
   all = $state(false);
-  #timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  /** Everything for whoever is in use. Who runs the server also answers requests and sees Backstage. */
-  notes(who: string, news: number, backstage: () => void): NoteContent[] {
-    if (who === 'backstage') return [...this.#answers(), this.#server()];
-    const parties = this.parties.map((party) => this.#party(party));
-    return who === 'morgan' ? [...parties, ...this.#answers(), this.#server(backstage, news)] : [...parties, ...this.mine.map((one) => this.#own(one))];
+  /** `onin` hears which film you are in a party for, so that an invite to it elsewhere is answered too. */
+  constructor(readonly running: Running, private onin: (film: string) => void = () => {}) {}
+
+  /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. */
+  pinned(role: 'owner' | 'admin' | 'member', news: number, backstage: () => void): NoteContent[] {
+    return [...this.parties.map((party) => this.#party(party)), ...(role === 'member' ? [] : [this.#server(backstage, news)])];
+  }
+  /** The owner answers requests, everyone else sees what became of their own. */
+  notes(role: 'owner' | 'admin' | 'member'): NoteContent[] {
+    return role === 'owner' ? capped(requests(this.running), this.all, { icon: 'ticket', title: 'Requests', open: () => { this.all = true; } }) : this.mine.map((one) => this.#own(one));
   }
 
   #party(party: Party): NoteContent {
     const { id, how } = party, { name, wide } = film(party.film), [first] = party.with;
-    const line = { asked: `${first} saved you a seat`, open: `${first} is open`, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
-    const inside = how === 'in' || how === 'joined';
-    const actions: NoteAction[] = inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', main: true, run: () => this.#join(party) }];
+    const line = { asked: `${first} saved you a seat`, sent: `Waiting for ${and(party.with)}`, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
+    const inside = on(party);
+    const actions: NoteAction[] = how === 'sent' ? [{ text: `Take back your invite to ${name}`, icon: 'close', run: () => this.#drop(party) }] : inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', main: true, run: () => this.#join(party) }];
     // They are watching along with you, so you still have the controls.
     if (how === 'joined') actions.unshift({ text: party.paused ? 'Play' : 'Pause', icon: party.paused ? 'play' : 'pause', run: () => this.#swap({ ...party, paused: !party.paused }) });
     if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', run: () => this.#drop(party) });
     return { id: `party-${id}`, title: name, line, art: wide, faces: (how === 'asked' ? [first] : party.with.slice(0, 2)).map(face), actions };
   }
   #swap(party: Party) { this.parties = this.parties.map((one) => (one.id === party.id ? party : one)); }
-  /** One party at a time, so joining one leaves the other. */
-  #join(party: Party) {
-    for (const other of this.parties) if (other.id !== party.id && (other.how === 'in' || other.how === 'joined')) this.#leave(other);
-    this.#swap({ ...party, how: 'in', before: party.how === 'open' ? 'open' : 'asked' });
-  }
+  #join(party: Party) { this.#arrive({ ...party, how: 'in', before: 'asked' }); }
+  /** Says yes to an invite, wherever it was answered. */
+  accept = (film: string, names: string[]) => { if (this.inside?.film !== film) this.#join(this.parties.find((one) => one.film === film) ?? { id: `new-${this.#next++}`, film, with: names, how: 'asked' }); };
   #leave(party: Party) { if (party.before) this.#swap({ ...party, how: party.before, before: undefined }); else this.#drop(party); }
   #drop(party: Party) { this.parties = this.parties.filter(({ id }) => id !== party.id); }
 
-  #answers(): NoteContent[] {
-    const shown = this.asks.slice(0, this.all ? undefined : most), rest = this.asks.length - shown.length;
-    const notes = shown.map((ask): NoteContent => {
-      const { name, wide } = film(ask.film);
-      return { id: `ask-${ask.id}`, title: name, line: ask.said ?? `${ask.who} asked for it`, art: wide, faces: [face(ask.who)], actions: ask.said
-        ? [{ text: 'Undo', run: () => this.#say(ask) }]
-        : [{ text: `Approve ${name}`, icon: 'check' as IconName, main: true, run: () => this.#say(ask, 'Approved') }, { text: `Decline ${name}`, icon: 'close' as IconName, run: () => this.#say(ask, 'Declined') }] };
-    });
-    return rest ? [...notes, { id: 'asks', icon: 'ticket', title: 'Requests', line: `${rest} more waiting`, open: () => { this.all = true; } }] : notes;
-  }
-  #say(ask: Ask, said?: Ask['said']) {
-    clearTimeout(this.#timers.get(ask.id));
-    this.asks = this.asks.map((one) => (one.id === ask.id ? { ...one, said } : one));
-    if (said) this.#timers.set(ask.id, setTimeout(() => { this.asks = this.asks.filter(({ id }) => id !== ask.id); }, undoable));
-  }
   #own({ film: id, state }: Mine): NoteContent {
     const { name, wide } = film(id), done = () => { this.mine = this.mine.filter((one) => one.film !== id); };
     const action: NoteAction[] = state === 'Ready to watch' ? [{ text: `Play ${name}`, icon: 'play', run: done }] : state === 'Waiting for an answer' ? [{ text: `Cancel ${name}`, icon: 'close', run: done }] : [];
     return { id: `mine-${id}`, title: name, line: state, art: wide, actions: action };
   }
-  #server(open?: () => void, news?: number): NoteContent {
-    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: open ? 'Backstage' : 'Server', line: 'Jellyfin stopped answering', news, open }
-      : { id: 'server', icon: 'server', title: open ? 'Backstage' : 'Server', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news, open };
+  #server(open: () => void, news: number): NoteContent {
+    return this.running.down ? { id: 'server', icon: 'warning', tone: 'warning', title: 'Backstage', line: 'Jellyfin stopped answering', news, open }
+      : { id: 'server', icon: 'server', title: 'Backstage', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news, open };
   }
+
+  /** What is on between you and a friend, as the row that says so. */
+  about = (name: string) => { const party = this.parties.find((one) => one.with.includes(name)); return party && this.#party(party); };
+  /** The party you are in. */
+  readonly inside = $derived(this.parties.find(on));
+  /** The same as it is said, for as long as it lasts. */
+  readonly party = $derived(this.inside && this.#party(this.inside));
+  /** Straight in with a friend who is Open. The one that invited you to the same is that party too. */
+  along = (film: string, name: string) => this.#arrive({ id: `along-${this.#next++}`, film, with: [name], how: 'in' });
+  /** Asks a friend along: to the party you are in, or to a new one. Here they always come. */
+  invite = (id: string, name: string) => {
+    const here = this.inside?.film === id ? this.inside : undefined;
+    if (here) return this.#swap({ ...here, with: [...here.with, name] });
+    const party: Party = { id: `sent-${this.#next++}`, film: id, with: [name], how: 'sent' };
+    this.#arrive(party);
+    setTimeout(() => { if (this.parties.some((one) => one.id === party.id)) this.#arrive({ ...party, how: 'joined' }); }, arrives);
+  };
 
   // For trying it.
   #next = 0;
-  invite = () => this.#arrive({ id: `new-${this.#next++}`, film: 'hollow-tide', with: ['Wren', 'Theo'], how: 'asked' });
+  asked = () => this.#arrive({ id: `new-${this.#next++}`, film: 'hollow-tide', with: ['Wren', 'Theo'], how: 'asked' });
   /** You are Open, so nobody needs an invite to join what you are watching. */
   company = () => this.#arrive({ id: `new-${this.#next++}`, film: 'kestrel-station', with: ['Ana'], how: 'joined' });
+  /** One party at a time, so being in one leaves the other. It stands before any invite, so one from further down goes from there and comes in at the top. */
   #arrive(party: Party) {
-    if (party.how === 'joined') for (const other of this.parties) if (other.how === 'in' || other.how === 'joined') this.#leave(other);
-    this.parties = [party, ...this.parties.filter((one) => one.film !== party.film)];
+    const others = () => this.parties.filter((one) => one.film !== party.film && one.id !== party.id);
+    if (!on(party)) { this.parties = [...others().filter(on), party, ...others().filter((one) => !on(one))]; return; }
+    for (const other of this.parties) if (on(other)) this.#leave(other);
+    const first = this.parties.findIndex(({ id }) => id === party.id) < 1;
+    this.parties = [first ? party : { ...party, id: `in-${this.#next++}` }, ...others()];
+    this.onin(party.film);
   }
-  ask = () => { this.asks = [{ id: `new-${this.#next++}`, film: 'understory', who: 'Rowan' }, ...this.asks.filter((one) => one.film !== 'understory')]; };
+  ask = () => { const { running } = this; running.pending = [{ id: `new-${this.#next++}`, title: film('understory'), who: 'rowan' }, ...running.pending.filter(({ title }) => title.id !== 'understory')]; };
 }

@@ -31,9 +31,9 @@
 {#snippet content()}
   <Page hero={lead}>
     <Section title="Say it with" list>
-      <Surface shape="round" pressed={way === 'both'} onclick={() => (way = 'both')}><Text>What suits it</Text></Surface>
-      <Surface shape="round" pressed={way === 'pill'} onclick={() => (way = 'pill')}><Text>Pill</Text></Surface>
-      <Surface shape="round" pressed={way === 'caption'} onclick={() => (way = 'caption')}><Text>Caption</Text></Surface>
+      <Button label="What suits it" pressed={way === 'both'} onclick={() => (way = 'both')} />
+      <Button label="Pill" pressed={way === 'pill'} onclick={() => (way = 'pill')} />
+      <Button label="Caption" pressed={way === 'caption'} onclick={() => (way = 'caption')} />
     </Section>
     {#each groups as group (group.title)}
       <Section title={group.title} list>{#each group.kinds as kind (kind.note.id)}<Surface size="row" nest><Note note={row(kind)} /></Surface>{/each}</Section>

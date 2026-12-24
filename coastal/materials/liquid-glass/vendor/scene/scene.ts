@@ -1662,7 +1662,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       : "";
     const opticsKey = optics
       ? "|" + [
-          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.progressiveFalloff?.join(), optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
+          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.progressiveOver, optics.progressiveSliver?.join(), optics.progressiveFalloff?.join(), optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
           optics.bezel, optics.falloff, optics.bend, optics.dispersion,
           optics.shine, optics.sheen, optics.lightAngle, optics.shadow, optics.rimProfile,
           optics.shadowBlur, optics.shadowSpread, optics.shadowX, optics.shadowY,
@@ -2507,7 +2507,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       cssRadii: null,
       styleDirty: true,
       surfaceParent: null,
-      still: !!element.closest("[data-lg-still]"),
+      still: !!element.closest("[data-lg-still], [data-lg-live]")?.hasAttribute("data-lg-still"),
       radii: capsuleRadii({ width: 0, height: 0 }),
       size: { width: 0, height: 0 },
       border: { left: 0, top: 0 },

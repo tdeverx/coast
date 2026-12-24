@@ -11,12 +11,15 @@
   import Note from './Note.svelte';
   import { called, reads, rowsAfter, type NoteContent, type Row } from './note';
   import Surface from './Surface.svelte';
+  import Text from './Text.svelte';
   import { resized } from '../materials/resized';
-  let { notes, label }: {
+  let { notes, label, named = false }: {
     /** In the order they stand. Take one out and it leaves, hand over a new one with the same `id` and it changes. */
     notes: NoteContent[];
     /** What a screen reader calls them together. */
     label: string;
+    /** Says the label over them, where everyone reads it, like the title of `Cells`. */
+    named?: boolean;
   } = $props();
   const { follow } = useMotion();
   let rows = $state.raw<Row[]>(untrack(() => notes.map((note) => ({ note, here: true, open: true }))));
@@ -50,18 +53,23 @@
   const closed = (id: string) => { rows = rows.filter((row) => row.note.id !== id || row.open); };
 </script>
 
-<div bind:this={list} role="list" aria-label={label}>
+{#snippet all()}<div bind:this={list} role="list" aria-label={label}>
   <Group gap="gap" down>
     {#each rows as row (row.note.id)}
       <div class="place" role="listitem" data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', () => closed(row.note.id))}>
-        <Surface material="glass" size="row" nest holds={!!row.note.open} art={row.note.art} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
+        <Surface material="glass" size="row" nest interactive holds={!!row.note.open} art={row.note.art} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
           <Swap id={reads(row.note)} what={row.note} fit={false}>{#snippet children(note)}<Note short note={plain(note)} />{/snippet}</Swap>
         </Surface>
       </div>
     {/each}
   </Group>
-</div>
+</div>{/snippet}
+
+{#if named}<div class="named"><div class="beside" data-ends="all" data-arrives><Text as="h3">{label}</Text></div>{@render all()}</div>{:else}{@render all()}{/if}
 
 <style>
+  .named { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-nest); }
+  /* It starts where the words of any other title in a side do. */
+  .beside { --outer-ink: var(--space-gap); }
   .place { --room: 0px; margin-block-end: var(--room); }
 </style>

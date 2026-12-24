@@ -199,6 +199,10 @@ export interface Material {
   readonly progressiveAngle?: number;
   /** -1 builds the blur early; +1 holds clear longer. */
   readonly progressiveCurve?: number;
+  /** Coast: how much of its strong end is past the edge of the screen, CSS px. The curve is complete before that. */
+  readonly progressiveOver?: number;
+  /** Coast: a blur that is a sliver first and grows into the whole where it stands: how deep the sliver is in CSS px, how much of it there is, and how far it is on its way to the whole, both from 0 to 1. */
+  readonly progressiveSliver?: readonly [number, number, number];
   /** Coast: lets the blur's opacity fall off towards a side, on the same curve: left, top, right, bottom, in multiples of the blur's own depth. */
   readonly progressiveFalloff?: readonly [number, number, number, number];
   /** Experimental optical microtexture strength, 0..1. */

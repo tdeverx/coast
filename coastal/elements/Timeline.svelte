@@ -44,14 +44,14 @@
   /** Holds on to a place while what is in it gets its size. Someone who scrolls lets go of it. */
   let anchor: 'looked' | 'now' | undefined, theirs = false, gliding = false, stood = 0, stop = () => {};
   /** How much of the scroller lies under a blur, above and below. */
-  function under() {
+  function hidden() {
     const style = getComputedStyle(scroller!);
     return { top: parseFloat(style.scrollPaddingTop) || 0, bottom: parseFloat(style.scrollPaddingBottom) || 0 };
   }
   const end = () => scroller!.scrollHeight - scroller!.clientHeight;
   function target() {
     const line = anchor === 'looked' && list?.place('looked');
-    return Math.min(end(), line ? line.top - under().top : Infinity);
+    return Math.min(end(), line ? line.top - hidden().top : Infinity);
   }
   /** Someone took over. At the very end it holds on again. */
   function moved() {
@@ -71,7 +71,7 @@
   }
   function look() {
     if (!scroller || !shown) return;
-    const foot = scroller.scrollTop + scroller.clientHeight - under().bottom, last = end() - scroller.scrollTop <= 1;
+    const foot = scroller.scrollTop + scroller.clientHeight - hidden().bottom, last = end() - scroller.scrollTop <= 1;
     const below = (id: string) => { const line = !last && list?.place(id); return !!line && line.top + line.high > foot + 1; };
     const far = below('now');
     ahead = below('looked') ? fresh : far ? 0 : undefined;
@@ -140,7 +140,7 @@
     {:else if line.kind === 'moment'}
       {@const { note, at } = line.moment}
       {@render when(at, line.moment.waits ? short(at, minute) : undefined)}<Dot full={line.fresh} />
-      <Surface material="glass" size="panel" nest art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
+      <Surface material="glass" size="panel" nest interactive art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
         <Swap id={reads(note)} what={note}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
       </Surface>
     {:else}{@render when(line.at)}<Dot full /><Text as="h2" role="title">{line.kind === 'now' ? 'Now' : 'Last looked'}</Text>{/if}

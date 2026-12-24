@@ -1,13 +1,14 @@
 <!-- The whole hub: who you are and switching, what is going on, and Activity behind the bell that breaks off from the pill, and Settings behind the button in the corner of the foot. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Bar, Edge, Frame, Hero, Icon, Card, Page, Section, Stack, Surface, Text } from '../../coastal';
+  import { Bar, Edge, Frame, Hero, Icon, Card, Page, screen, Section, Stack, Surface, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import type { History } from '../activity/history.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';
   import { Hub, type HubPlace } from './sidebar.svelte';
   import HubPill from './HubPill.svelte';
+  import HubRail from './HubRail.svelte';
   import HubSide from './HubSide.svelte';
   import { start } from './people';
 
@@ -25,6 +26,7 @@
   const hub = new Hub();
   untrack(() => { hub.open = open; hub.who = switching; hub.place = at; });
   $effect(() => () => hub.stop());
+  const rail = $derived(!!hub.settings.now.rail && !screen.phone);
   const titles = $derived(from(start[hub.me]));
 </script>
 
@@ -40,10 +42,10 @@
   <Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}{#if first}{@render first(hub.history)}{:else}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/if}{/snippet}</Bar>
 {/snippet}
 
-{#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={hub.open} {rail} />{/snippet}
 
-{#snippet side()}<HubSide {hub} />{/snippet}
-{#snippet pill()}<HubPill {hub} />{/snippet}
+{#snippet side()}<HubRail {hub} there={rail} /><HubSide {hub} />{/snippet}
+{#snippet pill()}<HubPill {hub} upright={rail} />{/snippet}
 
 <Frame {content} {bar} {blur} hub={side} {pill} />
 <FrameRate />
