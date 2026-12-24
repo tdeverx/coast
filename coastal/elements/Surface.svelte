@@ -1,0 +1,89 @@
+<!--
+  Anything with a body, made of one of the materials.
+  Nesting works itself out: inside a surface, the corner is the outer one minus the gap, and so is the height.
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import Material from '../materials/liquid-glass/Material.svelte';
+  import { drawn } from '../materials/materials';
+
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, label, pressed, onclick, children }: {
+    /** Liquid glass, progressive blur, or a plain tint. */
+    material?: 'glass' | 'blur' | 'fill';
+    /** Where the blur is strongest. Only for blur. */
+    edge?: 'top' | 'right' | 'bottom' | 'left';
+    /** The system's corner, a capsule, or a circle. */
+    shape?: 'corner' | 'round' | 'circle';
+    /** One control high, a row that can hold a control, or as tall as what is inside. */
+    size?: 'control' | 'row' | 'panel';
+    /** Leaves the nested gap round what is inside, for things with a shape of their own. */
+    nest?: boolean;
+    /** For a screen reader, when there is no text inside. */
+    label?: string;
+    /** On or off, for anything that switches. */
+    pressed?: boolean;
+    /** Makes it a button. Every surface then answers the pointer the same way. */
+    onclick?: (event: MouseEvent) => void;
+    children?: Snippet;
+  } = $props();
+  const as = $derived(onclick ? 'button' as const : 'div' as const);
+  // Spelled out twice on purpose: spreading an object into Material resets the element it holds, and the glass goes with it.
+</script>
+
+{#snippet inside()}<span class="inside">{@render children?.()}</span>{/snippet}
+
+{#if material !== 'fill'}
+  <Material {as} class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
+    data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} options={drawn(material, edge)}>{@render inside()}</Material>
+{:else}
+  <svelte:element this={as} class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
+    data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} role={onclick ? 'button' : undefined} type={onclick ? 'button' : undefined}>{@render inside()}</svelte:element>
+{/if}
+
+<style>
+  :global(.coastal-surface) {
+    --corner: var(--outer-corner, var(--radius));
+    --height: var(--outer-height, var(--size-control));
+    position: relative;
+    display: block;
+    pointer-events: auto;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--corner);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+  }
+  :global(.coastal-surface[data-size='row']) { --height: var(--height-row); }
+  :global(.coastal-surface[data-size='panel']) { --height: 0px; }
+  :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
+  :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--height); }
+  :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
+  /* Until the renderer is ready, or when there is none. */
+  :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
+  :global(.coastal-surface[data-press]) { cursor: pointer; }
+
+  .inside {
+    display: flex;
+    align-items: center;
+    gap: var(--space-nest);
+    min-height: var(--height);
+    padding-inline: var(--space-gap);
+    border-radius: inherit;
+    transition: background var(--motion);
+  }
+  :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
+  :global(.coastal-surface[data-size='panel']) > .inside { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
+  :global(.coastal-surface[data-nest]) > .inside {
+    --outer-corner: max(0px, calc(var(--corner) - var(--space-nest)));
+    --outer-height: calc(var(--height) - 2 * var(--space-nest));
+    padding: var(--space-nest);
+  }
+  :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
+  @media (hover: hover) {
+    :global(.coastal-surface[data-press]:hover) > .inside { background: var(--fill-hover); }
+  }
+</style>

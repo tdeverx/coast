@@ -1,0 +1,29 @@
+# Surface
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Anything with a body, made of one of the materials. Nesting works itself out: inside a surface, the corner is the outer one minus the gap, and so is the height.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `material` | `'glass' \| 'blur' \| 'fill'` | `'fill'` | Liquid glass, progressive blur, or a plain tint. |
+| `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
+| `shape` | `'corner' \| 'round' \| 'circle'` | `'corner'` | The system's corner, a capsule, or a circle. |
+| `size` | `'control' \| 'row' \| 'panel'` | `'control'` | One control high, a row that can hold a control, or as tall as what is inside. |
+| `nest` | `boolean` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. |
+| `label` | `string` |  | For a screen reader, when there is no text inside. |
+| `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
+| `children` | `Snippet` |  |  |
+
+<!-- /options -->
+
+## Use
+
+Anything with a body: a button, a row, a panel, a pill. Before making a new piece, see if it is one of these.
+
+```svelte
+<Surface material="glass" shape="round" nest label="Your hub" onclick={open}><Surface shape="circle" /></Surface>
+```
+
+Corners and heights nest by themselves. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.
