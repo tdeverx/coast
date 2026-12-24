@@ -9,7 +9,7 @@ type Own = Pick<NoteContent, 'own'>;
 export class Talk {
   notes = $state.raw<NoteContent[]>([]);
 
-  /** An invite that was sent away without an answer. The pill keeps its clock. */
+  /** The activity: an invite that was sent away without an answer. The pill keeps its clock. */
   waiting = $state.raw<NoteContent>();
   #count = setInterval(() => {
     for (const note of this.notes) if (note.left) this.#change(note.id, { left: note.left - 1 });
@@ -30,7 +30,7 @@ export class Talk {
     this.notes = [note, ...this.notes.filter(({ id }) => id !== note.id)];
     if (note.done === 0) this.#work(note.id);
   }
-  leave = (note: NoteContent) => { if (note.left) this.waiting = note; this.notes = this.notes.filter(({ id }) => id !== note.id); };
+  leave = (note: NoteContent) => { if (note.left && note.id !== this.waiting?.id) this.waiting = note; this.notes = this.notes.filter(({ id }) => id !== note.id); };
   stop() { clearInterval(this.#count); }
 
   #change(id: string, change: Partial<NoteContent>) { this.notes = this.notes.map((note) => (note.id === id ? { ...note, ...change } : note)); }

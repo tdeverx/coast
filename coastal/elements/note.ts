@@ -46,6 +46,8 @@ export type NoteContent = {
 
 /** The same words said again are the same thing. New words are a new thing to say. */
 export const saying = (note: NoteContent) => `${note.id}: ${note.title}`;
+/** Something that is still going on: it counts down, or it is on its way. */
+export const live = (note: NoteContent) => note.left !== undefined || note.done !== undefined;
 /** 252 seconds are 4:12, and 5127 are 1:25:27. */
 export const clock = (seconds: number) => {
   const two = (part: number) => String(Math.floor(part)).padStart(2, '0'), hours = Math.floor(seconds / 3600);
