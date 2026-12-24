@@ -6,10 +6,12 @@
   import { untrack } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field, Picker, Switch } from '../../coastal';
   import { people } from '../hub/people';
-  import type { Kind } from './badges';
+  import type { Made } from './badges';
+  import { words } from './titles';
   import { mine } from './yours.svelte';
-  let { ask, name, id, kind, seasons, onclose }: { ask: Ask; name: string; id: string; kind: Kind; /** Which seasons to ask for. */ seasons: number[]; onclose: () => void } = $props();
+  let { ask, name, id, kind, seasons, onclose }: { ask: Ask; name: string; id: string; kind: Made; /** Which seasons to ask for. */ seasons: number[]; onclose: () => void } = $props();
   let open = $state(true);
+  const say = $derived(words[kind]);
   const close = () => { open = false; };
   const set = (change: Parameters<typeof mine.set>[1]) => { mine.set(id, change); close(); };
 
@@ -25,9 +27,9 @@
   const sure: Partial<Record<Ask, { title: string; message: string; no?: string; yes: string; safe?: boolean; run: () => void }>> = untrack(() => ({
     cancel: { title: 'Cancel this request?', message: `${name} is no longer asked for.`, no: 'Keep it', yes: 'Cancel request', run: () => set({ request: undefined }) },
     decline: { title: 'Decline this request?', message: `Whoever asked for ${name} hears about it.`, yes: 'Decline', run: () => set({ request: 'declined' }) },
-    unwatch: { title: 'Mark as not watched?', message: `Your place in ${name} goes. When you watched it stays in your history.`, yes: 'Mark as not watched', safe: true, run: () => set({ watched: false, left: undefined }) },
-    reset: { title: 'Forget your place?', message: `${name} starts from the beginning again. What you watched stays in your history.`, yes: 'Forget', run: () => set({ left: undefined, behind: undefined }) },
-    history: { title: 'Remove from history?', message: `Every time you ${kind === 'album' ? 'listened to' : 'watched'} ${name} goes. Your rating stays.`, yes: 'Remove', run: () => set({ watched: false, last: undefined, again: undefined }) },
+    unwatch: { title: `Mark as not ${say.done}?`, message: `Your place in ${name} goes. When you ${say.done} it stays in your history.`, yes: `Mark as not ${say.done}`, safe: true, run: () => set({ watched: false, left: undefined }) },
+    reset: { title: 'Forget your place?', message: `${name} starts from the beginning again. Your history stays.`, yes: 'Forget', run: () => set({ left: undefined, behind: undefined }) },
+    history: { title: 'Remove from history?', message: `Every time you ${say.done} ${name} goes. Your rating stays.`, yes: 'Remove', run: () => set({ watched: false, last: undefined, again: undefined }) },
   }));
   const question = $derived(sure[ask]);
 </script>
@@ -44,10 +46,10 @@
   </Dialog>
 {:else if ask === 'watched' || ask === 'again'}
   {@const again = ask === 'again'}
-  <Dialog bind:open title={again ? `Watch ${name} again` : kind === 'album' ? `Log ${name}` : `Mark ${name} as watched`} message={again ? 'Only what you watch from then on counts. Your history stays.' : undefined} {onclose}
+  <Dialog bind:open title={again ? `${say.verb} ${name} again` : kind === 'album' ? `Log ${name}` : `Mark ${name} as ${say.done}`} message={again ? 'Only what comes after that counts. Your history stays.' : undefined} {onclose}
     onsend={() => { if (again) set({ again: at() }); else if (kind === 'album') set({ last: at() }); else { mine.watched(id, at()); close(); } }}>
     <Cells material="fill">{@render when()}</Cells>
-    {#snippet actions()}{@render back()}<Button tinted submit label={again ? 'Start' : kind === 'album' ? 'Log it' : 'Mark as watched'} />{/snippet}
+    {#snippet actions()}{@render back()}<Button tinted submit label={again ? 'Start' : kind === 'album' ? 'Log it' : say.mark} />{/snippet}
   </Dialog>
 {:else if ask === 'plan'}
   <Dialog bind:open title={`Plan ${name}`} {onclose} onsend={() => set({ planned: at() })}>

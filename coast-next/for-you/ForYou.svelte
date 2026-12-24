@@ -1,11 +1,12 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Caption, Cell, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import type { Kind as CardKind } from '../card/badges';
   import { row, type Shown } from '../card/titles';
   import Title from '../card/Title.svelte';
+  import TitleMenu from '../card/TitleMenu.svelte';
   import { mine } from '../card/yours.svelte';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
@@ -14,7 +15,7 @@
   import { brief, urgent, week, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { featured, heroOf, title as known, wideOf } from '../search/brain/library';
+  import { factsOf, featured, heroOf, madeOf, title as known, wideOf } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { from, film } from './media';
@@ -67,16 +68,16 @@
 
 <svelte:window onkeydown={search.shortcut} />
 
-{#snippet more()}
-  <Cell icon="play" label="Play" onclick={() => (search.playing = heroes[lead])} />
-  <Cell icon="plus" label="Add to a list" onclick={() => {}} />
-  <Cell icon="share" label="Share" onclick={() => {}} />
-{/snippet}
 {#snippet actions(it: Featured)}
   <Button material="clear" icon="info" label="Learn more" onclick={() => search.go({ world: 'watch', page: 'For You', title: it.id })} />
   <Button bare material="none" icon="bookmark" label="Keep for later" pressed={search.later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => keep(it.id)} />
   <Button bare material="none" icon="heart" label="Like" pressed={!!mine.of(it.id).liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(it.id, { liked: !mine.of(it.id).liked })} />
-  <Button bare material="none" icon="more" label="More" menu={more} />
+  {@const item = known(it.id)}
+  {#if item}
+    <TitleMenu title={item} kind={madeOf(item)} now={{ ...factsOf(item), ...mine.of(it.id), saved: search.later.includes(it.id) }} here={item.here} owner={hub.me === 'morgan'} featured onopen={() => open(it.id)} onplay={(start) => play(it.id, start)} onsave={() => keep(it.id)} onfeature={() => feature(it.id)}>
+      {#snippet children(menu)}<Button bare material="none" icon="more" label="More" {menu} />{/snippet}
+    </TitleMenu>
+  {/if}
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->

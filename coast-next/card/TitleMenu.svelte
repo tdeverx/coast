@@ -1,16 +1,16 @@
 <!--
-  Everything you can do with a title, as the menu of its card. The same as the card's menu in Coast today.
-  It stands round the card and not in the menu, because a menu goes away and what it asks has to stay.
+  Everything you can do with a title, as the menu of its card or of any button for it. The same as in Coast today.
+  It stands round that and not in the menu, because a menu goes away and what it asks has to stay.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Button, Cell, Rating } from '../../coastal';
-  import type { Kind } from './badges';
-  import { episodes, songs, type Shown } from './titles';
+  import type { Made } from './badges';
+  import { episodes, songs, words, type Shown } from './titles';
   import TitleAsk, { type Ask } from './TitleAsk.svelte';
   import { mine, type Yours } from './yours.svelte';
   let { title, kind, now, here, owner = false, featured = false, onopen, onplay, onsave, onfeature, children }: {
-    title: Shown; kind: Kind;
+    title: Pick<Shown, 'id' | 'name' | 'out'>; kind: Made;
     /** What is known about it at this moment. */
     now: Yours;
     /** It can be played. */
@@ -25,7 +25,9 @@
   const VERSIONS = ['Original', '4K'], SUBTITLES = ['Off', 'English', 'Dutch'], SEASONS = [1, 2, 3, 4];
   let ask = $state<Ask>(), seasons = $state<number[]>([]), refreshing = $state(false), refreshed = $state(false);
   const id = $derived(title.id), set = (change: Yours) => mine.set(id, change);
-  const album = $derived(kind === 'album'), group = $derived(kind === 'series' || album);
+  // A button can go on to another title, and what was picked for the last one stays behind.
+  $effect(() => { void id; seasons = []; refreshed = false; });
+  const album = $derived(kind === 'album'), screened = $derived(kind === 'film' || kind === 'series' || kind === 'episode'), say = $derived(words[kind]), group = $derived(kind === 'series' || album);
   const resumes = $derived(!!now.left || !!now.behind), carries = $derived(!now.hidden && (resumes || !!now.queued));
   const checked = $derived(mine.checkedIn?.id === id ? mine.checkedIn : undefined);
   const wants = $derived(now.request === 'asked' || now.request === 'coming');
@@ -41,10 +43,10 @@
 {#snippet versions()}{#each VERSIONS as one (one)}<Cell label={one} pressed={(now.version ?? VERSIONS[0]) === one} onclick={() => set({ version: one })} />{/each}{/snippet}
 {#snippet subtitles()}{#each SUBTITLES as one (one)}<Cell label={one} pressed={(now.subtitles ?? SUBTITLES[0]) === one} onclick={() => set({ subtitles: one })} />{/each}{/snippet}
 {#snippet plays()}
-  <Cell icon="play" label={resumes ? 'From where you were' : 'From the beginning'} value={now.left ? `${now.left} min left` : undefined} onclick={() => onplay()} />
+  <Cell icon={kind === 'comic' ? 'book' : 'play'} label={resumes ? 'From where you were' : 'From the beginning'} value={now.left && screened ? `${now.left} min left` : undefined} onclick={() => onplay()} />
   {#if resumes}<Cell icon="skipBack" label="From the beginning" onclick={() => onplay(true)} />{/if}
   {#if album}<Cell icon="shuffle" label="Shuffle" onclick={() => onplay(true)} />
-  {:else}
+  {:else if screened}
     <Cell icon="film" label="Version" value={now.version ?? VERSIONS[0]} menu={versions} />
     <Cell icon="subtitles" label="Subtitles" value={now.subtitles ?? SUBTITLES[0]} menu={subtitles} />
   {/if}
@@ -55,11 +57,11 @@
 
 {#snippet logs()}
   <Cell icon="check" label="Now" onclick={() => (album ? set({ last: new Date() }) : mine.watched(id))} />
-  {#if !album}<Cell icon="clock" label={kind === 'film' ? 'On release date' : 'On air date'} onclick={() => mine.watched(id, title.out)} />{/if}
+  {#if title.out && !album && kind !== 'comic'}<Cell icon="clock" label={kind === 'film' || kind === 'game' ? 'On release date' : 'On air date'} onclick={() => mine.watched(id, title.out)} />{/if}
   <Cell icon="calendar" label="Choose a date" opens onclick={() => (ask = 'watched')} />
 {/snippet}
 {#snippet agains()}
-  {#if now.again}<Cell icon="close" label="End rewatch" onclick={() => set({ again: undefined })} />
+  {#if now.again}<Cell icon="close" label={say.end} onclick={() => set({ again: undefined })} />
   {:else}
     <Cell icon="replay" label="Now" onclick={() => set({ again: new Date() })} />
     <Cell icon="calendar" label="Choose a date" opens onclick={() => (ask = 'again')} />
@@ -91,7 +93,7 @@
 {/snippet}
 {#snippet history()}
   <Cell icon="clock" label="View history" value={day(now.last)} disabled={!onopen} onclick={() => onopen?.()} />
-  {#if !album}<Cell icon="eyeOff" label="Mark as not watched" disabled={!now.watched} onclick={() => (ask = 'unwatch')} />{/if}
+  {#if !album}<Cell icon="eyeOff" label={`Mark as not ${say.done}`} disabled={!now.watched} onclick={() => (ask = 'unwatch')} />{/if}
   <Cell icon="rewind" label="Forget your place" danger disabled={!resumes} onclick={() => (ask = 'reset')} />
   <Cell icon="trash" label="Remove from history" danger disabled={!now.watched && !now.last} onclick={() => (ask = 'history')} />
 {/snippet}
@@ -111,24 +113,25 @@
   <Cell icon="broadcast" label="For VRChat" opens onclick={() => (ask = 'vrchat')} />
 {/snippet}
 {#snippet share()}
-  {#if here && !group}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />{/if}
+  {#if here && !group && kind !== 'game'}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />{/if}
   <Cell icon="user" label="Recommend to a friend" opens onclick={() => (ask = 'recommend')} />
-  <Cell icon="calendar" label={album ? 'Plan to listen' : 'Plan to watch'} value={day(now.planned)} opens onclick={() => (ask = 'plan')} />
+  <Cell icon="calendar" label={say.plan} value={day(now.planned)} opens onclick={() => (ask = 'plan')} />
 {/snippet}
 {#snippet admin()}
-  {#if onfeature}<Cell icon="star" label="Feature on For You" pressed={featured} keeps onclick={onfeature} />{/if}
+  {#if onfeature}<Cell icon="star" label="Feature on For You" pressed={featured} onclick={onfeature} />{/if}
   <Cell icon="refresh" label="Refresh metadata" value={refreshed ? 'Just now' : undefined} busy={refreshing} keeps onclick={refresh} />
 {/snippet}
 
 {#snippet menu()}
   {#if !here}<Cell icon="clock" label="Not in your library yet" disabled onclick={() => {}} />
-  {:else}<Cell icon="play" label={resumes ? 'Resume' : 'Play'} menu={plays} />{/if}
+  {:else if kind === 'comic'}<Cell icon="book" label={resumes ? 'Read on' : 'Read'} menu={plays} />
+  {:else if kind !== 'game'}<Cell icon="play" label={resumes ? 'Resume' : 'Play'} menu={plays} />{/if}
   {#if checked}<Cell icon="userCheck" label="Checked in" value={group ? checked.what : undefined} menu={checks} />
   {:else if group}<Cell icon="userCheck" label="Check in" menu={parts} />
   {:else}<Cell icon="userCheck" label="Check in" onclick={() => checkIn(title.name)} />{/if}
   <Cell icon="star" label="Your rating"><Rating value={now.rating ?? 0} onchange={(rating) => set({ rating })} /></Cell>
-  <Cell icon="check" label={album ? 'Log listen' : 'Mark as watched'} menu={logs} />
-  {#if !album && (now.watched || now.again)}<Cell icon="replay" label={now.again ? 'Rewatch' : 'Start rewatch'} value={now.again && `Since ${day(now.again)}`} menu={agains} />{/if}
+  <Cell icon="check" label={say.mark} menu={logs} />
+  {#if !album && (now.watched || now.again)}<Cell icon="replay" label={now.again ? say.again : say.start} value={now.again && `Since ${day(now.again)}`} menu={agains} />{/if}
   <Cell icon="smile" label="Reaction">
     {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
   </Cell>

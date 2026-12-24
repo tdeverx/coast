@@ -16,6 +16,7 @@
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Veil from '../materials/Veil.svelte';
+  import { useDialogs } from './dialogs.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
@@ -34,7 +35,7 @@
     /** The `Button`s for a title: the main one first, on clear glass, then icons without glass. */
     actions?: Snippet<[title: Featured]>;
   } = $props();
-  const link = useLink(), menu = useAnyMenu(), motion = useMotion();
+  const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion();
   const title = $derived(titles[Math.min(shown, titles.length - 1)]);
 
   let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
@@ -71,21 +72,21 @@
     turn = mine;
     return () => mine.end();
   });
-  $effect(() => turn?.running(here && !stopped && !keyed && !menu()));
+  $effect(() => turn?.running(here && !stopped && !keyed && !(menu() || !!dialogs?.top)));
   $effect(() => { if (phase === 'trailer' && !trailer?.src && !trailer?.wait) turn?.ended(); });
 
   // A menu or the keyboard keeps its title until it is let go.
   let later = 0, leaving = 0;
   async function step(by: number) {
     if (titles.length < 2) return;
-    if (menu()) { later = by; return; }
+    if ((menu() || !!dialogs?.top)) { later = by; return; }
     const mine = ++leaving, to = (shown + by + titles.length) % titles.length, next = titles[to];
     // The next one only comes when its pictures can be drawn at once.
     await Promise.all([next.art, next.logo].filter((src) => src !== undefined).map((src) => { const image = new Image(); image.src = src; return image.decode().catch(() => {}); }));
     if (mine !== leaving) return;
-    if (menu()) later = by; else shown = to;
+    if ((menu() || !!dialogs?.top)) later = by; else shown = to;
   }
-  $effect(() => { if (!menu() && later) { const by = later; later = 0; untrack(() => void step(by)); } });
+  $effect(() => { if (!(menu() || !!dialogs?.top) && later) { const by = later; later = 0; untrack(() => void step(by)); } });
   $effect(() => () => { leaving++; });
 
   function flip() {
