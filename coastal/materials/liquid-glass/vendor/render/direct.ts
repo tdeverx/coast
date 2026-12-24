@@ -1,6 +1,10 @@
-import type { BackdropReading, FrameMessage } from "../protocol";
+import type { BackdropReading, FrameMessage, PreparedMotion } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
+
+/** Coast: how often finished links are taken in, and how long nothing must have moved before one that holds the page. */
+const WARM_POLL_MS = 50;
+const WARM_IDLE_MS = 400;
 
 type ClientOptions = Parameters<typeof import("./client").createRenderClient>[0];
 
@@ -25,6 +29,9 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   let meterTimer: ReturnType<typeof setTimeout> | undefined;
   let redrawTimer: ReturnType<typeof setTimeout> | undefined;
+  let warmTimer: ReturnType<typeof setTimeout> | undefined;
+  let prepared: readonly PreparedMotion[] = [];
+  let lastDraw = -Infinity;
 
   const fail = (error: unknown) => {
     if (disposed) return;
@@ -64,6 +71,21 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       options.onReady();
     } catch (error) { fail(error); }
   };
+  // Coast: link what the page may draw next after its first frame, as the worker does. Without this
+  // the first hub to open waited for its programs (200 to 280 ms on an M4).
+  const scheduleWarm = (delay: number) => {
+    if (warmTimer !== undefined || !ready || disposed || lastDraw === -Infinity) return;
+    warmTimer = setTimeout(warm, delay);
+  };
+  const warm = () => {
+    warmTimer = undefined;
+    if (!renderer || !ready || disposed || renderer.lost) return;
+    const idle = performance.now() - lastDraw;
+    if (!renderer.linksInBackground && idle < WARM_IDLE_MS) return scheduleWarm(WARM_IDLE_MS - idle);
+    try {
+      if (renderer.warm(prepared)) scheduleWarm(renderer.linksInBackground ? WARM_POLL_MS : WARM_IDLE_MS);
+    } catch (error) { fail(error); }
+  };
   const lost = (event: Event) => {
     event.preventDefault();
     ready = false;
@@ -76,6 +98,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       const gl = scratch.getContext("webgl2", contextOptions);
       if (!gl) throw new Error("WebGL2 could not be restored");
       renderer.restore(gl);
+      lastDraw = -Infinity;
       ready = true;
       options.onReady();
     } catch (error) { fail(error); }
@@ -87,6 +110,8 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       const metrics = renderer.render(frame);
       showPictures(renderer.takePictures(), canvases);
       const at = performance.now();
+      if (lastDraw === -Infinity) { lastDraw = at; scheduleWarm(WARM_POLL_MS); }
+      lastDraw = at;
       // The scene's layout writes and sequence bookkeeping finish in this same task.
       queueMicrotask(() => {
         if (!ready || disposed) return;
@@ -136,7 +161,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       if (!renderer || !ready || disposed) return;
       try { draw(renderer.complete({ type: "frame", ...frame })); } catch (error) { fail(error); }
     },
-    prepare() {},
+    prepare(motion) { prepared = motion; scheduleWarm(WARM_POLL_MS); },
     inFlight: () => ready && !disposed ? 0 : Infinity,
     onPresented(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     onBackdrop(listener) { readings.add(listener); return () => readings.delete(listener); },
@@ -146,6 +171,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       clearTimeout(startTimer);
       clearTimeout(meterTimer);
       clearTimeout(redrawTimer);
+      clearTimeout(warmTimer);
       scratch?.removeEventListener("webglcontextlost", lost);
       scratch?.removeEventListener("webglcontextrestored", restored);
       renderer?.dispose();

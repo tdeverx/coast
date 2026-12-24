@@ -448,7 +448,8 @@ export class Renderer {
   warm(motion: Iterable<PreparedMotion>): boolean {
     const glass = this.gpu?.glass;
     if (!glass || this.gl.isContextLost()) return false;
-    if (glass.settle()) return true;
+    const linking = glass.settle();
+    if (glass.rehearse() || linking) return true;
     if (!glass.warmNext(warmOrder(motion))) return false;
     return true;
   }
