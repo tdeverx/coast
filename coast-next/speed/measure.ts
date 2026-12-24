@@ -79,14 +79,15 @@ async function activity() {
   await rest(3000);
   const open = size();
   phases.push(await phase('activity open, still', 4000, () => {}));
-  const end = feed().scrollTop;
+  // Up, down and up again, and never further than the list goes, or a short one would stand still.
+  const end = feed().scrollTop, far = Math.min(3000, end);
   // A hand on it, or it holds on to its place.
   feed().dispatchEvent(new Event('touchstart'));
-  phases.push(await phase('activity scrolls', 2000, (at) => { feed().scrollTop = end - at * 3000; }));
+  phases.push(await phase('activity scrolls', 2000, (at) => { feed().scrollTop = end - at * far; }));
   await rest(900);
-  phases.push(await phase('activity scrolls by hand', 2000, swipe(feed, -3000, false)));
+  phases.push(await phase('activity scrolls by hand', 2000, swipe(feed, far, false)));
   await rest(900);
-  phases.push(await phase('activity scrolls under the mouse', 2000, swipe(feed, 3000, true)));
+  phases.push(await phase('activity scrolls under the mouse', 2000, swipe(feed, -far, true)));
   await rest(900);
   const hand = mouse(feed);
   phases.push(await phase('mouse goes over activity', 2000, (at) => hand.move(0.25 + at / 2)));

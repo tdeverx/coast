@@ -35,6 +35,11 @@ for (const folder of args) {
     console.error(`Activity added ${sizes.open.glass - sizes.before.glass} pieces of glass`);
     failed = true;
   }
+  // A list that scrolls draws the glass. Nothing drawn means the test did not scroll it.
+  for (const phase of result.runs.flatMap((run: any) => run.phases)) if (/^activity scrolls/.test(phase.name) && !phase.glassFrames) {
+    console.error(`"${phase.name}" did not scroll`);
+    failed = true;
+  }
   // The glass has nothing new to show between two frames of the screen, so drawing far more often means it is answering itself.
   for (const phase of result.runs.flatMap((run: any) => run.phases)) if (phase.glassFrames > 2 * phase.frames + 20) {
     console.error(`"${phase.name}" drew the glass ${phase.glassFrames} times in ${phase.frames} frames`);
