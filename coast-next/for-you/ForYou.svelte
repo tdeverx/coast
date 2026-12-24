@@ -153,7 +153,7 @@
 
 {#snippet pill()}
   <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
-    <HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone && (!on.stage || controls || on.hub)} />
+    <HubPill {hub} upright={rail} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone && (!on.stage || controls || on.hub)} />
   </Player>
 {/snippet}
 
@@ -165,7 +165,7 @@
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
 
 {#snippet toast()}
-  <Caption notes={notes.filter(loud)} above={rises} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
+  <Caption notes={notes.filter(loud)} above={rises} aside={on.hub || (rail && !!hub.place)} onleave={leave} bind:saying={said} bind:stands />
   <!-- Only for trying things, so on a phone it leaves the hub alone. -->
   {#if !playback.there && (!screen.phone || !hub.open)}{#if panel}{@render panel(hub)}{:else}<Review {say} above={screen.phone} />{/if}{/if}
 {/snippet}

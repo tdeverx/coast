@@ -2,16 +2,19 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass beside the strip, that goes along from one to the next.
+A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass beside the strip, that goes along from one to the next. Pressed, that same glass grows into the page of it, and the strip stays where it is.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `label` | `string` | required | For a screen reader. |
 | `there` | `boolean` | `true` | It is part of the screen, so the page leaves room for it. Turn it off on a phone, over a film, or for whoever does not want it. |
 | `open` | `boolean` | `false` | The side it belongs to is open and has its place. |
-| `top` | `NoteContent[]` | `[]` | The few that stay put above the rest, like what is going on. |
 | `notes` | `NoteContent[]` | required | The ones it is about, like friends. As many as there are: they scroll, and only those in sight exist. |
-| `foot` | `NoteContent[]` | `[]` | Stays put at the foot, where the side has its `corner`. |
+| `foot` | `NoteContent[]` | `[]` | The few that stay put at the foot, the last one where the side has its `corner`. |
+| `page` | `SidePage` |  | What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. |
+| `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that. |
+| `back` | `() => void` |  | The way back, for a page that came out of another. |
+| `onclose` | `() => void` |  | Someone wants the page gone: a press beside it, or Escape. |
 
 <!-- /options -->
 
@@ -23,18 +26,21 @@ What a [Side](Side.md) is while it is closed: a slim strip down the right of the
 <!-- the blur layer -->
 <Edge at="right" shade shown={hub} rail={there} />
 <!-- the hub layer -->
-<Rail label="Your hub, closed" {there} open={hub} {top} notes={friends} {foot} />
+<Rail label="Your hub, closed" {there} open={hub} notes={friends} {foot} {page} {from} {back} onclose={home} />
 <Side label="Your hub" open={hub} onclose={() => (hub = false)}>…</Side>
 ```
 
 It has no body of its own. Pictures and icons stand straight on the blur.
 
-Everything on it is a `NoteContent`, the same one the side shows as a row, so both say the same thing. The strip shows the first face, with its status, or else the picture, or else the icon. `news` is a dot at the icon, `done` a line round the picture. What a press does is `open`: open the side at that place. Its `actions` are not offered here, they are in the side.
+Everything on it is a `NoteContent`, the same one the side shows as a row, so both say the same thing. The strip shows the first face, with its status, or else the picture, or else the icon. `news` is a dot at the icon, `done` a line round the picture. What a press does is `open`: show its page beside the strip. Its `actions` are not offered here, they are on that page.
 
-What is pointed at, or reached by keyboard, says its title, its line and its picture beside the strip. That is one piece of glass: it goes along from one to the next and takes the next size, and it does not exist while nobody points. A finger does not point, so there a press opens the side at once. A screen reader hears the same words as the name of the button.
+What is pointed at, or reached by keyboard, says its title, its line and its picture beside the strip. That is one piece of glass: it goes along from one to the next and takes the next size, and it does not exist while nobody points. A finger does not point, so there a press opens the page at once. A screen reader hears the same words as the name of the button.
 
-- `top` is for the few that stay put, `foot` for what the side has in its `corner`, so that button is in the same place either way.
-- `notes` can be any number. They scroll between the two, and only those in sight exist.
+- `page` is a page of the side, the same one it would show open, and `from` the `id` of the one it belongs to. The glass that says what is pointed at grows into it, and while it is there it goes along to the next one that is pressed. It never goes away in between. It stands beside the one it belongs to, as near as the screen has room for, and what does not fit scrolls.
+- `back` is for a page deeper in. `onclose` is a press beside it, Escape, or the same one pressed again: put `page` back to nothing. The side stays closed throughout. What the pill has to say waits until the page is gone, because a note would stand over it.
+- `notes` can be any number. They scroll, and only those in sight exist.
+- `foot` is for the few that stay put. The last one is what the side has in its `corner`, so that button is in the same place either way.
+- What is going on and how much is new does not go on it. The [Pill](Pill.md) says that, and stands `upright` on top of the strip, in the same column. The strip begins under it, however high it is. Nothing has to be handed over for that.
 
 Open the side and the strip goes out of focus while its sliver of blur widens into the whole. Close it and it comes back the same way, also when a finger pushes the side away.
 

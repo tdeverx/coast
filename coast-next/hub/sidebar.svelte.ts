@@ -10,7 +10,7 @@ import { people } from './people';
 
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
-export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends';
+export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends' | 'requests';
 
 export class Hub {
   who = $state(false);
@@ -64,10 +64,12 @@ export class Hub {
   get status() { return this.settings.status; }
   set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
-  set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; this.at = []; } }
+  set open(open) { this.#door.open = open; /* The hub has these on its own rows. */ if (this.place === 'requests') this.home(); if (!open) { this.who = false; this.place = undefined; this.at = []; } }
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };
+  /** The same page beside the strip, while the hub stays closed. Pressed again it goes. Open the hub and it is there. */
+  peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
   /** Back to its own rows. */
   home = () => { this.place = undefined; this.at = []; };
   /** Straight to somewhere in the settings. */
