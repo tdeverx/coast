@@ -21,7 +21,9 @@
   ]);
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'm') measured = !measured; }} />
+<!-- Before and after stand on one page (compare.html), which keeps the two at the same place and says when to measure. -->
+<svelte:window onkeydown={(event) => { if (event.key === 'm') measured = !measured; }} onscroll={() => parent.postMessage({ at: scrollY }, '*')}
+  onmessage={({ data }) => { if (typeof data?.measured === 'boolean') measured = data.measured; if (typeof data?.at === 'number') scrollTo(0, data.at); }} />
 
 {#snippet lead()}
   <Hero art={art.wide}>
@@ -31,7 +33,6 @@
         <Button icon="play" label="Play" onclick={none} />
         <Button label="Trailer" onclick={none} />
         <Button bare icon="heart" label="Like" onclick={none} />
-        <Button bare icon={measured ? 'close' : 'ruler'} label="Measure" pressed={measured} onclick={() => (measured = !measured)} />
       </Stack>
     </Stack>
   </Hero>
