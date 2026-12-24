@@ -33,13 +33,14 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - `playing` is one `Playing` (`elements/playing.ts`): a `film` or a `song`. The app plays, this only shows it.
 - At rest it hugs play or pause, and the next song for a song. When it opens, stop and pin come out of play, and the name, the time and the line come up.
 - Pinned, it stays opened out, also while the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
-- It opens under a pointer, for the keyboard, and when play is tapped, which also plays or pauses. Not pinned, it closes when the pointer has been away for a moment, on a press outside, and on Escape.
+- It opens under a pointer, also one on the pill, for the keyboard, and when play is tapped, which also plays or pauses. Not pinned, it closes when the pointer has been away for a moment, on a press outside, and on Escape.
 - The player stands in line with everything at the edge of the screen, and its top right corner stays there however it grows. The pill moves in by `--space-nest` to stand in it.
 - Play or pause and the next song stand beside the pill, at rest and opened out. When it is open and the pill says something, stop and pin flow back in and the two wait at the foot.
-- It answers the hand as one piece of glass: it lifts, takes the tint, gives when it is pressed and stretches when it is pulled, and the picture, the buttons and the pill go along (`materials/whole.svelte.ts`). A button or the pill in it still answers for itself, only as far as it has room (`--room`), so nothing crosses the edge of the player.
+- It answers the hand as one piece of glass: it lifts, takes the tint, gives when it is pressed and stretches when it is pulled, and the picture, the buttons and the pill go along (`materials/whole.svelte.ts`). A button or the pill in it still answers for itself, the way it does anywhere else.
+- It lifts by the same few px at rest as opened out, so the lift does not change while it opens under the pointer.
 - Its top right corner stays where it is. Opening and closing bounce at the other sides, and nothing in it is knocked about.
 - The picture always fills the frame and grows with it. Never make it larger than the frame and cut it off: the glass on top can lose it when the frame changes size.
-- The pill stays itself. Pointing at it does not open the player, and while it says something at rest the controls step aside.
+- The pill stays itself. Pointing at it opens the player as well, and while it says something at rest the controls step aside.
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.

@@ -24,8 +24,11 @@ export function bounce(lead: Element | null | undefined, ways: Iterable<readonly
   for (const [glass, way] of ways) if (glass) touches.get(glass)?.nudge(way, hit, size);
 }
 
-/** Apply the upstream elastic surface response without changing native click or scroll. */
-export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () => boolean = () => true) {
+/**
+ * Apply the upstream elastic surface response without changing native click or scroll.
+ * `like` is the size it answers as, for glass that grows and shrinks under the hand.
+ */
+export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () => boolean = () => true, like?: () => { width: number; height: number }) {
   const machine = createPressMachine({ reducedMotion: () => scene.reducedMotion });
   const view = node.ownerDocument.defaultView;
   let pointer: number | undefined;
@@ -35,8 +38,6 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
   let box: DOMRect;
   let w = 0;
   let h = 0;
-  /** Glass that stands in other glass says how much room it has, so it never gives past the edge of that. */
-  const fit = () => machine.room(parseFloat(getComputedStyle(node).getPropertyValue('--room')) || undefined);
   const point = (event: Pick<PointerEvent, 'clientX' | 'clientY'>) => ({
     x: ((event.clientX - box.left) * w) / box.width,
     y: ((event.clientY - box.top) * h) / box.height,
@@ -94,7 +95,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
     if (!box.width || !box.height || !w || !h) return;
     pointer = event.pointerId;
     machine.size(w, h);
-    fit();
+    machine.like(like?.());
     machine.press(point(event));
     view?.addEventListener('pointermove', move, true);
     view?.addEventListener('pointerup', end, true);
@@ -152,7 +153,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
       h = node.offsetHeight;
       machine.size(w, h);
     }
-    fit();
+    machine.like(like?.());
     machine.hover(up);
     if (!stop) run();
     else scene.requestFrame();
