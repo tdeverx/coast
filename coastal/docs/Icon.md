@@ -7,6 +7,7 @@ One size, one stroke: a little heavier than the text beside it. The pictures are
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `name` | `IconName` | required |  |
+| `tone` | `'success' \| 'warning' \| 'danger'` |  | How it went. Only for news of that, and next to words that say it too. |
 
 <!-- /options -->
 
@@ -23,5 +24,7 @@ An icon is always a little heavier than the text beside it, never lighter and ne
 It has as much ink as the text beside it, in every state. See the levels in [Text](Text.md).
 
 Every icon comes from [Hugeicons](https://hugeicons.com) (MIT, the free set), the same library and the same names as Coast's own `Icon`. Never draw one. If a picture is missing, add its import and one name here, named after what it shows and not after where it is used. Play, pause and stop are solid, the rest are lines.
+
+`tone` colours it by how something went: `success`, `warning` or `danger`. Anything else keeps the colour of the text beside it.
 
 The logo of a service, like Jellyfin or Steam, belongs to the app and not to the kit.

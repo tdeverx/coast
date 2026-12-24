@@ -32,7 +32,7 @@
   <div class="row">
   <div class="lead">
     {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
-      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} /></Surface>{/if}
+      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
     {/each}
     {#if note.done !== undefined}<Ring done={note.done} />{/if}
   </div>

@@ -27,6 +27,7 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 | --- | --- |
 | `line` | A second line |
 | `faces`, `art`, `icon` | What stands in front, the first of these it has |
+| `tone` | How it went, as the colour of the icon: `danger` for a failure |
 | `done` | A download or a long job, as a ring round the picture |
 | `left` | An invite that runs out. The app counts |
 | `actions` | Up to two buttons. With an `icon` it is a circle, without one it says its `text` |

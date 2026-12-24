@@ -205,8 +205,10 @@
 </script>
 <script lang="ts">
   import { useMotion } from '../materials/linked.svelte';
-  let { name, on = false, turned }: {
+  let { name, tone, on = false, turned }: {
     name: IconName;
+    /** How it went. Only for news of that, and next to words that say it too. */
+    tone?: 'success' | 'warning' | 'danger';
     /** Filled in, where the picture is one closed shape, like a heart. The others stay as they are. */
     on?: boolean;
     /** Turns a quarter round and back, like the arrow of something that opens in place. */
@@ -215,10 +217,13 @@
   const { follow } = useMotion();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
   svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+  [data-tone='success'] { color: var(--success); }
+  [data-tone='warning'] { color: var(--warning); }
+  [data-tone='danger'] { color: var(--danger); }
   .solid { fill: currentColor; }
   .turns { rotate: var(--turn); }
 </style>
