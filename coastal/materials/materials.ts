@@ -28,9 +28,9 @@ export const fade = (edge: Edge, colour: string) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
 
 export { onPicture };
-/** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
+/** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. The one from the foot starts lower, see `Veil`. */
 export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
-  `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
+  `linear-gradient(${way}, ${pairs.map(([at, amount], i) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${way === 'to top' && !i ? 'var(--space-nest)' : `${(at * 100).toFixed(2)}%`}`).join(', ')})`;
 
 /** A light up where the sun would be, that runs out all round on that same curve. */
 export const glow = (colour: string) =>
