@@ -10,7 +10,7 @@
   import { inkOf, TINTED, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, a line in a list that is only tinted while it answers, or nothing. A button is glass or nothing: without glass only what it says answers. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'line' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -29,6 +29,8 @@
     hint?: string;
     /** On or off, for anything that switches. */
     pressed?: boolean;
+    /** Another one beside it is picked. What it says steps back until it is pointed at. For things without a second look, like an emoji. */
+    passed?: boolean;
     /** Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. */
     expanded?: boolean;
     /** Cannot be used now. */
@@ -76,7 +78,7 @@
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
   const steps = $derived(Math.max(Number(pointed), does ? answer.steps : Math.min(1, answer.steps)));
   // What cannot be pressed leaves the ink as it finds it.
-  const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy) : undefined);
+  const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy || (passed && !steps && !on)) : undefined);
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   const deep = $derived(!tinted ? 0 : disabled || busy ? 1 : TINTED), tone = $derived(typeof tinted === 'string' ? tinted : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.

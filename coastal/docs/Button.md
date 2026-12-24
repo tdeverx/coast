@@ -15,6 +15,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `size` | `'small' \| 'normal' \| 'large'` | `'normal'` | Small is for a badge or a control in a line. Large is for the one thing a screen is about. |
 | `material` | `'glass' \| 'clear' \| 'fill' \| 'none'` | `'glass'` | Glass on its own, clear over a picture that should stay sharp, or nothing: then only its icon and words answer, never a background. A fill is for a badge. |
 | `pressed` | `boolean` |  | On or off, for one that switches. |
+| `passed` | `boolean` | `false` | Another one beside it is picked. What it says steps back until it is pointed at. For things without a second look, like an emoji. |
 | `whenOn` | `Says` |  | What it shows instead while it is on. With another label the words tell it is on. |
 | `disabled` | `boolean` |  |  |
 | `busy` | `boolean` |  | Is doing it. It keeps the keyboard, and its size unless `whenBusy` says something else. |
@@ -69,7 +70,7 @@ Everything that is pressed and stands on its own is one of these. A line in a li
 | --- | --- | --- |
 | Pointed at | The glass lifts, takes one step of tint, and light passes through the words | 80% ink, and light passes through it |
 | Held | It stays up, stretches along with the hand, three steps of tint | 60% ink, a little out of focus |
-| On | Keeps one step of tint and the light | 80% ink and the light stays. A heart, a star, a bookmark and a bell fill in. Give any other a `whenOn` with another icon |
+| On | Keeps one step of tint and the light | 80% ink and the light stays. A heart, a star, a bookmark and a bell fill in. Give any other a `whenOn` with another icon. An emoji has none, so the others beside it are `passed` and step back to 40% until they are pointed at |
 | Busy | Quiet, with the light. It keeps its size, its words and the keyboard, and cannot be pressed again | The same |
 | Disabled | Quiet, and still | The same |
 

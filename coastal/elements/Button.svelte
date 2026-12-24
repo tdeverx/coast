@@ -12,7 +12,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, news = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -30,6 +30,8 @@
     material?: 'glass' | 'clear' | 'fill' | 'none';
     /** On or off, for one that switches. */
     pressed?: boolean;
+    /** Another one beside it is picked. What it says steps back until it is pointed at. For things without a second look, like an emoji. */
+    passed?: boolean;
     /** What it shows instead while it is on. With another label the words tell it is on. */
     whenOn?: Says;
     disabled?: boolean;
@@ -82,7 +84,7 @@
 </script>
 
 <Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
-  {pressed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
+  {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   <span class="middle"><Shimmer on={lit || undefined} {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<Text>{sign}</Text>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
