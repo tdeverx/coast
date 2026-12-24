@@ -6,14 +6,14 @@
   import Button from '../../../components/Button.svelte';
   import { titles, kindIcon, doing, type Person } from '../../shared/data';
   import { useHub, useNav } from '../system/hub.svelte';
-  let { person, act = true }: { person: Person; act?: boolean } = $props();
+  let { person, act = true, ring = true }: { person: Person; act?: boolean; ring?: boolean } = $props();
   const hub = useHub(), nav = useNav();
   const t = $derived(person.title ? titles[person.title] : undefined);
   const off = $derived(person.status === 'offline');
 </script>
 <Plate art={person.title} strength={off ? .3 : .95} label={`${person.name}, ${t ? `${off ? 'last' : doing[t.kind].toLowerCase()} ${t.name}` : person.status}`} onclick={e => nav.go({ kind: 'friend', id: person.id }, e)}>
   <div class="row">
-    <Face {person} size={40} ring dim={off} />
+    <Face {person} size={40} {ring} dim={off} />
     <span class="two"><strong>{person.name}</strong><span>{#if t && !off}{t.name}{:else if t}{person.seen}{:else}Online{/if}</span></span>
     {#if act && person.party && !hub.joined}<Button actionSize="badge" contentSpec={{ text: 'Join' }} onclick={() => hub.joined = true} />
     {:else if t && !off}<i class="kind"><Icon name={kindIcon[t.kind]} /></i>{/if}

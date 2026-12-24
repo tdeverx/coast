@@ -7,8 +7,8 @@
   import { Nav, setNav, useHub } from '../system/hub.svelte';
   import { reduced, useMoves } from '../../../system/feel';
   import Pager from './Pager.svelte';
-  let { onpage, side = 'right', label, children, foot, blur = true, tint = .9, pages = true, still = false }: { onpage?: (page: import('../system/hub.svelte').Page, e?: Event) => void; side?: 'left' | 'right'; label: string; children: Snippet; foot?: Snippet; blur?: boolean; tint?: number; pages?: boolean; still?: boolean } = $props();
-  const hub = useHub(), moves = useMoves(), nav = new Nav();
+  let { onpage, side = 'right', label, children, foot, blur = true, tint = .9, pages = true, still = false, nav: given }: { onpage?: (page: import('../system/hub.svelte').Page, e?: Event) => void; side?: 'left' | 'right'; label: string; children: Snippet; foot?: Snippet; blur?: boolean; tint?: number; pages?: boolean; still?: boolean; nav?: Nav } = $props();
+  const hub = useHub(), moves = useMoves(), nav = given ?? new Nav();
   setNav(nav); hub.nav[side] = nav; if (onpage) nav.go = onpage;
   const open = $derived(hub[side]);
   const at = new Spring(0, moves.spring); // 0 is away, 1 is open
@@ -47,7 +47,7 @@
 <style>
   .shell { position: fixed; z-index: 20; inset-block: 0; width: min(100%, var(--hub-width)); color: #fff; }
   [data-side=right] { right: 0; --to: left; } [data-side=left] { left: 0; --to: right; }
-  .veil::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to var(--to), rgb(0 0 0 / .6), rgb(0 0 0 / .52) 40%, transparent 84%); } .veil { position: absolute; inset-block: 0; width: 200%; transform: translateX(var(--off)); pointer-events: none; }
+  .veil::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to var(--to), rgb(0 0 0 / .6), rgb(0 0 0 / .52) 40%, transparent 84%); } .veil { position: absolute; inset-block: 0; width: var(--veil, 200%); transform: translateX(var(--off)); pointer-events: none; }
   [data-side=right] .veil { right: 0; } [data-side=left] .veil { left: 0; }
   .inside { position: absolute; inset: 0; transform: translateX(var(--off)) scaleX(calc(1 + var(--over) * .35)); transform-origin: right; } [data-side=left] .inside { transform-origin: left; }
   /* Under the page: it does not travel, it is uncovered. */
