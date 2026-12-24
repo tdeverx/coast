@@ -9,7 +9,8 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
-| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side |
+| `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
+| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 
 ## The rules
@@ -22,6 +23,15 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 6. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
+
+## Reference
+
+`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, and every token. Pick one and it stands alone in the middle, with its options as lines beside it, or under it on a phone, and with its docs further down the page. That is how Coast's own UI reference and its editor for media cards work. Under Canvas is what it stands on: a pattern, a picture or black. Under Options it can be put in a ready look, made wider or narrower, and played again.
+
+    bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
+    bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview
+
+It reads itself from the kit (`reference/read.ts`): the pieces and their options from the pieces, the words from `docs/` and this file, the values from `tokens/`. So nothing is written twice, and an option that is new is there by itself. What a piece needs is one example, `reference/examples/<Name>.svelte`: what to show it with, and what its options alone do not show. The check fails without one. It is a page like any other, so it only arranges pieces. Everything on it is made up.
 
 ## Motion
 
@@ -48,6 +58,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useMotion()` → `share` | A shape worked out from several lengths, like the player that opens out: its CSS gets a share from 0 to 1 |
 | `useMotion()` → `arrive` | One more thing in a list that is already there, like a result while someone types: it comes into focus where it is |
 | `useMotion()` → `pull` | A finger pulls it down and away |
+| `useMotion()` → `swipe` | A finger pushes a side back to where it came from. What it hears is how far, so everything that goes along can follow |
 | `useMotion()` → `size` | Its own size, for glass that grows and shrinks round what is in it. Bounces like glass that splits and joins |
 | `useMotion()` → `scroll` | A row goes sideways to a place, by so many px |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |

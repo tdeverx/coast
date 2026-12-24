@@ -15,10 +15,10 @@
   <Cell icon="share" label="Share" onclick={() => {}} />
 {/snippet}
 {#snippet actions(it: Featured)}
-  <Button icon="info" label="Learn more" onclick={() => {}} />
-  <Button bare material="clear" icon="bookmark" label="Keep for later" pressed={kept.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => (kept = flip(kept, it.id))} />
-  <Button bare material="clear" icon="heart" label="Like" pressed={liked.includes(it.id)} whenOn={{ label: 'Liked' }} onclick={() => (liked = flip(liked, it.id))} />
-  <Button bare material="clear" icon="more" label="More" menu={more} />
+  <Button material="clear" icon="info" label="Learn more" onclick={() => {}} />
+  <Button bare material="none" icon="bookmark" label="Keep for later" pressed={kept.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => (kept = flip(kept, it.id))} />
+  <Button bare material="none" icon="heart" label="Like" pressed={liked.includes(it.id)} whenOn={{ label: 'Liked' }} onclick={() => (liked = flip(liked, it.id))} />
+  <Button bare material="none" icon="more" label="More" menu={more} />
 {/snippet}
 
 {#snippet hero()}<Hero titles={now.titles} bind:shown {actions} />{/snippet}

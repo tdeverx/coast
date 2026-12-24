@@ -46,7 +46,7 @@
   /** How far open it is before there is room for what comes out. */
   const ROOM = { film: 0.4, song: 0.7 };
 
-  let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>();
+  let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>();
   let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0 });
 
   // What was playing stays in sight until it is back in the pill.
@@ -54,11 +54,11 @@
   $effect.pre(() => { if (playing) last = playing; });
   const here = $derived(!!playing && shown), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
   provideCorner({
-    tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; },
+    tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here; },
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
-  const stays = $derived(pinned && !small && sizes.panel > 0);
+  const stays = $derived(here && pinned && !small && sizes.panel > 0);
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && !small && !corner.saying);
   $effect(() => { over = small && open; });
@@ -110,7 +110,7 @@
 </script>
 
 <div class="player" class:small class:song class:here {@attach room}>
-  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone)} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
@@ -144,8 +144,8 @@
 <style>
   .player { position: absolute; inset: 0 0 auto; display: flex; justify-content: flex-end; padding: var(--space-edge); pointer-events: none; }
   .hold {
-    /* Shares from 0 to 1: out of the pill, and opened out. */
-    --out: 0; --open: 0; --pill: 0px;
+    /* Shares from 0 to 1: there is a pill to stand round, out of the pill, and opened out. */
+    --there: 1; --out: 0; --open: 0; --pill: 0px;
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
@@ -157,7 +157,8 @@
   }
   .song .hold { --high: calc(2 * var(--height-row) + var(--space-gap)); }
   .hold > * { grid-area: 1 / 1; }
-  .glass { position: absolute; inset: 0; pointer-events: auto; }
+  /* It goes where the pill goes: to its right, into what takes its place. */
+  .glass { position: absolute; inset: 0 0 0 calc((1 - var(--there)) * 100%); pointer-events: auto; }
   .glass > :global(.coastal-surface), .glass > :global(.coastal-surface > .inside) { height: 100%; }
   /* The film is set into the glass, which runs round it as a frame. */
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }

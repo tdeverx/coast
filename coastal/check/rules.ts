@@ -125,8 +125,8 @@ export function swapsByHand(text: string): [at: number, what: string][] {
   return found;
 }
 
-/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. These three answer through the glass they lie in. */
-const answersElsewhere: Record<string, RegExp> = { 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
+/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. Three answer through the glass they lie in, and the way to close a side is only for a screen reader. */
+const answersElsewhere: Record<string, RegExp> = { 'layout/Side.svelte': /class="close"/, 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
 function answersByHand(text: string): [at: number, what: string][] {
   const found: [number, string][] = [];
   for (const match of text.matchAll(/\[data-answer=/g)) found.push([match.index, 'how far something answers is counted in tokens/ink.css, use --steps']);
@@ -186,8 +186,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       // Only the browser knows how wide a piece in another layer is.
       if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && file.endsWith('materials/Shade.svelte')) continue;
-      if (match[2] === 'mask-image' && file.endsWith('materials/Fade.svelte')) continue;
+      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.

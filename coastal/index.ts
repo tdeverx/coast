@@ -54,6 +54,7 @@ export { default as Group } from './materials/Group.svelte';
 export { default as Highlight } from './materials/Highlight.svelte';
 export { default as Plane } from './materials/Plane.svelte';
 export { default as Shade } from './materials/Shade.svelte';
+export { default as Veil } from './materials/Veil.svelte';
 export { clock, saying, type Face, type NoteAction, type NoteContent } from './elements/note';
 export type { Playing } from './elements/playing';
 export { since, type Moment } from './elements/timeline';

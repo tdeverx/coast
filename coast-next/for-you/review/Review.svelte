@@ -5,9 +5,11 @@
   import { review } from './state.svelte';
   import { groups } from './values';
 
-  let { say }: {
+  let { say, above }: {
     /** Makes it happen. */
     say: (kind: Kind) => void;
+    /** Leaves the foot to what Caption says. */
+    above: boolean;
   } = $props();
   let open = $state(false), view = $state<'Notes' | 'Layers' | 'Values'>('Notes');
   const front = layers.map((layer) => layer.name).reverse();
@@ -17,7 +19,7 @@
 
 {#snippet state(words: string)}<Swap what={words}>{#snippet children(now)}<Text role="small" quiet>{now}</Text>{/snippet}</Swap>{/snippet}
 
-<Dock at="left">
+<Dock at="left" {above}>
   {#if open}
     <Surface material="glass" size="panel" nest>
       <Swap what={view}>{#snippet children(view)}<Scroll label={view}>

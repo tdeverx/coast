@@ -21,7 +21,7 @@
   import { useAnswer } from '../materials/answer.svelte';
   import { useSpring } from '../materials/spring';
   import Media from './Media.svelte';
-  let { people, value, open = false, near = false, front = $bindable(value), label, onopen, onpick }: {
+  let { people, value, open = false, near = false, front = $bindable(value), label, away: gone = false, top = $bindable(), onopen, onpick }: {
     people: Person[];
     /** The id of the one in use. */
     value: string;
@@ -32,11 +32,18 @@
     front?: string;
     /** What a screen reader calls the dial. */
     label: string;
+    /** The one in use is somewhere else for now. Its place is kept. */
+    away?: boolean;
+    /** The face of the one in use, for what has to start or end where it is. */
+    top?: HTMLElement;
     /** The stack was pressed. */
     onopen: () => void;
     /** A face on the dial was pressed. */
     onpick: (id: string) => void;
   } = $props();
+
+  // Who is in use changes, and the face with it.
+  $effect(() => { void people; top = dial?.querySelector<HTMLElement>(`[data-id="${CSS.escape(value)}"]`) ?? undefined; });
 
   const count = $derived(people.length), round = $derived(count > 4);
   const place = (id: string) => Math.max(0, people.findIndex((person) => person.id === id));
@@ -70,7 +77,7 @@
       const id = node.dataset.id!, at = away(id), depth = deep(id);
       // Three show at a time. The next one along is gone before it would stand outside what the dial is in.
       const inDial = Math.min(1, Math.max(0, 1.75 - Math.abs(at)) / 0.75), inStack = Number(depth < 3);
-      const seen = inStack + (inDial - inStack) * out;
+      const seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
       node.style.setProperty('--at', at.toFixed(4));
       node.style.setProperty('--depth', String(Math.min(depth, 2)));
       node.style.opacity = seen.toFixed(3);
@@ -78,7 +85,7 @@
     }
   }
 
-  $effect.pre(() => { void [people, value, dial]; untrack(paint); });
+  $effect.pre(() => { void [people, value, dial, gone]; untrack(paint); });
   $effect(() => {
     void [people, value];
     untrack(paint);

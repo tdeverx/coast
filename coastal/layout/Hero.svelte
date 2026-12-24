@@ -7,17 +7,15 @@
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
-  import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Title from '../elements/Title.svelte';
   import Trailer from '../elements/Trailer.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
-  import Material from '../materials/liquid-glass/Material.svelte';
-  import { drawn } from '../materials/materials';
   import { resized } from '../materials/resized';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
+  import Veil from '../materials/Veil.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
@@ -33,7 +31,7 @@
     hold?: number;
     /** Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. */
     onplace?: (id: string, seconds: number) => void;
-    /** The `Button`s for a title: the main one first, on glass, then icons on clear glass. */
+    /** The `Button`s for a title: the main one first, on clear glass, then icons without glass. */
     actions?: Snippet<[title: Featured]>;
   } = $props();
   const link = useLink(), menu = useAnyMenu(), motion = useMotion();
@@ -48,7 +46,9 @@
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
   const art = $derived(title?.art && !broken.includes(title.art) ? title.art : undefined);
   const trailer = $derived(title && !failed.includes(title.id) ? title.trailer : undefined);
-  const any = $derived(titles.some((one) => one.trailer)), tall = $derived(titles.some((one) => one.art));
+  const any = $derived(titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => one.art));
+  /** The line beside the buttons is there for every title or for none, so the buttons never move. */
+  const aside = $derived(titles.length > 1 || any || titles.some((one) => one.note));
 
   // The one that counts, and one that is still on its way out.
   let loaded = $state.raw<Featured[]>([]);
@@ -97,7 +97,7 @@
   const watch: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, calm = matchMedia('(prefers-reduced-motion: reduce)');
     const sight = new IntersectionObserver((entries) => { const last = entries.at(-1)!; insight = last.isIntersecting && last.intersectionRatio >= 0.3; }, { threshold: [0, 0.3] });
-    const size = resized(() => { narrow = node.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); }, node);
+    const size = resized(() => { const style = getComputedStyle(node); narrow = node.clientWidth < 2 * parseFloat(style.getPropertyValue('--size-panel')) + parseFloat(style.getPropertyValue('--space-section')); }, node);
     sight.observe(node);
     const look = () => { front = !document.hidden; };
     look();
@@ -129,10 +129,10 @@
 </script>
 
 {#if title}
-<header class:tall class:narrow aria-label={title.name} {@attach watch}>
+<header class:narrow aria-label={title.name} {@attach watch}>
   <!-- Under the blur and the dark, all of it only to look at. -->
   <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art ? undefined : title} by="fade">{#snippet children(one)}<Shade glow tint={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+    <Swap id={title.id} what={art ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
     <div class="sky"><Swap id={art} what={art ? title : undefined} by="fade">{#snippet children(one)}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
@@ -140,13 +140,8 @@
         onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
         onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
     {/each}
-    {#if tall}<div class="veil"><Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 0.4)} /></div>{/if}
-    <!-- Over the blur, on a sheet of its own, or the blur would show the dark a second time. -->
-    <Plane>
-      {#if tall}<div class="dark"><Swap id={`${title.tint} ${narrow}`} what={{ tint: title.tint, narrow }} by="fade">{#snippet children(one)}<Shade pool={!one.narrow} edge="bottom" solid tint={one.tint} />{/snippet}</Swap></div>{/if}
-      <div class="foot"><Shade edge="bottom" solid /></div>
-    </Plane>
   </div>
+  <Veil {narrow} blurred={scenic} />
   <Plane><div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
       <div class="words">
@@ -157,33 +152,29 @@
       </div>
     {/snippet}</Swap></div>
     <div class="does">
-      {#if actions}{@render actions(title)}{/if}
-      {#if title.note}<div class="note"><Text>{title.note}</Text></div>{/if}
+      {#if actions}<div class="can">{@render actions(title)}</div>{/if}
+      {#if aside}<div class="aside">
+      <div class="note">{#if title.note}<Text>{title.note}</Text>{/if}</div>
       {#if titles.length > 1 || any}
-        <div class="turns"><Surface material="clear" shape="round" fit nest="tight">
+        <div class="turns">
           {#if titles.length > 1}<Button bare material="none" icon="left" label="Previous" onclick={() => void step(-1)} />{/if}
           <Button bare material="none" icon="pause" label="Pause" pressed={paused} whenOn={{ icon: 'play', label: 'Play' }} onclick={flip} />
           {#if any}<Button bare material="none" icon="muted" label="Sound" pressed={sound} whenOn={{ icon: 'volume', label: 'Mute' }} disabled={!trailer} onclick={() => (sound = !sound)} />{/if}
           {#if titles.length > 1}<Button bare material="none" icon="right" label="Next" onclick={() => void step(1)} />{/if}
-        </Surface></div>
+        </div>
       {/if}
+      </div>{/if}
     </div>
   </div></Plane>
 </header>
 {/if}
 
 <style>
-  header { --copy: calc(var(--size-panel) * 1.75); position: relative; height: calc(var(--size-hero) * 0.65); }
-  .tall { height: var(--size-hero); }
+  header { --copy: calc(var(--size-panel) * 1.75); position: relative; height: var(--size-hero); }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
-  .sky, .dark { position: absolute; inset: 0; }
+  .sky { position: absolute; inset: 0; }
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .veil { position: absolute; inset: 0 auto 0 0; width: calc(100% * 0.62); }
-  .narrow .veil { inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
-  .narrow .dark { top: calc(100% * 0.2); }
-  .veil > :global(.coastal-veil) { width: 100%; height: 100%; }
-  .foot { position: absolute; inset: auto 0 calc(-1 * var(--space-nest)); height: calc(100% * 0.42); }
   .on { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); }
   .says { min-height: 0; }
   .words { display: grid; align-content: end; gap: var(--space-gap); height: 100%; max-width: var(--copy); pointer-events: auto; }
@@ -192,6 +183,12 @@
   .facts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); font: var(--text-body); height: 1lh; overflow: hidden; }
   .facts > :global(*) { white-space: nowrap; }
   .story > :global(.text) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-wrap: pretty; }
-  .does { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); min-height: var(--size-control); pointer-events: auto; }
-  .turns { margin-inline-start: auto; }
+  /* Always as high, whatever the note says: beside the buttons, or on a line of its own where that is too narrow. */
+  .does, .can, .aside, .turns { display: flex; align-items: center; gap: var(--space-gap); min-height: var(--size-control); }
+  .does { pointer-events: auto; }
+  .can, .turns { flex: none; }
+  .aside, .note { flex: 1; min-width: 0; }
+  .narrow .does { flex-direction: column; align-items: stretch; }
+  .narrow .aside { flex: none; }
+  .note > :global(.text) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 </style>

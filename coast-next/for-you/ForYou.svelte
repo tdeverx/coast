@@ -65,10 +65,10 @@
   <Cell icon="share" label="Share" onclick={() => {}} />
 {/snippet}
 {#snippet actions(it: Featured)}
-  <Button icon="info" label="Learn more" onclick={() => search.go({ world: 'watch', page: 'For You', title: it.id })} />
-  <Button bare material="clear" icon="bookmark" label="Keep for later" pressed={search.later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => keep(it.id)} />
-  <Button bare material="clear" icon="heart" label="Like" pressed={liked.includes(it.id)} whenOn={{ label: 'Liked' }} onclick={() => (liked = flip(liked, it.id))} />
-  <Button bare material="clear" icon="more" label="More" menu={more} />
+  <Button material="clear" icon="info" label="Learn more" onclick={() => search.go({ world: 'watch', page: 'For You', title: it.id })} />
+  <Button bare material="none" icon="bookmark" label="Keep for later" pressed={search.later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => keep(it.id)} />
+  <Button bare material="none" icon="heart" label="Like" pressed={liked.includes(it.id)} whenOn={{ label: 'Liked' }} onclick={() => (liked = flip(liked, it.id))} />
+  <Button bare material="none" icon="more" label="More" menu={more} />
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
@@ -117,7 +117,7 @@
 {#snippet toast()}
   <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
   <!-- Only for trying things, so on a phone it leaves the hub alone. -->
-  {#if screen > 640 || !hub.open}<Review {say} />{/if}
+  {#if screen > 640 || !hub.open}<Review {say} above={screen <= 640} />{/if}
 {/snippet}
 
 <Frame

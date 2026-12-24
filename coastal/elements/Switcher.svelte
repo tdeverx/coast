@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
   import { tick, untrack } from 'svelte';
+  import { useAside } from '../layout/aside.svelte';
   import Bar from '../layout/Bar.svelte';
   import Fade from '../materials/Fade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
@@ -39,6 +40,10 @@
   } = $props();
 
   const { fade, focus } = useMotion();
+  // In a side that a pill opens, the face on top is the one from the pill.
+  const aside = useAside();
+  let top = $state.raw<HTMLElement>();
+  $effect(() => { aside.face = top; return () => { aside.face = undefined; }; });
   const answer = useAnswer(() => !open, () => false);
   let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
@@ -139,7 +144,7 @@
   </div>
 
   <!-- Last, so the faces pass over everything else on their way. -->
-  <div class="faces"><Faces bind:this={faces} {people} {value} {open} {near} bind:front label="Profiles" onopen={show} onpick={pick} /></div>
+  <div class="faces"><Faces bind:this={faces} {people} {value} {open} {near} bind:front bind:top away={aside.away} label="Profiles" onopen={show} onpick={pick} /></div>
 </div>
 
 <style>
@@ -182,7 +187,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-gap);
     padding: 0 var(--space-edge) var(--space-edge);
-    overflow-y: auto;
+    overflow: hidden auto;
+    /* Sideways is for the finger that takes the side away. */
+    touch-action: pan-y;
     overscroll-behavior: contain;
     scrollbar-width: none;
     opacity: 0;

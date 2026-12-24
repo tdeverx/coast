@@ -8,6 +8,7 @@
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { useAside } from './aside.svelte';
   import { drawn, fade as fading } from '../materials/materials';
   let { at, shown = true, by = 'slide', shade = false, above = false, stands = 0, whole = false, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
@@ -28,14 +29,16 @@
     /** The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. */
     falloff?: 'top' | 'right' | 'bottom' | 'left';
   } = $props();
-  const { slide, deepen, follow } = useMotion();
+  const { slide, deepen, follow } = useMotion(), aside = useAside();
+  /** Behind a side it goes along with the finger that pushes that away. */
+  const here = $derived(shown && (at === 'right' ? 1 - aside.held : true));
   let share = $state(untrack(() => (by === 'focus' && !shown ? 0 : 1)));
   // Leaving, it keeps its picture until it is out of sight.
   let last = $state.raw<string>();
   $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above class:whole data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => shown, 'push')} {@attach follow('--stands', () => stands)}>
+<div class="edge" class:above class:whole data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share)}>
