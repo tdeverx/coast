@@ -37,7 +37,7 @@
 
   const { fade } = useMotion();
   const answer = useAnswer(() => !open, () => false);
-  let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false);
+  let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
   const me = $derived(people.find((person) => person.id === value)!);
   const middle = $derived(people.find((person) => person.id === front) ?? me);
@@ -54,6 +54,21 @@
   });
   $effect(() => {
     if (!open) near = false;
+  });
+  // A name too long for a title is said in body, so it stays whole for longer.
+  $effect(() => {
+    void me.name;
+    const column = name!.parentElement!;
+    const fit = async () => {
+      long = false;
+      await tick();
+      const words = name?.querySelector('[data-role=title]');
+      long = !!words && words.scrollWidth > words.clientWidth;
+    };
+    const watch = new ResizeObserver(() => void fit());
+    void fit();
+    watch.observe(column);
+    return () => watch.disconnect();
   });
 
   async function show() {
@@ -103,7 +118,7 @@
 
   <Bar shown={!open} {leave}>{#snippet start()}
     <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
-      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role="title">{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
+      onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role={long ? 'body' : 'title'}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet>{word}</Text></span></button>
   {/snippet}</Bar>
 
   <div class="back" inert={!open} {@attach fade(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
@@ -114,7 +129,7 @@
       <Text role="small" quiet>{asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}</Text>
     </div>
     <div class="answer">
-      <div inert={showing !== 'status'} {@attach fade(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
+      <div class="status" inert={showing !== 'status'} {@attach fade(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
       <div inert={showing !== 'switch'} {@attach fade(() => showing === 'switch')}>
         <Button wide icon={middle.lock ? 'key' : undefined} label="Switch" onclick={() => pick(front)} />
       </div>
@@ -133,15 +148,16 @@
   /* It runs out beside the side, over as much as a blur does. */
   .run { position: absolute; inset: 0 100% 0 auto; width: var(--reach-blur); }
   /* This and the picture go past the screen like everything a blur sees. */
-  .ground { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) 0; opacity: 0; visibility: hidden; }
+  /* Where the side is the whole screen, that is dark all over by itself. */
+  .ground { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) 0; max-width: clamp(0px, (100vw - var(--reach-side)) * 1000, 100vw); opacity: 0; visibility: hidden; }
   .art { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) auto 0; height: calc(var(--width-side) + 2 * var(--space-section)); }
   /* Under the stack as well, so the two are one thing to press. */
   .name {
     display: grid;
     align-content: center;
-    /* A long name may come close to the buttons, so it stays whole on a phone. */
+    /* A long name comes as near the buttons as things in glass are to each other. */
     width: max-content;
-    max-width: calc(100% + var(--space-gap) - var(--space-tight));
+    max-width: calc(100% + var(--space-nest));
     height: var(--size-control);
     margin: 0;
     padding: 0 0 0 calc(var(--size-control) + 3 * var(--space-nest));
@@ -176,4 +192,5 @@
   .who { display: grid; justify-items: center; }
   .answer { display: grid; min-height: var(--size-control); }
   .answer > div { grid-area: 1 / 1; opacity: 0; visibility: hidden; }
+  .status { display: grid; justify-items: center; }
 </style>

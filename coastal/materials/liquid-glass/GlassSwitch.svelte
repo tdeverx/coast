@@ -8,12 +8,12 @@
   import { placeThumb, thumbRoom, thumbStage, thumbTransform } from './thumb-stage.svelte';
 
   type Props = Omit<HTMLButtonAttributes, 'children' | 'value' | 'name' | 'onchange'> &
-    Pick<SurfaceOptions, 'material'|'appearance'|'specular'> & {
+    Pick<SurfaceOptions, 'material'|'optics'|'appearance'|'specular'> & {
       checked?: boolean; defaultChecked?: boolean; onCheckedChange?: (checked: boolean) => void;
       tint?: string | null; name?: string; value?: string;
     };
 
-  let { checked: controlled, defaultChecked = false, onCheckedChange, material = 'clear', tint, appearance, specular,
+  let { checked: controlled, defaultChecked = false, onCheckedChange, material = 'clear', optics, tint, appearance, specular,
     name, value = 'on', disabled, onclick, onkeydown, onkeyup, onblur, onpointerdown, onpointermove, onpointerup, onpointercancel, onlostpointercapture, style, ...attributes }: Props = $props();
   function initial() { return controlled ?? defaultChecked; }
   let local = $state(initial());
@@ -45,7 +45,7 @@
 
   const renderer: ReturnType<typeof controlSurface> = controlSurface(() => stage.fixed ? fixedNode : thumb,
     () => ({
-      body: false, radius: 'capsule', material, appearance, specular,
+      body: false, radius: 'capsule', material, optics, appearance, specular,
       lensHeight: Math.ceil(stage.size.height * 1.7), ...thumbRoom(stage.size, stage.fixed ? 12 : 0),
     }), (now, dt, handle) => {
       if (!root || !thumb || !handle) return false;

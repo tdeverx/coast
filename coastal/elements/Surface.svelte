@@ -4,12 +4,13 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Fade from '../materials/Fade.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
   import { inkOf, TINTED, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -52,10 +53,12 @@
     submit?: boolean;
     /** The id of that form, when it does not stand in it. */
     form?: string;
-    /** What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. */
-    tells?: { role?: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' | 'radio'; checked?: boolean; opens?: 'menu' | 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean };
+    /** What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. `ticked`: a tick does, so it takes no tint for it. */
+    tells?: { ticked?: boolean; role?: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' | 'radio'; checked?: boolean; opens?: 'menu' | 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean };
     /** The element itself, for what has to stand next to it. */
     element?: HTMLElement;
+    /** A picture that lies in it: whole at the end, and nothing left of it under the words at the start. */
+    art?: string;
     /** Makes it a button. Every surface then answers the pointer the same way. */
     onclick?: (event: MouseEvent) => void;
     /** With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. */
@@ -64,11 +67,12 @@
   } = $props();
   let under = $state<HTMLElement>();
   const does = $derived(!!onclick || !!href || submit), button = $derived(does && !holds);
-  const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => !!(pressed ?? tells.checked ?? tells.open));
+  const on = $derived(!!(pressed ?? tells.checked ?? tells.open));
+  const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => on && !tells.ticked);
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
   const steps = $derived(does ? answer.steps : Math.min(1, answer.steps));
   // What cannot be pressed leaves the ink as it finds it.
-  const ink = $derived(does || answers || disabled || busy ? inkOf(steps, disabled || busy) : undefined);
+  const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy) : undefined);
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   const deep = $derived(!tinted ? 0 : disabled || busy ? 1 : TINTED), tone = $derived(typeof tinted === 'string' ? tinted : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
@@ -85,7 +89,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></Fade></span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
@@ -164,6 +168,12 @@
     transition: background var(--motion);
   }
   :global(.coastal-surface[data-size='small']) > .inside { gap: var(--space-tight); }
+  /* Under everything else, and inside the corner. It takes no part in what is pressed. */
+  .art { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; overflow: clip; pointer-events: none; }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .art ~ .inside { position: relative; }
+  /* On a picture a light tint can disappear, so there a body is a shade. */
+  .art ~ .inside :global(.coastal-surface[data-material='fill']) { background: var(--fill-shade); }
   .under { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; background: none; cursor: pointer; }
   :global(.coastal-surface[data-holds]) > .inside { position: relative; pointer-events: none; }
   /* Only what is a button itself is pressed instead of it. */

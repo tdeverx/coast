@@ -10,13 +10,13 @@ It grew out of Chain, one of four takes (the other three are in the history of t
 - Arrows move the way the cells stand on screen. Left and right change a setting in place. Backspace and Escape go back one step.
 
 `brain/` holds what the bar knows and does: it only says what kind of thing an item is and how much room it takes.
-`pieces/Cell.svelte` is the one cell everything is drawn with. The start of it follows what the item is (icon, cover in its own shape, face), the end follows what it does (further in, out of Coast, a count, a switch, a slider, a row of choices).
+`SearchBar.svelte` turns what the brain knows into the kit's `Search`, `Tiles` and `Tile`. The start of a tile follows what the item is (icon, cover in its own shape, face), the end follows what it does (further in, out of Coast, a count, a switch, a slider, a row of choices).
 
 Build: `bun run --bun vite build --config coast-next/search/vite.config.mjs`, into `coast-next/.preview-search`.
 With no `COAST_LIBRARY` it uses made-up titles. `prepare.py` packs a real library **outside** the repo.
 A real library is private: never commit it or a build made with it.
 
-`pieces/` are drafts for the kit and use its tokens, corners, icons and answers only. `jelly/` holds the refactor's switch and slider, until the kit has its own.
+Every look comes from the kit. The switch, the slider and the choices are the kit's too.
 Everything in the bar starts 16 from the glass (`--space-gap`) and every name in the same column: the field, the cells and the label at rest. Cells stand 4 (`--space-tight`) from the glass and from each other, like the kit's `Cells`.
 What changes inside the glass comes in and out of focus. Only the glass itself changes size.
-`pieces/motion.svelte.ts` only decides how wide the glass is between closed and open. Everything else that moves is the kit's, with `Swap` for all content.
+How the glass moves between closed and open is in the kit as well (`widen` in `materials/linked.svelte.ts`), with `Swap` for all content.

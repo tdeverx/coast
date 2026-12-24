@@ -8,7 +8,7 @@
   const talk = new Talk(), on = $state({ hub: false, player: false, film: false });
   // As it suits: Caption for what cannot wait or is worth a moment, the pill for the rest.
   let way = $state<'both' | 'pill' | 'caption'>('both');
-  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || note.id === 'party' || !!note.own));
+  const loud = (note: NoteContent) => way === 'caption' || (way === 'both' && (on.film || (note.id === 'party' && talk.answered !== note.id) || !!note.own));
   const aloud = $derived(talk.notes.filter(loud)), quiet = $derived(talk.notes.filter((note) => !loud(note)));
   const invite = $derived(talk.waiting);
   let room = $state(0), over = $state(false), stands = $state(0), said = $state<NoteContent>();

@@ -1,32 +1,42 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
-  import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Swap, Text } from '../../coastal';
+  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Stack, Stage, Surface, Swap, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { Hub } from '../hub/hub.svelte';
+  import HubPill from '../hub/HubPill.svelte';
+  import HubSide from '../hub/HubSide.svelte';
+  import { start } from '../hub/people';
+  import { groups, week, type Kind } from '../notes/kinds';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
   import { iconOf } from '../search/brain/library';
-  import SearchBar from '../search/pieces/Pill.svelte';
-  import Veil from '../search/pieces/Veil.svelte';
+  import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
-  import { from, hero, film } from './media';
+  import { from, film } from './media';
   import Materials from './review/Materials.svelte';
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  const on = review.on;
+  const on = review.on, talk = review.talk;
   const search = new Search();
   provideBar(search);
   const home = $derived(search.at.world === 'watch' && search.at.page === 'For You' && !search.at.title);
   // On a phone the open search takes the whole width. The same width at which the tokens change.
-  let room = $state(innerWidth);
-  const alone = $derived(room <= 640 && search.open);
-  $effect(() => { if (search.open) on.hub = false; });
-  const inside = (event: Event) => event.target instanceof Element && !!event.target.closest('[data-bar]');
-  function outside(event: PointerEvent) { if (search.open && !inside(event)) search.hide(); }
-  // A press in the search leaves the caret where it is, so you can go on typing.
-  function steady(event: MouseEvent) { if (search.open && document.activeElement === search.input && inside(event) && event.target !== search.input) event.preventDefault(); }
+  let screen = $state(innerWidth);
+  const alone = $derived(screen <= 640 && search.open);
+  $effect(() => { if (search.open) hub.open = false; });
+  // The hub sets the same settings as the search, and the panel can open it too.
+  const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
+  $effect(() => () => { hub.stop(); talk.stop(); });
+  const titles = $derived(from(start[hub.me])), hero = $derived(titles[0]);
+  // Caption for what cannot wait or is worth a moment, the pill for the rest. What you did yourself is said, but not kept.
+  const say = (kind: Kind) => (groups.find(({ title }) => title === 'Something you did')!.kinds.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
+  const notes = $derived([...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
+  const leave = (note: NoteContent) => { talk.leave(note); hub.history.leave(note); };
+  const loud = (note: NoteContent) => on.toast && (on.stage || (note.id === 'party' && hub.history.answered !== note.id) || !!note.own);
+  let stands = $state(0), said = $state<NoteContent>();
 </script>
 
-<svelte:window bind:innerWidth={room} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape') on.hub = false; }} onpointerdown={outside} onmousedown={steady} />
+<svelte:window bind:innerWidth={screen} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
 {#snippet lead()}
   <Hero art={hero.wide}>
@@ -38,36 +48,30 @@
 
 {#snippet page()}
   <Page hero={lead}>
-    <Section title="Carry on">{#each from(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
-    <Section title="New to you">{#each from(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
-    <Section title="On repeat">{#each from(6) as title (title.id)}<Media shape="square" art={title.wide} name={title.name} />{/each}</Section>
-    <Section title="With friends">{#each from(9) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
+    <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
+    <Section title="On repeat">{#each titles.slice(6) as title (title.id)}<Media shape="square" art={title.wide} name={title.name} />{/each}</Section>
+    <Section title="With friends">{#each titles.slice(9) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
   </Page>
 {/snippet}
 
 {#snippet stage()}<Stage art={film.wide} />{/snippet}
 
 {#snippet bar()}
-  <Veil shown={search.open} />
-  <Bar shown={on.bar}>{#snippet start()}<SearchBar />{/snippet}</Bar>
+  <Edge at="top" whole shade shown={search.open} />
+  <Bar shown={on.bar && !hub.over} leave={alone ? 0 : hub.rest}>{#snippet start()}<SearchBar />{/snippet}</Bar>
 {/snippet}
 
-{#snippet blur()}<Edge at="right" shade shown={on.hub && on.blur} />{/snippet}
+{#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
-{#snippet hub()}
-  <Side label="Your hub" open={on.hub}>
-    <!-- Blank on purpose. The hub is designed from the top down, bit by bit. -->
-    <Stack gap="nest">{#each { length: 14 }, row (row)}<Surface size="row" />{/each}</Stack>
-  </Side>
+{#snippet blur()}
+  <Edge at="bottom" by="focus" shade shown={!!said && on.blur} above={on.player || !!search.playing} {stands} art={said?.art} />
+  <Edge at="right" shade shown={on.hub && on.blur} />
 {/snippet}
 
-{#snippet pill()}
-  <Bar shown={on.pill && !alone}>
-    {#snippet end()}
-      <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Swap what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap></Surface>
-    {/snippet}
-  </Bar>
-{/snippet}
+{#snippet side()}<HubSide {hub} />{/snippet}
+
+{#snippet pill()}<HubPill {hub} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone} />{/snippet}
 
 {#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Swap id={search.playing?.id ?? 'none'} what={{ name: 'Player', ...search.playing }}>{#snippet children({ name, medium })}<Stack across gap="nest">{#if medium}<Icon name={iconOf[medium]} />{/if}<Text>{name}</Text></Stack>{/snippet}</Swap></Surface></Dock>{/snippet}
 
@@ -80,14 +84,14 @@
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
 
 {#snippet toast()}
-  {#if on.toast}<Dock at="bottom" above><Surface material="glass" shape="round"><Text>Toast</Text></Surface></Dock>{/if}
-  <Review />
+  <Caption notes={notes.filter(loud)} above={on.player || !!search.playing} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
+  <Review {say} />
 {/snippet}
 
 <Frame
   content={on.content ? content : undefined}
   stage={on.stage ? stage : undefined}
-  {bar} {blur} {hub} {pill}
+  {bar} {blur} hub={side} {pill}
   player={on.player || search.playing ? player : undefined}
   dialog={review.materials ? materials : on.dialog ? dialog : undefined}
   menu={on.menu ? menu : undefined}

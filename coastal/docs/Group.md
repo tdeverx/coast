@@ -9,6 +9,7 @@ Surfaces of the same glass that belong together. Close to each other they flow i
 | `material` | `'glass' \| 'clear'` | `'glass'` | The finish they share. |
 | `gap` | `'tight' \| 'nest' \| 'gap'` | `'nest'` | At `tight` they touch and flow together, at `gap` they stay apart. |
 | `at` | `'middle' \| 'top'` | `'middle'` | How they line up when they are not all as high. |
+| `down` | `boolean` | `false` | Under each other, as wide as there is room, instead of side by side. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -45,3 +46,5 @@ Give a surface in the group `connected`. On, it is one with the nearest surface 
 What pulls away rebounds as its thread snaps, and pulls its neighbour along that far. What it flows back into is knocked on the way it was going. So everything bounces in the direction of travel, and springs back. That is the touch of the glass itself (`nudge` in `vendor/motion/press.ts`), on the spring of a released press and never further than a press goes, so every connection moves the same. The same bounce comes at the end when glass changes size, and glass beside it that has to make room goes along. Whatever takes part in one movement bounces on one spring, that of the piece that sets it off, so a small circle and a wide pill move as one. It all goes through `bounce` in `materials/liquid-glass/press-surface.ts`, and nothing calls the touch of a single piece. Glass that does not answer a hand (`interactive`) stands still.
 
 Each surface in the group answers with a tint of its own. Where two flow together the one runs out into the other.
+
+`down` puts them under each other, as wide as there is room, like the rows in a side.

@@ -2,25 +2,38 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Where something is, on one line from its start to its end. Press or drag along it to go somewhere else.
+What happened, on one line that runs down to now. It opens at now, or where you last looked when something is new since. Every row is a `Note`, the same one a toast says. What still needs an answer stands under now until it has one.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `label` | `string` | required | What it is the time of, for a screen reader. |
-| `at` | `number` | required | Where it is, in seconds. |
-| `length` | `number` | required | How long it is, in seconds. |
-| `onseek` | `(seconds: number) => void` | required | Hears where to go, once it is let go. |
-| `moving` | `number` | `$bindable()` | Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. |
+| `label` | `string` | required | For a screen reader. |
+| `moments` | `Moment[]` | required | In any order. Each is a note, when it happened, and whether it still waits for an answer. |
+| `now` | `number` | required | The time, in milliseconds. The app keeps the clock. |
+| `looked` | `number` | required | When someone last saw all of it. It moves up to now by itself once now has been in sight. |
+| `shown` | `boolean` | `true` | Whether it can be seen. Each time it opens it goes back to its place. |
+| `ahead` | `number` | `$bindable()` | What is further down and out of sight, for a button that goes there: how many are new, or 0 for now itself. |
 
 <!-- /options -->
 
 ## Use
 
-In a player, over its controls. It moves only when `at` does, so the app says where it is.
+The history of everything the app told someone, in a `Side` or anything else that scrolls. It takes the same `NoteContent` as the toasts, so there is no second kind of row.
 
 ```svelte
-<Timeline label="Night Ferry" at={1710} length={6840} onseek={go} bind:moving />
+{#snippet told(here: boolean)}<Timeline bind:this={feed} label="Activity" {moments} {now} bind:looked bind:ahead shown={here} />{/snippet}
+
+<Side label="Your hub" open={hub} page={{ id: 'activity', title: 'Activity', href, content: told }} footed={ahead !== undefined}>
+  {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
+  …
+</Side>
 ```
 
-- Nothing jumps while it is dragged: `onseek` hears once, when it is let go. Until then `moving` says where that would be.
-- The arrow keys go 10 seconds, Page Up and Page Down a minute, Home and End to either end.
+A `Moment` is a `note`, `at` when it happened, and `waits` while it needs an answer.
+
+Time runs down. Nothing new since `looked`: it opens at now, at the very end, with the past above it. Something new: it opens at a line that says when you last looked, and from there down to now the line is lit. Once now has been in sight, `looked` moves up to now, and the app saves it. The line itself stays where it was until the next time it opens.
+
+What waits stands under now however old it is, so it is never lost in the past. Answered, it says so in place, and takes its place in the past the next time it opens.
+
+`ahead` says what is out of sight further down, for one button at the foot: a number for what is new, 0 for now, and nothing when now can be seen. `forward()` goes there. While now is in sight the list stays with it when something comes in. Someone who scrolled away is left where they are.
+
+`since(moments, looked)` counts what is new, for a number on whatever opens this. What waits is not in it, so add those.

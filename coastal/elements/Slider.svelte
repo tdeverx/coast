@@ -1,6 +1,7 @@
 <!-- How much of something. Hold it and clear glass comes up over the thumb. Pulled past an end, the line stretches along. Stands in a `Cell`, which names it. -->
 <script lang="ts">
   import GlassSlider from '../materials/liquid-glass/GlassSlider.svelte';
+  import { drawn } from '../materials/materials';
   import { useLine } from './line';
   let { value = $bindable(0), min = 0, max = 100, step = 1, marks = false, says, label, disabled = false, name, onchange, ondone }: {
     value?: number;
@@ -27,7 +28,7 @@
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
 </script>
 
-<span class="slider" data-fills bind:this={element}><GlassSlider {value} {min} {max} {step} ticks={marks} getValueText={says} disabled={off} {name} aria-label={label ?? line?.label} onValueChange={(next) => { value = next; onchange?.(next); }} onValueCommit={ondone} /></span>
+<span class="slider" data-fills bind:this={element}><GlassSlider {...drawn('clear')} {value} {min} {max} {step} ticks={marks} getValueText={says} disabled={off} {name} aria-label={label ?? line?.label} onValueChange={(next) => { value = next; onchange?.(next); }} onValueCommit={ondone} /></span>
 
 <style>
   .slider {
@@ -38,10 +39,14 @@
     --lg-slider-track: var(--fill-quiet);
     --lg-slider-fill: color-mix(in srgb, var(--ink) var(--opacity-shade), transparent);
     --lg-slider-thumb: var(--ink);
+    --lg-thumb-shadow: none;
     --lg-disabled-opacity: var(--opacity-off);
     display: block;
     flex: 1;
     min-width: calc(2 * var(--size-control));
     pointer-events: auto;
   }
+  /* The dots stand under the line, as far as anything stands in what holds it. */
+  .slider :global([data-lg-slider-ticks]) { inset-block: calc(2 * var(--space-nest)) 0; align-items: center; }
+  .slider :global([data-lg-slider-ticks] > span) { width: var(--size-line); height: var(--size-line); opacity: 1; background: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
 </style>

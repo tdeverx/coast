@@ -39,7 +39,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   $effect(() => { highlight(); untrack(() => glass.wake()); });
 
   const glass: ReturnType<typeof controlSurface> = controlSurface(track,
-    () => ({ ...drawn('glass'), body: true, radius: 'capsule', labelsInGlass: true, steady: true, shadowLift: 1, ...room }),
+    () => ({ ...drawn('glass'), body: true, radius: 'capsule', labelsInGlass: true, steady: true, ...room }),
     (now, dt, handle) => {
       const node = track();
       if (!node || !machine || !layout || !handle) return false;

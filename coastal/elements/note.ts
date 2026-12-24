@@ -53,3 +53,21 @@ export const clock = (seconds: number) => {
   const two = (part: number) => String(Math.floor(part)).padStart(2, '0'), hours = Math.floor(seconds / 3600);
   return hours ? `${hours}:${two((seconds % 3600) / 60)}:${two(seconds % 60)}` : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
 };
+/** All someone can read or press on it. Something else there is another thing to read, so what shows it swaps. */
+export const reads = ({ title, line, actions = [] }: NoteContent) => [title, line, ...actions.map(({ text }) => text)].join('\n');
+
+/** One line in `Rows`. `here`: it stands on its own and is not part of its neighbour. `open`: there is room for it. */
+export type Row = { note: NoteContent; here: boolean; open: boolean; fresh?: boolean };
+/** The rows once there are other notes to show: new ones still to come loose, and those that are gone still where they stood, on their way out. */
+export function rowsAfter(rows: Row[], notes: NoteContent[]): Row[] {
+  const next: Row[] = notes.map((note) => {
+    const old = rows.find((row) => row.note.id === note.id);
+    return old ? { ...old, note, ...(!old.fresh && { here: true, open: true }) } : { note, here: false, open: false, fresh: true };
+  });
+  rows.forEach((row, i) => {
+    if (notes.some(({ id }) => id === row.note.id)) return;
+    const before = next.findIndex(({ note }) => note.id === rows[i - 1]?.note.id);
+    next.splice(before + 1, 0, { ...row, here: false, fresh: false });
+  });
+  return next;
+}

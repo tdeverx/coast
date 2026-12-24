@@ -10,7 +10,7 @@
   import type { Playing } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
-  import Timeline from '../elements/Timeline.svelte';
+  import Scrubber from '../elements/Scrubber.svelte';
   import Group from '../materials/Group.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
@@ -121,7 +121,7 @@
       <!-- On a sheet of its own, or the glass under it would show the words a second time along its rim. -->
       <Plane>
       <div class="inside" data-corner><div class="more" inert={!open} {@attach fade(() => open && grown)}>
-        <div class="line"><Timeline label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
+        <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="words"><Text>{what.title}</Text><Text role="small" quiet counts>{moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving)}</Text></div>
       </div></div>
       <div class="lead" inert={!controls} {@attach fade(() => controls)}>

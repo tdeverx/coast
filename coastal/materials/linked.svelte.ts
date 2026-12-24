@@ -29,7 +29,7 @@ function frames(step: Step) {
  * reads the page and draws, all before the screen shows either. So the two are always the same moment.
  */
 export function linkTo(scene: () => GlassScene | undefined) {
-  return {
+  const link = {
     /** The person asked for no movement. */
     get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
     /** There is glass to stay in step with. */
@@ -58,7 +58,24 @@ export function linkTo(scene: () => GlassScene | undefined) {
     },
     /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
     glide: frames,
+    /**
+     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. Gives back a way to stop early.
+     */
+    glideTo(scroller: HTMLElement, to: () => number) {
+      const from = scroller.scrollTop, clock = springClock('push');
+      const place = (top: number) => { scroller.scrollTo({ top, behavior: 'instant' }); link.moved([scroller]); return scroller.scrollTop; };
+      if (link.still) { place(to()); return () => {}; }
+      clock.to(1, scroller);
+      let at = from;
+      return frames((dt) => {
+        if (Math.abs(scroller.scrollTop - at) > 1) return false;
+        const on = clock.step(dt);
+        at = place(from + (to() - from) * clock.value);
+        return on;
+      });
+    },
   };
+  return link;
 }
 
 /** The link to the glass a piece stands in. Call it while the piece is being made. */
@@ -189,8 +206,8 @@ const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (no
   });
 });
 
-/** Hands a number to its CSS and glides there whenever it changes. */
-function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg'): Attachment<HTMLElement> {
+/** Hands a number to its CSS and glides there whenever it changes. `there` hears when it has got there. */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg', there?: () => void): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}${unit}`);
@@ -198,9 +215,10 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
       const next = read();
       // Nothing to follow: whatever comes next is there at once.
       if (next === undefined) return void (fresh = true);
-      if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
+      if (fresh || link.still) { const first = fresh; fresh = false; clock.set(next); write(); return first ? undefined : untrack(() => there?.()); }
+      if (clock.value === next) return;
       clock.to(next, node);
-      return link.run((dt) => { const on = clock.step(dt); write(); return on; });
+      return link.run((dt) => { const on = clock.step(dt); write(); if (!on) there?.(); return on; });
     });
   };
 }
@@ -331,20 +349,46 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
   return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
 }
 
+/** Between the width of what is in it and one of its own, on push. Both are asked again each time: the words may still be finding theirs. */
+function widen(link: Link, element: () => HTMLElement | undefined, open: () => boolean) {
+  let before: number | undefined, stop = () => {};
+  const width = (node: HTMLElement, value = '') => { node.style.width = value; return node.offsetWidth; };
+  // Before the page changes, so it knows where it comes from.
+  $effect.pre(() => { open(); before = untrack(element)?.offsetWidth; });
+  $effect(() => {
+    open();
+    const node = untrack(element), from = before;
+    if (!node || from === undefined || link.still) return;
+    stop();
+    const { response, bounce } = motions.push, clock = createSpring();
+    springSet(clock, 0);
+    springTo(clock, 1, { response, dampingRatio: 1 - bounce });
+    node.style.width = `${from}px`;
+    stop = link.run((dt) => {
+      const on = stepSpring(clock, dt), to = width(node);
+      if (on) node.style.width = `${from + (to - from) * clock.value}px`;
+      return on;
+    });
+  });
+  $effect(() => () => stop());
+}
+
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
  * nothing, on `--motion`, and `focus` comes into focus where it is, on refocus, or in glass on push, together with the
  * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
- * else decides, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * else decides and hears when it is there, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
+ * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
+    widen: (element: () => HTMLElement | undefined, open: () => boolean) => widen(link, element, open),
     size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
     fade: (here: () => boolean, gone?: () => void, on?: MotionName) => comeAndGo(link, on ? springClock(on) : answerClock(), fade, here, gone),
@@ -352,7 +396,7 @@ export function useMotion() {
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, springClock('refocus'), deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
-    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
     share: (name: `--${string}`, there: () => boolean, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };

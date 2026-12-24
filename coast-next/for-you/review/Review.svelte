@@ -1,10 +1,15 @@
-<!-- Review tool, only for trying the structure. Switches layers on and off and lists every value. -->
+<!-- Review tool, only for trying the structure. Says things, switches layers on and off and lists every value. -->
 <script lang="ts">
   import { Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
+  import { groups as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
   import { groups } from './values';
 
-  let open = $state(false), view = $state<'Layers' | 'Values'>('Layers');
+  let { say }: {
+    /** Makes it happen. */
+    say: (kind: Kind) => void;
+  } = $props();
+  let open = $state(false), view = $state<'Notes' | 'Layers' | 'Values'>('Notes');
   const front = layers.map((layer) => layer.name).reverse();
   const title = (name: string) => name[0].toUpperCase() + name.slice(1);
   const flip = (name: LayerName) => (review.on[name] = !review.on[name]);
@@ -16,7 +21,16 @@
   {#if open}
     <Surface material="glass" size="panel" nest>
       <Swap what={view}>{#snippet children(view)}<Scroll label={view}>
-        {#if view === 'Layers'}
+        {#if view === 'Notes'}
+          <Stack gap="gap">
+            {#each told as group (group.title)}
+              <Stack gap="nest">
+                <Text as="h3" role="title">{group.title}</Text>
+                {#each group.kinds as kind (kind.note.id)}<Surface onclick={() => say(kind)}><Text>{kind.note.title}</Text></Surface>{/each}
+              </Stack>
+            {/each}
+          </Stack>
+        {:else if view === 'Layers'}
           <Stack gap="nest">
             <Surface pressed={review.materials} onclick={() => (review.materials = !review.materials)}>
               <Text quiet={!review.materials}>Materials</Text>
@@ -51,11 +65,11 @@
         {/if}
       </Scroll>{/snippet}</Swap>
       <Stack across gap="nest">
-        {#each ['Layers', 'Values'] as const as name (name)}<Surface pressed={view === name} onclick={() => (view = name)}><Text quiet={view !== name}>{name}</Text></Surface>{/each}
+        {#each ['Notes', 'Layers', 'Values'] as const as name (name)}<Surface pressed={view === name} onclick={() => (view = name)}><Text quiet={view !== name}>{name}</Text></Surface>{/each}
         <Surface shape="circle" label="Close" onclick={() => (open = false)}><Icon name="close" /></Surface>
       </Stack>
     </Surface>
   {:else}
-    <Surface material="glass" shape="circle" label="Layers and values" onclick={() => (open = true)}><Icon name="layers" /></Surface>
+    <Surface material="glass" shape="circle" label="Try things" onclick={() => (open = true)}><Icon name="layers" /></Surface>
   {/if}
 </Dock>
