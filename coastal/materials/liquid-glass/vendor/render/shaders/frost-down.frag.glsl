@@ -12,6 +12,8 @@ uniform float uCell;
 // samples per axis
 uniform int uTaps;
 uniform float uGamma;
+// Coast: where the frost's first cell stands in the target, when several share one
+uniform vec2 uOrigin;
 
 out vec4 outColor;
 
@@ -21,7 +23,7 @@ vec3 sampleAt(float u, float v, vec3 gamma) {
 }
 
 void main() {
-  vec2 origin = (gl_FragCoord.xy - 0.5) * uCell;
+  vec2 origin = (gl_FragCoord.xy - 0.5 - uOrigin) * uCell;
   // The samples lie on a grid: each column's u and each row's v, worked out once.
   float columns[8];
   float rows[8];

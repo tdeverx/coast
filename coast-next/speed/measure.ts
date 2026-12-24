@@ -25,7 +25,16 @@ async function phase(name: string, ms: number, act: (progress: number) => void) 
   };
 }
 
-const pill = () => document.querySelector<HTMLElement>('[aria-label="Your hub"][aria-pressed]')!.click();
+const button = () => document.querySelector<HTMLElement>('[aria-label="Your hub"][aria-pressed]')!;
+/** Only the click, as the review panel does it. */
+const pill = () => button().click();
+/** A press as a pointer makes it. Glass moves under a finger, so this is not the same work as a click. */
+const press = () => {
+  const { x, y, width, height } = button().getBoundingClientRect();
+  const at = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + width / 2, clientY: y + height / 2 };
+  button().dispatchEvent(new PointerEvent('pointerdown', at));
+  setTimeout(() => { button().dispatchEvent(new PointerEvent('pointerup', at)); pill(); }, 80);
+};
 const once = (act: () => void) => { let done = false; return () => { if (!done) { done = true; act(); } }; };
 
 export async function measure() {
@@ -53,6 +62,11 @@ export async function measure() {
     await rest(600);
     phases.push(await phase('hub opens again', 400, once(pill)));
     await rest(600); pill();
+    await rest(900);
+    phases.push(await phase('pill pressed, opens', 1500, once(press)));
+    await rest(600);
+    phases.push(await phase('pill pressed, closes', 1500, once(press)));
+    await rest(600);
     result.runs.push({ waitsForCard: wait, phases });
   }
   return result;

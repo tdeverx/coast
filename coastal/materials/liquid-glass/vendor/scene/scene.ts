@@ -1261,7 +1261,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     node instanceof Element &&
     (node.hasAttribute("data-lg-canvas") || node.closest("[data-lg-ignore]") !== null);
 
-  const mutations = new MutationObserver((records) => {
+  /** Coast: takes note of what changed; whether any of it can matter to the glass. */
+  const note = (records: readonly MutationRecord[]): boolean => {
     let relevant = false;
     let restyled = false;
     for (const record of records) {
@@ -1315,12 +1316,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         }
       } else visibilityEpoch += 1;
     }
-    if (!relevant) return;
+    if (!relevant) return false;
     activity.hint();
     if (restyled) for (const surface of surfaces.values()) surface.styleDirty = true;
     measureAll = true;
     scene.requestFrame();
-    if (options.presentation === "direct") scheduleImmediateDraw();
+    return true;
+  };
+  const mutations = new MutationObserver((records) => {
+    if (note(records) && options.presentation === "direct") scheduleImmediateDraw();
   });
   mutations.observe(root, {
     subtree: true,
@@ -1799,6 +1803,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // Motion first: callbacks may write styles that the measurement then reads.
     const wasLayoutMoving = layoutMoving;
     const stepped = stepMotion(now, dt);
+    // Coast: what the motion just wrote is measured below, in this same draw. Left to the observer
+    // it would ask for a draw at once, which steps the motion again, and so on: a pressed button
+    // kept the page standing still, drawing a thousand times, until its spring had come to rest.
+    note(mutations.takeRecords());
     dirty = false;
     // Before the engine has loaded, motion still runs; there is just nothing to draw with yet.
     if (error || destroyed || !client || !capture) return false;

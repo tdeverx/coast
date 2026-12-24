@@ -12,6 +12,8 @@ const scale = option('--scale', '2');
 const size = option('--size', '1440,1000');
 const extra = option('--flags', '').split(' ').filter(Boolean);
 
+let failed = false;
+
 for (const folder of args) {
   let finish!: (result: any) => void;
   const finished = new Promise<any>((done) => { finish = done; });
@@ -28,5 +30,10 @@ for (const folder of args) {
   });
   console.log(`\n${folder}\n${result.card}, ${result.size.join(' x ')}`);
   for (const run of result.runs) { console.log(run.waitsForCard ? 'waiting for the graphics card' : 'as it feels'); console.table(run.phases); }
+  // The glass has nothing new to show between two frames of the screen, so drawing far more often means it is answering itself.
+  for (const phase of result.runs.flatMap((run: any) => run.phases)) if (phase.glassFrames > 2 * phase.frames + 20) {
+    console.error(`"${phase.name}" drew the glass ${phase.glassFrames} times in ${phase.frames} frames`);
+    failed = true;
+  }
 }
-process.exit();
+process.exit(failed ? 1 : 0);

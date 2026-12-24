@@ -10,12 +10,14 @@ import {
   uniforms,
 } from "./gl";
 import {
+  EMPTY,
   expand,
   holding,
   intersect,
   intersects,
   isEmpty,
   joinExact,
+  union,
   type Box,
   type Region,
 } from "./rect";
@@ -79,6 +81,8 @@ export interface Frost {
   readonly texture: WebGLTexture;
   /** Multiply a screen CSS position by this to get the frost texture's uv. */
   readonly uvScale: readonly [number, number];
+  /** Coast: added to that uv, for a frost that shares its texture with others. */
+  readonly uvOffset?: readonly [number, number];
   readonly gamma: number;
 }
 
@@ -108,6 +112,18 @@ interface Scratch {
   readonly across: Target;
 }
 
+/** Coast: the frosts of one progressive blur (see `ensureTogether`). */
+interface Shared {
+  readonly width: number;
+  readonly height: number;
+  readonly down: Target;
+  readonly across: Target;
+  readonly blurred: Target;
+  signature: string;
+  frosts: readonly Frost[];
+  usedAt: number;
+}
+
 /** More separate boxes than this in an entry's validity and it is blurred afresh. */
 const MAX_VALID_BOXES = 12;
 /** Keep a few recent blend values, not a full texture for every slider position. */
@@ -120,6 +136,7 @@ export class FrostCache {
   private readonly uBlur;
   private readonly entries = new Map<string, Entry>();
   private readonly scratch = new Map<string, Scratch>();
+  private readonly shared = new Map<number, Shared>();
   private frame = 0;
   private blurSigma = Number.NaN;
 
@@ -143,8 +160,9 @@ export class FrostCache {
       "uCell",
       "uTaps",
       "uGamma",
+      "uOrigin",
     ] as const);
-    this.uBlur = uniforms(gl, this.blur, ["uSource", "uAxis", "uTaps", "uWeights"] as const);
+    this.uBlur = uniforms(gl, this.blur, ["uSource", "uAxis", "uTaps", "uWeights", "uBounds"] as const);
     drawState(gl).use(this.down);
     gl.uniform1i(this.uDown.uSource, 0);
     drawState(gl).use(this.blur);
@@ -246,16 +264,20 @@ export class FrostCache {
   sweep(): void {
     for (const [id, entry] of this.entries)
       if (this.frame - entry.usedAt > 120) this.free(id, entry);
+    for (const [id, entry] of this.shared)
+      if (this.frame - entry.usedAt > 120) this.freeShared(id, entry);
   }
 
   /** Release cached frost targets while keeping compiled shaders for a pooled worker. */
   reset(): void {
     for (const [id, entry] of this.entries) this.free(id, entry);
+    for (const [id, entry] of this.shared) this.freeShared(id, entry);
     this.frame = 0;
   }
 
   dispose(): void {
     for (const [id, entry] of this.entries) this.free(id, entry);
+    for (const [id, entry] of this.shared) this.freeShared(id, entry);
     this.gl.deleteProgram(this.down);
     this.gl.deleteProgram(this.blur);
   }
@@ -284,6 +306,8 @@ export class FrostCache {
 
     state.use(this.down);
     state.framebuffer(scratch.down.framebuffer);
+    this.startAfresh();
+    state.uniform2f(this.uDown.uOrigin, 0, 0);
     state.texture(0, source.target.texture);
     state.uniform2f(this.uDown.uSourceSize, source.target.width, source.target.height);
     const texelsPerCell = (c * source.target.width) / viewport.width;
@@ -295,12 +319,14 @@ export class FrostCache {
 
     state.use(this.blur);
     state.uniform1i(this.uBlur.uTaps, entry.taps);
+    gl.uniform4i(this.uBlur.uBounds, 0, 0, entry.width - 1, entry.height - 1);
     if (this.blurSigma !== entry.sigma) {
       gl.uniform1fv(this.uBlur.uWeights, entry.weights);
       this.blurSigma = entry.sigma;
     }
 
     state.framebuffer(scratch.across.framebuffer);
+    this.startAfresh();
     state.texture(0, scratch.down.texture);
     gl.uniform2i(this.uBlur.uAxis, 1, 0);
     drawRegion(gl, across);
@@ -309,6 +335,125 @@ export class FrostCache {
     state.texture(0, scratch.across.texture);
     gl.uniform2i(this.uBlur.uAxis, 0, 1);
     drawRegion(gl, cells);
+  }
+
+  /** Coast: what the bound target held is not needed, so the graphics card need not load it. */
+  private startAfresh(): void {
+    this.gl.invalidateFramebuffer(this.gl.FRAMEBUFFER, [this.gl.COLOR_ATTACHMENT0]);
+  }
+
+  /**
+   * Coast: all the frosts of one progressive blur, side by side in one texture. Every switch of
+   * target costs the graphics card a pass over the whole of it, however little is drawn. Made one
+   * by one, five strengths took fifteen passes on textures the size of the screen; here it is
+   * three, on textures as small as what shows.
+   */
+  ensureTogether(
+    id: number,
+    key: string,
+    source: FrostSource,
+    gamma: number,
+    needs: readonly (readonly [sigma: number, box: Box])[],
+    viewport: { width: number; height: number },
+  ): readonly Frost[] {
+    const signature = `${key}|${source.signature}|${gamma}|${viewport.width}x${viewport.height}|${needs.join("|")}`;
+    let entry = this.shared.get(id);
+    if (entry?.signature === signature) {
+      entry.usedAt = this.frame;
+      return entry.frosts;
+    }
+    // Each frost's cells: what is read of it, and what its blur reads past that.
+    const parts = needs.map(([sigma, box]) => {
+      const cell = frostCell(sigma);
+      const taps = frostTaps(sigma);
+      const bounds: Box = [0, 0, Math.max(1, Math.ceil(viewport.width / cell)), Math.max(1, Math.ceil(viewport.height / cell))];
+      const seen = toCells(box, cell, { width: bounds[2], height: bounds[3] });
+      const empty = isEmpty(box) || isEmpty(seen);
+      // One cell more all round, also past the screen's edge, for what lies between two cells.
+      const cells: Box = empty ? EMPTY : expand(seen, 1);
+      const held: Box = empty ? EMPTY : intersect(expand(cells, taps), bounds);
+      return { cell, taps, sigma: sigma / cell, cells, held, room: union(cells, held), empty, x: 0, y: 0 };
+    });
+    const wide = parts.map(({ room }) => room[2] - room[0] + 1);
+    const high = parts.map(({ room }) => room[3] - room[1] + 1);
+    const sum = (list: readonly number[]) => list.reduce((total, value) => total + value, 0);
+    const beside = sum(wide) * Math.max(...high) <= Math.max(...wide) * sum(high);
+    let at = 0;
+    parts.forEach((part, index) => {
+      if (beside) part.x = at;
+      else part.y = at;
+      at += beside ? wide[index]! : high[index]!;
+    });
+    const width = Math.ceil((beside ? at : Math.max(...wide)) / 64) * 64;
+    const height = Math.ceil((beside ? Math.max(...high) : at) / 64) * 64;
+    const gl = this.gl;
+    // Kept while it fits and is not far too big, so a panel sliding in does not make new ones.
+    if (entry && (entry.width < width || entry.height < height || entry.width * entry.height > 4 * width * height)) {
+      this.freeShared(id, entry);
+      entry = undefined;
+    }
+    if (!entry) {
+      const target = () => createTarget(gl, width, height);
+      entry = { width, height, down: target(), across: target(), blurred: target(), signature: "", frosts: [], usedAt: this.frame };
+      this.shared.set(id, entry);
+    }
+    entry.usedAt = this.frame;
+    entry.signature = signature;
+    const { width: w, height: h, down, across, blurred } = entry;
+    const drawn = parts.filter((part) => !part.empty);
+    const draw = (part: (typeof parts)[number], [left, top, right, bottom]: Box) => {
+      drawState(gl).scissor(left - part.room[0] + part.x, top - part.room[1] + part.y, right - left, bottom - top);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    const state = drawState(gl);
+    state.blend(false);
+    state.viewport(0, 0, w, h);
+    state.use(this.down);
+    state.framebuffer(down.framebuffer);
+    this.startAfresh();
+    state.texture(0, source.target.texture);
+    state.uniform2f(this.uDown.uSourceSize, source.target.width, source.target.height);
+    state.uniform1f(this.uDown.uGamma, gamma);
+    for (const part of drawn) {
+      const texels = (part.cell * source.target.width) / viewport.width;
+      state.uniform1f(this.uDown.uCell, texels);
+      state.uniform1i(this.uDown.uTaps, Math.min(8, Math.max(1, Math.ceil(texels / 2))));
+      state.uniform2f(this.uDown.uOrigin, part.x - part.room[0], part.y - part.room[1]);
+      draw(part, part.held);
+    }
+    state.use(this.blur);
+    const blur = (from: Target, to: Target, vertical: boolean) => {
+      state.framebuffer(to.framebuffer);
+      this.startAfresh();
+      state.texture(0, from.texture);
+      gl.uniform2i(this.uBlur.uAxis, vertical ? 0 : 1, vertical ? 1 : 0);
+      for (const part of drawn) {
+        const { cells, held, room, x, y } = part;
+        state.uniform1i(this.uBlur.uTaps, part.taps);
+        if (this.blurSigma !== part.sigma) {
+          gl.uniform1fv(this.uBlur.uWeights, gaussianWeights(part.sigma));
+          this.blurSigma = part.sigma;
+        }
+        const dx = x - room[0];
+        const dy = y - room[1];
+        gl.uniform4i(this.uBlur.uBounds, held[0] + dx, held[1] + dy, held[2] + dx - 1, held[3] + dy - 1);
+        draw(part, vertical ? cells : [Math.max(cells[0], held[0]), held[1], Math.min(cells[2], held[2]), held[3]]);
+      }
+    };
+    blur(down, across, false);
+    blur(across, blurred, true);
+    entry.frosts = parts.map(({ cell, room, x, y }) => ({
+      texture: blurred.texture,
+      uvScale: [1 / (cell * w), 1 / (cell * h)] as const,
+      uvOffset: [(x - room[0]) / w, (y - room[1]) / h] as const,
+      gamma,
+    }));
+    return entry.frosts;
+  }
+
+  private freeShared(id: number, entry: Shared): void {
+    for (const target of [entry.down, entry.across, entry.blurred]) deleteTarget(this.gl, target);
+    this.shared.delete(id);
   }
 
   private scratchFor(width: number, height: number): Scratch {

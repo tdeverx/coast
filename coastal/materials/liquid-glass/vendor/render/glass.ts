@@ -798,7 +798,8 @@ export class GlassPass {
           state.texture(UNIT_PROGRESSIVE + i, level?.texture ?? this.empty);
           if (level) {
             const [fx, fy] = level.uvScale;
-            state.uniform4f(u[name], sx * fx, sy * fy, ox * fx, oy * fy);
+            const [dx, dy] = level.uvOffset ?? [0, 0];
+            state.uniform4f(u[name], sx * fx, sy * fy, ox * fx + dx, oy * fy + dy);
           }
         });
       } else {

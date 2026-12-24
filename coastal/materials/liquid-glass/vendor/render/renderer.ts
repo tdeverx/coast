@@ -930,12 +930,12 @@ export class Renderer {
     // another; surfaces far apart each get their own, so nothing between them is frosted.
     const frostNeed = this.frostNeed;
     frostNeed.clear();
-    const noteFrost = (plan: Plan, level: Level, sigma: number, read = plan.read) => {
+    const noteFrost = (plan: Plan, level: Level, sigma: number) => {
       if (sigma <= 0 || !plan.set.shapes.length) return;
       const id = frostId(level, sigma, plan.gamma);
       const boxes = frostNeed.get(id);
-      if (boxes) boxes.push(read);
-      else frostNeed.set(id, [read]);
+      if (boxes) boxes.push(plan.read);
+      else frostNeed.set(id, [plan.read]);
     };
     const active = this.active;
     active.clear();
@@ -951,7 +951,6 @@ export class Renderer {
         const level = levels[index];
         if (!level) continue;
         noteFrost(plan, level, plan.sigma);
-        for (const [sigma, box] of progressiveNeeds(plan)) noteFrost(plan, level, sigma, box);
         const low = plan.facts.material.lowSigma;
         if (low !== plan.sigma) noteFrost(plan, level, low);
         const reflection = plan.facts.material.reflectionSigma;
@@ -994,6 +993,16 @@ export class Renderer {
       }
       return frost;
     };
+    const progressiveFor = (plan: Plan, level: Level): readonly Frost[] => {
+      const needs = progressiveNeeds(plan);
+      const target = level.layer.target;
+      if (!needs.length || !target) return [];
+      const at = performance.now();
+      const source = { target, signature: level.signature, valid: level.layer.valid };
+      const made = gpu.frost.ensureTogether(plan.surface.id, level.key, source, plan.gamma, needs, viewport);
+      timings.frost += performance.now() - at;
+      return made;
+    };
     let copies: Copy[] = [];
     // Every backdrop and frost is made first, then every surface is drawn into the GL canvas in
     // one go, then what is behind them is measured. Each switch between render targets ends a
@@ -1031,6 +1040,7 @@ export class Renderer {
           view,
           viewport,
           frostFor,
+          progressiveFor,
         );
       }
       level.layer.usedAt = this.frameIndex;
@@ -1071,7 +1081,7 @@ export class Renderer {
           backdrop: target,
           frost,
           lowFrost,
-          progressive: progressiveSigmas(plan.facts.material.material.progressiveBlur).map(sigma => frostFor(plan, level, sigma)),
+          progressive: progressiveFor(plan, level),
           reflectionFrost: frostFor(plan, level, plan.facts.material.reflectionSigma),
           labels,
           backdropKey: this.textureKey(target.texture),
@@ -1402,6 +1412,7 @@ export class Renderer {
     view: Box,
     viewport: { readonly width: number; readonly height: number },
     frostFor: (plan: Plan, level: Level, sigma?: number) => Frost | null,
+    progressiveFor: (plan: Plan, level: Level) => readonly Frost[],
   ): void {
     const layer = level.layer;
     const source = below?.layer.target;
@@ -1434,7 +1445,7 @@ export class Renderer {
         labels: slot ? this.labelsFor(gpu, plan, slot, scale) : null,
         frost: frostFor(plan, below),
         lowFrost: frostFor(plan, below, plan.facts.material.lowSigma),
-        progressive: progressiveSigmas(plan.facts.material.material.progressiveBlur).map(sigma => frostFor(plan, below, sigma)),
+        progressive: progressiveFor(plan, below),
         reflectionFrost: frostFor(plan, below, plan.facts.material.reflectionSigma),
       });
     }
