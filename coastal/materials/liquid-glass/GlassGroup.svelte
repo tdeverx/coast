@@ -213,7 +213,6 @@
 
 <style>
   [data-coast-group-fallback] :global([data-lg-member]) {
-    background: var(--coast-liquid-fallback, rgb(44 44 46 / .82));
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .32);
+    background: var(--fill-shade);
   }
 </style>
