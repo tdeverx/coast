@@ -67,7 +67,7 @@
 {#snippet told(here: boolean)}<Timeline bind:this={feed} label="Activity" moments={history.moments} now={history.now} bind:looked bind:ahead shown={here && hub} />{/snippet}
 
 {#snippet side()}
-  <Side label="Your hub" open={hub} covered={who} page={place && pages[place]} leave={room} onback={back} footed={place === 'activity' && ahead !== undefined}>
+  <Side label="Your hub" open={hub} covered={who} page={place && pages[place]} footed={place === 'activity' && ahead !== undefined}>
     {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
     {#snippet header()}
       <Switcher {people} bind:value={me} bind:open={who} {unlock} bind:status statuses={me === 'backstage' ? undefined : statuses} leave={room}>
