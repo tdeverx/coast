@@ -47,7 +47,7 @@
   .do { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; min-height: 40px; } .below .do { align-self: flex-start; margin-top: 24px; }
   .state { font: 650 14px/20px var(--font-sans); color: var(--soft-ink); font-variant-numeric: tabular-nums; }
   @media (max-width: 767px) {
-    .tall { --line: 520px; } .reflect { --under: 88px; } .reflect.tall { --line: 400px; }
+    .hero:not(.reflect) .world { mask-image: linear-gradient(#000 78%, transparent); } :global(.carrying) .hero .world { mask-image: none; } .tall { --line: 520px; } .reflect { --under: 88px; } .reflect.tall { --line: 400px; }
     .shade { background: linear-gradient(to top, var(--night), color-mix(in srgb, var(--night) 88%, white) 42%, white 82%), linear-gradient(#666, white 110px); background-blend-mode: multiply; }
     .above { gap: 16px; } .say { gap: 16px; } .mirror { display: none; } .below .do { margin-top: 16px; }
     .covered:not(.reflect) .above { flex-direction: column; align-items: flex-start; } .covered:not(.reflect) .say { width: 100%; flex: none; }

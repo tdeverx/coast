@@ -4,12 +4,13 @@
   import Group from '../../sidebar/parts/Group.svelte'; import PersonRow from '../../sidebar/parts/PersonRow.svelte'; import NewsRow from '../../sidebar/parts/NewsRow.svelte'; import MiniWeek from '../../sidebar/parts/MiniWeek.svelte'; import Strip from '../../sidebar/parts/Strip.svelte'; import Card from '../../sidebar/parts/Card.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import Button from '../../../components/Button.svelte'; import { useMoves } from '../../../system/feel'; import { useCoast } from '../coast.svelte';
   const coast = useCoast(), moves = useMoves(), home = $derived(coast.take.home);
 </script>
-{#snippet live()}{#if coast.invite || coast.joined}<div in:moves.pop out:moves.fold><PartyCell /></div>{/if}{#if coast.music}<div in:moves.pop out:moves.fold><MusicCell /></div>{/if}{/snippet}
+{#snippet live()}{#if coast.invite || coast.joined}<div in:moves.pop out:moves.fold><PartyCell /></div>{/if}{#if coast.music}<div in:moves.pop out:moves.fold><MusicCell /></div>{/if}{@render coast.parts.row?.()}{/snippet}
 {#snippet friends()}<div class="stack">{#each coast.friends as person (person.id)}<PersonRow {person} ring={false} />{/each}</div>{/snippet}
 {#snippet from()}<Strip><Card id="understory" line="Theo" name /><Card id="paper-astronomers" line="Ana" name /><Card id="amber-route" line="Mira" name /><Card id="glasshouse-nine" line="Wren" name /></Strip>{/snippet}
 {#snippet all()}<Button actionSize="badge" contentSpec={{ text: 'See all' }} onclick={e => coast.side.go({ kind: 'activity' }, e)} />{/snippet}
 <div class="head" class:stuck={home === 'now'}><Head /></div>
-{#if home === 'rows'}
+{#if coast.parts.home}{@render coast.parts.home()}
+{:else if home === 'rows'}
   <div class="stack live">{@render live()}<Waiting /></div>
   <Group title="Friends" count={coast.online.length} i={1}>{@render friends()}</Group>
   <Group title="Activity" end={all} i={2}><div class="stack">{#each coast.news.slice(0, 2) as item (item.id)}<NewsRow {item} />{/each}<Goals only="near" /></div></Group>
