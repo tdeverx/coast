@@ -66,6 +66,10 @@
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
   const whole = useWhole(() => here, () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 }));
 
+  let stand = $state<HTMLElement>();
+  /** The glass of the pill itself, not of what hangs out of it. */
+  const pill = $derived(stand?.querySelector('[data-lg-whole]')?.closest('[data-coast-liquid-material]'));
+
   let held = false, touched = false, timer: ReturnType<typeof setTimeout> | undefined;
   const room: Attachment<HTMLElement> = (node) => {
     const screen = node.closest<HTMLElement>('[data-layer]') ?? node;
@@ -107,7 +111,7 @@
 </script>
 
 <div class="player" class:small class:song class:here {@attach room}>
-  <div class="hold" data-holds-still={here ? '' : undefined} {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; } })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; }, carries: () => (here ? pill : undefined) })} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
@@ -134,7 +138,7 @@
       </Plane>
     {/if}
     <!-- Last, so everything comes out from behind it. -->
-    <div class="corner" data-pill>{@render children()}</div>
+    <div class="corner" data-pill bind:this={stand}>{@render children()}</div>
   </div>
 </div>
 
