@@ -4,12 +4,16 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { useLink } from '../materials/linked.svelte';
   let { hero, aside = false, children }: {
     hero?: Snippet;
     /** Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. */
     aside?: boolean;
     children: Snippet;
   } = $props();
+  const link = useLink();
+  /** Goes up to the hero, for when something further down changed what it shows. */
+  export function top() { link.glideTo(document.scrollingElement as HTMLElement, () => 0); }
 </script>
 
 <main class:hero={!!hero}>

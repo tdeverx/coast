@@ -106,7 +106,8 @@
     calm.addEventListener('change', () => { still = calm.matches; asked = false; }, { signal });
     // Someone who got here with the keyboard has the time to press something.
     node.addEventListener('focusin', (event) => { keyed = (event.target as Element).matches(':focus-visible'); }, { signal });
-    node.addEventListener('focusout', () => { keyed = false; }, { signal });
+    // A button that goes away while it has the keyboard says so in the middle of being taken down, so this waits for that.
+    node.addEventListener('focusout', () => queueMicrotask(() => { if (!node.contains(document.activeElement)) keyed = false; }), { signal });
     // Two fingers sideways, or a swipe, goes to the next one.
     let far = 0, held = false, quiet: ReturnType<typeof setTimeout> | undefined, start: { x: number; y: number } | undefined;
     node.addEventListener('wheel', (event) => {

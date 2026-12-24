@@ -25,6 +25,8 @@ export type Title = {
 /** A real library, made by prepare.py and kept outside the repo. Only `titles` has to be there. */
 export type Library = {
   titles: Title[]; /** Chosen by whoever looks after the server, in their order. */ featured?: string[]; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
+  /** What stands on the page of a title, by its id. See `title/library.ts`. */
+  pages?: Record<string, unknown>;
   universes?: { name: string; match: string; lead?: string }[];
 };
 
@@ -42,7 +44,7 @@ export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.yea
 
 const length = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
 /** The bars burnt into the clip that stands in for trailers. In Coast this comes from the plugin on the server. */
-const film = { x: 0, y: 92, width: 1280, height: 536 };
+export const film = { x: 0, y: 92, width: 1280, height: 536 };
 /** A title as the hero takes it. `from` is where its trailer goes on, in seconds. */
 export const heroOf = (item: Title, { note, from }: { note?: string; from?: number } = {}): Featured => ({
   id: item.id, name: item.name, logo: item.logo ?? undefined, art: item.large ?? undefined, tint: item.tint ?? undefined, story: item.story ?? undefined, note,

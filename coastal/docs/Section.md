@@ -9,7 +9,10 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 | `title` | `string` | required |  |
 | `href` | `string` |  | The whole of it is there, and the title leads to it. |
 | `list` | `boolean \| 'whole'` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. |
-| `children` | `Snippet` | required |  |
+| `shown` | `string` | `''` | Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. |
+| `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
+| `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
+| `children` | `Snippet<[shown: string]>` | required |  |
 
 <!-- /options -->
 
@@ -26,3 +29,12 @@ One row of a page. Put any pieces in it, they line up and scroll together.
 `list="whole"` is one column as wide as the page, for what places itself, like a few `Stack`s.
 
 With `href` the title leads to the whole of it, and a quiet arrow says so.
+
+With `shown` one section holds several rows and shows one of them, like the seasons of a series. What chooses goes in `end`, and `at` is where a new row starts, so nobody scrolls to the episode they are at.
+
+```svelte
+<Section title="Episodes" shown={season} at={next}>
+  {#snippet end()}<Segmented label="Season" options={seasons} bind:value={season} />{/snippet}
+  {#snippet children(which)}{#each episodesOf(which) as one}<Card shape="wide" caption art={one.art} name={one.name} />{/each}{/snippet}
+</Section>
+```
