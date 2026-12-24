@@ -1,4 +1,4 @@
-<!-- The whole hub: who you are and switching, what is going on, and Activity and Settings behind the buttons that break off from the pill. -->
+<!-- The whole hub: who you are and switching, what is going on, and Activity behind the bell that breaks off from the pill, and Settings behind the button in the corner of the foot. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Bar, Edge, Frame, Hero, Icon, Card, Page, Section, Stack, Surface, Text } from '../../coastal';

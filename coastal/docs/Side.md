@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The right side of the screen. No box of its own: it stands on the blur layer. Its content scrolls under the blur at both ends, right to the edge. A header and a foot stay put over all of it. A page can take the place of the content. The header stays as it is, and what is behind it too.
+The right side of the screen. No box of its own: it stands on the blur layer. Its content scrolls under the blur at both ends, right to the edge. A header, a foot and what is in its corner stay put over all of it. A page can take the place of the content. The header stays as it is, and what is behind it too.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `preview` | `Snippet` |  | Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. |
 | `foot` | `Snippet` |  | Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. |
 | `footed` | `boolean` | `true` | Brings the foot in, and out again. |
+| `corner` | `Snippet` |  | Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. |
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
 | `page` | `SidePage` |  | Takes the place of the content, under the same header. The content stays where it was, for when it is taken away again. |
 | `children` | `Snippet` | required |  |
@@ -47,7 +48,9 @@ A `header` stays put along the top, over the content and its blurs. When it open
 
 A `preview` stays put at the top while the content scrolls away under it. It is for a side that is as wide as the screen and changes something you then could not see: that stands there, and its options under it. Where the page is still in sight next to the side, leave it out.
 
-A `page` takes the place of the content, for what one button up there opens, like settings. It comes from the right on push while the content steps left under it, and leaves the same way back. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
+A `corner` stays put in the right-hand corner of the foot, over the content and the blur, and goes on being the same button whatever page is there, also while the header has the whole side. The `foot` stands in the middle of the same line, so what is in it has to be short enough to leave the corner free: one button of a word or two.
+
+A `page` takes the place of the content, for what one button in the header or the corner opens, like settings. It comes from the right on push while the content steps left under it, and leaves the same way back. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
 
 ```svelte
 <Side label="Your hub" open={hub} onclose={close} page={at && pages[at]}>…</Side>
