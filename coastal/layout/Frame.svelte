@@ -15,6 +15,7 @@
   import { provideMenus } from './menus.svelte';
   import '../tokens/tokens.css';
   import '../tokens/corners.css';
+  import '../tokens/ink.css';
   import '../tokens/base.css';
 
   let { highlight, ...filled }: {

@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
-  import { tintOf, useAnswer } from '../materials/answer.svelte';
+  import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, disabled = false, busy = false, danger = false, answers = false, interactive, connected, href, submit = false, form, tells = {}, element = $bindable(), onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
@@ -60,6 +60,8 @@
   const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => !!(pressed ?? tells.checked ?? tells.open));
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
   const steps = $derived(does ? answer.steps : Math.min(1, answer.steps));
+  // What cannot be pressed leaves the ink as it finds it.
+  const ink = $derived(does || answers || disabled || busy ? inkOf(steps, disabled || busy) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away.
   const tint = $derived(material === 'glass' ? tintOf(steps, element) : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
@@ -74,7 +76,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" bind:this={under} aria-label={label} aria-pressed={pressed} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside">{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if onclick && holds}<button class="under" type="button" bind:this={under} aria-label={label} aria-pressed={pressed} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
@@ -120,7 +122,6 @@
   :global(.coastal-surface[data-danger]) { --ink: var(--danger); color: var(--ink); }
   :global(.coastal-surface[data-press]) { cursor: pointer; text-decoration: none; }
   :global(.coastal-surface:is(:disabled, [aria-disabled='true'])) { cursor: default; }
-  :global(.coastal-surface:is(:disabled, [aria-disabled='true'])) > .inside { color: var(--muted); }
   /* Pulling at it is not selecting its text. */
   :global(.coastal-surface[data-lg-flex]) { user-select: none; -webkit-user-select: none; }
 

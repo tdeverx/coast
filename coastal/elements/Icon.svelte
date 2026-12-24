@@ -215,7 +215,7 @@
   const { follow } = useMotion();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
   svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
