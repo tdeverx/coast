@@ -198,6 +198,8 @@
     globe: GlobeIcon,
   } as const;
   export type IconName = keyof typeof icons;
+  /** Every one there is, for something that shows them all. */
+  export const iconNames = Object.keys(icons) as IconName[];
 
   /** The library sets its own stroke on every shape. Only the shape is taken, the weight is ours. */
   const shapes = Object.fromEntries(Object.entries(icons).map(([name, icon]) => [name,

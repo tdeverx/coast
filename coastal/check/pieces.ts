@@ -13,7 +13,9 @@ export function walk(folder: string, skip: string[] = []): string[] {
     return entry.isDirectory() ? walk(path, skip) : [path];
   });
 }
-export const kitFiles = () => walk(kit, [vendored]);
+/** Shows every piece. A page like any other: it only arranges them. */
+export const reference = join(kit, 'reference');
+export const kitFiles = () => walk(kit, [vendored, reference]);
 
 export type Option = { name: string; type: string; required: boolean; fallback: string; note: string };
 export type Piece = { name: string; file: string; about: string; options: Option[]; usage: string };

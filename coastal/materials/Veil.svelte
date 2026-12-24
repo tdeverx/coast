@@ -1,7 +1,7 @@
 <!--
   The blur and the dark that words on a picture stand on, as in Everyday Coast's hero. It covers the picture it lies over.
   Under the words the picture keeps its light and only loses its detail, and on the other side it runs into the page.
-  The place for it goes on past the screen on the left by `--space-section`, so the blur has something real to blur there.
+  The blur goes on past the left of it by `--space-section`. Let the picture do that too, so there is something real to blur there.
 -->
 <script lang="ts">
   import Material from './liquid-glass/Material.svelte';
@@ -31,7 +31,7 @@
 </div>
 
 <style>
-  .veil { position: absolute; inset: 0; pointer-events: none; }
+  .veil { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); pointer-events: none; }
   .blur { position: absolute; inset: 0 auto 0 0; width: calc((100% - var(--space-section)) * 0.6 + var(--space-section)); }
   .narrow .blur { inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
   .blur > :global(.coastal-veil) { width: 100%; height: 100%; }

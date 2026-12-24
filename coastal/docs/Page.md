@@ -7,6 +7,7 @@ The scrolling page: an optional hero that runs to every edge, then sections. It 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `hero` | `Snippet` |  |  |
+| `aside` | `boolean` | `false` | Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -18,5 +19,7 @@ Goes in the content layer. Put sections in it, and a `Hero` if the page opens on
 ```svelte
 <Page hero={lead}><Section title="New to you">…</Section></Page>
 ```
+
+`aside` is for a page with a `Side` that stays open next to it, like a tool with its settings. The page then ends where the side begins. On a screen too small for both the side goes over it.
 
 It keeps the strips along the top and the foot free, for the bar and the player.

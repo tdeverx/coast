@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The blur and the dark that words on a picture stand on, as in Everyday Coast's hero. It covers the picture it lies over. Under the words the picture keeps its light and only loses its detail, and on the other side it runs into the page. The place for it goes on past the screen on the left by `--space-section`, so the blur has something real to blur there.
+The blur and the dark that words on a picture stand on, as in Everyday Coast's hero. It covers the picture it lies over. Under the words the picture keeps its light and only loses its detail, and on the other side it runs into the page. The blur goes on past the left of it by `--space-section`. Let the picture do that too, so there is something real to blur there.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ The blur and the dark that words on a picture stand on, as in Everyday Coast's h
 
 ## Use
 
-Between a picture and the words on it, in the same place as the picture. That place goes on past the left of the screen by `--space-section`. `Hero` does all of this by itself.
+Between a picture and the words on it, over what the picture is in. On a screen's left side, let the picture go on past it by `--space-section`, as the blur does. `Hero` does all of this by itself.
 
 ```svelte
 <img src={art} alt="" />
