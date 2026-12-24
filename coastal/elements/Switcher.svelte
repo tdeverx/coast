@@ -7,6 +7,7 @@
   import { tick, untrack } from 'svelte';
   import Bar from '../layout/Bar.svelte';
   import Fade from '../materials/Fade.svelte';
+  import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Shade from '../materials/Shade.svelte';
   import Button from './Button.svelte';
@@ -34,6 +35,7 @@
   } = $props();
 
   const { fade } = useMotion();
+  const answer = useAnswer(() => !open, () => false);
   let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
   const me = $derived(people.find((person) => person.id === value)!);
@@ -98,7 +100,7 @@
   <div class="art"><Fade edge="bottom"><Fade edge="left"><Pictures all={people} shown={open ? front : undefined} /></Fade></Fade></div>
 
   <Bar shown={!open} {leave}>{#snippet start()}
-    <button type="button" class="name" bind:this={name} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
+    <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}
       onpointerenter={() => (near = true)} onpointerleave={() => (near = false)}><Text role="title">{me.name}</Text><Text role="small" quiet>{word}</Text></button>
   {/snippet}</Bar>
 

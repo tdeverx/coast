@@ -52,8 +52,13 @@
   /* Opacity */
   --opacity-quiet: 8%;    /* a surface that is only just there */
   --opacity-hover: 5%;    /* one step of an answer: pointed at or on is one, both is two, held down is three */
-  --opacity-shade: 60%;   /* darkening what is behind, and how much of quiet text there is */
+  --opacity-shade: 60%;   /* darkening what is behind, and how much there is of quiet text and of what is held down */
+  --opacity-rest: 70%;    /* text and icons in anything you can press */
+  --opacity-off: 40%;     /* the same, when it cannot be used now or is busy */
   --opacity-shimmer: 20%; /* how much brighter the ink is where the shimmer passes */
+
+  /* Focus */
+  --blur-press: 1.25px;   /* text and icons while they are held down, never the glass */
 
   /* Motion */
   --motion: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);   /* an answer in place: a tint, a fade */
