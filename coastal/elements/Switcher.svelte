@@ -114,7 +114,7 @@
       <Text role="small" quiet>{asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}</Text>
     </div>
     <div class="answer">
-      <div inert={showing !== 'status'} {@attach fade(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
+      <div class="status" inert={showing !== 'status'} {@attach fade(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
       <div inert={showing !== 'switch'} {@attach fade(() => showing === 'switch')}>
         <Button wide icon={middle.lock ? 'key' : undefined} label="Switch" onclick={() => pick(front)} />
       </div>
@@ -176,4 +176,5 @@
   .who { display: grid; justify-items: center; }
   .answer { display: grid; min-height: var(--size-control); }
   .answer > div { grid-area: 1 / 1; opacity: 0; visibility: hidden; }
+  .status { display: grid; justify-items: center; }
 </style>
