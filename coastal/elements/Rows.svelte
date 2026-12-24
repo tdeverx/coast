@@ -9,7 +9,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import Note from './Note.svelte';
-  import { reads, rowsAfter, type NoteContent, type Row } from './note';
+  import { called, reads, rowsAfter, type NoteContent, type Row } from './note';
   import Surface from './Surface.svelte';
   import { resized } from '../materials/resized';
   let { notes, label }: {
@@ -54,7 +54,7 @@
   <Group gap="gap" down>
     {#each rows as row (row.note.id)}
       <div class="place" role="listitem" data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', () => closed(row.note.id))}>
-        <Surface material="glass" size="row" nest holds={!!row.note.open} art={row.note.art} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && [row.note.title, row.note.line].filter(Boolean).join(', ')} onclick={row.note.open}>
+        <Surface material="glass" size="row" nest holds={!!row.note.open} art={row.note.art} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
           <Swap id={reads(row.note)} what={row.note} fit={false}>{#snippet children(note)}<Note short note={plain(note)} />{/snippet}</Swap>
         </Surface>
       </div>

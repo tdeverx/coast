@@ -6,7 +6,10 @@ import { Settings } from '../settings/list.svelte';
 import { people } from './people';
 
 class Door { open = $state(false); }
-export type HubPlace = 'settings' | 'activity';
+/** Backstage has an activity of its own. */
+export type HubPlace = 'settings' | 'activity' | 'backstage';
+/** Who runs the server, as themselves and as the server. */
+const runs = ['morgan', 'backstage'];
 
 export class Hub {
   who = $state(false);
@@ -19,12 +22,16 @@ export class Hub {
   room = $state(0);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
-  history = new History();
+  history = new History(() => runs.includes(this.me));
   going = new Going();
-  looked = $state(this.history.now - 60 * 60_000);
-  /** What came since you last saw Activity. What waits for an answer stays in there, but once seen it is not new. */
-  readonly count = $derived(this.history.moments.filter(({ at }) => at > this.looked).length);
-  readonly rows = $derived(this.going.notes(this.me, () => { this.me = 'backstage'; }));
+  looked = $state({ activity: this.history.now - 60 * 60_000, backstage: this.history.now - 60 * 60_000 });
+  /** The activity of whoever is in use. The server's is not yours, even when you run it. */
+  readonly told = $derived(this.me === 'backstage' ? 'backstage' : 'activity');
+  /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
+  readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
+  readonly count = $derived(this.news[this.told]);
+  /** Going Backstage with something new there opens on it. */
+  readonly rows = $derived(this.going.notes(this.me, this.news.backstage, () => { if (this.news.backstage) this.place = 'backstage'; this.me = 'backstage'; }));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);

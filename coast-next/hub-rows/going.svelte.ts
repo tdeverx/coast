@@ -30,10 +30,10 @@ export class Going {
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /** Everything for whoever is in use. Who runs the server also answers requests and sees Backstage. */
-  notes(who: string, backstage: () => void): NoteContent[] {
+  notes(who: string, news: number, backstage: () => void): NoteContent[] {
     if (who === 'backstage') return [...this.#answers(), this.#server()];
     const parties = this.parties.map((party) => this.#party(party));
-    return who === 'morgan' ? [...parties, ...this.#answers(), this.#server(backstage)] : [...parties, ...this.mine.map((one) => this.#own(one))];
+    return who === 'morgan' ? [...parties, ...this.#answers(), this.#server(backstage, news)] : [...parties, ...this.mine.map((one) => this.#own(one))];
   }
 
   #party(party: Party): NoteContent {
@@ -75,9 +75,9 @@ export class Going {
     const action: NoteAction[] = state === 'Ready to watch' ? [{ text: `Play ${name}`, icon: 'play', run: done }] : state === 'Waiting for an answer' ? [{ text: `Cancel ${name}`, icon: 'close', run: done }] : [];
     return { id: `mine-${id}`, title: name, line: state, art: wide, actions: action };
   }
-  #server(open?: () => void): NoteContent {
-    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: open ? 'Backstage' : 'Server', line: 'Jellyfin stopped answering', open }
-      : { id: 'server', icon: 'server', title: open ? 'Backstage' : 'Server', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', open };
+  #server(open?: () => void, news?: number): NoteContent {
+    return this.down ? { id: 'server', icon: 'warning', tone: 'warning', title: open ? 'Backstage' : 'Server', line: 'Jellyfin stopped answering', news, open }
+      : { id: 'server', icon: 'server', title: open ? 'Backstage' : 'Server', line: this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news, open };
   }
 
   // For trying it.
