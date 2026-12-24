@@ -32,3 +32,14 @@ test('however many arrive at once, it goes no further than a press', () => {
   const { middles } = run([[5000, 0, true], [5000, 0, true], [5000, 0, true]]);
   expect(Math.max(...middles)).toBeLessThan(16);
 });
+
+test('glass that goes along bounces as what it goes along with, not as something of its own size', () => {
+  const places = (size: { width: number; height: number }) => {
+    const machine = createPressMachine();
+    machine.size(size.width, size.height);
+    machine.nudge(-400, 0, false, { width: 360, height: 60 });
+    return Array.from({ length: 80 }, () => { const { body } = machine.advance(1 / 120); return [body.x + body.width / 2 - size.width / 2, body.height / size.height]; });
+  };
+  const pill = places({ width: 360, height: 60 }), circle = places({ width: 60, height: 60 });
+  circle.forEach(([place, tall], i) => { expect(place).toBeCloseTo(pill[i][0], 3); expect(tall).toBeCloseTo(pill[i][1], 3); });
+});
