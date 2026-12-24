@@ -3,7 +3,6 @@
 export { default as Material } from './Material.svelte';
 export { default as MaterialScene } from './MaterialScene.svelte';
 export { default as GlassGroup } from './GlassGroup.svelte';
-export { default as GlassMorph } from './GlassMorph.svelte';
 export { default as GlassHighlight } from './GlassHighlight.svelte';
 export { useHasGlassScene, useMaterialScene } from './scene-context';
 export { useMaterialGroup, useMaterialSurface } from './surface-context';
