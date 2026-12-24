@@ -81,4 +81,10 @@ export class Reference {
   change = (entry: Entry, name: string, value: unknown) => { this.#given[entry.id] = { ...this.#given[entry.id], [name]: value === '' && !(name in (aboutOf(entry).base ?? {})) ? undefined : value }; };
   changed = (entry: Entry) => !!Object.keys(this.#given[entry.id] ?? {}).length;
   reset = (entry: Entry) => { this.#given[entry.id] = {}; };
+  /** The way back for one option, for as long as it is set to something else than at first. */
+  undo = (entry: Entry, { name, start, takes }: Knob) => {
+    const first = aboutOf(entry).base?.[name] ?? start ?? (takes === 'switch' ? false : ''), given = this.#given[entry.id] ?? {};
+    if (!(name in given) || (given[name] ?? '') === first) return undefined;
+    return () => { const { [name]: _, ...rest } = given; this.#given[entry.id] = rest; };
+  };
 }
