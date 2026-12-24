@@ -4,7 +4,7 @@
  *
  * `covers`: while the layer holds something, nothing underneath it can be used.
  * `first`: read and tabbed to before the layer it names, for what opens that layer.
- * `still`: a film behind its glass is a still picture to it. Only the hero's own glass, the search, the pill and the players follow one.
+ * `still`: a film behind its glass is a still picture to it. Only the hero's own glass, the search, the pill, the players and what a side leaves on the page while it is closed (`Rail`) follow one.
  * `flows`: the layer is the page itself, so it scrolls with the window. The rest stay put.
  */
 export const layers = [

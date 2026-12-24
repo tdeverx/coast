@@ -8,6 +8,7 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | --- | --- | --- | --- |
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
 | `shown` | `boolean` | `true` | Brings it in, and out again. |
+| `rail` | `boolean` |  | For a side that has a `Rail`: while it is closed a sliver stays, and that widens into the whole. Says whether the rail is there. |
 | `by` | `'slide' \| 'focus'` | `'slide'` | Slides with a side that slides, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
@@ -32,3 +33,5 @@ It goes on past the screen by `--space-section`, as do the side, the stage and t
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
 
 Under a `Caption` it comes `by="focus"`, in place and in unison with the words, and it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.
+
+Behind a side that has a [Rail](Rail.md), `rail` says whether that is there. While the side is closed a sliver of the strip stays, as wide as the ones along the top and the foot, and it widens into the whole as the side opens. Such a strip follows a trailer on the page, which the others do not.
