@@ -12,7 +12,7 @@
   import { resized } from '../materials/resized';
   import { useAside } from './aside.svelte';
   import { drawn, fade as fading } from '../materials/materials';
-  let { at, shown = true, rail, by = 'slide', shade = false, above = false, stands = 0, art, falloff }: {
+  let { at, shown = true, rail, by = 'slide', shade = false, above = false, within = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Brings it in, and out again. */
     shown?: boolean;
@@ -24,6 +24,8 @@
     shade?: boolean;
     /** For what stands above the player, along the bottom. */
     above?: boolean;
+    /** It stands along the top or the foot of something smaller than the screen, like a strip or a panel. There it is as high as `stands` says and no wider than that, so a `falloff` runs out in it, over the room beside one control. */
+    within?: boolean;
     /** How high what stands on it is, in px, when that can be more than one control. */
     stands?: number;
     /** A picture that comes up out of the edge, under the blur. */
@@ -39,8 +41,8 @@
   /** The dark carries these itself: glass reads what stands in it anew when that is written to, not when something around it is. */
   const whole = () => part('--whole', () => here, 'push'), rails = () => part('--rail', () => !!rail, 'push');
   /** How far it goes on past the screen, in px. */
-  let over = $state(0), deep = $state(0);
-  const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; }, node);
+  let over = $state(0), deep = $state(0), beside = $state(0);
+  const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; beside = within && falloff ? parseFloat(getComputedStyle(node).paddingInlineStart) || 0 : 0; }, node);
   let sliver = $state<HTMLElement>();
   /** Closed, it is no wider than the sliver, so no more than that is drawn. */
   const closed = $derived(rail !== undefined && !share && !here);
@@ -49,10 +51,10 @@
   $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above data-at={at} data-by={by} data-falloff={falloff} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)}>
+<div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
-  <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed] })}>
+  <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
     {#if side && shade}
       {#if rail !== undefined}<div class="dim sliver" {@attach whole()} {@attach rails()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div></div>{/if}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
@@ -67,6 +69,7 @@
   [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }
   .above[data-at='bottom'] { height: calc(var(--most) + var(--height-row) + var(--space-gap) + var(--space-section)); }
+  .edge[data-within] { --most: var(--stands); padding-inline-start: calc(var(--space-edge) + var(--space-gap)); box-sizing: border-box; }
   [data-at='right'] { inset-inline: auto calc(-1 * var(--space-section)); width: var(--wide); }
   [data-at='left'] { inset-inline: calc(-1 * var(--space-section)) auto; width: var(--wide); }
   [data-here] { visibility: visible; }
@@ -101,4 +104,5 @@
   /* It shows through the dark, so words can be read on any picture. */
   img { opacity: var(--opacity-shade); display: block; width: 100%; height: 100%; object-fit: cover; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
+  .edge[data-within] > :global(.coastal-edge) { position: absolute; inset: 0; }
 </style>
