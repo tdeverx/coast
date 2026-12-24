@@ -18,6 +18,7 @@
   import Pin from './Pin.svelte';
   import Segmented from './Segmented.svelte';
   import Text from './Text.svelte';
+  import { resized } from '../materials/resized';
 
   let { people, value = $bindable(), open = $bindable(false), statuses, status = $bindable(), leave = 0, unlock, children }: {
     /** In an order that never changes, so everyone is always in the same place. */
@@ -66,10 +67,8 @@
       const words = name?.querySelector('[data-role=title]');
       long = !!words && words.scrollWidth > words.clientWidth;
     };
-    const watch = new ResizeObserver(() => void fit());
     void fit();
-    watch.observe(column);
-    return () => watch.disconnect();
+    return resized(() => void fit(), column);
   });
 
   async function show() {
