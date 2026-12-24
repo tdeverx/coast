@@ -50,11 +50,11 @@
       </Cells>
       <Cells>
         <Cell icon="friends" label="Rowan" line="Wants to join">
-          <Button bare material="fill" icon="check" label="Let them in" onclick={none} />
-          <Button bare material="fill" icon="close" label="Not now" onclick={none} />
+          <Button bare icon="check" label="Let them in" onclick={none} />
+          <Button bare icon="close" label="Not now" onclick={none} />
         </Cell>
         <Cell icon="download" label="Night Ferry" line="2 of 8 episodes" value="24%" onclick={none} />
-        <Cell icon="film" label="Trailer"><Button material="fill" label="Watch" onclick={none} /></Cell>
+        <Cell icon="film" label="Trailer"><Button label="Watch" onclick={none} /></Cell>
       </Cells>
     </Section>
     <Section title="On one line" list>

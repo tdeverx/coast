@@ -13,14 +13,14 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `news` | `boolean` | `false` | A dot at the icon: there is something new behind it. Say so in the label too. |
 | `wide` | `boolean` | `false` | As wide as there is room. Without it, as wide as what it says. |
 | `size` | `'small' \| 'normal' \| 'large'` | `'normal'` | Small is for a badge or a control in a line. Large is for the one thing a screen is about. |
-| `material` | `'glass' \| 'clear' \| 'fill' \| 'none'` | `'glass'` | Glass on its own, clear over a picture that should stay sharp, a fill or nothing inside glass. |
+| `material` | `'glass' \| 'clear' \| 'fill' \| 'none'` | `'glass'` | Glass on its own, clear over a picture that should stay sharp, or nothing: then only its icon and words answer, never a background. A fill is for a badge. |
 | `pressed` | `boolean` |  | On or off, for one that switches. |
 | `whenOn` | `Says` |  | What it shows instead while it is on. With another label the words tell it is on. |
 | `disabled` | `boolean` |  |  |
 | `busy` | `boolean` |  | Is doing it. It keeps the keyboard, and its size unless `whenBusy` says something else. |
 | `whenBusy` | `Says` |  | What it shows instead while it is busy. |
 | `danger` | `boolean` |  | Takes something away or cannot be undone. |
-| `tinted` | `boolean` | `false` | Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. |
+| `tinted` | `boolean` | `false` | Tinted glass, for the one or two actions something is about, like Join. White, or in the colour of its `tone`. Without glass only what it says is in that colour. |
 | `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. A bare one shows its label by itself. |
 | `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
@@ -56,17 +56,21 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 - Its icon and its words change through [Swap](Swap.md) by themselves, also when `label` or `icon` is simply another one. The glass takes the new size.
 - `whenOn` and `whenBusy` say what it shows then. Where the words tell that it is on, a screen reader hears only the words.
 - `menu` holds the `Cell`s of a [Menu](Menu.md). `opens` and `open` are for something else it opens.
-- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour, without one they stay white. It works on glass, on clear glass and on a fill inside other glass.
+- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour, without one they stay white. It works on glass and on clear glass. Without glass only the colour is left.
 - `danger` is for what takes something away. Without anything to do it is a badge.
+
+## Without glass
+
+`material="none"` is for a button that already stands in something, like the ones on the hero, in a menu or at the end of a field. **It never has a background**: not under a pointer, not held, not while it is on. Its icon and its words say all of it, as below. A `fill` is only for a badge, which cannot be pressed. One of the few things a line or a page is about is a glass button instead, `size="small"` in a line.
 
 Everything that is pressed and stands on its own is one of these. A line in a list is a [Cell](Cell.md), one of a few that exclude each other is a [Segmented](Segmented.md).
 
-| State | What happens |
-| --- | --- |
-| Pointed at | The glass lifts, takes one step of tint, and light passes through the words |
-| Held | It stays up, stretches along with the hand, three steps of tint |
-| On | Keeps one step of tint and the light |
-| Busy | Quiet, with the light. It keeps its size, its words and the keyboard, and cannot be pressed again |
-| Disabled | Quiet, and still |
+| State | Glass | Without glass |
+| --- | --- | --- |
+| Pointed at | The glass lifts, takes one step of tint, and light passes through the words | 80% ink, and light passes through it |
+| Held | It stays up, stretches along with the hand, three steps of tint | 60% ink, a little out of focus |
+| On | Keeps one step of tint and the light | 80% ink and the light stays. A heart, a star, a bookmark and a bell fill in. Give any other a `whenOn` with another icon |
+| Busy | Quiet, with the light. It keeps its size, its words and the keyboard, and cannot be pressed again | The same |
+| Disabled | Quiet, and still | The same |
 
-The lift belongs to the glass, so every surface of glass that can be pressed has it. A fill stays where it is.
+The lift belongs to the glass, so every surface of glass that can be pressed has it. Without glass a button stays where it is.

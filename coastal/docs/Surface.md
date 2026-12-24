@@ -6,7 +6,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill' \| 'none'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. |
+| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill' \| 'line' \| 'none'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, a plain tint, a line in a list that is only tinted while it answers, or nothing. A button is glass or nothing: without glass only what it says answers. |
 | `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
 | `shape` | `'corner' \| 'round' \| 'circle' \| 'pill'` | `'corner'` | The system's corner, a capsule, a circle, or a pill: a capsule up to a row high, and never rounder than that when it grows. |
 | `size` | `'small' \| 'control' \| 'row' \| 'panel'` | `'control'` | One control high, as high as what stands nested in one, a row that can hold a control, or as tall as what is inside. |
@@ -43,9 +43,10 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 
 ```svelte
 <Surface material="glass" shape="round" nest label="Your hub" onclick={open}><Surface shape="circle" /></Surface>
+<Surface material="line" onclick={pick}><Text>One of many</Text></Surface>
 ```
 
-A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
+A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself. Without glass a button has no background and no tint, only its text and icons answer, so `fill` draws nothing under one. A `line` is for one of many in a list or a menu, and takes the tint while it answers. Clear glass takes none, since it would no longer be clear.
 
 With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. Clear glass takes this one too.
 

@@ -122,7 +122,7 @@
 {/snippet}
 
 <!-- For a finger. A keyboard has the arrow keys. -->
-{#snippet by()}<Button bare size="small" material="fill" icon="minus" label={`Less${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(-1)} /><Button bare size="small" material="fill" icon="plus" label={`More${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(1)} />{/snippet}
+{#snippet by()}<Button bare size="small" material="none" icon="minus" label={`Less${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(-1)} /><Button bare size="small" material="none" icon="plus" label={`More${time ? `, ${part ?? partsOf(time, draft)[0]?.name}` : ''}`} onclick={() => move(1)} />{/snippet}
 {#snippet eye()}<Button bare size="small" material="none" icon="eye" label="Show it" pressed={seen} whenOn={{ icon: 'eyeOff', label: 'Hide it' }} disabled={off} onclick={() => (seen = !seen)} />{/snippet}
 {#snippet copies()}<Button bare size="small" material="none" icon="copy" label="Copy" busy={copied} whenBusy={{ icon: 'check', label: 'Copied' }} onclick={copy} />{/snippet}
 {#snippet ending(there: boolean, what: Snippet)}<Swap fit id={there ? 'there' : undefined} what={there ? what : undefined}>{#snippet children(what)}<span class="part">{@render what()}</span>{/snippet}</Swap>{/snippet}
@@ -135,7 +135,7 @@
     <!-- The browser's own button cannot be drawn, so it is there and out of sight. -->
     <span class="chosen">{#if files}<Text quiet lines={1}>{files}</Text>{/if}</span>
     <input class="hidden" type="file" tabindex="-1" {name} {accept} {required} disabled={off} aria-label={label ?? line?.label} bind:this={element} onchange={(event) => { const all = event.currentTarget.files!; files = [...all].map((one) => one.name).join(', '); found = ''; onfiles?.(all); }} />
-    <Button size="small" material="fill" label="Choose" hint={`Choose a file for ${label ?? line?.label ?? 'this'}`} disabled={off} onclick={() => element?.click()} />
+    <Button size="small" material="none" label="Choose" hint={`Choose a file for ${label ?? line?.label ?? 'this'}`} disabled={off} onclick={() => element?.click()} />
   {:else}
     <input {...shared} type={time ? 'text' : kind === 'password' && seen ? 'text' : kind} name={time ? undefined : name} {pattern} {min} {max} step={kind === 'number' ? step : undefined} autocomplete={autocomplete ?? (time ? 'off' : undefined)} spellcheck={time || kind === 'password' ? false : undefined}
       value={time ? draft : value} bind:this={element} oninput={(event) => write(event.currentTarget.value)} onchange={done} onclick={select} onkeydown={key} />

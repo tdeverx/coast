@@ -126,7 +126,7 @@ The start and the end of a line are worked out by `Surface` and `tokens/ends.css
 
 One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
 
-`Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off, `Highlight` is the lit spot that follows the pointer.
+`Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 
 Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
 
@@ -134,7 +134,7 @@ Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set 
 
 The page is drawn past the edges of the screen, as far as the strongest blur on it reaches, so what leaves the screen fades out of a blur instead of dropping out of it. The pieces that cover the screen go past it too, by `--space-section`. Where the page itself ends, its last line goes on.
 
-A button's tint for pointing, being on and being held is one rule for every material (`materials/answer.svelte.ts`). What is not a surface takes it with `data-tint`.
+A button's tint for pointing, being on and being held is one rule (`materials/answer.svelte.ts`), and it belongs to glass and to the lines of a list. A button without glass never has a background, whatever its state: its text and icons say it. What is not a surface takes it with `data-tint`.
 
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 

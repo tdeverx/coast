@@ -39,7 +39,7 @@ Goes in [Cells](Cells.md).
 
 ```svelte
 <Cell icon="moon" label="Sleep timer" value="Off" opens onclick={timer} />
-<Cell icon="check" label="Rowan wants to join" line="Night Ferry"><Button bare material="fill" icon="check" label="Let them in" onclick={accept} /></Cell>
+<Cell icon="check" label="Rowan wants to join" line="Night Ferry"><Button bare size="small" icon="check" label="Let them in" onclick={accept} /></Cell>
 ```
 
 - Pointing at it and holding it tint it by the same steps as a button. Being the chosen one does not: its tick says so. The light passes through the label only.
