@@ -14,6 +14,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import { lay, short, since, time, type Moment } from './timeline';
+  import { resized } from '../materials/resized';
 
   let { label, moments, now, looked = $bindable(), shown = true, ahead = $bindable() }: {
     /** For a screen reader. */
@@ -120,10 +121,8 @@
     };
     up.addEventListener('scroll', scrolled, { signal, passive: true });
     for (const kind of ['wheel', 'touchstart', 'keydown'] as const) up.addEventListener(kind, () => { theirs = true; stop(); }, { signal, passive: true });
-    const watch = new ResizeObserver(() => { hold(); look(); });
-    watch.observe(node);
-    watch.observe(up);
-    return () => { quit.abort(); watch.disconnect(); stop(); scroller = undefined; };
+    const still = resized(() => { hold(); look(); }, node, up);
+    return () => { quit.abort(); still(); stop(); scroller = undefined; };
   };
   // The row is pressed as a whole, so the note in it has no button for that itself.
   const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });

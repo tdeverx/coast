@@ -10,6 +10,7 @@
   import Plane from '../materials/Plane.svelte';
   import Swap from '../materials/Swap.svelte';
   import Dock from './Dock.svelte';
+  import { resized } from '../materials/resized';
 
   let { notes, above = false, aside = false, onleave, saying = $bindable(), stands = $bindable(0) }: {
     /** Everything there is to say, the newest first. */
@@ -31,9 +32,7 @@
   /** Only the one that is there counts, not the one that is leaving. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!here()) return;
-    const watch = new ResizeObserver(() => (stands = node.offsetHeight));
-    watch.observe(node);
-    return () => watch.disconnect();
+    return resized(() => (stands = node.offsetHeight), node);
   };
   $effect(() => { saying = said.front; });
 </script>

@@ -10,6 +10,7 @@
   import Swap from '../materials/Swap.svelte';
   import { motions } from '../tokens/motion';
   import { provideInside } from './menus.svelte';
+  import { resized } from '../materials/resized';
 
   let { label, cells, from, here, returns, onleave, ongone }: {
     /** For a screen reader. */
@@ -75,12 +76,11 @@
   }
   let placed = false;
   const keepPlace = (node: HTMLElement) => {
-    const size = new ResizeObserver(place), stop = new AbortController();
-    size.observe(node);
+    const still = resized(place, node), stop = new AbortController();
     addEventListener('scroll', place, { capture: true, passive: true, signal: stop.signal });
     addEventListener('resize', place, { signal: stop.signal });
     place();
-    return () => { size.disconnect(); stop.abort(); };
+    return () => { still(); stop.abort(); };
   };
 
   let typed = '', last = 0;
