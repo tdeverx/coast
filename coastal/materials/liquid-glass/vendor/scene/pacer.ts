@@ -95,21 +95,25 @@ export function createPacer(options: PacerOptions): Pacer {
   };
 
   let steppedFor: CSSNumberish | null = null;
-  // Coast: this picture had its frame, and the screen has yet to show it. A message only arrives after that.
+  // Coast: this picture had its frame, and the screen has yet to show it. A task only runs after that, an urgent one before
+  // any timer: something a timer changes belongs to the next picture. A message where there are no urgent tasks.
   let making = false;
   let owed = false;
   // Whether the frame asked for is the next picture's. The first one after a rest may have been asked for by something
   // that runs as a picture is being made, and is then the one after it: until it came, changes are drawn at once.
   let following = false;
   const shown = new MessageChannel();
-  shown.port1.onmessage = () => { making = false; };
+  const made = () => { making = false; };
+  shown.port1.onmessage = made;
+  const { scheduler } = globalThis as { scheduler?: { postTask?(run: () => void, options: { priority: string }): Promise<void> } };
 
   const tick = (vsyncAt?: number, immediate = false) => {
     frame = 0;
     if (vsyncAt !== undefined) {
       making = true;
       following = true;
-      shown.port2.postMessage(0);
+      if (scheduler?.postTask) void scheduler.postTask(made, { priority: "user-blocking" });
+      else shown.port2.postMessage(0);
     }
     if (owed) immediate = true;
     owed = false;
