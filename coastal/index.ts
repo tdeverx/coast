@@ -25,6 +25,7 @@ export { default as Field } from './elements/Field.svelte';
 export { default as Picker } from './elements/Picker.svelte';
 export { default as Media } from './elements/Media.svelte';
 export { default as Note } from './elements/Note.svelte';
+export { default as Rows } from './elements/Rows.svelte';
 export { default as Dot } from './elements/Dot.svelte';
 export { default as Ring } from './elements/Ring.svelte';
 export { default as Text } from './elements/Text.svelte';

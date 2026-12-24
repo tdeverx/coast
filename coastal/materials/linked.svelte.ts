@@ -189,17 +189,18 @@ const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (no
   });
 });
 
-/** Hands a number to its CSS and glides there whenever it changes. */
-function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg'): Attachment<HTMLElement> {
+/** Hands a number to its CSS and glides there whenever it changes. `there` hears when it has got there. */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg', there?: () => void): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}${unit}`);
     $effect(() => {
       const next = read();
       if (next === undefined) return;
-      if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
+      if (fresh || link.still) { const first = fresh; fresh = false; clock.set(next); write(); return first ? undefined : untrack(() => there?.()); }
+      if (clock.value === next) return;
       clock.to(next, node);
-      return link.run((dt) => { const on = clock.step(dt); write(); return on; });
+      return link.run((dt) => { const on = clock.step(dt); write(); if (!on) there?.(); return on; });
     });
   };
 }
@@ -302,7 +303,7 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
  * nothing, on `--motion`, and `focus` comes into focus where it is, on refocus, or in glass on push, together with the
  * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
- * else decides, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * else decides and hears when it is there, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
@@ -317,7 +318,7 @@ export function useMotion() {
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, springClock('refocus'), deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
-    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
   };
 }
