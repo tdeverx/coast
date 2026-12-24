@@ -38,6 +38,7 @@ import {
   meltReach,
   readBounds,
   variantOf,
+  DIRECT_FIRST,
   DIRECT_WARM_ORDER,
   warmOrder,
   type ShapeSet,
@@ -458,6 +459,21 @@ export class Renderer {
     return true;
   }
 
+  /**
+   * Coast: whether the first picture can be drawn without holding the page: what it is drawn with is linked and has
+   * drawn once, on its own. Call again until it is. Everything waits for `mark` after that picture too.
+   */
+  prepared(): boolean {
+    const glass = this.gpu?.glass;
+    if (!glass?.parallel) return true;
+    if (this.gl.isContextLost() || glass.busy) return false;
+    glass.warmNext(DIRECT_FIRST);
+    return !glass.settle() && !glass.rehearse(DIRECT_FIRST);
+  }
+
+  /** Coast: wait with everything that asks the card something until what is drawn now is done. */
+  mark(): void { this.gpu?.glass.mark(); }
+
   /** Whether `start` has yet to take in its programs (false once started, or lost meanwhile). */
   get startPending(): boolean {
     return this.starting !== null && !this.gl.isContextLost();
@@ -589,7 +605,8 @@ export class Renderer {
   /** Backdrop readings whose readback has completed since the last call. Never waits. */
   readings(): BackdropReading[] {
     const gpu = this.gpu;
-    if (!gpu || this.gl.isContextLost()) return [];
+    // Coast: an answer would wait for the first draw that is being made, and hold the page with it.
+    if (!gpu || this.gl.isContextLost() || (gpu.meter.held = gpu.glass.busy)) return [];
     return gpu.meter.collect();
   }
 
@@ -604,6 +621,7 @@ export class Renderer {
 
   /** Draw a frame and show it, or leave that to the page (see `takePictures`). */
   render(frame: FrameMessage): Timings {
+    if (this.gpu) this.gpu.meter.held = this.gpu.glass.busy;
     const timings = this.draw(frame);
     if (!this.onPage) timings.copy += this.present();
     return timings;
