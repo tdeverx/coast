@@ -1,1 +1,1 @@
-{ "extends": "../coastal/tsconfig.json", "include": ["activity", "for-you", "hub", "hub-rows", "notes", "pieces", "search", "settings", "speed", "shimmer", "../coastal"] }
+{ "extends": "../coastal/tsconfig.json", "include": ["activity", "for-you", "hub", "hub-rows", "notes", "physics", "pieces", "search", "settings", "speed", "shimmer", "../coastal"] }
