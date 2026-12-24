@@ -79,7 +79,7 @@ export class Bar {
   show = async () => {
     if (this.open) return this.input?.focus();
     this.open = true; this.said = ''; this.path = []; this.query = '';
-    this.cursor = Math.max(0, this.list.findIndex(this.isHere));
+    this.cursor = Math.max(0, this.list.findIndex((item) => item.id === `world-${this.at.world}`));
     await tick();
     // On a touch screen the keyboard would cover what just opened. There it waits for a tap on the field.
     if (matchMedia('(pointer: fine)').matches) this.input?.focus({ preventScroll: true });
@@ -102,7 +102,7 @@ export class Bar {
   /** Further in, to what can be done with it. */
   into = (item: Item | undefined) => {
     if (!item?.next) return false;
-    this.path = [...this.path, item]; this.query = ''; this.cursor = 0;
+    this.path = [...this.path, item]; this.query = ''; this.cursor = Math.max(0, this.list.findIndex(this.isHere));
     if (matchMedia('(pointer: fine)').matches) this.input?.focus({ preventScroll: true });
     return true;
   };
@@ -205,7 +205,7 @@ export class Bar {
   };
   places = (): Item[] => worlds.map(({ id, name, icon }) => ({
     id: `world-${id}`, name, icon, kind: 'world', fit: 'tile',
-    next: () => (id === 'universes' ? this.pages(id) : [...this.pages(id), ...this.of(id).slice(0, 4).map((item) => this.asTitle(item))]),
+    next: () => this.pages(id),
     within: id === 'universes' ? undefined : (text) => [...this.pages(id).filter((item) => matches(item.name, text)), ...this.media(text, id)],
   }));
   settings = (): Item[] => {
@@ -228,9 +228,9 @@ export class Bar {
     { id: 'party', name: 'Party', icon: 'party', kind: 'action', fit: 'half', also: 'start watch together friends invite', next: () => this.of('watch').slice(0, 6).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })) },
     { id: 'settings', name: 'Settings', icon: 'settings', kind: 'action', fit: 'half', also: 'preferences account options', next: this.settings },
   ];
-  /** Open, before anything is typed: only where you can go. The rest is a few letters away.
+  /** Open, before anything is typed: only the four places. Their pages are one step in, the rest a few letters away.
    *  Universes cut across all four places, so they are found by name and from the titles in them. */
-  home = (): Item[] => [...this.places().filter((item) => item.id !== 'world-universes'), ...this.pages(this.at.world === 'universes' ? 'watch' : this.at.world)];
+  home = (): Item[] => [...this.places().filter((item) => item.id !== 'world-universes')];
 
   /** Titles by name or by who made them, best first. */
   found(text: string, from: Title[]) {
