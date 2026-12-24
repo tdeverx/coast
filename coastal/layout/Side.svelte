@@ -17,7 +17,7 @@
 
 <aside aria-label={label}>
   <div class="body" inert={!open} {@attach slide(() => open, 'push')}>
-    <Plane>
+    <Plane past>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
       <div class="column" role="group" aria-label={label} tabindex="0">{@render children()}</div>
     </Plane>
@@ -34,14 +34,15 @@
     inset: 0;
     visibility: hidden;
     /* As far as the blur behind it goes, so the two move as one. */
-    translate: calc(var(--reach-side) + var(--space-nest));
+    translate: calc(var(--reach-side) + var(--space-section));
   }
   .column {
     position: absolute;
-    inset: 0;
-    /* It starts and ends where the blurs do, and scrolls under them to the edge of the screen. */
-    padding-block: var(--reach-blur);
-    scroll-padding-block: var(--reach-blur);
+    /* The sheet goes on past the screen, and so does the column, up and down. */
+    inset: 0 var(--space-section);
+    /* It starts and ends where the blurs do, and scrolls under them until it is out of sight. */
+    padding-block: calc(var(--reach-blur) + var(--space-section));
+    scroll-padding-block: calc(var(--reach-blur) + var(--space-section));
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;

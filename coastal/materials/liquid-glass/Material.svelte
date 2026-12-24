@@ -39,10 +39,10 @@
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     ...options,
   });
-  const shown = easedOptions(() => effective, () => element);
   const interactive = $derived(press ?? (as === 'button' || as === 'a' || attributes.role === 'button' || typeof attributes.onclick === 'function'));
   const scene = useMaterialScene();
   const link = useLink();
+  const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
   const fallback = useFallbackAppearance();
   let surface = $state.raw<GlassSurfaceHandle>();
@@ -98,7 +98,8 @@
     node.setAttribute('data-lg-appearance', own.appearance ?? look);
     return () => {
       node.removeAttribute('data-lg-fallback');
-      node.removeAttribute('data-lg-appearance');
+      // Once the glass is there the mark is its own: without it, text never changes with what is behind it.
+      if (!node.hasAttribute('data-lg-surface')) node.removeAttribute('data-lg-appearance');
     };
   });
 

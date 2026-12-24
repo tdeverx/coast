@@ -31,15 +31,18 @@ export function linkTo(scene: () => GlassScene | undefined) {
     get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
     /** There is glass to stay in step with. */
     get drawn() { const glass = scene(); return !!glass && !glass.error; },
-    /** Takes a step with every picture of the glass until it is done. Gives back a way to stop early. */
-    run(step: Step) {
+    /**
+     * Takes a step with every picture of the glass until it is done. Gives back a way to stop early.
+     * `places` is false for one that changes how something looks and not where anything is, which is less work.
+     */
+    run(step: Step, { places = true } = {}) {
       const glass = scene();
       if (glass) {
         const stop = glass.animate((_, dt) => {
           const on = step(dt);
           if (!on) stop();
           return on;
-        }, { movesLayout: true });
+        }, { movesLayout: places });
         return stop;
       }
       // Until there is glass, or when there is none, only the page moves.

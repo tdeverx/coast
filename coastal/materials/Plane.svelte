@@ -6,11 +6,16 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Material from './liquid-glass/Material.svelte';
-  let { children }: { children: Snippet } = $props();
+  let { past = false, children }: {
+    /** Goes on past the screen as far as every strip of blur does, so the blur has something real to blur at the edge. */
+    past?: boolean;
+    children: Snippet;
+  } = $props();
 </script>
 
-<Material class="coastal-plane" options={{ body: false, radius: 0, bleed: 0 }}>{@render children()}</Material>
+<Material class="coastal-plane" data-past={past ? '' : undefined} options={{ body: false, radius: 0, bleed: 0 }}>{@render children()}</Material>
 
 <style>
   :global(.coastal-plane) { position: absolute; inset: 0; pointer-events: none; }
+  :global(.coastal-plane[data-past]) { inset: calc(-1 * var(--space-section)); }
 </style>

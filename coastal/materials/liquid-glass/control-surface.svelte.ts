@@ -112,7 +112,7 @@ export function controlSurface(
     element.setAttribute('data-lg-appearance', own ?? appearance);
     return () => {
       element.removeAttribute('data-lg-fallback');
-      element.removeAttribute('data-lg-appearance');
+      if (!element.hasAttribute('data-lg-surface')) element.removeAttribute('data-lg-appearance');
     };
   });
   $effect(() => {

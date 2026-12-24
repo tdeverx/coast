@@ -6,6 +6,7 @@ A clear sheet the size of whatever it is in. It draws nothing. Glass and blur ca
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
+| `past` | `boolean` | `false` | Goes on past the screen as far as every strip of blur does, so the blur has something real to blur at the edge. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -18,4 +19,4 @@ A clear sheet the size of whatever it is in. It draws nothing. Glass and blur ca
 <Plane><Text>Stays sharp</Text></Plane>
 ```
 
-It fills the box it is in, so give that box a place first. A large one costs as much memory as the screen, so do not stack them.
+It fills the box it is in, so give that box a place first. One that covers the screen takes `past`, so the blurs over it are not cut off at the edge. A large one costs as much memory as the screen, so do not stack them.
