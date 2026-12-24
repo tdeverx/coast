@@ -42,8 +42,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
     // A picture behind everything, not ink.
     if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && value === 'var(--opacity-shade)') return;
-    // How much ink there is comes from one place. Three pieces have words the glass, the browser or nothing at all draws for them.
-    if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/(Segmented|Field)\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
+    // How much ink there is comes from one place. Two pieces have words the glass or the browser draws for them.
+    if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--opacity/.test(value) && !/elements\/(Segmented|Field)\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
