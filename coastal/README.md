@@ -40,12 +40,16 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | From `linked.svelte.ts` | For |
 | --- | --- |
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
+| `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. `Swap` is built on it |
+| `useMotion()` → `follow` | A length in its CSS that something else decides, like how wide the words in a pill are |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
 
 All of it can turn round halfway without a jump, and jumps straight to the end for someone who asked for less motion (`still` tells a `run` of your own).
 
 `--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
+
+What stands in glass changes in one way: `Swap`. The old goes out of focus, the new comes into it, and the glass only takes the next shape. It never blurs or fades itself. What connects or pulls away does the same by itself, and the check refuses any other way.
 
 ## Corners
 
