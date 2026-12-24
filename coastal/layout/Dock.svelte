@@ -4,8 +4,8 @@
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   let { at, wide = false, above = false, shade = false, children }: {
-    /** Middle of the foot, middle of the screen, or half way down the left. */
-    at: 'bottom' | 'center' | 'left';
+    /** Middle of the foot, middle of the screen, half way down the left, or the top left corner. */
+    at: 'bottom' | 'center' | 'left' | 'top';
     /** From edge to edge instead of one panel wide. */
     wide?: boolean;
     /** Leaves the strip along the bottom free, for the player. */
@@ -26,5 +26,6 @@
   .above { padding-bottom: calc(var(--space-edge) + var(--height-row) + var(--space-gap)); }
   [data-at='bottom'] { align-items: end; }
   [data-at='left'] { align-items: center; justify-items: start; }
+  [data-at='top'] { align-items: start; justify-items: start; }
   [data-at='center'] { align-items: center; }
 </style>

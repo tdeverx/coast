@@ -1,0 +1,58 @@
+// Everything the bar can reach: titles, places, universes and people. No looks in here.
+import real from 'virtual:library';
+import { from } from '../../for-you/media';
+import type { IconName } from '../../../coastal/elements/Icon.svelte';
+
+export type Medium = 'watch' | 'listen' | 'read' | 'play';
+export type Title = {
+  id: string; kind: string; medium: Medium; name: string; year?: number | null; by?: string | null; genres: string[];
+  /** In the library, or only known. */
+  here: boolean;
+  tall: string | null; wide: string | null; large: string | null;
+};
+
+/** A real library, made by prepare.py and kept outside the repo. Only `titles` has to be there. */
+export type Library = {
+  titles: Title[]; last?: string; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
+  universes?: { name: string; match: string; lead?: string }[];
+};
+
+const order: Medium[] = ['watch', 'listen', 'read', 'play'];
+const kinds = { watch: 'show', listen: 'album', read: 'comic', play: 'game' };
+const made: Title[] = from(0).map((title, i) => ({
+  id: title.id, kind: kinds[order[i % 4]], medium: order[i % 4], name: title.name, genres: ['Drama'], here: true, tall: title.tall, wide: title.wide, large: title.wide,
+}));
+export const titles: Title[] = real?.titles ?? made;
+/** What you were in the middle of. */
+export const last = titles.find((item) => item.id === real?.last) ?? titles[0];
+export const title = (id: string) => titles.find((item) => item.id === id);
+export const wideOf = (item?: Title) => item?.large ?? item?.wide ?? item?.tall ?? '';
+export const smallOf = (item?: Title) => item?.wide ?? item?.tall ?? '';
+const kindNames: Record<string, string> = { show: 'Show', movie: 'Film', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
+export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.year].filter(Boolean).join(', ');
+
+export type PageName = 'For You' | 'Library' | 'Discover' | 'Later' | 'Requests' | 'Upcoming';
+export const pageIcons: Record<PageName, IconName> = { 'For You': 'home', Library: 'library', Discover: 'discover', Later: 'later', Requests: 'request', Upcoming: 'calendar' };
+const face = (medium: Medium) => real?.faces?.[medium]?.map(title).find(Boolean) ?? titles.find((item) => item.medium === medium);
+
+export type World = { id: Medium | 'universes'; name: string; icon: IconName; art?: Title; pages: { name: string; note?: string; art?: Title }[] };
+const pagesOf = (medium: Medium, ...names: PageName[]) => names.map((name) => ({ name, note: real ? real.counts?.[medium]?.[name] : name === 'Library' ? '48' : undefined }));
+const universe = (name: string, match: RegExp, lead?: string) => {
+  const inside = titles.filter((item) => match.test(item.name));
+  return { name, inside, art: (lead && title(lead)) || inside.find((item) => item.large) || inside[0], note: inside.length ? String(inside.length) : undefined };
+};
+const found = (real?.universes ?? []).map(({ name, match, lead }) => universe(name, new RegExp(match, 'i'), lead)).filter((item) => item.inside.length);
+export const universes = found.length ? found : [{ name: 'Saltglass', inside: titles.slice(0, 4), art: titles[0], note: '4' }, { name: 'Night Ferry', inside: titles.slice(4, 9), art: titles[1], note: '5' }];
+
+export const worlds: World[] = [
+  { id: 'watch', name: 'Watch', icon: 'watch', art: face('watch'), pages: pagesOf('watch', 'For You', 'Library', 'Discover', 'Later', 'Requests', 'Upcoming') },
+  { id: 'listen', name: 'Listen', icon: 'listen', art: face('listen'), pages: pagesOf('listen', 'For You', 'Library', 'Discover', 'Later') },
+  { id: 'read', name: 'Read', icon: 'read', art: face('read'), pages: pagesOf('read', 'For You', 'Library', 'Discover', 'Later') },
+  { id: 'play', name: 'Play', icon: 'play', art: face('play'), pages: pagesOf('play', 'For You', 'Library', 'Discover') },
+  { id: 'universes', name: 'Universes', icon: 'universe', art: universes[0].art, pages: universes.map(({ name, note, art }) => ({ name, note, art })) },
+];
+
+/** Made up, as in every demo. */
+export const people = [
+  { name: 'Mira', on: 'Online' }, { name: 'Joss', on: 'Online' }, { name: 'Devi', on: 'Away' }, { name: 'Ana', on: 'Online' }, { name: 'Oskar', on: 'Busy' },
+];
