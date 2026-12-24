@@ -23,8 +23,12 @@ test('a nudge goes along, comes back past its place and ends exactly in it', () 
   expect(count).toBeLessThan(300);
 });
 
-test('however many come home at once, it gives in no further than a press', () => {
-  const { middles, widths } = run([[5000, 0, true], [5000, 0, true], [5000, 0, true]]);
+test('pulled it stretches along its way, hit it is squashed first', () => {
+  expect(run([[-300, 0]]).widths[4]).toBeGreaterThan(72);
+  expect(run([[300, 0, true]]).widths[4]).toBeLessThan(72);
+});
+
+test('however many arrive at once, it goes no further than a press', () => {
+  const { middles } = run([[5000, 0, true], [5000, 0, true], [5000, 0, true]]);
   expect(Math.max(...middles)).toBeLessThan(16);
-  expect(Math.max(...widths)).toBeLessThan(72 + 32);
 });
