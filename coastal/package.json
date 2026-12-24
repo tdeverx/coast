@@ -7,7 +7,7 @@
   "svelte": "./index.ts",
   "exports": { ".": { "svelte": "./index.ts", "default": "./index.ts" } },
   "scripts": {
-    "check": "bun check/check.ts ../coast-next/for-you",
+    "check": "bun check/check.ts ../coast-next/for-you ../coast-next/hub ../coast-next/pieces",
     "docs": "bun check/check.ts --write",
     "test": "bun test ."
   },

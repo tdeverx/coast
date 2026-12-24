@@ -1,4 +1,4 @@
-<!-- The refactor's, waiting here for the pill task like GlassSegmented. Adapted from upstream (MIT, see coastal/materials/liquid-glass/vendor/LICENSE). -->
+<!-- The refactor's, waiting here for the pill task. Adapted from upstream (MIT, see coastal/materials/liquid-glass/vendor/LICENSE). -->
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
   import type { SurfaceOptions } from '../../../coastal/materials/liquid-glass/vendor';

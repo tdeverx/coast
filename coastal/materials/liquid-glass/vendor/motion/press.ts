@@ -1,6 +1,6 @@
 import type { Radii, Rect, Shape } from "../protocol";
 import { clamp, fitRadii, fromBox, scaleRadii } from "../core/geometry";
-import { createSpring, saveSprings, springSet, springTo, stepSpring } from "../core/spring";
+import { createSpring, saveSprings, springSet, springTo, stepSpring, type Spring } from "../core/spring";
 import { press as config } from "./constants";
 import { shape } from "./shape";
 
@@ -28,6 +28,10 @@ export interface PressMachine {
   /** Where the finger is now, in the button's px. */
   move(point: { x: number; y: number }): void;
   release(): void;
+  /** Coast: lifts it while a pointer is over it. It stays up through a press and drops when the pointer leaves. */
+  hover(on: boolean): void;
+  /** Hand it a push, in px per second: it goes along and springs back as after a press. Pulled it stretches that way, `hit` it is squashed. */
+  nudge(x: number, y: number, hit?: boolean): void;
   advance(dt: number): PressFrame;
   readonly pressed: boolean;
   /** Changes whenever input changes where the motion is heading. */
@@ -73,7 +77,8 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     height = 0;
   let spec = flexSize(width, height);
   let held = false,
-    sampled = false;
+    sampled = false,
+    raised = false;
   let origin = { x: 0, y: 0 };
   let revision = 0;
   const growth = createSpring(1);
@@ -84,6 +89,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
   const channels = [growth, x, y, strain, light];
   const limit = options.pullLimit ?? config.pullLimit;
   const reduced = () => options.reducedMotion?.() ?? false;
+  const rest = () => (raised ? 1 + Math.min(spec.scale - 1, config.hover) : 1);
   function target(active: boolean, point = origin) {
     const spring = active ? spec.tracking : spec.release;
     function amount(p: number, start: number, length: number) {
@@ -99,7 +105,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     }
     const dx = amount(point.x, origin.x, width);
     const dy = amount(point.y, origin.y, height);
-    springTo(growth, active ? (options.scale ?? spec.scale) : 1, spring);
+    springTo(growth, active ? (options.scale ?? spec.scale) : rest(), spring);
     springTo(x, dx * width, spring);
     springTo(y, dy * height, spring);
     springTo(strain, Math.abs(dx) - Math.abs(dy), spring);
@@ -145,6 +151,33 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       revision += 1;
       held = false;
       if (sampled || reduced()) target(false);
+    },
+    hover(on) {
+      if (raised === on) return;
+      raised = on;
+      if (held) return;
+      revision += 1;
+      sampled = true;
+      springTo(growth, rest(), spec.release);
+    },
+    nudge(vx, vy, hit = false) {
+      const long = Math.max(width, height), speed = Math.hypot(vx, vy);
+      if (!long || !speed || reduced()) return;
+      revision += 1;
+      if (!held) {
+        sampled = true;
+        target(false);
+      }
+      // Never further than a press would take it, also when several arrive together.
+      const most = ((spec.scale - 1) * long * 2 * Math.PI) / spec.release.response;
+      const kick = (s: Spring, by: number, limit: number) => {
+        s.velocity = clamp(s.velocity + by, -limit, limit);
+        s.active = true;
+      };
+      const share = Math.min(1, most / speed);
+      kick(x, vx * share, most);
+      kick(y, vy * share, most);
+      kick(strain, ((hit ? -1 : 1) * (Math.abs(vx) - Math.abs(vy)) * share) / long / 2, most / long / 2);
     },
     advance(dt) {
       if (reduced()) {

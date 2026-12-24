@@ -5,13 +5,13 @@
 -->
 <script lang="ts">
   import Icon from '../../../coastal/elements/Icon.svelte';
+  import Segmented from '../../../coastal/elements/Segmented.svelte';
   import Surface from '../../../coastal/elements/Surface.svelte';
   import Text from '../../../coastal/elements/Text.svelte';
   import Shade from '../../../coastal/materials/Shade.svelte';
   import { useAnswer } from '../../../coastal/materials/answer.svelte';
   import type { Item } from '../brain/bar.svelte';
   import { smallOf, sourceOf, wideOf } from '../brain/library';
-  import Choice from './Choice.svelte';
   import Face from './Face.svelte';
   import Slider from './Slider.svelte';
   import Toggle from './Toggle.svelte';
@@ -54,12 +54,13 @@
       {:else if item.next}<Icon name="right" />{/if}
     {/if}
   </div>
-  {#if set?.type === 'choice'}<div class="under"><Choice label={item.name} value={set.value} wide options={set.options.map((value) => ({ value, label: value }))} onpick={set.set} /></div>{/if}
+  {#if set?.type === 'choice'}<div class="under"><Segmented label={item.name} bind:value={() => set.value, set.set} options={set.options.map((value) => ({ value, label: value }))} /></div>{/if}
   {#if done}<span class="done"><progress value={done}></progress></span>{/if}
 </div>
 
 <style>
-  .cell { --side: var(--size-control); --corner: calc(var(--radius) - var(--space-nest)); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; min-height: var(--size-control); background: var(--fill-quiet); color: var(--ink); overflow: clip; pointer-events: none; transition: background var(--motion); }
+  /* `--start` is where everything starts: as far from the glass as the magnifying glass above it. */
+  .cell { --side: var(--size-control); --corner: calc(var(--radius) - var(--space-tight)); --start: calc(var(--space-gap) - var(--space-tight)); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; min-height: var(--size-control); background: var(--fill-quiet); color: var(--ink); overflow: clip; pointer-events: none; transition: background var(--motion); }
   [data-answer='1'] { --steps: 1; }
   [data-answer='2'] { --steps: 2; }
   [data-answer='3'] { --steps: 3; }
@@ -67,7 +68,7 @@
   /* Not yours: no body of its own until you are on it. */
   [data-kind='outside']:not(.lit) { background: none; }
   .hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); cursor: pointer; pointer-events: auto; outline-offset: calc(-1 * var(--size-line)); }
-  .line { position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); padding: 0 var(--space-gap); }
+  .line { position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); padding: 0 var(--start); }
   .words { flex: 1; min-width: 0; }
   .words > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .track { flex: 2; }
@@ -79,8 +80,8 @@
   [data-fit='tile'] .words { flex: none; max-width: 100%; }
 
   [data-fit='row'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
-  [data-fit='row'] > .line { padding: var(--space-nest) var(--space-gap) var(--space-nest) var(--space-nest); }
-  [data-kind='universe'] > .line { padding-left: var(--space-gap); }
+  [data-fit='row'] > .line { padding: var(--space-nest) var(--start) var(--space-nest) var(--space-nest); }
+  [data-kind='universe'] > .line { padding-left: var(--start); }
   .cover { flex: none; height: var(--height-row); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner); --side: calc(var(--height-row) * var(--shape-poster)); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='square'], [data-shape='round'] { --side: var(--height-row); aspect-ratio: var(--shape-square); }
   [data-shape='round'] { --corner: var(--radius-round); }

@@ -1,13 +1,23 @@
-<!-- The one media card. Same height everywhere, the shape sets the width. -->
+<!-- The one media card. The same height everywhere, and the shape sets the width. -->
 <script lang="ts">
-  let { art, name, shape = 'poster' }: { art?: string; name: string; shape?: 'poster' | 'wide' | 'square' } = $props();
+  let { art, name, shape = 'poster', size = 'card' }: {
+    art?: string;
+    name: string;
+    /** A circle is for a person, or for a picture that stands in for an icon. */
+    shape?: 'poster' | 'wide' | 'square' | 'circle';
+    /** A card, as high as a control, to stand in a row, or as big as the piece it is in. */
+    size?: 'card' | 'control' | 'fill';
+  } = $props();
 </script>
 
-<div class="media" data-corner data-shape={shape}>{#if art}<img src={art} alt={name} />{/if}</div>
+<div class="media" data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>{#if art}<img src={art} alt={name} draggable="false" />{/if}</div>
 
 <style>
   .media { height: var(--size-card); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
-  [data-shape='square'] { aspect-ratio: var(--shape-square); }
+  [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
+  [data-shape='circle'] { border-radius: var(--radius-round); }
+  [data-size='control'] { height: var(--outer-height, var(--size-control)); }
+  [data-size='fill'] { height: 100%; }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

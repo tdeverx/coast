@@ -778,7 +778,9 @@ vec3 labelOver(vec3 body, vec4 label, float selected) {
   if (uLabeled == 2) {
     vec3 ink = uSelectionColor.rgb;
     if (uOptics.x > 0.5) ink = min(vec3(1.0), ink + 0.62 * max(body - 0.06, vec3(0.0)));
-    label.rgb = mix(label.rgb, ink * label.a, selected * uSelectionColor.a);
+    // Coast: its alpha is how much of the ink a label has at rest. Chosen, it has all of it.
+    float whole = min(1.0, label.a / max(uSelectionColor.a, 0.01));
+    label = mix(label, vec4(ink * whole, whole), selected);
   }
   return label.rgb + body * (1.0 - label.a);
 }

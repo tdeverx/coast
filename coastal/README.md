@@ -40,6 +40,9 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | From `linked.svelte.ts` | For |
 | --- | --- |
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
+| `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. Only where no glass stands over it |
+| `useMotion()` → `pull` | A finger pulls it down and away |
+| `useMotion()` → `follow` | A length in its CSS that something else decides, like a strip as high as what stands on it |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
 
@@ -47,11 +50,19 @@ All of it can turn round halfway without a jump, and jumps straight to the end f
 
 `--motion` is the answer in place, like a tint or a fade. Anything that travels uses one of three springs in `tokens/motion.ts`: push, carry or refocus. The side and its blur use push. Which page change uses which is still open.
 
+## Notes
+
+Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Note` draws it as a row, `Caption` says it at the foot of the screen, and `Pill` says it at the top right. Which one is said, and for how long, is the same for both (`elements/saying.svelte.ts`). A kind that needs more brings its own content in `own`. See `docs/Note.md`.
+
 ## Corners
 
 Every corner is worked out, never picked. `--radius` is the outside one. Whatever stands inside a surface has that surface's corner minus the gap between them, so the two curves run side by side.
 
 Every corner is continuous unless the thing is round by name (a capsule, a circle). Glass draws that curve itself. Every other box takes it from `tokens/corners.css`: put `data-corner` on it, with its `--corner` and the length of its shorter side as `--side`. It is the same curve, to within half a pixel, and the glass draws it the same way when it shows that box. A browser that cannot draw it (`corner-shape`) shows a plain round corner of the same size.
+
+## Shimmer
+
+`Shimmer` is the one light that passes through ink, for a pointer over a control, for something that is on, and for loading. It is the only thing that runs outside `materials/linked.svelte.ts`: it is marked `data-lg-ignore`, so the glass never sees it and never redraws for it. It lights a copy of what is inside, so it always has the corners of what it runs over.
 
 ## Liquid glass
 

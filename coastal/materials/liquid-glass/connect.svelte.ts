@@ -6,7 +6,11 @@ import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { motions } from '../../tokens/motion';
 import type { Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
+import { touchOf } from './press-surface';
 import { morphPose, morphScale } from './surface-context';
+
+/** Where the thread between a piece and its neighbour snaps, and where a piece coming back is taken in. */
+const SNAPS = 0.9, MEETS = 0.1;
 
 const within = (value: number) => Math.min(1, Math.max(0, value));
 /** Slow to shrink away, quick to grow. */
@@ -96,8 +100,16 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
       }
       const { response, bounce } = motions.push;
       springTo(spring, target, { response, dampingRatio: 1 - bounce });
+      // All the speed it picks up on the way goes into the rebound, always the way it travels. Coming loose, it
+      // pulls its neighbour along until the thread snaps. Coming home, it knocks its neighbour on.
+      let top = 0;
       return link.run((dt) => {
-        const moving = stepSpring(spring, dt);
+        const before = spring.value, moving = stepSpring(spring, dt), now = spring.value;
+        top = Math.max(top, Math.abs(spring.velocity));
+        if (target && before < SNAPS && now >= SNAPS) {
+          for (const pulled of [node.querySelector('[data-coast-liquid-material]'), home]) touchOf(pulled)?.nudge(-way.x * top, -way.y * top);
+        }
+        if (!target && before > MEETS && now <= MEETS) touchOf(home)?.nudge(way.x * top, way.y * top, true);
         draw(moving);
         return moving;
       });

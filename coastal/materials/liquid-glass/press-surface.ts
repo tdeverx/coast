@@ -7,6 +7,11 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
   return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
 }
 
+type Touch = { nudge(x: number, y: number, hit?: boolean): void };
+const touches = new WeakMap<Element, Touch>();
+/** The touch of a glass surface, for what bumps into it. Glass that does not answer a hand has none. */
+export const touchOf = (node: Element | null | undefined) => (node ? touches.get(node) : undefined);
+
 /** Apply the upstream elastic surface response without changing native click or scroll. */
 export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   const machine = createPressMachine({ reducedMotion: () => scene.reducedMotion });
@@ -14,6 +19,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
   let pointer: number | undefined;
   let stop: (() => void) | undefined;
   let play = false;
+  let raised = false;
   let box: DOMRect;
   let w = 0;
   let h = 0;
@@ -76,6 +82,10 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     view?.addEventListener('pointercancel', end, true);
     view?.addEventListener('blur', release);
     if (scene.controllers && event.pointerType === 'touch') node.addEventListener('touchmove', touch, { passive: true });
+    run();
+  };
+  /** Moves the surface until it is at rest. */
+  const run = () => {
     play = scene.controllers && !node.style.transform && !node.closest('[data-lg-menu-submenu],[data-lg-menu-subpanel]');
     stop = scene.animate((_now, dt) => {
       const frame = machine.advance(dt);
@@ -89,12 +99,48 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
       } else {
         node.style.removeProperty('--_lg-action-transform');
       }
-      if (!machine.pressed && !frame.moving) cancelMotion();
+      if (!machine.pressed && !frame.moving && !raised) cancelMotion();
       return frame.moving;
     }, { movesLayout: true });
   };
 
+  const nudge = (x: number, y: number, hit = false) => {
+    if (scene.reducedMotion || scene.error) return;
+    if (!stop) {
+      w = node.offsetWidth;
+      h = node.offsetHeight;
+      if (!w || !h) return;
+      machine.size(w, h);
+    }
+    machine.nudge(x, y, hit);
+    if (!stop) run();
+    else scene.requestFrame();
+  };
+  touches.set(node, { nudge });
+
+  // The one lift under a pointer, the same for all glass that answers a hand.
+  const hover = (on: boolean) => {
+    if (raised === on || (on && (scene.reducedMotion || scene.error || node.matches(':disabled,[aria-disabled=true]')))) return;
+    raised = on;
+    if (!stop) {
+      w = node.offsetWidth;
+      h = node.offsetHeight;
+      machine.size(w, h);
+    }
+    machine.hover(on);
+    if (!stop) run();
+    else scene.requestFrame();
+  };
+  const enter = (event: PointerEvent) => { if (event.pointerType !== 'touch') hover(true); };
+  const leave = () => hover(false);
+  node.addEventListener('pointerenter', enter);
+  node.addEventListener('pointerleave', leave);
+
   return { down, destroy() {
+    touches.delete(node);
+    node.removeEventListener('pointerenter', enter);
+    node.removeEventListener('pointerleave', leave);
+    raised = false;
     release();
     cancelMotion();
   } };

@@ -16,5 +16,7 @@ Build: `bun run --bun vite build --config coast-next/search/vite.config.mjs`, in
 With no `COAST_LIBRARY` it uses made-up titles. `prepare.py` packs a real library **outside** the repo.
 A real library is private: never commit it or a build made with it.
 
-`pieces/` are drafts for the kit and use its tokens, corners, icons and answers only. `jelly/` holds the refactor's segmented control, switch and slider, waiting for the pill task.
+`pieces/` are drafts for the kit and use its tokens, corners, icons and answers only. `jelly/` holds the refactor's switch and slider, until the kit has its own.
+Everything in the bar starts 16 from the glass (`--space-gap`) and every name in the same column: the field, the cells and the label at rest. Cells stand 4 (`--space-tight`) from the glass and from each other, like the kit's `Cells`.
+What changes inside the glass comes in and out of focus. Only the glass itself changes size.
 `pieces/motion.svelte.ts` uses the kit's link to the glass, so the bar and the page behind it always show the same moment.

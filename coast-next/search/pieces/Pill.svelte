@@ -18,7 +18,7 @@
   const tint = $derived(tintOf(answer.steps, element));
   $effect(() => { bar.button = element; });
   $effect(() => (element ? answer.watch(element) : undefined));
-  grows(() => element, () => [bar.open, bar.said, bar.at, bar.list, bar.path], () => (bar.path.length || bar.query ? 'push' : 'carry'));
+  grows(() => element, () => [bar.open, bar.open && bar.list, bar.path], () => (bar.path.length || bar.query ? 'push' : 'carry'));
 </script>
 
 <Material bind:element class="bar-pill" data-bar="" data-open={bar.open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}

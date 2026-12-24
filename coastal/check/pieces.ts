@@ -24,7 +24,7 @@ const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 export function readPiece(file: string): Piece {
   const raw = readFileSync(file, 'utf8');
   const about = flat(raw.match(/^<!--([\s\S]*?)-->/)?.[1] ?? '');
-  const script = [...raw.matchAll(/<script lang="ts">([\s\S]*?)<\/script>/g)].map((match) => match[1]).join('\n');
+  const script = [...raw.matchAll(/<script lang="ts"(?: generics="[^"]*")?>([\s\S]*?)<\/script>/g)].map((match) => match[1]).join('\n');
   const source = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true);
   const options: Option[] = [];
   const members = (type: ts.TypeNode, defaults: Map<string, string>): void => {

@@ -1,1 +1,1 @@
-{ "extends": "../coastal/tsconfig.json", "include": ["for-you", "search", "speed", "../coastal"] }
+{ "extends": "../coastal/tsconfig.json", "include": ["for-you", "hub", "pieces", "search", "speed", "shimmer", "../coastal"] }

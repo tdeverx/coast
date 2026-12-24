@@ -6,13 +6,16 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, or a plain tint. |
+| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill' \| 'none'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. |
 | `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
 | `shape` | `'corner' \| 'round' \| 'circle'` | `'corner'` | The system's corner, a capsule, or a circle. |
 | `size` | `'control' \| 'row' \| 'panel'` | `'control'` | One control high, a row that can hold a control, or as tall as what is inside. |
-| `nest` | `boolean` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. |
+| `nest` | `boolean \| 'tight'` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. `tight` is for what fills it side by side. |
+| `fit` | `boolean` | `false` | As wide as what is inside. Without it, as wide as there is room. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `disabled` | `boolean` | `false` | Cannot be used now. |
+| `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |

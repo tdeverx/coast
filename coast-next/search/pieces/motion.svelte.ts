@@ -13,21 +13,16 @@ export function useArrivals() {
     return value;
   };
   return {
-    /** Something arriving. The next one along waits a step. */
-    arrive: (i = 0, along: 'x' | 'y' = 'y', move: MotionName = 'push'): Attachment<HTMLElement> => (node) => untrack(() => {
+    /** New inside the glass: it comes into focus where it is, like the kit's `focus`, but from the moment it is made. */
+    arrive: (): Attachment<HTMLElement> => (node) => untrack(() => {
       if (link.still) return;
-      const { travel, step } = motions[move], clock = spring(move);
-      let wait = (i * step) / 1000;
-      const write = () => { const far = `${((clock.value - 1) * travel).toFixed(2)}px`; node.style.opacity = String(Math.min(1, clock.value)); node.style.translate = along === 'x' ? far : `0 ${far}`; };
+      const clock = spring('refocus');
+      const write = () => { node.style.opacity = clock.value.toFixed(4); node.style.filter = `blur(${((1 - clock.value) * motions.refocus.travel).toFixed(2)}px)`; };
+      const rest = () => { node.style.opacity = ''; node.style.filter = ''; };
       write();
-      return link.run((dt) => {
-        if (wait > 0) { wait -= dt; return true; }
-        const on = stepSpring(clock, dt);
-        if (on) write(); else { node.style.opacity = ''; node.style.translate = ''; }
-        return on;
-      });
+      return link.run((dt) => { const on = stepSpring(clock, dt); if (on) write(); else rest(); return on; });
     }),
-    /** Whenever `when` changes, the element goes from the size and corner it had to the ones it now wants. */
+    /** Whenever `when` changes, the element goes from the size and corner it had to the ones it now wants, also when those still move. */
     grows(element: () => HTMLElement | undefined, when: () => unknown, move: () => MotionName = () => 'push') {
       type Size = { width: number; height: number; corner: number };
       let before: Size | undefined, stop: (() => void) | undefined;
@@ -39,13 +34,14 @@ export function useArrivals() {
         const node = untrack(element), from = before;
         if (!node || !from || link.still) return;
         stop?.(); set(node);
-        const to = size(node);
+        let to = size(node);
         if (Math.abs(from.width - to.width) < 1 && Math.abs(from.height - to.height) < 1) return;
         const clock = spring(move()), between = (a: number, b: number) => Math.max(0, a + (b - a) * clock.value);
         set(node, from);
         stop = link.run((dt) => {
           const on = stepSpring(clock, dt);
-          set(node, on ? { width: between(from.width, to.width), height: between(from.height, to.height), corner: between(from.corner, to.corner) } : undefined);
+          set(node);
+          if (on) { to = size(node); set(node, { width: between(from.width, to.width), height: between(from.height, to.height), corner: between(from.corner, to.corner) }); }
           return on;
         });
       });

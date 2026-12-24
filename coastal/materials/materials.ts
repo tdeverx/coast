@@ -19,7 +19,8 @@ export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bot
   return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
 }
 
-const stops = Array.from({ length: 17 }, (_, i) => ({ at: i / 16, amount: progressiveRamp(i / 16, curve) }));
+// Sixteen is the most the glass can read out of a mask.
+const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progressiveRamp(i / 15, curve) }));
 
 /** A colour that builds towards an edge on the same curve as the blur. */
 export const fade = (edge: Edge, colour: string) =>
