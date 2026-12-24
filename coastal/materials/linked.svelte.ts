@@ -225,20 +225,37 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
 
 /**
  * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
- * `hear` is told the share on the way, `gone` that it is back at 0.
+ * `hear` is told the share on the way, `gone` that it is back at 0. `carries` is glass that stands in it: nearly there it gets
+ * the speed the middle of this had, whichever way that goes, as glass does that splits off or joins: pulled along when this grows, hit when it shrinks.
  */
-function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear }: { gone?: () => void; hear?: (share: number) => void } = {}): Attachment<HTMLElement> {
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => boolean, { gone, hear, carries }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
     const write = () => { node.style.setProperty(name, clock.value.toFixed(4)); hear?.(clock.value); };
     $effect(() => {
       const target = Number(there());
       if (fresh || link.still) { fresh = false; clock.set(target); write(); if (!target) gone?.(); return; }
+      const from = clock.value, start = middle(node);
+      let top = 0, passed = !carries || Math.abs(target - from) < 1 - SNAPS;
       clock.to(target, node);
-      return link.run((dt) => { const on = clock.step(dt); write(); if (!on && !target) gone?.(); return on; });
+      return link.run((dt) => {
+        const before = clock.value, on = clock.step(dt), far = clock.value - from;
+        write();
+        if (dt) top = Math.max(top, Math.abs(clock.value - before) / dt);
+        if (!passed && far / (target - from) >= SNAPS) {
+          passed = true;
+          const lead = carries?.(), end = middle(node), speed = top / Math.abs(far);
+          const way = { x: (end.x - start.x) * speed, y: (end.y - start.y) * speed };
+          bounceAlong(lead, [lead, ...along(lead)].map((glass) => [glass, way] as const), !target);
+        }
+        if (!on && !target) gone?.();
+        return on;
+      });
     });
   };
 }
+
+const middle = (node: Element) => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
 
 type Size = { wide: number; high: number };
 
@@ -260,14 +277,13 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
     const own = () => node.closest<HTMLElement>('[data-coast-liquid-material]');
     /** What stands on its own beside it, and where. */
     const beside = () => new Map(along(own()).map((other) => [other, placeOf(other)]));
-    const middle = () => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
     const write = () => { node.style.setProperty('--wide', `${wide.value.toFixed(2)}px`); node.style.setProperty('--high', `${high.value.toFixed(2)}px`); };
     let fresh = true;
     $effect(() => {
       const next = read();
       if (!next) return;
       if (fresh || link.still) { fresh = false; springSet(wide, next.wide); springSet(high, next.high); return write(); }
-      const start = middle(), others = beside(), more = { x: next.wide - wide.value, y: next.high - high.value };
+      const start = middle(node), others = beside(), more = { x: next.wide - wide.value, y: next.high - high.value };
       const long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
       const spring = { response, dampingRatio: 1 - bounce };
       springTo(wide, next.wide, spring); springTo(high, next.high, spring);
@@ -283,7 +299,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
           const speed = (moved: number, most: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved) * most);
           const way = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ x: speed(to.x - from.x, top.x), y: speed(to.y - from.y, top.y) });
           const moved = [...beside()].flatMap(([other, to]) => { const from = others.get(other); return from ? [[other, way(from, to)] as const] : []; });
-          bounceAlong(own(), [[own(), way(start, middle())], ...moved], far < 0);
+          bounceAlong(own(), [[own(), way(start, middle(node))], ...moved], far < 0);
         }
         return on;
       });

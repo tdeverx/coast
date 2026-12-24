@@ -38,7 +38,7 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - Every corner has one thing: the pin top left, the pill top right, play or pause bottom left, with the next song beside it, and stop bottom right. The name and the time stand between them, under the line. While the pill says something, the pin makes way.
 - It answers the hand as one piece of glass: it lifts, takes the tint, gives when it is pressed and stretches when it is pulled, and the picture, the buttons and the pill go along (`materials/whole.svelte.ts`). A button or the pill in it still answers for itself, the way it does anywhere else.
 - It lifts by the same few px at rest as opened out, so the lift does not change while it opens under the pointer.
-- Its top right corner stays where it is. Opening and closing bounce at the other sides, and nothing in it is knocked about.
+- Its top right corner stays where it is. Opening and closing bounce at the other sides. The pill bounces along, as glass does that splits off or joins: pulled along when the player opens, hit when it closes, both slanting, the way the middle of the player goes (`share` with `carries`).
 - The picture always fills the frame and grows with it. Never make it larger than the frame and cut it off: the glass on top can lose it when the frame changes size.
 - The pill stays itself. Pointing at it opens the player as well.
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
