@@ -1,6 +1,7 @@
 <!-- The strip along the top: one thing on the left, one on the right, both on the edge. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { useMotion } from '../materials/linked.svelte';
   let { shown = true, start, end, leave = 0, width = $bindable(0) }: {
     /** Lets it step aside, like when a film hides its controls. */
     shown?: boolean;
@@ -11,9 +12,10 @@
     /** How wide what stands on the right is, to pass on as `leave`. */
     width?: number;
   } = $props();
+  const { fade } = useMotion();
 </script>
 
-<div class="bar" class:shown inert={!shown}><div>{@render start?.()}</div><div bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div></div>
+<div class="bar" inert={!shown} {@attach fade(() => shown)}><div>{@render start?.()}</div><div bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div></div>
 
 <style>
   .bar {
@@ -28,7 +30,5 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity var(--motion), visibility var(--motion);
   }
-  .shown { opacity: 1; visibility: visible; }
 </style>

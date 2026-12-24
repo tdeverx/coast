@@ -23,3 +23,5 @@ Goes in the hub layer, with `<Edge at="right" shade />` in the blur layer behind
 What opens it, the pill, stands over it in a layer of its own.
 
 The content scrolls to the very top and bottom of the screen. At rest, its first and last pieces stand where the blurs end, and both come from `--reach-blur`, so they cannot drift apart. Pieces keep the margin at the sides, only a `Section` runs past it.
+
+It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), on the same spring and over the same distance as the `Edge` behind it.

@@ -53,8 +53,7 @@
 
   /* Motion */
   --motion: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);   /* an answer in place: a tint, a fade */
-  /* Anything that travels. The springs are in motion.ts, and stand here once a piece uses them. */
-  --motion-push: 563ms linear(0, 0.0131, 0.0475, 0.0967, 0.1558, 0.2207, 0.2882, 0.356, 0.4224, 0.486, 0.546, 0.6017, 0.653, 0.6997, 0.7418, 0.7795, 0.8129, 0.8423, 0.8681, 0.8904, 0.9098, 0.9263, 0.9405, 0.9524, 0.9625, 0.9709, 0.9778, 0.9835, 0.9881, 0.9919, 0.9948, 0.9972, 0.999, 1.0003, 1.0013, 1.002, 1.0025, 1.0028, 1.0029, 1.003, 1);
+  /* Anything that travels is moved in step with the glass, on a spring from motion.ts. */
 }
 
 @media (max-width: 640px) {
@@ -66,7 +65,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion: 0s; --motion-push: 0s; }
+  :root { --motion: 0s; }
 }
 
 /* Worked out from the values above, never chosen. */

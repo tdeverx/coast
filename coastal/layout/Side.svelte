@@ -5,16 +5,18 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Plane from '../materials/Plane.svelte';
+  import { useMotion } from '../materials/linked.svelte';
   import Edge from './Edge.svelte';
   let { open, label, children }: {
     open: boolean;
     label: string;
     children: Snippet;
   } = $props();
+  const { slide } = useMotion();
 </script>
 
-<aside class:open aria-label={label}>
-  <div class="body" inert={!open}>
+<aside aria-label={label}>
+  <div class="body" inert={!open} {@attach slide(() => open, 'push')}>
     <Plane>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
       <div class="column" role="group" aria-label={label} tabindex="0">{@render children()}</div>
@@ -33,9 +35,7 @@
     visibility: hidden;
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-nest));
-    transition: translate var(--motion-push), visibility var(--motion-push);
   }
-  .open > .body { visibility: visible; translate: 0; }
   .column {
     position: absolute;
     inset: 0;

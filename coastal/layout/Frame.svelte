@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
   import type { GlassScene } from '../materials/liquid-glass';
   import { linkWheelScroll } from '../materials/liquid-glass/linked-wheel-scroll';
+  import { linkTo } from '../materials/linked.svelte';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, reading, type LayerName } from '../tokens/layers';
   import '../tokens/tokens.css';
@@ -16,7 +17,8 @@
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && !!filled[layer.name]));
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
-  $effect(() => (element ? linkWheelScroll(element, () => scene) : undefined));
+  const link = linkTo(() => scene);
+  $effect(() => (element ? linkWheelScroll(element, link) : undefined));
 </script>
 
 <MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct' }}>

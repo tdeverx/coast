@@ -3,6 +3,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import type { SurfaceOptions, GlassSurfaceHandle } from './vendor';
   import { easedOptions } from './eased-options.svelte';
+  import { useLink } from '../linked.svelte';
   import { movableSurface } from './drag';
   import { pressableMaterial } from './press-surface';
   import { useMaterialScene } from './scene-context';
@@ -41,6 +42,7 @@
   const shown = easedOptions(() => effective, () => element);
   const interactive = $derived(press ?? (as === 'button' || as === 'a' || attributes.role === 'button' || typeof attributes.onclick === 'function'));
   const scene = useMaterialScene();
+  const link = useLink();
   const group = useMaterialGroup();
   const fallback = useFallbackAppearance();
   let surface = $state.raw<GlassSurfaceHandle>();
@@ -102,7 +104,7 @@
 
   $effect(() => {
     const stage = dragWithin;
-    if (stage && element) return movableSurface(element, stage, dragInset);
+    if (stage && element) return movableSurface(element, stage, link, dragInset);
   });
 
   $effect(() => {
