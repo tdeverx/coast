@@ -1,6 +1,6 @@
 <!-- The small player and the way it opens and closes. The pill in its corner is the same one as everywhere, with the hub it opens. -->
 <script lang="ts">
-  import { Bar, Button, Edge, Frame, Hero, Icon, Media, Page, Player, Section, Stack, Surface, Text, type NoteContent } from '../../coastal';
+  import { Bar, Button, Edge, Frame, Hero, Icon, Card, Page, Player, Section, Stack, Surface, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { Hub } from '../hub/sidebar.svelte';
@@ -32,8 +32,8 @@
   {/snippet}</Hero>{/snippet}
 {#snippet content()}
   <Page hero={lead}>
-    <Section title="Carry on">{#each titles.slice(4) as one (one.id)}<Media shape="wide" art={one.wide} name={one.name} />{/each}</Section>
-    <Section title="New to you">{#each titles.slice(1) as one (one.id)}<Media art={one.tall} name={one.name} />{/each}</Section>
+    <Section title="Carry on">{#each titles.slice(4) as one (one.id)}<Card shape="wide" art={one.wide} name={one.name} />{/each}</Section>
+    <Section title="New to you">{#each titles.slice(1) as one (one.id)}<Card art={one.tall} name={one.name} />{/each}</Section>
   </Page>
 {/snippet}
 

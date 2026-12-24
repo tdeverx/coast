@@ -1,6 +1,6 @@
 <!-- The hero with whatever it can be given, one case after another. -->
 <script lang="ts">
-  import { Bar, Button, Cell, Frame, Hero, Media, Page, Section, Segmented, type Featured } from '../../coastal';
+  import { Bar, Button, Cell, Frame, Hero, Card, Page, Section, Segmented, type Featured } from '../../coastal';
   import { titles } from '../search/brain/library';
   import { cases } from './cases';
   let picked = $state(cases[0].name), shown = $state(0), kept = $state<string[]>([]), liked = $state<string[]>([]);
@@ -24,8 +24,8 @@
 {#snippet hero()}<Hero titles={now.titles} bind:shown {actions} />{/snippet}
 {#snippet content()}
   <Page {hero}>
-    <Section title="Carry on">{#each seen as item (item.id)}<Media shape="wide" art={item.wide ?? undefined} name={item.name} />{/each}</Section>
-    <Section title="New to you">{#each seen as item (item.id)}<Media art={item.tall ?? undefined} name={item.name} />{/each}</Section>
+    <Section title="Carry on">{#each seen as item (item.id)}<Card shape="wide" art={item.wide ?? undefined} name={item.name} />{/each}</Section>
+    <Section title="New to you">{#each seen as item (item.id)}<Card art={item.tall ?? undefined} name={item.name} />{/each}</Section>
   </Page>
 {/snippet}
 {#snippet choose()}<Segmented label="What it shows" options={cases.map(({ name }) => ({ value: name, label: name }))} bind:value={() => picked, (name) => { shown = 0; picked = name; }} />{/snippet}

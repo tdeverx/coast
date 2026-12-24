@@ -6,7 +6,7 @@
   type Choice = { value: string; label: string; icon?: IconName; line?: string; art?: string; disabled?: boolean; group?: string };
   let { label, icon, line, options, value = $bindable(), empty = 'Choose', all, disabled = false, busy = false, name, more, onreset, onchange }: {
     label: string;
-    /** Without one, the line shows the picture of what is chosen. */
+    /** Without one, the line shows the picture of what is chosen, if that can only be one. */
     icon?: IconName;
     /** One line under the label. */
     line?: string;
@@ -32,7 +32,7 @@
   // Something typed in is not one of the choices, and says itself.
   const counted = $derived(all && Array.isArray(value) && chosen.length > 1 ? (chosen.length === options.length ? all : `${chosen.length} of ${options.length}`) : undefined);
   const says = $derived(counted ?? (chosen.map((one) => options.find((option) => option.value === one)?.label ?? one).join(', ') || empty));
-  const one = $derived(chosen.length === 1 ? options.find(({ value }) => value === chosen[0]) : undefined);
+  const one = $derived(!Array.isArray(value) && chosen.length === 1 ? options.find(({ value }) => value === chosen[0]) : undefined);
   function pick(one: string) {
     value = !Array.isArray(value) ? one : value.includes(one) ? value.filter((other) => other !== one) : [...value, one];
     onchange?.(value);

@@ -7,7 +7,7 @@ One or several out of a list, in one line: what is chosen stands at its end, the
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `label` | `string` | required |  |
-| `icon` | `IconName` |  | Without one, the line shows the picture of what is chosen. |
+| `icon` | `IconName` |  | Without one, the line shows the picture of what is chosen, if that can only be one. |
 | `line` | `string` |  | One line under the label. |
 | `options` | `Choice[]` | required | Choices with the same `group` stand together under its name, so keep them next to each other. |
 | `value` | `string \| string[] \| undefined` | required | The one that is chosen. A list means several can be, and the choices stay open. |

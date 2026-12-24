@@ -3,6 +3,8 @@
   import { untrack } from 'svelte';
   import { Bar, Button, Caption, Cell, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { row } from '../card/titles';
+  import Title from '../card/Title.svelte';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -10,7 +12,7 @@
   import { groups, week, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { featured, heroOf, wideOf } from '../search/brain/library';
+  import { featured, heroOf, title as known, wideOf } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { from, film } from './media';
@@ -47,7 +49,9 @@
   const covered = $derived(on.stage || on.dialog || on.menu || review.materials || search.open);
   let wide = $state(0), over = $state(false);
   $effect(() => () => { hub.stop(); talk.stop(); playback.end(); });
-  type Title = ReturnType<typeof from>[number];
+  type Titles = ReturnType<typeof from>;
+  const open = (id: string) => { if (known(id)) search.go({ world: 'watch', page: 'For You', title: id }); };
+  const play = (id: string) => { const item = known(id); if (item) search.playing = item; };
   const titles = $derived(from(start[hub.me]));
   // Caption for what cannot wait or is worth a moment, the pill for the rest. What you did yourself is said, but not kept.
   const say = (kind: Kind) => (groups.find(({ title }) => title === 'Something you did')!.kinds.includes(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
@@ -74,13 +78,13 @@
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
 {#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} from={(id) => seen.get(id)} onlater={keep} onplace={place} />{/if}{/snippet}</Swap>{/snippet}
 
-{#snippet page(titles: Title[], leads: Featured[], here: boolean)}
+{#snippet page(titles: Titles, leads: Featured[], here: boolean)}
   {#snippet hero()}<Hero titles={leads} bind:shown={lead} covered={covered || !here} onplace={place} {actions} />{/snippet}
   <Page {hero}>
-    <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
-    <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
-    <Section title="On repeat">{#each titles.slice(6) as title (title.id)}<Media shape="square" art={title.wide} name={title.name} />{/each}</Section>
-    <Section title="With friends">{#each titles.slice(9) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>
+    <Section title="Carry on">{#each row('episode', titles.slice(4), ({ left }) => !!left) as title (title.id)}<Title {title} kind="episode" caption onopen={() => open(title.id)} onplay={() => play(title.id)} />{/each}</Section>
+    <Section title="New to you">{#each row('film', titles.slice(1), ({ rating, left }) => !rating && !left) as title (title.id)}<Title {title} onopen={() => open(title.id)} onplay={() => play(title.id)} />{/each}</Section>
+    <Section title="On repeat">{#each row('album', titles.slice(6), ({ request, comes }) => !request && !comes) as title (title.id)}<Title {title} kind="album" caption onopen={() => open(title.id)} onplay={() => play(title.id)} />{/each}</Section>
+    <Section title="With friends">{#each row('series', titles.slice(9), ({ friends }) => !!friends) as title (title.id)}<Title {title} kind="series" onopen={() => open(title.id)} onplay={() => play(title.id)} />{/each}</Section>
   </Page>
 {/snippet}
 

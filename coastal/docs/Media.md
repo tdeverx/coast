@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The one media card. The same height everywhere, and the shape sets the width.
+One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ The one media card. The same height everywhere, and the shape sets the width.
 
 ## Use
 
-Every title, whatever it is. A new kind of artwork is a new shape here, never a new card.
+A picture of something, on its own or as part of a piece. A title someone can open is a [Card](Card.md), which adds the badges, the menu and what happens under a pointer. A new kind of artwork is a new shape here and there.
 
 ```svelte
 <Media shape="poster" art={title.art} name={title.name} />

@@ -1,7 +1,9 @@
 <!-- Wherever you are, made of the kit. Plain on purpose: this page is only here so the bar has somewhere to go. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Hero, Media, Page, Section, type Featured } from '../../coastal';
+  import { Button, Card, Hero, Page, Section, type Featured } from '../../coastal';
+  import { badgesOf } from '../card/badges';
+  import { places } from '../card/places.svelte';
   import type { At } from './brain/bar.svelte';
   import { heroOf, title, titles, universes, wideOf, worlds, type Title } from './brain/library';
   let { at, later, covered = false, from, onlater, onplace }: {
@@ -17,6 +19,8 @@
   // Read once for each title: where its trailer is goes on changing, and must not start it again.
   const shown = $derived(lead && (at.world === 'universes' ? { id: at.page, name: at.page, art: wideOf(lead), tint: lead.tint ?? undefined, facts: [`${inside.length} in your library`] } : heroOf(lead, { from: untrack(() => from(lead.id)) })));
   const shape = (item: Title) => (item.medium === 'listen' ? 'square' as const : 'poster' as const);
+  /** Only what the library itself knows. */
+  const badges = (item: Title) => badgesOf({ left: item.done && item.minutes ? Math.round(item.minutes * (1 - item.done)) : undefined, saved: later.includes(item.id) });
   const kept = $derived(at.page === 'Later' ? titles.filter((item) => later.includes(item.id) && item.medium === at.world) : []);
   const rows = $derived([
     ...(at.page === 'Later' && kept.length ? [{ name: 'Just saved', items: kept }] : []),
@@ -39,7 +43,7 @@
 <Page hero={shown ? hero : undefined}>
   {#each rows as row, i (row.name)}
     <Section title={i || lead ? row.name : `${worlds.find((world) => world.id === at.world)!.name}, ${row.name}`}>
-      {#each row.items as item (item.id)}<Media art={item.tall ?? item.wide ?? undefined} name={item.name} shape={shape(item)} />{/each}
+      {#each row.items as item (item.id)}<Card art={item.tall ?? item.wide ?? undefined} name={item.name} shape={shape(item)} badges={badges(item)} corners={places.now[item.medium === 'listen' ? 'album' : 'film']} />{/each}
     </Section>
   {/each}
 </Page>
