@@ -56,7 +56,7 @@
       <Segmented label="Place" bind:value={place} options={[{ value: 'watch', label: 'Watch', icon: 'film' }, { value: 'listen', label: 'Listen', icon: 'headphones' }, { value: 'read', label: 'Read', icon: 'book' }]} />
       <Segmented label="Sort by" bind:value={sort} options={[{ value: 'new', label: 'New' }, { value: 'name', label: 'Name' }, { value: 'rating', label: 'Rating' }, { value: 'mine', label: 'Mine', disabled: true }]} />
       <Segmented label="Genre" arrows bind:value={genre} options={['Drama', 'Comedy', 'Thriller', 'Adventure', 'Documentary', 'Animation', 'Romance', 'Mystery'].map((name) => ({ value: name.toLowerCase(), label: name }))} />
-      <Segmented label="Your status" bind:value={status} options={[{ value: 'online', label: 'Online', tone: 'success' }, { value: 'away', label: 'Away', tone: 'warning' }, { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' }]} />
+      <Segmented label="Your status" bind:value={status} options={[{ value: 'online', label: 'Online', tone: 'success' }, { value: 'open', label: 'Open', tone: 'info' }, { value: 'away', label: 'Away', tone: 'warning' }, { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' }]} />
       <Segmented label="Library" value={tab} onchange={(to) => (tab = to)} options={['Films', 'Shows', 'Music'].map((name) => ({ value: `#${name.toLowerCase()}`, label: name, href: `#${name.toLowerCase()}` }))} />
     </Section>
     <Section title="Buttons">
@@ -64,6 +64,10 @@
       <Button label="Save" icon="save" busy={saving} whenBusy={{ icon: 'refresh', label: 'Saving' }} onclick={save} />
       <Button label="Remove" icon="trash" danger onclick={none} />
       <Button label="Not yet" disabled onclick={none} />
+      <Button tinted label="Continue" icon="play" onclick={none} />
+      <Button tinted tone="info" label="Join" icon="friends" onclick={none} />
+      <Button tinted tone="success" label="Accept" icon="check" onclick={none} />
+      <Button tinted danger label="Leave" icon="close" onclick={none} />
       <Button label="Open TMDB" icon="external" href="https://www.themoviedb.org" />
       <Button label="Clear" icon="sparkle" material="clear" onclick={none} />
       <Button label="Fill" icon="layers" material="fill" onclick={none} />
@@ -85,7 +89,7 @@
         <Cell icon="star" label="Your rating"><Rating bind:value={mine} /></Cell>
         {#if asked}
           <Cell icon="friends" label="Rowan" line="Wants to join">
-            <Button bare size="small" material="fill" icon="check" label="Let them in" onclick={() => (asked = false)} />
+            <Button bare size="small" material="fill" tinted tone="success" icon="check" label="Let them in" onclick={() => (asked = false)} />
             <Button bare size="small" material="fill" icon="close" label="Not now" onclick={() => (asked = false)} />
           </Cell>
         {/if}

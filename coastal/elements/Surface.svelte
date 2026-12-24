@@ -6,10 +6,10 @@
   import type { Snippet } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
-  import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
+  import { inkOf, TINTED, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, answers = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -36,6 +36,8 @@
     busy?: boolean;
     /** Takes something away or cannot be undone. What it says and how it answers are in `--danger`. */
     danger?: boolean;
+    /** Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too. */
+    tinted?: boolean | 'success' | 'warning' | 'info' | 'danger';
     /** Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. */
     answers?: boolean;
     /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
@@ -68,8 +70,9 @@
   // What cannot be pressed leaves the ink as it finds it.
   const ink = $derived(does || answers || disabled || busy ? inkOf(steps, disabled || busy) : undefined);
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
-  // Clear glass has no answer of its own: a tint would take its clearness away.
-  const tint = $derived(material === 'glass' ? tintOf(steps, element) : undefined);
+  const deep = $derived(!tinted ? 0 : disabled || busy ? 1 : TINTED), tone = $derived(typeof tinted === 'string' ? tinted : undefined);
+  // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
+  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep + steps, element, tone && `var(--${tone})`) : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
   const link = $derived(href && !disabled && !busy ? href : undefined);
   const as = $derived(!button ? 'div' as const : href ? 'a' as const : 'button' as const);
@@ -86,10 +89,10 @@
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={holds || tells.named ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {onjoin} data-answer={steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={holds || tells.named ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {onjoin} data-answer={steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={holds || tells.named ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={holds || tells.named ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>
 {/if}
 
 <style>
@@ -97,6 +100,9 @@
     --corner: var(--outer-corner, var(--radius));
     --height: var(--outer-height, var(--size-control));
     --side: var(--height);
+    /* The tint it holds, and how far it answers on top. */
+    --deep: 0;
+    --steps: 0;
     /* How far in from its side text and icons stand. See tokens/ends.css. */
     --gone: 0px;
     --ink-in: calc(var(--space-gap) - var(--gone));
@@ -134,6 +140,10 @@
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
   /* Its own ink from here on: the words, the tint and the shimmer all take it. */
   :global(.coastal-surface[data-danger]) { --ink: var(--danger); color: var(--ink); }
+  :global(.coastal-surface[data-tinted='success']) { --ink: var(--success); color: var(--ink); }
+  :global(.coastal-surface[data-tinted='warning']) { --ink: var(--warning); color: var(--ink); }
+  :global(.coastal-surface[data-tinted='info']) { --ink: var(--info); color: var(--ink); }
+  :global(.coastal-surface[data-tinted='danger']) { --ink: var(--danger); color: var(--ink); }
   :global(.coastal-surface[data-press]) { cursor: pointer; text-decoration: none; }
   :global(.coastal-surface:is(:disabled, [aria-disabled='true'])) { cursor: default; }
   /* Pulling at it is not selecting its text. */
@@ -180,7 +190,9 @@
   :global(.coastal-surface[data-nest][data-shape='circle']) > .inside { --outer-ink: 0px; }
   :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
   /* Glass is tinted in the glass itself. What has no glass is tinted here, by the same steps. */
-  :global(.coastal-surface:is([data-material='fill'], [data-material='none'], [data-material='glass'][data-lg-fallback])[data-answer]) > .inside { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); }
+  :global(.coastal-surface:is([data-material='fill'], [data-material='none'], [data-material='glass'][data-lg-fallback]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
+  :global(.coastal-surface[data-tinted]) { --deep: 3; }
+  :global(.coastal-surface[data-tinted]:is(:disabled, [aria-disabled='true'], [aria-busy='true'])) { --deep: 1; }
   :global(.coastal-surface[data-answer='1']) { --steps: 1; }
   :global(.coastal-surface[data-answer='2']) { --steps: 2; }
   :global(.coastal-surface[data-answer='3']) { --steps: 3; }

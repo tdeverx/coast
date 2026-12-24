@@ -214,7 +214,7 @@
     /** Small beside small text, large in a large button. */
     size?: 'small' | 'normal' | 'large';
     /** How it went. Only for news of that, and next to words that say it too. */
-    tone?: 'success' | 'warning' | 'danger';
+    tone?: 'success' | 'warning' | 'info' | 'danger';
     /** Filled in, where the picture is one closed shape, like a heart. The others stay as they are. */
     on?: boolean;
     /** Turns a quarter round and back, like the arrow of something that opens in place. */
@@ -231,6 +231,7 @@
   [data-size='large'] { --icon: var(--size-icon-large); }
   [data-tone='success'] { color: var(--success); }
   [data-tone='warning'] { color: var(--warning); }
+  [data-tone='info'] { color: var(--info); }
   [data-tone='danger'] { color: var(--danger); }
   .solid { fill: currentColor; }
   .turns { --turn: 0turn; rotate: var(--turn); }

@@ -2,6 +2,8 @@ import type { Attachment } from 'svelte/attachments';
 
 /** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. */
 const PRESS = 3;
+/** What is tinted holds as much as something else does while it is held down, and answers on top of that. */
+export const TINTED = PRESS;
 
 /**
  * How far something answers, in steps: pointed at, reached by keyboard, held down, or on.

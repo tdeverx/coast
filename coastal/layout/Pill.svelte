@@ -1,14 +1,16 @@
 <!--
   The living corner at the top right. At rest it is one button, as big as what is in it. When there is something to say it
   turns into that, and back again: one piece of glass that grows and shrinks, always with the same corner.
-  What else belongs to it pulls away from it as glass of its own, and flows back in when it is done.
+  Something that is still going on steps out into a circle beside it while there is news, and then goes back. When there is
+  more news at once, the rest splits off below. Whatever belongs to it is glass of its own, and flows back in when it is done.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import Note from '../elements/Note.svelte';
-  import type { NoteContent } from '../elements/note';
+  import Ring from '../elements/Ring.svelte';
+  import { live, saying, type NoteContent } from '../elements/note';
   import { useSaying } from '../elements/saying.svelte';
   import Surface from '../elements/Surface.svelte';
   import Group from '../materials/Group.svelte';
@@ -16,9 +18,11 @@
   import Swap from '../materials/Swap.svelte';
   import { useCorner } from './corner';
 
-  let { notes = [], onleave, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
-    /** Everything there is to say, the newest first. One is said, the next waits in a drop beside it. */
+  let { notes = [], activity: ongoing, onleave, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
+    /** Everything there is to say, the newest first. Up to three at once, one below the other. */
     notes?: NoteContent[];
+    /** What is going on while it is at rest, like a party. Show it in `children` too. A note that counts down or is on its way is one by itself. */
+    activity?: NoteContent;
     /** This one has been said, or was sent away. Take it out of `notes`. */
     onleave?: (note: NoteContent) => void;
     /** What the button does, for a screen reader. */
@@ -39,35 +43,51 @@
     /** What is in it at rest, only to look at: the pill itself is the button. */
     children: Snippet;
   } = $props();
+  /** Seconds the activity is said for when someone asks for it. */
+  const AGAIN = 6;
+  /** How much news is said at once. The activity can stand on top of it, so there are as many places below. */
+  const MOST = 3, below = [0, 1, 2];
   const { fade, pull, follow } = useMotion();
   // In a `Player` it stands in that one's corner. It stays itself, and only tells how much room it takes.
   const corner = useCorner();
+  /** What runs out first, then what is on its way. Only one has the circle, the others are said like any news. */
+  const activity = $derived([...notes.filter(live), ...(ongoing ? [ongoing] : [])].sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity))[0]);
+  const news = $derived(notes.filter((note) => note.id !== activity?.id));
+  /** Someone wants to see the activity, so it goes before the news. */
+  let asked = $state(false);
+  const lone = $derived(!news.length && activity?.id !== ongoing?.id);
+  // At rest again after a while, when it had been asked for. As a note it says for itself how long it stays.
+  const first = $derived(!activity || !(asked || lone) ? undefined : activity.id === ongoing?.id ? { ...activity, stays: AGAIN } : activity);
+  const leave = (note: NoteContent) => {
+    if (note.id === activity?.id) asked = false;
+    if (note.id !== ongoing?.id) onleave?.(note);
+  };
   // While what it opens is open it is the way to close that, so what there is to say waits.
-  const said = useSaying(() => notes, () => shown && !pressed, (note) => onleave?.(note));
-  const next = $derived(said.front && said.others[0]);
-  // The drop keeps what it was while it flows back.
-  let drop = $state.raw<NoteContent>(), taken = $state(false), typed = false, small = $state(false), wide = $state(0), apart = $state<number>(), body = $state<HTMLElement>();
-  $effect.pre(() => { if (next) drop = next; });
+  const said = useSaying(() => news, () => shown && !pressed, leave, { most: MOST, lead: () => first });
+  const apart = $derived(!!activity && !!said.front && said.front.id !== activity.id);
+  $effect(() => { if (asked && !activity) asked = false; });
+  // What flows back keeps what it was until it is in.
+  let drop = $state.raw<NoteContent>(), typed = false, small = $state(false), wide = $state(0), room = $state<number>(), body = $state<HTMLElement>();
+  let kept = $state.raw<(NoteContent | undefined)[]>(below.map(() => undefined)), foot = $state(0);
+  $effect.pre(() => { if (apart) drop = activity; });
+  $effect.pre(() => { const now = said.now; kept = untrack(() => kept).map((note, i) => now[i + 1] ?? note); });
   // Until it is small again, not only until there is nothing to say.
   $effect(() => { over = small && (!!said.front || wide > width + 1); });
   $effect(() => corner?.tell({ width, saying: !!said.front || wide > width + 1 }));
-  /** Pressed, the drop flows in and out again, and meanwhile the two change what they say. All of it in unison. */
-  const take = (event: MouseEvent) => {
-    if (!next || taken) return;
-    taken = true; typed = event.detail === 0;
-    said.pick(next);
-  };
+  /** Pressed, the circle flows in and the pill says what it was. The news it was saying splits off below. All of it in unison. */
+  const take = (event: MouseEvent) => { typed = event.detail === 0; asked = true; };
   const joined = () => {
-    if (!taken) return;
-    taken = false;
     // Whoever chose it with the keyboard goes along.
-    if (typed) body?.querySelector('button')?.focus();
+    if (typed && asked) body?.querySelector('button')?.focus();
+    typed = false;
   };
+  /** Only the last one says how many more there are. */
+  const more = (i: number) => (i === said.now.length - 1 ? said.others.filter((note) => note.id !== activity?.id).length : 0);
   // The pill is pressed as a whole, so the note in it has no button for that itself.
   const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });
 
-  /** Without room for a drop on its left, it only counts what waits. */
-  const room = (node: HTMLElement) => {
+  /** Without room for a circle on its left, it goes below everything. */
+  const measure = (node: HTMLElement) => {
     const screen = corner ? node.closest<HTMLElement>('[data-layer]') ?? node : node;
     const watch = new ResizeObserver(() => { small = screen.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); });
     watch.observe(screen);
@@ -79,31 +99,53 @@
     watch.observe(node);
     return () => watch.disconnect();
   };
+  /** How far down the last one goes, for a circle that stands below them all. On its way in, the circle does not mind. */
+  const footing = (node: HTMLElement) => {
+    if (!apart) return;
+    const last = said.now.length - 2;
+    const read = () => { foot = last < 0 ? 0 : (node.children[last] as HTMLElement).offsetTop + (node.children[last] as HTMLElement).offsetHeight; };
+    const watch = new ResizeObserver(read);
+    read();
+    for (const piece of node.children) watch.observe(piece);
+    return () => watch.disconnect();
+  };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
     const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
-    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; apart = node.offsetLeft - first().offsetLeft; });
+    const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; room = node.offsetLeft - first().offsetLeft; });
     watch.observe(node);
     watch.observe(first());
     return () => watch.disconnect();
   };
 </script>
 
-<div class="pill" class:small class:saying={!!said.front} class:dropping={!!said.front && !small} class:held={!!corner} inert={!shown} {@attach room} {@attach follow('--beside', () => apart, 'push')} {@attach fade(() => shown)}>
+{#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(note)} more={count} /></div>{/snippet}
+
+<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} inert={!shown} {@attach measure} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach fade(() => shown)}>
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
   <Group at="top" gap={small ? 'nest' : 'gap'}>
     {@render beside?.()}
-    <Surface material="glass" shape="circle" size="row" nest connected={!next || small || taken} onjoin={joined} label={drop && `Next, ${drop.title}`} onclick={take}>
-      <span class="drop"><Swap id={drop?.id} what={drop}>{#snippet children({ faces, art, icon, tone })}{#if faces?.[0] ?? art}<Media size="control" shape="circle" art={faces?.[0]?.art ?? art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}{/snippet}</Swap></span>
+    <Surface material="glass" shape="circle" size="row" nest connected={!apart} onjoin={joined} label={drop && [drop.title, drop.line].filter(Boolean).join(', ')} onclick={take}>
+      <span class="drop"><Swap id={drop?.id} what={drop}>{#snippet children({ faces, art, icon, tone, done })}<span class="one">{#if faces?.[0] ?? art}<Media size="control" shape="circle" art={faces?.[0]?.art ?? art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}{#if done !== undefined}<Ring {done} />{/if}</span>{/snippet}</Swap></span>
     </Surface>
-    <div class="body" bind:this={body} {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
-      <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
-        <div role="status">
-          <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: small ? said.others.length : 0 } : 'rest'} fit>
-            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what.note)} more={what.more} /></div>{/if}{/snippet}
-          </Swap>
-        </div>
-      </Surface>
+    <div class="stack" {@attach reaching} {@attach said.hold}>
+      <div class="body" bind:this={body} {@attach pull(() => !!said.front, said.leave, 'up')}>
+        <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
+          <div role="status">
+            <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: more(0) } : 'rest'} fit>
+              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
+            </Swap>
+          </div>
+        </Surface>
+      </div>
+      <div class="below" {@attach footing}>
+        {#each below as i (i)}
+          {@const note = kept[i]}
+          <Surface material="glass" size="panel" shape="pill" nest holds connected={!said.now[i + 1]} label={note && [note.title, note.line].filter(Boolean).join(', ')} onclick={note?.open ?? onclick}>
+            <div role="status"><Swap id={note && saying(note)} what={note && { note, more: more(i + 1) }} fit>{#snippet children(what)}{@render says(what.note, what.more)}{/snippet}</Swap></div>
+          </Surface>
+        {/each}
+      </div>
     </div>
   </Group>
 </div>
@@ -112,6 +154,9 @@
   .pill {
     --most: calc(var(--size-panel) - 2 * var(--space-nest));
     --beside: 0px;
+    --foot: 0px;
+    /* How far what holds it reaches past it, which counts for what stands below. */
+    --past: 0px;
     position: absolute;
     inset: 0 0 auto;
     display: flex;
@@ -125,19 +170,24 @@
   /* What holds it takes some of the width for itself. */
   .held { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
-  .held { position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
+  .held { --past: var(--space-nest); position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
   /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
   .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
-  .small:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }
+  /* On a small screen it stands below them all. */
+  .small :global([data-lg-piece]:has(.drop)) { position: absolute; top: calc(100% + max(var(--foot), var(--past)) + var(--space-nest)); right: 0; }
   /* Held, the drop comes out past what holds it, which keeps hugging the pill. */
   .held:not(.small) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
   /* Nor does it make what holds it any higher, whether it is there or not. */
   .held :global([data-lg-piece]:has(.drop)) { margin-block-end: calc(-1 * var(--height-row)); }
   /* More than fits goes out on the left, never on the right. */
-  .pill > :global(.coastal-group) { flex: none; }
+  .pill > :global(.coastal-group) { position: relative; flex: none; }
   .drop { display: contents; }
-  .body { flex: none; }
+  .one { position: relative; display: block; }
+  .stack { position: relative; flex: none; }
   .saying .body { touch-action: none; }
+  /* Their places are kept, out or not. They take no room beside the pill, so it alone says where the circle stands. */
+  .below { position: absolute; top: 100%; right: 0; display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
+  .small .below { gap: var(--space-nest); padding-top: calc(var(--space-nest) + var(--past)); }
   .words { width: max-content; max-width: var(--most); }
   /* At rest it is one control high, whatever it grows into. */
   .rest {

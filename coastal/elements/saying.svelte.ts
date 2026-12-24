@@ -2,22 +2,43 @@ import type { NoteContent } from './note';
 import { saying } from './note';
 
 /**
- * Which of the notes is being said, and for how long. Everything that says notes works by this, so they all behave the same:
- * the newest first, one at a time, and it waits for as long as someone is on it or the page is out of sight.
+ * Which of the notes are being said, and for how long. Everything that says notes works by this, so they all behave the same:
+ * the newest one, or as many of the newest as there is room for with the oldest of those on top, so nothing changes places
+ * when another one comes. They wait for as long as someone is on them or the page is out of sight.
  */
-export function useSaying(notes: () => NoteContent[], able: () => boolean, onleave: (note: NoteContent) => void) {
-  let pin = $state<string>(), picked = $state<{ id: string; over: string }>(), hidden = $state(false), over = $state(false);
-  // Someone's pick stands until there is something newer.
-  const wanted = $derived(pin ?? (picked?.over === notes()[0]?.id ? picked?.id : undefined));
-  const front = $derived(able() ? (notes().find((note) => note.id === wanted) ?? notes()[0]) : undefined);
-  const key = $derived(front && saying(front)), stays = $derived(front?.stays), held = $derived(pin !== undefined || over || hidden);
-  const others = $derived(notes().filter((note) => note.id !== front?.id));
-  const leave = () => { const note = front; pin = undefined; if (note) onleave(note); };
+export function useSaying(notes: () => NoteContent[], able: () => boolean, onleave: (note: NoteContent) => void, { most = 1, lead = () => undefined }: {
+  /** How many are said at once. */
+  most?: number;
+  /** One that goes before all of them, on top of `most`. */
+  lead?: () => NoteContent | undefined;
+} = {}) {
+  let pin = $state<string>(), hidden = $state(false), over = $state(false);
+  const now = $derived.by(() => {
+    if (!able()) return [];
+    const first = lead(), rest = notes().filter((note) => note.id !== first?.id);
+    const newest = rest.slice(0, most).reverse(), pinned = rest.find((note) => note.id === pin);
+    // What someone is on does not go away for something newer.
+    if (pinned && newest.length && !newest.includes(pinned)) newest[0] = pinned;
+    return first ? [first, ...newest] : newest;
+  });
+  const front = $derived(now[0]), key = $derived(front && saying(front)), held = $derived(pin !== undefined || over || hidden);
+  const others = $derived([lead(), ...notes()].filter((note): note is NoteContent => !!note && !now.includes(note)));
+  const leave = (note = front) => { if (note?.id === pin) pin = undefined; if (note) onleave(note); };
 
+  // What is left of the time of each. One that comes or goes changes nothing for the others.
+  const left = new Map<string, number>();
+  const timed = $derived(now.map((note) => `${note.stays ?? ''}|${saying(note)}`).join('\n'));
   $effect(() => {
-    if (!key || held || !stays) return;
-    const wait = setTimeout(leave, stays * 1000);
-    return () => clearTimeout(wait);
+    const lines = timed ? timed.split('\n') : [];
+    for (const line of left.keys()) if (!lines.includes(line)) left.delete(line);
+    // Once it is let go it is there for its whole time again.
+    if (held) return left.clear();
+    const start = performance.now(), waits = lines.filter((line) => !line.startsWith('|')).map((line) => {
+      const time = left.get(line) ?? parseFloat(line) * 1000;
+      left.set(line, time);
+      return { line, time, wait: setTimeout(() => leave(now.find((note) => line.endsWith(`|${saying(note)}`))), time) };
+    });
+    return () => { for (const { line, time, wait } of waits) { clearTimeout(wait); left.set(line, Math.max(0, time - (performance.now() - start))); } };
   });
   $effect(() => {
     const look = () => { hidden = document.hidden; }, stop = new AbortController();
@@ -30,13 +51,16 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
   $effect(() => { if (over && front && pin === undefined) pin = front.id; });
   const off = () => { pin = undefined; };
   return {
+    /** The one that counts, or the one on top. */
     get front() { return front; },
     get key() { return key; },
+    /** All that are being said, from the top. */
+    get now() { return now; },
+    /** The ones that wait. */
     get others() { return others; },
-    leave,
-    /** Says this one now, and lets the one that was there wait. */
-    pick(note: NoteContent) { pin = undefined; picked = { id: note.id, over: notes()[0]?.id }; },
-    /** For what the note stands in: it holds still under a pointer or the keyboard. */
+    /** Sends one away, or else the one in front. */
+    leave: (note?: NoteContent) => leave(note),
+    /** For what the notes stand in: they hold still under a pointer or the keyboard. */
     hold: (node: HTMLElement) => {
       const stop = new AbortController(), { signal } = stop, on = () => { pin = front?.id; };
       node.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') over = true; }, { signal });

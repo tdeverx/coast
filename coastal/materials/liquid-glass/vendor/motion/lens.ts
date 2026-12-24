@@ -378,6 +378,9 @@ export function lensShapes(
     segment: RadiusSpec | null;
     restBar: Rect;
     selectionColor?: Rgba;
+    selectionInks?: Shape["selectionInks"];
+    /** Coast: a tint for the clear glass itself. */
+    lensTint?: Rgba | null;
     tabBar?: boolean;
   },
 ): Shape[] {
@@ -398,6 +401,7 @@ export function lensShapes(
       // The lifted tab catches light at the rim without whitening the whole track.
       light: radius.tabBar ? 0 : frame.barLight,
       selectionColor: radius.selectionColor,
+      selectionInks: radius.selectionInks,
     }),
   ];
   // Under the selected pill, which covers it where they meet.
@@ -420,6 +424,7 @@ export function lensShapes(
     shapes.push(
       shape("lens", frame.lens, resolveRadii("capsule", frame.lens), {
         alpha: frame.lensAlpha,
+        tint: radius.lensTint,
         lift: frame.lift,
         expansion: frame.expansion,
         magnify: frame.magnify,

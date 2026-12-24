@@ -5,16 +5,18 @@ import { useHighlight } from './highlight';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
 import { resolveColor } from './liquid-glass/vendor/core/color';
+import type { Rgba } from './liquid-glass/vendor/protocol';
 import type { Rect } from './liquid-glass/vendor';
 
 type Point = { x: number; y: number };
+const CLEAR: Rgba = [0, 0, 0, 0];
 
 /**
  * The second of the two physics: clear glass that travels over a few choices. Held, it comes up out of the glass below,
  * follows the hand and colours what it passes over. At the end of its path it takes the glass below along.
  *
  * `view` is what scrolls in it when there are more than fit.
- * On its way from one choice to another the colour turns from that of the one into that of the other.
+ * What a choice says is only ever in its own colour. The glass turns from the tint of the one into that of the other on its way.
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
@@ -42,10 +44,10 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const node = track();
       if (!node || !machine || !layout || !handle) return false;
       const frame = machine.advance(dt, now);
-      const own = tones(node), lead = middle(frame.lensAlpha > 0.5 ? frame.lens : frame.pill);
-      const colour = blend(own.map(({ colour }) => colour), lead), rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
+      const own = tones(node), lead = middle(frame.lens);
+      const colour = own[0]?.colour, rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
-      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, tabBar: true });
+      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true });
       // The same steps as everything else: on is one, pointed at is one more, held is three.
       const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
@@ -57,20 +59,31 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     });
 
   const middle = (box: Rect) => box.x + box.width / 2;
-  /** The ink of each choice while it is chosen, and its tint for so many steps. */
+  /** The ink of each choice while it is chosen, its tint for so many steps, and what it gives the clear glass: nothing without a colour of its own. */
   const tones = (node: HTMLElement) => items.map((_, index) => {
-    const own = colours?.()[index];
-    return { colour: resolveColor(own ?? 'var(--highlight)', node), tint: (steps: number) => resolveColor(tintOf(steps, node, own)!, node) };
+    const own = colours?.()[index], tint = (steps: number) => resolveColor(tintOf(steps, node, own)!, node);
+    return { colour: resolveColor(own ?? 'var(--highlight)', node), tint, glass: own ? tint(3) : CLEAR };
   });
-  /** The colour at `x`, between those of the choices on either side of it. */
-  function blend<T extends readonly number[] | null | undefined>(all: T[], x: number): T {
+  let inks: { to: number; color: Rgba }[] | undefined, known = '';
+  /** Where the ink of one choice ends and that of the next begins: halfway between them. The same list as long as nothing changes. */
+  function inksOf(own: ReturnType<typeof tones>) {
+    if (!colours?.().some(Boolean)) return undefined;
+    const order = layout!.segments.map((r, index) => ({ r, color: own[index].colour })).filter((one): one is { r: Rect; color: Rgba } => !!one.color && one.r.width > 0).sort((a, b) => a.r.x - b.r.x);
+    const next = order.map(({ r, color }, i) => ({ to: i + 1 < order.length ? (r.x + r.width + order[i + 1].r.x) / 2 : layout!.bar.width, color })).filter(({ color }, i, all) => color !== all[i + 1]?.color);
+    const key = JSON.stringify(next);
+    if (key !== known) { known = key; inks = next; }
+    return inks;
+  }
+  /** The colour at `x`, between those of the choices on either side of it. Weighed by how much there is of each, so nothing turns grey on the way to clear. */
+  function blend(all: (Rgba | null)[], x: number): Rgba | null {
     const spots = layout!.segments.map(middle), order = spots.map((_, index) => index).sort((a, b) => spots[a] - spots[b]);
     const next = order.findIndex((index) => spots[index] >= x);
     if (next < 0) return all[order.at(-1)!];
     const b = order[next], a = order[Math.max(0, next - 1)], from = all[a], to = all[b];
-    if (!from || !to || a === b) return to;
-    const share = Math.max(0, (x - spots[a]) / (spots[b] - spots[a] || 1));
-    return to.map((value, index) => from[index] + (value - from[index]) * share) as unknown as T;
+    if (!from || !to || from === to) return to;
+    const share = Math.max(0, (x - spots[a]) / (spots[b] - spots[a] || 1)), alpha = from[3] + (to[3] - from[3]) * share;
+    const mix = (i: 0 | 1 | 2) => (alpha ? (from[i] * from[3] * (1 - share) + to[i] * to[3] * share) / alpha : 0);
+    return [mix(0), mix(1), mix(2), alpha];
   }
 
   /** There are more than fit, so a hand on it scrolls and only a press chooses. */
