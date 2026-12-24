@@ -1,8 +1,8 @@
 <!-- A small sign of how something is, beside the word that says it. The word does the telling, the colour only helps. -->
 <script lang="ts">
   let { tone }: {
-    /** Well or there, wants a look or away, wrong or busy. Without one it is only an outline. */
-    tone?: 'success' | 'warning' | 'danger';
+    /** Well or there, wants a look or away, wrong or busy, good to know or open to company. Without one it is only an outline. */
+    tone?: 'success' | 'warning' | 'danger' | 'info';
   } = $props();
 </script>
 
@@ -14,4 +14,5 @@
   [data-tone='success'] { background: var(--success); }
   [data-tone='warning'] { background: var(--warning); }
   [data-tone='danger'] { background: var(--danger); }
+  [data-tone='info'] { background: var(--info); }
 </style>
