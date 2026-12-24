@@ -13,10 +13,11 @@
     away?: boolean;
     onclick?: (event: MouseEvent) => void;
   } = $props();
+  const size = $derived(role === 'small' ? 'small' : 'normal');
   const answer = useAnswer(() => true, () => false);
 </script>
 
-<a {href} {onclick} data-ink={inkOf(answer.steps)} {@attach answer.watch}><Shimmer><span class="words">{#if icon}<Icon name={icon} />{/if}<Text {role}>{label}</Text><Icon name={away ? 'external' : 'right'} /></span></Shimmer></a>
+<a {href} {onclick} data-ink={inkOf(answer.steps)} {@attach answer.watch}><Shimmer><span class="words">{#if icon}<Icon name={icon} {size} />{/if}<Text {role}>{label}</Text><Icon name={away ? 'external' : 'right'} {size} /></span></Shimmer></a>
 
 <style>
   a { display: inline-block; max-width: 100%; border-radius: var(--radius-round); color: inherit; text-decoration: none; pointer-events: auto; }

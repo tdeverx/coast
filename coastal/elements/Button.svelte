@@ -78,7 +78,7 @@
   {pressed} {disabled} {busy} {danger} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   <span class="middle"><Shimmer {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<Text>{sign}</Text>{/if}
-    {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
+    {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
     {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
   </Stack></Shimmer></span>
 </Surface>

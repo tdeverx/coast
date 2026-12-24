@@ -21,6 +21,8 @@
 
   /* Sizes */
   --size-icon: 20px;
+  --size-icon-small: 14px;                   /* in a small button, beside small text */
+  --size-icon-large: 28px;                   /* in the one large button of a screen */
   --size-control: 44px;                      /* anything you press */
   --size-card: clamp(180px, 20vw, 260px);    /* height of every card, its shape sets the width */
   --size-panel: 360px;                       /* the hub, a dialog, a menu, the search */
