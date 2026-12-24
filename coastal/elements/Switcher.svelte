@@ -185,7 +185,8 @@
     align-content: start;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-gap);
-    padding: 0 var(--space-edge) var(--space-edge);
+    /* Its end can be scrolled clear of what stays put along the foot. */
+    padding: 0 var(--space-edge) var(--reach-blur);
     overflow: hidden auto;
     /* Sideways is for the finger that takes the side away. */
     touch-action: pan-y;

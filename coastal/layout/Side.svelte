@@ -1,6 +1,6 @@
 <!--
   The right side of the screen. No box of its own: it stands on the blur layer.
-  Its content scrolls under the blur at both ends, right to the edge. A header and a foot stay put over all of it.
+  Its content scrolls under the blur at both ends, right to the edge. A header, a foot and what is in its corner stay put over all of it.
   A page can take the place of the content. The header stays as it is, and what is behind it too.
 -->
 <script module lang="ts">
@@ -28,7 +28,7 @@
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
   import { handKeys } from './keyboard';
-  let { open, onclose, label, header, preview, foot, footed = true, covered = false, page, children }: {
+  let { open, onclose, label, header, preview, foot, footed = true, corner, covered = false, page, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. Without this it stays, and what is beside it can be used meanwhile. */
     onclose?: () => void;
@@ -41,6 +41,8 @@
     foot?: Snippet;
     /** Brings the foot in, and out again. */
     footed?: boolean;
+    /** Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. */
+    corner?: Snippet;
     /** The header has the whole side, so the content steps out of sight and out of reach. */
     covered?: boolean;
     /** Takes the place of the content, under the same header. The content stays where it was, for when it is taken away again. */
@@ -97,6 +99,7 @@
     {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
+    {#if corner}<Plane><div class="corner">{@render corner()}</div></Plane>{/if}
   </div>
 </aside>
 
@@ -116,7 +119,10 @@
     /* As far as the blur behind it goes, so the two move as one. */
     translate: calc(var(--reach-side) + var(--space-section));
   }
-  .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
+  /* On one line, clear of the bar a phone draws along its bottom. */
+  .foot, .corner { bottom: max(var(--space-edge), env(safe-area-inset-bottom)); }
+  .corner { position: absolute; right: var(--space-edge); }
+  .foot { position: absolute; inset-inline: 0; display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
   .preview { position: absolute; inset: var(--reach-blur) var(--space-edge) auto; }
   /* Nothing shows through round the preview. It ends on the same curve as every blur. */
   .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
