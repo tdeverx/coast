@@ -13,6 +13,7 @@
   import { layers, reading, type LayerName } from '../tokens/layers';
   import { provideDialogs } from './dialogs.svelte';
   import Menu from './Menu.svelte';
+  import { provideAside } from './aside.svelte';
   import { provideMenus } from './menus.svelte';
   import '../tokens/tokens.css';
   import '../tokens/corners.css';
@@ -26,6 +27,7 @@
   } & Partial<Record<LayerName, Snippet>> = $props();
   provideHighlight(() => highlight);
   const menus = provideMenus(), dialogs = provideDialogs();
+  provideAside();
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && (!!filled[layer.name] || (layer.name === 'dialog' && dialogs.any))));
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();

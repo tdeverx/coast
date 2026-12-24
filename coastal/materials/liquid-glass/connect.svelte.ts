@@ -46,10 +46,11 @@ function nearest(node: HTMLElement) {
 /**
  * Lets a piece be one with the nearest glass of its group, or stand on its own. Between the two it flows out of
  * that glass or back into it, on push, in step with everything else. The movement lives here and nowhere else.
+ * A number is a finger that holds it on the way: how far it is one with the other, from 0 to 1.
  */
-export function connecting(connected: () => boolean, link: Link, scene: () => GlassScene | undefined, joined?: () => void): Attachment<HTMLElement> {
+export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void): Attachment<HTMLElement> {
   return (node) => {
-    const spring = createSpring(Number(!untrack(connected)));
+    const spring = createSpring(1 - Number(untrack(connected)));
     let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
 
     const draw = (moving = false) => {
@@ -87,15 +88,15 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
     const still = resized(size, node);
 
     $effect(() => {
-      const target = Number(!connected());
+      const joined = connected(), target = 1 - Number(joined);
       revision += 1;
       layout();
       if (spring.value === target && !spring.active) return draw();
-      if (link.still) {
+      if (link.still || typeof joined === 'number') {
         springSet(spring, target);
         draw();
         scene()?.requestFrame();
-        if (!target) joined?.();
+        if (!target) onjoin?.();
         return;
       }
       const { response, bounce } = motions.push;
@@ -112,7 +113,7 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
         }
         if (!target && before > MEETS && now <= MEETS) {
           bounceAlong(home, [[home, { x: way.x * top, y: way.y * top }]], { hit: true });
-          joined?.();
+          onjoin?.();
         }
         draw(moving);
         return moving;

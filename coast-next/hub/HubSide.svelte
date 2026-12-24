@@ -20,7 +20,7 @@
 {#snippet set()}<Mini settings={hub.settings} managed={hub.managed} />{/snippet}
 {#snippet told(here: boolean)}<Timeline bind:this={feed} label="Activity" moments={hub.history.moments} now={hub.history.now} bind:looked={hub.looked} bind:ahead shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} covered={hub.who} page={hub.place && pages[hub.place]} footed={hub.place === 'activity' && ahead !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={hub.place && pages[hub.place]} footed={hub.place === 'activity' && ahead !== undefined}>
   {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
   {#snippet header()}
     <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} statuses={hub.me === 'backstage' ? undefined : statuses} leave={hub.room}>

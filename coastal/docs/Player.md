@@ -43,5 +43,5 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - The picture always fills the frame and grows with it. Never make it larger than the frame and cut it off: the glass on top can lose it when the frame changes size.
 - The pill stays itself. Pointing at it opens the player as well.
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
-- `shown={false}` folds it back into the pill, for when the side shows what is playing.
+- `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.

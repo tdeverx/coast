@@ -35,5 +35,6 @@
   .blur { position: absolute; inset: 0 auto 0 0; width: calc((100% - var(--space-section)) * 0.6 + var(--space-section)); }
   .narrow .blur { inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
   .blur > :global(.coastal-veil) { width: 100%; height: 100%; }
-  .dark { position: absolute; inset: 0 0 0 var(--space-section); }
+  /* It goes on a little under the picture, or a blur over both picks up a line of light where they end together. */
+  .dark { position: absolute; inset: 0 0 calc(-1 * var(--space-nest)) var(--space-section); }
 </style>

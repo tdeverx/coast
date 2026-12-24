@@ -35,6 +35,7 @@ export class Hub {
   get open() { return this.#door.open; }
   set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; } }
   flip = () => { this.open = !this.open; };
+  close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.who = false; };
   /** One step out: its page, then the hub. */
   out = () => { if (this.place) this.place = undefined; else this.open = false; };
