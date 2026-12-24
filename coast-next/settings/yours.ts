@@ -79,7 +79,7 @@ export const yours: Tab[] = [
       onOff('missing', 'Black and white if missing', 'image', true, { keeps: 'monochromeMissing', also: 'unavailable artwork monochrome grey' }),
       onOff('wide', 'Use the full width', 'fullscreen', false, { keeps: 'fullWidth', also: 'layout wide screen' }),
       // New: Coast has no such preference yet.
-      onOff('rail', 'Mini sidebar', 'friends', true, { keeps: 'miniSidebar', line: 'Friends and what’s going on, along the side', also: 'rail strip compact hub friends faces' }),
+      onOff('rail', 'Mini sidebar', 'friends', true, { keeps: 'miniSidebar', line: 'Friends along the side', also: 'rail strip compact hub friends faces' }),
     ] },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
     { id: 'season', name: 'Seasons', settings: [
