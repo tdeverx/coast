@@ -19,13 +19,15 @@
   import { useAnswer } from '../materials/answer.svelte';
   import { useSpring } from '../materials/spring';
   import Media from './Media.svelte';
-  let { people, value, open = false, near = false, front = $bindable(value), label, away: gone = false, top = $bindable(), onopen, onpick }: {
+  let { people, value, open = false, near = false, whole = false, front = $bindable(value), label, away: gone = false, top = $bindable(), onopen, onpick }: {
     people: Person[];
     /** The id of the one in use. */
     value: string;
     open?: boolean;
     /** Lets the stack spread a little, when what opens it is under the pointer. */
     near?: boolean;
+    /** For a dial that has the whole screen: larger, with two on either side and no stack to go back to. Keep it `open`. */
+    whole?: boolean;
     /** The id of the one in the middle of the dial. */
     front?: string;
     /** What a screen reader calls the dial. */
@@ -68,13 +70,14 @@
   }
   function paint() {
     if (!dial) return;
+    const wide = whole ? 2.75 : 1.75;
     const out = Math.min(1, Math.max(0, fold.value));
     dial.style.setProperty('--open', fold.value.toFixed(4));
     dial.style.setProperty('--spread', spread.value.toFixed(4));
     for (const node of dial.children as Iterable<HTMLElement>) {
       const id = node.dataset.id!, at = away(id), depth = deep(id);
-      // Three show at a time. The next one along is gone before it would stand outside what the dial is in.
-      const inDial = Math.min(1, Math.max(0, 1.75 - Math.abs(at)) / 0.75), inStack = Number(depth < 3);
+      // Three show at a time, or five. The next one along is gone before it would stand outside what the dial is in.
+      const inDial = Math.min(1, Math.max(0, wide - Math.abs(at)) / 0.75), inStack = Number(depth < 3);
       const seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
       node.style.setProperty('--at', at.toFixed(4));
       node.style.setProperty('--depth', String(Math.min(depth, 2)));
@@ -115,8 +118,8 @@
 
   let held: { id: number; x: number; from: number; moved: boolean; trail: { x: number; at: number }[] } | undefined;
   let dragged = false;
-  // The dial shows three places next to each other.
-  const width = () => (dial?.clientWidth ?? 1) / 3;
+  // The dial shows three places next to each other. On the whole screen a place is as wide as the one in the middle.
+  const width = () => (whole ? dial?.clientHeight ?? 1 : (dial?.clientWidth ?? 1) / 3);
   function down(event: PointerEvent) {
     dragged = false;
     if (!open || event.button) return;
@@ -162,7 +165,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the faces in it are the controls, this only listens for a drag and the arrows) -->
-<div class="faces" class:open role="group" aria-label={label} bind:this={dial} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
+<div class="faces" class:open class:whole role="group" aria-label={label} bind:this={dial} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each drawn as person (person.id)}
     <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} tabindex={open && person.id === front ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.name} shape="circle" size="fill" /><i data-tint></i></button>
   {/each}
@@ -183,8 +186,11 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  .whole { --big: calc(5 * var(--size-control)); width: 100%; height: var(--big); }
+  .whole button { --dial-y: calc(var(--big) / 2); background: none; }
   /* Only the dial itself is taken by the hand, never what stands beside the stack above it. */
   .open::before { content: ''; position: absolute; inset: calc(var(--size-control) + var(--space-gap)) 0 0; pointer-events: auto; cursor: grab; }
+  .whole.open::before { inset: 0; }
   .open:active::before { cursor: grabbing; }
   button {
     /* Its place on the dial, counted from the middle, and in the stack, counted from the top. */

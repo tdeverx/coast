@@ -1,5 +1,6 @@
 <!-- Four digits, hidden as you type. It says when all four are there. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
@@ -25,7 +26,11 @@
     digits = '';
     if (field) field.value = '';
   }
-  export function focus() { field?.focus({ preventScroll: true }); }
+  /** What has only just been asked for cannot have the keyboard before the page has changed. */
+  export async function focus() {
+    await tick();
+    field?.focus({ preventScroll: true });
+  }
 </script>
 
 <label class="pin">

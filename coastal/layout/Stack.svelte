@@ -1,19 +1,21 @@
 <!-- Things one after another. The gap is a name, never a number. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  let { gap = 'gap', across = false, spread = false, onsend, children }: {
+  let { gap = 'gap', across = false, spread = false, center = false, onsend, children }: {
     gap?: 'tight' | 'nest' | 'gap' | 'section';
     /** Side by side. `wrap` goes on to the next line when there is no more room, `columns` are as many as fit, each at least one panel wide. */
     across?: boolean | 'wrap' | 'columns';
     /** Pushes the first and the last to either end. */
     spread?: boolean;
+    /** Everything in the middle, its words too. For the one thing a screen asks. */
+    center?: boolean;
     /** Makes it a form: Enter in a `Field` or a `Button` with `submit` sends it. The page stays, what happens next is up to you. */
     onsend?: (what: FormData) => void;
     children: Snippet;
   } = $props();
 </script>
 
-<svelte:element this={onsend ? 'form' : 'div'} class="stack" class:across={across && across !== 'columns'} class:wrap={across === 'wrap'} class:columns={across === 'columns'} class:spread data-gap={gap} onsubmit={onsend && ((event: SubmitEvent) => { event.preventDefault(); onsend(new FormData(event.currentTarget as HTMLFormElement)); })}>{@render children()}</svelte:element>
+<svelte:element this={onsend ? 'form' : 'div'} class="stack" class:across={across && across !== 'columns'} class:wrap={across === 'wrap'} class:columns={across === 'columns'} class:spread class:center data-gap={gap} onsubmit={onsend && ((event: SubmitEvent) => { event.preventDefault(); onsend(new FormData(event.currentTarget as HTMLFormElement)); })}>{@render children()}</svelte:element>
 
 <style>
   .stack { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -22,6 +24,7 @@
   .across:not(.wrap) > :global(.coastal-surface:not([data-fit], [data-shape='circle'])) { flex: 1; }
   .wrap { flex-wrap: wrap; }
   .columns { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); align-items: start; }
+  .center { justify-items: center; justify-content: center; text-align: center; }
   .spread { justify-content: space-between; }
   [data-gap='tight'] { gap: var(--space-tight); }
   [data-gap='nest'] { gap: var(--space-nest); }

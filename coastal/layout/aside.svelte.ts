@@ -21,6 +21,8 @@ export class Aside {
   held = $state(0);
   /** The face in the side's header that is the one in the pill, for as long as the side is there. */
   face = $state.raw<HTMLElement>();
+  /** The same for a `Stage` where people pick who they are. While that is there, it goes before the one in the side. */
+  whole = $state.raw<HTMLElement>();
   /** The face is on its way between the two, so neither of them shows it. */
   away = $state(false);
 }

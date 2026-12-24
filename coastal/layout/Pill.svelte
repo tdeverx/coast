@@ -141,7 +141,7 @@
   /** The way to the side, on the spring the side itself comes on. What is beside it moves up, and the picture goes over, from the one place to the other as they are now. */
   const way = useSpring('push', untrack(() => Number(left)), go);
   function go() {
-    const share = way.value, to = aside.face;
+    const share = way.value, to = aside.whole ?? aside.face;
     root?.style.setProperty('--over', share.toFixed(4));
     if (share === Number(left) && !aside.held) return void (aside.away = false);
     if (!you || !to || !traveller) return;
@@ -155,7 +155,8 @@
   }
   $effect(() => {
     const to = left ? 1 - aside.held : 0;
-    untrack(() => { if (aside.held) way.at(to); else if (way.value !== to) { go(); way.to(to); } else go(); });
+    // Already there it stays there, also when it was about to leave: the side made way for a `Stage`, and the picture is in use again.
+    untrack(() => { if (aside.held || way.value === to) { way.at(to); go(); } else { go(); way.to(to); } });
   });
   $effect(() => () => way.stop());
 </script>

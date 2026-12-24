@@ -10,7 +10,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
-  let { label, options, value = $bindable(), arrows = false, item, onchange }: {
+  let { label, options, value = $bindable(), arrows = false, large = false, item, onchange }: {
     /** For a screen reader. */
     label: string;
     /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
@@ -18,6 +18,8 @@
     value: string;
     /** A button at either end, for the one before and the one after. */
     arrows?: boolean;
+    /** Two controls high, for the one thing a screen is about. Made for pictures: with `item` each choice hugs the round picture in it. */
+    large?: boolean;
     /** Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. */
     item?: Snippet<[option: Choice]>;
     /** Hears which, and whether that was back (-1) or on (1). */
@@ -30,7 +32,7 @@
   /** Going round, the whole list stands there three times. The middle one is the real one, the others only fill the view. */
   let turn = $state(0);
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
-  const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)) });
+  const jelly = useJelly({ pictures: untrack(() => large), track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)) });
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
   const slots = $derived(Array.from({ length: copies }, (_, copy) => options.map((option, index) => ({ option, index, copy, real: copy === (copies - 1) / 2 }))).flat());
 
@@ -125,7 +127,7 @@
 <div class="row">
   {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
   <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
-  <svelte:element this={leads ? 'nav' : 'div'} class="track" data-body role={leads ? undefined : 'radiogroup'} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:large data-body role={leads ? undefined : 'radiogroup'} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
     <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only stops its glide) -->
     <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={taken}>
       <div class="list">
@@ -158,6 +160,9 @@
     user-select: none;
     -webkit-user-select: none;
   }
+  .large { height: calc(2 * var(--size-control)); }
+  /* As far round a picture as the bar is round the choice. */
+  .large :is(button, a) { --outer-height: calc(2 * var(--size-control) - 4 * var(--space-tight)); padding-inline: var(--space-tight); }
   .view { height: 100%; border-radius: inherit; overflow: hidden; }
   .view.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
   /* Each as wide as what it says, and the whole as wide as they are together. */

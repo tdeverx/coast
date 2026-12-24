@@ -8,12 +8,15 @@
   import type { Hub, HubPlace } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
   import { people, unlock } from './people';
-  let { hub, first = [], rows, instead }: {
+  let { hub, first = [], rows, instead, onswitch, onlogout }: {
     hub: Hub;
     /** What stands before the rest of what is going on, like what is playing. */
     first?: NoteContent[];
     /** What is going on, when that is not simply everything there is, like while it loads. */
     rows?: NoteContent[];
+    /** Opens the same choice on the whole screen. Without it there is no line for that. */
+    onswitch?: () => void;
+    onlogout?: () => void;
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
   } = $props();
@@ -47,8 +50,9 @@
   {#snippet header()}
     <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
       <Cells>
+        {#if onswitch}<Cell icon="fullscreen" label="Who’s watching" onclick={onswitch} />{/if}
         <Cell icon="friends" label="Manage profiles" opens onclick={none} />
-        <Cell icon="logout" label="Log out" onclick={none} />
+        <Cell icon="logout" label="Log out" onclick={onlogout ?? none} />
       </Cells>
     </Switcher>
   {/snippet}
