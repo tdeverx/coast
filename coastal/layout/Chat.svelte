@@ -1,6 +1,6 @@
 <!--
   A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and
-  what you send splits off from it and goes up. What others say comes out of it too, open or not, and flows back in after a while.
+  what you send splits off from it and goes up. What others say comes out of it too, open or not, and after a while it goes on up and out.
   One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that.
   What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before,
   and what goes down flows into the pill it came from.
@@ -53,8 +53,8 @@
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;
   } = $props();
-  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. One `Group` draws eight pieces of glass at most: these, the pill and one on its way out. */
-  const MOST = 6, FEW = 3, STAYS = 6;
+  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws eight pieces of glass at most: these, the pill and one on its way out. */
+  const MOST = 6, FEW = 3, STAYS = 6, APART = 200;
   const { focus, follow, share } = useMotion(), link = useLink(), side = useAside();
 
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
@@ -65,11 +65,13 @@
   // What has been said for long enough at rest, or was there from the start. Open, all of it counts as seen.
   let old = $state.raw(saidOf(untrack(() => lines))), lingers = $state.raw(new Set<string>()), unseen = $state(0);
   const since = new Map<string, number>(), known = saidOf(untrack(() => lines));
+  /** From now on they are there for their whole time, and the oldest leaves first. */
+  const stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => since.set(id, from + i * APART));
   const fresh = $derived(lines.filter(({ id }) => !old.has(id)));
   $effect.pre(() => {
     const news = lines.filter(({ id, writing }) => !writing && !known.has(id)), here = open;
     untrack(() => {
-      for (const { id, from } of news) { known.add(id); since.set(id, performance.now()); if (from && !here) unseen += 1; }
+      for (const { id, from } of news) { known.add(id); stay([id], Math.max(performance.now(), Math.max(0, ...since.values()) + APART)); if (from && !here) unseen += 1; }
       if (here) { unseen = 0; if (fresh.length) old = saidOf(lines); }
     });
   });
@@ -77,7 +79,7 @@
     if (open || over || about) return;
     const waits = fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { old = new Set([...old, id]); }, Math.max(0, STAYS * 1000 - (performance.now() - (since.get(id) ?? 0)))));
     // Let go by the pointer, they are there for their whole time again.
-    return () => { waits.forEach(clearTimeout); if (over || about) for (const { id } of fresh) since.set(id, performance.now()); };
+    return () => { waits.forEach(clearTimeout); if (over || about) stay(fresh.map(({ id }) => id)); };
   });
 
   /** How high a line and the space under it are, also of one that is not there now. */
@@ -144,8 +146,8 @@
   // Before anything else hears of it, so whoever flows into the pill knows how far that is.
   $effect.pre(() => { said?.style.setProperty('--down', `${sight.sunk.toFixed(2)}px`); scroller?.style.setProperty('--length', `${most}px`); });
 
-  /** Made while it is still one with the pill, out of it one step later, and gone once it has flowed back. `still`: it has pushed up what stands over it, and is as high as it is. */
-  type Row = { line: ChatLine; out: boolean; up: boolean; still: boolean };
+  /** Made while it is still one with the pill, out of it one step later, and gone once it is out at the top: it `rises` there. What nobody came to say flows back instead. `still`: it has pushed up what stands over it, and is as high as it is. */
+  type Row = { line: ChatLine; out: boolean; up: boolean; still: boolean; rises: boolean };
   let rows = $state.raw<Row[]>([]), was = 0;
   $effect.pre(() => {
     const now = wanted, all = lines, at = back;
@@ -156,8 +158,8 @@
       const ids = new Set(now.map(({ id }) => id)), place = new Map(all.map((line, i) => [line.id, i]));
       // Someone thought better of it: that one flows back from where it stands.
       rows.forEach(({ line }, i) => { if (!place.has(line.id)) place.set(line.id, i ? place.get(rows[i - 1]!.line.id)! + 0.5 : -1); });
-      const kept = rows.filter(({ line }) => !scrolled || ids.has(line.id)).map((row) => ({ ...row, line: all[place.get(row.line.id) ?? -1] ?? row.line, out: row.out && ids.has(row.line.id) }));
-      const added = now.filter(({ id }) => !rows.some(({ line }) => line.id === id)).map((line) => ({ line, out: scrolled, up: scrolled, still: scrolled }));
+      const kept = rows.filter(({ line }) => !scrolled || ids.has(line.id)).map((row) => ({ ...row, line: all[place.get(row.line.id) ?? -1] ?? row.line, out: row.out && (ids.has(row.line.id) || !row.line.writing), rises: row.out && !ids.has(row.line.id) && !row.line.writing }));
+      const added = now.filter(({ id }) => !rows.some(({ line }) => line.id === id)).map((line) => ({ line, out: scrolled, up: scrolled, still: scrolled, rises: false }));
       rows = [...kept, ...added].sort((a, b) => (place.get(a.line.id) ?? -1) - (place.get(b.line.id) ?? -1));
       // Whatever would be one piece of glass too many is the oldest, which is out of sight by now.
       while (rows.length > MOST + 1 && rows.some(({ line }) => !ids.has(line.id))) { const oldest = rows.find(({ line }) => !ids.has(line.id)); rows = rows.filter((row) => row !== oldest); }
@@ -170,13 +172,14 @@
   const joined = (id: string) => { rows = rows.filter(({ line, out }) => out || line.id !== id); };
 
   const there = $derived((shown || open || rows.length > 0) && !(aside && screen.narrow));
+  const risen = (id: string) => { if (rows.some(({ line, rises }) => rises && line.id === id)) rows = rows.filter(({ line }) => line.id !== id); };
   const stands = (id: string) => { rows = rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
   /** The pill has stepped aside, and what is said stands at the edge by itself. */
   let away = $state(untrack(() => !shown && !open));
-  // It waits for what still flows back into it. Once gone it stays gone, whoever leaves after that.
+  // It waits for what is still one with it. Once gone it stays gone, whoever leaves after that.
   $effect.pre(() => { if (shown || open) away = false; else if (rows.every(({ out }) => out)) away = true; });
-  /** Something stands on its way out, or has yet to come down from there. */
-  const tall = $derived(rows.reduce((sum, { line }) => sum + (highs[line.id] ?? 0), 0) - sight.sunk > room.high - room.last);
+  /** Something stands on its way out, or goes there. */
+  const tall = $derived(rows.some(({ rises }) => rises) || rows.reduce((sum, { line }) => sum + (highs[line.id] ?? 0), 0) - sight.sunk > room.high - room.last);
 
   /** The keyboard of a phone only comes up in the same breath as the press. */
   function write() { if (!open) before = document.activeElement; flushSync(() => { open = true; picking = false; about = undefined; }); input?.focus(); }
@@ -192,11 +195,11 @@
   }
   function send() {
     if (!text) return;
-    const words = text, now = performance.now(), seen = (back ? lines.slice(-FEW) : wanted).map(({ id }) => id);
+    const words = text, seen = (back ? lines.slice(-FEW) : wanted).map(({ id }) => id);
     draft = '';
     // Only the line goes. What was in sight stays as long as anything that is said, and this comes under it.
     lingers = new Set(seen);
-    for (const id of seen) since.set(id, now);
+    stay(seen);
     old = new Set([...old].filter((id) => !lingers.has(id)));
     close();
     onsend(words);
@@ -259,11 +262,11 @@
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
       <div class="said" role="log" aria-label="Chat" aria-live={back ? 'off' : undefined} bind:this={said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
-        {#each rows as { line, out, up, still }, i (line.id)}
+        {#each rows as { line, out, up, still, rises }, i (line.id)}
           <!-- By itself, so that a change to the line doesn't make it lose its height and spring back to it. -->
           {@const id = line.id}
           <div class="row" class:still {@attach follow('--high', () => (up ? highs[id] ?? 0 : 0), 'push', 'px', { there: () => stands(id) })}>
-            <div class="line" {@attach measure(id)}><Bubble {line} {you} {at} connected={!out || (i === rows.length - 1 && sight.lowest)} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => joined(id)} onclick={() => answer(line)} /></div>
+            <div class="line" inert={rises} {@attach measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => risen(id) })}><Bubble {line} {you} {at} connected={!out || (i === rows.length - 1 && sight.lowest)} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => joined(id)} onclick={() => answer(line)} /></div>
           </div>
         {/each}
       </div>
@@ -321,7 +324,8 @@
   /* It is nothing at first and pushes the others up as it comes. What is in it hangs from its top, so it starts out in the pill. */
   .row { --high: 0px; container-type: inline-size; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
   .row.still { height: auto; }
-  .line { height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
+  /* Done, it goes up as far as anything said can stand, through the way out. */
+  .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--size-panel) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
   .foot { display: grid; }
   .in { display: flex; align-items: end; }
   /* One control high at rest, as the pill in the other corner. */

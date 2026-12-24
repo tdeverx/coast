@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and what you send splits off from it and goes up. What others say comes out of it too, open or not, and flows back in after a while. One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that. What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before, and what goes down flows into the pill it came from.
+A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and what you send splits off from it and goes up. What others say comes out of it too, open or not, and after a while it goes on up and out. One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that. What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before, and what goes down flows into the pill it came from.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ A chat over whatever is on the screen. At rest it is a small pill in a corner. P
 
 ## Use
 
-People who watch something together. It goes in the `player` layer, and follows the same rules as the `Pill` in the other corner: one piece of glass that grows and shrinks, and whatever belongs to it splits off and flows back in.
+People who watch something together. It goes in the `player` layer, and follows the same rules as the `Pill` in the other corner: one piece of glass that grows and shrinks, and whatever belongs to it splits off from it.
 
 ```svelte
 <Chat {lines} {you} {felt} bind:open aside={hub.open} above={stands} shown={controls} onsend={send} onreact={react} ongone={gone} />
@@ -37,6 +37,7 @@ People who watch something together. It goes in the `player` layer, and follows 
 - All that is said stands `--space-gap` apart, whoever said it.
 - With something written that button sends, in tinted glass. Enter does too, and Shift with Enter starts a new line. Sending closes the line, and so does Enter with nothing in it. What was in sight stays, with what you said under it, and leaves after its usual time.
 - With `keys`, Enter and `C` open it from anywhere and `R` opens the reactions. Turn it on over a film, while nothing lies over that. The keyboard goes back to where it was.
+- What is done goes up and out through the blur at the top, the oldest first, and what is left keeps its place. Only a line nobody finished flows back into the pill.
 - `shown` takes the pill away along with the controls of a film. What someone says still comes, down where the pill stood, and the pill comes out of it when it is back.
 - At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last six, since a `Group` draws eight pieces of glass at most.
 - A line with `writing` is a friend who is still at it: three dots with their head, where the message will come. Give the message the same `id` and it takes their place in the same glass. Leave the line out and it flows back. It counts as nothing said, and stays for as long as it is there, so take it out when someone stops.
