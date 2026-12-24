@@ -9,7 +9,6 @@
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Swap from '../materials/Swap.svelte';
-  import { useWhole } from '../materials/whole.svelte';
   import Dock from './Dock.svelte';
   import { resized } from '../materials/resized';
 
@@ -28,8 +27,6 @@
     stands?: number;
   } = $props();
   const { slide, pull } = useMotion();
-  // It has no glass of its own, and answers a hand as glass does all the same.
-  const whole = useWhole(() => true);
   let room = $state<number>();
   const said = useSaying(() => notes, () => room !== 0, (note) => onleave(note));
   /** Only the one that is there counts, not the one that is leaving. */
@@ -46,7 +43,7 @@
       <!-- The one that leaves keeps the count it had, so it stands still. -->
       <Swap id={said.key} what={said.front && { note: said.front, more: said.others.length }}>
         {#snippet children({ note, more }, here)}
-          <div class="place"><div class="words" {@attach said.hold} {@attach measure(() => here)} {@attach pull(() => here, said.leave)} {@attach whole}><Note note={said.timed(note)} loud {more} /></div></div>
+          <div class="place"><div class="words" {@attach said.hold} {@attach measure(() => here)} {@attach pull(() => here, said.leave)}><Note note={said.timed(note)} loud {more} /></div></div>
         {/snippet}
       </Swap>
     </div>

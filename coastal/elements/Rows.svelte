@@ -24,6 +24,7 @@
   const { follow } = useMotion();
   let rows = $state.raw<Row[]>(untrack(() => notes.map((note) => ({ note, here: true, open: true }))));
   let heights = $state<Record<string, number>>({});
+  const places = new Map<string, HTMLElement>();
 
   let list = $state<HTMLElement>();
   $effect.pre(() => {
@@ -46,17 +47,23 @@
   /** How much room it takes with the gap under it, and once it takes none any more it is taken out. */
   const place = (id: string): Attachment<HTMLElement> => (node) => {
     const gap = parseFloat(getComputedStyle(node.parentElement!).rowGap) || 0;
+    places.set(id, node);
     const still = resized(() => { heights[id] = node.offsetHeight + gap; }, node);
-    return () => { still(); delete heights[id]; };
+    return () => { still(); places.delete(id); delete heights[id]; };
   };
   const room = (row: Row) => (row.open ? 0 : -(heights[row.note.id] ?? 0));
+  /** The rows below it, also those of the next list: they go along when it makes room or leaves. */
+  const under = (id: string) => {
+    const at = places.get(id), side = at?.closest('[data-layer]') ?? list;
+    return [...(side?.querySelectorAll<HTMLElement>('[data-row] [data-lg-member]') ?? [])].filter((glass) => at && !at.contains(glass) && at.compareDocumentPosition(glass) & Node.DOCUMENT_POSITION_FOLLOWING && !glass.closest('[inert], [data-connected="true"]'));
+  };
   const closed = (id: string) => { rows = rows.filter((row) => row.note.id !== id || row.open); };
 </script>
 
 {#snippet all()}<div bind:this={list} role="list" aria-label={label}>
   <Group gap="gap" down>
     {#each rows as row (row.note.id)}
-      <div class="place" role="listitem" data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', () => closed(row.note.id))}>
+      <div class="place" role="listitem" data-row data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', { there: () => closed(row.note.id), pushes: () => under(row.note.id) })}>
         <Surface material="glass" size="row" nest interactive holds={!!row.note.open} art={row.note.art} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
           <Swap id={reads(row.note)} what={row.note} fit={false}>{#snippet children(note)}<Note short note={plain(note)} />{/snippet}</Swap>
         </Surface>
