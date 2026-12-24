@@ -61,7 +61,9 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
       // Longer threads on the way, and none left once it stands in its place.
       morphScale.set(node, grown(apart) * (1 + within(1 - apart) * 0.64));
       if (glass?.controllers) {
-        morphPose.set(node, poseAt(apart));
+        // At rest nothing is told in advance, so a press on it is seen as it is.
+        if (apart === 1 && !moving) morphPose.delete(node);
+        else morphPose.set(node, poseAt(apart));
         const ahead = moving ? lookAhead(revision, () => forecastSprings([spring], () => spring.value).map((frame) => frame.value)) : undefined;
         glass.glide(node, styleAt(apart), ahead?.plan(styleAt));
       } else if (apart === 1) {

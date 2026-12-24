@@ -8,7 +8,7 @@
   import { computedRadii } from './vendor/scene/surface';
   import { sameShapes } from './vendor/motion/shape';
   import { useMaterialScene } from './scene-context';
-  import { groupRect, morphScale, provideMaterialGroup, provideSurface } from './surface-context';
+  import { groupRect, morphScale, provideMaterialGroup, provideSurface, shapeWithin } from './surface-context';
 
   /** How much further a piece on its way stays attached than two that only stand close. */
   const REACH = 12 / 7.33;
@@ -146,12 +146,11 @@
         const box = groupRect(node, host);
         const piece = node.closest<HTMLElement>('[data-lg-piece]');
         const merge = connects ? near * (piece ? morphScale.get(piece) ?? 1 : REACH) : near;
-        const scale = piece ? box.width / (node.offsetWidth || 1) : 1;
-        if (!box.width || !box.height || scale <= 0.001) continue;
+        const size = sizeOf(node, member);
+        if (!box.width || !box.height || box.width <= size.width * 0.001) continue;
         const local = [...member.layers.values()].flat();
         const body = !node.hasAttribute('data-lg-group-shaped');
         if (member.options.body !== false && body && !local.some((s) => s.role === 'body')) {
-          const size = sizeOf(node, member);
           const radii = radiiOf(node, member);
           local.unshift({
             role: 'body', rect: { x: 0, y: 0, ...size }, radii,
@@ -164,13 +163,10 @@
             box.x + box.width - host.offsetWidth + grow, box.y + box.height - host.offsetHeight + grow);
         }
         for (const shape of local) {
-          const r = shape.rect;
-          const rect = { x: box.x + r.x * scale, y: box.y + r.y * scale, width: r.width * scale, height: r.height * scale };
+          const placed = shapeWithin(shape, box, size), { rect } = placed;
           reach = Math.max(reach, -rect.x, -rect.y, rect.x + rect.width - host.offsetWidth, rect.y + rect.height - host.offsetHeight);
-          const [a,b,c,d] = shape.radii;
-          const radii: Radii = scale === 1 ? shape.radii : [a * scale, b * scale, c * scale, d * scale];
           shapes.push({
-            ...shape, rect, radii, stretchLabels: false,
+            ...placed, stretchLabels: false,
             taperMerge: connects && body && shape.role === 'body',
             merge: body && shape.role === 'body' ? merge : shape.merge,
           });
