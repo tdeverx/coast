@@ -1,7 +1,8 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
-  import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Swap, Text } from '../../coastal';
+  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Stage, Surface, Swap, Text, clock, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { week } from '../notes/kinds';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
   import { iconOf } from '../search/brain/library';
   import SearchBar from '../search/pieces/Pill.svelte';
@@ -12,7 +13,7 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  const on = review.on;
+  const on = review.on, talk = review.talk;
   const search = new Search();
   provideBar(search);
   const home = $derived(search.at.world === 'watch' && search.at.page === 'For You' && !search.at.title);
@@ -20,6 +21,10 @@
   let room = $state(innerWidth);
   const alone = $derived(room <= 640 && search.open);
   $effect(() => { if (search.open) on.hub = false; });
+  // Caption for what cannot wait or is worth a moment, the pill for the rest.
+  const loud = (note: NoteContent) => on.toast && (on.stage || note.id === 'party' || !!note.own);
+  const aloud = $derived(talk.notes.filter(loud)), quiet = $derived(talk.notes.filter((note) => !loud(note)));
+  let rest = $state(0), over = $state(false), stands = $state(0), said = $state<NoteContent>();
   const inside = (event: Event) => event.target instanceof Element && !!event.target.closest('[data-bar]');
   function outside(event: PointerEvent) { if (search.open && !inside(event)) search.hide(); }
   // A press in the search leaves the caret where it is, so you can go on typing.
@@ -49,10 +54,15 @@
 
 {#snippet bar()}
   <Veil shown={search.open} />
-  <Bar shown={on.bar}>{#snippet start()}<SearchBar />{/snippet}</Bar>
+  <Bar shown={on.bar && !over} leave={alone ? 0 : rest}>{#snippet start()}<SearchBar />{/snippet}</Bar>
 {/snippet}
 
-{#snippet blur()}<Edge at="right" shade shown={on.hub && on.blur} />{/snippet}
+{#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
+
+{#snippet blur()}
+  <Edge at="bottom" by="focus" shade shown={!!said && on.blur} above={on.player || !!search.playing} {stands} art={said?.art} />
+  <Edge at="right" shade shown={on.hub && on.blur} />
+{/snippet}
 
 {#snippet hub()}
   <Side label="Your hub" open={on.hub}>
@@ -62,11 +72,10 @@
 {/snippet}
 
 {#snippet pill()}
-  <Bar shown={on.pill && !alone}>
-    {#snippet end()}
-      <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Swap what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap></Surface>
-    {/snippet}
-  </Bar>
+  <Pill notes={quiet} onleave={talk.leave} label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)} shown={on.pill && !alone} bind:width={rest} bind:over>
+    <Swap id={talk.waiting?.id ?? 'you'} what={talk.waiting ?? 'you'} fit>{#snippet children(what)}{#if typeof what === 'string'}<Surface shape="circle" />{:else}<Stack across gap="nest"><Media size="control" shape="circle" art={what.faces?.[0].art} name="" /><Text counts>{clock(what.left ?? 0)}</Text></Stack>{/if}{/snippet}</Swap>
+    <Swap fit what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>
+  </Pill>
 {/snippet}
 
 {#snippet player()}<Dock at="bottom" wide><Surface material="glass" size="row"><Swap id={search.playing?.id ?? 'none'} what={{ name: 'Player', ...search.playing }}>{#snippet children({ name, medium })}<Stack across gap="nest">{#if medium}<Icon name={iconOf[medium]} />{/if}<Text>{name}</Text></Stack>{/snippet}</Swap></Surface></Dock>{/snippet}
@@ -80,8 +89,8 @@
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
 
 {#snippet toast()}
-  {#if on.toast}<Dock at="bottom" above><Surface material="glass" shape="round"><Text>Toast</Text></Surface></Dock>{/if}
-  <Review />
+  <Caption notes={aloud} above={on.player || !!search.playing} aside={on.hub} onleave={talk.leave} bind:saying={said} bind:stands />
+  <Review own={shore} />
 {/snippet}
 
 <Frame
