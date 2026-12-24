@@ -9,17 +9,17 @@
     what: T | undefined;
     /** Comes into focus, on refocus, or fades, on `--motion`. Focus is only for what no glass stands over. */
     by?: 'focus' | 'fade';
-    /** As big as what is in it, and it glides from one size to the next. The glass round it goes along. */
+    /** As big as what is in it, and it moves from one size to the next the way glass splits and joins. The glass round it goes along. */
     fit?: boolean;
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
   } = $props();
   const motion = useMotion();
-  let wide = $state<number>(), high = $state<number>();
+  let size = $state.raw<{ wide: number; high: number }>();
   /** Only the one that counts says how big it is, not the one that leaves. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!fit || !here()) return;
-    const watch = new ResizeObserver(() => { wide = node.offsetWidth; high = node.offsetHeight; });
+    const watch = new ResizeObserver(() => { if (node.offsetWidth !== size?.wide || node.offsetHeight !== size.high) size = { wide: node.offsetWidth, high: node.offsetHeight }; });
     watch.observe(node);
     return () => watch.disconnect();
   };
@@ -41,7 +41,7 @@
   });
 </script>
 
-<div class="swap" class:fit bind:this={element} {@attach motion.follow('--wide', () => wide, 'push')} {@attach motion.follow('--high', () => high, 'push')}>
+<div class="swap" class:fit bind:this={element} {@attach motion.size(() => size)}>
   {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach motion[by](() => slot.here)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 

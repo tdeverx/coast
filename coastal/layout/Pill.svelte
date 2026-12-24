@@ -43,10 +43,19 @@
   const said = useSaying(() => notes, () => shown && !pressed, (note) => onleave?.(note));
   const next = $derived(said.front && said.others[0]);
   // The drop keeps what it was while it flows back.
-  let drop = $state.raw<NoteContent>(), small = $state(false), wide = $state(0);
+  let drop = $state.raw<NoteContent>(), taken = $state.raw<NoteContent>(), typed = false, small = $state(false), wide = $state(0), body = $state<HTMLElement>();
   $effect.pre(() => { if (next) drop = next; });
   // Until it is small again, not only until there is nothing to say.
   $effect(() => { over = small && (!!said.front || wide > width + 1); });
+  /** Pressed, the drop flows in first. Then the pill turns into what it held, and what was there pulls away. */
+  const take = (event: MouseEvent) => { taken = next || undefined; typed = event.detail === 0; };
+  const joined = () => {
+    if (!taken) return;
+    if (notes.some(({ id }) => id === taken!.id)) said.pick(taken);
+    taken = undefined;
+    // Whoever chose it with the keyboard goes along.
+    if (typed) body?.querySelector('button')?.focus();
+  };
   // The pill is pressed as a whole, so the note in it has no button for that itself.
   const plain = (note: NoteContent): NoteContent => ({ ...note, open: undefined });
 
@@ -75,10 +84,10 @@
 <div class="pill" class:small class:saying={!!said.front} class:dropping={!!said.front && !small} inert={!shown} {@attach room} {@attach fade(() => shown)}>
   <Group at="top">
     {@render beside?.()}
-    <Surface material="glass" shape="circle" size="row" nest connected={!next || small} label={drop && `Next, ${drop.title}`} onclick={() => next && said.pick(next)}>
+    <Surface material="glass" shape="circle" size="row" nest connected={!next || small || !!taken} onjoin={joined} label={drop && `Next, ${drop.title}`} onclick={take}>
       <span class="drop">{#if drop?.faces?.[0] ?? drop?.art}<Media size="control" shape="circle" art={drop?.faces?.[0]?.art ?? drop?.art} name="" />{:else if drop?.icon}<Icon name={drop.icon} tone={drop.tone} />{/if}</span>
     </Surface>
-    <div class="body" {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
+    <div class="body" bind:this={body} {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
       <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} {pressed} onclick={said.front?.open ?? onclick}>
         <div role="status">
           <Swap id={said.key ?? 'rest'} what={said.front ?? 'rest'} fit>

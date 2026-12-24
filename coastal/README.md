@@ -42,6 +42,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
 | `useMotion()` → `focus` | Something that comes into focus where it is, on refocus. Only where no glass stands over it |
 | `useMotion()` → `pull` | A finger pulls it down and away |
+| `useMotion()` → `size` | Its own size, for glass that grows and shrinks round what is in it. Bounces like glass that splits and joins |
 | `useMotion()` → `follow` | A length in its CSS that something else decides, like a strip as high as what stands on it |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
