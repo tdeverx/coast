@@ -1,0 +1,46 @@
+import type { Snippet } from 'svelte';
+import type { IconName } from './Icon.svelte';
+
+/** Someone, or something, with a picture. */
+export type Face = { name: string; art: string };
+/** One thing you can do about it, right where it is said. */
+export type NoteAction = {
+  text: string;
+  /** Stands in for the text, which a screen reader still reads out. */
+  icon?: IconName;
+  run: () => void;
+};
+/**
+ * One thing an app tells you. The same note is the toast, the caption, the row in the hub and the line in a timeline,
+ * so it only says what there is to say, never how it is shown. Everything but the title is up to the kind of note,
+ * and a kind that needs more than this brings its own content along.
+ * To change what it says, hand over a new one with the same `id`.
+ */
+export type NoteContent = {
+  id: string;
+  title: string;
+  line?: string;
+  /** Who it is about. They stand in front, the first three of them. */
+  faces?: Face[];
+  /** What it is about. It stands in front when there is nobody to show. */
+  art?: string;
+  /** For when there is neither. */
+  icon?: IconName;
+  /** How far along it is, from 0 to 1. */
+  done?: number;
+  /** Seconds until it is too late. The app counts, this only shows it. */
+  left?: number;
+  /** Anything this kind has that others do not, made of pieces. It stands on the words, and what shows the note grows for it. */
+  own?: Snippet;
+  /** Two at most, the main one first. */
+  actions?: NoteAction[];
+  /** Where pressing it takes you. */
+  open?: () => void;
+  /** Seconds it is said for. Without it, it stays until someone deals with it. */
+  stays?: number;
+};
+
+/** The same words said again are the same thing. New words are a new thing to say. */
+export const saying = (note: NoteContent) => `${note.id}: ${note.title}`;
+/** 252 seconds are 4:12. */
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

@@ -111,12 +111,23 @@ const fade: Write = {
   between(node, share) { node.style.opacity = share.toFixed(4); },
 };
 
+/** Out of focus when away, by as far as refocus travels. Only for what no glass stands over, which cannot see it. */
+const focus: Write = {
+  property: 'filter',
+  away: () => undefined,
+  between(node, share) {
+    const off = Math.max(0, 1 - share) * motions.refocus.travel;
+    node.style.filter = off < 0.05 ? 'none' : `blur(${off.toFixed(2)}px)`;
+    node.style.opacity = Math.min(1, Math.max(0, share)).toFixed(4);
+  },
+};
+
 function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean): Attachment<HTMLElement> {
   return (node) => {
     let away: unknown, fresh = true;
     const rest = (there: boolean) => {
       // Away, its CSS has the say again, so a screen that changes size meanwhile changes nothing here.
-      if (!there) { node.style.removeProperty(write.property); node.style.removeProperty('visibility'); }
+      if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
       node.style.removeProperty('will-change');
     };
     $effect(() => {
@@ -142,15 +153,65 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean):
   };
 }
 
+/** Hands a number to its CSS, in px, and glides there whenever it changes. */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number): Attachment<HTMLElement> {
+  return (node) => {
+    let fresh = true;
+    const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}px`);
+    $effect(() => {
+      const next = read();
+      if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
+      clock.to(next, node);
+      return link.run((dt) => { const on = clock.step(dt); write(); return on; });
+    });
+  };
+}
+
+/** Follows a finger down, and lets go past half of its own height. Let go sooner, it springs back. */
+function pullDown(link: Link, here: () => boolean, away: () => void): Attachment<HTMLElement> {
+  return (node) => {
+    const spring = createSpring(), { response, bounce } = motions.carry;
+    let start: number | undefined, held = false, pulled = false, stop = () => {};
+    const write = (step: Step) => { stop(); stop = link.run((dt) => { const on = step(dt); node.style.translate = `0 ${spring.value.toFixed(2)}px`; return on; }); };
+    const down = (event: PointerEvent) => { pulled = false; if (event.isPrimary && event.button === 0) start = event.clientY - spring.value; };
+    const move = (event: PointerEvent) => {
+      if (start === undefined) return;
+      const far = event.clientY - start;
+      // A press that trembles is still a press.
+      if (!held && far > node.offsetHeight / 8) { held = true; node.setPointerCapture(event.pointerId); }
+      if (held) { springSet(spring, Math.max(0, far)); write(() => false); }
+    };
+    const up = (event: PointerEvent) => {
+      if (held && event.type === 'pointerup' && spring.value > node.offsetHeight / 2) away();
+      else if (held) { springTo(spring, 0, { response, dampingRatio: 1 - bounce }); write((dt) => stepSpring(spring, dt)); }
+      pulled = held; start = undefined; held = false;
+    };
+    // What was pulled was not pressed.
+    const click = (event: Event) => { if (pulled) event.stopPropagation(); pulled = false; };
+    node.addEventListener('click', click, true); node.addEventListener('pointerdown', down); node.addEventListener('pointermove', move);
+    for (const name of ['pointerup', 'pointercancel'] as const) node.addEventListener(name, up);
+    // The next time it is back in its place.
+    $effect(() => { if (here()) { stop(); springSet(spring, 0); node.style.removeProperty('translate'); } });
+    return () => {
+      stop(); node.removeEventListener('click', click, true); node.removeEventListener('pointerdown', down); node.removeEventListener('pointermove', move);
+      for (const name of ['pointerup', 'pointercancel'] as const) node.removeEventListener(name, up);
+    };
+  };
+}
+
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
- * `fade` comes up from nothing, on `--motion`. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a
+ * finger pull something down and away, and `follow` keeps a length in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
     fade: (here: () => boolean) => comeAndGo(link, answerClock(), fade, here),
+    focus: (here: () => boolean) => comeAndGo(link, springClock('refocus'), focus, here),
+    pull: (here: () => boolean, away: () => void) => pullDown(link, here, away),
+    follow: (name: `--${string}`, read: () => number) => follow(link, springClock('refocus'), name, read),
   };
 }

@@ -1,41 +1,54 @@
 <!--
   A strip of material along one edge of the screen, clear on the inside and strongest at the edge.
-  Along the top or the foot it covers one control's strip. Along a side it covers the column that stands there.
+  Along the top or the foot it covers one control's strip, or as much as stands on it. Along a side it covers the column that stands there.
 -->
 <script lang="ts">
   import Material from '../materials/liquid-glass/Material.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  import { drawn } from '../materials/materials';
-  let { at, shown = true, shade = false, falloff }: {
+  import { drawn, fade as fading } from '../materials/materials';
+  let { at, shown = true, shade = false, above = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Slides it in from its edge, and out again. */
     shown?: boolean;
     /** Darkens along with the blur, for text to stand on. */
     shade?: boolean;
+    /** For what stands above the player, along the bottom. */
+    above?: boolean;
+    /** How high what stands on it is, in px, when that can be more than one control. */
+    stands?: number;
+    /** A picture that comes up out of the edge, under the blur. */
+    art?: string;
     /** The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. */
     falloff?: 'top' | 'right' | 'bottom' | 'left';
   } = $props();
-  const { slide } = useMotion();
+  const { slide, follow } = useMotion();
 </script>
 
-<div class="edge" data-at={at} data-falloff={falloff} aria-hidden="true" {@attach slide(() => shown, 'push')}>
+<div class="edge" class:above data-at={at} data-falloff={falloff} aria-hidden="true" {@attach slide(() => shown, 'push')} {@attach follow('--stands', () => stands)}>
+  <!-- Under the blur, so the glass softens it like anything else it sees. -->
+  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={art} what={art} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff)}>
     {#if shade}<Shade edge={at} />{/if}
   </Material>
 </div>
 
 <style>
-  .edge { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+  .edge { --stands: 0px; --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
   /* It ends a little past the screen, so no gap shows when the spring lands. */
-  [data-at='top'] { inset-block: calc(-1 * var(--space-nest)) auto; height: calc(var(--reach-blur) + var(--space-nest)); translate: 0 -100%; }
-  [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-nest)); height: calc(var(--reach-blur) + var(--space-nest)); translate: 0 100%; }
+  [data-at='top'] { inset-block: calc(-1 * var(--space-nest)) auto; height: calc(var(--most) + var(--space-nest)); translate: 0 -100%; }
+  [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-nest)); height: calc(var(--most) + var(--space-nest)); translate: 0 100%; }
+  .above[data-at='bottom'] { height: calc(var(--most) + var(--height-row) + var(--space-gap) + var(--space-nest)); }
   [data-at='right'] { inset-inline: auto calc(-1 * var(--space-nest)); width: calc(var(--reach-side) + var(--space-nest)); translate: 100%; }
   [data-at='left'] { inset-inline: calc(-1 * var(--space-nest)) auto; width: calc(var(--reach-side) + var(--space-nest)); translate: -100%; }
   [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
   [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
   [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
+  .art { position: absolute; inset: 0; }
+  /* It shows through the dark, so words can be read on any picture. */
+  img { opacity: var(--opacity-shade); display: block; width: 100%; height: 100%; object-fit: cover; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
   /* Without the renderer there is no blur, only the shade. */
   .edge > :global(.coastal-edge[data-lg-fallback]) { background: none; border: 0; box-shadow: none; backdrop-filter: none; }

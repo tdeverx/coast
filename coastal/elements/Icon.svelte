@@ -5,6 +5,16 @@
     left: 'M15 5l-7 7 7 7',
     close: 'M6 6l12 12M18 6L6 18',
     layers: 'M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
+    check: 'M5 13l5 5 9-12',
+    play: 'M7 4.5l12 7.5-12 7.5z',
+    film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 12h4M16 12h4',
+    bookmark: 'M6 4h12v16l-6-4.5-6 4.5z',
+    bell: 'M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.5h4',
+    refresh: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5',
+    link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    shield: 'M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z',
+    key: 'M11 13l9-9M16 8l3 3M12 16.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z',
+    trouble: 'M12 4l9.5 16h-19zM12 10v4M12 17v.01',
   };
   export type IconName = keyof typeof paths;
 </script>
