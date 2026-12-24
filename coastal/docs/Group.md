@@ -22,3 +22,18 @@ Buttons that belong together, like the ones on a player. Each one is a surface o
   <Surface material="glass" shape="circle" label="Close" onclick={close}><Icon name="close" /></Surface>
 </Group>
 ```
+
+### Connect and pull away
+
+Give a surface in the group `connected`. On, it is one with the nearest surface that has none of its own, or has it off. Off, it pulls away to its own place, with a thread of glass that thins until it snaps. The movement and its timing are built in, so whatever uses it moves the same.
+
+```svelte
+<Group gap="gap">
+  <Surface material="glass" shape="circle" label="Settings" connected={!hub} onclick={settings}><Icon name="layers" /></Surface>
+  <Surface material="glass" shape="round" nest label="Your hub" onclick={toggle}>…</Surface>
+</Group>
+```
+
+- What connects has to be in the same group, so also in the same layer: glass in two layers is drawn apart and cannot flow together.
+- Connected, it cannot be pressed or tabbed to. Its place stays free, so nothing jumps when it comes back.
+- It can be turned round halfway. With reduced motion it is simply there or not.

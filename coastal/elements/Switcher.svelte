@@ -136,7 +136,9 @@
   .name {
     display: grid;
     align-content: center;
-    max-width: 100%;
+    /* A long name comes as near the buttons as they are to each other. */
+    width: max-content;
+    max-width: calc(100% + var(--space-nest));
     height: var(--size-control);
     margin: 0;
     padding: 0 0 0 calc(var(--size-control) + 3 * var(--space-nest));

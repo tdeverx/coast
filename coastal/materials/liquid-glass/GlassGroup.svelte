@@ -10,6 +10,9 @@
   import { useMaterialScene } from './scene-context';
   import { groupRect, morphScale, provideMaterialGroup, provideSurface } from './surface-context';
 
+  /** How much further a piece on its way stays attached than two that only stand close. */
+  const REACH = 12 / 7.33;
+
   type GroupLook = Pick<SurfaceOptions, 'material' | 'tint' | 'appearance' | 'floating' | 'labelsInGlass' | 'liftable' | 'adaptive'>;
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & GroupLook & {
     options?: SurfaceOptions;
@@ -133,14 +136,17 @@
       const changed = dirty;
       dirty = false;
       const ownOptions = readOptions();
-      const morph = host.hasAttribute('data-lg-morph');
-      const merge = Math.max(0, spacing) * (24 / 7.33) * (morphScale.get(host) ?? 1);
+      const near = Math.max(0, spacing) * (24 / 7.33);
+      // A piece that can connect pulls a longer thread, which thins until it snaps. Its neighbours answer in kind.
+      const connects = !!host.querySelector('[data-lg-piece]');
       const shapes: Shape[] = [];
       let reach = 0;
       for (const [node, member] of members) {
         if (!node.isConnected || node.hasAttribute('data-lg-hidden')) continue;
         const box = groupRect(node, host);
-        const scale = morph ? box.width / (node.offsetWidth || 1) : 1;
+        const piece = node.closest<HTMLElement>('[data-lg-piece]');
+        const merge = connects ? near * (piece ? morphScale.get(piece) ?? 1 : REACH) : near;
+        const scale = piece ? box.width / (node.offsetWidth || 1) : 1;
         if (!box.width || !box.height || scale <= 0.001) continue;
         const local = [...member.layers.values()].flat();
         const body = !node.hasAttribute('data-lg-group-shaped');
@@ -165,7 +171,7 @@
           const radii: Radii = scale === 1 ? shape.radii : [a * scale, b * scale, c * scale, d * scale];
           shapes.push({
             ...shape, rect, radii, stretchLabels: false,
-            taperMerge: morph && body && shape.role === 'body',
+            taperMerge: connects && body && shape.role === 'body',
             merge: body && shape.role === 'body' ? merge : shape.merge,
           });
         }

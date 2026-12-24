@@ -8,7 +8,7 @@
   import { drawn } from '../materials/materials';
   import { tintOf, useAnswer } from '../materials/answer.svelte';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, label, pressed, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, label, pressed, interactive, connected, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, or a plain tint. */
     material?: 'glass' | 'clear' | 'blur' | 'fill';
     /** Where the blur is strongest. Only for blur. */
@@ -23,6 +23,10 @@
     label?: string;
     /** On or off, for anything that switches. */
     pressed?: boolean;
+    /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
+    interactive?: boolean;
+    /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
+    connected?: boolean;
     /** Makes it a button. Every surface then answers the pointer the same way. */
     onclick?: (event: MouseEvent) => void;
     children?: Snippet;
@@ -40,7 +44,7 @@
 
 {#if material !== 'fill'}
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
-    data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
+    data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} press={interactive ?? !!onclick} {connected} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nest ? '' : undefined}
     data-press={onclick ? '' : undefined} aria-label={label} aria-pressed={pressed} {onclick} role={onclick ? 'button' : undefined} type={onclick ? 'button' : undefined}>{@render inside()}</svelte:element>
@@ -73,6 +77,8 @@
   /* Until the renderer is ready, or when there is none. */
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
   :global(.coastal-surface[data-press]) { cursor: pointer; }
+  /* Pulling at it is not selecting its text. */
+  :global(.coastal-surface[data-lg-flex]) { user-select: none; -webkit-user-select: none; }
 
   .inside {
     display: flex;
