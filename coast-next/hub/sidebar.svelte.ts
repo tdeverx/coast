@@ -14,7 +14,6 @@ const runs = ['morgan', 'backstage'];
 export class Hub {
   who = $state(false);
   me = $state('morgan');
-  status = $state('online');
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
@@ -39,6 +38,8 @@ export class Hub {
 
   /** `door` is whatever already knows whether it is open. `settings` are shared with the search. */
   constructor(public settings = new Settings(), door: { open: boolean } = new Door()) { this.#door = door; }
+  get status() { return this.settings.status; }
+  set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
   set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; } }
   flip = () => { this.open = !this.open; };

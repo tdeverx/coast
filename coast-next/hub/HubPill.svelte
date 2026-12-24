@@ -2,7 +2,8 @@
 <script lang="ts">
   import { Button, Pill, type NoteContent } from '../../coastal';
   import type { Hub } from './sidebar.svelte';
-  import { people, statuses } from './people';
+  import { statuses } from '../settings/list.svelte';
+  import { people } from './people';
   import Rest from './Rest.svelte';
   let { hub, notes, onleave, shown = true }: {
     hub: Hub;

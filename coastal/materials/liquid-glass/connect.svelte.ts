@@ -3,7 +3,7 @@ import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import { createSpring, springSet, springTo, stepSpring } from './vendor';
 import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
-import { motions } from '../../tokens/motion';
+import { springOf } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { SNAPS, bounce as bounceAlong } from './press-surface';
@@ -99,8 +99,7 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
         if (!target) onjoin?.();
         return;
       }
-      const { response, bounce } = motions.push;
-      springTo(spring, target, { response, dampingRatio: 1 - bounce });
+      springTo(spring, target, springOf('push'));
       // All the speed it picks up on the way goes into the rebound, always the way it travels. Coming loose, it
       // pulls its neighbour along until the thread snaps, and the two bounce as one. Coming home, it knocks its neighbour on.
       let top = 0;

@@ -14,6 +14,7 @@
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useDialogs } from './dialogs.svelte';
+  import { handKeys, nobody } from './keyboard';
   import { useReturns } from './menus.svelte';
 
   let { open = $bindable(false), title, message, alert = false, wide = false, busy = false, actions, onsend, onclose, children }: {
@@ -35,7 +36,7 @@
     onsend?: (what: FormData) => void;
     /** It is out of sight, whoever closed it. The moment to forget what it was about. */
     onclose?: () => void;
-    /** What there is to fill in or read. It scrolls when there is more than fits. */
+    /** What there is to fill in or read. It scrolls when there is more than fits. What is only there now and then goes in a `Swap`. */
     children?: Snippet;
   } = $props();
 
@@ -50,19 +51,16 @@
   const gone = () => { dialogs?.take(entry); untrack(() => onclose)?.(); };
   onDestroy(() => dialogs?.take(entry));
 
-  /** Nobody has the keyboard, because what had it can no longer be used. */
-  const nobody = () => { const at = document.activeElement; return !at || at === document.body || !!at.closest('[inert]'); };
-  const giveBack = (to: HTMLElement | undefined) => void tick().then(() => { if (nobody()) to?.focus({ preventScroll: true }); });
   // Before the page behind it goes out of reach and lets go of the keyboard.
   $effect.pre(() => {
     if (!open) return;
     untrack(() => { returns = returnsTo(); dialogs?.put(entry); });
-    return () => giveBack(returns);
+    return () => handKeys(() => returns);
   });
   // A field cannot be used while it is sent, and has the keyboard again after that.
   let had: HTMLElement | undefined;
   $effect.pre(() => { if (busy && open) had = document.activeElement as HTMLElement; });
-  $effect(() => { if (busy || !had) return; if (untrack(() => open && box?.contains(had!))) giveBack(had); had = undefined; });
+  $effect(() => { if (busy || !had) return; if (untrack(() => open && box?.contains(had!))) { const to = had; handKeys(() => to); } had = undefined; });
   $effect(() => {
     if (!shown || !box) return;
     const node = box;
@@ -130,7 +128,10 @@
   .close { flex: none; margin-block: var(--space-nest); }
   /* What scrolls cuts off what stands out of it, so there is room for the ring round what has the keyboard. It takes no space. */
   .body { min-height: 0; margin: calc(-1 * var(--space-tight)); padding: var(--space-tight); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .all { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
+  .all { display: flex; flex-direction: column; gap: var(--space-gap); }
+  /* What comes and goes in a `Swap` brings its gap along, and leaves none behind. */
+  .all > :global(.swap) { margin-block-start: calc(-1 * var(--space-gap)); }
+  .all > :global(.swap > .slot) { padding-block-start: var(--space-gap); }
   .foot { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-gap); margin-block-start: var(--space-gap); }
   /* Next to each other they are as wide as each other, and where that is too narrow for their words, under each other. */
   .foot > :global(*) { flex: 1 1 0; min-width: max-content; }

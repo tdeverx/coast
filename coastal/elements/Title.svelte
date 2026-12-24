@@ -32,7 +32,8 @@
 {#if picture}
   <svelte:element this={as} class="logo"><img src={picture} alt={name} draggable="false" onerror={() => (broken = picture)} /></svelte:element>
 {:else}
-  <div class="name" data-size={sizes[size]} title={size === sizes.length - 1 ? name : undefined} bind:this={body} {@attach measure}><Text {as} role={sizes[size]}>{name}</Text></div>
+  <!-- There is no smaller one than the last, so there it ends when it has to. -->
+  <div class="name" title={size === sizes.length - 1 ? name : undefined} bind:this={body} {@attach measure}><Text {as} role={sizes[size]} lines={size === sizes.length - 1 ? 3 : undefined}>{name}</Text></div>
 {/if}
 
 <style>
@@ -40,6 +41,4 @@
   .logo { margin: 0; font: var(--text-hero); }
   .logo img { display: block; max-width: min(100%, calc(var(--size-panel) * 1.25)); max-height: 2lh; }
   .name { overflow-wrap: anywhere; text-wrap: balance; }
-  /* There is no smaller one, so here it ends when it has to. */
-  .name[data-size='title'] > :global(.text) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 </style>

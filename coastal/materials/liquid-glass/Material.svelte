@@ -5,7 +5,6 @@
   import { easedOptions } from './eased-options.svelte';
   import { useLink } from '../linked.svelte';
   import { connecting } from './connect.svelte';
-  import { movableSurface } from './drag';
   import { pressableMaterial } from './press-surface';
   import { useMaterialScene } from './scene-context';
   import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
@@ -20,9 +19,6 @@
     type?: 'button' | 'reset' | 'submit';
     disabled?: boolean;
     press?: boolean;
-    /** A centered stage that bounds the upstream demo's optional drag. */
-    dragWithin?: HTMLElement | null;
-    dragInset?: number;
     /** One with the nearest glass of its group, or on its own, or held between the two, from 0 to 1. Left out, it cannot connect. */
     connected?: boolean | number;
     /** It has just flowed into its neighbour. */
@@ -34,7 +30,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, dragWithin, dragInset = 12, connected, onjoin, children,
+    options, as = 'div', href, type, disabled, press, connected, onjoin, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -60,10 +56,9 @@
     href,
     type: as === 'button' ? type ?? 'button' : type,
     disabled: as === 'button' ? disabled : undefined,
-    'data-lg-flex': interactive && !dragWithin ? '' : undefined,
+    'data-lg-flex': interactive ? '' : undefined,
     'data-coast-liquid-material': '',
-    'data-movable': dragWithin ? '' : undefined,
-    onpointerdown: interactive && !dragWithin ? (event) => {
+    onpointerdown: interactive ? (event) => {
       attributes.onpointerdown?.(event);
       actionPress?.down(event);
     } : attributes.onpointerdown,
@@ -113,13 +108,8 @@
   });
 
   $effect(() => {
-    const stage = dragWithin;
-    if (stage && element) return movableSurface(element, stage, link, dragInset);
-  });
-
-  $effect(() => {
     const owner = scene?.();
-    if (!owner || !element || !interactive || disabled || dragWithin) return;
+    if (!owner || !element || !interactive || disabled) return;
     const action = pressableMaterial(element, owner);
     actionPress = action;
     return () => {
@@ -147,14 +137,4 @@
 
 <style>
   [data-lg-piece] { position: relative; display: flex; flex: none; }
-
-  :global([data-coast-liquid-material][data-movable]) {
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-  }
-
-  :global([data-coast-liquid-material][data-movable][data-dragging]) {
-    cursor: grabbing;
-  }
 </style>

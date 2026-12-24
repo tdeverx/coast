@@ -1,6 +1,6 @@
 <!-- The dialog in every case Coast has for it, each behind its own button. The hub is there to see it over. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Dialog, Field, Hero, Page, Picker, Section, Stack, Switch, Text } from '../../coastal';
+  import { Button, Cell, Cells, Dialog, Field, Hero, Page, Picker, Section, Stack, Swap, Switch, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import Hub from '../hub/Hub.svelte';
 
@@ -87,11 +87,11 @@
       <Cell icon="search" label="Title"><Field bind:value={film} required /></Cell>
       <Picker icon="subtitles" label="Language" bind:value={language} options={[{ value: 'en', label: 'English' }, { value: 'nl', label: 'Dutch' }, { value: 'fr', label: 'French' }]} />
     </Cells>
-    {#if found}<Cells material="fill" title="Found">
+    <Swap id={found ? 'found' : undefined} what={found || undefined}>{#snippet children()}<Cells material="fill" title="Found">
       <Cell icon="file" label="Night.Ferry.2025.en" value="98% match" onclick={close} />
       <Cell icon="file" label="Night.Ferry.2025.en.sdh" value="91% match" onclick={close} />
       <Cell icon="file" label="Night.Ferry.WEB.en" value="74% match" onclick={close} />
-    </Cells>{/if}
+    </Cells>{/snippet}</Swap>
     {#snippet actions()}{@render back('Close')}<Button tinted submit icon="search" label="Search" disabled={!film} {busy} />{/snippet}
   </Dialog>
 

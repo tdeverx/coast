@@ -54,6 +54,9 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // The accent is for the ring round what the keyboard is on, and the shimmer's share for the shimmer.
     if (/var\(--accent\)/.test(value)) return add(line, `${prop} takes the accent, which is only for the focus ring: ${value}`);
     if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('materials/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
+    // Text ends in dots in one way, and what is pointed at is tinted in one way.
+    if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
+    if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -125,8 +128,8 @@ export function swapsByHand(text: string): [at: number, what: string][] {
   return found;
 }
 
-/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. Three answer through the glass they lie in, and the way to close a side is only for a screen reader. */
-const answersElsewhere: Record<string, RegExp> = { 'layout/Side.svelte': /class="close"/, 'elements/Surface.svelte': /class="under"/, 'layout/Player.svelte': /class="window"/, 'elements/Segmented.svelte': /data-lg-segment/ };
+/** What can be pressed answers in one way, `useAnswer`, and there is one count of how far. Two answer through the glass they lie in, and the way to close a side is only for a screen reader. */
+const answersElsewhere: Record<string, RegExp> = { 'layout/Side.svelte': /class="close"/, 'elements/Surface.svelte': /class="under"/, 'elements/Segmented.svelte': /data-lg-segment/ };
 function answersByHand(text: string): [at: number, what: string][] {
   const found: [number, string][] = [];
   for (const match of text.matchAll(/\[data-answer=/g)) found.push([match.index, 'how far something answers is counted in tokens/ink.css, use --steps']);
@@ -212,6 +215,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
+  // Where a phone begins is said once.
+  for (const match of markup.matchAll(/\b(?:innerWidth|screen)(?:\.current)?\s*[<>]=?\s*[\d(]/g)) add(match.index, 'the size of a screen is in tokens/screen.ts, use screen.phone or screen.narrow');
   // Every watcher answers on its own, and the glass is drawn again for each.
   if (!/materials\/resized\.ts$/.test(file)) for (const match of markup.matchAll(/new ResizeObserver\b/g)) add(match.index, 'follow a size with resized() from materials/resized.ts, so the glass is drawn once for all that changed');
   // Whatever scrolls past under a pointer would answer on its way, and the glass is drawn for each.

@@ -6,10 +6,9 @@
   import type { Snippet } from 'svelte';
   import Shade from '../materials/Shade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
-  import Dot from './Dot.svelte';
+  import Avatar from './Avatar.svelte';
   import Icon from './Icon.svelte';
   import Media from './Media.svelte';
-  import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import type { TileContent } from './tile';
   let { tile, lit = false, now = true, onpick, onpoint, end, under }: {
@@ -36,15 +35,15 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
 <div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
   {#if behind}<span class="behind"><img src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
-  {#if tile.href}<a class="hit" {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
-  {:else}<button class="hit" {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
+  {#if tile.href}<a class="hit" data-tint {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
+  {:else}<button class="hit" data-tint {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
   <div class="line" data-ends data-ink={inkOf(steps)}>
-    {#if tile.person}<span class="person" data-body>{#if tile.art}<Media size="control" shape="circle" art={tile.art} name="" />{:else}<Surface shape="circle"><Text role="title">{tile.person.name[0]}</Text></Surface>{/if}<i><Dot tone={tile.person.tone} /></i></span>
+    {#if tile.person}<span class="person"><Avatar name={tile.person.name} art={tile.art} status={tile.person.status} /></span>
     {:else if tile.art && !behind}<span class="cover" data-body><Media size="control" shape={tile.shape === 'behind' ? 'poster' : tile.shape} art={tile.art} name="" /></span>
     {:else}<Icon name={tile.icon} />{/if}
-    <span class="words"><Text role={fit === 'banner' ? 'title' : fit === 'tile' ? 'small' : 'body'}>{tile.label}</Text>{#if tile.line && big}<Text role="small" quiet>{tile.line}</Text>{/if}</span>
+    <span class="words"><Text role={fit === 'banner' ? 'title' : fit === 'tile' ? 'small' : 'body'} lines={1}>{tile.label}</Text>{#if tile.line && big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}</span>
     {#if fit !== 'tile'}
-      {#if tile.line && !big}<Text role="small" quiet>{tile.line}</Text>{/if}
+      {#if tile.line && !big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}
       {@render end?.()}
       {#if tile.opens}<Icon name="right" />{/if}
     {/if}
@@ -56,11 +55,10 @@
 <style>
   .tile { --side: var(--size-control); --corner: var(--outer-corner, var(--radius)); --in: calc(var(--outer-ink, var(--space-gap)) - var(--space-nest)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; min-height: var(--size-control); background: var(--fill-quiet); color: var(--ink); overflow: clip; pointer-events: none; transition: background var(--motion); }
   .bare { background: none; }
-  .hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); cursor: pointer; pointer-events: auto; outline-offset: calc(-1 * var(--size-line)); }
+  .hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; cursor: pointer; pointer-events: auto; outline-offset: calc(-1 * var(--size-line)); }
   /* A picture stands as far from the side as from the top. Ink stands where the ink above it does. */
   .line { --outer-ink: var(--in); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); margin-inline: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
-  .words > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .under { position: relative; margin: 0 var(--space-nest) var(--space-nest); }
 
   [data-fit='tile'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
@@ -71,8 +69,7 @@
   [data-fit='row'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
   [data-fit='row'] > .line { margin-block: var(--space-nest); }
   .cover { flex: none; --outer-height: var(--height-row); }
-  .person { position: relative; flex: none; --outer-height: calc(var(--size-control) - var(--space-nest)); }
-  .person > i { display: grid; position: absolute; inset: auto 0 0 auto; }
+  .person { flex: none; --outer-height: calc(var(--size-control) - var(--space-nest)); }
 
   [data-fit='banner'] { --side: calc(2 * var(--height-row)); min-height: calc(2 * var(--height-row)); }
   [data-fit='banner'] > .line { margin-block: var(--space-gap); }

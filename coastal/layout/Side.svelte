@@ -16,7 +16,7 @@
   };
 </script>
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
@@ -27,6 +27,7 @@
   import { useAside } from './aside.svelte';
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
+  import { handKeys } from './keyboard';
   let { open, onclose, label, header, preview, foot, footed = true, covered = false, page, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. It has no button for that in sight. Without this it stays, and what is beside it can be used meanwhile. */
@@ -52,7 +53,7 @@
   $effect(() => {
     if (open === before) return;
     before = open;
-    if (open) void tick().then(() => { const at = document.activeElement; if (open && (!at || at === document.body || at.closest('[inert]'))) element?.focus({ preventScroll: true }); });
+    if (open) handKeys(() => element, () => open);
   });
   /** How high the preview is. The content starts under it. */
   let stands = $state(0);
@@ -62,7 +63,7 @@
     let returns: HTMLElement | undefined;
     $effect.pre(() => {
       if (there()) return void (returns = untrack(() => document.activeElement as HTMLElement | null) ?? undefined);
-      if (returns) void tick().then(() => { const at = document.activeElement; if (!there() && (!at || at === document.body || at === element || at.closest('[inert]'))) returns?.focus({ preventScroll: true }); });
+      if (returns) handKeys(() => returns, () => !there(), () => element);
     });
   }
   givesBack(() => open);

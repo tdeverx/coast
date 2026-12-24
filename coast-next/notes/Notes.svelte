@@ -1,6 +1,6 @@
 <!-- The pill, Caption, and the note they share with everything else. The rows on the page are that same note. -->
 <script lang="ts">
-  import { Bar, Caption, Dock, Edge, Frame, Hero, Icon, Media, Note, Page, Section, Stack, Stage, Surface, Swap, Text, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Dock, Edge, Frame, Hero, Media, Note, Page, Section, Stack, Stage, Surface, Text, type NoteContent } from '../../coastal';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -21,8 +21,6 @@
   /** As a row it says the same, and pressing it says it as a caption. */
   const row = (kind: Kind): NoteContent => ({ ...talk.note(kind), open: () => say(kind) });
 </script>
-
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
@@ -49,8 +47,8 @@
   <Bar leave={hub.open ? hub.rest : hub.room} shown={!hub.over}>
     {#snippet start()}
       <Stack across>
-        <Surface material="glass" shape="round" pressed={on.film} onclick={() => { on.film = !on.film; if (on.film) say(groups[0].kinds[0]); }}><Swap what={on.film ? 'close' : 'film'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Film</Text></Surface>
-        <Surface material="glass" shape="round" pressed={on.player} onclick={() => (on.player = !on.player)}><Swap what={on.player ? 'close' : 'play'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap><Text>Player</Text></Surface>
+        <Button icon="film" label="Film" pressed={on.film} whenOn={{ icon: 'close' }} onclick={() => { on.film = !on.film; if (on.film) say(groups[0].kinds[0]); }} />
+        <Button icon="play" label="Player" pressed={on.player} whenOn={{ icon: 'close' }} onclick={() => (on.player = !on.player)} />
       </Stack>
     {/snippet}
   </Bar>

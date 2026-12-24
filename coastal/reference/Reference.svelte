@@ -1,7 +1,7 @@
 <!-- Every piece of the kit in every size and state, side by side, and its docs. It is made of the kit and reads itself from it, see read.ts. -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { Bar, Button, Edge, Frame, Icon, Lazy, Page, Pictures, Pill, Section, Segmented, Shade, Side, Stack, Surface, Swap, Text, type SidePage } from '../index';
+  import { Bar, Button, Edge, Frame, Icon, Lazy, Page, Pictures, Pill, Section, Segmented, Shade, Side, Stack, Swap, Text, screen, type SidePage } from '../index';
   import FrameRate from '../tools/FrameRate.svelte';
   import Spaces from '../tools/Spaces.svelte';
   import { titles } from './made-up';
@@ -15,9 +15,9 @@
   import { Reference, settable, shown, type Panel } from './state.svelte';
 
   const reference = new Reference();
-  let screen = $state(innerWidth), room = $state(0), all = $state<Lazy<(typeof shown)[number]>>();
-  /** Where the kit's `Page aside` stops leaving room. Too small for the page and the side next to each other. Then the side goes over the page, and makes way once something is picked. */
-  const small = $derived(screen <= 2 * 408);
+  let room = $state(0), all = $state<Lazy<(typeof shown)[number]>>();
+  /** Then the side goes over the page, and makes way once something is picked. */
+  const small = $derived(screen.narrow);
   untrack(() => { reference.open = !small; });
   const pages: Partial<Record<Panel, SidePage>> = { options: { id: 'options', title: 'Options', content: options }, canvas: { id: 'canvas', title: 'Canvas', content: canvas } };
 
@@ -47,11 +47,11 @@
   const leave = () => { reference.last = undefined; };
 </script>
 
-<svelte:window bind:innerWidth={screen} onhashchange={go} onwheel={leave} onpointerdown={leave} onkeydown={(event) => { if (event.key === 'Escape' && small) reference.open = false; }} />
+<svelte:window onhashchange={go} onwheel={leave} onpointerdown={leave} onkeydown={(event) => { if (event.key === 'Escape' && small) reference.open = false; }} />
 
 {#snippet options()}{#if reference.at?.knobs}<Knobs {reference} entry={reference.at} {small} />{/if}{/snippet}
 {#snippet preview()}{#if reference.at}<Stage {reference} entry={reference.at} half />{/if}{/snippet}
-{#snippet beside()}<Surface material="glass" shape="circle" label="Side by side" connected={!(small && reference.open && reference.at)} onclick={() => { reference.open = false; location.hash = 'all'; }}><Icon name="left" /></Surface>{/snippet}
+{#snippet beside()}<Button bare icon="left" label="Side by side" connected={!(small && reference.open && reference.at)} onclick={() => { reference.open = false; location.hash = 'all'; }} />{/snippet}
 {#snippet canvas()}<Canvas {reference} />{/snippet}
 
 {#snippet backdrop()}{#if !reference.at && titles.some(({ id }) => id === reference.background)}<Pictures all={titles.map(({ id, wide }) => ({ id, art: wide }))} shown={reference.background} /><Shade />{/if}{/snippet}

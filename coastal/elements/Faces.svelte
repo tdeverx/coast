@@ -166,7 +166,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the faces in it are the controls, this only listens for a drag and the arrows) -->
 <div class="faces" class:open role="group" aria-label={label} bind:this={dial} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each drawn as person (person.id)}
-    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} tabindex={open && person.id === front ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.name} shape="circle" size="fill" /></button>
+    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} tabindex={open && person.id === front ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.name} shape="circle" size="fill" /><i data-tint></i></button>
   {/each}
 </div>
 
@@ -213,7 +213,7 @@
     color: inherit;
     cursor: pointer;
   }
-  button::after { content: ''; position: absolute; inset: var(--size-line); border-radius: inherit; background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); pointer-events: none; }
+  i { position: absolute; inset: var(--size-line); border-radius: inherit; pointer-events: none; }
   /* As a stack they belong to the button they stand on. It spreads under a pointer, so a press could begin on one and end on the other. */
   .open button { pointer-events: auto; }
   .open:active button { cursor: grabbing; }

@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'svelte';
+import type Avatar from './Avatar.svelte';
 import type { IconName } from './Icon.svelte';
 
 /** What a `Tile` says. What it is decides its start: a picture in its own shape, a person, or an icon. How much it matters decides its `fit`. */
@@ -12,8 +14,8 @@ export type TileContent = {
   art?: string;
   /** The shape of the picture. `behind` fills the tile with it, dark enough to read on. */
   shape?: 'poster' | 'square' | 'circle' | 'behind';
-  /** Someone, by the first letter of their name until there is a picture. */
-  person?: { name: string; tone?: 'success' | 'warning' | 'danger' };
+  /** Someone, drawn as an `Avatar`, with how they are. */
+  person?: Pick<ComponentProps<typeof Avatar>, 'name' | 'status'>;
   /** How far along it is, 0 to 1. */
   done?: number;
   /** Has no body of its own until it is pointed at, for what is not yours. */

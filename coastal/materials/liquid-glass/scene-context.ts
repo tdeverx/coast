@@ -10,6 +10,3 @@ export function provideMaterialScene(read: () => GlassScene | undefined) {
 export function useMaterialScene() {
   return getContext<(() => GlassScene | undefined) | undefined>(key);
 }
-
-/** True when a MaterialScene provides context, before or after renderer readiness. */
-export const useHasGlassScene = () => useMaterialScene() !== undefined;

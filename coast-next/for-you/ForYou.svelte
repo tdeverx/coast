@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Caption, Cell, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type Featured, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Cell, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { row } from '../card/titles';
   import Title from '../card/Title.svelte';
@@ -24,9 +24,8 @@
   const search = new Search();
   provideBar(search);
   const home = $derived(search.at.world === 'watch' && search.at.page === 'For You' && !search.at.title);
-  // On a phone the open search takes the whole width. The same width at which the tokens change.
-  let screen = $state(innerWidth);
-  const alone = $derived(screen <= 640 && search.open);
+  // On a phone the open search takes the whole width.
+  const alone = $derived(screen.phone && search.open);
   $effect(() => { if (search.open) hub.open = false; });
   // The hub sets the same settings as the search, and the panel can open it too.
   const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
@@ -61,7 +60,7 @@
   let stands = $state(0), said = $state<NoteContent>();
 </script>
 
-<svelte:window bind:innerWidth={screen} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape' && hub.open) hub.out(); }} />
+<svelte:window onkeydown={search.shortcut} />
 
 {#snippet more()}
   <Cell icon="play" label="Play" onclick={() => (search.playing = featured[lead])} />
@@ -122,7 +121,7 @@
 {#snippet toast()}
   <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
   <!-- Only for trying things, so on a phone it leaves the hub alone. -->
-  {#if screen > 640 || !hub.open}<Review {say} above={screen <= 640} />{/if}
+  {#if !screen.phone || !hub.open}<Review {say} above={screen.phone} />{/if}
 {/snippet}
 
 <Frame
