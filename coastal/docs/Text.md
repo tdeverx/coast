@@ -9,7 +9,8 @@ All text. A role sets size, weight and line height together. The colour is that 
 | `role` | `'hero' \| 'title' \| 'body' \| 'small'` | `'body'` |  |
 | `quiet` | `boolean` | `false` | Steps back: the line under something, or a value beside its name. |
 | `counts` | `boolean` | `false` | For a number that changes: every digit is as wide as the next, so nothing shifts. |
-| `as` | `'span' \| 'p' \| 'h1' \| 'h2' \| 'h3'` | `'span'` |  |
+| `long` | `boolean` | `false` | More than a line or two, like an explanation: it never gets wider than reads well. |
+| `as` | `'span' \| 'p' \| 'h1' \| 'h2' \| 'h3' \| 'pre'` | `'span'` | What it means, which changes nothing about how it looks. Only `pre` keeps its lines as they were written, for code. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -25,6 +26,10 @@ All text. If a role does not fit, the text is in the wrong place.
 On glass the text turns dark when what is behind the glass is light and even, and back again. Icons do the same. Nothing has to be set for it, as long as nothing sets a colour.
 
 `role` is how it looks, `as` is what it means.
+
+`as="pre"` is for code: it keeps its lines and spaces, and still wraps when there is no more room.
+
+`long` is for an explanation on a page with room for more than reads well.
 
 A clock, a count or a price that changes uses `counts`.
 

@@ -19,7 +19,7 @@
     /** Things of one kind are about as high, like the days between the rows. It makes a better guess of what is not there yet. */
     kind?: (item: T) => string;
     /** What stands between them. */
-    gap?: 'tight' | 'nest' | 'gap';
+    gap?: 'tight' | 'nest' | 'gap' | 'section';
     /** What it scrolls in: the nearest thing round it that does. */
     scroller?: HTMLElement;
     /** Everything has its place, before the screen shows it. The moment to scroll somewhere, like to where someone was. */
@@ -190,4 +190,5 @@
   [data-gap='tight'] { --between: var(--space-tight); gap: var(--space-tight); }
   [data-gap='nest'] { --between: var(--space-nest); gap: var(--space-nest); }
   [data-gap='gap'] { --between: var(--space-gap); gap: var(--space-gap); }
+  [data-gap='section'] { --between: var(--space-section); gap: var(--space-section); }
 </style>
