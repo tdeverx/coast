@@ -13,6 +13,24 @@ const none = [0, 0, 1, 1] as const;
  */
 export const curve = 0;
 
+/**
+ * Words that stand on a picture have a look of their own, from Everyday Coast's hero: the blur starts later and ends
+ * softer, and the dark holds on longer before it lets go. Only for a picture with words on it, everything else is on `curve`.
+ */
+export const onPicture = {
+  /** The most the blur reaches, and how late it gets there: like `curve`. */
+  blur: 18, curve: 0.5,
+  /** How much dark there is, from the edge or the corner on: how far on its way, how much. */
+  dark: {
+    /** Out of the corner where words start, and only as much of it as a light picture needs. */
+    corner: [[0, 0.92], [0.4, 0.8], [1, 0]],
+    /** Up from the foot, where the words are as wide as the picture. */
+    foot: [[0, 0.92], [0.51, 0.8], [1, 0]],
+    /** Evenly, for where the picture runs into the page. */
+    end: [[0, 1], [1, 0]],
+  },
+} as const;
+
 /** The kit is dark only. The light values are the lab's too, ready for when it is not. */
 const appearance: 'dark' | 'light' = 'dark';
 
