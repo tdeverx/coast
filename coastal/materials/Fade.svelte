@@ -11,8 +11,8 @@
   let { edge, late = false, blurs = false, children }: {
     /** Where nothing is left of it. */
     edge: 'top' | 'right' | 'bottom' | 'left';
-    /** All of it is there up to the last stretch, as long as a blur reaches. For what moves out of sight there. */
-    late?: boolean;
+    /** All of it is there up to the last stretch, as long as a blur reaches, or `long`: one control more. For what moves out of sight there. */
+    late?: boolean | 'long';
     /** The progressive blur, on what is in it and never on what is behind it. It costs something with every picture something in it changes, so only while something stands there. */
     blurs?: boolean;
     children: Snippet;
@@ -32,7 +32,7 @@
   const on = $derived(blurs && stretch.width > 0 && stretch.height > 0);
 </script>
 
-<div class="fade" class:late data-edge={edge} style:mask-image={fade(back[edge], 'var(--canvas)') + (late ? ', linear-gradient(var(--canvas), var(--canvas))' : '')} style:filter={on ? `url(#${id})` : undefined}>
+<div class="fade" class:late={!!late} class:long={late === 'long'} data-edge={edge} style:mask-image={fade(back[edge], 'var(--canvas)') + (late ? ', linear-gradient(var(--canvas), var(--canvas))' : '')} style:filter={on ? `url(#${id})` : undefined}>
   {@render children()}
   {#if blurs || late}<div class="reach" data-reach {@attach measure}></div>{/if}
 </div>
@@ -55,12 +55,13 @@
 {/if}
 
 <style>
-  .fade { position: absolute; inset: 0; pointer-events: none; }
+  .fade { --last: var(--reach-blur); position: absolute; inset: 0; pointer-events: none; }
+  .long { --last: calc(var(--reach-blur) + var(--size-control)); }
   svg { position: absolute; }
-  .reach { position: absolute; top: 0; width: 0; height: var(--reach-blur); visibility: hidden; }
+  .reach { position: absolute; top: 0; width: 0; height: var(--last); visibility: hidden; }
   .late { mask-repeat: no-repeat; }
-  .late:is([data-edge='top'], [data-edge='bottom']) { mask-size: 100% var(--reach-blur), 100% calc(100% - var(--reach-blur)); }
-  .late:is([data-edge='left'], [data-edge='right']) { mask-size: var(--reach-blur) 100%, calc(100% - var(--reach-blur)) 100%; }
+  .late:is([data-edge='top'], [data-edge='bottom']) { mask-size: 100% var(--last), 100% calc(100% - var(--last)); }
+  .late:is([data-edge='left'], [data-edge='right']) { mask-size: var(--last) 100%, calc(100% - var(--last)) 100%; }
   .late[data-edge='top'] { mask-position: top, bottom; }
   .late[data-edge='bottom'] { mask-position: bottom, top; }
   .late[data-edge='left'] { mask-position: left, right; }

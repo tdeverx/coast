@@ -6,14 +6,13 @@
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
-  import { episode, film, Playback, songs, type Among } from '../player/playback.svelte';
+  import { film, Playback, songs } from '../player/playback.svelte';
+  import { season } from '../player/season';
   import Whole from '../player/Whole.svelte';
 
-  const titles = from(0), wide = (id: string) => titles.find((one) => one.id === id)!.wide, playback = new Playback(), hub = new Hub();
+  const titles = from(0), playback = new Playback(), hub = new Hub();
   playback.start(film);
   $effect(() => hub.stop);
-  const season: Among = { title: 'Season 2', list: [['Low Water', 'kestrel-station', 47], ['The Long Tide', 'hollow-tide', 48], ['Signal Lamp', 'saltglass', 46], ['What the Gulls Know', 'understory', 48], ['Harbour Day', 'amber-route', 52]]
-    .map(([name, still, minutes], at) => episode({ id: `kestrel-${at + 1}`, name: String(name), series: 'Kestrel Station', season: 'Season 2', at, art: wide(String(still)), minutes: Number(minutes) })) };
   let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), said = $state<NoteContent>(), high = $state(0);
   const play = (...what: Parameters<Playback['start']>) => { playback.start(...what); playback.full(); };
 </script>

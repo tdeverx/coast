@@ -6,7 +6,8 @@
   import HubSide from '../hub/HubSide.svelte';
   import { people } from '../hub/people';
   import { Hub } from '../hub/sidebar.svelte';
-  import { film, Playback } from '../player/playback.svelte';
+  import { film, Playback, songs } from '../player/playback.svelte';
+  import { season } from '../player/season';
   import Whole from '../player/Whole.svelte';
   import PartyChat from './PartyChat.svelte';
   import { Talk } from './talk.svelte';
@@ -16,7 +17,8 @@
   playback.subtitles = 'Off';
   playback.full();
   $effect(() => () => { hub.stop(); talk.stop(); });
-  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), open = $state(false);
+  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), corners = $state(0), as = $state(true), open = $state(false);
+  const play = (...what: Parameters<Playback['start']>) => { playback.start(...what); playback.full(); };
   const at = $derived(hub.settings.now['chat-side']);
 </script>
 
@@ -27,10 +29,17 @@
     <Section title="New to you">{#each titles.slice(1) as one (one.id)}<Card art={one.tall} name={one.name} />{/each}</Section>
   </Page>
 {/snippet}
-{#snippet stage()}<Whole {playback} covered={hub.open} quiet={open} bind:controls bind:stands />{/snippet}
+{#snippet stage()}<Whole {playback} covered={hub.open} quiet={open} pill={as} bind:controls bind:corners />{/snippet}
 {#snippet tries()}
   <Cell label="A friend says something" icon="chat" onclick={talk.speak} />
   <Cell label="Friends react" icon="smile" onclick={talk.cheer} />
+  <Cell label="The film's controls" heading />
+  <Cell label="In a pill" pressed={as} one keeps onclick={() => (as = true)} />
+  <Cell label="Along the foot" pressed={!as} one keeps onclick={() => (as = false)} />
+  <Cell label="What is on" heading />
+  <Cell label="A film" icon="film" onclick={() => play(film)} />
+  <Cell label="A series" icon="party" onclick={() => play(season.list[0]!, season)} />
+  <Cell label="Music" icon="headphones" onclick={() => play(songs.list[0]!, songs)} />
   <Cell label="Where the chat lives" heading />
   <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'right')} />
   <Cell label="Bottom left" pressed={at === 'left'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'left')} />
@@ -48,7 +57,7 @@
 {/snippet}
 {#snippet player()}
   <Bar shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Bar>
-  <PartyChat {hub} {talk} party="demo" bind:open above={playback.whole ? stands : 0} shown={!playback.whole || controls || hub.open} />
+  <PartyChat {hub} {talk} party="demo" keys={playback.whole && !hub.open} bind:open above={playback.whole ? corners : 0} shown={!playback.whole || controls || hub.open} />
 {/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} />
