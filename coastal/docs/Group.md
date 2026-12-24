@@ -53,7 +53,7 @@ Every split, join and change of size bounces by the same calculation as a drag t
 | --- | --- | --- |
 | It leaves | A piece splits off | While the thread holds, both are pulled towards each other, harder the longer it gets, like a drag. It snaps and both let go: what is left springs back, away from the break, and the piece goes on at the speed it had. |
 | It hits | A piece flows back, or glass shrinks | What it runs into is squashed, gets all its speed and goes the way it was going. |
-| It stops | Glass has grown | It goes on a little at the speed it had, stretched, and comes back. |
+| It stops | Glass has grown, or was moved along by what made room or left | It goes on a little at the speed it had, stretched, and comes back. |
 
 - The force is the speed it really had, that way. Turned round halfway only the way back counts, and a thread that did not snap just lets go. A finger that holds it halfway pulls the thread too, and what it lets go of goes on at the speed of the finger.
 - Whatever takes part in one movement bounces on one spring, that of the piece that is left, hit or grown, so a small circle and a wide pill move as one. Never further than a press goes.

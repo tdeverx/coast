@@ -314,20 +314,36 @@ const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (no
   });
 });
 
-/** Hands a number to its CSS and glides there whenever it changes. `there` hears when it has got there. */
-function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg' | '', there?: () => void): Attachment<HTMLElement> {
+type Follows = { there?: () => void; pushes?: () => Iterable<Element> };
+
+/**
+ * Hands a number to its CSS and glides there whenever it changes. `there` hears when it has got there. `pushes` is the glass that goes along,
+ * down by as many px: it stops like glass that has grown, and goes on a little the way it went (`rebound`).
+ */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg' | '', { there, pushes }: Follows = {}): Attachment<HTMLElement> {
   return (node) => {
-    let fresh = true;
+    let fresh = true, far = 0;
+    const bounce = rebound(() => [...(pushes?.() ?? [])].map((glass) => [glass, { x: 0, y: far }] as const));
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(unit ? 2 : 4)}${unit}`);
     $effect(() => {
       const next = read();
       // Nothing to follow: whatever comes next is there at once.
       if (next === undefined) return void (fresh = true);
-      if (fresh || link.still) { const first = fresh; fresh = false; clock.set(next); write(); return first ? undefined : untrack(() => there?.()); }
+      if (fresh || link.still) { const first = fresh; fresh = false; bounce.stop(); clock.set(next); write(); return first ? undefined : untrack(() => there?.()); }
       if (clock.value === next) return;
+      const from = clock.value;
+      far = next - from;
+      if (pushes) bounce.go('stops', 0);
       clock.to(next, node);
-      return link.run((dt) => { const on = clock.step(dt); write(); if (!on) there?.(); return on; });
+      return link.run((dt) => {
+        const on = clock.step(dt);
+        write();
+        if (pushes) bounce.step((clock.value - from) / far, clock.speed / far);
+        if (!on) there?.();
+        return on;
+      });
     });
+    return () => bounce.stop();
   };
 }
 
@@ -588,7 +604,7 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * `slide` comes from the place the piece has in its CSS (`translate`), `focus` comes into focus where it is, on refocus, or
  * in glass on push, together with the glass, and `fade` comes up from nothing, for a picture or a shade, which has nothing
  * to focus on. All on one of the three springs, by its name. `page` is a page over another one, on push. With `rows` what is in it and says `data-arrives` comes one after the other. `pull` lets a finger pull something away, down or up, `follow` keeps a length, an angle or a plain number in its CSS that something
- * else decides and hears when it is there, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * else decides, hears when it is there and lets the glass it pushes along bounce, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
@@ -608,7 +624,7 @@ export function useMotion() {
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
-    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', there?: () => void) => follow(link, springClock(on), name, read, unit, there),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
     share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
