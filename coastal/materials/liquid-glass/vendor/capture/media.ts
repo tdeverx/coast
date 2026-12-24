@@ -76,6 +76,11 @@ export function videoReadable(video: HTMLVideoElement): boolean {
   return sameOrigin(src) || video.crossOrigin !== null;
 }
 
+/** Coast: the source of which a frame of this video was read. */
+const provenVideos = new WeakMap<HTMLVideoElement, string>();
+const proven = (source: Element) =>
+  source instanceof HTMLVideoElement && provenVideos.get(source) === source.currentSrc;
+
 /** Canvases whose snapshot couldn't be read: tainting is permanent, so they're never sent again. */
 const taintedCanvases = new WeakSet<HTMLCanvasElement>();
 
@@ -228,7 +233,12 @@ export async function bitmapOf(
       premultiplyAlpha: "premultiply",
     });
     // A canvas or video can hold pixels from another origin: such a bitmap can't go to the worker.
-    if (source instanceof HTMLImageElement || pixelsReadable(bitmap)) return bitmap;
+    // Coast: a video is asked once for each source. Asking waits for everything the card has to do,
+    // so a trailer that asked with every frame held the page while the hub opened.
+    if (source instanceof HTMLImageElement || proven(source) || pixelsReadable(bitmap)) {
+      if (source instanceof HTMLVideoElement) provenVideos.set(source, source.currentSrc);
+      return bitmap;
+    }
     bitmap.close();
     if (source instanceof HTMLCanvasElement) taintedCanvases.add(source);
     return null;
