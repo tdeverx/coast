@@ -44,6 +44,10 @@
   --canvas: #000;
   --ink: #f1f3f7;
   --accent: #b3c6ff;
+  --highlight: var(--ink);   /* what is chosen under clear glass, and what that glass passes over. A person may pick their own, see Frame */
+  --success: #34ee91;        /* went well, is there */
+  --warning: #ffbc29;        /* wants a look, is away */
+  --danger: #ff626e;         /* went wrong, is busy, cannot be undone */
 
   /* Opacity */
   --opacity-quiet: 8%;    /* a surface that is only just there */

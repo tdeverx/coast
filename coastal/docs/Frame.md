@@ -4,7 +4,10 @@
 
 The whole screen. Takes one snippet per layer and stacks them in the order of tokens/layers.ts. A layer lets the pointer through. Only what stands in it can be touched. Nothing else in the kit, or built on it, decides what sits on top of what.
 
-No options.
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `highlight` | `string` |  | The colour of what is chosen under clear glass, and of what that glass passes over, for a person who wants their own. White without it. |
+| `…` | `Partial<Record<LayerName, Snippet>>` |  |  |
 
 <!-- /options -->
 
@@ -14,6 +17,12 @@ Once per app, round everything. Give each layer its content by name. Leave a lay
 
 ```svelte
 <Frame {content} {bar} {hub} />
+```
+
+`highlight` is the one place for the colour of what is chosen. Hand it what a person picked, and every piece with clear glass follows at once.
+
+```svelte
+<Frame highlight={picked} {content} />
 ```
 
 The order is in `tokens/layers.ts`, and only there. A layer marked `covers` puts everything under it out of reach while it holds something.
