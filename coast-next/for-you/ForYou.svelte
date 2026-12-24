@@ -1,6 +1,6 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import type { Kind as CardKind } from '../card/badges';
@@ -23,6 +23,12 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
+  let { weather, panel }: {
+    /** What falls over the page, for the page that tries it. */
+    weather?: Snippet<[hub: Hub, film: boolean]>;
+    /** Takes the place of the review panel. */
+    panel?: Snippet<[hub: Hub]>;
+  } = $props();
   const on = review.on, talk = review.talk;
   const search = new Search();
   provideBar(search);
@@ -123,6 +129,8 @@
   </Player>
 {/snippet}
 
+{#snippet falling()}{@render weather?.(hub, on.stage)}{/snippet}
+
 {#snippet materials()}<Materials />{/snippet}
 
 {#snippet menu()}<Dock at="center"><Surface material="glass" size="panel" nest><Surface><Text>Menu</Text></Surface></Surface></Dock>{/snippet}
@@ -130,13 +138,14 @@
 {#snippet toast()}
   <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
   <!-- Only for trying things, so on a phone it leaves the hub alone. -->
-  {#if !screen.phone || !hub.open}<Review {say} above={screen.phone} />{/if}
+  {#if !screen.phone || !hub.open}{#if panel}{@render panel(hub)}{:else}<Review {say} above={screen.phone} />{/if}{/if}
 {/snippet}
 
 <Frame
   content={on.content ? content : undefined}
   stage={on.stage ? stage : undefined}
   {bar} {blur} hub={side} {pill}
+  player={weather ? falling : undefined}
   dialog={review.materials ? materials : undefined}
   menu={on.menu ? menu : undefined}
   {toast}
