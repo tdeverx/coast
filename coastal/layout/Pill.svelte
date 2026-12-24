@@ -122,6 +122,8 @@
     pointer-events: none;
   }
   .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
+  /* What holds it takes some of the width for itself. */
+  .held { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
   .held { position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
   /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
@@ -129,7 +131,8 @@
   .small:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-nest))); }
   /* Held, the drop comes out past what holds it, which keeps hugging the pill. */
   .held:not(.small) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
-  .held:not(.dropping) :global([data-lg-piece]:has(.drop)) { height: 0; }
+  /* Nor does it make what holds it any higher, whether it is there or not. */
+  .held :global([data-lg-piece]:has(.drop)) { margin-block-end: calc(-1 * var(--height-row)); }
   /* More than fits goes out on the left, never on the right. */
   .pill > :global(.coastal-group) { flex: none; }
   .drop { display: contents; }

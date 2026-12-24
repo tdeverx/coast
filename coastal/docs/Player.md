@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The small player. It opens out from behind the pill and wraps round it. The pill never moves, and goes on as always. At rest it hugs the button you need. Pointed at, or tapped, it opens, and the rest comes out of that button.
+The small player. It opens out from behind the pill, which then stands in its corner and goes on as always. Its own corner never moves. At rest it hugs the button you need. Pointed at, or tapped, it opens, and the rest comes out of that button.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - At rest it hugs play or pause, and the next song for a song. When it opens, stop and pin come out of play, and the name, the time and the line come up.
 - Pinned, it stays opened out, also while the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
 - It opens under a pointer, for the keyboard, and when play is tapped, which also plays or pauses. Not pinned, it closes when the pointer has been away for a moment, on a press outside, and on Escape.
-- The pill stays where it stands without a player, in line with the search. The player goes past it by `--space-nest`, towards the edge of the screen too.
+- The player stands in line with everything at the edge of the screen, and its top right corner stays there however it grows. The pill moves in by `--space-nest` to stand in it.
 - Play or pause and the next song stand beside the pill, at rest and opened out. When it is open and the pill says something, stop and pin flow back in and the two wait at the foot.
 - All glass in it moves as one (`data-as-one`): when the player opens, closes, or the pill in it grows, the pill and the buttons bounce with it. Lifted, pressed or pulled, each gives only as much as it has room (`--room`), so nothing crosses the edge of the player.
 - The pill stays itself. Pointing at it does not open the player, and while it says something at rest the controls step aside.
