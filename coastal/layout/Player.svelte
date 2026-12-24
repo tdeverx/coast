@@ -46,12 +46,15 @@
   const ROOM = 0.4;
 
   let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), grown = $state(false), moving = $state<number>();
-  provideCorner({ tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; } });
 
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
   const here = $derived(!!playing && shown), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  provideCorner({
+    tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; },
+    get full() { return here; },
+  });
   $effect(() => { if (!here) open = false; else if (pinned) open = true; });
   /** The controls stand beside the pill. When it says something it needs that room: at rest they step aside, opened out they wait at the foot. */
   const rests = $derived(here && !corner.saying), controls = $derived(here && (open || !corner.saying));

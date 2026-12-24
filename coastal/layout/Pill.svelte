@@ -121,7 +121,7 @@
 
 {#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(note)} more={count} /></div>{/snippet}
 
-<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} inert={!shown} {@attach measure} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach fade(() => shown)}>
+<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} {@attach measure} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach fade(() => shown)}>
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
   <Group at="top" gap={small ? 'nest' : 'gap'}>
     {@render beside?.()}
@@ -168,13 +168,14 @@
   }
   .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
   /* What holds it takes some of the width for itself. */
-  .held { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
+  .full { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
-  .held { --past: var(--space-nest); position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
+  .full { --past: var(--space-nest); }
+  .held { position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
   /* The place for the drop is only kept while there can be one, so what is beside the pill stands next to it. */
   .pill:not(.dropping) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
   /* On a small screen it stands below them all. */
-  .small :global([data-lg-piece]:has(.drop)) { position: absolute; top: calc(100% + max(var(--foot), var(--past)) + var(--space-nest)); right: 0; }
+  .small :global([data-lg-piece]:has(.drop)) { position: absolute; top: calc(100% + max(var(--foot), var(--past)) + var(--space-nest)); right: calc(-1 * var(--past)); }
   /* Held, the drop comes out past what holds it, which keeps hugging the pill. */
   .held:not(.small) :global([data-lg-piece]:has(.drop)) { margin-inline-start: calc(-1 * (var(--height-row) + var(--space-gap))); }
   /* Nor does it make what holds it any higher, whether it is there or not. */
@@ -186,7 +187,7 @@
   .stack { position: relative; flex: none; }
   .saying .body { touch-action: none; }
   /* Their places are kept, out or not. They take no room beside the pill, so it alone says where the circle stands. */
-  .below { position: absolute; top: 100%; right: 0; display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
+  .below { position: absolute; top: 100%; right: calc(-1 * var(--past)); display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
   .small .below { gap: var(--space-nest); padding-top: calc(var(--space-nest) + var(--past)); }
   .words { width: max-content; max-width: var(--most); }
   /* At rest it is one control high, whatever it grows into. */
