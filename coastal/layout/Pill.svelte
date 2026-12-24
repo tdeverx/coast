@@ -218,7 +218,11 @@
   .held :global([data-lg-piece]:has(.drop)) { margin-block-end: calc(-1 * var(--height-row)); }
   /* More than fits goes out on the left, never on the right. */
   .pill > :global(.coastal-group) { position: relative; flex: none; translate: calc(var(--over) * var(--past-it)); }
-  .you { flex: none; }
+  /* As near to the edge as the picture in a `Player` is to its own, all the way round. What stands beside it keeps its place. */
+  .you { flex: none; margin-inline-start: calc(var(--space-tight) - var(--space-nest)); }
+  /* Words behind another picture end the pill like any words do. */
+  .rest > :global(:last-child:has([data-body]) .stack > :last-child:not([data-body], :has([data-body]))) { margin-inline-end: var(--outer-ink); }
+  .you:last-child { margin-inline-end: calc(var(--space-tight) - var(--space-nest)); }
   /* Over all glass, or it would go out of focus under it. Its status stays behind: over there it stands beside the name. The rim is that of the faces there. */
   .traveller > :global(.avatar) { --marked: clamp(0, 1 - 2 * var(--over), 1); }
   .traveller { position: absolute; top: 0; left: 0; padding: calc(clamp(0, var(--over), 1) * var(--size-line)); border-radius: var(--radius-round); background: color-mix(in srgb, var(--canvas) calc(clamp(0, var(--over), 1) * 100%), transparent); }
@@ -232,13 +236,13 @@
   .below { position: absolute; top: 100%; right: calc(-1 * var(--past)); display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
   .small .below { gap: var(--space-nest); padding-top: calc(var(--space-nest) + var(--past)); }
   .words { width: max-content; max-width: var(--most); }
-  /* At rest it is one control high, whatever it grows into. */
+  /* At rest it is one control high, whatever it grows into. A picture in it is higher than the line, and goes out over and under it alike. */
   .rest {
-    --outer-height: calc(var(--size-control) - 2 * var(--space-nest));
+    --outer-height: calc(var(--size-control) - 2 * var(--space-tight));
     --outer-ink: calc(var(--space-gap) - var(--space-nest));
     display: flex;
     align-items: center;
     gap: var(--space-nest);
-    height: var(--outer-height);
+    height: calc(var(--size-control) - 2 * var(--space-nest));
   }
 </style>
