@@ -56,11 +56,6 @@ export interface PacerOptions {
 
 export interface Pacer {
   wake(): void;
-  /**
-   * Coast: the page has just changed, and the glass is to be drawn with it. What changes before the screen's next picture
-   * is made waits for that, and is drawn once however much it was. Only what changes after it is drawn at once.
-   */
-  drawWithPage(): void;
   /** Draw now, without waiting for the next frame: the first frame of a scene that just started. */
   drawNow(): void;
   readonly running: boolean;
@@ -89,30 +84,14 @@ export function createPacer(options: PacerOptions): Pacer {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     running = false;
-    following = false;
     options.park();
     tripwire?.arm();
   };
 
   let steppedFor: CSSNumberish | null = null;
-  // Coast: this picture had its frame, and the screen has yet to show it. A message only arrives after that.
-  let making = false;
-  let owed = false;
-  // Whether the frame asked for is the next picture's. The first one after a rest may have been asked for by something
-  // that runs as a picture is being made, and is then the one after it: until it came, changes are drawn at once.
-  let following = false;
-  const shown = new MessageChannel();
-  shown.port1.onmessage = () => { making = false; };
 
   const tick = (vsyncAt?: number, immediate = false) => {
     frame = 0;
-    if (vsyncAt !== undefined) {
-      making = true;
-      following = true;
-      shown.port2.postMessage(0);
-    }
-    if (owed) immediate = true;
-    owed = false;
     if (destroyed || !running) return;
     // On rAF, use the frame's own timestamp: callbacks can run a couple of ms late after other
     // work, and measured by the clock a late tick followed by an on-time one would look closer
@@ -186,7 +165,6 @@ export function createPacer(options: PacerOptions): Pacer {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       running = false;
-      following = false;
     }
   };
   document.addEventListener("visibilitychange", onVisibility);
@@ -204,10 +182,6 @@ export function createPacer(options: PacerOptions): Pacer {
       running = true;
       tick(undefined, true);
     },
-    drawWithPage() {
-      if (running && frame && following && !making) owed = true;
-      else pacer.drawNow();
-    },
     wake() {
       if (destroyed || document.visibilityState === "hidden") return;
       activeAt = performance.now();
@@ -224,7 +198,6 @@ export function createPacer(options: PacerOptions): Pacer {
       running = false;
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-      shown.port1.close();
       tripwire?.destroy();
       document.removeEventListener("visibilitychange", onVisibility);
     },

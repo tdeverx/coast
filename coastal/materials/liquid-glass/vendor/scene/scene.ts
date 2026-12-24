@@ -1065,7 +1065,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     queueMicrotask(() => {
       immediateScheduled = false;
       if (destroyed || error || !dirty || !client || !capture) return;
-      if (client.inFlight() < 2) pacer.drawWithPage();
+      if (client.inFlight() < 2) pacer.drawNow();
     });
   };
 
@@ -2644,7 +2644,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       // Draw once, after both axes have reached their actual clamped DOM positions.
       syncedPage = "";
       if (options.presentation === "direct" && client.inFlight() < 2) {
-        pacer.drawWithPage();
+        pacer.drawNow();
         if (page) syncedPage = pageAt();
       }
     },
