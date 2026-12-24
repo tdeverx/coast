@@ -26,6 +26,8 @@ For softening content that scrolls under something, or as the ground a side stan
 
 Where a strip ends in the middle of the screen, `falloff` names that side, so it never ends in a line. The shade does not fall off with it, so use the two together only on a full side.
 
+It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it.
+
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
 
 Under a `Caption` it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.

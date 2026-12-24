@@ -5,9 +5,11 @@
   let { art, children }: { art?: string; children?: Snippet } = $props();
 </script>
 
-<Plane><div class="stage">{#if art}<img src={art} alt="" />{/if}{@render children?.()}</div></Plane>
+<Plane past><div class="stage">{#if art}<img src={art} alt="" />{/if}<div class="on">{@render children?.()}</div></div></Plane>
 
 <style>
   .stage { position: absolute; inset: 0; pointer-events: auto; background: var(--canvas); }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* What stands on it keeps to the screen. */
+  .on { position: absolute; inset: var(--space-section); }
 </style>

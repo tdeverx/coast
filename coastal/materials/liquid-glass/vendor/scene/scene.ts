@@ -10,6 +10,7 @@
 
 import type {
   Appearance,
+  BackdropReading,
   Material,
   MaterialKind,
   PreparedMotion,
@@ -983,7 +984,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       },
     });
     unsubscribePresented = client.onPresented(onPresented);
-    unsubscribeBackdrop = client.onBackdrop((readings) => {
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const unsettled = new Map<number, BackdropReading>();
+    const takeReadings = (readings: readonly BackdropReading[]) => {
       telemetry.mark("liquid-glass:first-reading");
       tintFrame += 1;
       let changed = false;
@@ -994,6 +997,17 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         record.adapt = hear(record.adapt, adaptInputOf(record), readingLevels(reading));
         heard.add(record);
       }
+      // Coast: clear glass averages its readings, and one is only sent when it moved. After a single
+      // change it would stop halfway, so the last ones are heard again until they have settled.
+      for (const reading of readings) unsettled.set(reading.id, reading);
+      for (const [id, reading] of unsettled) {
+        const now = recordsById.get(id)?.adapt.heard;
+        if (!now || (["luma", "contrast", "bright", "detail"] as const).every((key) => Math.abs(now[key] - reading[key]) < 0.02)) unsettled.delete(id);
+      }
+      if (unsettled.size) again ??= setTimeout(() => {
+        again = undefined;
+        if (!destroyed) takeReadings([...unsettled.values()]);
+      }, 120);
       // A group acts on what all of it hears, weighted by area. Readings wobble as content moves
       // under the glass; a change nobody could see would still redraw the whole surface and its
       // shadow every frame, so `settle` drops it.
@@ -1025,7 +1039,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         }
       }
       if (changed) scene.requestFrame();
-    });
+    };
+    unsubscribeBackdrop = client.onBackdrop(takeReadings);
     for (const record of surfaces.values()) client.attach(record.id, record.canvas);
     // The first capture walks the whole root, so invalidations made before it need no replay.
     capturedBackdrop = backdrop();
@@ -1986,6 +2001,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     lastViewportWidth = viewport.width;
     lastViewportHeight = viewport.height;
     const page = doc.documentElement;
+    const pageLeft = -window.scrollX, pageTop = -window.scrollY;
     // Canvases reach past their surfaces; near the right or bottom edge of the page that would
     // make it scroll. When the page's overflow on an axis is no more than what canvases added
     // last frame, it is theirs, and their sides on that axis are trimmed to the page's size.
@@ -2236,7 +2252,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     client.frame({
       sequence,
       time: now,
-      viewport,
+      viewport: { ...viewport, page: [pageLeft, pageTop, pageLeft + Math.max(viewport.width, page.scrollWidth), pageTop + Math.max(viewport.height, page.scrollHeight)] },
       scroll,
       surfaces: frames,
       offscreen,

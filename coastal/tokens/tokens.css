@@ -48,7 +48,7 @@
 
   /* Opacity */
   --opacity-quiet: 8%;    /* a surface that is only just there */
-  --opacity-hover: 16%;   /* anything under the pointer */
+  --opacity-hover: 5%;    /* one step of an answer: pointed at or on is one, both is two, held down is three */
   --opacity-shade: 60%;   /* darkening what is behind */
 
   /* Motion */
@@ -71,7 +71,6 @@
 /* Worked out from the values above, never chosen. */
 :root {
   --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent);
-  --fill-hover: color-mix(in srgb, var(--ink) var(--opacity-hover), transparent);
   --fill-shade: color-mix(in srgb, var(--canvas) var(--opacity-shade), transparent);
   /* How far a blur reaches in from the edge of the screen: past one control. What scrolls under it rests where it ends. */
   --reach-blur: calc(2 * var(--space-edge) + var(--size-control) + var(--space-gap));

@@ -52,7 +52,7 @@ All of it can turn round halfway without a jump, and jumps straight to the end f
 
 ## Notes
 
-Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Note` draws it as a row, `Caption` says it at the foot of the screen, and the pill will take the same one. A kind that needs more brings its own content in `own`. See `docs/Note.md`.
+Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Note` draws it as a row, `Caption` says it at the foot of the screen, and `Pill` says it at the top right. Which one is said, and for how long, is the same for both (`elements/saying.svelte.ts`). A kind that needs more brings its own content in `own`. See `docs/Note.md`.
 
 ## Liquid glass
 
@@ -60,11 +60,15 @@ Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Not
 
 One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
 
-`Surface` is one piece of glass. `Group` lets neighbours flow together, `Morph` opens one piece into several, `Highlight` is the lit spot that follows the pointer.
+`Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off, `Highlight` is the lit spot that follows the pointer.
 
 Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
 
 `materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the switches, sliders, menus and toolbars built on it, and what joined it to the old UI. The motion those need is here, waiting and not offered yet: `vendor/motion`, `control-surface.svelte.ts` and `thumb-stage.svelte.ts`. It becomes the second of two physics, touch for things that stay put and jelly for clear glass that travels over something. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
+
+The page is drawn past the edges of the screen, as far as the strongest blur on it reaches, so what leaves the screen fades out of a blur instead of dropping out of it. The pieces that cover the screen go past it too, by `--space-section`. Where the page itself ends, its last line goes on.
+
+A button's tint for pointing, being on and being held is one rule for every material (`materials/answer.svelte.ts`).
 
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 

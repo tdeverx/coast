@@ -10,7 +10,7 @@ Says one thing at the foot of the screen, with no box, like a subtitle. The rest
 | `above` | `boolean` | `false` | Leaves the strip along the bottom free, for the player. |
 | `aside` | `boolean` | `false` | Leaves the right side free while it is open. Where that leaves no room at all, it waits. |
 | `onleave` | `(note: NoteContent) => void` | required | This one has been said, or was sent away. Take it out of `notes`. |
-| `saying` | `NoteContent` |  | The one on screen right now, to pass on to the `Edge` it stands on. |
+| `saying` | `NoteContent` | `$bindable()` | The one on screen right now, to pass on to the `Edge` it stands on. |
 | `stands` | `number` | `$bindable(0)` | How high it is, in px, to pass on as well. |
 
 <!-- /options -->

@@ -4,13 +4,14 @@
 -->
 <script lang="ts">
   import Note from '../elements/Note.svelte';
-  import { saying, type NoteContent } from '../elements/note';
+  import type { NoteContent } from '../elements/note';
+  import { useSaying } from '../elements/saying.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Swap from '../materials/Swap.svelte';
   import Dock from './Dock.svelte';
 
-  let { notes, above = false, aside = false, onleave, saying: said = $bindable(), stands = $bindable(0) }: {
+  let { notes, above = false, aside = false, onleave, saying = $bindable(), stands = $bindable(0) }: {
     /** Everything there is to say, the newest first. */
     notes: NoteContent[];
     /** Leaves the strip along the bottom free, for the player. */
@@ -25,12 +26,8 @@
     stands?: number;
   } = $props();
   const { slide, pull } = useMotion();
-  let room = $state<number>(), pin = $state<string>(), hidden = $state(false);
-  // A newer one waits for as long as you are on the one that is there.
-  const front = $derived(room === 0 ? undefined : (notes.find((note) => note.id === pin) ?? notes[0]));
-  const key = $derived(front && saying(front)), stays = $derived(front?.stays), held = $derived(pin !== undefined || hidden);
-  const leave = () => { const note = front; pin = undefined; if (note) onleave(note); };
-
+  let room = $state<number>();
+  const said = useSaying(() => notes, () => room !== 0, (note) => onleave(note));
   /** Only the one that is there counts, not the one that is leaving. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!here()) return;
@@ -38,28 +35,15 @@
     watch.observe(node);
     return () => watch.disconnect();
   };
-
-  $effect(() => { said = front; });
-  $effect(() => {
-    if (!key || held || !stays) return;
-    const wait = setTimeout(leave, stays * 1000);
-    return () => clearTimeout(wait);
-  });
+  $effect(() => { saying = said.front; });
 </script>
-
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape') leave(); }} />
-<svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 
 <Plane>
   <Dock at="bottom" wide {above}>
     <div class="room" class:aside role="status" bind:clientWidth={room} {@attach slide(() => !aside, 'push')}>
-      <Swap id={key} what={front}>
+      <Swap id={said.key} what={said.front}>
         {#snippet children(note, here)}
-          <!-- svelte-ignore a11y_no_static_element_interactions (what can be pressed is the note in it) -->
-          <div class="place"><div class="words" {@attach measure(() => here)} {@attach pull(() => here, leave)}
-            onpointerenter={(event) => { if (event.pointerType === 'mouse') pin = note.id; }} onpointerleave={() => (pin = undefined)}
-            onfocusin={(event) => { if ((event.target as Element).matches(':focus-visible')) pin = note.id; }} onfocusout={() => (pin = undefined)}
-          ><Note {note} loud material="glass" more={notes.length - 1} /></div></div>
+          <div class="place"><div class="words" {@attach said.hold} {@attach measure(() => here)} {@attach pull(() => here, said.leave)}><Note {note} loud material="glass" more={said.others.length} /></div></div>
         {/snippet}
       </Swap>
     </div>

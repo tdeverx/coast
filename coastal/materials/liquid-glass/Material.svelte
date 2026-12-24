@@ -4,6 +4,7 @@
   import type { SurfaceOptions, GlassSurfaceHandle } from './vendor';
   import { easedOptions } from './eased-options.svelte';
   import { useLink } from '../linked.svelte';
+  import { connecting } from './connect.svelte';
   import { movableSurface } from './drag';
   import { pressableMaterial } from './press-surface';
   import { useMaterialScene } from './scene-context';
@@ -23,6 +24,8 @@
     /** A centered stage that bounds the upstream demo's optional drag. */
     dragWithin?: HTMLElement | null;
     dragInset?: number;
+    /** One with the nearest glass of its group, or on its own. Left out, it cannot connect. */
+    connected?: boolean;
     children?: Snippet;
     element?: HTMLElement;
     /** Svelte equivalent of upstream's custom rendered element. Attach the supplied ref to its DOM node. */
@@ -30,7 +33,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, enter = false, dragWithin, dragInset = 12, children,
+    options, as = 'div', href, type, disabled, press, enter = false, dragWithin, dragInset = 12, connected, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -39,10 +42,10 @@
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     ...options,
   });
-  const shown = easedOptions(() => effective, () => element);
   const interactive = $derived(press ?? (as === 'button' || as === 'a' || attributes.role === 'button' || typeof attributes.onclick === 'function'));
   const scene = useMaterialScene();
   const link = useLink();
+  const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
   const fallback = useFallbackAppearance();
   let surface = $state.raw<GlassSurfaceHandle>();
@@ -63,6 +66,7 @@
       actionPress?.down(event);
     } : attributes.onpointerdown,
   });
+  const connect = connecting(() => !!connected, link, () => scene?.());
   const attach = (node: HTMLElement) => {
     element = node;
     return () => { if (element === node) element = undefined; };
@@ -98,7 +102,8 @@
     node.setAttribute('data-lg-appearance', own.appearance ?? look);
     return () => {
       node.removeAttribute('data-lg-fallback');
-      node.removeAttribute('data-lg-appearance');
+      // Once the glass is there the mark is its own: without it, text never changes with what is behind it.
+      if (!node.hasAttribute('data-lg-surface')) node.removeAttribute('data-lg-appearance');
     };
   });
 
@@ -119,15 +124,25 @@
   });
 </script>
 
-{#if render}
-  {@render render(markup, attach, children)}
+{#snippet piece()}
+  {#if render}
+    {@render render(markup, attach, children)}
+  {:else}
+    <svelte:element this={as} {...markup} bind:this={element}>
+      {@render children?.()}
+    </svelte:element>
+  {/if}
+{/snippet}
+
+{#if connected === undefined}
+  {@render piece()}
 {:else}
-  <svelte:element this={as} {...markup} bind:this={element}>
-    {@render children?.()}
-  </svelte:element>
+  <div data-lg-piece data-connected={connected} inert={connected} {@attach connect}>{@render piece()}</div>
 {/if}
 
 <style>
+  [data-lg-piece] { position: relative; display: flex; flex: none; }
+
   :global([data-coast-liquid-material][data-movable]) {
     cursor: grab;
     touch-action: none;

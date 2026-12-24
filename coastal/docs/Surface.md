@@ -13,6 +13,8 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `nest` | `boolean` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |
+| `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
+| `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
 | `children` | `Snippet` |  |  |
 
@@ -25,5 +27,9 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 ```svelte
 <Surface material="glass" shape="round" nest label="Your hub" onclick={open}><Surface shape="circle" /></Surface>
 ```
+
+A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
+
+`interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
 Corners and heights nest by themselves. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.

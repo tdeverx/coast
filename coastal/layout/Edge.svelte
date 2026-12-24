@@ -36,17 +36,20 @@
 
 <style>
   .edge { --stands: 0px; --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
-  /* It ends a little past the screen, so no gap shows when the spring lands. */
-  [data-at='top'] { inset-block: calc(-1 * var(--space-nest)) auto; height: calc(var(--most) + var(--space-nest)); translate: 0 -100%; }
-  [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-nest)); height: calc(var(--most) + var(--space-nest)); translate: 0 100%; }
-  .above[data-at='bottom'] { height: calc(var(--most) + var(--height-row) + var(--space-gap) + var(--space-nest)); }
-  [data-at='right'] { inset-inline: auto calc(-1 * var(--space-nest)); width: calc(var(--reach-side) + var(--space-nest)); translate: 100%; }
-  [data-at='left'] { inset-inline: calc(-1 * var(--space-nest)) auto; width: calc(var(--reach-side) + var(--space-nest)); translate: -100%; }
-  [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
-  [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
-  [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
-  [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-nest))); }
+  /* It goes on past the screen as far as everything else that a blur has to see there, so it never ends in sight, also when the spring lands. */
+  [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
+  [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }
+  .above[data-at='bottom'] { height: calc(var(--most) + var(--height-row) + var(--space-gap) + var(--space-section)); }
+  [data-at='right'] { inset-inline: auto calc(-1 * var(--space-section)); width: calc(var(--reach-side) + var(--space-section)); translate: 100%; }
+  [data-at='left'] { inset-inline: calc(-1 * var(--space-section)) auto; width: calc(var(--reach-side) + var(--space-section)); translate: -100%; }
+  [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-section))); }
+  [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-section))); }
+  [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-section))); }
+  [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   .art { position: absolute; inset: 0; }
+  /* Only as far as the screen goes, so it stands in sight as a whole. */
+  [data-at='bottom'] > .art { bottom: var(--space-section); }
+  [data-at='top'] > .art { top: var(--space-section); }
   /* It shows through the dark, so words can be read on any picture. */
   img { opacity: var(--opacity-shade); display: block; width: 100%; height: 100%; object-fit: cover; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }

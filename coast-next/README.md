@@ -4,7 +4,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 
 - `for-you/`: the core structure of For You. Bones only.
 - `for-you/review/`: a panel for trying it, which switches layers on and off and lists every value. Not part of the page.
-- `caption/`: Caption, and all 22 kinds of notes as rows, on its own page. Its `vite.config.mjs` says how to run it.
+- `notes/`: the pill, Caption, and all 22 kinds of notes as rows, on a page of their own. Its `vite.config.mjs` says how to run it.
 
     bun run --bun vite --config coast-next/vite.config.mjs          # try it, port 4370
     bun run --bun vite build --config coast-next/vite.config.mjs    # static copy in coast-next/.preview

@@ -31,15 +31,18 @@ export function linkTo(scene: () => GlassScene | undefined) {
     get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
     /** There is glass to stay in step with. */
     get drawn() { const glass = scene(); return !!glass && !glass.error; },
-    /** Takes a step with every picture of the glass until it is done. Gives back a way to stop early. */
-    run(step: Step) {
+    /**
+     * Takes a step with every picture of the glass until it is done. Gives back a way to stop early.
+     * `places` is false for one that changes how something looks and not where anything is, which is less work.
+     */
+    run(step: Step, { places = true } = {}) {
       const glass = scene();
       if (glass) {
         const stop = glass.animate((_, dt) => {
           const on = step(dt);
           if (!on) stop();
           return on;
-        }, { movesLayout: true });
+        }, { movesLayout: places });
         return stop;
       }
       // Until there is glass, or when there is none, only the page moves.
@@ -154,12 +157,13 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean):
 }
 
 /** Hands a number to its CSS, in px, and glides there whenever it changes. */
-function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number): Attachment<HTMLElement> {
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}px`);
     $effect(() => {
       const next = read();
+      if (next === undefined) return;
       if (fresh || link.still) { fresh = false; clock.set(next); return write(); }
       clock.to(next, node);
       return link.run((dt) => { const on = clock.step(dt); write(); return on; });
@@ -167,16 +171,19 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
   };
 }
 
-/** Follows a finger down, and lets go past half of its own height. Let go sooner, it springs back. */
-function pullDown(link: Link, here: () => boolean, away: () => void): Attachment<HTMLElement> {
+/**
+ * Follows a finger down, and lets go past half of its own height. Let go sooner, it springs back.
+ * Up is for what glass holds: the glass itself stretches along, so nothing in it has to move.
+ */
+function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down' | 'up'): Attachment<HTMLElement> {
   return (node) => {
     const spring = createSpring(), { response, bounce } = motions.carry;
     let start: number | undefined, held = false, pulled = false, stop = () => {};
-    const write = (step: Step) => { stop(); stop = link.run((dt) => { const on = step(dt); node.style.translate = `0 ${spring.value.toFixed(2)}px`; return on; }); };
-    const down = (event: PointerEvent) => { pulled = false; if (event.isPrimary && event.button === 0) start = event.clientY - spring.value; };
+    const write = (step: Step) => { stop(); stop = link.run((dt) => { const on = step(dt); if (way === 'down') node.style.translate = `0 ${spring.value.toFixed(2)}px`; return on; }); };
+    const down = (event: PointerEvent) => { pulled = false; if (event.isPrimary && event.button === 0) start = event.clientY - (way === 'down' ? spring.value : 0); };
     const move = (event: PointerEvent) => {
       if (start === undefined) return;
-      const far = event.clientY - start;
+      const far = way === 'up' ? start - event.clientY : event.clientY - start;
       // A press that trembles is still a press.
       if (!held && far > node.offsetHeight / 8) { held = true; node.setPointerCapture(event.pointerId); }
       if (held) { springSet(spring, Math.max(0, far)); write(() => false); }
@@ -203,7 +210,7 @@ function pullDown(link: Link, here: () => boolean, away: () => void): Attachment
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
  * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a
- * finger pull something down and away, and `follow` keeps a length in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * finger pull something away, down or up, and `follow` keeps a length in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
@@ -211,7 +218,7 @@ export function useMotion() {
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
     fade: (here: () => boolean) => comeAndGo(link, answerClock(), fade, here),
     focus: (here: () => boolean) => comeAndGo(link, springClock('refocus'), focus, here),
-    pull: (here: () => boolean, away: () => void) => pullDown(link, here, away),
-    follow: (name: `--${string}`, read: () => number) => follow(link, springClock('refocus'), name, read),
+    pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),
   };
 }

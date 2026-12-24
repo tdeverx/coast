@@ -8,6 +8,7 @@
   import Ring from './Ring.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
+  import { useAnswer } from '../materials/answer.svelte';
   import { clock, type NoteContent } from './note';
 
   let { note, loud = false, material = 'fill', more = 0 }: {
@@ -20,12 +21,13 @@
     /** How many wait behind it. */
     more?: number;
   } = $props();
+  const answer = useAnswer(() => !!note.open, () => false);
   const faces = $derived(note.faces?.slice(0, 3) ?? []);
 </script>
 
 <div class="note" class:loud>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
-  {#if note.open}<button class="open" type="button" aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
+  {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own">{@render note.own()}</div>{/if}
   <div class="row">
   <div class="lead">
@@ -62,7 +64,10 @@
   }
   /* In a surface it fills that surface, corner included. */
   .note:not(.loud) > .open { --corner: calc(var(--outer-corner, var(--radius)) + var(--space-nest)); }
-  @media (hover: hover) { .open:hover { background: var(--fill-hover); } }
+  .open[data-answer] { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent); }
+  .open[data-answer='1'] { --steps: 1; }
+  .open[data-answer='2'] { --steps: 2; }
+  .open[data-answer='3'] { --steps: 3; }
   .lead { position: relative; display: flex; flex: none; }
   .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }

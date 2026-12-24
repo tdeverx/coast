@@ -12,6 +12,7 @@ import type {
   Material,
   Shape,
   SurfaceFrame,
+  SurfacePlace,
 } from "../protocol";
 import { Atlas } from "./atlas";
 import { Backlog } from "./backlog";
@@ -109,6 +110,8 @@ const UNDER_GLASS_MS = 400;
 const HIDDEN_MS = 400;
 /** A frame of its own for them waits this long, ms, for one the page sends to go along with. */
 const HIDDEN_ALONE_MS = 50;
+/** Coast: the most the page is painted past the screen, CSS px. More than the strongest blur needs, and a bound on what it costs. */
+const PAST_MOST = 96;
 /** The blur hides glass under it that moved less than this many sigma. Coast: upstream has 0.5, which shows on a slide. */
 const HIDDEN_SHIFT = 0.05;
 
@@ -367,6 +370,10 @@ export class Renderer {
   private readonly facts = new Map<number, Facts>();
   private page: Layer = { target: null, signature: "", valid: [], usedAt: 0, paintedAt: -Infinity };
   private layers: Layer[] = [];
+  /** Coast: how far the picture of the page goes on past the screen, CSS px. It only grows, a new size makes everything again. */
+  private past = 0;
+  /** Coast: where a row or column of the page waits to be repeated (see `repeatPast`). */
+  private line: { row: Target; column: Target } | null = null;
   private sceneWidth = 0;
   private sceneHeight = 0;
   private scrollVersion = 0;
@@ -547,6 +554,7 @@ export class Renderer {
     this.list.invalidate();
     this.page = { target: null, signature: "", valid: [], usedAt: 0, paintedAt: -Infinity };
     this.layers = [];
+    this.line = null;
     this.sceneWidth = 0;
     this.sceneHeight = 0;
     for (const slot of this.slots.values()) {
@@ -642,8 +650,20 @@ export class Renderer {
     this.frameIndex += 1;
     gpu.frost.beginFrame();
 
-    const { width: vw, height: vh, dpr } = frame.viewport;
-    if (vw <= 0 || vh <= 0) return timings;
+    const { width: seenWidth, height: seenHeight, dpr } = frame.viewport;
+    if (seenWidth <= 0 || seenHeight <= 0) return timings;
+    // Coast: the page is painted past the edges of the screen, as far as the strongest blur in sight
+    // can reach, so what stands just outside is in it. Everything below counts from that corner.
+    for (const surface of frame.surfaces) this.past = Math.max(this.past, Math.min(PAST_MOST, Math.ceil(this.factsFor(surface).material.frostReach / 16) * 16));
+    const past = this.past;
+    const vw = seenWidth + 2 * past;
+    const vh = seenHeight + 2 * past;
+    const seen: Box = [past, past, past + seenWidth, past + seenHeight];
+    const shifted = <T extends SurfacePlace>(place: T): T => ({ ...place, screen: { ...place.screen, x: place.screen.x + past, y: place.screen.y + past } });
+    const surfaces = frame.surfaces.map(shifted);
+    // Where there is no page any more, its last px repeats, as it does past the edge of the picture.
+    const [pageLeft, pageTop, pageRight, pageBottom] = frame.viewport.page ?? [0, 0, seenWidth, seenHeight];
+    const page: Box = [Math.max(0, pageLeft + past), Math.max(0, pageTop + past), Math.min(vw, pageRight + past), Math.min(vh, pageBottom + past)];
     // The backdrop is at device resolution unless the viewport is larger than a texture can be.
     const scale = Math.min(dpr, this.maxTexture / vw, this.maxTexture / vh);
     const pw = Math.max(1, Math.round(vw * scale));
@@ -657,7 +677,7 @@ export class Renderer {
 
     // Display list and per-frame tables. The display list rewrites its offsets every frame, so
     // they are kept in `lastOffsets`, which only changes when they do.
-    const scrolled = this.list.scrollOffsets(frame.scroll);
+    const scrolled = this.list.scrollOffsets(frame.scroll, past);
     if (!sameFloats(scrolled, this.lastOffsets)) {
       this.scrollVersion += 1;
       if (this.lastOffsets.length !== scrolled.length)
@@ -665,8 +685,8 @@ export class Renderer {
       this.lastOffsets.set(scrolled);
     }
     const offsets = this.lastOffsets;
-    this.list.assignAnchors(frame.surfaces, offsets);
-    this.list.assignAnchors(frame.offscreen, offsets);
+    this.list.assignAnchors(surfaces, offsets);
+    this.list.assignAnchors(frame.offscreen.map(shifted), offsets);
 
     // 1. Plan. A surface that neither shows nor reads anything on screen is left out: it changes
     // nothing anyone sees, and nothing else depends on it. Its placeholder (and any the page
@@ -677,11 +697,11 @@ export class Renderer {
     // Of the glass nobody sees that is behind, whose turn it is, and who comes after.
     let turn: { readonly plan: Plan; readonly slot: Slot } | null = null;
     let next = Infinity;
-    for (const surface of frame.surfaces) {
+    for (const surface of surfaces) {
       const slot = this.slots.get(surface.id);
       if (!slot) continue;
       const facts = this.factsFor(surface);
-      const plan = planSurface(surface, facts, this.list.ownerSpan(surface.id), view, dpr);
+      const plan = planSurface(surface, facts, this.list.ownerSpan(surface.id), view, seen, dpr);
       if (isEmpty(plan.shows) && isEmpty(plan.paint)) continue;
       planned.add(surface.id);
       // What was never drawn is drawn at once: it may show any moment.
@@ -757,10 +777,11 @@ export class Renderer {
         hash.text(scrolledTo);
         hash.exact(pw);
         hash.exact(ph);
+        for (const side of page) hash.exact(side);
         hash.finish();
         levels.push({
           key: "page",
-          signature: `${this.list.pageVersion}:${scrolledTo}:${pw}x${ph}`,
+          signature: `${this.list.pageVersion}:${scrolledTo}:${pw}x${ph}:${page.join()}`,
           lo: hash.lo,
           hi: hash.hi,
           layer: this.page,
@@ -819,10 +840,10 @@ export class Renderer {
       // Past the viewport's edges the backdrop repeats its last px, so glass that reads across an
       // edge changes as it moves against it.
       const { reach } = plan;
-      hash.exact(reach[0] < 0 ? steps(-screen.x * scale) : NaN);
-      hash.exact(reach[1] < 0 ? steps(-screen.y * scale) : NaN);
-      hash.exact(reach[2] > vw ? steps((vw - screen.x) * scale) : NaN);
-      hash.exact(reach[3] > vh ? steps((vh - screen.y) * scale) : NaN);
+      hash.exact(reach[0] < page[0] ? steps((page[0] - screen.x) * scale) : NaN);
+      hash.exact(reach[1] < page[1] ? steps((page[1] - screen.y) * scale) : NaN);
+      hash.exact(reach[2] > page[2] ? steps((page[2] - screen.x) * scale) : NaN);
+      hash.exact(reach[3] > page[3] ? steps((page[3] - screen.y) * scale) : NaN);
       hash.exact(pw / vw);
       hash.exact(ph / vh);
       hash.exact(screen.width);
@@ -974,7 +995,7 @@ export class Renderer {
     for (const plan of drawn) if (plan.set.shapes.length) gpu.glass.prepare(plan.set, false, (plan.facts.material.material.progressiveBlur ?? 0) > 0);
     gpu.painter.sync(this.list, this.atlas, this.list.clipVersion);
     gpu.painter.setFrame(offsets, this.scrollVersion, () =>
-      this.ownerTable(frame.surfaces, offsets),
+      this.ownerTable(surfaces, offsets),
     );
     const spots = this.place(drawn, regions, casts);
     // Used only when the dirty surfaces don't all fit the GL canvas at once (then spots is empty).
@@ -1040,7 +1061,7 @@ export class Renderer {
       const group = groups[index];
       if (!level || !group) continue;
       started = performance.now();
-      if (index === 0) this.ensurePage(gpu, level, wanted[0] ?? [], scale, view);
+      if (index === 0) this.ensurePage(gpu, level, wanted[0] ?? [], scale, view, page);
       else if (level.key !== levels[index - 1]?.key) {
         this.ensureLayer(
           gpu,
@@ -1151,6 +1172,9 @@ export class Renderer {
     this.kept.clear();
     this.facts.clear();
     deleteTarget(gl, this.page.target);
+    deleteTarget(gl, this.line?.row);
+    deleteTarget(gl, this.line?.column);
+    this.line = null;
     for (const layer of this.layers) deleteTarget(gl, layer?.target);
     this.page = { target: null, signature: "", valid: [], usedAt: 0, paintedAt: -Infinity };
     this.layers = [];
@@ -1190,6 +1214,9 @@ export class Renderer {
       this.starting = null;
     }
     deleteTarget(gl, this.page.target);
+    deleteTarget(gl, this.line?.row);
+    deleteTarget(gl, this.line?.column);
+    this.line = null;
     for (const layer of this.layers) deleteTarget(gl, layer?.target);
     for (const slot of this.slots.values()) deleteTarget(gl, slot.labels);
     this.atlas.dispose();
@@ -1200,6 +1227,9 @@ export class Renderer {
   private resizeScene(width: number, height: number): void {
     this.forgetMeasurements(this.gpu);
     deleteTarget(this.gl, this.page.target);
+    deleteTarget(this.gl, this.line?.row);
+    deleteTarget(this.gl, this.line?.column);
+    this.line = null;
     for (const layer of this.layers) deleteTarget(this.gl, layer?.target);
     this.page = { target: null, signature: "", valid: [], usedAt: 0, paintedAt: -Infinity };
     this.layers = [];
@@ -1378,7 +1408,7 @@ export class Renderer {
   }
 
   /** Paint the page into `level`'s layer where `need` asks. */
-  private ensurePage(gpu: Gpu, level: Level, need: Region, scale: number, view: Box): void {
+  private ensurePage(gpu: Gpu, level: Level, need: Region, scale: number, view: Box, page: Box): void {
     const layer = level.layer;
     const current = layer.signature === level.signature && layer.target !== null;
     const missing = current ? need.filter((box) => !covers(layer.valid, box)) : need;
@@ -1407,11 +1437,40 @@ export class Renderer {
         { space: 0, localOrigin: [0, 0], scale, region: pixels },
         this.atlas,
       );
+      this.repeatPast(layer.target, pixels, toPixels(page, scale, this.sceneWidth, this.sceneHeight));
       painted.push(pixelsToCss(pixels, scale));
     }
     // Only what was painted: frost and the levels above read no pixel outside it.
     layer.valid = withPainted(current ? layer.valid : [], painted);
     layer.signature = level.signature;
+  }
+
+  /** Coast: past the end of the page, its last row or column goes on, in the `box` just painted. */
+  private repeatPast(target: Target, box: Box, page: Box): void {
+    const gl = this.gl;
+    const [x0, y0, x1, y1] = box;
+    const strips: [from: Box, to: Box][] = [];
+    if (y0 < page[1] && y1 > page[1]) strips.push([[x0, page[1], x1, page[1] + 1], [x0, y0, x1, page[1]]]);
+    if (y1 > page[3] && y0 < page[3]) strips.push([[x0, page[3] - 1, x1, page[3]], [x0, page[3], x1, y1]]);
+    // The corners go along with the sides.
+    if (x0 < page[0] && x1 > page[0]) strips.push([[page[0], y0, page[0] + 1, y1], [x0, y0, page[0], y1]]);
+    if (x1 > page[2] && x0 < page[2]) strips.push([[page[2] - 1, y0, page[2], y1], [page[2], y0, x1, y1]]);
+    if (!strips.length) return;
+    // One row of a texture cannot be copied to another part of the same one.
+    const line = (this.line ??= { row: createTarget(gl, this.sceneWidth, 1), column: createTarget(gl, 1, this.sceneHeight) });
+    const state = drawState(gl);
+    const copy = (from: Target, source: Box, to: Target, place: Box) => {
+      state.unclip();
+      state.framebuffer(to.framebuffer);
+      state.readFrom(from.framebuffer);
+      gl.blitFramebuffer(...source, ...place, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    };
+    for (const [from, to] of strips) {
+      const flat = from[3] - from[1] === 1, kept = flat ? line.row : line.column;
+      const there: Box = flat ? [from[0], 0, from[2], 1] : [0, from[1], 1, from[3]];
+      copy(target, from, kept, there);
+      copy(kept, there, target, to);
+    }
   }
 
   private ensureLayer(
@@ -2016,6 +2075,8 @@ function planSurface(
   facts: Facts,
   span: Box | null,
   view: Box,
+  /** What of it is on the screen. */
+  seen: Box,
   dpr: number,
 ): Plan {
   const scale = surfaceScale(surface);
@@ -2027,19 +2088,21 @@ function planSurface(
   const paint = frostReach > 0 ? intersect(expand(read, frostReach), view) : read;
   const reach = frostReach > 0 ? expand(reads, frostReach) : reads;
   const [top, right, bottom, left] = surface.bleed;
-  const around = ([t, r, b, l]: SurfaceFrame["bleed"]) =>
+  const around = ([t, r, b, l]: SurfaceFrame["bleed"], within = seen) =>
     intersect(
       toScreen(surface, scale, [-l, -t, surface.size.width + r, surface.size.height + b]),
-      view,
+      within,
     );
   const footprint = around(surface.bleed);
   const shows = surface.cast ? union(footprint, around(surface.cast)) : footprint;
+  // What glass above may read of it, also past the screen.
+  const whole = surface.cast ? union(around(surface.bleed, view), around(surface.cast, view)) : around(surface.bleed, view);
   const cssWidth = surface.size.width + left + right;
   const cssHeight = surface.size.height + top + bottom;
   const width = placeholderSize(cssWidth, dpr);
   const height = placeholderSize(cssHeight, dpr);
   return {
-    ink: span ? intersect(toScreen(surface, scale, union(facts.draw, span)), shows) : shows,
+    ink: span ? intersect(toScreen(surface, scale, union(facts.draw, span)), whole) : whole,
     shows,
     surface,
     facts,
