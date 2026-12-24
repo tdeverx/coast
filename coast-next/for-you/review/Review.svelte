@@ -17,7 +17,7 @@
 
 {#snippet state(words: string)}<Swap what={words}>{#snippet children(now)}<Text role="small" quiet>{now}</Text>{/snippet}</Swap>{/snippet}
 
-<Dock at="left">
+<Dock at="left" above>
   {#if open}
     <Surface material="glass" size="panel" nest>
       <Swap what={view}>{#snippet children(view)}<Scroll label={view}>
