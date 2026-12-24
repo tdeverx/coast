@@ -1,0 +1,23 @@
+<!-- Seven nights, each as tall as the evening. What you plan becomes the night. -->
+<script lang="ts" module>
+  export type Night = { day: number; date: Date; things: { id: string; art: string; look?: string; name: string; note: string; faces?: string[]; plan: boolean }[]; now: boolean };
+</script>
+<script lang="ts">
+  import { useMoves } from '../../../system/feel';
+  let { nights, over = null, on = null, ready = false, roomy = false, onpick }: { nights: Night[]; over?: number | null; on?: number | null; /** Something is in your hand. */ ready?: boolean; roomy?: boolean; onpick?: (day: number, e: MouseEvent) => void } = $props(); const moves = useMoves();
+  const names = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long' });
+</script>
+<div class="nights" class:ready class:roomy>{#each nights as d (d.day)}<div class="night" data-day={d.day} data-night={d.day} class:over={over === d.day} class:on={on === d.day} class:now={d.now} class:free={!d.things.length}>
+  {#each d.things.slice(0, 3) as t (t.id)}<span class="thing" in:moves.pop><img class="art" src={t.art} alt="" draggable="false" style:filter={t.look} /><span class="said"><b>{t.name}</b>{#if roomy}<small>{t.note}</small>{/if}</span>{#if t.faces?.length}<span class="faces">{#each t.faces.slice(0, 3) as f}<img src={f} alt="" />{/each}</span>{/if}</span>{/each}
+  <span class="date"><em>{d.date.toLocaleDateString('en-GB', { weekday: 'short' })}</em><strong>{d.date.getDate()}</strong></span>
+  {#if onpick && (ready || roomy)}<button type="button" data-own aria-label={`${ready ? 'Plan it for' : 'Open'} ${names(d.date)}`} onclick={e => onpick(d.day, e)}></button>{/if}
+</div>{/each}</div>
+<style>
+  .nights { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; } .night { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; border-radius: 10px; overflow: hidden; background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .025)); transition: scale var(--move), background .2s; } .thing { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 6px; } .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .thing::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .1) 40%, rgb(0 0 0 / .72)); } .thing:first-child::after { background: linear-gradient(rgb(0 0 0 / .5), transparent 40%, rgb(0 0 0 / .72)); }
+  .date { position: absolute; z-index: 2; left: 10px; top: 9px; display: grid; text-shadow: 0 1px 6px rgb(0 0 0 / .6); } em { font: 700 12px/16px var(--font-sans); color: rgb(255 255 255 / .82); } .date strong { font: 850 22px/24px var(--font-sans); letter-spacing: -.03em; } .now .date strong { background: #fff; color: #0b0d13; border-radius: 99px; padding: 2px 8px; margin: 2px 0 0 -5px; font-size: 18px; line-height: 20px; text-shadow: none; } .said { position: absolute; z-index: 1; inset: auto 10px 10px; display: grid; } .said b { font: 750 13px/16px var(--font-sans); text-wrap: balance; overflow-wrap: break-word; hyphens: auto; } small { font: 600 12px/16px var(--font-sans); color: rgb(255 255 255 / .8); margin-top: 2px; }
+  .faces { position: absolute; z-index: 1; right: 8px; top: 12px; display: flex; flex-direction: column; } .thing:not(:first-child) .faces { display: none; } .faces img { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(10 12 18 / .8); } .faces img + img { margin-top: -6px; }
+  .ready .night { background: rgb(255 255 255 / .14); } .night.over, .night.on { box-shadow: 0 0 0 2px #fff; z-index: 2; } .night.over { background: rgb(255 255 255 / .3); scale: 1.03; } button { position: absolute; z-index: 3; inset: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+  .roomy { gap: 6px; } .roomy .night { border-radius: 16px; } .roomy .said b { font-size: 15px; line-height: 18px; } .roomy .date strong { font-size: 28px; line-height: 32px; }
+  @container (max-width: 600px) { .said b { font-size: 11px; line-height: 13px; } .date { left: 6px; } .said { inset-inline: 6px 4px; } .faces { display: none; } .date strong { font-size: 18px; } .now .date strong { font-size: 15px; padding: 1px 6px; } }
+  @container (max-width: 520px) { .roomy.nights { grid-template: repeat(7, minmax(0, 1fr)) / 1fr; } .roomy .night { flex-direction: row; } .roomy .thing::after { background: linear-gradient(90deg, rgb(0 0 0 / .7), transparent 60%) !important; } .roomy .date { left: 12px; } .roomy .said { inset: auto 10px 10px 64px; } .roomy .said b { font-size: 14px; } }
+</style>

@@ -1,0 +1,13 @@
+<!-- When you will finish. Behind you, what you did each day. Ahead, what each day would have to hold: pull the end
+     closer and the days fill up. -->
+<script lang="ts">
+  import Slices from './Slices.svelte';
+  let { past, left, finish = $bindable(), pulling = $bindable(false), art, most, flush = false, on = null, until = 44, label, said }: { past: number[]; /** Still to do. */ left: number; /** Days from today. */ finish: number; pulling?: boolean; art: string; most: number; flush?: boolean; on?: number | null; until?: number; label: string; said: string } = $props();
+  let w = $state(400); const n = $derived(past.length + until), each = $derived(left / finish), cols = $derived([...past.map(v => ({ v })), ...Array.from({ length: until }, (_, i) => ({ v: i < finish ? each : 0, ghost: true, off: i >= finish }))]);
+  let box: HTMLElement; const at = $derived((past.length + finish) / n * 100);
+  const set = (v: number) => finish = Math.max(3, Math.min(until, Math.round(v)));
+</script>
+<div class="pace" bind:this={box} bind:clientWidth={w}><Slices cols={cols.map(c => ({ v: c.v, ghost: 'ghost' in c }))} one={art} top={most} gap={w > 700 ? 4 : 2} {flush} on={on} />
+  <i class="today" style:left={`${past.length / n * 100}%`}></i>
+  <button type="button" data-own data-own-drag class="end" class:pulling role="slider" aria-label={label} aria-valuemin="3" aria-valuemax={until} aria-valuenow={finish} aria-valuetext={said} style:left={`${at}%`} onpointerdown={e => { e.stopPropagation(); pulling = true; e.currentTarget.setPointerCapture(e.pointerId); }} onpointermove={e => { if (!pulling) return; const r = box.getBoundingClientRect(); set((e.clientX - r.left) / r.width * n - past.length); }} onpointerup={() => pulling = false} onpointercancel={() => pulling = false} onclick={e => e.stopPropagation()} onkeydown={e => { if (e.key === 'ArrowLeft') set(finish - 1); if (e.key === 'ArrowRight') set(finish + 1); }}><i></i></button></div>
+<style>.pace { position: absolute; inset: 0; } .today { position: absolute; inset-block: 0; width: 1px; background: rgb(255 255 255 / .5); pointer-events: none; } .end { position: absolute; z-index: 2; inset-block: 0; width: 36px; margin-left: -18px; border: 0; padding: 0; background: none; cursor: ew-resize; touch-action: none; } .end::before { content: ''; position: absolute; left: 17px; inset-block: 0; width: 2px; background: #fff; } .end i { position: absolute; left: 12px; top: calc(50% - 17px); width: 12px; height: 34px; border-radius: 99px; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / .5); transition: scale var(--move); } .end:hover i, .pulling i { scale: 1.15; } </style>

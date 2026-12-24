@@ -1,0 +1,4 @@
+import type { Cell } from '../kit/MonthGrid.svelte'; import type { Night } from '../kit/Nights.svelte'; import { TODAY, type Day } from './time';
+/** Months count on from January 2026, so 12 is the next one. */
+export const monthCells = (days: Day[], m: number): Cell[] => days.filter(d => d.date.getMonth() + (d.date.getFullYear() - 2026) * 12 === m).map(d => { const t = d.when === 'today' ? d.things.find(x => x.state !== 'done') ?? d.things[0] : d.things[0]; return { day: d.n, date: d.date, art: t?.art, look: t?.look, more: Math.max(0, d.things.length - 1), when: d.when, faces: t?.faces, name: t?.name }; });
+export const nights = (days: Day[], from: number): Night[] => days.slice(from, from + 7).map(d => ({ day: d.n, date: d.date, now: d.n === TODAY, things: d.things.filter(t => d.n < TODAY || t.state !== 'done').map(t => ({ id: t.id, art: t.art, look: t.look, name: t.name, note: t.note, faces: t.faces, plan: t.state === 'plan' })) }));

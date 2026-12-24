@@ -1,0 +1,15 @@
+<!-- Not part of Coast: flip between takes, and try the open questions. -->
+<script lang="ts">
+  import Button from '../../../components/Button.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import { liquidGlass } from '../../../components/internal/glass.ts'; import { useMoves } from '../../../system/feel'; import { takes, useStats, type Full } from '../wall.svelte'; import type { Surround } from '../kit/surround';
+  const coast = useStats(), moves = useMoves(); let open = $state(false), box: HTMLElement; const choose = (v: string) => { coast.surround = v as Surround; history.replaceState(null, '', `#${v}`); };
+  const where = $derived(({ stats: 'stats', calendar: 'calendar' } as Record<string, string>)[coast.app.now.page.kind] ?? 'wall'), go = (v: string) => { open = false; if (v === 'wall') { coast.away = false; coast.app.home(); coast.left = false; coast.dash = true; coast.open(); } else coast.fullPage((v === 'stats' ? { kind: 'stats' } : { kind: 'calendar', view: 'month' }) as Full); };
+</script>
+<svelte:window onpointerdown={e => { if (open && !box.contains(e.target as Node)) open = false; }} />
+<div class="controls" bind:this={box}>
+  {#if open}<div class="card" in:moves.pop out:moves.pop><p>{takes.find(t => t.id === coast.surround)!.line}</p><section><h3>Go to</h3><SegmentedControl label="Go to" value={where} onchange={go} options={[{ value: 'wall', label: 'Widgets' }, { value: 'stats', label: 'Stats' }, { value: 'calendar', label: 'Calendar' }]} /></section><section><h3>The sidebar is made of</h3><SegmentedControl label="The sidebar is made of" value={coast.board ? 'board' : 'rows'} onchange={v => { coast.board = v === 'board'; coast.side.home(); coast.open(); }} options={[{ value: 'rows', label: 'Rows' }, { value: 'board', label: 'Widgets' }]} /></section></div>{/if}
+  <div class="bar"><i use:liquidGlass={{ variant: 'clear' }}></i><SegmentedControl label="Take" value={coast.surround} onchange={choose} options={takes.map(t => ({ value: t.id, label: t.name }))} /><Button actionSize="small" iconShape="circle" finish="clear" contentSpec={{ icon: 'sliders', label: 'What is different, and what is still open' }} onclick={() => open = !open} /></div>
+</div>
+<style>
+  .controls { position: fixed; z-index: 90; left: 50%; bottom: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 8px; } .bar { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 99px; } .bar i { position: absolute; inset: 0; border-radius: inherit; background: rgb(12 14 20 / .72); backdrop-filter: blur(12px); } .bar > :global(:not(i)) { position: relative; }
+  .card { width: min(360px, calc(100vw - 32px)); box-sizing: border-box; display: grid; gap: 20px; padding: 20px; border-radius: 24px; background: rgb(14 16 22 / .97); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .6); transform-origin: 50% 100%; } p { font: 650 14px/20px var(--font-sans); } section { display: grid; gap: 8px; } h3 { font: var(--detail); color: var(--quiet-ink); }
+</style>
