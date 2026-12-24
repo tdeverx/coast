@@ -21,6 +21,3 @@ export const reactions: Reaction[] = [
   { sign: '❤️', label: 'Love' }, { sign: '😂', label: 'Laugh' }, { sign: '😮', label: 'Wow' },
   { sign: '😢', label: 'Sad' }, { sign: '👏', label: 'Applause' }, { sign: '🔥', label: 'Fire' },
 ];
-
-/** Two lines in a row from the same person flow into one drop. */
-export const sameVoice = (a?: ChatLine, b?: ChatLine) => !!a && !!b && a.from?.name === b.from?.name;

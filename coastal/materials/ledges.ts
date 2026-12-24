@@ -1,5 +1,6 @@
 import { layers } from '../tokens/layers';
 import { hides, type Cover } from './marks';
+import { ramp } from './materials';
 import { makeLedge, type Ledge, type Weather } from './weather';
 
 /** Where the page itself is, and what stands on a blur, where no weather gets to. */
@@ -7,7 +8,7 @@ const names = layers.map(({ name }) => name as string);
 export const PAGE = names.indexOf('content');
 const SHELTERED = names.indexOf('hub');
 
-type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; ledge?: Ledge; to?: Cover['to'] };
+type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; reach?: HTMLElement; ledge?: Ledge; to?: Cover['to'] };
 const boxOf = (node: Element) => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
 
 /** How round a box is, as a circle that touches the corner in the same place. See tokens/corners.css. */
@@ -46,7 +47,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
         const over: HTMLElement[] = [];
         for (let at: HTMLElement | null = node; at && !at.dataset.layer; at = at.parentElement) over.push(at);
         found.push({
-          node, layer, over, corner: strip ? 0 : cornerOf(node),
+          node, layer, over, reach: node.closest('.fade.late[data-edge=top]')?.querySelector<HTMLElement>(':scope > [data-reach]') ?? undefined, corner: strip ? 0 : cornerOf(node),
           to: strip ? (node.parentElement!.dataset.at as Cover['to']) : undefined,
           ledge: strip || layer === SHELTERED ? undefined : before.get(node)?.ledge ?? makeLedge(layer, weather.now),
         });
@@ -61,17 +62,22 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       const now = performance.now();
       if (stale && now - asked > 250) { asked = now; look(); }
       const covers: Cover[] = [];
-      for (const { node, layer, over, corner, ledge, to } of found) {
+      for (const { node, layer, over, reach, corner, ledge, to } of found) {
         const box = boxOf(node);
         // Far off the screen, where it is says enough.
         const seen = box.width > 0 && box.y < weather.height && box.y + box.height > 0 && box.x < weather.width && box.x + box.width > 0;
         let share = seen && node.checkVisibility({ visibilityProperty: true }) ? 1 : 0;
         // What fades does so in its own style, see `linked.svelte.ts`.
         if (share) for (const { style } of over) if (style.opacity) share *= Number(style.opacity);
+        // How far it is on its way out at the top of a `Fade`.
+        let out = 0;
+        if (share && reach) { const { y, height } = boxOf(reach); if (height) out = 1 - (box.y - y) / height; }
+        share *= 1 - ramp(out);
         if (share && layer !== PAGE) covers.push({ box, corner, layer, share, to });
         if (!ledge) continue;
+        // What lies on it stays sharp, so it is gone before that is out of focus.
         weather.place(ledge, box, layer === PAGE);
-        ledge.corner = corner; ledge.share = seen ? share : 1;
+        ledge.corner = corner; ledge.share = seen ? (out > 0 ? share * (1 - ramp(2 * out)) : share) : 1;
       }
       for (const { ledge } of found) if (ledge) {
         const x = ledge.box.x + ledge.box.width / 2;

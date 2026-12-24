@@ -10,7 +10,7 @@
   import Badge from '../elements/Badge.svelte';
   import Bubble from '../elements/Bubble.svelte';
   import Button from '../elements/Button.svelte';
-  import { reactions as usual, sameVoice, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
+  import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -171,10 +171,11 @@
   <Fade edge="top" late blurs={tall}><div class="stand"><Group>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <div class="said" role="log" aria-label="Chat" {@attach (node) => pointed(node, (is) => { over = is; })}>
-        {#each rows as { line, out, up }, i (line.id)}
-          {@const next = rows[i + 1]?.line}
-          <div class="row" class:close={sameVoice(line, next)} {@attach follow('--high', () => (up ? highs[line.id] ?? 0 : 0), 'push')}>
-            <div class="line" {@attach measure(line.id)}><Bubble {line} {you} {at} connected={!out} pressed={about === line.id} onjoin={() => joined(line.id)} onclick={() => pick(line)} /></div>
+        {#each rows as { line, out, up } (line.id)}
+          <!-- By itself, so that a change to the line doesn't make it lose its height and spring back to it. -->
+          {@const id = line.id}
+          <div class="row" {@attach follow('--high', () => (up ? highs[id] ?? 0 : 0), 'push')}>
+            <div class="line" {@attach measure(id)}><Bubble {line} {you} {at} connected={!out} pressed={about === line.id} onjoin={() => joined(line.id)} onclick={() => pick(line)} /></div>
           </div>
         {/each}
       </div>
@@ -182,7 +183,7 @@
         <div bind:this={home}><Surface material="glass" size="panel" shape="pill" nest holds connected={away} label={open ? 'Write' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open} onclick={() => { if (view === 'pick') return; write(); }}>
           <div class="in">
             <Swap id={view} what={{ view }} fit>{#snippet children({ view })}
-              {#if view === 'rest'}<div class="rest" data-ends><Icon name="chat" />{#if unseen}<Badge count={unseen} />{/if}</div>
+              {#if view === 'rest'}<div class="rest" data-ends>{#if unseen}<Badge icon="chat" count={unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if view === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label={about ? 'React to this' : 'React'}>{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
@@ -226,7 +227,6 @@
   /* It is nothing at first and pushes the others up as it comes. What is in it hangs from its top, so it starts out in the pill. */
   .row { --high: 0px; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
   .line { height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
-  .close > .line { padding-block-end: var(--space-tight); }
   .foot { display: grid; }
   .in { display: flex; align-items: end; }
   /* One control high at rest, as the pill in the other corner. */
@@ -235,6 +235,9 @@
   .pick { justify-content: space-between; }
   /* A whole control in the line. At rest it is as big as your picture in the other corner, with as little round it. */
   .end { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); flex: none; margin-block: calc(-1 * var(--less)); margin-inline: var(--space-nest) calc(-1 * var(--less)); }
+  /* The button stands at the edge the pill does, under the pictures. */
+  [data-at='left'] .in { flex-direction: row-reverse; }
+  [data-at='left'] .end { margin-inline: calc(-1 * var(--less)) var(--space-nest); }
   textarea { flex: 1; min-width: 0; max-height: calc(2 * var(--size-control)); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
   ::placeholder { color: inherit; opacity: 1; }
 </style>
