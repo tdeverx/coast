@@ -1,0 +1,12 @@
+import { kinds } from '../card/badges';
+import type { People } from '../people/people.svelte';
+import { connected, logins } from './services';
+import { yours } from './yours';
+
+/** What stands over a page in the settings, by how you got there. `server` for the pages in Backstage. */
+export function titleOf(path: string[], people: People, server = false): string {
+  const [tab, id, further] = path;
+  if (!id) return yours.find((one) => one.id === tab)?.label ?? 'Settings';
+  if (further === 'jellyfin') return 'Jellyfin';
+  return people.one(id)?.name ?? people.group(id)?.name ?? (server ? connected : logins).find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? (id === 'mix' ? 'Your own mix' : 'Automation');
+}

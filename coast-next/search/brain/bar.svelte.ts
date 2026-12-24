@@ -1,7 +1,7 @@
 // What the bar knows and does. No looks in here, only what kind of cell something is.
 import { getContext, setContext, tick, type ComponentProps } from 'svelte';
 import { rankSearch } from '../../../src/lib/search';
-import { Settings, statuses, type Setting } from '../../settings/list.svelte';
+import { all, server, Settings, statuses, yours, type Found } from '../../settings/list.svelte';
 import type { IconName, Segmented } from '../../../coastal';
 import { about, iconOf, pageIcons, people, sourceOf, title, titles, universes, worlds, type Medium, type PageName, type Title } from './library';
 
@@ -37,7 +37,8 @@ export type Item = {
   stay?: boolean;
 };
 type Person = (typeof people)[number];
-export type At = { world: string; page: string; title?: string };
+/** `path` is how deep, for a place with places in it. */
+export type At = { world: string; page: string; title?: string; path?: string[] };
 
 const spans = { tile: 1, half: 2, line: 4, row: 4, banner: 4 };
 const verbs: Record<string, 'play' | 'later' | 'party'> = { play: 'play', watch: 'play', listen: 'play', read: 'play', resume: 'play', later: 'later', save: 'later', party: 'party' };
@@ -53,6 +54,9 @@ export class Bar {
   asked = $state<string[]>([]);
   /** The same ones, with the same names, as in the sidebar. */
   shared = new Settings();
+  /** Whether whoever looks gets to a setting, and what goes there. A page that has the settings somewhere says so. */
+  reaches = (path: string[]) => path[0] === 'you';
+  leads: ((path: string[]) => void) | undefined;
   set = $state({ quiet: false, intros: false, quality: 'Auto', volume: 60 });
   playing = $state<Title>();
   /** The answer to what was just done, for a moment, in the bar itself. */
@@ -80,7 +84,7 @@ export class Bar {
     });
     return lines;
   });
-  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? this.at.page : this.at.page, world: worlds.find((world) => world.id === this.at.world)! });
+  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? this.at.page : this.at.page, world: worlds.find((world) => world.id === this.at.world) ?? { name: 'Backstage' } });
 
   show = async () => {
     if (this.open) return this.input?.focus();
@@ -214,16 +218,21 @@ export class Bar {
     next: () => this.pages(id),
     within: id === 'universes' ? undefined : (text) => [...this.pages(id).filter((item) => matches(item.name, text)), ...this.media(text, id)],
   }));
-  /** Several out of a list is more than fits in the bar, so that one is only in the sidebar. */
-  asSetting = (setting: Setting) => {
-    const { id, label: name, icon, also } = setting, now = this.shared.now, set = (value: string | number | boolean) => (now[id] = value);
-    if (setting.kind === 'several' || this.shared.off(setting)) return [];
-    const control: Control = setting.kind === 'switch' ? { type: 'switch', on: now[id] as boolean, set }
-      : setting.kind === 'slider' ? { type: 'slider', value: now[id] as number, set }
-      : { type: 'choice', value: now[id] as string, options: setting.options, set };
-    return [{ id, name, icon, also, control }];
+  /** What takes a word, a number or a long list is set where it stands, and so is what asks first. */
+  asSetting = (setting: Found): Omit<Item, 'kind' | 'fit'>[] => {
+    const { id, label: name, icon, also, path } = setting, now = this.shared.now, set = (value: string | number | boolean) => (now[id] = value);
+    if (!this.reaches(path)) return [];
+    const control: Control | undefined = this.shared.off(setting) || setting.ask ? undefined : setting.kind === 'switch' ? { type: 'switch', on: now[id] as boolean, set }
+      : setting.kind === 'slider' && !setting.max ? { type: 'slider', value: now[id] as number, set }
+      : setting.kind === 'choice' && setting.options.length <= 3 ? { type: 'choice', value: now[id] as string, options: setting.options, set } : undefined;
+    if (!control && !this.leads) return [];
+    return [{ id, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : setting.in, control, run: control ? undefined : () => this.leads?.(path) }];
   };
-  settings = (): Item[] => {
+  /** The tabs they stand in. */
+  tabs = (): Item[] => (this.leads ? [...yours.map((tab) => ({ ...tab, side: 'you' })), ...server.map((tab) => ({ ...tab, side: 'server' }))] : []).filter(({ id, side }) => this.reaches([side, id]))
+    .map(({ id, label, icon, side }) => ({ id: `${side}-${id}`, name: label, note: side === 'you' ? 'Settings' : 'Backstage', icon, also: 'settings', kind: 'setting', fit: 'line', run: () => this.leads?.([side, id]) }));
+  /** Without `every`, only the ones at hand. */
+  settings = (every = false): Item[] => {
     const flip = (key: 'quiet' | 'intros'): Control => ({ type: 'switch', on: this.set[key], set: (on) => (this.set[key] = on) });
     const list: Pick<Item, 'id' | 'name' | 'icon' | 'also' | 'control'>[] = [
       { id: 'status', name: 'Status', icon: 'user', also: statuses.map(({ label }) => label).join(' '), control: { type: 'choice', value: this.shared.status, options: statuses, set: (value) => (this.shared.status = value) } },
@@ -232,12 +241,12 @@ export class Bar {
       { id: 'quality', name: 'Quality', icon: 'hd', also: 'video resolution 4k 1080p streaming', control: { type: 'choice', value: this.set.quality, options: ['Auto', '1080p', '4K'].map((value) => ({ value, label: value })), set: (value) => (this.set.quality = value) } },
       { id: 'intros', name: 'Skip intros', icon: 'skip', also: 'credits recap', control: flip('intros') },
     ];
-    return [...list, ...this.shared.for(false).flatMap((group) => group.settings).flatMap(this.asSetting)].map((item) => ({ ...item, kind: 'setting', fit: 'line' }));
+    return [...list, ...all.filter(({ near }) => every || near).flatMap(this.asSetting)].map((item): Item => ({ ...item, kind: 'setting', fit: 'line' }));
   };
   commands = (): Item[] => [
     { id: 'pick', name: 'Pick for me', icon: 'shuffle', kind: 'action', fit: 'half', also: 'random surprise shuffle', run: () => { const from = titles.filter((item) => item.large && item.here), item = from[Math.floor(Math.random() * from.length)]; this.go({ world: item.medium, page: 'For You', title: item.id }); this.say('How about this'); } },
     { id: 'party', name: 'Party', icon: 'party', kind: 'action', fit: 'half', also: 'start watch together friends invite', next: () => this.of('watch').slice(0, 6).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })) },
-    { id: 'settings', name: 'Settings', icon: 'settings', kind: 'action', fit: 'half', also: 'preferences account options', next: this.settings },
+    { id: 'settings', name: 'Settings', icon: 'settings', kind: 'action', fit: 'half', also: 'preferences account options', next: () => [...this.settings(), ...this.tabs()], within: (text) => [...this.tabs(), ...this.settings(true)].filter((item) => matches(`${item.name} ${item.also ?? ''}`, text)).slice(0, 12) },
   ];
   /** Open, before anything is typed: only the four places. Their pages are one step in, the rest a few letters away.
    *  Universes cut across all four places, so they are found by name and from the titles in them. */
@@ -268,7 +277,7 @@ export class Bar {
       if (list.length) return big(list.map((item) => { const act = this.actions(item).find((action) => action.id.startsWith(verb)) ?? this.actions(item)[0]; return { ...this.asTitle(item), id: act.id, note: act.name, next: act.next, run: act.run }; }));
     }
     const pool: Item[] = [
-      ...this.places(), ...worlds.flatMap((world) => this.pages(world.id)), ...this.commands(), ...this.settings(), ...people.map(this.asPerson),
+      ...this.places(), ...worlds.flatMap((world) => this.pages(world.id)), ...this.commands(), ...this.tabs(), ...this.settings(true), ...people.map(this.asPerson),
       ...titles.filter((item) => item.here).map((item) => this.asTitle(item)),
     ];
     const label = (item: Item) => ({ item, title: item.name, authors: item.kind === 'title' && item.title?.by ? [item.title.by] : [], captionSubtitle: item.also });

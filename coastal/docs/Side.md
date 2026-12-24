@@ -58,4 +58,6 @@ A `page` takes the place of the content, for what one button in the header or th
 <Side label="Your hub" open={hub} onclose={close} page={at && pages[at]}>…</Side>
 ```
 
-Each page scrolls by itself and is made anew when it opens, so what is in it can scroll to where it wants to start as it is made (`onMount`), and hears when it goes: its snippet is handed `here`, which turns false the moment it is left.
+Each page scrolls by itself and is made anew when it opens, so what is in it can scroll to where it wants to start as it is made (`onMount`), and hears when it goes: its snippet is handed `here`, which turns false the moment it is left. It is handed the page too, for a snippet that draws several of them: go by its `id`, so one that slides away keeps showing what it was.
+
+A page can lead to another, as deep as it takes: hand over a `page` with another `id`. The way back is a button in the `foot`.

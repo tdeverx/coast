@@ -11,8 +11,8 @@
     title: string;
     /** Where the whole of it is. The title, the first thing in it, leads there. */
     href?: string;
-    /** Made when it opens and gone when it is out of sight. Hears whether it is still the one that counts. */
-    content: Snippet<[here: boolean]>;
+    /** Made when it opens and gone when it is out of sight. Hears whether it is still the one that counts, and which page it is: one that leaves goes on showing what it was. */
+    content: Snippet<[here: boolean, page: SidePage]>;
   };
 </script>
 <script lang="ts">
@@ -90,7 +90,7 @@
           <!-- svelte-ignore a11y_no_noninteractive_tabindex (the same) -->
           <div class="column page" role="region" aria-label={page.title} tabindex="0">
             <div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
-            {@render page.content(here && !covered)}
+            {@render page.content(here && !covered, page)}
           </div>
         {/snippet}</Swap>
       </div>
