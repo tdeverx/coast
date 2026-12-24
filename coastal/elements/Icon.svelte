@@ -2,6 +2,16 @@
 <script module lang="ts">
   import {
     Alert02Icon,
+    ArrowDown01Icon,
+    Delete02Icon,
+    File01Icon,
+    GlobeIcon,
+    Mail01Icon,
+    MinusSignIcon,
+    Undo02Icon,
+    UnfoldMoreIcon,
+    ViewIcon,
+    ViewOffIcon,
     ArrowLeft01Icon,
     ArrowLeft02Icon,
     ArrowRight01Icon,
@@ -172,6 +182,16 @@
     rain: CloudMidRainIcon,
     snow: CloudSnowIcon,
     warning: Alert02Icon,
+    down: ArrowDown01Icon,
+    choose: UnfoldMoreIcon,
+    eye: ViewIcon,
+    eyeOff: ViewOffIcon,
+    mail: Mail01Icon,
+    trash: Delete02Icon,
+    minus: MinusSignIcon,
+    undo: Undo02Icon,
+    file: File01Icon,
+    globe: GlobeIcon,
   } as const;
   export type IconName = keyof typeof icons;
 
@@ -180,14 +200,25 @@
     icon.map(([tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => ({ tag, shape }))]));
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
+  /** One closed shape, so it can be filled when it is on. */
+  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell']);
 </script>
 <script lang="ts">
-  let { name }: { name: IconName } = $props();
+  import { useMotion } from '../materials/linked.svelte';
+  let { name, on = false, turned }: {
+    name: IconName;
+    /** Filled in, where the picture is one closed shape, like a heart. The others stay as they are. */
+    on?: boolean;
+    /** Turns a quarter round and back, like the arrow of something that opens in place. */
+    turned?: boolean;
+  } = $props();
+  const { follow } = useMotion();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" class:solid={solid.has(name)}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
   svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
   .solid { fill: currentColor; }
+  .turns { rotate: var(--turn); }
 </style>

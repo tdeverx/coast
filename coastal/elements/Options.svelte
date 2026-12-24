@@ -1,0 +1,38 @@
+<!-- Gives whatever is in it a menu of its own, on a right click, a long press or the menu key. -->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { useOpener } from '../layout/menus.svelte';
+  let { label, menu, children }: {
+    /** For a screen reader. */
+    label: string;
+    /** `Cell`s. The same ones as behind the button that opens them, if there is one. */
+    menu: Snippet;
+    children: Snippet;
+  } = $props();
+  let element = $state<HTMLElement>();
+  const opener = useOpener(() => ({ label, menu, element: element?.querySelector<HTMLElement>('button, a') ?? element }));
+  // Some phones never ask for a menu, so a finger that stays put does.
+  const LONG = 500, STILL = 10;
+  let wait: ReturnType<typeof setTimeout> | undefined, from = { x: 0, y: 0 }, opened = false;
+  const ask = (at?: { x: number; y: number }) => { if (!opener.open) opener.toggle(at); };
+  const drop = () => clearTimeout(wait);
+  const menuKey = (event: MouseEvent) => { event.preventDefault(); drop(); ask(event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined); };
+  const down = (event: PointerEvent) => {
+    opened = false;
+    drop();
+    if (event.pointerType !== 'touch') return;
+    from = { x: event.clientX, y: event.clientY };
+    wait = setTimeout(() => { opened = true; ask(from); }, LONG);
+  };
+  const move = (event: PointerEvent) => { if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > STILL) drop(); };
+  // The finger that asked for the menu presses nothing when it leaves.
+  const click = (event: MouseEvent) => { if (opened) { event.preventDefault(); event.stopPropagation(); } opened = false; };
+  $effect(() => drop);
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions (a shortcut to what a button offers as well) -->
+<div class="options" bind:this={element} oncontextmenu={menuKey} onpointerdown={down} onpointermove={move} onpointerup={drop} onpointercancel={drop} onclickcapture={click}>{@render children()}</div>
+
+<style>
+  .options { -webkit-touch-callout: none; }
+</style>

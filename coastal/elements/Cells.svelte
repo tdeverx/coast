@@ -4,7 +4,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Surface from './Surface.svelte';
-  let { material = 'glass', children }: {
+  let { label, material = 'glass', children }: {
+    /** For a screen reader, when nothing on the page names them. */
+    label?: string;
     /** A fill is for cells that already stand in glass. */
     material?: 'glass' | 'fill';
     /** Each one a `Cell`. */
@@ -12,4 +14,8 @@
   } = $props();
 </script>
 
-<Surface {material} size="panel" nest="tight">{@render children()}</Surface>
+<Surface {material} size="panel" nest="tight"><div class="cells" role={label ? 'group' : undefined} aria-label={label}>{@render children()}</div></Surface>
+
+<style>
+  .cells { display: grid; grid-template-columns: minmax(0, 1fr); }
+</style>

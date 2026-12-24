@@ -36,11 +36,11 @@ export type Held = { over: boolean; held: boolean };
 /** Follows the control something stands in: a pointer over it, switched on, or busy. */
 export function follow(control: Element, tell: (state: Held) => void) {
   let over = false;
-  const say = () => tell({ over, held: control.getAttribute('aria-pressed') === 'true' || control.getAttribute('aria-busy') === 'true' });
+  const say = () => tell({ over, held: ['aria-pressed', 'aria-checked', 'aria-busy'].some((state) => control.getAttribute(state) === 'true') });
   const enter = (event: Event) => { over = (event as PointerEvent).pointerType !== 'touch'; say(); };
   const leave = () => { over = false; say(); };
   const states = new MutationObserver(say);
-  states.observe(control, { attributes: true, attributeFilter: ['aria-pressed', 'aria-busy'] });
+  states.observe(control, { attributes: true, attributeFilter: ['aria-pressed', 'aria-checked', 'aria-busy'] });
   control.addEventListener('pointerenter', enter);
   control.addEventListener('pointerleave', leave);
   say();

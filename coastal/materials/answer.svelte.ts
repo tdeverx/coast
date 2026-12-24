@@ -16,9 +16,9 @@ export function useAnswer(live: () => boolean, on: () => boolean) {
     // A finger does not point at anything before it presses.
     listen(node, ['pointerenter'], (event) => { over = (event as PointerEvent).pointerType !== 'touch'; });
     listen(node, ['pointerleave'], () => { over = false; });
-    listen(node, ['focus'], () => { focus = node.matches(':focus-visible'); });
+    listen(node, ['focusin'], (event) => { focus = (event.target as Element).matches(':focus-visible'); });
     // The browser also says this while it takes a focused button off the page, and nothing may change just then.
-    listen(node, ['blur'], () => queueMicrotask(() => { if (!signal.aborted) focus = down = false; }));
+    listen(node, ['focusout'], () => queueMicrotask(() => { if (!signal.aborted) focus = down = false; }));
     listen(node, ['pointerdown'], (event) => { if ((event as PointerEvent).button === 0) down = true; });
     listen(node, ['keydown'], (event) => { if (['Enter', ' '].includes((event as KeyboardEvent).key)) down = true; });
     listen(view, ['pointerup', 'pointercancel', 'keyup', 'blur'], () => { down = false; });

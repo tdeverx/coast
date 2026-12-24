@@ -156,11 +156,11 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean):
   };
 }
 
-/** Hands a number to its CSS, in px, and glides there whenever it changes. */
-function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined): Attachment<HTMLElement> {
+/** Hands a number to its CSS and glides there whenever it changes. */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg'): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
-    const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}px`);
+    const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}${unit}`);
     $effect(() => {
       const next = read();
       if (next === undefined) return;
@@ -210,7 +210,7 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
  * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a
- * finger pull something away, down or up, and `follow` keeps a length in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * finger pull something away, down or up, and `follow` keeps a length or an angle in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
@@ -219,6 +219,6 @@ export function useMotion() {
     fade: (here: () => boolean) => comeAndGo(link, answerClock(), fade, here),
     focus: (here: () => boolean) => comeAndGo(link, springClock('refocus'), focus, here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
-    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
   };
 }
