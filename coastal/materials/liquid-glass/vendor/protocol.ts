@@ -344,6 +344,8 @@ export interface SurfaceFrame {
   readonly meterBackdrop?: boolean;
   /** Coast: a film behind it is a still picture to it, taken when something else about it changed. */
   readonly still?: boolean;
+  /** Coast: it moves together with what is behind it, so it keeps what it shows until that has come to rest. */
+  readonly rides?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -22,12 +22,15 @@
   import { provideCorner, type InCorner } from './corner';
   import { flies, through, useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
+  import { screen } from '../tokens/screen';
 
-  let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
     shown?: boolean;
+    /** The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. */
+    aside?: boolean;
     /** Opened out. It does so by itself, under a pointer, a finger or the keyboard. */
     open?: boolean;
     /** Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. */
@@ -61,21 +64,24 @@
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown && !flight.open), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
   provideCorner({
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
-    get full() { return here; },
+    get full() { return here && !beside; },
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
-  const stays = $derived(here && pinned && !small && sizes.panel > 0);
-  $effect(() => { aside.past = !here ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
+  const stays = $derived(here && (pinned || beside) && !small && sizes.panel > 0);
+  $effect(() => { aside.past = !here || beside ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
-  const opened = $derived(open && grown), pin = $derived(opened && !small && !corner.saying);
+  const opened = $derived(open && grown), pin = $derived(opened && !small && !beside && !corner.saying);
   $effect(() => { over = small && open; });
 
   // Glass, picture, buttons and pill lift and give as one.
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
-  const whole = useWhole(() => here, () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 }));
+  const large = () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 });
+  const whole = useWhole(() => here && !beside, large);
+  // Beside the side it is without the pill, whose place the buttons of the side have taken, and they answer for themselves.
+  const lone = useWhole(() => beside, large);
 
   let stand = $state<HTMLElement>(), picture = $state<HTMLElement>(), film = $state<HTMLElement>();
   /** All there, and held there, so it does not come or go by itself meanwhile. */
@@ -99,9 +105,9 @@
     if (!sizes.panel) return;
     const place = (back: boolean) => {
       if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
-      const { panel, row, nest, gap, edge, tight, screen } = sizes, wide = pinned && !small ? panel : corner.width + 2 * nest;
-      const high = !(pinned && !small) ? row : song ? 2 * row + gap : (panel * 9) / 16;
-      return { left: screen - edge - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };
+      const { panel, row, nest, gap, edge, tight, screen } = sizes, stands = (pinned || besides) && !small, wide = stands ? panel : corner.width + 2 * nest;
+      const high = !stands ? row : song ? 2 * row + gap : (panel * 9) / 16;
+      return { left: screen - edge - (besides ? panel + edge : 0) - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };
     };
     flight.place = place;
     return () => { if (flight.place === place) flight.place = undefined; };
@@ -120,7 +126,7 @@
     };
     return resized(read, screen);
   };
-  $effect(() => { width = !here ? corner.width : stays ? sizes.panel : corner.width + 2 * sizes.nest; });
+  $effect(() => { width = !here || beside ? corner.width : stays ? sizes.panel : corner.width + 2 * sizes.nest; });
 
   /** Opens under a pointer that means it, and gives it a moment to come back. The pill counts too, but not what hangs out of it. */
   const listen: Attachment<HTMLElement> = (node) => {
@@ -148,7 +154,8 @@
 </script>
 
 <div class="player" class:small class:here {@attach room}>
-  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { hear: stir, gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here ? pill : undefined) })} {@attach share('--there', () => !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { hear: stir, gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here ? pill : undefined) })} {@attach follow('--aside', () => Number(beside), 'push', '')} {@attach share('--there', () => beside || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+    <div class="frame" {@attach lone}>
     {#if what}
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
@@ -160,7 +167,6 @@
           </div>
         </Surface>
       </div>
-      <div class="size"></div>
       <!-- On a sheet of its own, or the glass under it would show the words a second time along its rim. -->
       <Plane>
       <div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon="pin" label="Keep it open" pressed={pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { pinned = !pinned; }} /></div>
@@ -175,6 +181,8 @@
       </div>
       </Plane>
     {/if}
+    </div>
+    {#if what}<div class="size"></div>{/if}
     <!-- Last, so everything comes out from behind it. -->
     <div class="corner" data-pill bind:this={stand}>{@render children()}</div>
   </div>
@@ -184,7 +192,7 @@
   .player { position: absolute; inset: 0 0 auto; display: flex; justify-content: flex-end; padding: var(--space-edge); pointer-events: none; }
   .hold {
     /* Shares from 0 to 1: there is a pill to stand round, out of the pill, and opened out. */
-    --there: 1; --out: 0; --open: 0; --pill: 0px;
+    --there: 1; --aside: 0; --out: 0; --open: 0; --pill: 0px;
     /* A film or a song, and on the way from one to the other. */
     --song: 0;
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
@@ -197,6 +205,8 @@
     justify-items: end;
   }
   .hold > * { grid-area: 1 / 1; }
+  /* Beside the side as far from it as the chat is. */
+  .frame { position: absolute; inset: 0; translate: calc(-1 * var(--aside) * (var(--width-side) - var(--space-edge))); }
   /* It goes where the pill goes: to its right, into what takes its place. */
   .glass { position: absolute; inset: 0 0 0 calc((1 - var(--there)) * 100%); pointer-events: auto; }
   .flat { visibility: hidden; }
@@ -221,7 +231,7 @@
   }
   /* It stands as far from every side as anything nested does, and its corner follows from that. */
   /* Closing it may go a little too far, as far as the space round the pill. */
-  .corner { --outer-corner: calc(var(--height-row) / 2 - var(--gap)); padding: var(--gap); padding-inline-start: max(0px, var(--gap) + (var(--panel) - var(--from)) * min(0, var(--open))); }
+  .corner { --round: calc(var(--gap) * (1 - var(--aside))); --outer-corner: calc(var(--height-row) / 2 - var(--round)); padding: var(--round); padding-inline-start: max(0px, var(--round) + (var(--panel) - var(--from)) * min(0, var(--open))); }
   .pin, .foot { position: absolute; opacity: 0; visibility: hidden; }
   .pin { top: var(--space-nest); left: var(--space-nest); }
   .foot { inset: auto var(--space-nest) var(--space-nest); }

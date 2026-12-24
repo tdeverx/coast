@@ -4,6 +4,8 @@ import { MASK_CLIP_TAG, sameClipMask, sameClipPolygon, type Clip, type DisplayLi
 import { type Box, EMPTY, expand, fromRect, intersect, isEmpty, union } from "./rect";
 
 /** How many page changes are remembered by place; older ones count as touching everything. */
+/** Coast: how far past its box the painter may touch pixels, CSS px. */
+const EDGE = 2;
 const DAMAGE_LIMIT = 256;
 
 /**
@@ -634,12 +636,13 @@ export class DisplayList {
   pageStamp(read: Box, offsets: Float32Array, still = false): number {
     const floor = still ? this.stillFloor : this.damageFloor;
     if (!this.damage.length) return floor;
-    // Item boxes may grow a little in the painter (shadows, anti-aliasing).
+    // Coast: the boxes hold their shadows already (`paintedBox`), so only anti-aliasing may grow them.
+    // Upstream's 32 px had every small glass near a card that moves drawn anew with each step.
     const reads = !isEmpty(read);
-    const left = read[0] - 32;
-    const top = read[1] - 32;
-    const right = read[2] + 32;
-    const bottom = read[3] + 32;
+    const left = read[0] - EDGE;
+    const top = read[1] - EDGE;
+    const right = read[2] + EDGE;
+    const bottom = read[3] + EDGE;
     // Versions rise along `damage`, so the newest entry that touches `read` is the stamp.
     for (let at = this.damage.length - 1; at >= 0; at -= 1) {
       const entry = this.damage[at];

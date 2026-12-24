@@ -150,14 +150,15 @@
 
 {#snippet side()}
   <HubRail {hub} there={rail} />
-  <HubSide {hub} first={playback.row} />
+  <!-- The small player stands beside it, where there is room for that. -->
+  <HubSide {hub} first={screen.narrow ? playback.row : []} />
   <Dialog bind:open={on.dialog} alert title="Hide from Progress?" message="Night Ferry goes from this row. Your place in it is kept.">
     {#snippet actions()}<Button label="Cancel" onclick={() => (on.dialog = false)} /><Button tinted danger label="Hide" onclick={() => (on.dialog = false)} />{/snippet}
   </Dialog>
 {/snippet}
 
 {#snippet pill()}
-  <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+  <Player playing={playback.playing} shown={on.pill && !alone} aside={hub.open} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
     <HubPill {hub} upright={rail} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone && (!on.stage || controls || on.hub)} />
   </Player>
 {/snippet}

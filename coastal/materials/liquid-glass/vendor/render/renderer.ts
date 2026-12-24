@@ -283,6 +283,11 @@ interface Plan {
   readonly paint: Box;
   /** `paint` as it would be if the viewport had no edges. */
   readonly reach: Box;
+  /**
+   * Coast: how far from a px of it lies what that px shows, CSS px, where that is known: a blur without
+   * refraction. Undefined: anything it reads may show anywhere on it.
+   */
+  readonly spread: number | undefined;
   /** Screen CSS px the surface's canvas covers. */
   readonly footprint: Box;
   /** The same with the canvas of its shadow, where it has one. */
@@ -313,6 +318,14 @@ interface Plan {
   selfHi: number;
   lo: number;
   hi: number;
+  /** Coast: how the page lies behind it, without what changed there. */
+  pageLo: number;
+  pageHi: number;
+  /** Coast: the surface itself, wherever on screen it is. */
+  ownLo: number;
+  ownHi: number;
+  /** Coast: what glass it reads, directly. */
+  unders: readonly Plan[];
   backdropLo: number;
   backdropHi: number;
   /** What its placeholder shows, leaving out the glass below it. */
@@ -852,9 +865,9 @@ export class Renderer {
     // scrolling along with the page behind it keeps showing the same pixels, and is left alone.
     for (const plan of plans) {
       const screen = plan.surface.screen;
-      hash.begin();
       const still = plan.surface.still ?? false;
-      hash.exact(this.list.pageStamp(plan.paint, offsets, still));
+      const stamp = this.list.pageStamp(plan.paint, offsets, still);
+      hash.begin();
       const movers = this.list.pageMovers(plan.paint, view, offsets);
       hash.exact(movers.flat.length);
       for (const key of movers.flat) hash.exact(key);
@@ -882,6 +895,7 @@ export class Renderer {
       const pageHi = hash.hi;
       if (this.onPage && plan.sigma > 0) {
         hash.begin();
+        hash.exact(stamp);
         hash.pair(pageLo, pageHi);
         this.hashOwn(plan);
         // Coast: only the glass under it may be a little behind. What stands on that glass may not:
@@ -900,19 +914,18 @@ export class Renderer {
         plan.stillLo = hash.lo;
         plan.stillHi = hash.hi;
       }
+      plan.pageLo = pageLo;
+      plan.pageHi = pageHi;
+      hash.begin();
+      this.hashOwn(plan);
+      hash.finish();
+      plan.ownLo = hash.lo;
+      plan.ownHi = hash.hi;
+      plan.unders = plans.slice(0, plans.indexOf(plan)).filter((lower) => isUnder(lower, plan));
       hash.begin();
       hash.pair(pageLo, pageHi);
-      for (const lower of plans) {
-        if (lower === plan) break;
-        if (!isUnder(lower, plan)) continue;
-        // Coast: what the lower one shows of a film is no change to this one either.
-        if (still) {
-          hash.pair(lower.selfLo, lower.selfHi);
-          hash.exact(this.list.pageStamp(lower.paint, offsets, true));
-        } else hash.pair(lower.lo, lower.hi);
-        hash.exact(steps((lower.surface.screen.x - screen.x) * scale));
-        hash.exact(steps((lower.surface.screen.y - screen.y) * scale));
-      }
+      hash.exact(stamp);
+      this.hashThrough(plan, plan, plan.paint, still, scale, offsets);
       hash.finish();
       plan.backdropLo = hash.lo;
       plan.backdropHi = hash.hi;
@@ -933,6 +946,7 @@ export class Renderer {
         return false;
       }
       if (slot.signatureLo === plan.lo && slot.signatureHi === plan.hi) return false;
+      if (plan.surface.rides && !Number.isNaN(slot.signatureLo)) return false;
       if (
         !this.onPage ||
         isHidden(plan) ||
@@ -1339,6 +1353,31 @@ export class Renderer {
     }
     byId.clear();
     return table;
+  }
+
+  /**
+   * Coast: what `top` sees inside `box` of the glass under `plan`, and through it. A wide blur shows only what is
+   * near, so glass over its other end is left alone when something changes here. Upstream takes any change under
+   * the lower one for a change of all of it.
+   */
+  private hashThrough(top: Plan, plan: Plan, box: Box, still: boolean, scale: number, offsets: Float32Array): void {
+    const { screen } = top.surface;
+    for (const lower of plan.unders) {
+      if (!intersects(box, lower.ink)) continue;
+      hash.pair(lower.ownLo, lower.ownHi);
+      hash.exact(steps((lower.surface.screen.x - screen.x) * scale));
+      hash.exact(steps((lower.surface.screen.y - screen.y) * scale));
+      // Beside its shapes there is only what they cast, which no backdrop changes.
+      const seen = intersect(box, shapesOnScreen(lower));
+      if (isEmpty(seen)) continue;
+      const behind = lower.spread === undefined ? lower.paint : intersect(expand(seen, lower.spread), lower.paint);
+      // What the lower one shows of a film is no change to this one either.
+      const calm = still || (lower.surface.still ?? false);
+      hash.exact(this.list.pageStamp(behind, offsets, calm));
+      if (still) continue;
+      hash.pair(lower.pageLo, lower.pageHi);
+      this.hashThrough(top, lower, behind, calm, scale, offsets);
+    }
   }
 
   /**
@@ -2135,7 +2174,9 @@ function planSurface(
   dpr: number,
 ): Plan {
   const scale = surfaceScale(surface);
-  const reads = toScreen(surface, scale, facts.shapes.read);
+  // Coast: a blur that bends and mirrors nothing reads where it is, not 60 px around it.
+  const flat = isFlat(facts.material.material) && facts.shapes.set.lensEnd === 1 && facts.shapes.set.shapes.length === 1;
+  const reads = toScreen(surface, scale, flat ? facts.shapes.inside : facts.shapes.read);
   const read = intersect(reads, view);
   const { sigma, gamma, frostReach } = facts.material;
   // The reflected backdrop can be filtered even when the face's sigma is zero.
@@ -2166,6 +2207,7 @@ function planSurface(
     read,
     paint,
     reach,
+    spread: flat ? frostReach + 3 : undefined,
     footprint,
     sigma,
     gamma,
@@ -2178,12 +2220,22 @@ function planSurface(
     selfHi: 0,
     lo: 0,
     hi: 0,
+    ownLo: 0,
+    ownHi: 0,
+    pageLo: 0,
+    pageHi: 0,
+    unders: [],
     backdropLo: 0,
     backdropHi: 0,
     stillLo: 0,
     stillHi: 0,
   };
 }
+
+/** Coast: whether a material only blurs, so that every px of it shows what is right behind it. */
+const isFlat = (material: Material): boolean =>
+  (material.progressiveBlur ?? 0) > 0 && !material.pull && !material.dispersion &&
+  !material.sheen && !material.shine;
 
 /** Whether a surface is wholly transparent: it shows nowhere, neither itself nor under others. */
 const isHidden = (plan: Plan): boolean => plan.surface.opacity <= 0;
