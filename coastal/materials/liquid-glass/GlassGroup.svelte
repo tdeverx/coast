@@ -1,0 +1,207 @@
+<script lang="ts">
+  // Shape composition adapted from upstream GlassGroup (MIT; see vendor/LICENSE).
+  import { untrack, type Snippet } from 'svelte';
+  import type { HTMLAttributes } from 'svelte/elements';
+  import { resolveRadii, type GlassSurfaceHandle, type Radii, type Shape, type SurfaceOptions } from './vendor';
+  import { easedOptions } from './eased-options.svelte';
+  import { computedRadii } from './vendor/scene/surface';
+  import { sameShapes } from './vendor/motion/shape';
+  import { useMaterialScene } from './scene-context';
+  import { groupRect, morphScale, provideMaterialGroup, provideSurface } from './surface-context';
+
+  type GroupLook = Pick<SurfaceOptions, 'material' | 'tint' | 'appearance' | 'floating' | 'labelsInGlass' | 'liftable' | 'adaptive'>;
+  type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & GroupLook & {
+    options?: SurfaceOptions;
+    spacing?: number;
+    children: Snippet;
+    element?: HTMLDivElement;
+  };
+
+  let {
+    options, spacing = 7.33, children, element = $bindable(),
+    material, tint, appearance, floating, labelsInGlass = false, liftable, adaptive, ...attrs
+  }: Props = $props();
+  const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, ...options });
+  const shown = easedOptions(() => appearanceOptions, () => element);
+  const readScene = useMaterialScene();
+  type Member = {
+    options: SurfaceOptions;
+    layers: Map<string, readonly Shape[]>;
+    size: GlassSurfaceHandle['size'];
+    style?: CSSStyleDeclaration;
+    radii?: Radii;
+    radiiKey?: string;
+  };
+  const members = new Map<HTMLElement, Member>();
+  function sizeOf(node: HTMLElement, member: Member) {
+    const width = node.offsetWidth, height = node.offsetHeight;
+    if (width !== member.size.width || height !== member.size.height) {
+      member.size = { width, height };
+      member.radii = undefined;
+    }
+    return member.size;
+  }
+
+  function radiiOf(node: HTMLElement, member: Member) {
+    const size = sizeOf(node, member);
+    if (member.options.radius !== undefined) return member.radii ??= resolveRadii(member.options.radius, size);
+    const style = member.style ??= getComputedStyle(node);
+    const key = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].join('|');
+    if (!member.radii || key !== member.radiiKey) {
+      member.radiiKey = key;
+      member.radii = computedRadii(style, size.width, size.height);
+    }
+    return member.radii;
+  }
+  let parent = $state.raw<GlassSurfaceHandle>();
+  let fallback = $state(false);
+  let serial = 0;
+  let extent = 0;
+  let dirty = true;
+
+  const touch = () => {
+    dirty = true;
+    readScene?.()?.requestFrame();
+  };
+  const readOptions = (): SurfaceOptions => {
+    const own = untrack(shown);
+    const first = <K extends 'material' | 'tint' | 'appearance' | 'specular'>(key: K) => {
+      for (const { options } of members.values()) {
+        if (options[key] !== undefined && options[key] !== null) return options[key];
+      }
+      return undefined;
+    };
+    let overhang = own.overhang ?? 0;
+    let overhangY = own.overhangY ?? 0;
+    let lensHeight = own.lensHeight ?? 0;
+    for (const { options } of members.values()) {
+      overhang = Math.max(overhang, options.overhang ?? 0);
+      overhangY = Math.max(overhangY, options.overhangY ?? options.overhang ?? 0);
+      lensHeight = Math.max(lensHeight, options.lensHeight ?? 0);
+    }
+    return {
+      ...own,
+      material: own.material ?? first('material'),
+      tint: own.tint ?? first('tint') ?? null,
+      appearance: own.appearance ?? first('appearance'),
+      specular: own.specular ?? first('specular'),
+      overhang: Math.max(overhang + 2, extent),
+      overhangY: Math.max(overhangY + 2, extent),
+      lensHeight,
+      body: false,
+    };
+  };
+  provideSurface(() => parent);
+  provideMaterialGroup({
+    addSurface(node, initial = {}) {
+      const member: Member = { options: initial, layers: new Map(), size: { width: 0, height: 0 } };
+      members.set(node, member);
+      node.setAttribute('data-lg-member', '');
+      touch();
+      const id = -(++serial);
+      const handle: GlassSurfaceHandle = {
+        id, element: node,
+        get size() { return sizeOf(node, member); },
+        get radii() { return radiiOf(node, member); },
+        get smoothing() { return parent?.smoothing ?? 1; },
+        get tone() { return parent?.tone ?? member.options.appearance ?? 'dark'; },
+        onTone(listener) { return parent?.onTone(listener) ?? (() => {}); },
+        setShapes(shapes, layer = 'default') { member.layers.set(layer, shapes); touch(); },
+        update(next) { member.options = { ...member.options, ...next }; member.radii = undefined; touch(); },
+        remove() { members.delete(node); node.removeAttribute('data-lg-member'); touch(); },
+      };
+      return handle;
+    },
+  });
+
+  $effect(() => {
+    const scene = readScene?.();
+    if (!scene || !element) return;
+    const host = element;
+    const handle = scene.addSurface(host, untrack(readOptions));
+    parent = handle;
+    let live = true;
+    let previous: readonly Shape[] = [];
+    const resize = new ResizeObserver(touch);
+    resize.observe(host);
+    void scene.drawn().then(() => {
+      if (live) fallback = !!scene.error;
+    });
+    const stop = scene.animate(() => {
+      if (!dirty && !scene.layoutChanged) return false;
+      const changed = dirty;
+      dirty = false;
+      const ownOptions = readOptions();
+      const morph = host.hasAttribute('data-lg-morph');
+      const merge = Math.max(0, spacing) * (24 / 7.33) * (morphScale.get(host) ?? 1);
+      const shapes: Shape[] = [];
+      let reach = 0;
+      for (const [node, member] of members) {
+        if (!node.isConnected || node.hasAttribute('data-lg-hidden')) continue;
+        const box = groupRect(node, host);
+        const scale = morph ? box.width / (node.offsetWidth || 1) : 1;
+        if (!box.width || !box.height || scale <= 0.001) continue;
+        const local = [...member.layers.values()].flat();
+        const body = !node.hasAttribute('data-lg-group-shaped');
+        if (member.options.body !== false && body && !local.some((s) => s.role === 'body')) {
+          const size = sizeOf(node, member);
+          const radii = radiiOf(node, member);
+          local.unshift({
+            role: 'body', rect: { x: 0, y: 0, ...size }, radii,
+            lift: 0, magnify: 1, alpha: 1, merge: 0, tint: null, light: 0,
+          });
+        }
+        if (!body) {
+          const grow = Math.max(box.width, box.height) / 3;
+          reach = Math.max(reach, -box.x + grow, -box.y + grow,
+            box.x + box.width - host.offsetWidth + grow, box.y + box.height - host.offsetHeight + grow);
+        }
+        for (const shape of local) {
+          const r = shape.rect;
+          const rect = { x: box.x + r.x * scale, y: box.y + r.y * scale, width: r.width * scale, height: r.height * scale };
+          reach = Math.max(reach, -rect.x, -rect.y, rect.x + rect.width - host.offsetWidth, rect.y + rect.height - host.offsetHeight);
+          const [a,b,c,d] = shape.radii;
+          const radii: Radii = scale === 1 ? shape.radii : [a * scale, b * scale, c * scale, d * scale];
+          shapes.push({
+            ...shape, rect, radii, stretchLabels: false,
+            taperMerge: morph && body && shape.role === 'body',
+            merge: body && shape.role === 'body' ? merge : shape.merge,
+          });
+        }
+      }
+      const required = Math.ceil((reach + 4) / 32) * 32;
+      const grew = required > extent;
+      if (grew) extent = required;
+      if (changed || grew) handle.update(grew ? readOptions() : ownOptions);
+      if (!sameShapes(previous, shapes)) {
+        previous = shapes;
+        handle.setShapes(shapes, 'members');
+      }
+      if (scene.error && !fallback) fallback = true;
+      return false;
+    }, { movesLayout: false });
+    return () => {
+      live = false;
+      resize.disconnect();
+      stop();
+      handle.remove();
+    };
+  });
+
+  $effect(() => {
+    void shown();
+    void spacing;
+    touch();
+  });
+</script>
+
+<div {...attrs} bind:this={element} data-lg-group data-coast-group-fallback={fallback ? '' : undefined}>
+  {@render children()}
+</div>
+
+<style>
+  [data-coast-group-fallback] :global([data-lg-member]) {
+    background: var(--coast-liquid-fallback, rgb(44 44 46 / .82));
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .32);
+  }
+</style>
