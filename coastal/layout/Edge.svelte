@@ -10,7 +10,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import { useAside } from './aside.svelte';
   import { drawn, fade as fading } from '../materials/materials';
-  let { at, shown = true, by = 'slide', shade = false, above = false, stands = 0, whole = false, art, falloff }: {
+  let { at, shown = true, by = 'slide', shade = false, above = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Brings it in, and out again. */
     shown?: boolean;
@@ -22,8 +22,6 @@
     above?: boolean;
     /** How high what stands on it is, in px, when that can be more than one control. */
     stands?: number;
-    /** As tall as the screen, for something along the top that opens down the page: all of it then stands on the strong half. */
-    whole?: boolean;
     /** A picture that comes up out of the edge, under the blur. */
     art?: string;
     /** The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. */
@@ -38,7 +36,7 @@
   $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above class:whole data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach follow('--stands', () => stands)}>
+<div class="edge" class:above data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share)}>
@@ -52,7 +50,6 @@
   [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }
   .above[data-at='bottom'] { height: calc(var(--most) + var(--height-row) + var(--space-gap) + var(--space-section)); }
-  .whole[data-at='top'] { height: calc(100% + var(--space-section)); }
   [data-at='right'] { inset-inline: auto calc(-1 * var(--space-section)); width: calc(var(--reach-side) + var(--space-section)); translate: 100%; }
   [data-at='left'] { inset-inline: calc(-1 * var(--space-section)) auto; width: calc(var(--reach-side) + var(--space-section)); translate: -100%; }
   [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-section))); }
