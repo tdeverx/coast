@@ -8,6 +8,7 @@ import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { SNAPS, bounce as bounceAlong } from './press-surface';
 import { morphPose, morphScale, placeOf } from './surface-context';
+import { resized } from '../resized';
 
 /** Where a piece coming back is taken in. */
 const MEETS = 0.1;
@@ -73,17 +74,17 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
         node.style.removeProperty('opacity');
       } else Object.assign(node.style, styleAt(apart));
     };
+    let leave = () => {};
     const layout = () => {
       // Whoever it was one with is where it comes from, also when others leave at the same time.
       if (!home?.isConnected || (connected() && spring.value === 1)) {
-        if (home) sizes.unobserve(home);
-        home = nearest(node);
-        if (home) sizes.observe(home);
+        const next = nearest(node);
+        if (next !== home) { leave(); home = next; leave = home ? resized(size, home) : () => {}; }
       }
       way = home ? wayInto(placeOf(node), placeOf(home)) : { x: 0, y: 0 };
     };
-    const sizes = new ResizeObserver(() => { layout(); draw(spring.active); scene()?.requestFrame(); });
-    sizes.observe(node);
+    const size = () => { layout(); draw(spring.active); scene()?.requestFrame(); };
+    const still = resized(size, node);
 
     $effect(() => {
       const target = Number(!connected());
@@ -118,7 +119,8 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
       });
     });
     return () => {
-      sizes.disconnect();
+      still();
+      leave();
       morphScale.delete(node);
       morphPose.delete(node);
     };

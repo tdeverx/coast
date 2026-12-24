@@ -7,6 +7,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import type { Attachment } from 'svelte/attachments';
   import { useLink, useMotion } from '../materials/linked.svelte';
+  import { resized } from '../materials/resized';
   import { around, guesses, lay, under, type Laid, type Window } from './lazy';
 
   let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), onlaid, children }: {
@@ -119,8 +120,8 @@
     onlaid?.();
     look();
   }
-  function learn(node: HTMLElement, height = parseFloat(getComputedStyle(node).height) || 0) {
-    const id = node.dataset.key, had = heights.get(id ?? '');
+  function learn(node: HTMLElement) {
+    const height = parseFloat(getComputedStyle(node).height) || 0, id = node.dataset.key, had = heights.get(id ?? '');
     if (id === undefined || !height || (had !== undefined && Math.abs(had - height) < 0.05)) return false;
     const item = items[laid.index.get(id) ?? -1];
     if (had === undefined) { young.add(id); if (item !== undefined) like.learn(kind(item), height); }
@@ -129,14 +130,20 @@
   }
   $effect(() => { void laid; void rows; void off; void scroller; void settle(); });
 
-  let watch: ResizeObserver | undefined;
+  let wide = 0;
+  const sized = () => {
+    if (!alive || !list) return;
+    // Words wrap elsewhere now, so what is not there has another height too.
+    if (list.clientWidth !== wide) { wide = list.clientWidth; heights.clear(); like.forget(); }
+    void settle();
+  };
   // One for all rows, and not made for each, or every change to the list would attach it anew.
   const row: Attachment<HTMLElement> = (node) => {
     const id = node.dataset.key!;
-    watch?.observe(node);
+    const still = resized(sized, node);
     let stop: ReturnType<Attachment<HTMLElement>>;
     if (untrack(() => late.has(id))) { share('--room', () => opened.has(id))(node); stop = arrive()(node); }
-    return () => { stop?.(); watch?.unobserve(node); late.delete(id); opened.delete(id); };
+    return () => { stop?.(); still(); late.delete(id); opened.delete(id); };
   };
 
   const stand: Attachment<HTMLElement> = (node) => {
@@ -147,18 +154,8 @@
     space = parseFloat(style.rowGap) || 0;
     // Until one has been measured: as high as a row.
     first = parseFloat(style.scrollMarginTop) || 1;
-    let wide = node.clientWidth;
-    watch = new ResizeObserver((entries) => {
-      let news = false;
-      for (const { target, borderBoxSize } of entries) {
-        if (target !== node && target !== found) { news = learn(target as HTMLElement, borderBoxSize[0]!.blockSize) || news; continue; }
-        // Words wrap elsewhere now, so what is not there has another height too.
-        if (node.clientWidth !== wide) { wide = node.clientWidth; heights.clear(); like.forget(); news = true; }
-      }
-      if (news) measured += 1; else void settle();
-    });
-    watch.observe(node);
-    watch.observe(found);
+    wide = node.clientWidth;
+    const still = resized(sized, node, found);
     alive = true;
     const quiet = () => { busy = false; look(); };
     const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, PAUSE); look(); };
@@ -168,7 +165,7 @@
     node.addEventListener('focusin', ({ target }) => { kept = (target as Element).closest<HTMLElement>('[data-key]')?.dataset.key; }, { signal });
     node.addEventListener('focusout', ({ relatedTarget }) => { if (!node.contains(relatedTarget as Node | null)) kept = undefined; }, { signal });
     untrack(() => { scroller = found; });
-    return () => { alive = false; quit.abort(); clearTimeout(rest); clearTimeout(more); watch?.disconnect(); scroller = undefined; };
+    return () => { alive = false; quit.abort(); clearTimeout(rest); clearTimeout(more); still(); scroller = undefined; };
   };
 
   // Its room is made closed, and opens from there.
@@ -184,7 +181,8 @@
 
 <style>
   ol { --after: 0px; --whole: 0px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--whole); margin: 0; padding: 0; padding-block-end: var(--after); list-style: none; overflow-anchor: none; scroll-margin-top: var(--height-row); }
-  li { --before: 0px; min-width: 0; margin-block-start: var(--before); }
+  /* As high as what is in it, never stretched: its height is what the list goes by. */
+  li { --before: 0px; align-self: start; min-width: 0; margin-block-start: var(--before); }
   /* Its room opens from nothing, the gap that comes with it too. */
   .late { --room: 0; --tall: 0px; margin-block-end: calc((var(--room) - 1) * (var(--tall) + var(--between))); }
   [data-gap='tight'] { --between: var(--space-tight); gap: var(--space-tight); }

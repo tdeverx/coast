@@ -35,6 +35,10 @@ test('only the frame stacks', () => {
   expect(file('<div style:z-index={1}></div>', 'kit', 'elements/x.svelte')).toBe(1);
   expect(file('<div style:z-index={1}></div>', 'kit', 'layout/Frame.svelte')).toBe(0);
 });
+test('sizes are followed in one place', () => {
+  expect(file('<script>const watch = new ResizeObserver(read);</script>', 'kit', 'layout/x.svelte')).toBe(1);
+  expect(file('const watch = new ResizeObserver(read);', 'kit', 'materials/resized.ts')).toBe(0);
+});
 test('nothing moves on its own', () => {
   const lines = ['<div transition:fade></div>', '<div in:fly={{ y: 8 }}></div>', "<script>import { fly } from 'svelte/transition';</script>", '<script>node.animate([], 200);</script>', '<script>requestAnimationFrame(go);</script>', "<script>node.style.transition = 'none';</script>"];
   for (const line of lines) expect(file(line, 'kit', 'layout/x.svelte')).toBe(1);

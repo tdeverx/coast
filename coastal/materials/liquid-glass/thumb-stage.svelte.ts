@@ -2,6 +2,7 @@
 import type { GlassScene, Shape } from './vendor';
 import type { GlidePlan } from './vendor/scene/ios/glide';
 import { useMaterialScene } from './scene-context';
+import { resized } from '../resized';
 
 type Size = { width: number; height: number };
 
@@ -23,9 +24,7 @@ export function thumbStage(knob: () => HTMLElement | undefined, fallback: Size) 
     const node = knob();
     if (!fixed || !node) return;
     measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(node);
-    return () => resize.disconnect();
+    return resized(measure, node);
   });
   return { get fixed() { return fixed; }, get size() { return size; }, measure };
 }

@@ -8,6 +8,7 @@
   import { slider as motion } from './vendor/motion/constants';
   import { capture, clamp, controlDragPad, controlSurface, fitThumbFace, pointIn, rectIn, reducedMotion } from './control-surface.svelte';
   import { placeThumb, sliderFill, thumbRoom, thumbStage, thumbTransform } from './thumb-stage.svelte';
+  import { resized } from '../resized';
 
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onchange' | 'defaultValue' | 'role'> &
     Pick<SurfaceOptions, 'material'|'optics'|'appearance'|'specular'> & {
@@ -185,13 +186,11 @@
     if (!node) return;
     if (stage.fixed) direction = getComputedStyle(node).direction === 'rtl' ? -1 : 1;
     railWidth = node.offsetWidth;
-    const resize = new ResizeObserver(() => {
+    return resized(() => {
       if (node.offsetWidth === railWidth) return;
       railWidth = node.offsetWidth;
       renderer.wake();
-    });
-    resize.observe(node);
-    return () => resize.disconnect();
+    }, node);
   });
 </script>
 
