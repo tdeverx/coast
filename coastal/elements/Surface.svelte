@@ -52,8 +52,8 @@
     submit?: boolean;
     /** The id of that form, when it does not stand in it. */
     form?: string;
-    /** What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. */
-    tells?: { role?: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' | 'radio'; checked?: boolean; opens?: 'menu' | 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean };
+    /** What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. `ticked`: a tick does, so it takes no tint for it. */
+    tells?: { ticked?: boolean; role?: 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' | 'radio'; checked?: boolean; opens?: 'menu' | 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean };
     /** The element itself, for what has to stand next to it. */
     element?: HTMLElement;
     /** Makes it a button. Every surface then answers the pointer the same way. */
@@ -64,11 +64,12 @@
   } = $props();
   let under = $state<HTMLElement>();
   const does = $derived(!!onclick || !!href || submit), button = $derived(does && !holds);
-  const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => !!(pressed ?? tells.checked ?? tells.open));
+  const on = $derived(!!(pressed ?? tells.checked ?? tells.open));
+  const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => on && !tells.ticked);
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
   const steps = $derived(does ? answer.steps : Math.min(1, answer.steps));
   // What cannot be pressed leaves the ink as it finds it.
-  const ink = $derived(does || answers || disabled || busy ? inkOf(steps, disabled || busy) : undefined);
+  const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy) : undefined);
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   const deep = $derived(!tinted ? 0 : disabled || busy ? 1 : TINTED), tone = $derived(typeof tinted === 'string' ? tinted : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
