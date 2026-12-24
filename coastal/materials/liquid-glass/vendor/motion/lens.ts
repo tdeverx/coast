@@ -65,7 +65,7 @@ export interface LensMachine {
    */
   release(commit: boolean, now?: number): number;
   /** The selection changed from outside (keyboard, a controlled value). */
-  select(index: number, animate?: boolean): void;
+  select(index: number, animate?: boolean, now?: number): void;
   /** Advance by `dt` seconds; `now` is performance.now() in ms. */
   advance(dt: number, now: number): LensFrame;
   readonly selected: number;
@@ -82,11 +82,14 @@ export type LensProfile = "tabBar" | "segmented";
 export function createLensMachine(
   initial: LensLayout,
   selected: number,
-  options: { reducedMotion?: () => boolean; profile?: LensProfile } = {},
+  options: { reducedMotion?: () => boolean; profile?: LensProfile;
+    /** Coast: the bar moves like a tab bar, the lens switches like the segmented control: it rises and leaves when the finger lifts, also for a key. */
+    calm?: boolean } = {},
 ): LensMachine {
   let layout = initial;
   const reduced = () => options.reducedMotion?.() ?? false;
   const quiet = options.profile === "segmented";
+  const calm = quiet || !!options.calm;
 
   const lift = createLensLift(false);
   const flex = createDeform();
@@ -224,7 +227,7 @@ export function createLensMachine(
       if (!quiet && !reduced())
         platter.press({ x: point.x - layout.bar.x, y: point.y - layout.bar.y });
       // Only a grab of the selected segment initiates free sliding.
-      if (quiet && selected !== index && !reduced()) return;
+      if (calm && selected !== index && !reduced()) return;
       travel(index, centre(index), config.settle);
       if (!reduced()) lift.press(now);
     },
@@ -246,8 +249,8 @@ export function createLensMachine(
         return;
       }
       if (next >= 0) contact.highlighted = next;
-      if (quiet && contact.index !== selected && !reduced()) return;
       if (!quiet && !reduced()) platter.move({ x: point.x - bar.x, y: point.y - bar.y });
+      if (calm && contact.index !== selected && !reduced()) return;
       if (delta === 0 && !contact.dragged) return;
       contact.dragged = true;
       const raw = centre(contact.index) + delta;
@@ -264,24 +267,26 @@ export function createLensMachine(
       contact = null;
       if (!quiet) platter.release();
       if (commit && !layout.disabled?.[highlighted] && layout.segments[highlighted]) {
-        if (quiet && selected !== highlighted && !lift.raised && !reduced()) lift.press(now);
+        if (calm && selected !== highlighted && !lift.raised && !reduced()) lift.press(now);
         selected = highlighted;
       }
       travel(selected, centre(selected), config.settle);
       waitingForArrival =
-        !quiet && lift.raised && Math.abs(x.value - x.target) >= config.releaseDistance;
+        !calm && lift.raised && Math.abs(x.value - x.target) >= config.releaseDistance;
       if (!waitingForArrival) lift.release(now);
       return selected;
     },
-    select(index, animate = true) {
+    select(index, animate = true, now = performance.now()) {
       if (contact) return;
+      const rises = !!options.calm && animate && index !== selected && !reduced();
       selected = index;
+      if (rises) lift.press(now);
       travel(index, centre(index), config.settle, animate);
       if (!animate || reduced()) {
         waitingForArrival = false;
         lift.reset(false);
         flex.reset();
-      }
+      } else if (rises) lift.release(now);
     },
     advance(dt, now) {
       if (reduced()) {

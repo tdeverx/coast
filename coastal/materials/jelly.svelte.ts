@@ -39,7 +39,7 @@ export function useJelly({ track, choices, at, pick }: {
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
       const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, tabBar: true });
       // The same steps as everything else: on is one, pointed at is one more, held is three.
-      const steps = down ? 3 : 1 + Number(over !== null && over === machine.selected);
+      const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = resolveColor(tintOf(steps, node)!, node), pointed = resolveColor(tintOf(1, node)!, node);
       const pills = shapes.filter(({ role }) => role === 'pill');
       const isOver = (shape: (typeof shapes)[number]) => frame.hoverPill && shape === pills[0];
@@ -60,7 +60,7 @@ export function useJelly({ track, choices, at, pick }: {
     };
     if (!items.length) return;
     const index = Math.max(0, at());
-    if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', reducedMotion });
+    if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', calm: true, reducedMotion });
     else {
       machine.layout(layout);
       if (index !== machine.selected) machine.select(index);
