@@ -2,16 +2,18 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and what you send splits off from it and goes up. What others say comes out of it too, open or not, and after a while it goes on up and out. One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that. What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before, and what goes down flows into the pill it came from.
+A chat over whatever is on the screen. At rest it is a small pill in a corner. Pressed, the same glass opens into a line to write in, and what you send splits off from it and goes up. What others say comes out of it too, open or not, and after a while it goes on up and out. One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that. What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before, and what goes down flows into the pill it came from. Over a film the same pill holds its controls: small it is the time and play, grown the line and all the rest, and the chat takes their place.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `lines` | `ChatLine[]` | required | Everything said, the newest last. What someone is still writing stands after that, with `writing`. |
+| `player` | `Held` |  | What has the whole screen, so the pill holds its controls too. Its `hands` go to the `FullPlayer` as well. Leave it out and it is only a chat. |
+| `alone` | `boolean` | `false` | There is nobody to talk to, so only the controls are left. |
 | `you` | `Who` |  | You, for the picture beside what you say. |
 | `felt` | `Felt[]` | `[]` | Reactions to what is on the screen, from everyone. A new one rises. |
 | `open` | `boolean` | `$bindable(false)` | There is a line to write in. |
 | `shown` | `boolean` | `true` | Lets the pill step aside, like when a film hides its controls. What someone says still comes, without the pill. |
-| `at` | `'right' \| 'left'` | `'right'` | The corner it lives in. A person may want the other one. |
+| `at` | `'right' \| 'left' \| 'middle'` | `'right'` | The corner it lives in, or the middle. A person may want another one. |
 | `aside` | `boolean` | `false` | The side is open, or a page of it beside its strip. On the right it moves over for it, and where that leaves no room it waits. For the strip itself it does so by itself. |
 | `above` | `number` | `0` | Leaves this much free under it, in px, like what the controls of a `FullPlayer` take. |
 | `keys` | `boolean` | `false` | Enter opens it and C too, and R the reactions, from wherever the keyboard is. For over a film, where nothing else needs those. |
@@ -46,7 +48,9 @@ People who watch something together. It goes in the `player` layer, and follows 
 - Heads stand at the edge the chat stands at, one under the other, and so does the button in the pill. Hand it `you` for yours.
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
-- Pressing something said makes that message grow for the reactions to it. Pick one, press it again, or press anywhere else, and it is as it was.
+- Pressing something said swaps its words for the reactions to it, as the line does, in the same glass and beside the same head. Pick one, press it again, or press anywhere else, and the words are back.
 - Open, it scrolls back to what was said before, with the same scroll as everything else. What goes down flows into the pill, and what goes up runs out as always. Whoever has scrolled back stays where they are when something new is said.
 - A press outside or Escape closes it.
 - `aside` moves it over for the side, on the same movement, and it leaves the strip of a `Rail` free by itself. With `at="left"` it has no need to.
+- With a `player` the same pill holds the [Controls](Controls.md) of what has the whole screen. Pointing at the times or a tap on them grows it, the chat and the reactions take their place in the same glass, and closing those gives it back. Without anyone to talk to, `alone` leaves only the controls. Off the whole screen, leave `player` out and it is a chat again.
+- `at="middle"` stands in the middle of the screen, with what is said over it. On a phone that is the right, where both sides have no room for as much.

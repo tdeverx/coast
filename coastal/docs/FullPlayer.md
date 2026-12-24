@@ -21,13 +21,12 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `muted` | `boolean` | `$bindable(false)` |  |
 | `tools` | `Snippet` |  | `Button`s with a `menu`, for what a film can be set to: subtitles, sound, quality. |
 | `more` | `{ label: string; content: Snippet }` |  | What comes up under the controls, like the episodes or the songs to come: a `Section` of `Card`s. |
-| `pages` | `ComponentProps<typeof Controls>['pages']` |  | Puts the controls in one pill of glass, small until someone goes to it, in place of the foot of the screen. What `tools` and `more` do stands in it: each of these gets a button, and opens in the same glass. |
+| `hands` | `Hands` |  | Its controls stand in the pill of a `Chat`, in place of the foot of the screen. Hand the same ones to that as its `player`. |
 | `under` | `number` | `0` | How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. |
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. |
-| `corners` | `number` | `$bindable(0)` | The same for the corners, for a `Chat`. A pill in the middle leaves them free where the screen is wide enough. |
 
 <!-- /options -->
 
@@ -48,7 +47,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - The page is out of reach and under black. A finger can pull the picture down: it follows, gets smaller and lets the page through. Let go past a third, or with a flick, it goes back to the small player.
 - A `film` is as large as fits. A double press, or `Z`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or `more` is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.
-- With `pages` they are a pill of glass instead, see [Controls](Controls.md): small until someone goes to it, and the picture stays as it is behind it. `corners` then says how high a `Chat` has to stand, which is not at all where there is room beside the pill.
+- With `hands` it draws none of them: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. Menus, `more` and `tools` are for the foot only.
 - They stand on the blur and the dark of an `Edge`, with no box round them. Play is the one large button, in clear glass. The rest has no glass.
 - Pointing at the line says the time and the chapter there, and the name makes way for it.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, C fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.

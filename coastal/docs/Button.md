@@ -11,6 +11,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `sign` | `string` |  | An emoji in place of the icon, for a reaction. |
 | `bare` | `boolean` | `false` | The icon alone, in a circle that never changes shape, whatever its size and however little room there is. |
 | `news` | `boolean` | `false` | A dot at the icon: there is something new behind it. Say so in the label too. |
+| `count` | `number` | `0` | How many are new, in the icon itself. Only for one with room in it, like `chat`. Say it in the label too. |
 | `wide` | `boolean` | `false` | As wide as there is room. Without it, as wide as what it says. |
 | `size` | `'small' \| 'normal' \| 'large'` | `'normal'` | Small is for a badge or a control in a line. Large is for the one thing a screen is about. |
 | `material` | `'glass' \| 'clear' \| 'fill' \| 'none'` | `'glass'` | Glass on its own, clear over a picture that should stay sharp, or nothing: then only its icon and words answer, never a background. A fill is for a badge. |

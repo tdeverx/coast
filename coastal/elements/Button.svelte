@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte';
   import { useInside, useOpener } from '../layout/menus.svelte';
   import Shimmer from '../materials/Shimmer.svelte';
+  import Badge from './Badge.svelte';
   import Dot from './Dot.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Stack from '../layout/Stack.svelte';
@@ -12,7 +13,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, news = false, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -22,6 +23,8 @@
     bare?: boolean;
     /** A dot at the icon: there is something new behind it. Say so in the label too. */
     news?: boolean;
+    /** How many are new, in the icon itself. Only for one with room in it, like `chat`. Say it in the label too. */
+    count?: number;
     /** As wide as there is room. Without it, as wide as what it says. */
     wide?: boolean;
     /** Small is for a badge or a control in a line. Large is for the one thing a screen is about. */
@@ -87,7 +90,7 @@
   {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   <span class="middle"><Shimmer on={lit || undefined} {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign"><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
-    {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
+    {#if picture}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
     {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
   </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>

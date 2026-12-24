@@ -17,6 +17,7 @@ export { default as Pill } from './layout/Pill.svelte';
 export { default as Player } from './layout/Player.svelte';
 export { default as FullPlayer } from './layout/FullPlayer.svelte';
 export { default as Controls } from './layout/Controls.svelte';
+export { Hands, type Held } from './layout/hands.svelte';
 export { default as Search } from './layout/Search.svelte';
 export { default as Menu } from './layout/Menu.svelte';
 export { default as Stack } from './layout/Stack.svelte';
