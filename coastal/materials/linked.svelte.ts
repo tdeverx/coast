@@ -363,7 +363,7 @@ type Size = { wide: number; high: number };
 
 /** Glass that stands on its own and moves as one with this: what is in its group. */
 function along(glass: Element | null | undefined) {
-  const others = glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [];
+  const others = glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-lg-member]') ?? [];
   return [...others].filter((other) => other !== glass && !glass!.contains(other) && !other.contains(glass!) && !other.closest('[data-connected="true"]'));
 }
 

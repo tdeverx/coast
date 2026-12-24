@@ -13,7 +13,7 @@ export type MenuEntry = {
   onclose?: () => void;
 };
 type Open = MenuEntry & { id: number; here: boolean };
-type Menus = { open(entry: MenuEntry): () => void; readonly any: boolean };
+type Menus = { open(entry: MenuEntry): () => void; readonly any: boolean; readonly last?: MenuEntry };
 
 const MENUS = Symbol('coastal menus'), INSIDE = Symbol('coastal inside a menu');
 
@@ -29,6 +29,7 @@ export function provideMenus() {
   };
   setContext<Menus>(MENUS, {
     get any() { return list.some((one) => one.here); },
+    get last() { return list.at(-1); },
     open(entry) {
       const mine = ++id;
       for (const one of list) leave(one.id);
@@ -43,6 +44,12 @@ export function provideMenus() {
 export function useAnyMenu() {
   const menus = getContext<Menus | undefined>(MENUS);
   return () => !!menus?.any;
+}
+
+/** What should get the keyboard back after something opens now: what has it, or what opened the menu that has it, because a menu goes away. Call it while the piece is being made. */
+export function useReturns() {
+  const menus = getContext<Menus | undefined>(MENUS);
+  return () => { const at = document.activeElement as HTMLElement | null; return (at?.closest('[role="menu"]') ? menus?.last?.returns : at) ?? undefined; };
 }
 
 /** What a `Cell` or a `Button` does inside a menu. */
