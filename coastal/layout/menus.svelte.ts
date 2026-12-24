@@ -70,7 +70,9 @@ export function useOpener(read: () => { label: string; menu?: Snippet; element?:
       if (!menu || !element) return;
       if (inside) return inside.enter(label, menu);
       if (shut) return shut();
-      shut = menus?.open({ label, cells: menu, from: () => at ?? element.getBoundingClientRect(), returns: element, onclose: () => { shut = undefined; } });
+      // What is chosen in it can take away what opened it. It then stays where that was.
+      let last = element.getBoundingClientRect();
+      shut = menus?.open({ label, cells: menu, from: () => at ?? (element.isConnected ? (last = element.getBoundingClientRect()) : last), returns: element, onclose: () => { shut = undefined; } });
     },
   };
 }

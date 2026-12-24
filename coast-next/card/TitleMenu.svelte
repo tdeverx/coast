@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Button, Cell, Rating } from '../../coastal';
-  import type { Made } from './badges';
+  import type { BadgeId, Made } from './badges';
   import { episodes, songs, words, type Shown } from './titles';
   import TitleAsk, { type Ask } from './TitleAsk.svelte';
   import { mine, type Yours } from './yours.svelte';
@@ -19,7 +19,8 @@
     owner?: boolean;
     featured?: boolean;
     onopen?: () => void; onplay: (start?: boolean) => void; onsave: () => void; onfeature?: () => void;
-    children: Snippet<[menu: Snippet]>;
+    /** Gets the whole menu, and for each badge the part of it that the badge is about. */
+    children: Snippet<[menu: Snippet, behind: Partial<Record<BadgeId, Snippet>>]>;
   } = $props();
   const REACTIONS = [['❤️', 'Love'], ['😂', 'Laugh'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🔥', 'Fire']];
   const VERSIONS = ['Original', '4K'], SUBTITLES = ['Off', 'English', 'Dutch'], SEASONS = [1, 2, 3, 4];
@@ -122,6 +123,22 @@
   <Cell icon="refresh" label="Refresh metadata" value={refreshed ? 'Just now' : undefined} busy={refreshing} keeps onclick={refresh} />
 {/snippet}
 
+<!-- Behind the badges. -->
+{#snippet stars()}<Cell icon="star" label="Your rating"><Rating value={now.rating ?? 0} onchange={(rating) => set({ rating })} /></Cell>{/snippet}
+{#snippet keeps()}<Cell icon="bookmark" label="Keep for later" pressed={!!now.saved} onclick={onsave} />{/snippet}
+{#snippet taste()}<Cell icon="sparkle" label="Matches your taste" value={`${now.match}%`} />{@render stars()}{/snippet}
+{#snippet seenBy()}
+  {#each now.friends ?? [] as { name, art } (name)}<Cell {art} label={name} />{/each}
+  <Cell icon="user" label="Recommend to a friend" opens onclick={() => (ask = 'recommend')} />
+{/snippet}
+{#snippet ahead()}<Cell icon="calendar" label={say.plan} value={day(now.planned)} opens onclick={() => (ask = 'plan')} />{@render keeps()}{/snippet}
+{#snippet behindYou()}
+  <Cell icon="clock" label="View history" value={day(now.last)} disabled={!onopen} onclick={() => onopen?.()} />
+  <Cell icon="replay" label={now.again ? say.again : say.start} menu={agains} />
+  <Cell icon="eyeOff" label={`Mark as not ${say.done}`} onclick={() => (ask = 'unwatch')} />
+{/snippet}
+{#snippet kept()}{@render keeps()}<Cell icon="list" label="Lists" menu={lists} />{/snippet}
+
 {#snippet menu()}
   {#if !here}<Cell icon="clock" label="Not in your library yet" disabled onclick={() => {}} />
   {:else if kind === 'comic'}<Cell icon="book" label={resumes ? 'Read on' : 'Read'} menu={plays} />
@@ -129,7 +146,7 @@
   {#if checked}<Cell icon="userCheck" label="Checked in" value={group ? checked.what : undefined} menu={checks} />
   {:else if group}<Cell icon="userCheck" label="Check in" menu={parts} />
   {:else}<Cell icon="userCheck" label="Check in" onclick={() => checkIn(title.name)} />{/if}
-  <Cell icon="star" label="Your rating"><Rating value={now.rating ?? 0} onchange={(rating) => set({ rating })} /></Cell>
+  {@render stars()}
   <Cell icon="check" label={say.mark} menu={logs} />
   {#if !album && (now.watched || now.again)}<Cell icon="replay" label={now.again ? say.again : say.start} value={now.again && `Since ${day(now.again)}`} menu={agains} />{/if}
   <Cell icon="smile" label="Reaction">
@@ -147,5 +164,5 @@
   {#if owner}<Cell icon="shield" label="Admin" menu={admin} />{/if}
 {/snippet}
 
-{@render children(menu)}
+{@render children(menu, { rating: stars, match: taste, friends: seenBy, left: plays, behind: plays, request: now.request === 'ready' ? plays : requests, comes: ahead, watched: behindYou, saved: kept })}
 {#if ask}<TitleAsk {ask} name={title.name} {id} {kind} {seasons} onclose={() => { ask = undefined; seasons = []; }} />{/if}

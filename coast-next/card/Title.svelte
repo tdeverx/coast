@@ -26,8 +26,8 @@
 </script>
 
 <TitleMenu {title} {kind} {now} {here} {owner} {featured} {onopen} {onplay} onsave={onsave ?? (() => mine.set(title.id, { saved: !now.saved }))} {onfeature}>
-  {#snippet children(menu)}
+  {#snippet children(menu, behind)}
     <Card name={title.name} art={wide ? title.wide : title.tall} shape={kind === 'episode' ? 'wide' : kind === 'album' ? 'square' : 'poster'} {caption} line={title.line}
-      badges={badgesOf(now)} corners={places.now[kind]} action={here ? { icon: 'play', label: `Play ${title.name}`, onclick: () => onplay() } : undefined} {menu} onclick={() => onopen?.()} />
+      badges={badgesOf(now).map((badge) => ({ ...badge, menu: behind[badge.id] }))} corners={places.now[kind]} action={here ? { icon: 'play', label: `Play ${title.name}`, onclick: () => onplay() } : undefined} {menu} onclick={() => onopen?.()} />
   {/snippet}
 </TitleMenu>

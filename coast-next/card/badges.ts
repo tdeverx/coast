@@ -66,7 +66,7 @@ const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.s
 export const hereOf = ({ request, comes }: Facts, now = new Date()) => (!request || request === 'ready') && !(comes && comes > now);
 
 /** Everything there is to say about it, whether or not it has a corner. */
-export function badgesOf({ rating, match = 0, friends, left, behind, request, comes, watched, saved, colour }: Facts, now = new Date()): CardBadge[] {
+export function badgesOf({ rating, match = 0, friends, left, behind, request, comes, watched, saved, colour }: Facts, now = new Date()): (CardBadge & { id: BadgeId })[] {
   const all: (CardBadge & { id: BadgeId } | false | undefined)[] = [
     request && { id: 'request', bare: 'tight', ...requests[request] },
     comes && comes > now && { id: 'comes', icon: 'calendar', label: comes.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: +comes - +now < YEAR ? undefined : 'numeric' }) },

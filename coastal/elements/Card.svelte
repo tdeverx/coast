@@ -14,7 +14,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import Button from './Button.svelte';
-  import { placed, type CardBadge, type Corner, type Corners } from './card';
+  import { corners as all, placed, type CardBadge, type Corner, type Corners } from './card';
   import type { IconName } from './Icon.svelte';
   import Media from './Media.svelte';
   import Options from './Options.svelte';
@@ -47,14 +47,21 @@
   let more = $state<HTMLElement>();
   const opener = useOpener(() => ({ label: name, menu, element: more?.querySelector('button') ?? undefined }));
 
+  // Each corner opens what is behind its badge.
+  const spots = $state<Partial<Record<Corner, HTMLElement>>>({});
+  const doors = Object.fromEntries(all.map((where) => [where, useOpener(() => ({ label: shown[where]?.label ?? name, menu: shown[where]?.menu, element: spots[where]?.querySelector<HTMLElement>('button:not([inert] *)') ?? undefined }))])) as Record<Corner, ReturnType<typeof useOpener>>;
+
   // Pointed at, or the keyboard is on something in it.
-  let over = $state(false), at = $state(false);
-  const used = $derived(live && (over || at || opener.open));
+  let over = $state(false), at = $state(false), held = $state(false);
+  /** What someone pointed at stays up while its badge is open. A finger did not point, so nothing comes up for it. */
+  const show = (where: Corner) => { held = over || at; doors[where].toggle(); };
+  const used = $derived(live && (over || at || opener.open || (held && all.some((where) => doors[where].open))));
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     const past = pointed(node, (is) => { over = is; });
     node.addEventListener('focusin', (event) => { at = (event.target as Element).matches(':focus-visible'); }, { signal });
-    node.addEventListener('focusout', (event) => { if (!node.contains(event.relatedTarget as Node | null)) at = false; }, { signal });
+    // The browser also says this while a badge that has the keyboard is taken off the page, and nothing may change just then.
+    node.addEventListener('focusout', (event) => { if (!node.contains(event.relatedTarget as Node | null)) queueMicrotask(() => { if (!signal.aborted && !node.contains(document.activeElement)) at = false; }); }, { signal });
     return () => { past(); stop.abort(); };
   };
   // Its controls are glass, so they only exist while they can be seen: made out of sight, then they come into focus.
@@ -85,19 +92,20 @@
   };
 </script>
 
-{#snippet badge(it: CardBadge, close: boolean)}
+{#snippet badge(it: CardBadge, close: boolean, where: Corner)}
+  {@const press = it.menu ? () => show(where) : it.onclick}
   {#if it.faces?.length}
     {@const many = it.faces.length > 2}
-    <Surface material="clear" shape="round" size="small" nest="tight" fit hint={it.label}>
+    <Surface material="clear" shape="round" size="small" nest="tight" fit label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
       <span class="faces">{#each it.faces.slice(0, many ? 1 : 2) as face (face.name)}<span class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></span>{/each}</span>
       {#if many}<span class="count"><Text role="small" counts>+{it.faces.length - 1}</Text></span>{/if}
     </Surface>
   {:else}
-    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.onclick ? undefined : it.on} tone={it.tone} lit={it.lit} colour={it.colour} onclick={it.onclick} />
+    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
   {/if}
 {/snippet}
 
-{#snippet corner(where: Corner, close: boolean)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, close)}{/snippet}</Swap>{/snippet}
+{#snippet corner(where: Corner, close: boolean)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, close, where)}{/snippet}</Swap>{/snippet}
 
 {#snippet picture()}
   <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
@@ -105,19 +113,19 @@
     {#if !art && shape !== 'circle'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={Math.max(answer.steps, Number(used))} {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={Math.max(answer.steps, Number(used))} {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
-    {#if near}
+    {#if near || at}
       <div class="top" {@attach fits('top', [shown['top-left'], shown['top-right']])}>
-        <div class="corner">{@render corner('top-left', tight.top)}</div>
-        <div class="corner aside" {@attach share('--aside', () => here && !!menu, 'carry')}>{@render corner('top-right', tight.top)}</div>
+        <div class="corner" bind:this={spots['top-left']}>{@render corner('top-left', tight.top)}</div>
+        <div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu, 'carry')}>{@render corner('top-right', tight.top)}</div>
       </div>
       <div class="bottom" {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
-        <div class="corner">{@render corner('bottom-left', tight.bottom)}</div>
-        <div class="corner">{@render corner('bottom-right', tight.bottom)}</div>
+        <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left', tight.bottom)}</div>
+        <div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right', tight.bottom)}</div>
       </div>
     {/if}
     {#if made}
       <div class="controls" inert={!here} {@attach focus(() => here, 'carry', { gone })}>
-        {#if action}<div class="middle"><Button bare material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
+        {#if action}<div class="middle"><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
         {#if menu}<div class="more" bind:this={more}><Button bare size="small" material="clear" icon="more" label={`More for ${name}`} opens="menu" open={opener.open} onclick={() => opener.toggle()} /></div>{/if}
       </div>
     {/if}

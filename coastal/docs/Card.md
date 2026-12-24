@@ -31,7 +31,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 <Card shape="wide" name={show.name} art={show.still} caption line="Season 2, episode 4" onclick={open} />
 ```
 
-- Under a pointer or the keyboard the card lifts, takes one step of tint, and `action` and the button for `menu` come into focus. They are glass, so they are only made then.
+- Under a pointer or the keyboard the card lifts, takes one step of tint, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
 
@@ -48,5 +48,6 @@ A badge says something that is different for this person, or now: their rating, 
 - `badges` is everything there is to say about this title. `corners` is what a person chose, one for all cards of a kind. A corner shows the first in its list that has something to say.
 - `moved(corners, 'top-left', ids)` gives a corner its badges and takes them out of the others, for a page where someone sets this. One [Picker](Picker.md) for each corner does it.
 - `bare: 'tight'` lets a badge drop its words when two beside each other do not fit, like on a small poster. Only for an icon that says enough without them.
+- A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.

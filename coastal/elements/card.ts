@@ -1,3 +1,4 @@
+import type { Snippet } from 'svelte';
 import type { Face } from './note';
 import type { IconName } from './Icon.svelte';
 
@@ -26,7 +27,9 @@ export type CardBadge = {
   lit?: boolean;
   /** The colour of that light, like one out of the picture. */
   colour?: string;
-  /** Opens what is behind it. */
+  /** `Cell`s for what is behind it. It then answers the pointer and the hand like any button. */
+  menu?: Snippet;
+  /** In place of a `menu`, for what is elsewhere. */
   onclick?: () => void;
 };
 
