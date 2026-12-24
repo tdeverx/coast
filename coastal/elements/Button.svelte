@@ -5,13 +5,14 @@
   import type { Snippet } from 'svelte';
   import { useInside, useOpener } from '../layout/menus.svelte';
   import Shimmer from '../materials/Shimmer.svelte';
+  import Dot from './Dot.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Stack from '../layout/Stack.svelte';
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -19,6 +20,8 @@
     sign?: string;
     /** The icon alone, in a circle. */
     bare?: boolean;
+    /** A dot at the icon: there is something new behind it. Say so in the label too. */
+    news?: boolean;
     /** As wide as there is room. Without it, as wide as what it says. */
     wide?: boolean;
     /** Small is for a badge or a control in a line. Large is for the one thing a screen is about. */
@@ -82,9 +85,10 @@
     {#if sign}<Text>{sign}</Text>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
     {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
-  </Stack></Shimmer></span>
+  </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>
 
 <style>
-  .middle { display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
+  .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc((100% - var(--size-icon) - var(--space-nest)) / 2); }
+  .middle { position: relative; display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 </style>

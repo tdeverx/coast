@@ -19,7 +19,9 @@ export const people = [
 ];
 /** The page is about whoever is in use, so it starts somewhere else for each. */
 export const start: Record<string, number> = { morgan: 0, rowan: 5, pip: 9, june: 10, sol: 11, backstage: 3 };
+/** Open: friends can join whatever you are watching, without an invite. */
 export const statuses = [
+  { value: 'open', label: 'Open', tone: 'info' },
   { value: 'online', label: 'Online', tone: 'success' }, { value: 'away', label: 'Away', tone: 'warning' },
   { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' },
 ] satisfies ComponentProps<typeof Switcher>['statuses'];

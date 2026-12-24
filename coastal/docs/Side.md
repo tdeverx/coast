@@ -2,14 +2,17 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The right side of the screen. No box of its own: it stands on the blur layer. Its content scrolls under the blur at both ends, right to the edge. A header stays put over all of it.
+The right side of the screen. No box of its own: it stands on the blur layer. Its content scrolls under the blur at both ends, right to the edge. A header and a foot stay put over all of it. A page can take the place of the content. The header stays as it is, and what is behind it too.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `open` | `boolean` | required |  |
 | `label` | `string` | required |  |
 | `header` | `Snippet` |  | Stays put along the top, and may take the whole side. It places itself. |
+| `foot` | `Snippet` |  | Stays put in the middle of the foot, on the blur, like a button that goes back to somewhere. |
+| `footed` | `boolean` | `true` | Brings the foot in, and out again. |
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
+| `page` | `SidePage` |  | Takes the place of the content, under the same header. The content stays where it was, for when it is taken away again. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -29,3 +32,11 @@ The content scrolls to the very top and bottom of the screen. At rest, its first
 It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), on the same spring and over the same distance as the `Edge` behind it.
 
 A `header` stays put along the top, over the content and its blurs. When it opens over the whole side, like `Switcher`, set `covered`, and the content steps out of sight until it closes.
+
+A `page` takes the place of the content, for what one button up there opens, like settings. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
+
+```svelte
+<Side label="Your hub" open={hub} page={at && pages[at]}>…</Side>
+```
+
+Each page scrolls by itself and is made anew when it opens, so what is in it can scroll to where it wants to start as it is made (`onMount`), and hears when it goes: its snippet is handed `here`, which turns false the moment it is left.

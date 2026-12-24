@@ -11,7 +11,7 @@
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { clock, type NoteContent } from './note';
 
-  let { note, loud = false, material = 'fill', more = 0 }: {
+  let { note, loud = false, material = 'fill', more = 0, short = false }: {
     /** What it says. See `elements/note.ts`. */
     note: NoteContent;
     /** Says it in the size of a title, for when it is the only thing being said. */
@@ -20,12 +20,14 @@
     material?: 'glass' | 'fill';
     /** How many wait behind it. */
     more?: number;
+    /** Keeps the title and the line under it to one line each, for rows that are all as high. */
+    short?: boolean;
   } = $props();
   const answer = useAnswer(() => !!note.open, () => false);
   const faces = $derived(note.faces?.slice(0, 3) ?? []);
 </script>
 
-<div class="note" class:loud data-ink={note.open && inkOf(answer.steps)}>
+<div class="note" class:loud class:short data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" data-corner type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
@@ -72,5 +74,6 @@
   .lead { position: relative; display: flex; flex: none; }
   .one + .one { margin-inline-start: calc(-1 * var(--space-gap)); }
   .words { position: relative; flex: 1; min-width: 0; }
+  .short .words > :global(*) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .end { position: relative; flex: none; width: max-content; }
 </style>
