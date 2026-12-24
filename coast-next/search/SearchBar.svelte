@@ -4,6 +4,13 @@
   import { statuses } from '../settings/list.svelte';
   import { useBar, type Item } from './brain/bar.svelte';
   import { smallOf, sourceOf, wideOf } from './brain/library';
+  import type { Snippet } from 'svelte';
+  let { loading = 0, nothing }: {
+    /** How many are still on their way from outside the library. */
+    loading?: number;
+    /** Said in place of what it found. */
+    nothing?: Snippet;
+  } = $props();
   const bar = useBar();
   type Found = TileContent & { item: Item };
   const picture = (item: Item): Pick<TileContent, 'art' | 'shape'> => {
@@ -19,7 +26,7 @@
     bare: item.kind === 'outside', here: bar.isHere(item) || item.id === `world-${bar.at.world}`, opens: !!item.next && !item.aside && !item.control,
     says: [item.name, item.note, item.href && `opens ${sourceOf(item.title?.medium ?? 'watch').name}`].filter(Boolean).join(', '),
   });
-  const tiles = $derived(bar.list.map(tile));
+  const tiles = $derived((nothing ? [] : loading ? bar.list.filter(({ kind }) => kind !== 'outside') : bar.list).map(tile));
 </script>
 
 {#snippet end({ item }: Found)}
@@ -39,5 +46,5 @@
   query={bar.query} hint="Search" path={bar.path} list={tiles} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
   active={bar.current && `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
-  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty="Nothing called that" onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
+  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={nothing ?? 'Nothing called that'} {loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

@@ -1,4 +1,5 @@
 import type { Part } from '../elements/crop';
+import type { SkyName } from '../tokens/sky';
 
 /** What a `Hero` shows of one thing. Only what there is: what is left out leaves no gap. */
 export type Featured = {
@@ -8,6 +9,10 @@ export type Featured = {
   logo?: string;
   /** A wide picture. Without one there is a glow in its `tint`. */
   art?: string;
+  /** A `Sky` in place of a picture, for a page that has something to say about itself: that it is empty, or did not load. Its story is there on a phone too. */
+  sky?: SkyName;
+  /** It is on its way: empty shapes stand where its words and its buttons will. Its name is what a screen reader says meanwhile. */
+  loading?: boolean;
   /** Which part of the picture stays in sight, like `50% 20%`. */
   focus?: string;
   /** A colour out of its picture, for the dark under the words. */

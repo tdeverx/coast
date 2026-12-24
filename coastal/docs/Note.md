@@ -44,3 +44,5 @@ To change what it says, hand over a new one with the same `id`. Do not make a se
 The buttons of a toast are glass, so `Pill` and `Caption` both ask for that, and the `main` one is tinted glass. In a row they are a tint.
 
 `short` is for rows under each other: the title and the line stay on one line each and end in dots, so every row is as high as the next. A pill or a caption shows all of it.
+
+`loading` shows empty shapes in place of the words. Hand over the real note with the same `id` and it comes into focus in the same row.

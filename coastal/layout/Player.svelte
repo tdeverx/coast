@@ -14,6 +14,8 @@
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Shimmer from '../materials/Shimmer.svelte';
+  import Sky from '../materials/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
@@ -117,7 +119,7 @@
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
           <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
-            <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
+            <div class="film"><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>
@@ -131,9 +133,9 @@
       <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
         <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
         <div class="row">
-          <Button bare material="clear" icon={what.paused ? 'play' : 'pause'} label={what.paused ? 'Play' : 'Pause'} onclick={onplay} />
+          <Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />
           <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
-          <div class="words"><Swap id={what.id} what={{ title: what.title, line: moving === undefined ? (what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line })}<Text lines={1}>{title}</Text><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
+          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="stop" label="Stop" onclick={onstop} />
         </div>
       </div>
@@ -169,6 +171,8 @@
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
   .film > :global(*) { height: 100%; }
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* As high as a still would be there. */
+  .weather { position: relative; aspect-ratio: var(--shape-wide); }
   .film, .dark, .tint { position: absolute; inset: 0; }
   /* From what it is at rest, so it sets off at once and what is in it keeps up. */
   .hold {

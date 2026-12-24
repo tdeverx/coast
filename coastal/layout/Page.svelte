@@ -8,18 +8,20 @@
     hero?: Snippet;
     /** Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. */
     aside?: boolean;
-    children: Snippet;
+    /** The sections. Without them the hero is all there is to the page, so make it a `full` one. */
+    children?: Snippet;
   } = $props();
 </script>
 
-<main class:hero={!!hero}>
+<main class:hero={!!hero} class:only={!children}>
   {@render hero?.()}
-  <div class="sections" class:aside>{@render children()}</div>
+  {#if children}<div class="sections" class:aside>{@render children()}</div>{/if}
 </main>
 
 <style>
   main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
   .hero { padding-top: 0; }
+  .only { padding-bottom: 0; }
   .sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); }
   .aside { padding-inline-end: clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side)); }
   .hero > .sections { padding-top: var(--space-section); }

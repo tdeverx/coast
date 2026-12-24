@@ -8,7 +8,7 @@ The scrolling page: an optional hero that runs to every edge, then sections. It 
 | --- | --- | --- | --- |
 | `hero` | `Snippet` |  |  |
 | `aside` | `boolean` | `false` | Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. |
-| `children` | `Snippet` | required |  |
+| `children` | `Snippet` |  | The sections. Without them the hero is all there is to the page, so make it a `full` one. |
 
 <!-- /options -->
 

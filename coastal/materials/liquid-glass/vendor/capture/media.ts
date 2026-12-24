@@ -78,8 +78,14 @@ export function videoReadable(video: HTMLVideoElement): boolean {
 
 /** Coast: the source of which a frame of this video was read. */
 const provenVideos = new WeakMap<HTMLVideoElement, string>();
+/** Coast: canvases whose own painter says they only ever hold what it drew. */
+const ownCanvases = new WeakSet<HTMLCanvasElement>();
+/** Coast: nothing from elsewhere is ever drawn in this canvas, so its frames need no check. */
+export const vouchFor = (canvas: HTMLCanvasElement): void => void ownCanvases.add(canvas);
 const proven = (source: Element) =>
-  source instanceof HTMLVideoElement && provenVideos.get(source) === source.currentSrc;
+  source instanceof HTMLVideoElement
+    ? provenVideos.get(source) === source.currentSrc
+    : source instanceof HTMLCanvasElement && ownCanvases.has(source);
 
 /** Canvases whose snapshot couldn't be read: tainting is permanent, so they're never sent again. */
 const taintedCanvases = new WeakSet<HTMLCanvasElement>();
