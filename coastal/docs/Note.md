@@ -10,6 +10,7 @@ One thing the app tells you: who or what it is about, what happened, and what yo
 | `loud` | `boolean` | `false` | Says it in the size of a title, for when it is the only thing being said. |
 | `material` | `'glass' \| 'fill'` | `'fill'` | What its buttons are made of. Glass where the note stands on the page or a blur, a tint inside another surface. |
 | `more` | `number` | `0` | How many wait behind it. |
+| `short` | `boolean` | `false` | Keeps the title and the line under it to one line each, for rows that are all as high. |
 
 <!-- /options -->
 
@@ -38,3 +39,5 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 In a capsule one row high, like the pill, a note that starts or ends in words, a time or a count keeps 24 to the glass. One that ends in a button keeps the nested gap. `tokens/ends.css` works it out, a note picks nothing.
 
 To change what it says, hand over a new one with the same `id`. Do not make a second kind of row for a new kind of notification: use `own`, or add to `NoteContent`.
+
+`short` is for rows under each other: the title and the line stay on one line each and end in dots, so every row is as high as the next. A pill or a caption shows all of it.

@@ -1,14 +1,13 @@
 <!-- Review tool, only for trying the structure. Says things, switches layers on and off and lists every value. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
-  import { groups as told } from '../../notes/kinds';
+  import { groups as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
   import { groups } from './values';
 
-  let { own }: {
-    /** What an award shows of its own. */
-    own: Snippet;
+  let { say }: {
+    /** Makes it happen. */
+    say: (kind: Kind) => void;
   } = $props();
   let open = $state(false), view = $state<'Notes' | 'Layers' | 'Values'>('Notes');
   const front = layers.map((layer) => layer.name).reverse();
@@ -27,7 +26,7 @@
             {#each told as group (group.title)}
               <Stack gap="nest">
                 <Text as="h3" role="title">{group.title}</Text>
-                {#each group.kinds as kind (kind.note.id)}<Surface onclick={() => review.talk.say(kind, own)}><Text>{kind.note.title}</Text></Surface>{/each}
+                {#each group.kinds as kind (kind.note.id)}<Surface onclick={() => say(kind)}><Text>{kind.note.title}</Text></Surface>{/each}
               </Stack>
             {/each}
           </Stack>

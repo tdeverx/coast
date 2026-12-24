@@ -9,7 +9,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { drawn, fade as fading } from '../materials/materials';
-  let { at, shown = true, by = 'slide', shade = false, above = false, stands = 0, art, falloff }: {
+  let { at, shown = true, by = 'slide', shade = false, above = false, stands = 0, whole = false, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Brings it in, and out again. */
     shown?: boolean;
@@ -21,6 +21,8 @@
     above?: boolean;
     /** How high what stands on it is, in px, when that can be more than one control. */
     stands?: number;
+    /** As tall as the screen, for something along the top that opens down the page: all of it then stands on the strong half. */
+    whole?: boolean;
     /** A picture that comes up out of the edge, under the blur. */
     art?: string;
     /** The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. */
@@ -33,11 +35,11 @@
   $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => shown, 'push')} {@attach follow('--stands', () => stands)}>
+<div class="edge" class:above class:whole data-at={at} data-by={by} data-falloff={falloff} aria-hidden="true" {@attach by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => shown, 'push')} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share)}>
-    {#if shade}<div class="dark"><Shade edge={at} /></div>{/if}
+    {#if shade}<div class="dark"><Shade edge={at} /></div>{#if at === 'left' || at === 'right'}<div class="dark whole"><Shade /></div>{/if}{/if}
   </Material>
 </div>
 
@@ -47,6 +49,7 @@
   [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }
   .above[data-at='bottom'] { height: calc(var(--most) + var(--height-row) + var(--space-gap) + var(--space-section)); }
+  .whole[data-at='top'] { height: calc(100% + var(--space-section)); }
   [data-at='right'] { inset-inline: auto calc(-1 * var(--space-section)); width: calc(var(--reach-side) + var(--space-section)); translate: 100%; }
   [data-at='left'] { inset-inline: calc(-1 * var(--space-section)) auto; width: calc(var(--reach-side) + var(--space-section)); translate: -100%; }
   [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-section))); }
@@ -55,6 +58,8 @@
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   .edge[data-by='focus'] { translate: none; }
   .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
+  /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
+  .whole { width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
   /* Only as far as the screen goes, so it stands in sight as a whole. */
   [data-at='bottom'] > .art { bottom: var(--space-section); }
   [data-at='top'] > .art { top: var(--space-section); }

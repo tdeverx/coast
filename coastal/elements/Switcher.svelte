@@ -148,7 +148,8 @@
   /* It runs out beside the side, over as much as a blur does. */
   .run { position: absolute; inset: 0 100% 0 auto; width: var(--reach-blur); }
   /* This and the picture go past the screen like everything a blur sees. */
-  .ground { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) 0; opacity: 0; visibility: hidden; }
+  /* Where the side is the whole screen, that is dark all over by itself. */
+  .ground { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) 0; max-width: clamp(0px, (100vw - var(--reach-side)) * 1000, 100vw); opacity: 0; visibility: hidden; }
   .art { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) auto 0; height: calc(var(--width-side) + 2 * var(--space-section)); }
   /* Under the stack as well, so the two are one thing to press. */
   .name {

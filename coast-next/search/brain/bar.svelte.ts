@@ -1,6 +1,7 @@
 // What the bar knows and does. No looks in here, only what kind of cell something is.
 import { getContext, setContext, tick } from 'svelte';
 import { rankSearch } from '../../../src/lib/search';
+import { Settings, type Setting } from '../../settings/list.svelte';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
 import { about, iconOf, pageIcons, people, sourceOf, title, titles, universes, worlds, type Medium, type PageName, type Title } from './library';
 
@@ -47,7 +48,9 @@ export class Bar {
   path = $state<Item[]>([]);
   later = $state<string[]>([]);
   asked = $state<string[]>([]);
-  set = $state({ status: 'Online', quiet: false, next: true, intros: false, subtitles: 'Auto', quality: 'Auto', weather: true, volume: 60 });
+  /** The same ones, with the same names, as in the sidebar. */
+  shared = new Settings();
+  set = $state({ status: 'Online', quiet: false, intros: false, quality: 'Auto', volume: 60 });
   playing = $state<Title>();
   /** The answer to what was just done, for a moment, in the bar itself. */
   said = $state('');
@@ -208,20 +211,26 @@ export class Bar {
     next: () => this.pages(id),
     within: id === 'universes' ? undefined : (text) => [...this.pages(id).filter((item) => matches(item.name, text)), ...this.media(text, id)],
   }));
+  /** Several out of a list is more than fits in the bar, so that one is only in the sidebar. */
+  asSetting = (setting: Setting) => {
+    const { id, label: name, icon, also } = setting, now = this.shared.now, set = (value: string | number | boolean) => (now[id] = value);
+    if (setting.kind === 'several' || this.shared.off(setting)) return [];
+    const control: Control = setting.kind === 'switch' ? { type: 'switch', on: now[id] as boolean, set }
+      : setting.kind === 'slider' ? { type: 'slider', value: now[id] as number, set }
+      : { type: 'choice', value: setting.options.find(({ value }) => value === now[id])!.label, options: setting.options.map(({ label }) => label), set: (label) => set(setting.options.find((option) => option.label === label)!.value) };
+    return [{ id, name, icon, also, control }];
+  };
   settings = (): Item[] => {
-    const flip = (key: 'quiet' | 'next' | 'intros' | 'weather'): Control => ({ type: 'switch', on: this.set[key], set: (on) => (this.set[key] = on) });
-    const choose = (key: 'status' | 'subtitles' | 'quality', ...options: string[]): Control => ({ type: 'choice', value: this.set[key], options, set: (value) => (this.set[key] = value) });
+    const flip = (key: 'quiet' | 'intros'): Control => ({ type: 'switch', on: this.set[key], set: (on) => (this.set[key] = on) });
+    const choose = (key: 'status' | 'quality', ...options: string[]): Control => ({ type: 'choice', value: this.set[key], options, set: (value) => (this.set[key] = value) });
     const list: Pick<Item, 'id' | 'name' | 'icon' | 'also' | 'control'>[] = [
       { id: 'status', name: 'Status', icon: 'user', also: 'online away busy hidden', control: choose('status', 'Online', 'Away', 'Busy', 'Hidden') },
       { id: 'quiet', name: 'Quiet', icon: 'moon', also: 'do not disturb notifications silent mute', control: flip('quiet') },
       { id: 'volume', name: 'Volume', icon: 'volume', also: 'sound loud mute', control: { type: 'slider', value: this.set.volume, set: (value) => (this.set.volume = value) } },
-      { id: 'subtitles', name: 'Subtitles', icon: 'subtitles', also: 'captions language', control: choose('subtitles', 'Off', 'Auto', 'Always') },
       { id: 'quality', name: 'Quality', icon: 'hd', also: 'video resolution 4k 1080p streaming', control: choose('quality', 'Auto', '1080p', '4K') },
-      { id: 'next', name: 'Play the next episode', icon: 'autoplay', also: 'autoplay', control: flip('next') },
       { id: 'intros', name: 'Skip intros', icon: 'skip', also: 'credits recap', control: flip('intros') },
-      { id: 'weather', name: 'Snow and rain', icon: 'snow', also: 'weather seasonal effects', control: flip('weather') },
     ];
-    return list.map((item) => ({ ...item, kind: 'setting', fit: 'line' }));
+    return [...list, ...this.shared.for(false).flatMap((group) => group.settings).flatMap(this.asSetting)].map((item) => ({ ...item, kind: 'setting', fit: 'line' }));
   };
   commands = (): Item[] => [
     { id: 'pick', name: 'Pick for me', icon: 'shuffle', kind: 'action', fit: 'half', also: 'random surprise shuffle', run: () => { const from = titles.filter((item) => item.large && item.here), item = from[Math.floor(Math.random() * from.length)]; this.go({ world: item.medium, page: 'For You', title: item.id }); this.say('How about this'); } },
