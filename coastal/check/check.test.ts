@@ -39,6 +39,10 @@ test('sizes are followed in one place', () => {
   expect(file('<script>const watch = new ResizeObserver(read);</script>', 'kit', 'layout/x.svelte')).toBe(1);
   expect(file('const watch = new ResizeObserver(read);', 'kit', 'materials/resized.ts')).toBe(0);
 });
+test('what a pointer is on is known in one place', () => {
+  for (const own of ["<script>node.addEventListener('pointerenter', lift);</script>", '<button onpointerenter={lift}></button>', '<style>a:hover { opacity: var(--opacity-shade) }</style>']) expect(file(own, 'kit', 'layout/x.svelte')).toBeGreaterThan(0);
+  expect(file("node.addEventListener('pointerenter', enter);", 'kit', 'materials/pointed.ts')).toBe(0);
+});
 test('nothing moves on its own', () => {
   const lines = ['<div transition:fade></div>', '<div in:fly={{ y: 8 }}></div>', "<script>import { fly } from 'svelte/transition';</script>", '<script>node.animate([], 200);</script>', '<script>requestAnimationFrame(go);</script>', "<script>node.style.transition = 'none';</script>"];
   for (const line of lines) expect(file(line, 'kit', 'layout/x.svelte')).toBe(1);

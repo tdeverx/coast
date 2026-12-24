@@ -75,6 +75,8 @@ import type { Telemetry } from "./telemetry";
 export interface GlassSceneOptions {
   /** Coast preview experiment. Default keeps the upstream presentation path. */
   readonly presentation?: "direct";
+  /** Coast: false when nothing in the page has a `:hover` style, so what a pointer passes is not read again. */
+  readonly hoverStyles?: false;
   /** The element whose content glass refracts. Default: `document.body`. */
   readonly root?: HTMLElement;
   /** Default material for surfaces. Default: "regular". */
@@ -717,7 +719,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     if (same && !force) return;
     capturedBackdrop = next;
     capture.destroy();
-    capture = createCapture(root, host, { backdrop: next });
+    capture = createCapture(root, host, { backdrop: next, hoverStyles: options.hoverStyles });
   };
 
   /**
@@ -1044,7 +1046,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) client.attach(record.id, record.canvas);
     // The first capture walks the whole root, so invalidations made before it need no replay.
     capturedBackdrop = backdrop();
-    capture = createCapture(root, host, { backdrop: capturedBackdrop });
+    capture = createCapture(root, host, { backdrop: capturedBackdrop, hoverStyles: options.hoverStyles });
     for (const source of pendingSources) source.stop = capture.addSource(source.element);
     dirty = true;
     measureAll = true;

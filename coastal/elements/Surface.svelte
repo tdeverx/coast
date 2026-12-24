@@ -45,8 +45,8 @@
     pointed?: boolean;
     /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
     interactive?: boolean;
-    /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
-    connected?: boolean;
+    /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. */
+    connected?: boolean | number;
     /** It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. */
     onjoin?: () => void;
     /** Makes it a link. */

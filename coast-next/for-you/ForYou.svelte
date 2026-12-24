@@ -121,7 +121,7 @@
 {#snippet toast()}
   <Caption notes={notes.filter(loud)} aside={on.hub} onleave={leave} bind:saying={said} bind:stands />
   <!-- Only for trying things, so on a phone it leaves the hub alone. -->
-  {#if screen > 640 || !hub.open}<Review {say} />{/if}
+  {#if screen > 640 || !hub.open}<Review {say} above={screen <= 640} />{/if}
 {/snippet}
 
 <Frame

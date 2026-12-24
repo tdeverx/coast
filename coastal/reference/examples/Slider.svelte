@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { wide: true, base: { value: 60 }, with: { marks: { min: 0, max: 5, value: 2 } } };
+  export const about: About = { wide: true, base: { value: 60 }, range: { value: [0, 100, 1] }, with: { marks: { min: 0, max: 5, value: 2 } } };
 </script>
 <script lang="ts">
   import { Cell, Cells, Slider } from '../../index';
