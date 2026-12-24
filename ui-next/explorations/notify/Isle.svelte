@@ -17,7 +17,7 @@
   $effect(() => { if (talk.up.length < 2) list = false; if (!n) { over = false; keys = false; } }); let was: Note | undefined; $effect(() => { if (n !== was) { was = n; held = false; } });
   $effect(() => { const on = over || keys || held; const now = n; untrack(() => talk.pin = on ? now : undefined); });
   // Answering takes the button away, so the keyboard goes to what is left of it.
-  $effect(() => { void n?.text; if (untrack(() => keys)) tick().then(() => { if (document.activeElement === document.body) box?.querySelector<HTMLElement>('.now button')?.focus(); }); });
+  function left(e: FocusEvent) { if (!keys || e.relatedTarget) { keys = false; return; } setTimeout(() => { if (box?.contains(document.activeElement)) return; const on = document.activeElement === document.body && n ? [...box.querySelectorAll<HTMLElement>('.now .hit')].pop() : undefined; if (on) on.focus(); else keys = false; }, 200); }
   async function spread(e: MouseEvent) { list = true; talk.linger(); if (!e.detail) { await tick(); box.querySelector<HTMLElement>('.all button')?.focus(); } }
   // Rest a finger on it to see the rest, as a pointer does by being there.
   let hold: ReturnType<typeof setTimeout>, x = 0, y = 0, swallow = false;
@@ -27,7 +27,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div class="isle" class:hidden class:talking inert={hidden} bind:this={box} style={moves.css} style:right={beside ? '424px' : undefined}
   onpointerenter={e => { if (talking && e.pointerType === 'mouse') talk.paused = over = true; }} onpointermove={e => { if (talking && !over && e.pointerType === 'mouse') talk.paused = over = true; }} onpointerleave={() => { talk.paused = over = list = false; }} onpointerdown={press} oncontextmenu={e => { if (held) e.preventDefault(); }}
-  onclickcapture={e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }} onfocusin={e => { if ((e.target as HTMLElement).matches(':focus-visible')) keys = true; }} onfocusout={() => keys = false}>
+  onclickcapture={e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }} onfocusin={e => { if ((e.target as HTMLElement).matches(':focus-visible')) keys = true; }} onfocusout={left}>
   <Living {size} {glass} {split} lifted={talking} radius={many ? 24 : undefined} onmove={w => { if (!talking) talk.pill = w; }} drop={next && !many ? second : undefined}><div class="now">
     {#if many}<div class="all" bind:offsetWidth={all.w} bind:offsetHeight={all.h} style:width={`${Math.min(392, cap)}px`} in:melt out:melt={{ out: true }}>{#each talk.up.slice(0, 6) as x (x.id)}<div animate:flip={moves.flip} in:moves.arrive={{ y: -14 }}><NoteCell note={x} live /></div>{/each}</div>
     {:else if n}{#key n}<div class="fill" in:melt out:melt={{ out: true }}><Swipe asks={!!n.answer} ongo={right => n.answer ? n.reply(right) : talk.lower(n)}>
