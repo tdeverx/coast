@@ -1,28 +1,56 @@
-<!-- The button that opens the hub. In the Pill take it is also where Coast speaks: it grows into the note, and back into you.
-     In the other takes it only counts. -->
+<!-- The pill as one living shape. It stays a capsule and only changes its width, for as long as what it says fits in one.
+     Too much to say, or you rest on it, and it grows downwards. A second thing splits off as its own drop.
+     While Coast speaks in captions it only counts. The shape itself is system/Living.svelte. -->
 <script lang="ts">
-  import Plate from '../../system/Plate.svelte'; import Face from '../../system/Face.svelte'; import Faces from '../../system/Faces.svelte'; import Count from '../../system/Count.svelte'; import { flip } from 'svelte/animate'; import { useMoves } from '../../system/feel'; import { people, wide } from '../shared/data'; import NoteCell from './NoteCell.svelte'; import { useTalk } from './talk.svelte';
-  let { phone }: { phone: boolean } = $props(); const talk = useTalk(), moves = useMoves(); let w = $state(0), h = $state(0), fan = $state(false), keys = $state(false);
-  const wide_ = $derived(fan || keys && talk.up.length > 1), up = $derived(talk.way === 'pill' ? talk.up : []), talking = $derived(up.length > 0), beside = $derived(talking && talk.right && !phone), hidden = $derived(!talking && (talk.right || talk.watching) || phone && talk.finding);
-  const rows = $derived(wide_ ? up.slice(0, 5) : up.slice(0, 1)), more = $derived(up.length - rows.length);
-  $effect(() => { if (up.length < 2) fan = false; if (!up.length) keys = false; }); $effect(() => { if (w && !talking) talk.pill = w; });
+  import { tick, untrack } from 'svelte'; import { flip } from 'svelte/animate'; import Face from '../../system/Face.svelte'; import Faces from '../../system/Faces.svelte'; import Count from '../../system/Count.svelte'; import Living, { lively, melting } from '../../system/Living.svelte'; import { makeMoves } from '../../system/feel';
+  import { people, wide } from '../shared/data'; import { clock } from '../sidebar/system/hub.svelte'; import NoteCell from './NoteCell.svelte'; import Line from './Line.svelte'; import Big from './Big.svelte'; import Lead from './Lead.svelte'; import Swipe from './Swipe.svelte'; import type { Note } from './note.svelte'; import { useTalk } from './talk.svelte';
+  let { phone }: { phone: boolean } = $props(); const talk = useTalk();
+  const moves = makeMoves(lively), melt = melting(moves);
+  let view = $state(innerWidth), list = $state(false), over = $state(false), held = $state(false), keys = $state(false), box: HTMLElement;
+  const up = $derived(talk.way === 'pill' ? talk.up : []), n = $derived(up.length ? talk.front : undefined), others = $derived(up.filter(x => x !== n)), next = $derived(others[0]), talking = $derived(!!n), many = $derived(list && up.length > 1), beside = $derived(talking && talk.right && !phone);
+  const hidden = $derived(!talking && (talk.right || talk.watching) || phone && talk.finding), cap = $derived((phone ? view - 32 : Math.max(300, Math.min(440, view - (beside ? 800 : 400)))) - (next && !many ? 56 : 0));
+  const big = $derived(!!n && (n.id === 'party' && !!n.act || !!n.badge)), count = $derived(talk.notes.find(x => x.open && x.seconds));
+  // What is in it says how big it would like to be.
+  let rest = $state({ w: 48, h: 48 }), said = $state<{ of?: Note; w: number; h: number }>({ w: 48, h: 48 }), all = $state({ w: 0, h: 0 });
+  const size = $derived(many ? all.h ? { w: all.w, h: all.h } : undefined : n ? said.of === n ? said : undefined : rest.w ? rest : undefined);
+  const split = $derived(!!next && !many && !hidden);
+  $effect(() => { if (up.length < 2) list = false; if (!n) { over = false; keys = false; } }); let was: Note | undefined; $effect(() => { if (n !== was) { was = n; held = false; } });
+  $effect(() => { if (talk.way !== 'pill') return; const on = over || keys || held, now = n; untrack(() => talk.pin = on ? now : undefined); });
+  // Answering takes the button away, so the keyboard goes to what is left of it.
+  function left(e: FocusEvent) { if (!keys || e.relatedTarget) { keys = false; return; } setTimeout(() => { if (box?.contains(document.activeElement)) return; const on = document.activeElement === document.body && n ? [...box.querySelectorAll<HTMLElement>('.now .hit')].pop() : undefined; if (on) on.focus(); else keys = false; }, 200); }
+  async function spread(e: MouseEvent) { list = true; talk.linger(); if (!e.detail) { await tick(); box.querySelector<HTMLElement>('.all button')?.focus(); } }
+  // It changes size under the pointer, so it waits a moment before it believes you left.
+  let gone: ReturnType<typeof setTimeout>;
+  // Rest a finger on it to see the rest, as a pointer does by being there.
+  let hold: ReturnType<typeof setTimeout>, x = 0, y = 0, swallow = false;
+  function press(e: PointerEvent) { swallow = false; if (e.pointerType === 'mouse' || !n || many) return; x = e.clientX; y = e.clientY; clearTimeout(hold); hold = setTimeout(() => { held = swallow = true; talk.linger(); }, 320); }
 </script>
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="pill" class:hidden class:talking inert={hidden} style:width={w ? `${w}px` : undefined} style:height={h ? `${h}px` : undefined} style:right={beside ? '424px' : undefined}
-  onpointerenter={e => { if (talking && e.pointerType === 'mouse') { talk.paused = true; fan = up.length > 1; } }} onpointerleave={() => { if (talk.way === 'pill') talk.paused = false; fan = false; }} onfocusin={e => { if ((e.target as HTMLElement).matches(':focus-visible')) keys = true; }} onfocusout={() => keys = false}>
-  {#if talking}<div class="said" class:several={wide_} bind:offsetWidth={w} bind:offsetHeight={h} in:moves.pop={{ from: .94 }}>
-      {#each rows as n (n.id)}<div animate:flip={moves.flip} in:moves.arrive={{ y: -14 }}><NoteCell note={n} live /></div>{/each}
-      {#if more > 0}<button class="more" type="button" onclick={() => { fan = true; talk.linger(); }}>{more} more</button>{/if}</div>
-  {:else}<Plate radius="24px" src={talk.joined ? wide('night-ferry') : undefined} strength={.8} label={talk.unread ? `Open your hub, ${talk.unread} new` : 'Open your hub'} onclick={() => talk.open()}><div class="in" bind:offsetWidth={w} bind:offsetHeight={h} in:moves.pop>
-      {#if talk.joined}<span class="live"><img class="film" src={wide('night-ferry')} alt="" />{#if !phone}<Faces list={[people.joss, people.devi]} size={28} />{/if}</span>{/if}
-      {#if talk.music && !(phone && talk.joined)}<span class="live"><img src={wide(talk.music.id)} alt="" />{#if !phone && !talk.joined}<strong>{talk.music.track}</strong>{/if}</span>{/if}
-      <span class="you"><Face person={{ ...talk.me, status: talk.status }} size={36} />{#if talk.unread}{#key talk.unread}<span class="n" in:moves.pop={{ from: 1.5 }}><Count value={talk.unread} /></span>{/key}{/if}</span></div></Plate>{/if}
+<svelte:window bind:innerWidth={view} onpointermove={e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 8) clearTimeout(hold); }} onpointerup={() => clearTimeout(hold)} onpointercancel={() => clearTimeout(hold)} />
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+<div class="pill" class:hidden class:talking inert={hidden} bind:this={box} style={moves.css} style:right={beside ? '424px' : undefined}
+  onpointerenter={e => { clearTimeout(gone); if (talking && e.pointerType === 'mouse') talk.paused = over = true; }} onpointermove={e => { if (talking && !over && e.pointerType === 'mouse') talk.paused = over = true; }} onpointerleave={() => { clearTimeout(gone); gone = setTimeout(() => { if (over) talk.paused = false; over = list = false; }, 240); }} onpointerdown={press} oncontextmenu={e => { if (held) e.preventDefault(); }}
+  onclickcapture={e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }} onfocusin={e => { if ((e.target as HTMLElement).matches(':focus-visible')) keys = true; }} onfocusout={left}>
+  <Living {size} {split} lifted={talking} radius={many ? 24 : undefined} onmove={w => { if (!talking) talk.pill = w; }} drop={next && !many ? second : undefined}><div class="now">
+    {#if many}<div class="all" bind:offsetWidth={all.w} bind:offsetHeight={all.h} style:width={`${Math.min(392, cap)}px`} in:melt out:melt={{ out: true }}>{#each up.slice(0, 6) as x (x.id)}<div animate:flip={moves.flip} in:moves.arrive={{ y: -14 }}><NoteCell note={x} live /></div>{/each}</div>
+    {:else if n}{#key n}<div class="fill" in:melt out:melt={{ out: true }}><Swipe asks={!!n.answer} ongo={right => n.answer ? n.reply(right) : talk.lower(n)}>
+        {#if big}<div class="fill" out:melt={{ out: true }}><Big note={n} {cap} onsize={(w, h) => said = { of: n, w, h }} /></div>{:else}<div class="fill" in:melt><Line note={n} {cap} open={over || keys || held} onsize={(w, h) => said = { of: n, w, h }} /></div>{/if}</Swipe></div>{/key}
+    {:else}<div class="rest" bind:offsetWidth={rest.w} bind:offsetHeight={rest.h} in:melt out:melt={{ out: true }}>
+      <button class="hit" type="button" aria-label={talk.unread ? `Open your hub, ${talk.unread} new` : 'Open your hub'} onclick={() => talk.open()}></button>
+      {#if count && !talk.joined}<button class="part" type="button" aria-label={`${count.text}, ${clock(count.seconds!)} left`} onclick={() => talk.raise(count)} in:moves.pop><Face person={people[count.who![0]]} size={36} dot={false} /><b class="nums">{clock(count.seconds!)}</b></button>{/if}
+      {#if talk.joined}<span class="part" in:moves.pop><img class="film" src={wide('night-ferry')} alt="" />{#if !phone}<Faces list={[people.joss, people.devi]} size={28} />{/if}</span>{/if}
+      {#if talk.music}<span class="part" in:moves.pop><img src={wide(talk.music.id)} alt="" /><span class="beat" class:playing={talk.music.playing} aria-hidden="true">{#each [0, 1, 2, 3] as i}<i style:--i={i}></i>{/each}</span></span>{/if}
+      {#if talk.unread}{#key talk.unread}<span class="n" in:moves.pop={{ from: 1.4 }}><Count value={talk.unread} /></span>{/key}{/if}<Face person={{ ...talk.me, status: talk.status }} size={36} /></div>{/if}
+  </div></Living>
 </div>
+{#snippet second()}<button class="next" type="button" aria-label={`Show all ${up.length}, next is ${next?.text}`} onclick={spread}>{#key next}{#if next}<span in:melt out:melt={{ out: true }}><Lead note={next} /></span>{/if}{/key}{#if others.length > 1}<em in:moves.pop><Count value={`+${others.length - 1}`} /></em>{/if}</button>{/snippet}
 <style>
-  .pill { position: fixed; z-index: 24; top: 20px; right: 20px; height: 48px; border-radius: 24px; transition: width var(--move), height var(--move), right var(--move), opacity var(--action-feedback), transform var(--move); transform-origin: 100% 0; } .pill::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgb(8 10 15 / .5); backdrop-filter: blur(20px) saturate(1.4); } .hidden { opacity: 0; transform: scale(.8); pointer-events: none; }
-  .talking { overflow: clip; overflow-clip-margin: 1px; box-shadow: 0 20px 50px rgb(0 0 0 / .4); } .pill > :global(.plate) { overflow: clip; overflow-clip-margin: 8px; } .in { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 12px; height: 48px; padding-inline: 6px; width: max-content; box-sizing: border-box; }
-  .said { position: absolute; right: 0; top: 0; width: min(392px, calc(100vw - 32px)); display: grid; box-sizing: border-box; transition: padding var(--move); } .several { padding: 6px; gap: 6px; } .said :global(.live::before) { content: none; }
-  .pill > :global(.plate > .glass) { display: none; } .said :global(.live) { box-shadow: none; } .more { height: 28px; margin-top: -2px; border: 0; background: none; font: var(--detail) !important; color: var(--quiet-ink); cursor: pointer; }
-  .live { display: flex; align-items: center; gap: 10px; white-space: nowrap; } .live strong { font: var(--title); } img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; } .film { width: 52px; border-radius: 99px; } .you { position: relative; display: block; } .n { position: absolute; top: -5px; left: -8px; } .n :global(.count) { background: var(--accent); color: #0a1024; box-shadow: 0 0 0 2px #0b0e15; }
-  @media (max-width: 767px) { .pill { right: 16px; top: 16px; } }
+  .pill { position: fixed; z-index: 24; top: 20px; right: 20px; transition: right var(--move), opacity var(--action-feedback), transform var(--move); transform-origin: 100% 0; -webkit-touch-callout: none; user-select: none; } .hidden { opacity: 0; transform: scale(.7); pointer-events: none; }
+  .now { position: absolute; inset: 0; border-radius: inherit; } .fill, .fill > :global(.swipe), .fill > :global(.swipe > .slide) { position: absolute; inset: 0; } .fill { transform-origin: 100% 0; }
+  .rest { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 12px; height: 48px; width: max-content; padding-inline: 6px; box-sizing: border-box; transform-origin: 100% 50%; } .hit { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; border-radius: 99px; } .rest > :global(:not(.hit, .part)) { position: relative; pointer-events: none; }
+  .part { position: relative; display: flex; align-items: center; gap: 8px; border: 0; padding: 0; background: none; color: #fff; } span.part { pointer-events: none; } button.part { cursor: pointer; } b { font: var(--title); padding-right: 2px; } img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: block; } .film { width: 52px; border-radius: 99px; }
+  .n { padding-left: 8px; } .part + .n { padding-left: 0; } .n :global(.count) { background: var(--accent); color: #0a1024; }
+  .beat { display: flex; align-items: center; gap: 3px; height: 20px; padding-right: 2px; } .beat i { width: 3px; height: 100%; border-radius: 9px; background: #fff; scale: 1 .24; } .playing i { animation: beat .9s calc(var(--i) * -.37s) ease-in-out infinite alternate; } @keyframes beat { 0% { scale: 1 .22; } 40% { scale: 1 .85; } 70% { scale: 1 .4; } 100% { scale: 1 1; } }
+  .next { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; } .next > span { position: absolute; inset: 6px; overflow: clip; border-radius: 50%; } em { position: absolute; left: -6px; top: -5px; z-index: 1; } em :global(.count) { background: var(--accent); color: #0a1024; box-shadow: 0 0 0 2px #0b0e15; }
+  .all { position: absolute; right: 0; top: 0; display: grid; gap: 6px; padding: 6px; box-sizing: border-box; transform-origin: 100% 0; } .all :global(.live::before) { content: none; } .all :global(.live) { box-shadow: none; }
+  @media (max-width: 767px) { .pill { right: 16px; top: 16px; } } @media (prefers-reduced-motion: reduce) { .playing i { animation: none; } }
 </style>

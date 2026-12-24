@@ -2,17 +2,17 @@
      Rest on it and both lines stand under each other. A first line too long for the capsule does the same by itself. -->
 <script lang="ts">
   import { untrack } from 'svelte'; import Button from '../../components/Button.svelte'; import { reduced, useMoves } from '../../system/feel'; import { wide } from '../shared/data'; import { clock } from '../sidebar/system/hub.svelte'; import Lead from './Lead.svelte'; import type { Note } from './note.svelte'; import { useTalk } from './talk.svelte';
-  let { note: n, glass, cap, open, onsize }: { note: Note; glass: boolean; cap: number; open: boolean; onsize: (w: number, h: number) => void } = $props(); const talk = useTalk(), moves = useMoves();
+  let { note: n, cap, open, onsize }: { note: Note; cap: number; open: boolean; onsize: (w: number, h: number) => void } = $props(); const talk = useTalk(), moves = useMoves();
   let a = $state(0), b = $state(0), end = $state(0), turn = $state(false);
   const group = $derived(Math.min(3, n.who?.length ?? 1)), lead = $derived(36 + (group - 1) * 14), line = $derived(n.work ? undefined : n.line);
   const room = $derived(cap - lead - end - 44), long = $derived(a > room), both = $derived((open || long) && !!line), rows = $derived(long ? 2 : 1), second = $derived(turn && !both && !!line);
   const words = $derived(Math.min(room, both ? Math.max(a, Math.min(b, Math.max(a, 220))) : second ? b : a)), high = $derived(both ? rows === 2 ? 78 : 62 : rows === 2 ? 62 : 48), pad = $derived((high - 36) / 2 - (high > 48 ? 1 : 0)), left = $derived(high > 48 ? Math.max(12, Math.min(pad, 14)) : 6);
-  $effect(() => { if (a) onsize(Math.ceil(left + lead + 10 + words + (end ? 8 + end + (high > 48 ? 12 : 8) : 16)), high); });
+  $effect(() => { if (a) onsize(Math.ceil(left + lead + 10 + words + (end ? 8 + end + (high > 48 ? 12 : 8) : 24)), high); });
   $effect(() => { void n.text; const l = n.line; untrack(() => turn = false); if (!l || n.work || reduced()) return; const on = setTimeout(() => turn = true, 1900), off = setTimeout(() => turn = false, 4300); return () => { clearTimeout(on); clearTimeout(off); }; });
   const roll = (_: Element, { out = false }: { out?: boolean } = {}) => ({ duration: reduced() ? 0 : out ? 160 : moves.duration * .8, css: (t: number) => `opacity:${Math.min(1, t * 1.6)};filter:blur(${(1 - Math.min(1, t * 1.6)) * 6}px)` });
 </script>
 <button class="hit" type="button" aria-label={[n.text, n.line].filter(Boolean).join(', ')} onclick={e => talk.press(n, e)}></button>
-{#if glass && n.art}<img class="art" src={wide(n.art)} alt="" />{/if}
+{#if n.art}<img class="art" src={wide(n.art)} alt="" />{/if}
 <div class="line" style:padding-left={`${left}px`} style:padding-right={end ? `${high > 48 ? 12 : 8}px` : '16px'}>
   <Lead note={n} group />
   <span class="say">{#key n.text}<span class="both" in:roll out:roll={{ out: true }} style:--rows={rows}>

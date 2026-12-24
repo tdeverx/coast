@@ -4,11 +4,11 @@ import { Coast, type HubPage, type Toast } from '../demo/coast.svelte';
 import { long, Note, type Say } from './note.svelte';
 import { past, sends } from './says';
 
-export type Way = 'island' | 'glass' | 'pill' | 'caption';
-export const ways: { id: Way; name: string }[] = [{ id: 'island', name: 'Island' }, { id: 'glass', name: 'Glass' }, { id: 'pill', name: 'First pill' }, { id: 'caption', name: 'Caption' }];
+export type Way = 'pill' | 'caption';
+export const ways: { id: Way; name: string }[] = [{ id: 'pill', name: 'Pill' }, { id: 'caption', name: 'Caption' }];
 
 export class Talk extends Coast {
-  way = $state<Way>('island');
+  way = $state<Way>('pill');
   notes = $state.raw<Note[]>(past.map(s => new Note(s)));
   /** On screen now, newest first. */
   up = $state.raw<Note[]>([]);
@@ -27,7 +27,7 @@ export class Talk extends Coast {
       const t = performance.now(), d = Math.min(400, t - last); last = t; second += d;
       if (second >= 1000) { second -= 1000; for (const n of this.notes) if (n.seconds) n.seconds--; }
       for (const n of this.up) if (n.work && n.work.done < n.work.of) { n.work = { ...n.work, done: Math.min(n.work.of, n.work.done + 1) }; if (n.work.done === n.work.of) n.finish(); }
-      if (this.paused || document.hidden || document.querySelector('.pill.talking :focus-visible, .isle.talking :focus-visible, .caption :focus-visible')) return;
+      if (this.paused || document.hidden || document.querySelector('.pill.talking :focus-visible, .caption :focus-visible')) return;
       // One is said at a time, so only that one is running out.
       for (const n of this.front ? [this.front] : []) if (!n.holds && !n.work && (n.left -= d) <= 0) this.lower(n);
     }, 100);
