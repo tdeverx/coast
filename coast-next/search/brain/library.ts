@@ -1,0 +1,71 @@
+// Everything the bar can reach: titles, places, universes and people. No looks in here.
+import real from 'virtual:library';
+import { from } from '../../for-you/media';
+import type { IconName } from '../../../coastal/elements/Icon.svelte';
+
+export type Medium = 'watch' | 'listen' | 'read' | 'play';
+export type Title = {
+  id: string; kind: string; medium: Medium; name: string; year?: number | null; by?: string | null; genres: string[];
+  /** In the library, or only known. */
+  here: boolean;
+  minutes?: number | null;
+  /** How far in you are, 0 to 1. */
+  done?: number;
+  tall: string | null; wide: string | null; large: string | null;
+};
+
+/** A real library, made by prepare.py and kept outside the repo. Only `titles` has to be there. */
+export type Library = {
+  titles: Title[]; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
+  universes?: { name: string; match: string; lead?: string }[];
+};
+
+const order: Medium[] = ['watch', 'listen', 'read', 'play'];
+const kinds = { watch: 'show', listen: 'album', read: 'comic', play: 'game' };
+const made: Title[] = from(0).map((title, i) => ({
+  id: title.id, kind: kinds[order[i % 4]], medium: order[i % 4], name: title.name, genres: ['Drama'], here: i % 6 !== 5, minutes: 96, done: i ? 0 : 0.4, tall: title.tall, wide: title.wide, large: title.wide,
+}));
+export const titles: Title[] = real?.titles ?? made;
+export const title = (id: string) => titles.find((item) => item.id === id);
+export const wideOf = (item?: Title) => item?.large ?? item?.wide ?? item?.tall ?? '';
+export const smallOf = (item?: Title) => item?.wide ?? item?.tall ?? '';
+const kindNames: Record<string, string> = { show: 'Show', movie: 'Film', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
+export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.year].filter(Boolean).join(', ');
+
+export type PageName = 'For You' | 'Library' | 'Discover' | 'Later' | 'Requests' | 'Upcoming';
+export const iconOf: Record<Medium, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
+export const pageIcons: Record<PageName, IconName> = { 'For You': 'home', Library: 'library', Discover: 'discover', Later: 'bookmark', Requests: 'plus', Upcoming: 'calendar' };
+const face = (medium: Medium) => real?.faces?.[medium]?.map(title).find(Boolean) ?? titles.find((item) => item.here && item.medium === medium);
+
+export type World = { id: Medium | 'universes'; name: string; icon: IconName; art?: Title; pages: { name: string; note?: string; art?: Title }[] };
+const pagesOf = (medium: Medium, ...names: PageName[]) => names.map((name) => ({ name, note: real ? real.counts?.[medium]?.[name] : name === 'Library' ? '48' : undefined }));
+const universe = (name: string, match: RegExp, lead?: string) => {
+  const inside = titles.filter((item) => item.here && match.test(item.name));
+  return { name, inside, art: (lead && title(lead)) || inside.find((item) => item.large) || inside[0], note: inside.length ? String(inside.length) : undefined };
+};
+const found = (real?.universes ?? []).map(({ name, match, lead }) => universe(name, new RegExp(match, 'i'), lead)).filter((item) => item.inside.length);
+export const universes = found.length ? found : [{ name: 'Saltglass', inside: titles.slice(0, 4), art: titles[0], note: '4' }, { name: 'Night Ferry', inside: titles.slice(4, 9), art: titles[1], note: '5' }];
+
+export const worlds: World[] = [
+  { id: 'watch', name: 'Watch', icon: iconOf.watch, art: face('watch'), pages: pagesOf('watch', 'For You', 'Library', 'Discover', 'Later', 'Requests', 'Upcoming') },
+  { id: 'listen', name: 'Listen', icon: iconOf.listen, art: face('listen'), pages: pagesOf('listen', 'For You', 'Library', 'Discover', 'Later') },
+  { id: 'read', name: 'Read', icon: iconOf.read, art: face('read'), pages: pagesOf('read', 'For You', 'Library', 'Discover', 'Later') },
+  { id: 'play', name: 'Play', icon: iconOf.play, art: face('play'), pages: pagesOf('play', 'For You', 'Library', 'Discover') },
+  { id: 'universes', name: 'Universes', icon: 'orbit', art: universes[0].art, pages: universes.map(({ name, note, art }) => ({ name, note, art })) },
+];
+
+/** Made up, as in every demo. */
+const seen = titles.filter((item) => item.here && item.medium === 'watch');
+export const people = [
+  { name: 'Mira', on: 'Online', doing: seen[2] }, { name: 'Joss', on: 'Online' }, { name: 'Devi', on: 'Away' }, { name: 'Ana', on: 'Online', doing: seen[5] }, { name: 'Oskar', on: 'Busy' },
+];
+
+/** Where something can be looked up that is not here. Coast knows the exact page. The demo has no ids, so it asks for the name. */
+const ask = encodeURIComponent;
+const sources: Record<Medium, { name: string; find: (name: string, item?: Title) => string }> = {
+  watch: { name: 'TMDB', find: (name, item) => `https://www.themoviedb.org/search${item ? (item.kind === 'show' ? '/tv' : '/movie') : ''}?query=${ask(name)}${item?.year ? `%20y%3A${item.year}` : ''}` },
+  listen: { name: 'MusicBrainz', find: (name, item) => `https://musicbrainz.org/search?type=${item?.kind === 'artist' ? 'artist' : 'release_group'}&query=${ask(name)}` },
+  read: { name: 'Comic Vine', find: (name) => `https://comicvine.gamespot.com/search/?q=${ask(name)}` },
+  play: { name: 'IGDB', find: (name) => `https://www.igdb.com/search?q=${ask(name)}` },
+};
+export const sourceOf = (medium: Medium) => sources[medium];

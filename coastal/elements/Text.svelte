@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte';
   let { role = 'body', quiet = false, counts = false, as = 'span', children }: {
     role?: 'hero' | 'title' | 'body' | 'small';
+    /** Steps back: the line under something, or a value beside its name. */
     quiet?: boolean;
     /** For a number that changes: every digit is as wide as the next, so nothing shifts. */
     counts?: boolean;
@@ -11,11 +12,10 @@
   } = $props();
 </script>
 
-<svelte:element this={as} class="text" class:quiet class:counts data-role={role}>{@render children()}</svelte:element>
+<svelte:element this={as} class="text" class:counts data-role={role} data-share={quiet ? 'quiet' : ''}>{@render children()}</svelte:element>
 
 <style>
   .text { display: block; margin: 0; color: inherit; font: var(--text-body); }
-  .quiet { color: var(--muted); }
   [data-role='hero'] { font: var(--text-hero); letter-spacing: var(--tracking-tight); }
   [data-role='title'] { font: var(--text-title); letter-spacing: var(--tracking-tight); }
   [data-role='small'] { font: var(--text-small); }

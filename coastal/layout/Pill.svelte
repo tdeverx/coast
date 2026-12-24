@@ -8,7 +8,7 @@
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import Note from '../elements/Note.svelte';
-  import type { NoteContent } from '../elements/note';
+  import { saying, type NoteContent } from '../elements/note';
   import { useSaying } from '../elements/saying.svelte';
   import Surface from '../elements/Surface.svelte';
   import Group from '../materials/Group.svelte';
@@ -64,7 +64,7 @@
   };
   /** From the first of what is beside it up to its own far side. Their places are kept, connected or not. */
   const reaching = (node: HTMLElement) => {
-    const first = () => (beside && node.parentElement!.children[0] as HTMLElement) || node;
+    const first = () => (beside && node.parentElement!.querySelector<HTMLElement>(':scope > [data-lg-piece]')) || node;
     const watch = new ResizeObserver(() => { wide = node.offsetWidth; reach = node.offsetLeft + node.offsetWidth - first().offsetLeft; });
     watch.observe(node);
     watch.observe(first());
@@ -77,7 +77,9 @@
   <Group at="top" gap={small ? 'nest' : 'gap'}>
     {@render beside?.()}
     <Surface material="glass" shape="circle" size="row" nest connected={!next || small} label={drop && `Next, ${drop.title}`} onclick={() => next && said.pick(next)}>
-      <span class="drop">{#if drop?.faces?.[0] ?? drop?.art}<Media size="control" shape="circle" art={drop?.faces?.[0]?.art ?? drop?.art} name="" />{:else if drop?.icon}<Icon name={drop.icon} />{/if}</span>
+      <span class="drop"><Swap id={drop && saying(drop)} what={drop}>
+        {#snippet children(note)}{@const art = note.faces?.[0]?.art ?? note.art}{#if art || note.faces?.[0]}<Media size="control" shape="circle" {art} name="" />{:else if note.icon}<Icon name={note.icon} />{/if}{/snippet}
+      </Swap></span>
     </Surface>
     <div class="body" {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
       <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>

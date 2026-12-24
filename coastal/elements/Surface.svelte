@@ -6,7 +6,8 @@
   import type { Snippet } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
-  import { tintOf, useAnswer } from '../materials/answer.svelte';
+  import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
+  import { provideRoom } from '../materials/room';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, pressed, expanded, disabled = false, busy = false, interactive, connected, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
@@ -43,7 +44,10 @@
   } = $props();
   let element = $state<HTMLElement>(), under = $state<HTMLElement>();
   const button = $derived(!!onclick && !holds);
+  provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   const answer = useAnswer(() => !!onclick && !disabled && !busy, () => !!pressed);
+  // What cannot be pressed leaves the ink as it finds it.
+  const ink = $derived(onclick || disabled || busy ? inkOf(answer.steps, disabled || busy) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away.
   const tint = $derived(material === 'glass' ? tintOf(answer.steps, element) : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && onclick ? answer.watch(pressed) : undefined; });
@@ -55,7 +59,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside">{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
@@ -96,7 +100,6 @@
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
   :global(.coastal-surface[data-press]) { cursor: pointer; }
   :global(.coastal-surface:disabled) { cursor: default; }
-  :global(.coastal-surface:is(:disabled, [aria-busy='true'])) > .inside { color: var(--muted); }
   /* Pulling at it is not selecting its text. */
   :global(.coastal-surface[data-lg-flex]) { user-select: none; -webkit-user-select: none; }
 
@@ -117,6 +120,8 @@
   :global(.coastal-surface[data-holds]) > .inside { position: relative; pointer-events: none; }
   /* Only what is a button itself is pressed instead of it. */
   :global(.coastal-surface[data-holds] .coastal-surface:not([data-press], [data-holds])) { pointer-events: none; }
+  /* While one thing gives way to a shorter one, what is left of it ends at the edge of the glass. */
+  .inside:has(> :global(.swap), > :global(* > .swap)) { overflow: clip; }
   :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
   :global(.coastal-surface[data-size='panel']) > .inside { --outer-corner: max(0px, calc(var(--corner) - var(--space-gap))); display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
   :global(.coastal-surface[data-nest]) > .inside {

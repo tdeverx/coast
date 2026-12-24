@@ -1,4 +1,5 @@
 import postcss from 'postcss';
+import { parse } from 'svelte/compiler';
 
 export type Problem = { file: string; line: number; text: string };
 type Where = 'kit' | 'page';
@@ -11,7 +12,7 @@ const colour = /#[\da-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|
 const tokenOnly: Record<string, RegExp> = {
   'font': /^(var\(--text-[\w-]+\)|inherit)$/,
   'letter-spacing': /^var\(--tracking-[\w-]+\)$/,
-  'opacity': /^(0|1|var\(--opacity-[\w-]+\))$/,
+  'opacity': /^(0|1)$/,
   'transition': /^(none|(?:(?:color|background) var\(--motion\)(?:,\s*)?)+)$/,
   'border-radius': /^(0|inherit|var\(--(radius-round|corner)\))$/,
   'corner-shape': /^inherit$/,
@@ -24,7 +25,6 @@ const never = /^(z-index|font-(size|weight|family|style)|line-height|filter|back
 const unseen: Record<string, RegExp> = {
   'animation': /^[\w-]+ var\(--motion-shimmer\) linear infinite$/,
   'transition': /^opacity var\(--motion\)$/,
-  'opacity': /^calc\(100% - var\(--opacity-shimmer\)\)$/,
 };
 
 const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length;
@@ -40,6 +40,10 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
     if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
+    // A picture behind everything, not ink.
+    if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && value === 'var(--opacity-shade)') return;
+    // How much ink there is comes from one place. Two pieces have words the glass or nothing at all draws for them.
+    if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/Segmented\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -70,6 +74,37 @@ export function iconWeight(tokens: string, icon: string): number {
   // A stem of Inter as a part of the text size, measured in fonts/InterVariable.woff2: 0.088 at 400 and 0.137 at 650, close to a straight line.
   const stem = size * (0.0879 + (weight - 400) * 0.000195);
   return (number(icon, /stroke-width:\s*([\d.]+)/) * number(tokens, /--size-icon:\s*([\d.]+)px/)) / 24 / stem;
+}
+
+type Node = { type: string; start: number; name?: string } & Record<string, unknown>;
+const isNode = (value: unknown): value is Node => typeof (value as Node | null)?.type === 'string';
+
+/**
+ * What stands in glass changes in one way: the old goes out of focus, the new comes into it, and the glass only takes
+ * the next shape. `Swap` does that. So in glass nothing is exchanged by hand. Gives back where it is, and what it is.
+ */
+export function swapsByHand(text: string): [at: number, what: string][] {
+  const found: [number, string][] = [];
+  const look = (value: unknown, glass: boolean): void => {
+    if (Array.isArray(value)) return value.forEach((part) => look(part, glass));
+    if (!isNode(value)) return;
+    const node = value, attributes = (node.attributes ?? []) as Node[];
+    const attribute = (name: string) => attributes.find((one) => one.type === 'Attribute' && one.name === name);
+    const said = (name: string) => { const one = attribute(name); return one && text.slice(one.start, one.end as number); };
+    if (node.type === 'Component' && node.name === 'Surface') glass ||= /glass|clear|=\{(?!'(fill|blur)')|^\{/.test(said('material') ?? '');
+    if (glass && node.type === 'Component' && node.name === 'Swap') {
+      if (/fade/.test(said('by') ?? '')) found.push([node.start, 'a fade']);
+      return;
+    }
+    if (glass && node.type === 'KeyBlock') found.push([node.start, '{#key}']);
+    if (glass && node.type === 'IfBlock' && node.alternate) found.push([node.start, '{#if} with {:else}']);
+    if (glass && node.type === 'ExpressionTag' && (node.expression as Node).type === 'ConditionalExpression') found.push([node.start, 'one text or another']);
+    const name = glass && node.type === 'Component' && node.name === 'Icon' && attribute('name');
+    if (name && /\?.*:/s.test(text.slice(name.start, name.end as number))) found.push([name.start, 'one icon or another']);
+    for (const part of [node.fragment, node.nodes, node.consequent, node.alternate, node.body, node.fallback]) look(isNode(part) || Array.isArray(part) ? part : undefined, glass);
+  };
+  look(parse(text, { modern: true }).fragment, false);
+  return found;
 }
 
 export function checkFile(file: string, text: string, where: Where, tokens: Set<string>): Problem[] {
@@ -112,10 +147,14 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (from.startsWith('../../')) add(match.index, `the kit stands on its own, it cannot reach ${from}`);
     }
   }
+  // A level of ink is worked out from the state, never picked, and only text and icons take it.
+  if (file !== 'materials/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
+  if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
+  if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);
@@ -123,7 +162,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['outer-corner', 'outer-height', 'outer-gap', 'corner', 'side'];
+const shared = ['share', 'share-quiet', 'outer-corner', 'outer-height', 'outer-gap', 'corner', 'side'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

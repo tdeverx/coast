@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import type { GlassScene } from './liquid-glass';
 import { useMaterialScene } from './liquid-glass/scene-context';
@@ -114,24 +115,29 @@ const fade: Write = {
   between(node, share) { node.style.opacity = share.toFixed(4); },
 };
 
-/** Out of focus when away, by as far as refocus travels. Only for what no glass stands over, which cannot see it. */
+/** How far out of focus something is, by as far as refocus travels. 1 is sharp. */
+export function outOfFocus(share: number) {
+  const off = Math.max(0, 1 - share) * motions.refocus.travel;
+  return off < 0.05 ? 'none' : `blur(${off.toFixed(2)}px)`;
+}
+/** For what stands in glass or in nothing. Glass above it sees it come and go, and not that it is blurred. */
 const focus: Write = {
   property: 'filter',
   away: () => undefined,
   between(node, share) {
-    const off = Math.max(0, 1 - share) * motions.refocus.travel;
-    node.style.filter = off < 0.05 ? 'none' : `blur(${off.toFixed(2)}px)`;
+    node.style.filter = outOfFocus(share);
     node.style.opacity = Math.min(1, Math.max(0, share)).toFixed(4);
   },
 };
 
-function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean): Attachment<HTMLElement> {
+function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean, gone?: () => void): Attachment<HTMLElement> {
   return (node) => {
     let away: unknown, fresh = true;
     const rest = (there: boolean) => {
       // Away, its CSS has the say again, so a screen that changes size meanwhile changes nothing here.
       if (!there) for (const name of [write.property, 'opacity', 'visibility']) node.style.removeProperty(name);
       node.style.removeProperty('will-change');
+      if (!there) gone?.();
     };
     $effect(() => {
       const there = here(), target = Number(there);
@@ -155,6 +161,20 @@ function comeAndGo(link: Link, clock: Clock, write: Write, here: () => boolean):
     });
   };
 }
+
+/** Something new: from the moment it is made it comes into focus where it is, on refocus. */
+const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (node) => untrack(() => {
+  if (link.still || !late()) return;
+  const clock = springClock('refocus');
+  clock.to(1, node);
+  focus.between(node, 0, undefined);
+  return link.run((dt) => {
+    const on = clock.step(dt);
+    if (on) focus.between(node, clock.value, undefined);
+    else for (const name of ['filter', 'opacity']) node.style.removeProperty(name);
+    return on;
+  });
+});
 
 /** Hands a number to its CSS, in px, and glides there whenever it changes. */
 function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined): Attachment<HTMLElement> {
@@ -209,16 +229,19 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, and
- * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a
- * finger pull something away, down or up, and `follow` keeps a length in its CSS that something else decides. The CSS holds how it is when away: its place, and `visibility: hidden`.
+ * `fade` comes up from nothing, on `--motion`, and `focus` comes into focus where it is, on refocus. `pull` lets a finger
+ * pull something away, down or up. `follow` keeps a
+ * length in its CSS that something else decides. `gone` hears when it is out of sight. `arrive` is
+ * for one more in a list that is already there, like a result while someone types. The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
     slide: (here: () => boolean, on: MotionName) => comeAndGo(link, springClock(on), slide, here),
-    fade: (here: () => boolean) => comeAndGo(link, answerClock(), fade, here),
-    focus: (here: () => boolean) => comeAndGo(link, springClock('refocus'), focus, here),
+    fade: (here: () => boolean, gone?: () => void) => comeAndGo(link, answerClock(), fade, here, gone),
+    focus: (here: () => boolean, gone?: () => void) => comeAndGo(link, springClock('refocus'), focus, here, gone),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
+    arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),
   };
 }

@@ -37,7 +37,7 @@
   --text-hero: 800 58px/1 var(--font);
   --text-title: 800 20px/1.2 var(--font);
   --text-body: 650 14px/1.4 var(--font);    /* names, buttons, facts */
-  --text-small: 600 12px/1.4 var(--font);   /* the line under something */
+  --text-small: 600 11px/1.4 var(--font);   /* the line under something */
   --tracking-tight: -0.025em;                /* hero and title only */
 
   /* Colour. There is no grey: what steps back is the same ink let through, so what is under it tints it. */
@@ -52,8 +52,13 @@
   /* Opacity */
   --opacity-quiet: 8%;    /* a surface that is only just there */
   --opacity-hover: 5%;    /* one step of an answer: pointed at or on is one, both is two, held down is three */
-  --opacity-shade: 60%;   /* darkening what is behind, and how much of quiet text there is */
+  --opacity-shade: 60%;   /* darkening what is behind, and how much there is of quiet text and of what is held down */
+  --opacity-rest: 70%;    /* text and icons in anything you can press */
+  --opacity-off: 40%;     /* the same, when it cannot be used now or is busy */
   --opacity-shimmer: 20%; /* how much brighter the ink is where the shimmer passes */
+
+  /* Focus */
+  --blur-press: 1.25px;   /* text and icons while they are held down, never the glass */
 
   /* Motion */
   --motion: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);   /* an answer in place: a tint, a fade */

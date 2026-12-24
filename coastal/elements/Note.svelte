@@ -8,7 +8,7 @@
   import Ring from './Ring.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  import { useAnswer } from '../materials/answer.svelte';
+  import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { clock, type NoteContent } from './note';
 
   let { note, loud = false, material = 'fill', more = 0 }: {
@@ -25,7 +25,7 @@
   const faces = $derived(note.faces?.slice(0, 3) ?? []);
 </script>
 
-<div class="note" class:loud>
+<div class="note" class:loud data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own">{@render note.own()}</div>{/if}
