@@ -68,7 +68,8 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== undefined || scene.reducedMotion || scene.error) return;
     if (node.matches(':disabled,[aria-disabled=true]')) return;
     const inner = event.target instanceof Element && event.target.closest('button,a,input,select,textarea,[role=button]');
-    if (inner && inner !== node && node.contains(inner)) return;
+    // What it holds is pressed apart from it, except the button that stands for all of it.
+    if (inner && inner !== node && node.contains(inner) && !inner.hasAttribute('data-lg-whole')) return;
     cancelMotion();
     box = node.getBoundingClientRect();
     w = node.offsetWidth;

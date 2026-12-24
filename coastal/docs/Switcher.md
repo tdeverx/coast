@@ -9,7 +9,7 @@ Who you are, along the top of a side, and changing that. Closed it is one line: 
 | `people` | `Person[]` | required | In an order that never changes, so everyone is always in the same place. |
 | `value` | `string` | required | The id of the one in use. |
 | `open` | `boolean` | `$bindable(false)` |  |
-| `statuses` | `{ value: string; label: string }[]` |  | What the one in use can say about themselves. Someone with `line` and no status leaves it out. |
+| `statuses` | `{ value: string; label: string; tone?: ComponentProps<typeof Dot>['tone'] }[]` |  | What the one in use can say about themselves. Someone with `line` and no status leaves it out. |
 | `status` | `string` | `$bindable()` |  |
 | `leave` | `number` | `0` | Room on the right of the closed line, in px, for what stands there in another layer. |
 | `unlock` | `(id: string, digits: string) => Promise<boolean>` | required | Checks a PIN. |
