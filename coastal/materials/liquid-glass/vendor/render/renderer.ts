@@ -18,7 +18,7 @@ import { Atlas } from "./atlas";
 import { Backlog } from "./backlog";
 import { DisplayList, surfaceScale } from "./display-list";
 import { FrostCache, frostReach, progressiveSigmas, type Frost } from "./frost";
-import { progressiveBands } from "./progressive";
+import { progressiveBands, progressiveRamp } from "./progressive";
 import {
   abortProgram,
   completionQuery,
@@ -2644,6 +2644,8 @@ function hashMaterial(h: Hash, material: Material): void {
   h.json(material.progressiveBlur ?? 0);
   h.json(material.progressiveAngle ?? 90);
   h.json(material.progressiveCurve ?? 0);
+  h.json(material.progressiveOver ?? 0);
+  h.text(material.progressiveSliver?.join() ?? "");
   h.text(material.progressiveFalloff?.join() ?? "");
   h.optional(material.blurGamma);
   h.json(material.frostSpread ?? -1);
@@ -2709,16 +2711,26 @@ function progressiveNeeds(plan: Plan): (readonly [number, Box])[] {
   // Only a flat, upright sheet is cut up: elsewhere what is read is not what is above it.
   if (!body || set.shapes.length !== 1 || angle % 90 !== 0 || material.pull || material.dispersion)
     return progressiveSigmas(maximum).map((sigma) => [sigma, read] as const);
-  let bands = bandsOf.get(material);
-  if (!bands) bandsOf.set(material, (bands = progressiveBands(maximum, material.progressiveCurve ?? 0)));
   const { x, y, width, height } = body.rect;
   const across = angle % 180 === 0;
   const flipped = angle >= 180;
   const length = across ? width : height;
+  // Coast: past here the curve is complete, see `progressiveOver`.
+  const way = Math.max(1, length - (material.progressiveOver ?? 0));
+  let bands = bandsOf.get(material);
+  if (!bands) {
+    const curve = material.progressiveCurve ?? 0;
+    const [deep, much, share] = material.progressiveSliver ?? [0, 0, 1];
+    // Coast: the same mix as `progressiveSigmaAt`, which only grows towards the strong end too.
+    const ramp = (t: number) => progressiveRamp(t, curve) * share + (deep > 0 ? (1 - share) * much * progressiveRamp(Math.max(0, 1 - ((1 - t) * way) / deep), curve) : 0);
+    bands = progressiveBands(maximum, deep > 0 ? ramp : curve);
+    // Its size counts too then, and that may change.
+    if (!deep) bandsOf.set(material, bands);
+  }
   // Two px spare for what a pixel's own blending reads.
   return bands.map(({ sigma, from, to }) => {
-    const start = from <= 0 ? -1e5 : from * length - 2;
-    const end = to >= 1 ? 1e5 : to * length + 2;
+    const start = from <= 0 ? -1e5 : from * way - 2;
+    const end = to >= 1 ? 1e5 : to * way + 2;
     const [near, far] = flipped ? [length - end, length - start] : [start, end];
     const band: Box = across ? [x + near, -1e5, x + far, 1e5] : [-1e5, y + near, 1e5, y + far];
     return [sigma, intersect(toScreen(surface, plan.scale, band), read)] as const;

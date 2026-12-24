@@ -14,13 +14,12 @@ const none = [0, 0, 1, 1] as const;
 export const curve = 0;
 
 /**
- * What words on a picture stand on, measured from Everyday Coast's hero as Chrome draws it (Safari draws it differently, and that is not the one). Only for that, everything else is on
- * `curve`. Of the dark, each pair says how far on its way, and how much of the page colour there is.
+ * What words on a picture stand on, measured from Everyday Coast's hero as Chrome draws it (Safari draws it differently, and that is not the one). Only its strength and its dark. Of the dark, each pair says how far on its way, and how much of the page colour there is.
  * The first stretch from the foot is under the picture, see `Veil`.
  */
 export const onPicture = {
-  /** The most the blur reaches, and how late it gets there: like `curve`. */
-  blur: 18, curve: 0.5,
+  /** The most the blur reaches. How it gets there is `curve`, like every blur. */
+  blur: 18,
   dark: {
     /** Up from the foot, where the words stand beside what the picture shows. In the corner under the words the blur holds on to the light, and the picture ends in a sharp edge. Towards the middle that edge goes, and from there on it runs out. */
     wide: {

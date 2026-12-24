@@ -15,6 +15,8 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - A progressive blur is mixed from several blurs. Each is now made only for the band that shows it (`render/progressive.ts`), not for the whole panel.
 - The blurs of one progressive blur share one small texture (`FrostCache.ensureTogether`): three passes a frame instead of fifteen.
 - What a motion writes is measured in the draw that wrote it (`note` in `scene/scene.ts`). Before, a pressed button saw its own movement as a change, drew again at once, moved again, and kept the page still for over a second. This happened to anything pressable in a scene with `presentation: 'direct'`.
+- A progressive blur can go on past the screen without that taking part of its curve (`progressiveOver`). Without it nothing changes.
+- A progressive blur can grow from a sliver into the whole without anything moving (`progressiveSliver`). Without it nothing changes.
 - A progressive blur can let its opacity fall off towards a side, on its own curve (`progressiveFalloff`). Without it nothing changes.
 - `syncScroll` takes the page itself as well as a scroller in it, and the page's scroll event does not draw the same place again.
 - A scroller tells which surface it stands in (`Scroller.owner`). Upstream guessed it from the content, and a surface that held nothing but a list was taken to move along with it: glass above showed the list as it stood before scrolling.

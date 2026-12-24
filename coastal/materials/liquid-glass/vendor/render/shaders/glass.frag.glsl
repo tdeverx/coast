@@ -59,7 +59,10 @@ uniform sampler2D uBackdrop;
 #ifdef GLASS_PROGRESSIVE
 // xy: direction, z: peak Gaussian sigma (CSS px), w: inverse averaging gamma.
 uniform vec4 uProgressiveParams;
-uniform float uProgressiveCurve;
+// Coast: y is how far before its strong end the curve is complete, in CSS px.
+uniform vec2 uProgressiveCurve;
+// Coast: x is how deep a sliver at the strong end is, in CSS px, y how much of that there is, z how far it is on its way from there to the whole.
+uniform vec3 uProgressiveSliver;
 uniform vec4 uProgressiveFalloff;
 uniform sampler2D uProgressive0;
 uniform vec4 uLocalToProgressive0;
@@ -291,10 +294,13 @@ vec3 progressiveTap(int level, vec2 local) {
   return color;
 }
 
-float progressivePosition(vec2 local, vec2 halfSize) {
+// Coast: `depth` is how much of the way the curve takes, up to its strong end. 0 is all of it.
+float progressivePosition(vec2 local, vec2 halfSize, float depth) {
   vec2 axis = uProgressiveParams.xy;
   float extent = max(dot(abs(axis), halfSize), 1.0);
-  return clamp(0.5 + 0.5 * dot(local, axis) / extent, 0.0, 1.0);
+  float way = max(2.0 * extent - uProgressiveCurve.y, 1.0);
+  float over = depth > 0.0 ? depth : way;
+  return clamp((dot(local, axis) + extent - way + over) / over, 0.0, 1.0);
 }
 
 // Coast: the opacity left by the falloff towards each side (left, top, right, bottom), on the curve of the blur.
@@ -302,17 +308,23 @@ float progressiveFalloffAt(vec2 local, vec2 halfSize) {
   float depth = 2.0 * max(dot(abs(uProgressiveParams.xy), halfSize), 1.0);
   vec4 from = vec4(local + halfSize, halfSize - local);
   vec4 sides = mix(vec4(1.0), clamp(from / max(uProgressiveFalloff * depth, 1.0), 0.0, 1.0), step(1e-4, uProgressiveFalloff));
-  sides = smoothstep(0.0, 1.0, sides / mix(vec4(exp2(2.0 * uProgressiveCurve)), vec4(1.0), sides));
+  sides = smoothstep(0.0, 1.0, sides / mix(vec4(exp2(2.0 * uProgressiveCurve.x)), vec4(1.0), sides));
   return sides.x * sides.y * sides.z * sides.w;
 }
 
-float progressiveSigmaAt(vec2 local, vec2 halfSize) {
-  float t = progressivePosition(local, halfSize);
+float progressiveRampAt(float t) {
   // Move the midpoint without moving the endpoints. The smoothstep keeps
   // both ends flat regardless of the bias of the monotonic remapping.
-  float gain = exp2(2.0 * uProgressiveCurve);
+  float gain = exp2(2.0 * uProgressiveCurve.x);
   float ramp = t / mix(gain, 1.0, t);
-  return uProgressiveParams.z * smoothstep(0.0, 1.0, ramp);
+  return smoothstep(0.0, 1.0, ramp);
+}
+
+float progressiveSigmaAt(vec2 local, vec2 halfSize) {
+  float ramp = progressiveRampAt(progressivePosition(local, halfSize, 0.0));
+  if (uProgressiveSliver.x > 0.0)
+    ramp = mix(uProgressiveSliver.y * progressiveRampAt(progressivePosition(local, halfSize, uProgressiveSliver.x)), ramp, uProgressiveSliver.z);
+  return uProgressiveParams.z * ramp;
 }
 
 vec3 progressiveAt(vec2 local, float sigma) {
@@ -946,7 +958,7 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
   if (uProgressiveParams.z > 0.0) {
     // Premultiplied RGB and alpha fade together, leaving the real DOM visible
     // at the zero-blur edge. The fade follows the selected direction.
-    float across = progressivePosition(p - uBox[0].xy, uBox[0].zw);
+    float across = progressivePosition(p - uBox[0].xy, uBox[0].zw, 0.0);
     result *= smoothstep(0.012, 0.10, across) * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
   }
 #endif

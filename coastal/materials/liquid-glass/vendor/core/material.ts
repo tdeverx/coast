@@ -219,6 +219,10 @@ export interface OpticalTuning {
   readonly progressiveAngle?: number;
   /** -1 builds the blur early; +1 holds clear longer. */
   readonly progressiveCurve?: number;
+  /** Coast: how much of its strong end is past the edge of the screen, CSS px. The curve is complete before that, so what is in sight follows all of it at any size. */
+  readonly progressiveOver?: number;
+  /** Coast: a blur that is a sliver first and grows into the whole where it stands: how deep the sliver is in CSS px, how much of it there is, and how far it is on its way to the whole, both from 0 to 1. */
+  readonly progressiveSliver?: readonly [number, number, number];
   /** Coast: lets the blur's opacity fall off towards a side, on the same curve: left, top, right, bottom, in multiples of the blur's own depth. */
   readonly progressiveFalloff?: readonly [number, number, number, number];
   /** Opt-in cloud peak over the current preset and adaptive frost, CSS px. */
@@ -308,6 +312,8 @@ export function tuneMaterial(material: Material, tuning?: OpticalTuning): Materi
     ...(spread === undefined || (tuning.cloudFrostMax !== undefined && spread === 0) ? {} : { frostSpread: spread }),
     ...(tuning.progressiveBlur === undefined ? {} : { progressiveBlur: bounded(tuning.progressiveBlur, 0, 0, 32) }),
     ...(tuning.progressiveCurve === undefined ? {} : { progressiveCurve: bounded(tuning.progressiveCurve, 0, -1, 1) }),
+    ...(tuning.progressiveOver === undefined ? {} : { progressiveOver: bounded(tuning.progressiveOver, 0, 0, 512) }),
+    ...(tuning.progressiveSliver === undefined ? {} : { progressiveSliver: [bounded(tuning.progressiveSliver[0], 0, 0, 512), bounded(tuning.progressiveSliver[1], 1, 0, 1), bounded(tuning.progressiveSliver[2], 1, 0, 1)] as [number, number, number] }),
     ...(tuning.progressiveFalloff === undefined ? {} : { progressiveFalloff: tuning.progressiveFalloff.map((side) => bounded(side, 0, 0, 8)) as [number, number, number, number] }),
     ...(tuning.progressiveAngle === undefined ? {} : { progressiveAngle: bounded(tuning.progressiveAngle, 90, 0, 360) }),
     ...(lowFrost === undefined ? {} : { frostLow: bounded(lowFrost, 0, 0, 64) }),

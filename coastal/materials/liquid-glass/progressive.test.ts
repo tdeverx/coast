@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { PROGRESSIVE_SIGMAS, progressiveBands } from './vendor/render/progressive';
+import { PROGRESSIVE_SIGMAS, progressiveBands, progressiveRamp } from './vendor/render/progressive';
 
 // The mix as glass.frag.glsl makes it (`progressiveSigmaAt` and `progressiveAt`): which blurs show at `t`, 0 being none.
 function shown(t: number, maximum: number, curve: number): number[] {
@@ -30,4 +30,16 @@ test('every blur is made wherever the mix shows it', () => {
 test('the fine blurs, which cost the most, stay narrow', () => {
   const [finest] = progressiveBands(24, -0.4);
   expect(finest!.to - finest!.from).toBeLessThan(0.3);
+});
+
+test('a sliver that grows into the whole has every blur made too', () => {
+  const way = 516, deep = 108, maximum = 24;
+  for (const share of [0, 0.1, 0.5, 0.9, 1]) {
+    const ramp = (t: number) => progressiveRamp(t, 0) * share + (1 - share) * progressiveRamp(Math.max(0, 1 - ((1 - t) * way) / deep), 0);
+    const bands = progressiveBands(maximum, ramp);
+    for (let step = 0; step <= 1000; step += 1) {
+      const sigma = maximum * ramp(step / 1000), level = [...PROGRESSIVE_SIGMAS].findIndex((one) => one >= sigma - 1e-6);
+      if (sigma > 0.01 && level >= 0) expect(bands[level]!.from - 1e-2 <= step / 1000 && step / 1000 <= bands[level]!.to + 1e-2, `${share} at ${step}`).toBe(true);
+    }
+  }
 });
