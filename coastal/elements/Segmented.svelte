@@ -44,6 +44,6 @@
 
 <style>
   .track { --at: 0; --count: 1; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; height: var(--outer-height, var(--size-control)); }
-  .mark { position: absolute; inset-block: 0; left: 0; width: calc(100% / var(--count)); translate: calc(var(--at) * 100%); border-radius: var(--radius-round); background: var(--fill-hover); }
+  .mark { position: absolute; inset-block: 0; left: 0; width: calc(100% / var(--count)); translate: calc(var(--at) * 100%); border-radius: var(--radius-round); background: var(--fill-quiet); }
   button { position: relative; padding: 0; border: 0; border-radius: var(--radius-round); background: none; font: inherit; text-align: center; cursor: pointer; }
 </style>

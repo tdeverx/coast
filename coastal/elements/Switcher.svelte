@@ -129,9 +129,9 @@
   .faces { position: absolute; inset: var(--space-edge) var(--space-edge) auto; }
   /* It runs out beside the side, over as much as a blur does. */
   .run { position: absolute; inset: 0 100% 0 auto; width: var(--reach-blur); }
-  .ground { position: absolute; inset: 0 calc(-1 * var(--space-nest)) 0 0; opacity: 0; visibility: hidden; }
-  /* As high as it is wide, and a little past the screen for when the spring lands. */
-  .art { position: absolute; inset: 0 calc(-1 * var(--space-nest)) auto 0; height: calc(var(--width-side) + var(--space-edge)); }
+  /* This and the picture go past the screen like everything a blur sees. */
+  .ground { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) 0; opacity: 0; visibility: hidden; }
+  .art { position: absolute; inset: calc(-1 * var(--space-section)) calc(-1 * var(--space-section)) auto 0; height: calc(var(--width-side) + 2 * var(--space-section)); }
   /* Under the stack as well, so the two are one thing to press. */
   .name {
     display: grid;

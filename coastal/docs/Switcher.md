@@ -1,3 +1,22 @@
+# Switcher
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Who you are, along the top of a side, and changing that. Closed it is one line: the stack of faces, your name and one word about you. Opened it takes the whole side: the dial of faces over their picture, your status, a PIN when one is asked for, and what you put under it.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `people` | `Person[]` | required | In an order that never changes, so everyone is always in the same place. |
+| `value` | `string` | required | The id of the one in use. |
+| `open` | `boolean` | `$bindable(false)` |  |
+| `statuses` | `{ value: string; label: string }[]` |  | What the one in use can say about themselves. Someone with `line` and no status leaves it out. |
+| `status` | `string` | `$bindable()` |  |
+| `leave` | `number` | `0` | Room on the right of the closed line, in px, for what stands there in another layer. |
+| `unlock` | `(id: string, digits: string) => Promise<boolean>` | required | Checks a PIN. |
+| `children` | `Snippet` |  | Under the status, when it is open. |
+
+<!-- /options -->
+
 ## Use
 
 Goes in the `header` of a `Side`. Tell the side it is `covered` while this is open.

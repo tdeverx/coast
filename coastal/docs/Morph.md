@@ -10,6 +10,8 @@ One piece of glass that opens into several. The first is always there, the rest 
 | `pieces` | `Snippet[]` | required | A surface each. The first one stays. |
 | `material` | `'glass' \| 'clear'` | `'glass'` |  |
 | `down` | `boolean` | `false` | One under the other instead of side by side. |
+| `left` | `boolean` | `false` | They break off to the left, and the first stays exactly where it is. For something at the right edge. |
+| `width` | `number` | `$bindable(0)` | How wide the first one is by itself, to pass on to what stands beside it when closed. |
 
 <!-- /options -->
 

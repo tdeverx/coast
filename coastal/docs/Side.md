@@ -2,12 +2,14 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The right side of the screen. No box of its own: it stands on the blur layer. Its content scrolls under the blur at both ends, right to the edge.
+The right side of the screen. No box of its own: it stands on the blur layer. Its content scrolls under the blur at both ends, right to the edge. A header stays put over all of it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `open` | `boolean` | required |  |
 | `label` | `string` | required |  |
+| `header` | `Snippet` |  | Stays put along the top, and may take the whole side. It places itself. |
+| `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->

@@ -1,3 +1,22 @@
+# Faces
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn: drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack. It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, the dial one control lower.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `people` | `Person[]` | required |  |
+| `value` | `string` | required | The id of the one in use. |
+| `open` | `boolean` | `false` |  |
+| `near` | `boolean` | `false` | Lets the stack spread a little, when what opens it is under the pointer. |
+| `front` | `string` | `$bindable(value)` | The id of the one in the middle of the dial. |
+| `label` | `string` | required | What a screen reader calls the dial. |
+| `onopen` | `() => void` | required | The stack was pressed. |
+| `onpick` | `(id: string) => void` | required | A face on the dial was pressed. |
+
+<!-- /options -->
+
 ## Use
 
 Usually through `Switcher`, which gives it a name, a status and a PIN.

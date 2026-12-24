@@ -49,6 +49,9 @@
   const fold = useSpring('carry', untrack(() => Number(open)), paint);
   const spread = useSpring('carry', 0, paint);
 
+  /** Where the dial is going, so a second press counts from there and not from halfway. */
+  let aim = untrack(() => place(value));
+
   /** How many places from the middle, the short way round when there are enough to go round. */
   function away(id: string) {
     const far = place(id) - turn.value;
@@ -67,7 +70,7 @@
       node.style.setProperty('--at', at.toFixed(4));
       node.style.setProperty('--depth', String(Math.min(depth, 2)));
       node.style.opacity = seen.toFixed(3);
-      node.style.visibility = seen < 0.01 ? 'hidden' : 'visible';
+      node.style.visibility = seen < 0.01 && !(open && id === front) ? 'hidden' : 'visible';
     }
   }
 
@@ -91,12 +94,13 @@
 
   function turnTo(id: string) {
     front = id;
-    const far = away(id);
-    if (far) turn.to(turn.value + far);
+    aim = Math.round(turn.value + away(id));
+    if (turn.value !== aim) turn.to(aim);
   }
   function settle(at: number) {
     const last = count - 1, stop = round ? Math.round(at) : Math.min(last, Math.max(0, Math.round(at)));
     front = people[((stop % count) + count) % count].id;
+    aim = stop;
     turn.to(stop);
   }
 
@@ -137,7 +141,9 @@
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!open || !step) return;
     event.preventDefault();
-    settle(Math.round(turn.value) + step);
+    settle(aim + step);
+    // The keyboard cannot reach a face that is out of sight, and this one is on its way in.
+    paint();
     focus();
   }
   /** Puts the keyboard on the face in the middle. */
