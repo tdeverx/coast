@@ -4,15 +4,16 @@
      splits off to the left when `split` is on. Where it sits is up to whoever uses it: pin the parent by the edge it should grow away from.
      Knows nothing about what is inside. Contents that take each other's place use `melt`. -->
 <script lang="ts" module>
-  import { reduced, type Moves } from './feel';
+  import { reduced, type Feel, type Moves } from './feel';
+  /** Everything it does is this one spring, a little livelier than a page change. Whatever is inside uses it too. */
+  export const lively: Feel = { response: .46, bounce: .24, travel: 14, step: 24, page: 'push' };
   /** In: comes into focus. Out: gone before the next one is read. */
   export const melting = (moves: Moves) => (_: Element, { out = false }: { out?: boolean } = {}) => ({ duration: reduced() ? 0 : out ? 170 : moves.duration * .8, css: (t: number) => { const j = out ? 1 - t : 1 - moves.ease(t); return `opacity:${Math.min(1, t * 1.7)};filter:blur(${Math.max(0, j) * 9}px);transform:scale(${1 - j * .12})`; } });
 </script>
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'; import { makeMoves, setMoves } from './feel'; import { Spring } from './spring.svelte';
   let { size, glass = true, lifted = false, split = false, radius, children, drop, onmove }: { size?: { w: number; h: number }; glass?: boolean; lifted?: boolean; split?: boolean; radius?: number; children: Snippet; drop?: Snippet; onmove?: (w: number, h: number) => void } = $props();
-  // Everything it does is this one spring, a little livelier than the rest of Coast. What is inside moves with it.
-  const id = $props.id(), moves = makeMoves({ response: .46, bounce: .24, travel: 14, step: 24, page: 'push' }); setMoves(() => moves);
+  const id = $props.id(), moves = makeMoves(lively); setMoves(() => moves);
   const shape = new Spring({ w: 48, h: 48 }, moves.spring), off = new Spring(0, { response: .56, bounce: .2 }); let first = true;
   $effect(() => { if (size) { const to = { w: size.w, h: size.h }; untrack(() => { shape.set(to, { instant: first || reduced() }); first = false; }); } });
   $effect(() => { const to = split ? 1 : 0; untrack(() => off.set(to, { instant: reduced() })); });

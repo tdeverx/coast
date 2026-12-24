@@ -2,10 +2,10 @@
      Too much to say, or you rest on it, and it grows downwards. A second thing splits off as its own drop.
      Two skins, one behaviour: solid black, or Coast's glass with the artwork seeping in. The shape itself is system/Living.svelte. -->
 <script lang="ts">
-  import { tick, untrack } from 'svelte'; import { flip } from 'svelte/animate'; import Face from '../../system/Face.svelte'; import Faces from '../../system/Faces.svelte'; import Count from '../../system/Count.svelte'; import Living, { melting } from '../../system/Living.svelte'; import { makeMoves } from '../../system/feel';
+  import { tick, untrack } from 'svelte'; import { flip } from 'svelte/animate'; import Face from '../../system/Face.svelte'; import Faces from '../../system/Faces.svelte'; import Count from '../../system/Count.svelte'; import Living, { lively, melting } from '../../system/Living.svelte'; import { makeMoves } from '../../system/feel';
   import { people, wide } from '../shared/data'; import { clock } from '../sidebar/system/hub.svelte'; import NoteCell from './NoteCell.svelte'; import Line from './Line.svelte'; import Big from './Big.svelte'; import Lead from './Lead.svelte'; import Swipe from './Swipe.svelte'; import type { Note } from './note.svelte'; import { useTalk } from './talk.svelte';
   let { phone, glass }: { phone: boolean; glass: boolean } = $props(); const talk = useTalk();
-  const moves = makeMoves({ response: .46, bounce: .24, travel: 14, step: 24, page: 'push' }), melt = melting(moves);
+  const moves = makeMoves(lively), melt = melting(moves);
   let view = $state(innerWidth), list = $state(false), over = $state(false), held = $state(false), keys = $state(false), box: HTMLElement;
   const n = $derived(talk.front), others = $derived(talk.up.filter(x => x !== n)), next = $derived(others[0]), talking = $derived(!!n), many = $derived(list && talk.up.length > 1), beside = $derived(talking && talk.right && !phone);
   const hidden = $derived(!talking && (talk.right || talk.watching) || phone && talk.finding), cap = $derived((phone ? view - 32 : Math.max(300, Math.min(440, view - (beside ? 800 : 400)))) - (next && !many ? 56 : 0));
