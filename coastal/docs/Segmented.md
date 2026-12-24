@@ -27,7 +27,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 
 Short words, an icon beside them if it helps. Every choice is as wide as what it says, and the whole is as wide as they are together, never stretched. The clear glass changes its width on the way. With more than fit they scroll, and they go round without an end. With `href` they are links.
 
-A choice with a `tone` is in that colour while it is chosen, its words and its tint, like a status. The colour turns on the way from one to the other. Without one it is `--highlight`, white unless someone picks their own.
+A choice with a `tone` is in that colour while it is chosen, its words and its tint, like a status. Its words are only ever in its own colour, with a sharp edge where the glass ends. The glass is tinted too, and turns gradually from the one colour into the next on its way. Without one it is `--highlight`, white unless someone picks their own.
 
 It is one piece of glass. Under a pointer it lifts, and the choice pointed at takes a step of tint. Let go of another choice and clear glass comes up over the one it leaves, travels, stretches and settles, and what it passes over gets its whole ink, in `--highlight`. Arrow keys, Home, End and a change from outside look the same. A hand on the chosen one takes the glass along, and pulled past the end it takes the glass below with it.
 

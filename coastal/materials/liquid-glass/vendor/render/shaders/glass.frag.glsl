@@ -89,6 +89,9 @@ uniform float uInvFrostGamma;
 uniform sampler2D uLabels;
 uniform int uLabeled; // 0 none, 1 native colors, 2 moving selection accent, -1 selection without labels
 uniform vec4 uSelectionColor;
+// Coast: how many colours the bar's words have, and each with where it ends in the texture.
+uniform int uInks;
+uniform vec4 uInk[8];
 uniform vec4 uLabelMap;
 
 const int MAX_SHAPES = 8;
@@ -774,9 +777,14 @@ vec4 pillsAt(vec2 p, out float selected) {
 }
 #endif
 
-vec3 labelOver(vec3 body, vec4 label, float selected) {
+vec3 labelOver(vec3 body, vec2 uv, float selected) {
+  vec4 label = textureLod(uLabels, uv, 0.0);
   if (uLabeled == 2) {
     vec3 ink = uSelectionColor.rgb;
+    for (int i = 0; i < uInks; i++) {
+      ink = uInk[i].rgb;
+      if (uv.x < uInk[i].w) break;
+    }
     if (uOptics.x > 0.5) ink = min(vec3(1.0), ink + 0.62 * max(body - 0.06, vec3(0.0)));
     // Coast: its alpha is how much of the ink a label has at rest. Chosen, it has all of it.
     float whole = min(1.0, label.a / max(uSelectionColor.a, 0.01));
@@ -919,6 +927,8 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
     body = pill.rgb + body * (1.0 - pill.a);
 #ifdef GLASS_COMPACT_BAR
     selected = max(selected, lensSelection);
+    // Coast: the lens's tint, under the words.
+    if (lensSelection > 0.0) body = mix(body, uShapeTint[1].rgb, uShapeTint[1].a * lensSelection);
 #endif
 #endif
     if (includeLabels && uLabeled > 0) {
@@ -927,8 +937,7 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
 #else
       vec2 labelAt = p;
 #endif
-      vec4 label = textureLod(uLabels, labelAt * uLabelMap.xy + uLabelMap.zw, 0.0);
-      body = labelOver(body, label, selected);
+      body = labelOver(body, labelAt * uLabelMap.xy + uLabelMap.zw, selected);
     }
   }
   vec4 result = vec4(body * cover, cover + dark);
@@ -1032,18 +1041,18 @@ vec4 composeThumb(vec2 p) {
 // the refracted footprint, carrying each sample's coverage with its color.
 vec3 lensLabels(vec3 body, vec2 at, vec2 spread) {
   vec2 uv = at * uLabelMap.xy + uLabelMap.zw;
-  vec3 center = labelOver(body, textureLod(uLabels, uv, 0.0), 1.0);
+  vec3 center = labelOver(body, uv, 1.0);
   if (dot(spread, spread) < 0.01 * uPixel * uPixel) return center;
   // Sample a finite aperture across the spectrum. Stagger the pairs so
   // strokes perpendicular to the dispersion soften at the rim too.
   vec2 stepUV = spread * uLabelMap.xy / 3.0;
   vec2 crossUV = vec2(-spread.y, spread.x) * uLabelMap.xy * 0.19;
-  vec3 lo = labelOver(body, textureLod(uLabels, uv - stepUV - crossUV, 0.0), 1.0);
-  vec3 hi = labelOver(body, textureLod(uLabels, uv + stepUV + crossUV, 0.0), 1.0);
-  vec3 amber = labelOver(body, textureLod(uLabels, uv - 2.0 * stepUV + crossUV, 0.0), 1.0);
-  vec3 cyan = labelOver(body, textureLod(uLabels, uv + 2.0 * stepUV - crossUV, 0.0), 1.0);
-  vec3 red = labelOver(body, textureLod(uLabels, uv - 3.0 * stepUV, 0.0), 1.0);
-  vec3 blue = labelOver(body, textureLod(uLabels, uv + 3.0 * stepUV, 0.0), 1.0);
+  vec3 lo = labelOver(body, uv - stepUV - crossUV, 1.0);
+  vec3 hi = labelOver(body, uv + stepUV + crossUV, 1.0);
+  vec3 amber = labelOver(body, uv - 2.0 * stepUV + crossUV, 1.0);
+  vec3 cyan = labelOver(body, uv + 2.0 * stepUV - crossUV, 1.0);
+  vec3 red = labelOver(body, uv - 3.0 * stepUV, 1.0);
+  vec3 blue = labelOver(body, uv + 3.0 * stepUV, 1.0);
   // Average light in approximate linear space. Each channel sums to one.
   vec3 energy = red * red * vec3(0.18, 0.0, 0.0) + amber * amber * vec3(0.36, 0.06, 0.0)
               + lo * lo * vec3(0.32, 0.25, 0.01) + center * center * vec3(0.13, 0.38, 0.09)
@@ -1217,10 +1226,12 @@ vec4 composeWithLens(vec2 p) {
   vec4 result = vec4(under.rgb * (1.0 - shade), under.a + shade * (1.0 - under.a));
   if (cover <= 0.0) return result;
 
+  // Coast: a lens tints what is behind it, under the words, so each word keeps its own color.
+  if (!thumb && f.tint.a > 0.0) seen = mix(seen, f.tint.rgb, f.tint.a);
   if (!thumb && uLabeled > 0 && taps > 0) seen = lensLabels(seen, at, labelSpread);
 
   // A thumb's tint is its paint (a white knob at rest), so it covers rather than colors.
-  if (f.tint.a > 0.0) seen = mix(seen, f.tint.rgb, f.tint.a);
+  if (thumb && f.tint.a > 0.0) seen = mix(seen, f.tint.rgb, f.tint.a);
   seen += (1.0 - seen) * f.light * (uOptics.x > 0.5 ? 0.18 : 0.3);
 #ifndef GLASS_BAR
   if (thumb) seen = thumbFace(seen, f.n, within / halfMin, toggle);
@@ -1305,7 +1316,8 @@ void main() {
   color = vec4(color.rgb * (1.0 - shade), color.a + (1.0 - color.a) * shade);
   if (cover > 0.0) {
     vec3 seen = color.rgb;
-    if (color.a < 1.0) seen += lensBackdrop(sampleAt, n, tabLift) * (1.0 - color.a);
+    if (color.a < 1.0)
+      seen += mix(lensBackdrop(sampleAt, n, tabLift), uShapeTint[1].rgb, uShapeTint[1].a) * (1.0 - color.a);
     if (uLensKind != 3) {
       seen = finish(seen, n, d);
       seen += (1.0 - seen) * rimCoverage(-d, uPixel) * 0.36;

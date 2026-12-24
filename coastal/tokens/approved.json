@@ -30,6 +30,7 @@
   "success",
   "warning",
   "danger",
+  "info",
   "opacity-quiet",
   "opacity-hover",
   "opacity-shade",
