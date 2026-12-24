@@ -34,12 +34,15 @@ It has no body of its own. Pictures and icons stand straight on the blur.
 
 Everything on it is a `NoteContent`, the same one the side shows as a row, so both say the same thing. The strip shows the first face, with its status, or else the picture, or else the icon. `news` is a dot at the icon, `done` a line round the picture. What a press does is `open`: show its page beside the strip. Its `actions` are not offered here, they are on that page.
 
-What is pointed at, or reached by keyboard, says its title, its line and its picture beside the strip. That is one piece of glass: it goes along from one to the next and takes the next size, and it does not exist while nobody points. A finger does not point, so there a press opens the page at once. A screen reader hears the same words as the name of the button.
+What is pointed at, or reached by keyboard, says its title and its line. The glass for that grows out from behind the picture to the left, with the picture as its right end, and goes back behind it. The picture itself never moves and has no look of its own for being pointed at. A finger does not point, so there a press opens the page at once. A screen reader hears the same words as the name of the button.
 
-- `page` is a page of the side, the same one it would show open, and `from` the `id` of the one it belongs to. The glass that says what is pointed at grows into it, and while it is there it goes along to the next one that is pressed. It never goes away in between. It stands beside the one it belongs to, as near as the screen has room for, and what does not fit scrolls.
+It is one piece of glass: it goes along from one to the next and takes the next size, and it does not exist while nobody points. What stays put at the foot has one of its own, because that stands over the blur and what scrolls stands under it. From the one to the other the first goes back and the second comes out.
+
+- `page` is a page of the side, the same one it would show open, and `from` the `id` of the one it belongs to. The glass that says what is pointed at grows into it, and while it is there it goes along to the next one that is pressed. It never goes away in between. It stands beside the one it belongs to, as near as the screen has room for. What does not fit scrolls, out to the edge of the glass on every side and there under an `Edge` of its own, but only at an end that has more to scroll to. Nothing in it is cut off, also not while it grows.
 - `back` is for a page deeper in. `onclose` is a press beside it, Escape, or the same one pressed again: put `page` back to nothing. The side stays closed throughout. What the pill has to say waits until the page is gone, because a note would stand over it.
-- `notes` can be any number. They scroll, and only those in sight exist.
-- `foot` is for the few that stay put. The last one is what the side has in its `corner`, so that button is in the same place either way.
+- `notes` can be any number. They scroll, and only those in sight exist. At both ends they go on under the pill and under what stays put, behind the same blur as in a side. Reach one there by pointer or keyboard and it comes into sight first.
+- `foot` is for the few that stay put.
+- `last` stands under those in a pill of its own, with its `news` as a number, like the [Pill](Pill.md) on top. For the one place with news that is not yours, like the server's.
 - What is going on and how much is new does not go on it. The [Pill](Pill.md) says that, and stands `upright` on top of the strip, in the same column. The strip begins under it, however high it is. Nothing has to be handed over for that.
 
 Open the side and the strip goes out of focus while its sliver of blur widens into the whole. Close it and it comes back the same way, also when a finger pushes the side away.

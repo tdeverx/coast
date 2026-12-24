@@ -28,6 +28,8 @@ As the ground a `Side` or a `Caption` stands on, and for what scrolls under the 
 
 Where a strip ends in the middle of the screen, `falloff` names that side, so it never ends in a line. The shade does not fall off with it, so use the two together only on a full side.
 
+`within` is for the ends of something smaller than the screen, like a strip or a panel that scrolls. There it is as high as `stands` says and no wider than what it stands in, which also cuts it off at its corners. Together with `falloff` it runs out inside that, over the room beside one control.
+
 It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it. Its curve is complete at the edge of the screen and stays full past it, so a sliver and a whole side both follow all of the same curve in sight.
 
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.

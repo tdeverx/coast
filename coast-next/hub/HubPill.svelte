@@ -14,7 +14,7 @@
     /** On top of the strip it stands on its end. */
     upright?: boolean;
   } = $props();
-  const count = $derived(hub.count), status = $derived(statuses.find(({ value }) => value === hub.status));
+  const count = $derived(hub.count), fresh = $derived(hub.news.activity), status = $derived(statuses.find(({ value }) => value === hub.status));
   const you = $derived(people.find(({ id }) => id === hub.me)!);
   /** An invite runs out, so it goes before the party you are in. */
   const ongoing = $derived(hub.invite ? hub.history.here(hub.invite) : hub.going.party);
@@ -23,7 +23,7 @@
 
 <Pill notes={notes ?? hub.history.notes} activity={ongoing} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
-    <Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
+    <Button bare icon="bell" label={fresh ? `Activity, ${fresh} new` : 'Activity'} news={fresh > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
     <Button bare icon="close" label="Close" {connected} onclick={hub.close} />
   {/snippet}
   {#snippet children(upright)}<Rest {count} {ongoing} {upright} />{/snippet}

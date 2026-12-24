@@ -46,4 +46,6 @@ The buttons are small glass ones, in a toast and in a row alike. Said loud, as i
 
 `short` is for rows under each other: the title and the line stay on one line each and end in dots, so every row is as high as the next. A pill or a caption shows all of it.
 
+`turned` is for a note that comes out from behind its picture, to the left: the words end at the right and leave room there for that picture, which the note does not draw.
+
 `loading` shows empty shapes in place of the words. Hand over the real note with the same `id` and it comes into focus in the same row.
