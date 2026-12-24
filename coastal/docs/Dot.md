@@ -6,7 +6,8 @@ A small sign of how something is, beside the word that says it. The word does th
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `tone` | `'success' \| 'warning' \| 'danger'` |  | Well or there, wants a look or away, wrong or busy. Without one it is only an outline. |
+| `tone` | `'success' \| 'warning' \| 'danger' \| 'info'` |  | Well or there, wants a look or away, wrong or busy, good to know or open to company. Without one it is only an outline. |
+| `full` | `boolean` | `false` | Filled in, in the colour of the words, for what is new. |
 
 <!-- /options -->
 
