@@ -189,7 +189,7 @@
   } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" class:solid={solid.has(name)} data-tone={tone}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share class:solid={solid.has(name)} data-tone={tone}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
   svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }

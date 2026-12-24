@@ -94,8 +94,8 @@
     <div class="body" bind:this={body} {@attach reaching} {@attach said.hold} {@attach pull(() => !!said.front, said.leave, 'up')}>
       <Surface material="glass" size="panel" shape="pill" nest holds label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
         <div role="status">
-          <Swap id={said.key ?? 'rest'} what={said.front ?? 'rest'} fit>
-            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what)} more={small ? said.others.length : 0} /></div>{/if}{/snippet}
+          <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: small ? said.others.length : 0 } : 'rest'} fit>
+            {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" aria-hidden="true" {@attach resting}>{@render rest()}</div>{:else}<div class="words"><Note note={plain(what.note)} more={what.more} /></div>{/if}{/snippet}
           </Swap>
         </div>
       </Surface>

@@ -6,14 +6,17 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, or a plain tint. |
+| `material` | `'glass' \| 'clear' \| 'blur' \| 'fill' \| 'none'` | `'fill'` | Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. |
 | `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | Where the blur is strongest. Only for blur. |
 | `shape` | `'corner' \| 'round' \| 'circle' \| 'pill'` | `'corner'` | The system's corner, a capsule, a circle, or a pill: a capsule up to a row high, and never rounder than that when it grows. |
 | `size` | `'control' \| 'row' \| 'panel'` | `'control'` | One control high, a row that can hold a control, or as tall as what is inside. |
-| `nest` | `boolean` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. |
+| `nest` | `boolean \| 'tight'` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. `tight` is for what fills it side by side. |
+| `fit` | `boolean` | `false` | As wide as what is inside. Without it, as wide as there is room. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |
 | `expanded` | `boolean` |  | Whether what it opens is open, for a screen reader. It looks no different: what opened shows it. |
+| `disabled` | `boolean` | `false` | Cannot be used now. |
+| `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
@@ -32,6 +35,8 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 ```
 
 A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
+
+Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 

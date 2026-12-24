@@ -7,18 +7,28 @@
   import type { Snippet } from 'svelte';
   import type { GlassScene } from '../materials/liquid-glass';
   import { linkScroll } from '../materials/liquid-glass/linked-scroll';
+  import { provideHighlight } from '../materials/highlight';
   import { linkTo } from '../materials/linked.svelte';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, reading, type LayerName } from '../tokens/layers';
   import '../tokens/tokens.css';
   import '../tokens/corners.css';
+  import '../tokens/ink.css';
   import '../tokens/base.css';
 
-  const filled: Partial<Record<LayerName, Snippet>> = $props();
+  let { highlight, ...filled }: {
+    /** The colour of what is chosen under clear glass, and of what that glass passes over, for a person who wants their own. White without it. */
+    highlight?: string;
+  } & Partial<Record<LayerName, Snippet>> = $props();
+  provideHighlight(() => highlight);
   // The highest layer that covers the rest. Everything below it is out of reach.
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && !!filled[layer.name]));
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
   const link = linkTo(() => scene);
+  $effect(() => {
+    if (highlight) element?.style.setProperty('--highlight', highlight);
+    else element?.style.removeProperty('--highlight');
+  });
   $effect(() => (element ? linkScroll(element, link) : undefined));
 </script>
 

@@ -27,6 +27,9 @@ export function useAnswer(live: () => boolean, on: () => boolean) {
   return { watch, get steps() { return steps; } };
 }
 
+/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. */
+export const inkOf = (steps: number, off = false) => (off ? 'off' : steps >= PRESS ? 'press' : steps ? 'over' : 'rest');
+
 /** The tint for so many steps, as the glass takes it. */
 export function tintOf(steps: number, node: Element | undefined) {
   if (!steps || !node) return undefined;

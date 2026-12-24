@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
 
-const tokens = new Set(['space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
+const tokens = new Set(['muted', 'opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
 const file = (text: string, where: 'kit' | 'page', name = 'x.svelte') => checkFile(name, text, where, tokens).length;
 
@@ -72,4 +74,16 @@ test('what stands in glass changes in one way', () => {
   for (const text of bad.filter((text) => !text.startsWith('<Surface'))) expect(inside(text, '')).toBe(0);
   expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
   expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
+});
+test('text and icons let their ink through in one way', () => {
+  for (const css of ['a { color: var(--muted) }', 'a { color: color-mix(in srgb, currentColor var(--opacity-hover), transparent) }', 'a { opacity: var(--opacity-shade) }']) expect(styles(css)).toBe(1);
+  expect(styles('a { color: transparent }')).toBe(0);
+  expect(file('<b data-ink="rest"></b>', 'kit')).toBe(1);
+  expect(file("<b data-ink={'over'}></b>", 'kit')).toBe(1);
+  expect(file('<b data-ink={inkOf(answer.steps)}></b><b data-ink={open && inkOf(answer.steps)}></b>', 'kit')).toBe(0);
+  expect(file('<b data-share></b>', 'kit')).toBe(1);
+});
+test('every level of ink is a token', () => {
+  const css = readFileSync(join(import.meta.dir, '../tokens/ink.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => found !== '100%')).toEqual([]);
 });

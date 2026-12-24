@@ -50,7 +50,7 @@
 {/snippet}
 
 {#snippet blur()}
-  <Edge at="bottom" shade shown={!!said} above={on.player} {stands} art={said?.art} />
+  <Edge at="bottom" by="focus" shade shown={!!said} above={on.player} {stands} art={said?.art} />
   <Edge at="right" shade shown={on.hub} />
 {/snippet}
 
