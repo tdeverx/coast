@@ -1,12 +1,16 @@
 <!--
   One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it.
   Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel
-  about it comes up at the other end, and the drop grows for it.
+  about it comes up at the other end, and the drop grows for it. While they still write it there are three dots, and the words come in their place.
 -->
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments';
+  import { resized } from '../materials/resized';
+  import Shimmer from '../materials/Shimmer.svelte';
   import Swap from '../materials/Swap.svelte';
   import Avatar from './Avatar.svelte';
   import type { ChatLine, Who } from './chat';
+  import Media from './Media.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   let { line, you, at = 'left', connected, pressed, onjoin, onclick }: {
@@ -26,17 +30,22 @@
   } = $props();
   const who = $derived(line.from ?? you);
   const signs = $derived(line.signs ?? []), count = $derived(signs.reduce((sum, one) => sum + one.count, 0));
-  const felt = $derived(signs.slice(0, 3).map(({ sign }) => sign).join('') + (count > 1 ? ` ${count}` : ''));
-  const label = $derived([line.from?.name ?? 'You', line.text].join(': ') + (count ? `. Reactions: ${felt}` : ''));
+  /** The heads of who felt it, each once. More than three, or some without a head, and there is a number too. */
+  const heads = $derived([...new Map(signs.flatMap(({ by }) => by ?? []).map((one) => one ?? you).filter((one) => !!one).map((one) => [one.name, one])).values()].slice(0, 3));
+  const felt = $derived({ signs: signs.slice(0, 3).map(({ sign }) => sign).join(''), heads, count: count > Math.max(1, heads.length) ? count : undefined });
+  const label = $derived(line.writing ? `${line.from?.name ?? 'You'}: writing` : [line.from?.name ?? 'You', line.text].join(': ') + (count ? `. Reactions: ${[felt.signs, count > 1 && count, heads.map(({ name }) => name).join(', ')].filter(Boolean).join(' ')}` : ''));
+  /** What others feel takes its room from the words. */
+  const taken: Attachment<HTMLElement> = (node) => resized(() => { node.parentElement!.style.setProperty('--taken', `${node.offsetWidth}px`); }, node);
 </script>
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
-{#snippet answers()}<span class="signs"><Swap id={felt || undefined} what={felt || undefined} fit>{#snippet children(says)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small" counts>{says}</Text></Surface></span>{/snippet}</Swap></span>{/snippet}
+{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : undefined} what={count ? felt : undefined} fit>{#snippet children(what)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<span class="heads">{#each what.heads as one (one.name)}<span><Media shape="circle" size="fill" art={one.art} name={one.name} /></span>{/each}</span>{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/snippet}</Swap></span>{/snippet}
+{#snippet says()}<Swap id={line.writing ? 'dots' : 'words'} what={line} fit>{#snippet children(what)}{#if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
 
-<Surface material="glass" nest fit tinted={!line.from} {label} {connected} {pressed} {onjoin} {onclick}>
-  <span class="all" data-at={at} data-ends>
+<Surface material="glass" nest fit tinted={!line.from} {label} busy={line.writing} {connected} {pressed} {onjoin} {onclick}>
+  <span class="all" class:headed={!!who} data-at={at} data-ends>
     {@render (at === 'left' ? head : answers)()}
-    <span class="words"><Text>{line.text}</Text></span>
+    {@render says()}
     {@render (at === 'left' ? answers : head)()}
   </span>
 </Surface>
@@ -45,7 +54,17 @@
   .all { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   /* It is there to be read, so all of the ink stays although it can be pressed. */
   .words, .felt { --share: 100%; }
-  .words { min-width: 0; overflow-wrap: anywhere; }
+  /* What is in it says how wide it gets, so the words have to know what there is: as wide as what it stands in, without the space round them, the head and what others feel. */
+  .all { --taken: 0px; --head: 0px; }
+  .headed { --head: calc(var(--outer-height) + var(--space-nest)); }
+  .words { display: block; max-width: calc(min(100cqw, var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
+  /* As high as the words that come. */
+  .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
+  /* Each a little over the next, with a clear edge between the two. */
+  .heads { --next: calc(1.5 * var(--size-icon) - var(--space-tight)); display: flex; }
+  .heads > span { width: var(--size-icon); height: var(--size-icon); }
+  .heads > span + span { margin-inline-start: calc(-1 * var(--space-tight)); }
+  .heads > span:not(:last-child) { mask: radial-gradient(circle at var(--next) calc(var(--size-icon) / 2), transparent calc(var(--size-icon) / 2 + var(--size-line)), var(--canvas) calc(var(--size-icon) / 2 + var(--size-line) * 1.25)); }
   /* With nothing in it, it takes no room: what comes brings its own, and what the words kept at their end. */
   .signs { display: block; flex: none; }
   .felt { display: block; }

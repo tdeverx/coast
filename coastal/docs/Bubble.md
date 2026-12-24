@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it. Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel about it comes up at the other end, and the drop grows for it.
+One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it. Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel about it comes up at the other end, and the drop grows for it. While they still write it there are three dots, and the words come in their place.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -26,9 +26,11 @@ Something said, in a `Group` with the glass it comes out of. `Chat` does all of 
 <Group><Bubble line={{ id: '1', text: 'Lights off then', from: sol }} /></Group>
 ```
 
-- Lines in a row from the same person stand `tight`, so they flow into one drop. Between two people it is `gap`.
+- However many stand under each other, there is one `gap` between them.
 - `at` is the side the chat stands at. The picture stands there and reactions at the other end. Without `you` your own lines have none.
 - On its way out of sight it goes out of focus in a `Fade` with `blurs` round the whole `Group`, glass and words together.
 - It is as wide as what it says, up to what it stands in, and has the corner of the system however long that is.
 - Its words keep all of the ink although it can be pressed, since they are there to be read.
-- `signs` on a line come up inside it, opposite the picture, and the glass grows for them.
+- `signs` on a line come up inside it, opposite the picture, and the glass grows for them. With `by` they have the heads of up to three who felt it, and a number once there are more.
+- With `writing` there are three dots with the shimmer of what is busy, and it cannot be pressed. The words come into focus in their place, and the glass grows for them.
+- What it stands in is a size container where it is not as wide as a panel, so that long words know where to break.

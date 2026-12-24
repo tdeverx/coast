@@ -4,15 +4,17 @@
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import type { Felt } from '../elements/chat';
+  import type { Felt, Who } from '../elements/chat';
   import Media from '../elements/Media.svelte';
   import Text from '../elements/Text.svelte';
   import { outOfFocus, useLink } from './linked.svelte';
   import { rise, riser, shareOf } from './rise';
 
-  let { all, from, ongone }: {
+  let { all, you, from, ongone }: {
     /** What is on its way, or about to be. One that is new sets off. */
     all: Felt[];
+    /** You, for the head behind what you feel. */
+    you?: Who;
     /** Where one sets off, on the screen, in px. */
     from: (felt: Felt) => { x: number; y: number } | undefined;
     /** It is out of sight. Take it out of `all`. */
@@ -51,13 +53,15 @@
 
 <div class="rise" aria-hidden="true" data-lg-ignore>
   {#each all.slice(-MOST) as felt (felt.id)}
-    <span class="one" {@attach goes(felt)}><Text role="hero">{felt.sign}</Text>{#if felt.from}<span class="who"><Media shape="circle" size="fill" art={felt.from.art} name={felt.from.name} /></span>{/if}</span>
+    {@const who = felt.from ?? you}
+    <span class="one" {@attach goes(felt)}>{#if who}<span class="who"><Media shape="circle" size="fill" art={who.art} name={who.name} /></span>{/if}<span class="sign"><Text role="hero">{felt.sign}</Text></span></span>
   {/each}
 </div>
 
 <style>
   .rise { position: absolute; inset: 0; pointer-events: none; }
   .one { position: absolute; top: 0; left: 0; opacity: 0; }
-  /* On its corner, as a status stands on a picture. */
-  .who { position: absolute; right: calc(-1 * var(--space-tight)); bottom: calc(-1 * var(--space-tight)); width: var(--size-icon-large); height: var(--size-icon-large); }
+  /* Whoever feels it looks over its shoulder. */
+  .who { position: absolute; left: calc(-1 * var(--space-gap)); top: calc(-1 * var(--space-gap)); width: var(--size-control); height: var(--size-control); }
+  .sign { position: relative; display: block; }
 </style>

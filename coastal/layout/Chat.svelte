@@ -24,7 +24,7 @@
   import { useAside } from './aside.svelte';
 
   let { lines, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
-    /** Everything said, the newest last. */
+    /** Everything said, the newest last. What someone is still writing stands after that, with `writing`. */
     lines: ChatLine[];
     /** You, for the picture beside what you say. */
     you?: Who;
@@ -57,20 +57,22 @@
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
   const text = $derived(draft.trim()), view = $derived(!open ? 'rest' : picking ? 'pick' : 'write'), sends = $derived(view === 'write' && !!text);
 
+  /** What is still being written is not said yet, so it is neither old nor news. */
+  const saidOf = (all: ChatLine[]) => new Set(all.filter(({ writing }) => !writing).map(({ id }) => id));
   // What has been said for long enough at rest, or was there from the start. Open, all of it counts as seen.
-  let old = $state.raw(new Set(untrack(() => lines.map(({ id }) => id)))), unseen = $state(0);
-  const since = new Map<string, number>(), known = new Set(untrack(() => lines.map(({ id }) => id)));
+  let old = $state.raw(saidOf(untrack(() => lines))), unseen = $state(0);
+  const since = new Map<string, number>(), known = saidOf(untrack(() => lines));
   const fresh = $derived(lines.filter(({ id }) => !old.has(id)));
   $effect.pre(() => {
-    const news = lines.filter(({ id }) => !known.has(id)), here = open;
+    const news = lines.filter(({ id, writing }) => !writing && !known.has(id)), here = open;
     untrack(() => {
       for (const { id, from } of news) { known.add(id); since.set(id, performance.now()); if (from && !here) unseen += 1; }
-      if (here) { unseen = 0; if (fresh.length) old = new Set(lines.map(({ id }) => id)); }
+      if (here) { unseen = 0; if (fresh.length) old = saidOf(lines); }
     });
   });
   $effect(() => {
     if (open || over) return;
-    const waits = fresh.map(({ id }) => setTimeout(() => { old = new Set([...old, id]); }, Math.max(0, STAYS * 1000 - (performance.now() - (since.get(id) ?? 0)))));
+    const waits = fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { old = new Set([...old, id]); }, Math.max(0, STAYS * 1000 - (performance.now() - (since.get(id) ?? 0)))));
     // Let go by the pointer, they are there for their whole time again.
     return () => { waits.forEach(clearTimeout); if (over) for (const { id } of fresh) since.set(id, performance.now()); };
   });
@@ -83,6 +85,8 @@
     const now = wanted, all = lines;
     untrack(() => {
       const ids = new Set(now.map(({ id }) => id)), place = new Map(all.map((line, i) => [line.id, i]));
+      // Someone thought better of it: that one flows back from where it stands.
+      rows.forEach(({ line }, i) => { if (!place.has(line.id)) place.set(line.id, i ? place.get(rows[i - 1]!.line.id)! + 0.5 : -1); });
       const kept = rows.map((row) => ({ ...row, line: all[place.get(row.line.id) ?? -1] ?? row.line, out: row.out && ids.has(row.line.id) }));
       const added = now.filter(({ id }) => !rows.some(({ line }) => line.id === id)).map((line) => ({ line, out: false, up: false }));
       rows = [...kept, ...added].sort((a, b) => (place.get(a.line.id) ?? -1) - (place.get(b.line.id) ?? -1));
@@ -195,7 +199,7 @@
   </Group></div></Fade>
 </div>
 {#snippet one(sign: string, label: string)}<Button bare material="none" {sign} {label} onclick={(event) => feel(event, sign)} />{/snippet}
-<Rise all={felt} from={setsOff} {ongone} />
+<Rise all={felt} {you} from={setsOff} {ongone} />
 
 <style>
   .chat {
@@ -225,7 +229,7 @@
   [data-at='right'] :is(.said, .foot) { justify-items: end; }
   [data-at='left'] :is(.said, .foot) { justify-items: start; }
   /* It is nothing at first and pushes the others up as it comes. What is in it hangs from its top, so it starts out in the pill. */
-  .row { --high: 0px; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
+  .row { --high: 0px; container-type: inline-size; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
   .line { height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
   .foot { display: grid; }
   .in { display: flex; align-items: end; }

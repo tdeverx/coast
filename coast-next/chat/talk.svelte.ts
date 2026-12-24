@@ -12,6 +12,8 @@ const starts: Said[][] = [
   [[1, 'If the dog doesn’t make it I’m leaving this party and never speaking to whoever picked this']],
 ];
 const answers: Said[] = [[0, 'Ha, exactly'], [1, 'Shh, watch this bit'], [2, 'No spoilers!'], [1, 'Same']];
+/** Seconds from the first letter to a message. */
+const WRITES = 2;
 const signs = ['😂', '😮', '❤️', '🔥', '👏'];
 
 export class Talk {
@@ -29,29 +31,36 @@ export class Talk {
   begin() {
     this.stop();
     this.felt = [];
-    this.lines = untrack(() => [{ id: `said-${this.#next++}`, from: this.#who(0), text: 'Everyone in?' }, { id: `said-${this.#next++}`, text: 'Here, with snacks' }, { id: `said-${this.#next++}`, from: this.#who(2), text: 'Lights off then', signs: [{ sign: '👏', count: 2 }] }]);
+    this.lines = untrack(() => [{ id: `said-${this.#next++}`, from: this.#who(0), text: 'Everyone in?' }, { id: `said-${this.#next++}`, text: 'Here, with snacks' }, { id: `said-${this.#next++}`, from: this.#who(2), text: 'Lights off then', signs: [{ sign: '👏', count: 2, by: [this.#who(0), this.#who(1)] }] }]);
     this.#tick = setInterval(() => { if (this.alive && !document.hidden) this.speak(); }, 14_000);
   }
   #who(at: number) { const all = this.friends(); return all[at % all.length]; }
 
   #later(seconds: number, act: () => void) { const wait = setTimeout(() => { this.#waits.delete(wait); act(); }, seconds * 1000); this.#waits.add(wait); }
-  #say(text: string, friend?: number) { const from = friend === undefined ? undefined : this.#who(friend); if (friend === undefined || from) this.lines = [...this.lines, { id: `said-${this.#next++}`, text, from }]; }
+  /** What is being written stays under everything said. */
+  #add(line: ChatLine) { const all = this.lines.filter(({ id }) => id !== line.id), at = line.writing ? -1 : all.findIndex(({ writing }) => writing); this.lines = at < 0 ? [...all, line] : [...all.slice(0, at), line, ...all.slice(at)]; return line.id; }
+  /** A friend writes for a moment, and then says it. */
+  #say(text: string, friend: number) {
+    const from = this.#who(friend);
+    if (!from) return;
+    const id = this.#add({ id: `said-${this.#next++}`, text: '', from, writing: true });
+    this.#later(WRITES, () => this.#add({ id, text, from }));
+  }
   #feel(sign: string, from?: Felt['from']) { this.felt = [...this.felt, { id: `felt-${this.#next++}`, sign, from }]; }
 
-  speak = () => starts[this.#start++ % starts.length]!.forEach((said, i) => this.#later(i * 1.3, () => this.#say(said[1], said[0])));
+  speak = () => starts[this.#start++ % starts.length]!.forEach((said, i) => this.#later(i * (WRITES + 0.6), () => this.#say(said[1], said[0])));
   cheer = () => { const sign = signs[this.#start++ % signs.length]!; [0, 1, 2, 1].forEach((friend, i) => this.#later(i * 0.22, () => this.#feel(i === 2 ? '😮' : sign, this.#who(friend)))); };
   send = (text: string) => {
-    this.#say(text);
-    const id = this.lines.at(-1)!.id;
-    this.#later(1.4, () => this.#stick(id, '❤️'));
-    this.#later(2.3, () => { const [friend, words] = answers[this.#answer++ % answers.length]!; this.#say(words, friend); });
+    const id = this.#add({ id: `said-${this.#next++}`, text });
+    this.#later(1.4, () => this.#stick(id, '❤️', this.#who(1)));
+    this.#later(1.9, () => { const [friend, words] = answers[this.#answer++ % answers.length]!; this.#say(words, friend); });
   };
   react = (sign: string, line?: ChatLine) => { if (line) this.#stick(line.id, sign); else { this.#feel(sign); this.#later(0.9, () => this.#feel(sign, this.#who(2))); } };
-  #stick(id: string, sign: string) {
+  #stick(id: string, sign: string, from?: Who) {
     this.lines = this.lines.map((line) => {
       if (line.id !== id) return line;
       const had = line.signs ?? [];
-      return { ...line, signs: had.some((one) => one.sign === sign) ? had.map((one) => (one.sign === sign ? { ...one, count: one.count + 1 } : one)) : [...had, { sign, count: 1 }] };
+      return { ...line, signs: had.some((one) => one.sign === sign) ? had.map((one) => (one.sign === sign ? { ...one, count: one.count + 1, by: [...(one.by ?? []), from] } : one)) : [...had, { sign, count: 1, by: [from] }] };
     });
   }
   gone = ({ id }: Felt) => { this.felt = this.felt.filter((one) => one.id !== id); };
