@@ -9,7 +9,7 @@
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
-  type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'danger' };
+  type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
   let { label, options, value = $bindable(), arrows = false, item, onchange }: {
     /** For a screen reader. */
     label: string;
@@ -132,9 +132,9 @@
         {#each slots as { option, index, copy, real } (`${copy}-${option.value}`)}
           {@const chosen = index === at}
           {#if option.href}
-            <a href={option.disabled ? undefined : option.href} data-lg-segment data-selected={chosen && copy === turn ? '' : undefined} aria-current={chosen ? 'page' : undefined} aria-disabled={option.disabled || undefined} aria-hidden={!real || undefined} tabindex={real ? 0 : -1} draggable="false" onclick={(event) => press(event, index, copy)}>{@render inside(option)}</a>
+            <a href={option.disabled ? undefined : option.href} data-lg-segment data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-current={chosen ? 'page' : undefined} aria-disabled={option.disabled || undefined} aria-hidden={!real || undefined} tabindex={real ? 0 : -1} draggable="false" onclick={(event) => press(event, index, copy)}>{@render inside(option)}</a>
           {:else}
-            <button type="button" id={real ? `${id}-${index}` : undefined} role="radio" data-lg-segment data-selected={chosen && copy === turn ? '' : undefined} aria-checked={chosen} aria-hidden={!real || undefined} disabled={option.disabled} tabindex={real && index === Math.max(0, at) ? 0 : -1} onclick={(event) => press(event, index, copy)}>{@render inside(option)}</button>
+            <button type="button" id={real ? `${id}-${index}` : undefined} role="radio" data-lg-segment data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-checked={chosen} aria-hidden={!real || undefined} disabled={option.disabled} tabindex={real && index === Math.max(0, at) ? 0 : -1} onclick={(event) => press(event, index, copy)}>{@render inside(option)}</button>
           {/if}
         {/each}
       </div>
@@ -167,5 +167,9 @@
   button, a { color: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }
   .track:global([data-lg-fallback]) { background: var(--fill-shade); }
-  .track:global([data-lg-fallback]) [data-selected] { background: var(--fill-quiet); color: var(--highlight); }
+  .track:global([data-lg-fallback]) [data-selected] { --own: var(--highlight); --_lg-selection: var(--own); background: color-mix(in srgb, var(--own) var(--opacity-quiet), transparent); color: var(--own); }
+  .track:global([data-lg-fallback]) [data-tone='success'] { --own: var(--success); }
+  .track:global([data-lg-fallback]) [data-tone='warning'] { --own: var(--warning); }
+  .track:global([data-lg-fallback]) [data-tone='info'] { --own: var(--info); }
+  .track:global([data-lg-fallback]) [data-tone='danger'] { --own: var(--danger); }
 </style>

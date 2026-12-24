@@ -58,6 +58,8 @@ const UNIFORMS = [
   "uLabeled",
   "uLabelMap",
   "uSelectionColor",
+  "uInks",
+  "uInk",
   "uBodyEnd",
   "uInterior",
   "uBodyBounds",
@@ -101,6 +103,8 @@ const UNIFORMS = [
 ] as const;
 
 const UNIT_BACKDROP = 0;
+/** Coast: as many colours as the shader keeps for the words of one bar. */
+const MAX_INKS = 8;
 const UNIT_FROST = 1;
 const UNIT_LABELS = 2;
 const UNIT_BAR = 3;
@@ -903,6 +907,14 @@ export class GlassPass {
     const map2 = map ? map[2] - (rect ? rect.x * map0 : 0) : 0;
     const map3 = map ? map[3] - (rect ? rect.y * map1 : 0) : 0;
     state.uniform4f(u.uLabelMap, map0, map1, map2, map3);
+    // Coast: the words stand still in the texture, so where one colour ends is said in its own coordinates.
+    const inks = accent && map ? bar?.selectionInks : undefined;
+    state.uniform1i(u.uInks, inks ? Math.min(inks.length, MAX_INKS) : 0);
+    if (inks && map) {
+      const packed = new Float32Array(4 * MAX_INKS);
+      inks.slice(0, MAX_INKS).forEach(({ to, color }, i) => packed.set([color[0], color[1], color[2], to * map[0] + map[2]], 4 * i));
+      gl.uniform4fv(u.uInk, packed);
+    }
 
     // The shader reads shapes [0, count) only, so only those are written and uploaded.
     const count = set.shapes.length;
