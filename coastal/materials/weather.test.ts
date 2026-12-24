@@ -48,6 +48,16 @@ describe('snow', () => {
     expect(other.lip).not.toEqual(card.lip);
     expect(Math.max(...over({ ...card, box: { ...card.box, height: 20 } }))).toBeLessThanOrEqual(2);
   });
+  test('never settles flat, and never stays the same', () => {
+    const { weather, card, run } = sky('snow');
+    const middle = () => [...card.snow.slice(6, -6)], uneven = () => (Math.max(...middle()) - Math.min(...middle())) / Math.max(...middle());
+    run(15); expect(uneven()).toBeGreaterThan(0.3);
+    for (let i = 0; i < 5; i++) {
+      run(40); expect(uneven()).toBeGreaterThan(0.3);
+      const before = middle(); run(40);
+      expect(Math.max(...middle().map((high, at) => Math.abs(high - before[at]!)))).toBeGreaterThan(weather.most * 0.1);
+    }
+  });
   test('melts in the rain and out of the weather', () => {
     const { weather, card, run } = sky('snow');
     run(60); weather.kind = 'rain'; run(8);
