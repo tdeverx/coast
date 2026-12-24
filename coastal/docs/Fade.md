@@ -7,7 +7,7 @@ Lets what is in it run out towards one edge, on the same curve as the blur. For 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `edge` | `'top' \| 'right' \| 'bottom' \| 'left'` | required | Where nothing is left of it. |
-| `late` | `boolean` | `false` | All of it is there up to the last stretch, as long as a blur reaches. For what moves out of sight there. |
+| `late` | `boolean \| 'long'` | `false` | All of it is there up to the last stretch, as long as a blur reaches, or `long`: one control more. For what moves out of sight there. |
 | `blurs` | `boolean` | `false` | The progressive blur, on what is in it and never on what is behind it. It costs something with every picture something in it changes, so only while something stands there. |
 | `children` | `Snippet` | required |  |
 

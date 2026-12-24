@@ -163,7 +163,7 @@
 {/snippet}
 
 <!-- On a phone what Caption says takes the whole foot, so it stands on that. -->
-{#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} bind:open={writes} />{/snippet}
+{#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. -->
 {#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage} />{/snippet}

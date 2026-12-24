@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it. Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel about it comes up at the other end, and the drop grows for it. While they still write it there are three dots, and the words come in their place.
+One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it. Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel about it comes up at the other end, and the drop grows for it. While they still write it there are three dots, and the words come in their place. Answered with a reaction, it grows for what there is to pick from, and is as it was once one is picked.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -10,9 +10,10 @@ One thing someone said, in a drop of glass. It stands in a `Group`: it splits of
 | `you` | `Who` |  | You, for the picture beside what you said. |
 | `at` | `'left' \| 'right'` | `'left'` | The side the pictures stand at, which is the one the chat stands at. |
 | `connected` | `boolean \| number` |  | One with the glass it came out of, or pulled away from it. |
-| `pressed` | `boolean` |  | It is the one that is being answered. |
+| `reactions` | `Reaction[]` |  | What can be felt about it. While they are handed to it they stand in it, under the words. |
+| `onreact` | `(sign: string) => void` |  | One of those is pressed. |
 | `onjoin` | `() => void` |  | It has flowed back, and is out of sight. |
-| `onclick` | `() => void` |  | Answers it with a reaction. |
+| `onclick` | `() => void` |  | Pressed, for a reaction to it, or to leave it at that. |
 
 <!-- /options -->
 
