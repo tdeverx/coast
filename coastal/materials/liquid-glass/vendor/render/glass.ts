@@ -263,13 +263,20 @@ export function warmOrder(motion: Iterable<PreparedMotion>): GlassVariant[] {
     else if (kind === "lens")
       order.push(GlassVariant.Bar, GlassVariant.Pills, GlassVariant.TabDispersion);
   }
-  // Coast: the progressive blur first. Nothing can stand in for it, and the hub opens with three.
-  order.unshift(GlassVariant.Progressive, GlassVariant.Multi);
   // Only split large draws once everything else has linked. This program is
   // optional: no draw ever starts it or waits for it.
-  order.push(GlassVariant.Pills, GlassVariant.Extended, GlassVariant.Shadow);
+  order.push(GlassVariant.Multi, GlassVariant.Pills, GlassVariant.Extended, GlassVariant.Shadow);
   return [...new Set(order)];
 }
+
+/**
+ * Coast: the same for a page that draws by itself. A side opens with all of these at once, so none waits
+ * for its first control. Without `Extended`, by far the largest, which only stands in for the others.
+ */
+export const DIRECT_WARM_ORDER: readonly GlassVariant[] = [
+  GlassVariant.Progressive, GlassVariant.Multi, GlassVariant.Pills, GlassVariant.Bar,
+  GlassVariant.Switch, GlassVariant.Slider, GlassVariant.TabDispersion,
+];
 
 const VARIANT_META: readonly {
   readonly name: string;

@@ -206,3 +206,13 @@ const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height',
 const given = ['tint'];
 
 export const tokenNames = (css: string) => [...new Set([...css.matchAll(/^\s*--([\w-]+)\s*:|[{;]\s*--([\w-]+)\s*:/gm)].map((match) => match[1] ?? match[2]))];
+
+/** Files that are imported by the same name when upper and lower case do not count, like `Hub.svelte` and `hub.svelte.ts`. A Mac cannot tell them apart. */
+export function sameNames(files: string[]): Problem[] {
+  const seen = new Map<string, string>();
+  return files.flatMap((file) => {
+    const name = file.replace(/\.[jt]s$/, '').toLowerCase(), other = seen.get(name);
+    seen.set(name, other ?? file);
+    return other ? [{ file, line: 0, text: `a Mac cannot tell it from ${other} in an import. Give one of them another name` }] : [];
+  });
+}

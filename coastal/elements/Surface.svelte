@@ -10,7 +10,7 @@
   import { inkOf, TINTED, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -41,6 +41,8 @@
     tinted?: boolean | 'success' | 'warning' | 'info' | 'danger';
     /** Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. */
     answers?: boolean;
+    /** Someone points at something that stands on it, which it cannot see itself. */
+    pointed?: boolean;
     /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
     interactive?: boolean;
     /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
@@ -70,7 +72,7 @@
   const on = $derived(!!(pressed ?? tells.checked ?? tells.open));
   const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => on && !tells.ticked);
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
-  const steps = $derived(does ? answer.steps : Math.min(1, answer.steps));
+  const steps = $derived(Math.max(Number(pointed), does ? answer.steps : Math.min(1, answer.steps)));
   // What cannot be pressed leaves the ink as it finds it.
   const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy) : undefined);
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });

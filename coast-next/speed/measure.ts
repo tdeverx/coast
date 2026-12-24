@@ -46,7 +46,9 @@ export async function measure() {
   for (const wait of [false, true]) {
     speed.wait = wait;
     const phases = [];
-    const column = () => document.querySelector<HTMLElement>('aside [role="group"]')!;
+    // On a high window everything fits and nothing scrolls: then this phase says 0 glass frames.
+    const lists = () => [...document.querySelectorAll<HTMLElement>('aside [role="group"]')];
+    const column = () => lists().find((list) => list.scrollHeight > list.clientHeight + 1) ?? lists()[0];
     const settle = async () => { scrollTo(0, 0); column().scrollTop = 0; await rest(900); };
     await settle();
     phases.push(await phase('page scrolls', 1500, (at) => scrollTo(0, at * 900)));

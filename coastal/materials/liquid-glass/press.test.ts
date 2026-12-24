@@ -28,18 +28,15 @@ test('pulled it stretches along its way, hit it is squashed first', () => {
   expect(run([[300, 0, true]]).widths[4]).toBeLessThan(72);
 });
 
-test('with little room it gives no more than that, lifted, pressed or pulled', () => {
-  const machine = createPressMachine();
-  machine.size(250, 60);
-  machine.room(4);
-  const settle = () => { for (let i = 0; i < 400; i++) machine.advance(1 / 120); return machine.advance(1 / 120).body; };
+test('what opens out under the hand lifts by the same px, small or large', () => {
+  const machine = createPressMachine(), large = { width: 360, height: 202 };
+  machine.like(large);
+  machine.size(173, 60);
   machine.hover(true);
-  expect(settle().x).toBeGreaterThanOrEqual(-4.01);
-  machine.press({ x: 125, y: 30 });
-  expect(settle().x).toBeCloseTo(-4, 1);
-  machine.move({ x: 900, y: 30 });
-  const { x, width } = settle();
-  expect(x + width).toBeLessThan(258);
+  const settle = () => { for (let i = 0; i < 400; i++) machine.advance(1 / 120); return machine.advance(1 / 120).body; };
+  expect(settle().width - 173).toBeCloseTo(4, 1);
+  machine.size(large.width, large.height);
+  expect(settle().width - 360).toBeCloseTo(4, 1);
 });
 
 test('however many arrive at once, it goes no further than a press', () => {

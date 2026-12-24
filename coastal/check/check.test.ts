@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
+import { checkFile, checkStyles, greys, iconWeight, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -110,4 +110,9 @@ test('whatever can be pressed answers in one way', () => {
 test('buttons beside each other keep their distance', () => {
   expect(file('<Stack across gap="nest"><Button label="a" /><Button label="b" /></Stack>', 'page')).toBe(1);
   expect(file('<Stack across gap="nest"><Icon name="play" /><Text>Play</Text></Stack><Stack across><Button label="a" /></Stack>', 'page')).toBe(0);
+});
+
+test('no two files go by one name on a Mac', () => {
+  expect(sameNames(['hub/Hub.svelte', 'hub/hub.svelte.ts'])).toHaveLength(1);
+  expect(sameNames(['hub/Hub.svelte', 'hub/sidebar.svelte.ts', 'hub/hub.ts', 'search/Hub.svelte'])).toEqual([]);
 });

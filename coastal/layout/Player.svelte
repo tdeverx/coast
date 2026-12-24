@@ -46,7 +46,7 @@
   /** How far open it is before there is room for what comes out. */
   const ROOM = 0.4;
 
-  let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), grown = $state(false), moving = $state<number>();
+  let corner = $state.raw<InCorner>({ width: 0, saying: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>();
 
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
@@ -56,7 +56,7 @@
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying)) corner = now; },
     get full() { return here; },
   });
-  $effect(() => { if (!here) open = false; else if (pinned) open = true; });
+  $effect(() => { if (!here) open = near = false; else if (pinned) open = true; });
   /** The controls stand beside the pill. When it says something it needs that room: at rest they step aside, opened out they wait at the foot. */
   const rests = $derived(here && !corner.saying), controls = $derived(here && (open || !corner.saying));
   /** Stop and pin have come out. While the pill says something there is no room for them. */
@@ -64,16 +64,18 @@
   $effect(() => { over = small && open; });
 
   // Glass, picture, buttons and pill lift and give as one.
-  const whole = useWhole(() => here);
+  // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
+  const whole = useWhole(() => here, () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 }));
 
   let held = false, touched = false, timer: ReturnType<typeof setTimeout> | undefined;
-  let sizes = $state.raw({ panel: 0, control: 0, nest: 0, gap: 0 });
+  let sizes = $state.raw({ panel: 0, row: 0, control: 0, nest: 0, gap: 0 });
   const room: Attachment<HTMLElement> = (node) => {
     const screen = node.closest<HTMLElement>('[data-layer]') ?? node;
     const read = () => {
       const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name));
-      sizes = { panel: size('--size-panel'), control: size('--size-control'), nest: size('--space-nest'), gap: size('--space-gap') };
-      small = screen.clientWidth < 2 * sizes.panel;
+      const panel = size('--size-panel');
+      small = screen.clientWidth < 2 * panel;
+      sizes = { panel: Math.min(panel, screen.clientWidth - 2 * size('--space-edge')), row: size('--height-row'), control: size('--size-control'), nest: size('--space-nest'), gap: size('--space-gap') };
     };
     const watch = new ResizeObserver(read);
     watch.observe(screen);
@@ -86,13 +88,14 @@
   /** A finger cannot point, so whoever taps the button gets the rest with it. */
   const play = () => { if (touched) open = true; onplay(); };
 
-  /** Opens under a pointer that means it, and gives it a moment to come back. What the pill does is up to the pill. */
+  /** Opens under a pointer that means it, and gives it a moment to come back. The pill counts too, but not what hangs out of it. */
   const listen: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     const inPill = (event: Event) => !!(event.target as Element).closest('[data-pill]');
     const later = (to: boolean, wait: number) => { clearTimeout(timer); timer = setTimeout(() => { if (here && !held) open = to || pinned; }, wait); };
-    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; if (open) clearTimeout(timer); else if (inPill(event)) clearTimeout(timer); else later(true, 120); }, { signal });
-    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') later(false, 420); }, { signal });
+    const inside = ({ clientX: x, clientY: y }: PointerEvent) => { const box = node.querySelector('.glass')?.getBoundingClientRect(); return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom; };
+    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; near = here && inside(event); if (open || !near) clearTimeout(timer); else later(true, 120); }, { signal });
+    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') { near = false; later(false, 420); } }, { signal });
     node.addEventListener('pointerdown', (event) => { held = true; touched = event.pointerType === 'touch'; }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, (event) => {
       if (!held) return;
@@ -112,7 +115,7 @@
   <div class="hold" data-holds-still={here ? '' : undefined} {@attach whole} {@attach listen} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM; } })} {@attach share('--rests', () => rests)} {@attach follow('--lead', () => (what && lead) || undefined, 'push')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     {#if what}
       <div class="glass" inert={!controls}>
-        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
+        <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { open = true; }}>
           <div class="picture" data-corner data-body {@attach fade(() => here, 'push')}>
             <div class="film"><Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap></div>
             <div class="dark"><Shade edge="bottom" /></div>
@@ -179,8 +182,6 @@
     height: calc(var(--low) + (var(--high) - var(--low)) * var(--open));
   }
   /* It stands as far from every side as anything nested does, and its corner follows from that. */
-  /* What stands in it gives as far as the frame round the picture and no further. */
-  .here .hold { --room: var(--space-tight); }
   .corner { --outer-corner: calc(var(--height-row) / 2 - var(--gap)); padding: var(--gap); padding-inline-start: max(var(--gap), calc(var(--gap) + (var(--lead) + var(--apart)) * var(--rests) * (1 - var(--open)) + (var(--panel) - var(--pill)) * min(0, var(--open)))); }
   /* One button more comes out from behind the pill as well, while the player makes room for it. */
   .lead {

@@ -21,6 +21,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `danger` | `boolean` | `false` | Takes something away or cannot be undone. What it says and how it answers are in `--danger`. |
 | `tinted` | `boolean \| 'success' \| 'warning' \| 'info' \| 'danger'` |  | Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too. |
 | `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
+| `pointed` | `boolean` | `false` | Someone points at something that stands on it, which it cannot see itself. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
 | `connected` | `boolean` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |

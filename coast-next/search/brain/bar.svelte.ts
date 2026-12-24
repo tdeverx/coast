@@ -159,7 +159,7 @@ export class Bar {
   };
 
   // What there is to find.
-  play(item: Title, who?: string) { this.playing = item; this.say(who ? `With ${who}` : 'Playing'); }
+  play(item: Title, who?: string) { this.playing = { ...item }; this.say(who ? `With ${who}` : 'Playing'); }
   keep(item: Title) { this.later = this.later.includes(item.id) ? this.later.filter((id) => id !== item.id) : [...this.later, item.id]; }
   request(item: Title) { this.asked = this.asked.includes(item.id) ? this.asked.filter((id) => id !== item.id) : [...this.asked, item.id]; }
   verb = (item: Title) => (item.done && item.done < 1 ? 'Resume' : { watch: 'Watch', listen: 'Listen', read: 'Read', play: 'Play' }[item.medium]);
