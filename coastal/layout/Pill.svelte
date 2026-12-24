@@ -24,7 +24,7 @@
   import { useCorner } from './corner';
   import { resized } from '../materials/resized';
 
-  let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
+  let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, upright = false, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. Up to three at once, one below the other. */
     notes?: NoteContent[];
     /** What is going on while it is at rest, like a party. Show it in `children` too. A note that counts down or is on its way is one by itself. */
@@ -40,6 +40,8 @@
     onclick: (event: MouseEvent) => void;
     /** Lets it step aside, like when a film hides its controls. */
     shown?: boolean;
+    /** Stands upright at rest, with what is in it below each other, on top of a `Rail`. In a `Player` it lies down. Lay out `children` the same way: they hear it. */
+    upright?: boolean;
     /** How wide it is at rest, in px, to pass on to the `Bar` as `leave`. */
     width?: number;
     /** How wide it is together with what is `beside` it, in px, for what stands left of both. */
@@ -49,7 +51,7 @@
     /** What pulls away from it to its left: glass surfaces like the buttons of the side it opens. Hand each what this gets as `connected`. */
     beside?: Snippet<[joined: boolean | number]>;
     /** What else is in it at rest, only to look at: the pill itself is the button. */
-    children?: Snippet;
+    children?: Snippet<[upright: boolean]>;
   } = $props();
   /** Seconds the activity is said for when someone asks for it. */
   const AGAIN = 6;
@@ -57,7 +59,7 @@
   const MOST = 3, below = [0, 1, 2];
   const { focus, pull, follow } = useMotion();
   // In a `Player` it stands in that one's corner. It stays itself, and only tells how much room it takes.
-  const corner = useCorner();
+  const corner = useCorner(), stands = $derived(upright && !corner?.full);
   /** What runs out first, then what is on its way. Only one has the circle, the others are said like any news. */
   const activity = $derived([...notes.filter(live), ...(ongoing ? [ongoing] : [])].sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity))[0]);
   const news = $derived(notes.filter((note) => note.id !== activity?.id));
@@ -74,12 +76,12 @@
   /** How far it is one with what is beside it, in the hand of whoever pushes the side away. */
   const left = $derived(!!pressed && !!you), gone = $derived(left && (aside.held ? 1 - aside.held : true));
   const together = $derived(pressed ? aside.held || false : true);
-  // While the side is open there is no pill, so what there is to say waits, also until the picture is back.
-  const said = useSaying(() => news, () => shown && !pressed && !aside.away, leave, { most: MOST, lead: () => first });
+  // While the side is open there is no pill, so what there is to say waits, also until the picture is back. A page beside the strip stands where a note would.
+  const said = useSaying(() => news, () => shown && !pressed && !aside.away && !aside.page, leave, { most: MOST, lead: () => first });
   const apart = $derived(!!activity && !!said.front && said.front.id !== activity.id);
   $effect(() => { if (asked && !activity) asked = false; });
   // What flows back keeps what it was until it is in.
-  let drop = $state.raw<NoteContent>(), typed = false, small = $state(false), wide = $state(0), room = $state<number>(), past = $state(0), body = $state<HTMLElement>();
+  let drop = $state.raw<NoteContent>(), typed = false, small = $state(false), wide = $state(0), high = $state(0), room = $state<number>(), past = $state(0), body = $state<HTMLElement>();
   let kept = $state.raw<(NoteContent | undefined)[]>(below.map(() => undefined)), foot = $state(0);
   $effect.pre(() => { if (apart) drop = activity; });
   $effect.pre(() => { const now = said.now; kept = untrack(() => kept).map((note, i) => now[i + 1] ?? note); });
@@ -105,8 +107,14 @@
   };
   /** How wide it is at rest, which counts on while it says something else. */
   const resting = (node: HTMLElement) => {
-    return resized(() => { if (node.offsetWidth) width = node.offsetWidth + 2 * parseFloat(getComputedStyle(node).getPropertyValue('--space-nest')); }, node);
+    return resized(() => {
+      if (!node.offsetWidth) return;
+      const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name)), nest = 2 * size('--space-nest');
+      width = node.offsetWidth + nest;
+      high = size('--space-edge') + node.offsetHeight + nest;
+    }, node);
   };
+  $effect(() => { aside.pill = stands && shown ? high : 0; return () => { aside.pill = 0; }; });
   /** How far down the last one goes, for a circle that stands below them all. On its way in, the circle does not mind. */
   const footing = (node: HTMLElement) => {
     if (!apart) return;
@@ -165,8 +173,8 @@
       <div class="body" bind:this={body} {@attach pull(() => !!said.front, said.leave, 'up')}>
         <Surface material="glass" size="panel" shape="pill" nest holds connected={gone} label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
           <div role="status">
-            <Swap id={said.key ?? 'rest'} what={said.front ? { note: said.front, more: more(0) } : 'rest'} fit>
-              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || left} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.()}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
+            <Swap id={said.key ?? (stands ? 'upright' : 'rest')} what={said.front ? { note: said.front, more: more(0) } : stands ? 'upright' : 'rest'} fit>
+              {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" class:upright={what === 'upright'} data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || left} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.(what === 'upright')}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
             </Swap>
           </div>
         </Surface>
@@ -232,7 +240,8 @@
   .drop { display: contents; }
   .one { position: relative; display: block; }
   .stack { position: relative; flex: none; }
-  .saying .body { touch-action: none; }
+  /* A finger on what it says holds that, and never the page. */
+  .saying .stack { touch-action: none; }
   /* Their places are kept, out or not. They take no room beside the pill, so it alone says where the circle stands. */
   .below { position: absolute; top: 100%; right: calc(-1 * var(--past)); display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
   .small .below { gap: var(--space-nest); padding-top: calc(var(--space-nest) + var(--past)); }
@@ -246,4 +255,8 @@
     gap: var(--space-nest);
     height: calc(var(--size-control) - 2 * var(--space-nest));
   }
+  /* On its end: one control wide, and as high as what is in it. */
+  .upright { flex-direction: column; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; }
+  .upright > .you { margin: calc(var(--space-tight) - var(--space-nest)); margin-block-end: 0; }
+  .upright > .you:last-child { margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
 </style>

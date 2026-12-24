@@ -3,19 +3,23 @@
   export const about: About = { screen: true, base: { label: 'Example', there: true } };
 </script>
 <script lang="ts">
-  import { Bar, Button, Edge, Frame, Rail, Rows, Side, type NoteContent } from '../../index';
+  import { Bar, Button, Edge, Frame, Rail, Rows, Side, Stack, type NoteContent, type SidePage } from '../../index';
   import { notes, people } from '../made-up';
   import Behind from '../parts/Behind.svelte';
+  import Lines from '../parts/Lines.svelte';
   import type { Shown } from '../examples';
   let { options, change }: Shown = $props();
-  const open = () => change('open', true);
-  const everyone: NoteContent[] = people.map(({ id, name, line, face }) => ({ id, title: name, line, faces: [{ name, art: face }], open }));
-  const top: NoteContent[] = [{ id: 'news', title: 'Activity', icon: 'bell', news: 2, open }, { ...notes.coming, open }];
-  const foot: NoteContent[] = [{ id: 'settings', title: 'Settings', icon: 'settings', open }];
+  let from = $state<NoteContent['id']>();
+  const press = (id: string) => () => { from = from === id ? undefined : id; };
+  const everyone: NoteContent[] = people.map(({ id, name, line, face }) => ({ id, title: name, line, faces: [{ name, art: face }], open: press(id) }));
+  const foot: NoteContent[] = [{ ...notes.coming, open: press(notes.coming.id) }, { id: 'news', title: 'News', icon: 'bell', news: 2, open: press('news') }, { id: 'settings', title: 'Settings', icon: 'settings', open: press('settings') }];
+  const pressed = $derived([...everyone, ...foot].find(({ id }) => id === from));
+  const page = $derived<SidePage | undefined>(options.open || !pressed ? undefined : { id: pressed.id, title: pressed.title, content: inside });
 </script>
 
 {#snippet content()}<Behind />{/snippet}
+{#snippet inside()}<Stack><Lines /></Stack>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={options.open} rail={options.there} />{/snippet}
-{#snippet hub()}<Rail {top} notes={everyone} {foot} {...options} /><Side label="Example" open={options.open} onclose={() => change('open', false)}><Rows label="Everyone" notes={everyone} /></Side>{/snippet}
-{#snippet pill()}<Bar>{#snippet end()}<Button icon="layers" label="Side" pressed={options.open} onclick={() => change('open', !options.open)} />{/snippet}</Bar>{/snippet}
+{#snippet hub()}<Rail notes={everyone} {foot} {page} {from} onclose={() => (from = undefined)} {...options} /><Side label="Example" open={options.open} onclose={() => change('open', false)}><Rows label="Everyone" notes={everyone.map((note) => ({ ...note, open: undefined }))} /></Side>{/snippet}
+{#snippet pill()}<Bar>{#snippet end()}<Button bare icon="layers" label="Side" pressed={options.open} onclick={() => change('open', !options.open)} />{/snippet}</Bar>{/snippet}
 <Frame {content} {blur} {hub} {pill} />

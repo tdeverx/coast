@@ -68,7 +68,7 @@
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
   const stays = $derived(here && pinned && !small && sizes.panel > 0);
-  $effect(() => { aside.past = stays ? sizes.edge + (song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16) : 0; return () => { aside.past = 0; }; });
+  $effect(() => { aside.past = !here ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && !small && !corner.saying);
   $effect(() => { over = small && open; });

@@ -10,9 +10,7 @@ import { people } from './people';
 
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
-export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends' | Peek;
-/** What the open hub has on its own rows, so these are pages only beside the strip. */
-type Peek = 'party' | 'requests';
+export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends' | 'requests';
 
 export class Hub {
   who = $state(false);
@@ -66,7 +64,7 @@ export class Hub {
   get status() { return this.settings.status; }
   set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
-  set open(open) { this.#door.open = open; if (this.place === 'party' || this.place === 'requests') this.home(); if (!open) { this.who = false; this.place = undefined; this.at = []; } }
+  set open(open) { this.#door.open = open; /* The hub has these on its own rows. */ if (this.place === 'requests') this.home(); if (!open) { this.who = false; this.place = undefined; this.at = []; } }
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };

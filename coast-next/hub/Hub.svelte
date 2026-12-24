@@ -45,7 +45,7 @@
 {#snippet blur()}<Edge at="right" shade shown={hub.open} {rail} />{/snippet}
 
 {#snippet side()}<HubRail {hub} there={rail} /><HubSide {hub} />{/snippet}
-{#snippet pill()}<HubPill {hub} />{/snippet}
+{#snippet pill()}<HubPill {hub} upright={rail} />{/snippet}
 
 <Frame {content} {bar} {blur} hub={side} {pill} />
 <FrameRate />

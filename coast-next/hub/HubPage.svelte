@@ -20,5 +20,4 @@
 {:else if id === 'friends'}<Everyone friends={hub.friends} />
 {:else if friend}<One {friend} friends={hub.friends} going={hub.going} ongone={hub.out} />
 {:else if id === 'backstage'}<Quick running={hub.running} news={hub.news.backstage} onactivity={() => (hub.at = ['activity'])} />
-{:else if path[0] === 'party'}<Rows label="Party" notes={hub.pinned.filter((note) => note.id === path[1])} />
 {:else if id === 'requests'}<Rows label="Requests" notes={hub.rows} />{/if}
