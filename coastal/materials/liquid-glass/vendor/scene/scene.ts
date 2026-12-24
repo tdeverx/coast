@@ -2173,6 +2173,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const update: Mutable<SurfaceUpdate> = {
         id: record.id,
         rank: record.rank,
+        ...(record.surfaceParent && { within: record.surfaceParent.id }),
         screen: record.screen,
         size: record.size,
         opacity: record.opacity,

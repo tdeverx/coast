@@ -309,6 +309,8 @@ export interface SurfaceFrame {
   readonly id: number;
   /** Stacking rank, ascending: a higher rank sees every lower surface in its backdrop. */
   readonly rank: number;
+  /** Coast: the surface it stands on, if any. */
+  readonly within?: number;
   /** Where the surface's border box is on screen now (after CSS transforms). */
   readonly screen: Rect;
   /** The surface's border box size before transforms; shapes are in these units. */
