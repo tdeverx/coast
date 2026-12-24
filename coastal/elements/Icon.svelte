@@ -2,6 +2,16 @@
 <script module lang="ts">
   import {
     Alert02Icon,
+    ArrowDown01Icon,
+    Delete02Icon,
+    File01Icon,
+    GlobeIcon,
+    Mail01Icon,
+    MinusSignIcon,
+    Undo02Icon,
+    UnfoldMoreIcon,
+    ViewIcon,
+    ViewOffIcon,
     ArrowLeft01Icon,
     ArrowLeft02Icon,
     ArrowRight01Icon,
@@ -172,6 +182,16 @@
     rain: CloudMidRainIcon,
     snow: CloudSnowIcon,
     warning: Alert02Icon,
+    down: ArrowDown01Icon,
+    choose: UnfoldMoreIcon,
+    eye: ViewIcon,
+    eyeOff: ViewOffIcon,
+    mail: Mail01Icon,
+    trash: Delete02Icon,
+    minus: MinusSignIcon,
+    undo: Undo02Icon,
+    file: File01Icon,
+    globe: GlobeIcon,
   } as const;
   export type IconName = keyof typeof icons;
 
@@ -180,21 +200,34 @@
     icon.map(([tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => ({ tag, shape }))]));
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
+  /** One closed shape, so it can be filled when it is on. */
+  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell']);
 </script>
 <script lang="ts">
-  let { name, tone }: {
+  import { useMotion } from '../materials/linked.svelte';
+  let { name, size = 'normal', tone, on = false, turned }: {
     name: IconName;
+    /** Small beside small text, large in a large button. */
+    size?: 'small' | 'normal' | 'large';
     /** How it went. Only for news of that, and next to words that say it too. */
     tone?: 'success' | 'warning' | 'danger';
+    /** Filled in, where the picture is one closed shape, like a heart. The others stay as they are. */
+    on?: boolean;
+    /** Turns a quarter round and back, like the arrow of something that opens in place. */
+    turned?: boolean;
   } = $props();
+  const { follow } = useMotion();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share class:solid={solid.has(name)} data-tone={tone}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
-  svg { display: block; flex: none; width: var(--size-icon); height: var(--size-icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+  svg { --icon: var(--size-icon); display: block; flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+  [data-size='small'] { --icon: var(--size-icon-small); }
+  [data-size='large'] { --icon: var(--size-icon-large); }
   [data-tone='success'] { color: var(--success); }
   [data-tone='warning'] { color: var(--warning); }
   [data-tone='danger'] { color: var(--danger); }
   .solid { fill: currentColor; }
+  .turns { --turn: 0turn; rotate: var(--turn); }
 </style>

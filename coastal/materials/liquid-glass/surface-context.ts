@@ -55,3 +55,10 @@ export function shapeWithin(shape: Shape, box: Rect, size: { width: number; heig
     radii: [a * corner, b * corner, c * corner, d * corner] as Radii,
   };
 }
+
+/** Where something is laid out, whatever is moving it at the moment. */
+export function placeOf(node: HTMLElement) {
+  let x = 0, y = 0;
+  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
+  return { x, y, width: node.offsetWidth, height: node.offsetHeight };
+}

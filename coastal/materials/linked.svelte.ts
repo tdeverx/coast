@@ -4,6 +4,7 @@ import type { GlassScene } from './liquid-glass';
 import { useMaterialScene } from './liquid-glass/scene-context';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
 import { SNAPS, touchOf } from './liquid-glass/press-surface';
+import { placeOf } from './liquid-glass/surface-context';
 import { motions, type MotionName } from '../tokens/motion';
 
 /** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
@@ -188,11 +189,11 @@ const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (no
   });
 });
 
-/** Hands a number to its CSS, in px, and glides there whenever it changes. */
-function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined): Attachment<HTMLElement> {
+/** Hands a number to its CSS and glides there whenever it changes. */
+function follow(link: Link, clock: Clock, name: `--${string}`, read: () => number | undefined, unit: 'px' | 'deg'): Attachment<HTMLElement> {
   return (node) => {
     let fresh = true;
-    const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}px`);
+    const write = () => node.style.setProperty(name, `${clock.value.toFixed(2)}${unit}`);
     $effect(() => {
       const next = read();
       if (next === undefined) return;
@@ -209,10 +210,17 @@ type Size = { wide: number; high: number };
  * Hands its size to its CSS (`--wide`, `--high`) and moves there like glass that splits and joins: on push, and nearly
  * there all the speed it picked up goes into the touch of the glass round it. Growing it is pulled along the way it
  * grows, shrinking it is knocked back the way it came. That way is what its middle does, so nobody has to say where it is held.
+ * Glass of the same group that it moves along the way bounces too, the way it travels.
  */
 function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElement> {
   return (node) => {
     const { response, bounce } = motions.push, wide = createSpring(), high = createSpring();
+    const own = () => node.closest('[data-coast-liquid-material]');
+    /** What stands on its own beside it, and where. */
+    const beside = () => {
+      const glass = own(), others = [...(glass?.closest('[data-lg-group]')?.querySelectorAll<HTMLElement>('[data-coast-liquid-material]') ?? [])];
+      return new Map(others.filter((other) => !glass!.contains(other) && !other.contains(glass) && !other.closest('[data-connected="true"]')).map((other) => [other, placeOf(other)]));
+    };
     const middle = () => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { x: (left + right) / 2, y: (top + bottom) / 2 }; };
     const write = () => { node.style.setProperty('--wide', `${wide.value.toFixed(2)}px`); node.style.setProperty('--high', `${high.value.toFixed(2)}px`); };
     let fresh = true;
@@ -220,7 +228,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
       const next = read();
       if (!next) return;
       if (fresh || link.still) { fresh = false; springSet(wide, next.wide); springSet(high, next.high); return write(); }
-      const start = middle(), more = { x: next.wide - wide.value, y: next.high - high.value };
+      const start = middle(), others = beside(), more = { x: next.wide - wide.value, y: next.high - high.value };
       const long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
       const spring = { response, dampingRatio: 1 - bounce };
       springTo(wide, next.wide, spring); springTo(high, next.high, spring);
@@ -233,7 +241,11 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
         if (!passed && (long.value - from) / far >= SNAPS) {
           passed = true;
           const now = middle(), way = (moved: number) => (Math.abs(moved) < 1 ? 0 : Math.sign(moved));
-          touchOf(node.closest('[data-coast-liquid-material]'))?.nudge(way(now.x - start.x) * top.x, way(now.y - start.y) * top.y, far < 0);
+          touchOf(own())?.nudge(way(now.x - start.x) * top.x, way(now.y - start.y) * top.y, far < 0);
+          for (const [other, to] of beside()) {
+            const from = others.get(other);
+            if (from) touchOf(other)?.nudge(way(to.x - from.x) * top.x, way(to.y - from.y) * top.y);
+          }
         }
         return on;
       });
@@ -276,12 +288,21 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
   };
 }
 
+/** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
+function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
+  const spring = createSpring(), { response, bounce } = motions.push, from = view.scrollLeft;
+  const put = (far: number) => { view.scrollLeft = from + far; link.moved([view]); };
+  if (link.still) { put(by); done(); return () => {}; }
+  springTo(spring, by, { response, dampingRatio: 1 - bounce });
+  return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
+}
+
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), on one of the three springs, `fade` comes up from
  * nothing, on `--motion`, and `focus` comes into focus where it is, on refocus, or in glass on push, together with the
- * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length in its CSS that something else
- * decides, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * glass. `pull` lets a finger pull something away, down or up, `follow` keeps a length or an angle in its CSS that something
+ * else decides, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `arrive` is for one more in a list that is already there, like a result while someone types.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
@@ -296,6 +317,7 @@ export function useMotion() {
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, springClock('refocus'), deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
-    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus') => follow(link, springClock(on), name, read),
+    follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' = 'px') => follow(link, springClock(on), name, read, unit),
+    scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
   };
 }

@@ -7,7 +7,7 @@ import { motions } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { SNAPS, touchOf } from './press-surface';
-import { morphPose, morphScale } from './surface-context';
+import { morphPose, morphScale, placeOf } from './surface-context';
 
 /** Where a piece coming back is taken in. */
 const MEETS = 0.1;
@@ -19,12 +19,6 @@ const smooth = (value: number) => value * value * (3 - 2 * value);
 /** What is in it is there only while there is room for it. */
 const there = (apart: number) => smooth(within((apart - 0.25) * 2));
 
-/** Where something is laid out, whatever is moving it at the moment. */
-function placeOf(node: HTMLElement) {
-  let x = 0, y = 0;
-  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
-  return { x, y, width: node.offsetWidth, height: node.offsetHeight };
-}
 type Place = ReturnType<typeof placeOf>;
 
 /** The spot closest to `own` where it is hidden inside `other`, from one middle to the other. */
