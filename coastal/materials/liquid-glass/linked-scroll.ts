@@ -39,6 +39,12 @@ const LINE = 40, PAGE = 0.875;
 /** Things that do something of their own with the keys that scroll. */
 const TAKES_KEYS = 'input, select, textarea, audio, video, [contenteditable]:not([contenteditable=false]), [role=slider], [role=listbox], [role=menu], [role=radiogroup], [role=tablist], [role=grid], [role=tree], [role=spinbutton], [role=combobox]';
 
+/** How much of a scroller can be read at once: not what lies under a blur or past the screen, which its scroll padding tells. */
+function sight(el: Element) {
+  const style = getComputedStyle(el);
+  return el.clientHeight - (parseFloat(style.scrollPaddingTop) || 0) - (parseFloat(style.scrollPaddingBottom) || 0);
+}
+
 /** How far a key scrolls, or nothing when it is not one that does. */
 function keyed({ key, shiftKey, target }: KeyboardEvent): [Axis, (el: Element) => number] | undefined {
   if (key === 'ArrowDown') return ['y', () => LINE];
@@ -49,7 +55,7 @@ function keyed({ key, shiftKey, target }: KeyboardEvent): [Axis, (el: Element) =
   if (key === 'End') return ['y', () => Infinity];
   const back = key === 'PageUp' || (key === ' ' && shiftKey);
   // The space bar presses a button.
-  if (key === 'PageDown' || back || (key === ' ' && !(target as Element).closest('button, a, summary, [role=button]'))) return ['y', (el) => (back ? -PAGE : PAGE) * el.clientHeight];
+  if (key === 'PageDown' || back || (key === ' ' && !(target as Element).closest('button, a, summary, [role=button]'))) return ['y', (el) => (back ? -PAGE : PAGE) * sight(el)];
 }
 
 /**

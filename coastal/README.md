@@ -59,6 +59,10 @@ Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set 
 
 `materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the switches, sliders, menus and toolbars built on it, and what joined it to the old UI. The motion those need is here, waiting and not offered yet: `vendor/motion`, `control-surface.svelte.ts` and `thumb-stage.svelte.ts`. It becomes the second of two physics, touch for things that stay put and jelly for clear glass that travels over something. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
 
+The page is drawn past the edges of the screen, as far as the strongest blur on it reaches, so what leaves the screen fades out of a blur instead of dropping out of it. The pieces that cover the screen go past it too, by `--space-section`. Where the page itself ends, its last line goes on.
+
+A button's tint for pointing, being on and being held is one rule for every material (`materials/answer.svelte.ts`).
+
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 
 Inter is in `fonts/`, under the SIL Open Font License.

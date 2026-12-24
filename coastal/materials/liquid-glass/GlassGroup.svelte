@@ -3,6 +3,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { resolveRadii, type GlassSurfaceHandle, type Radii, type Shape, type SurfaceOptions } from './vendor';
+  import { useLink } from '../linked.svelte';
   import { easedOptions } from './eased-options.svelte';
   import { computedRadii } from './vendor/scene/surface';
   import { sameShapes } from './vendor/motion/shape';
@@ -22,7 +23,7 @@
     material, tint, appearance, floating, labelsInGlass = false, liftable, adaptive, ...attrs
   }: Props = $props();
   const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, ...options });
-  const shown = easedOptions(() => appearanceOptions, () => element);
+  const shown = easedOptions(() => appearanceOptions, () => element, useLink());
   const readScene = useMaterialScene();
   type Member = {
     options: SurfaceOptions;

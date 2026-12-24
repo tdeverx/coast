@@ -343,7 +343,8 @@ export interface FrameMessage {
   readonly sequence: number;
   /** performance.now() on the page when the frame's inputs were read. */
   readonly time: number;
-  readonly viewport: { readonly width: number; readonly height: number; readonly dpr: number };
+  /** Coast: `page` is how far the page itself goes, in viewport coordinates: left, top, right, bottom. */
+  readonly viewport: { readonly width: number; readonly height: number; readonly dpr: number; readonly page?: readonly [number, number, number, number] };
   /** Flat [scrollerId, dx, dy, ...]: how far each scroller has moved since capture. */
   readonly scroll: Float32Array;
   /** The surfaces that can show or read something inside the viewport. */

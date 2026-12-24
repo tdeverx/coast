@@ -26,4 +26,6 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 <Surface material="glass" shape="round" nest label="Your hub" onclick={open}><Surface shape="circle" /></Surface>
 ```
 
+A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself, a fill onto the fill. Clear glass takes none, since it would no longer be clear.
+
 Corners and heights nest by themselves. With `nest`, put things inside that have a shape of their own. Without it, put text or an icon inside.
