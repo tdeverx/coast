@@ -7,6 +7,7 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `title` | `string` | required |  |
+| `href` | `string` |  | The whole of it is there, and the title leads to it. |
 | `list` | `boolean` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. |
 | `children` | `Snippet` | required |  |
 
@@ -21,3 +22,5 @@ One row of a page. Put any pieces in it, they line up and scroll together.
 ```
 
 `list` is for rows, like notes or settings: all of them in view, in as many columns as fit.
+
+With `href` the title leads to the whole of it, and a quiet arrow says so.

@@ -6,8 +6,8 @@ import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { motions } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
-import { SNAPS, touchOf } from './press-surface';
-import { morphPose, morphScale } from './surface-context';
+import { SNAPS, bounce as bounceAlong } from './press-surface';
+import { morphPose, morphScale, placeOf } from './surface-context';
 
 /** Where a piece coming back is taken in. */
 const MEETS = 0.1;
@@ -19,12 +19,6 @@ const smooth = (value: number) => value * value * (3 - 2 * value);
 /** What is in it is there only while there is room for it. */
 const there = (apart: number) => smooth(within((apart - 0.25) * 2));
 
-/** Where something is laid out, whatever is moving it at the moment. */
-function placeOf(node: HTMLElement) {
-  let x = 0, y = 0;
-  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
-  return { x, y, width: node.offsetWidth, height: node.offsetHeight };
-}
 type Place = ReturnType<typeof placeOf>;
 
 /** The spot closest to `own` where it is hidden inside `other`, from one middle to the other. */
@@ -106,16 +100,17 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
       const { response, bounce } = motions.push;
       springTo(spring, target, { response, dampingRatio: 1 - bounce });
       // All the speed it picks up on the way goes into the rebound, always the way it travels. Coming loose, it
-      // pulls its neighbour along until the thread snaps. Coming home, it knocks its neighbour on.
+      // pulls its neighbour along until the thread snaps, and the two bounce as one. Coming home, it knocks its neighbour on.
       let top = 0;
       return link.run((dt) => {
         const before = spring.value, moving = stepSpring(spring, dt), now = spring.value;
         top = Math.max(top, Math.abs(spring.velocity));
         if (target && before < SNAPS && now >= SNAPS) {
-          for (const pulled of [node.querySelector('[data-coast-liquid-material]'), home]) touchOf(pulled)?.nudge(-way.x * top, -way.y * top);
+          const out = { x: -way.x * top, y: -way.y * top };
+          bounceAlong(home, [[home, out], [node.querySelector('[data-coast-liquid-material]'), out]]);
         }
         if (!target && before > MEETS && now <= MEETS) {
-          touchOf(home)?.nudge(way.x * top, way.y * top, true);
+          bounceAlong(home, [[home, { x: way.x * top, y: way.y * top }]], true);
           joined?.();
         }
         draw(moving);

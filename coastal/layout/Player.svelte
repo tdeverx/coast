@@ -53,6 +53,10 @@
   const rests = $derived(here && !corner.saying), controls = $derived(here && (open || !corner.saying));
   $effect(() => { over = small && open; });
 
+  // Only the player bounces when it opens or closes. The pill stands still in it.
+  let body = $state<HTMLElement>();
+  const glass = () => body?.firstElementChild;
+
   let lead = $state(0), held = false, timer: ReturnType<typeof setTimeout> | undefined;
   const space = (node: HTMLElement, name: 'nest' | 'gap') => parseFloat(getComputedStyle(node).getPropertyValue(`--space-${name}`));
   const room: Attachment<HTMLElement> = (node) => {
@@ -93,10 +97,10 @@
 </script>
 
 <div class="player" class:small class:song {@attach room}>
-  <div class="hold" {@attach listen} {@attach total} {@attach share('--out', () => here, 'push', () => { if (!playing) last = undefined; })} {@attach share('--open', () => open)} {@attach share('--rests', () => rests)} {@attach share('--lift', () => lifted && here)} {@attach follow('--lead', () => lead, 'push')} {@attach follow('--pill', () => corner.width, 'push')}>
+  <div class="hold" {@attach listen} {@attach total} {@attach share('--out', () => here, 'push', { gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'push', { glass })} {@attach share('--rests', () => rests)} {@attach share('--lift', () => lifted && here)} {@attach follow('--lead', () => lead, 'push')} {@attach follow('--pill', () => corner.width, 'push')}>
     {#if what}
-      <div class="glass">
-        <Surface material="glass" size="panel" shape="pill" nest>
+      <div class="glass" bind:this={body}>
+        <Surface material="glass" size="panel" shape="pill" nest interactive>
           <div class="picture" data-corner data-body {@attach fade(() => here)}>
             <Swap id={what.id} what={what.art} by="focus">{#snippet children(art)}<img src={art} alt="" draggable="false" />{/snippet}</Swap>
             <div class="dark"><Shade edge="bottom" /></div>

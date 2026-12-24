@@ -1,13 +1,17 @@
 /** UiUi response periods are in seconds. Distances use CSS pixels. */
 export const press = { pullLimit: 32, actionLimit: 4,
   /** Coast: how much something grows under a pointer, as a share of its size and never more than a press gives it. */
-  hover: 0.08 } as const;
+  hover: 0.08,
+  /** Coast: up and down the way the reference lifts its own small glass (lift.ts): quick to rise, slower to settle. */
+  raise: { response: 0.27, dampingRatio: 0.625 }, drop: { response: 0.5, dampingRatio: 0.7 } } as const;
 
 export const lens = {
   settle: { dampingRatio: 0.85, response: 0.4 },
   follow: { dampingRatio: 0.85, response: 0.2 },
   size: { dampingRatio: 1, response: 0.25 },
   releaseDistance: 8,
+  /** Coast: how tall the lifted lens is against its bar. The reference has 54 + 16 in a tab bar of 62, and the same everywhere. */
+  overBar: 70 / 62,
 } as const;
 
 /** A faint pill on the segment under a hovering pointer, sliding between segments. */

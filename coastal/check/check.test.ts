@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
 
-const tokens = new Set(['muted', 'opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
+const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
 const file = (text: string, where: 'kit' | 'page', name = 'x.svelte') => checkFile(name, text, where, tokens).length;
 
@@ -76,7 +76,7 @@ test('what stands in glass changes in one way', () => {
   expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
 });
 test('text and icons let their ink through in one way', () => {
-  for (const css of ['a { color: var(--muted) }', 'a { color: color-mix(in srgb, currentColor var(--opacity-hover), transparent) }', 'a { opacity: var(--opacity-shade) }']) expect(styles(css)).toBe(1);
+  for (const css of ['a { color: color-mix(in srgb, currentColor var(--opacity-hover), transparent) }', 'a { opacity: var(--opacity-shade) }']) expect(styles(css)).toBe(1);
   expect(styles('a { color: transparent }')).toBe(0);
   expect(file('<b data-ink="rest"></b>', 'kit')).toBe(1);
   expect(file("<b data-ink={'over'}></b>", 'kit')).toBe(1);

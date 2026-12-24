@@ -10,10 +10,19 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
 /** How far along something lets go: the thread of a piece that pulls away, and glass that changes size. */
 export const SNAPS = 0.9;
 
-type Touch = { nudge(x: number, y: number, hit?: boolean): void };
+type Way = { x: number; y: number };
+type Touch = { nudge(way: Way, hit: boolean, size: { width: number; height: number }): void };
 const touches = new WeakMap<Element, Touch>();
-/** The touch of a glass surface, for what bumps into it. Glass that does not answer a hand has none. */
-export const touchOf = (node: Element | null | undefined) => (node ? touches.get(node) : undefined);
+/**
+ * The one bounce of glass that splits, joins or changes size, and of all the glass that goes along with it.
+ * Every way is a speed in px per second. They all bounce on the spring of `lead`, the glass that sets it off,
+ * so a small circle and a wide pill move as one. Glass that does not answer a hand stays still.
+ */
+export function bounce(lead: Element | null | undefined, ways: Iterable<readonly [Element | null | undefined, Way]>, hit = false) {
+  if (!(lead instanceof HTMLElement)) return;
+  const size = { width: lead.offsetWidth, height: lead.offsetHeight };
+  for (const [glass, way] of ways) if (glass) touches.get(glass)?.nudge(way, hit, size);
+}
 
 /** Apply the upstream elastic surface response without changing native click or scroll. */
 export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
@@ -108,7 +117,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     }, { movesLayout: true });
   };
 
-  const nudge = (x: number, y: number, hit = false) => {
+  const nudge: Touch['nudge'] = ({ x, y }, hit, size) => {
     if (scene.reducedMotion || scene.error) return;
     if (!stop) {
       w = node.offsetWidth;
@@ -116,7 +125,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
       if (!w || !h) return;
       machine.size(w, h);
     }
-    machine.nudge(x, y, hit);
+    machine.nudge(x, y, hit, size);
     if (!stop) run();
     else scene.requestFrame();
   };

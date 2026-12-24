@@ -30,8 +30,9 @@ export interface PressMachine {
   release(): void;
   /** Coast: lifts it while a pointer is over it. It stays up through a press and drops when the pointer leaves. */
   hover(on: boolean): void;
-  /** Hand it a push, in px per second: it goes along and springs back as after a press. Pulled it stretches that way, `hit` it is squashed. */
-  nudge(x: number, y: number, hit?: boolean): void;
+  /** Hand it a push, in px per second: it goes along and springs back as after a press. Pulled it stretches that way, `hit` it is squashed.
+   *  `as` is the size of what carries it along: it then bounces exactly as that does, and not as something of its own size. */
+  nudge(x: number, y: number, hit?: boolean, as?: { width: number; height: number }): void;
   advance(dt: number): PressFrame;
   readonly pressed: boolean;
   /** Changes whenever input changes where the motion is heading. */
@@ -90,8 +91,8 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
   const limit = options.pullLimit ?? config.pullLimit;
   const reduced = () => options.reducedMotion?.() ?? false;
   const rest = () => (raised ? 1 + Math.min(spec.scale - 1, config.hover) : 1);
-  function target(active: boolean, point = origin) {
-    const spring = active ? spec.tracking : spec.release;
+  function target(active: boolean, point = origin, back = spec.release) {
+    const spring = active ? spec.tracking : back;
     function amount(p: number, start: number, length: number) {
       const travel = p - start;
       const inside = clamp(p, 0, length) - clamp(start, 0, length);
@@ -158,18 +159,19 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       if (held) return;
       revision += 1;
       sampled = true;
-      springTo(growth, rest(), spec.release);
+      springTo(growth, rest(), on ? config.raise : config.drop);
     },
-    nudge(vx, vy, hit = false) {
-      const long = Math.max(width, height), speed = Math.hypot(vx, vy);
+    nudge(vx, vy, hit = false, as = { width, height }) {
+      const like = flexSize(as.width, as.height);
+      const long = Math.max(as.width, as.height), speed = Math.hypot(vx, vy);
       if (!long || !speed || reduced()) return;
       revision += 1;
       if (!held) {
         sampled = true;
-        target(false);
+        target(false, origin, like.release);
       }
       // Never further than a press would take it, also when several arrive together.
-      const most = ((spec.scale - 1) * long * 2 * Math.PI) / spec.release.response;
+      const most = ((like.scale - 1) * long * 2 * Math.PI) / like.release.response;
       const kick = (s: Spring, by: number, limit: number) => {
         s.velocity = clamp(s.velocity + by, -limit, limit);
         s.active = true;
