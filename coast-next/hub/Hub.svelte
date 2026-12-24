@@ -1,13 +1,13 @@
 <!-- The top of the hub: who you are, switching, and the buttons that break off from the pill. The rows are blank on purpose. -->
 <script lang="ts">
-  import { Bar, Edge, Frame, Group, Hero, Icon, Media, Page, Section, Side, Stack, Surface, Switcher, Text } from '../../coastal';
+  import { Bar, Edge, Frame, Hero, Icon, Media, Page, Pill, Section, Side, Stack, Surface, Switcher, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { people, start, statuses, unlock } from './people';
 
   let hub = $state(true), who = $state(false), me = $state('morgan'), status = $state('online');
-  // The room the pill and its buttons take, for what stands left of them in other layers.
-  let room = $state(0);
+  // The room the pill takes at rest, and with its buttons, for what stands left of it in other layers.
+  let rest = $state(0), room = $state(0);
   const titles = $derived(from(start[me]));
   const flip = () => { hub = !hub; if (!hub) who = false; };
   const none = () => {};
@@ -24,7 +24,7 @@
 {/snippet}
 
 {#snippet bar()}
-  <Bar leave={room}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Bar leave={rest}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}
@@ -44,15 +44,13 @@
 {/snippet}
 
 {#snippet pill()}
-  <Bar bind:width={room}>
-    {#snippet end()}
-      <Group>
-        <Surface material="glass" shape="circle" label="Activity" connected={!hub} onclick={none}><Icon name="bell" /></Surface>
-        <Surface material="glass" shape="circle" label="Settings" connected={!hub} onclick={none}><Icon name="settings" /></Surface>
-        <Surface material="glass" shape="round" nest label="Your hub" pressed={hub} onclick={flip}><Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} /></Surface>
-      </Group>
+  <Pill label="Your hub" pressed={hub} onclick={flip} bind:width={rest} bind:reach={room}>
+    {#snippet beside()}
+      <Surface material="glass" shape="circle" label="Activity" connected={!hub} onclick={none}><Icon name="bell" /></Surface>
+      <Surface material="glass" shape="circle" label="Settings" connected={!hub} onclick={none}><Icon name="settings" /></Surface>
     {/snippet}
-  </Bar>
+    <Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} />
+  </Pill>
 {/snippet}
 
 <Frame {content} {bar} {blur} hub={side} {pill} />

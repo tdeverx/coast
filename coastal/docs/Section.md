@@ -2,11 +2,12 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One titled part of a page. The row runs past both edges and starts and stops on them.
+One titled part of a page. A row runs past both edges and starts and stops on them, a list fills the width in columns.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `title` | `string` | required |  |
+| `list` | `boolean` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -18,3 +19,5 @@ One row of a page. Put any pieces in it, they line up and scroll together.
 ```svelte
 <Section title="Carry on">{#each titles as title}<Media shape="wide" art={title.art} name={title.name} />{/each}</Section>
 ```
+
+`list` is for rows, like notes or settings: all of them in view, in as many columns as fit.

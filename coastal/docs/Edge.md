@@ -2,13 +2,16 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A strip of material along one edge of the screen, clear on the inside and strongest at the edge. Along the top or the foot it covers one control's strip. Along a side it covers the column that stands there.
+A strip of material along one edge of the screen, clear on the inside and strongest at the edge. Along the top or the foot it covers one control's strip, or as much as stands on it. Along a side it covers the column that stands there.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
 | `shown` | `boolean` | `true` | Slides it in from its edge, and out again. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
+| `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
+| `stands` | `number` | `0` | How high what stands on it is, in px, when that can be more than one control. |
+| `art` | `string` |  | A picture that comes up out of the edge, under the blur. |
 | `falloff` | `'top' \| 'right' \| 'bottom' \| 'left'` |  | The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. |
 
 <!-- /options -->
@@ -26,3 +29,5 @@ Where a strip ends in the middle of the screen, `falloff` names that side, so it
 It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it.
 
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
+
+Under a `Caption` it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.
