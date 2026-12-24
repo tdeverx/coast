@@ -13,7 +13,8 @@ and `?bare` (no review switch) start it somewhere else.
 - **Bar.** Three pieces of glass in a row, the same as every other button. The middle one is a hub row: the film is set
   into it, steps out to fill the screen, and goes back.
 - **Pill.** The whole pill is the player, with the film as its surface. The dynamic pill (`system/Living.svelte`, from the
-  notifications concept) sits in its corner and keeps doing everything it does. Come near and the player grows.
+  notifications concept) sits in its corner and keeps doing everything it does. At rest it shows only play or pause, and skip for
+  music. Come near and it grows to show the name, the timeline and stop.
 - **Behind.** The hub's idea along the bottom. No box: the page melts into the film, the controls sit straight on it, and
   a short pull brings up what follows as cells. A longer pull is the whole screen.
 
