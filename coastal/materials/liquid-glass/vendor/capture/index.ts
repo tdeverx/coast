@@ -410,7 +410,7 @@ export function createCapture(
     return before === signature;
   }
 
-  const mutations = new MutationObserver((records) => {
+  const changed = (records: MutationRecord[]) => {
     let any = false;
     for (const record of records) {
       const target = record.target;
@@ -437,7 +437,8 @@ export function createCapture(
       }
     }
     if (any) schedule();
-  });
+  };
+  const mutations = new MutationObserver(changed);
   mutations.observe(root, MUTATION_OPTIONS);
 
   // Themes and scroll locks live on <html> and <body>, often outside the root.
@@ -925,6 +926,8 @@ export function createCapture(
 
   function flush(): void {
     if (destroyed) return;
+    // Coast: what a step of this very frame wrote is told only after it, so what moves inside glass was drawn a frame late.
+    changed(mutations.takeRecords());
     glass = null;
     frames.begin();
     settleMovedCulled();

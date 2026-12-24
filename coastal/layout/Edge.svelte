@@ -86,6 +86,9 @@
   .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
   /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
   .edge .throughout { inset: 0 auto 0 0; width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
+  /* Even as it is, its end would be seen crossing the screen. So it comes up where it stands. */
+  .dim .throughout { --here: var(--whole); translate: calc((var(--whole) - 1) * 100%); }
+  [data-at='left'] .dim .throughout { translate: calc((1 - var(--whole)) * 100%); }
   /* Only as far as the screen goes, so all of its curve is in sight, whatever its size. Past that it stays as strong as it is at the edge. */
   [data-at='bottom'] :is(.art, .dark) { bottom: var(--space-section); }
   [data-at='top'] :is(.art, .dark) { top: var(--space-section); }
