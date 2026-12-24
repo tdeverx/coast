@@ -76,8 +76,10 @@ export class Coast extends Hub {
     this.profile = id; const p = this.app.now.page; this.app.swap(p.kind === 'place' ? { ...p } : { kind: 'place', medium: this.medium, name: 'For You' }); this.place = p.kind === 'place' ? p.name : 'For You';
   }
   leave() { this.joined = false; }
+  /** One of the hero's small actions was pressed. Another demo can answer it. */
+  did(_label: string, _id: string) {}
   /** What another demo adds: a different first page, a row under what is live, something under the chosen face, and its own pages. */
-  parts = $state.raw<{ home?: Snippet; row?: Snippet; under?: Snippet; page?: Snippet<[id: string, full: boolean]> }>({});
+  parts = $state.raw<{ home?: Snippet; row?: Snippet; under?: Snippet; activity?: Snippet<[full: boolean]>; page?: Snippet<[id: string, full: boolean]> }>({});
   /** Who is on the dial, who is in front, and what the header calls them. */
   get faces(): Home[] { return household; }
   get face() { return this.profile; }

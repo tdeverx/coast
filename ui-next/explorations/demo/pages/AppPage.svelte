@@ -10,7 +10,7 @@
   const wall = page.kind === 'place' ? allTitles.filter(x => page.name === 'Discover' ? true : page.name === 'Films' ? x.kind === 'film' : page.name === 'Shows' ? x.kind === 'show' : page.name === 'Books' ? x.kind === 'book' : page.name === 'Comics' ? x.kind === 'comic' : kinds[page.medium].includes(x.kind)) : page.kind === 'saved' ? allTitles.slice(1, 9) : [];
   const go = (p: Page) => (e: Event) => coast.app.go(p, e);
   function primary() { if (page.kind === 'person') { if (people[page.id]?.party && page.id !== who) coast.joined = !coast.joined; return; } if (t.kind === 'album') coast.play(t.id); else coast.say({ art: t.id, text: `${t.name} is playing`, line: 'Living room', go: { kind: 'title', id: t.id } }); }
-  const act = (label: string) => { if (label === 'Details') coast.app.go({ kind: 'title', id: fits }, undefined, 'carry'); };
+  const act = (label: string) => { if (label === 'Details') coast.app.go({ kind: 'title', id: fits }, undefined, 'carry'); else coast.did(label, tid); };
   const near = (id: string) => allTitles.filter(x => x.id !== id).slice(2, 10).map(x => x.id);
 </script>
 {#if page.kind === 'extra'}{@render coast.parts.page?.(page.id, true)}{:else}

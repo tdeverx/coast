@@ -4,7 +4,8 @@
   let { page, full = false }: { page: HubPage | Page; full?: boolean } = $props(); const coast = useCoast(), nav = useNav(), moves = useMoves(); let tab = $state('all'), quiet = $state(false), sound = $state(true), spoil = $state(true);
 </script>
 {#snippet tile(id: string, line: string, step?: number, time?: string)}<Plate art={id} label={`${titles[id].name}, ${line}`} onclick={e => nav.go({ kind: 'title', id }, e)}><div class="line"><span class="two"><strong>{titles[id].name}</strong><span>{line}</span></span>{#if step}<span class="steps">{#each [1, 2, 3] as n}<i class:on={n <= step}></i>{/each}</span>{/if}{#if time}<b class="nums">{time}</b>{/if}</div></Plate>{/snippet}
-{#if page.kind === 'activity' || page.kind === 'inbox'}
+{#if (page.kind === 'activity' || page.kind === 'inbox') && coast.parts.activity}{@render coast.parts.activity(full)}
+{:else if page.kind === 'activity' || page.kind === 'inbox'}
   <SegmentedControl label="Show" value={tab} onchange={v => tab = v} options={[{ value: 'all', label: 'All' }, { value: 'friends', label: 'Friends' }, { value: 'goals', label: 'Goals' }]} />
   {#key tab}<div class="tab" in:moves.arrive={{ y: 16 }}>{#if tab === 'goals'}<Goals />{:else}<TimeLine friends={tab === 'friends'} centred={false}>{#snippet now()}<Waiting />{/snippet}</TimeLine>{/if}</div>{/key}
 {:else if page.kind === 'settings'}
