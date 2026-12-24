@@ -32,5 +32,5 @@ const stopwatch = {
 };
 export default {
   ...base, root: resolve(import.meta.dirname, '..', page), plugins: [stopwatch, ...base.plugins],
-  build: { ...base.build, outDir: process.env.SPEED_OUT ?? resolve(import.meta.dirname, '../.speed') },
+  build: { ...base.build, outDir: process.env.SPEED_OUT ?? resolve(import.meta.dirname, '../.speed'), minify: !process.env.SPEED_NAMES },
 };

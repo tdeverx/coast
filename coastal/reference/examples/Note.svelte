@@ -3,7 +3,6 @@
   import { notes } from '../made-up';
   export const about: About = {
     wide: true, base: { of: 'invite' },
-    with: { material: { glass: true } },
     more: [{ title: 'note', all: Object.fromEntries(Object.keys(notes).map((of) => [of, { of }])) }, { title: 'more', all: { 3: { more: 3 } } }],
   };
 </script>
@@ -15,4 +14,4 @@
   const note = $derived(notes[of as keyof typeof notes]);
 </script>
 
-{#if options.material === 'glass'}<Note {...rest} {note} />{:else}<Surface size="row" nest><Note {...rest} {note} /></Surface>{/if}
+<Surface size="row" nest><Note {...rest} {note} /></Surface>

@@ -14,13 +14,11 @@
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { called, clock, type NoteContent } from './note';
 
-  let { note, loud = false, material = 'fill', more = 0, short = false }: {
+  let { note, loud = false, more = 0, short = false }: {
     /** What it says. See `elements/note.ts`. */
     note: NoteContent;
     /** Says it in the size of a title, for when it is the only thing being said. */
     loud?: boolean;
-    /** What its buttons are made of. Glass wherever it is a toast, in the pill as in a caption. A tint in a list, where many stand under each other. */
-    material?: 'glass' | 'fill';
     /** How many wait behind it. */
     more?: number;
     /** Keeps the title and the line under it to one line each, for rows that are all as high. */
@@ -45,7 +43,7 @@
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#if note.news}<Badge count={note.news} />{/if}
   {#each note.actions as action (action.text)}
-    <div class="end"><Button {material} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
+    <div class="end"><Button bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} /></div>
   {/each}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
   </div>{/if}
