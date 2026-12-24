@@ -14,6 +14,9 @@ const between = () => new Promise<void>((done) => { const { port1, port2 } = new
 async function phase(name: string, ms: number, act: (progress: number) => void, byHand = false) {
   speed.capture = []; speed.submit = []; speed.drawn = []; speed.weather = [];
   const gaps: number[] = [];
+  // `run.ts --profile` listens here.
+  const watched = (globalThis as { watched?: (name: string, on: boolean) => Promise<void> }).watched;
+  await watched?.(name, true);
   let last = await frame();
   const start = last;
   while (last - start < ms) {
@@ -23,6 +26,7 @@ async function phase(name: string, ms: number, act: (progress: number) => void, 
     gaps.push(now - last);
     last = now;
   }
+  await watched?.(name, false);
   const busy = [...speed.capture, ...speed.submit].reduce((sum, value) => sum + value, 0);
   gaps.sort((a, b) => a - b);
   return {
