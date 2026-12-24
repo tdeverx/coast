@@ -24,6 +24,8 @@ export interface PressFrame {
 export interface PressMachine {
   /** The button's own size, in its px. */
   size(width: number, height: number): void;
+  /** Coast: how far each side may give, in px, for glass that stands in other glass. Left out, as far as its size takes it. */
+  room(px?: number): void;
   press(point?: { x: number; y: number }): void;
   /** Where the finger is now, in the button's px. */
   move(point: { x: number; y: number }): void;
@@ -88,9 +90,11 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     strain = createSpring(),
     light = createSpring();
   const channels = [growth, x, y, strain, light];
-  const limit = options.pullLimit ?? config.pullLimit;
+  let room = Infinity;
+  const limit = () => Math.min(options.pullLimit ?? config.pullLimit, room / 2);
+  const roomy = (scale: number) => Math.min(scale, 1 + (2 * room) / Math.max(1, width, height));
   const reduced = () => options.reducedMotion?.() ?? false;
-  const rest = () => (raised ? 1 + Math.min(spec.scale - 1, config.hover) : 1);
+  const rest = () => (raised ? roomy(1 + Math.min(spec.scale - 1, config.hover)) : 1);
   function target(active: boolean, point = origin, back = spec.release) {
     const spring = active ? spec.tracking : back;
     function amount(p: number, start: number, length: number) {
@@ -99,14 +103,14 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       return (
         Math.sign(travel) *
         Math.min(
-          limit / Math.max(1, length),
+          limit() / Math.max(1, length),
           (Math.abs(travel) - 0.75 * Math.abs(inside)) / spec.threshold,
         )
       );
     }
     const dx = amount(point.x, origin.x, width);
     const dy = amount(point.y, origin.y, height);
-    springTo(growth, active ? (options.scale ?? spec.scale) : rest(), spring);
+    springTo(growth, active ? roomy(options.scale ?? spec.scale) : rest(), spring);
     springTo(x, dx * width, spring);
     springTo(y, dy * height, spring);
     springTo(strain, Math.abs(dx) - Math.abs(dy), spring);
@@ -134,6 +138,10 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       height = h;
       spec = flexSize(w, h);
       if (held) target(true);
+      else if (raised) springTo(growth, rest(), config.raise);
+    },
+    room(px = Infinity) {
+      room = px;
     },
     press(point) {
       revision += 1;

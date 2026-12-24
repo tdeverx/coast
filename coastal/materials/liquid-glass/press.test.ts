@@ -28,6 +28,20 @@ test('pulled it stretches along its way, hit it is squashed first', () => {
   expect(run([[300, 0, true]]).widths[4]).toBeLessThan(72);
 });
 
+test('with little room it gives no more than that, lifted, pressed or pulled', () => {
+  const machine = createPressMachine();
+  machine.size(250, 60);
+  machine.room(4);
+  const settle = () => { for (let i = 0; i < 400; i++) machine.advance(1 / 120); return machine.advance(1 / 120).body; };
+  machine.hover(true);
+  expect(settle().x).toBeGreaterThanOrEqual(-4.01);
+  machine.press({ x: 125, y: 30 });
+  expect(settle().x).toBeCloseTo(-4, 1);
+  machine.move({ x: 900, y: 30 });
+  const { x, width } = settle();
+  expect(x + width).toBeLessThan(258);
+});
+
 test('however many arrive at once, it goes no further than a press', () => {
   const { middles } = run([[5000, 0, true], [5000, 0, true], [5000, 0, true]]);
   expect(Math.max(...middles)).toBeLessThan(16);
