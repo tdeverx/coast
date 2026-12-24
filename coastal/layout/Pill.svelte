@@ -123,7 +123,8 @@
       const last = others().at(-1);
       wide = node.offsetWidth; room = node.offsetLeft - first().offsetLeft;
       past = last ? node.offsetLeft + wide - last.offsetLeft - last.offsetWidth : 0;
-    }, node, first());
+      // All of them together too: on a small screen they stand closer, and only that gets smaller.
+    }, node, first(), node.parentElement!);
   };
   // Without the pill, what is beside it stands where that was.
   $effect(() => { reach = wide + (room ?? 0) - (left ? past : 0); });
