@@ -35,7 +35,7 @@ export class Stats extends Coast {
   plan(title: string, n: number) { this.mine = [...this.mine.filter(m => m.title !== title), { n, title }]; this.later = this.later.filter(t => t !== title); this.hand = this.over = null; this.look = null; }
   unplan(title: string) { this.mine = this.mine.filter(m => m.title !== title); this.later = [title, ...this.later]; }
   show(page: Here, e?: Event) { if (innerWidth < 768) this.dash = false; this.open(page as unknown as HubPage, e); }
-  fullPage(page: Full, e?: Event) { this.look = null; this.full(page as unknown as Page, e); if (innerWidth < 768) this.right = false; }
+  fullPage(page: Full, e?: Event) { this.look = null; this.full(page as unknown as Page, e); }
 }
 export const useStats = () => useCoast() as Stats;
 export const add = (items: Item[], id: string): Item[] => [tile(id as Id), ...items];

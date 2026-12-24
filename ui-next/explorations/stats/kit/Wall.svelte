@@ -5,7 +5,7 @@
   export type Item = { id: string; w: number; h: 1 | 2 };
 </script>
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte'; import Icon from '../../../components/internal/Icon.svelte'; import { reduced, useMoves } from '../../../system/feel'; import { useSurround } from './surround';
+  import type { Snippet } from 'svelte'; import Icon from '../../../components/internal/Icon.svelte'; import { useMoves } from '../../../system/feel'; import { useSurround } from './surround';
   let { items = $bindable(), unit = 170, tile, name, editing = $bindable(false), onremove, still = false }: { items: Item[]; unit?: number; tile: Snippet<[Item]>; name: (id: string) => string; editing?: boolean; onremove?: (id: string) => void; /** Cannot be rearranged. */ still?: boolean } = $props();
   const surround = useSurround(), moves = useMoves(); let W = $state(0), root: HTMLElement;
   const gap = $derived({ filled: 8, bare: 28, sheet: 0 }[surround()]);
@@ -18,7 +18,7 @@
       // Low things in a run share a block of two lines, as evenly as their widths allow.
       const run: Item[] = []; while (i < items.length && items[i].h === 1 && run.length < 4 && (run.length < 2 || W > 480 || wide([...run, items[i]]) < W * 2.1)) run.push(items[i++]);
       let cut = 1, best = Infinity; for (let c = 1; c < run.length; c++) { const d = Math.abs(wide(run.slice(0, c)) - wide(run.slice(c))); if (d < best) { best = d; cut = c; } }
-      const lines = run.length > 1 ? [run.slice(0, cut), run.slice(cut)] : [run]; blocks.push({ w: Math.max(...lines.map(wide)), lines });
+      const lines = run.length === 2 && W <= 480 && wide(run) < W * 1.25 ? [run] : run.length > 1 ? [run.slice(0, cut), run.slice(cut)] : [run]; blocks.push({ w: Math.max(...lines.map(wide)), lines });
     }
     // Break into rows so that every row is as close as possible to its natural width.
     const n = blocks.length, cost = [0, ...Array(n).fill(Infinity)], from = Array(n + 1).fill(0);

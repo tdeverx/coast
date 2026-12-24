@@ -30,7 +30,7 @@
     {#if coast.app.deep}<span in:moves.pop><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => coast.app.back()} /></span>{/if}
     <span class="menu" class:gone={coast.left && !phone} inert={coast.left && !phone}><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'menu', label: 'Places' }} onclick={() => coast.left = true} />{#if !phone && !coast.app.deep}<Label icon="coast" text="Coast" scale="large" />{/if}</span>
   </header>
-  <Command {phone} squeezed={phone && middle < 72} />
+  <Command {phone} away={phone && (coast.left || coast.right) || coast.picking} squeezed={phone && middle < 72} />
   <Rail {phone} /><Places /><SideFrame {phone} /><Dash {phone} /><Pill {phone} />
   {#if coast.picking}<Picker />{/if}
   {#if !query.has('bare')}<Controls />{/if}

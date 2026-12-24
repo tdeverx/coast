@@ -1,6 +1,6 @@
 <!-- The full page: the same family, larger and live. Nothing here is a different chart. -->
 <script lang="ts">
-  import Button from '../../../components/Button.svelte'; import { useMoves } from '../../../system/feel'; import Wall, { type Item } from '../kit/Wall.svelte'; import Chart from '../parts/Chart.svelte'; import { catalogue, useStats, type Id } from '../wall.svelte'; import { table } from '../parts/facts'; import { TODAY } from '../parts/time';
+  import Button from '../../../components/Button.svelte'; import { useMoves } from '../../../system/feel'; import Wall, { type Item } from '../kit/Wall.svelte'; import Chart from '../parts/Chart.svelte'; import { catalogue, useStats, type Id } from '../wall.svelte'; import { table } from '../parts/facts';
   let { phone }: { phone: boolean } = $props(); const coast = useStats(), moves = useMoves(); let plain = $state(false);
   let items = $state.raw<Item[]>([['week', 640, 2], ['clock', 440, 2], ['year', 1100, 1], ['record', 460, 2], ['rates', 560, 2], ['finish', 560, 1], ['run', 560, 1], ['rings', 460, 2], ['taste', 400, 2]].map(([id, w, h]) => ({ id: id as string, w: w as number, h: h as 1 | 2 })));
 </script>

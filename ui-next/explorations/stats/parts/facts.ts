@@ -33,7 +33,7 @@ export function table(id: Id, days: Day[], finish: number): { head: string[]; ro
   return { head: ['', ''], rows: [] };
 }
 /** A few rows of what is behind the thing you are touching. */
-export function lines(id: Id, at: number | null, days: Day[]): { title: string; rows: Entry[] } | null {
+export function lines(id: Id, at: number | null): { title: string; rows: Entry[] } | null {
   const row = (key: string, name: string, note: string, art: string, look?: string): Entry => ({ id: key, name, note, art, look, state: 'done' });
   const mostly = (m: Day[]) => made(m, 4).map(x => row(x.id, titles[x.id].name, nice(x.v), x.art));
   if (id === 'record') { const list = album.map((t, i) => ({ t, i })).sort((a, b) => b.t.value - a.t.value).slice(0, 5); return { title: 'Played most', rows: list.map(({ t, i }) => row(`t${i}`, t.name, `${t.value} plays${(t.skips ?? 0) > .25 ? `, skipped ${Math.round(t.skips! * 10)} times in 10` : ''}`, tall('hollow-tide'))) }; }

@@ -45,7 +45,7 @@
   /* Round things. The container crops them when nothing is lost by it. */
   [data-words=corner] .words { bottom: calc(var(--pad) - 2px); } [data-words=corner] .field { aspect-ratio: 1; border-radius: 50%; }
   [data-words=corner] .field { width: 104cqw; left: 20cqw; bottom: calc(50cqh - 36cqw); } [data-words=corner].whole .field, [data-words=corner][data-surround=bare] .field { width: min(100cqw - 2 * var(--pad), 100cqh - 2 * var(--pad) - 58px); left: auto; right: 8px; top: 8px; bottom: auto; }
-  @container (min-aspect-ratio: 5/4) { [data-words=corner] .field { width: 116cqh; left: auto; right: -26cqh; bottom: -10cqh; } [data-words=corner].whole .field, [data-words=corner][data-surround=bare] .field { width: calc(100cqh - 20px); right: 10px; top: 10px; } }
+  @container (min-aspect-ratio: 11/10) { [data-words=corner] .field { width: 116cqh; left: auto; right: -26cqh; bottom: -10cqh; } [data-words=corner].whole .field, [data-words=corner][data-surround=bare] .field { width: calc(100cqh - 20px); right: 10px; top: 10px; } }
   [data-words=corner]:not([data-surround=bare]) .box::after { content: ''; position: absolute; z-index: 1; inset: 40% 30% 0 0; background: radial-gradient(farthest-side at 0 100%, rgb(5 6 10 / .82), transparent); pointer-events: none; }
   [data-size=large] { --pad: 24px; } [data-size=large][data-surround=bare] { --pad: 4px; } [data-size=large] strong { font-size: 44px; line-height: 48px; } [data-size=large] .words > span, [data-size=large] .choice { font-size: 15px; line-height: 20px; } [data-size=large][data-words=top] .field { top: calc(var(--pad) + 84px); }
 </style>
