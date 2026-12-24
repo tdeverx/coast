@@ -26,11 +26,12 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 | In a `NoteContent` | For |
 | --- | --- |
 | `line` | A second line |
-| `faces`, `art`, `icon` | What stands in front, the first of these it has |
+| `faces`, `art`, `icon` | What stands in front, the first of these it has. A face can have a `status`, the dot on its edge, and goes without `art`: then its first letter stands there |
 | `tone` | How it went, as the colour of the icon: `danger` for a failure |
 | `done` | A download or a long job, as a ring round the picture |
 | `left` | An invite that runs out. The app counts |
 | `actions` | Up to two buttons. The `main` one is tinted green. With an `icon` it is a circle, without one it says its `text` |
+| `sign` | What kind of thing it is about, like a film or a game, as an icon at the end. It steps aside for `actions` |
 | `open` | Where pressing the note itself goes |
 | `news` | How many new things are in it, as a badge, for a row that leads to more |
 | `stays` | Seconds a toast says it for. Without it, it waits |

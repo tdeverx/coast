@@ -64,6 +64,8 @@
     before = open;
     if (open) handKeys(() => element, () => open);
   });
+  // The line that leads further in steps out of reach along with its page.
+  $effect(() => { if (deeper?.id) handKeys(() => element, () => open); });
   /** How high the preview is. The content starts under it. */
   let stands = $state(0);
   const measure: Attachment<HTMLElement> = (node) => { const stop = resized(() => { stands = node.offsetHeight; }, node); return () => { stop(); stands = 0; }; };
@@ -72,7 +74,7 @@
     let returns: HTMLElement | undefined;
     $effect.pre(() => {
       if (there()) return void (returns = untrack(() => document.activeElement as HTMLElement | null) ?? undefined);
-      if (returns) handKeys(() => returns, () => !there(), () => element);
+      if (returns) handKeys(() => (returns?.isConnected ? returns : element), () => !there(), () => element);
     });
   }
   givesBack(() => open);

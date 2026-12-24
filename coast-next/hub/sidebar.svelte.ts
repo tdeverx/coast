@@ -1,6 +1,7 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
 import type { NoteContent } from '../../coastal';
 import { History } from '../activity/history.svelte';
+import { Friends } from '../friends/friends.svelte';
 import { Going } from '../hub-rows/going.svelte';
 import { Settings } from '../settings/list.svelte';
 import { Mine } from '../settings/mine.svelte';
@@ -9,7 +10,7 @@ import { people } from './people';
 
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
-export type HubPlace = 'settings' | 'activity' | 'backstage';
+export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends';
 
 export class Hub {
   who = $state(false);
@@ -19,7 +20,7 @@ export class Hub {
   running = new Running();
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
-  /** How far into the settings: a tab, and what is open in it. */
+  /** How far into the settings: a tab, and what is open in it. With the friends, whose page it is. */
   at = $state.raw<string[]>([]);
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
@@ -28,6 +29,9 @@ export class Hub {
   over = $state(false);
   history = new History(() => this.admin);
   going = new Going();
+  friends = new Friends(this.going, (id) => this.meet(id));
+  /** Got to a friend by way of the page with everyone, so that is where back leads. */
+  #through = false;
   looked = $state({ activity: this.history.now - 60 * 60_000, backstage: this.history.now - 60 * 60_000 });
   /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
@@ -59,9 +63,15 @@ export class Hub {
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };
+  /** Back to its own rows. */
+  home = () => { this.place = undefined; this.at = []; };
   /** Straight to somewhere in the settings. */
   into = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
+  /** The page of a friend, or without an id the one with everyone. */
+  meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
+  /** Whose page is open. */
+  readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
   /** One step out: what is open in the settings, its page, then the hub. */
-  out = () => { if (this.at.length) this.at = this.at.slice(0, -1); else if (this.place) this.place = undefined; else this.open = false; };
+  out = () => { if (this.at.length && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.open = false; };
   stop() { this.history.stop(); }
 }
