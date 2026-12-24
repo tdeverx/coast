@@ -17,6 +17,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { provideCorner, type InCorner } from './corner';
+  import { resized } from '../materials/resized';
 
   let { playing, shown = true, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, children }: {
     /** What is playing. Without it there is only the pill. */
@@ -79,9 +80,7 @@
       small = screen.clientWidth < 2 * panel;
       sizes = { panel: Math.min(panel, screen.clientWidth - 2 * size('--space-edge')), row: size('--height-row'), nest: size('--space-nest'), gap: size('--space-gap') };
     };
-    const watch = new ResizeObserver(read);
-    watch.observe(screen);
-    return () => watch.disconnect();
+    return resized(read, screen);
   };
   $effect(() => { width = !here ? corner.width : stays ? sizes.panel : corner.width + 2 * sizes.nest; });
 
