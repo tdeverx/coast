@@ -34,8 +34,8 @@ export function createSameMachine(options: kit.PressOptions = {}): kit.PressMach
       const grown = (scale - 1) * BUTTON;
       return {
         body: fromBox({ x: width / 2 + body.x + body.width / 2 - BUTTON / 2, y: height / 2 + body.y + body.height / 2 - BUTTON / 2, width: w, height: h }),
-        scale: 1 + grown / Math.max(1, width, height), radiusScale: short > 0 ? Math.min(w, h) / short : 1, light, moving, grown,
-      } as kit.PressFrame;
+        scale: 1 + grown / Math.max(1, width, height), radiusScale: short > 0 ? Math.min(w, h) / short : 1, light, moving,
+      };
     },
   };
 }
