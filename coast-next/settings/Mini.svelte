@@ -3,10 +3,8 @@
   import { Cell, Cells, Stack } from '../../coastal';
   import { yours, type Settings } from './list.svelte';
   import Setting from './Setting.svelte';
-  let { settings, managed = false, admin = false, onopen }: {
+  let { settings, managed = false, onopen }: {
     settings: Settings; managed?: boolean;
-    /** Looks after the server, so there is a way there. */
-    admin?: boolean;
     onopen: (tab: string) => void;
   } = $props();
   const near = $derived(settings.for(managed));
@@ -22,5 +20,4 @@
       <Cell icon="more" label={`More in ${group.name}`} opens onclick={() => onopen(yours.find(({ label }) => label === group.name)!.id)} />
     </Cells>
   {/each}
-  {#if admin}<Cells title="Server"><Cell icon="server" label="Backstage" opens href="#backstage" /></Cells>{/if}
 </Stack>

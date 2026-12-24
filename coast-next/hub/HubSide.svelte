@@ -33,7 +33,7 @@
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
-{#snippet set()}<Mini settings={hub.settings} managed={hub.managed} admin={hub.admin} onopen={(tab) => (hub.at = [tab])} />{/snippet}
+{#snippet set()}<Mini settings={hub.settings} managed={hub.managed} onopen={(tab) => (hub.at = [tab])} />{/snippet}
 {#snippet quick()}<Quick running={hub.running} />{/snippet}
 <!-- One that leaves goes on showing what it was, so it goes by its own page. -->
 {#snippet deeper(_: boolean, page: SidePage)}<Stack><Yours path={page.id.split('/').slice(1)} me={hub.me} mine={hub.mine} running={hub.running} settings={hub.settings} managed={hub.managed} onopen={(at) => (hub.at = at)} onback={hub.out} /></Stack>{/snippet}
