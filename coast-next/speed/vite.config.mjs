@@ -1,10 +1,7 @@
 // The For You page with stopwatches in the glass, for coast-next/speed/run.ts. Nothing here ships.
-// SPEED_PAGE=full-player times the full screen player on its own page instead.
+// SPEED_PAGE=weather or full-player times that page instead. Then run it with `--only weather` or `--only player`.
 import { resolve } from 'node:path';
-import page from '../vite.config.mjs';
-import player from '../full-player/vite.config.mjs';
-
-const full = process.env.SPEED_PAGE === 'full-player', base = full ? player : page;
+import base from '../vite.config.mjs';
 
 /** Puts `to` in place of `from`, and says so when the code it measures has changed. */
 const swap = (code, from, to) => {
@@ -12,15 +9,16 @@ const swap = (code, from, to) => {
   return code.replace(from, to);
 };
 const items = Number(process.env.SPEED_ITEMS ?? 0);
+const page = process.env.SPEED_PAGE ?? 'for-you';
 const stopwatch = {
   name: 'stopwatch', enforce: 'pre',
   transform(code, id) {
-    if (id.endsWith('for-you/main.ts')) return `import '../speed/measure';\n${code}`;
-    if (full && id.endsWith('full-player/main.ts')) return `import '../speed/measure';\ndocument.documentElement.dataset.speed = 'player';\n${code}`;
+    if (id.endsWith(`${page}/main.ts`)) return `import '../speed/measure';\n${code}`;
     // A history as long as a real one gets. The same made-up notes over and over, further and further back.
     if (items && id.endsWith('activity/history.svelte.ts')) return swap(code, 'this.moments = past.map(([ago, id]) => this.#moment(kinds.get(id)!, this.now - ago * minute));',
       `this.moments = Array.from({ length: ${items} }, (_, i) => { const [ago, id] = past[i % past.length]!, kind = kinds.get(id)!, turn = Math.floor(i / past.length);
         const moment = this.#moment(kind, this.now - (ago + turn * 9000) * minute); return turn ? { ...moment, waits: false, note: { ...moment.note, id: id + turn, actions: undefined } } : moment; });`);
+    if (id.endsWith('materials/Weather.svelte')) return swap(swap(code, 'const covers = ledges.read();', 'const speedAt = performance.now(); const covers = ledges.read();'), 'ink, ground);', 'ink, ground); (globalThis as any).speed?.weather.push(performance.now() - speedAt);');
     if (id.endsWith('scene/scene.ts')) return swap(code, 'capture.flush();', 'const speedAt = performance.now(); capture.flush(); (globalThis as any).speed?.capture.push(performance.now() - speedAt);');
     if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(frame);', `const speed = (globalThis as any).speed; const speedAt = performance.now();
       const metrics = renderer.render(frame);
@@ -33,6 +31,6 @@ const stopwatch = {
   },
 };
 export default {
-  ...base, plugins: [stopwatch, ...base.plugins],
+  ...base, root: resolve(import.meta.dirname, '..', page), plugins: [stopwatch, ...base.plugins],
   build: { ...base.build, outDir: process.env.SPEED_OUT ?? resolve(import.meta.dirname, '../.speed') },
 };

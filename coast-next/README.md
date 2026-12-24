@@ -18,6 +18,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `activity/`: the hub open on Activity, with a button that makes things happen. Its `vite.config.mjs` says how to run it.
 - `states/`: For You while it loads, while there is nothing in it and when something is wrong, one part at a time. An address like `#rows-empty` starts there. Its `vite.config.mjs` says how to run it.
 - `space/`: every way a line can start and end, together. `m` draws every distance. `compare.html` flips between two builds of it. Its `vite.config.mjs` says how to run it.
+- `weather/`: rain and snow over For You. The sidebar's own settings switch it on and off and set how strong it is, and a panel picks rain or snow. `?speed` times it. Its `vite.config.mjs` says how to run it.
 - `shimmer/`: the shimmer in every place it is for, on its own page. Its `vite.config.mjs` says how to run it.
 
     bun run --bun vite --config coast-next/vite.config.mjs          # try it, port 4370

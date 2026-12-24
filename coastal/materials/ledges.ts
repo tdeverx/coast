@@ -1,0 +1,84 @@
+import { layers } from '../tokens/layers';
+import { hides, type Cover } from './marks';
+import { makeLedge, type Ledge, type Weather } from './weather';
+
+/** Where the page itself is, and what stands on a blur, where no weather gets to. */
+const names = layers.map(({ name }) => name as string);
+export const PAGE = names.indexOf('content');
+const SHELTERED = names.indexOf('hub');
+
+type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; ledge?: Ledge; to?: Cover['to'] };
+const boxOf = (node: Element) => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
+
+/** How round a box is, as a circle that touches the corner in the same place. See tokens/corners.css. */
+function cornerOf(node: HTMLElement) {
+  const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
+  return node.hasAttribute('data-corner') && CSS.supports('corner-shape: squircle') ? radius / 1.8125 : radius;
+}
+
+/**
+ * Finds what the weather lands on and what it goes behind, and keeps up with where that is. Everything with a body of its own
+ * on the page, and all glass in the layers over it up to its own, but for what lies in another one: a badge on a card is part of the card.
+ */
+export function watchLedges(frame: Element, own: Element, weather: Weather) {
+  let found: Found[] = [], stale = true, asked = -Infinity;
+  const front = names.indexOf(own.closest<HTMLElement>('[data-layer]')?.dataset.layer ?? 'player');
+  const news = new MutationObserver((records) => { if (records.some(({ target }) => !own.contains(target))) stale = true; });
+  news.observe(frame, { childList: true, subtree: true });
+
+  const look = () => {
+    stale = false;
+    const before = new Map(found.map((one) => [one.node, one]));
+    found = [];
+    for (const [layer, name] of names.entries()) {
+      if (layer < PAGE || layer > front || name === 'stage') continue;
+      const boxes: ReturnType<typeof boxOf>[] = [];
+      // Over the page only glass counts: what stands in it can be out of sight there, or larger than the glass is now.
+      const which = layer === PAGE ? '[data-body]:not([data-material=none])' : '[data-coast-liquid-material]:not(.coastal-plane)';
+      for (const node of frame.querySelectorAll<HTMLElement>(`[data-layer="${name}"] :is(${which}, .coastal-edge)`)) {
+        const strip = node.matches('.coastal-edge');
+        if (strip && layer >= SHELTERED) continue;
+        const box = boxOf(node);
+        if (!strip) {
+          if (boxes.some((other) => box.x >= other.x - 1 && box.y >= other.y - 1 && box.x + box.width <= other.x + other.width + 1 && box.y + box.height <= other.y + other.height + 1)) continue;
+          if (box.width) boxes.push(box);
+        }
+        const over: HTMLElement[] = [];
+        for (let at: HTMLElement | null = node; at && !at.dataset.layer; at = at.parentElement) over.push(at);
+        found.push({
+          node, layer, over, corner: strip ? 0 : cornerOf(node),
+          to: strip ? (node.parentElement!.dataset.at as Cover['to']) : undefined,
+          ledge: strip || layer === SHELTERED ? undefined : before.get(node)?.ledge ?? makeLedge(layer, weather.now),
+        });
+      }
+    }
+    weather.ledges = new Map(found.flatMap(({ node, ledge }) => (ledge ? [[node, ledge] as const] : [])));
+  };
+
+  return {
+    /** Where everything is right now. Gives back what hides the weather. */
+    read(): Cover[] {
+      const now = performance.now();
+      if (stale && now - asked > 250) { asked = now; look(); }
+      const covers: Cover[] = [];
+      for (const { node, layer, over, corner, ledge, to } of found) {
+        const box = boxOf(node);
+        // Far off the screen, where it is says enough.
+        const seen = box.width > 0 && box.y < weather.height && box.y + box.height > 0 && box.x < weather.width && box.x + box.width > 0;
+        let share = seen && node.checkVisibility({ visibilityProperty: true }) ? 1 : 0;
+        // What fades does so in its own style, see `linked.svelte.ts`.
+        if (share) for (const { style } of over) if (style.opacity) share *= Number(style.opacity);
+        if (share && layer !== PAGE) covers.push({ box, corner, layer, share, to });
+        if (!ledge) continue;
+        weather.place(ledge, box, layer === PAGE);
+        ledge.corner = corner; ledge.share = seen ? share : 1;
+      }
+      for (const { ledge } of found) if (ledge) {
+        const x = ledge.box.x + ledge.box.width / 2;
+        ledge.dry = ledge.share < 0.5 || covers.some((cover) => (cover.to ? true : cover.layer > ledge.layer) && hides(cover, x, ledge.box.y + 1) > 0.5);
+      }
+      return covers;
+    },
+    stop: () => news.disconnect(),
+  };
+}

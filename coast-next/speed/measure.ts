@@ -1,5 +1,5 @@
 // Works the hub like a person would and times every frame. Runs with ?speed in the address.
-const speed = { wait: false, capture: [] as number[], submit: [] as number[], drawn: [] as number[] };
+const speed = { wait: false, capture: [] as number[], submit: [] as number[], drawn: [] as number[], weather: [] as number[] };
 Object.assign(globalThis, { speed });
 
 const rest = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -12,7 +12,7 @@ const between = () => new Promise<void>((done) => { const { port1, port2 } = new
 
 /** `byHand`: what it does comes from a mouse. From within a frame it would reach glass that is drawn already, and be drawn twice. */
 async function phase(name: string, ms: number, act: (progress: number) => void, byHand = false) {
-  speed.capture = []; speed.submit = []; speed.drawn = [];
+  speed.capture = []; speed.submit = []; speed.drawn = []; speed.weather = [];
   const gaps: number[] = [];
   let last = await frame();
   const start = last;
@@ -28,6 +28,7 @@ async function phase(name: string, ms: number, act: (progress: number) => void, 
   return {
     name, frames: gaps.length, fps: Math.round(1000 / mean(gaps)), typical: round(gaps[gaps.length >> 1] ?? 0), worst: round(gaps.at(-1) ?? 0),
     glassFrames: speed.drawn.length, reads: speed.capture.length, busyShare: `${Math.round((100 * busy) / ms)}%`, capture: round(mean(speed.capture)), submit: round(mean(speed.submit)), withCard: round(mean(speed.drawn)), worstWithCard: round(Math.max(0, ...speed.drawn)),
+    ...(speed.weather.length && { weather: Math.round(100 * mean(speed.weather)) / 100, worstWeather: round(Math.max(...speed.weather)) }),
   };
 }
 
@@ -133,15 +134,33 @@ async function player() {
   return { phases, sizes: { before, open, closed: size() } };
 }
 
+/** Without weather, with snow and with rain, in turns, so a computer that is busy for a while does not count for one of them. */
+async function weather() {
+  const phases: unknown[] = [], pick = (name: string) => [...document.querySelectorAll<HTMLElement>('[role=radio]')].find((one) => one.textContent?.trim() === name)!.click();
+  await rest(3000);
+  for (let turn = 1; turn <= 2; turn++) for (const name of ['None', 'Snow', 'Rain']) {
+    const time = async (what: string, ms: number, act: (at: number) => void) => phases.push(await phase(`${turn} ${name}: ${what}`, ms, act));
+    scrollTo(0, 420); pick(name); await rest(5000);
+    await time('still', 3000, () => {});
+    await time('page scrolls', 2000, (at) => scrollTo(0, 420 + Math.sin(at * Math.PI) * 700));
+    await rest(600);
+    await time('hub opens', 1000, once(pill)); await rest(400);
+    await time('hub open, still', 1500, () => {});
+    await time('hub closes', 1000, once(pill)); await rest(400);
+  }
+  return phases;
+}
+
 export async function measure() {
   const card = document.createElement('canvas').getContext('webgl2');
   const info = card?.getExtension('WEBGL_debug_renderer_info');
   const result = { browser: navigator.userAgent, card: String(card?.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : card.RENDERER)), size: [innerWidth, innerHeight, devicePixelRatio], runs: [] as unknown[] };
-  if (document.querySelector('[data-speed=player]')) {
+  if (new URLSearchParams(location.search).get('speed') === 'player') {
     await rest(2500);
     for (const wait of [false, true]) { speed.wait = wait; result.runs.push({ waitsForCard: wait, ...(await player()) }); }
     return result;
   }
+  if (new URLSearchParams(location.search).get('speed') === 'weather') { result.runs.push({ waitsForCard: false, phases: await weather() }); return result; }
   // Someone who scrolls right away, while the glass still gets its shaders ready and the first trailer starts.
   const early = await phase('first seconds', 8000, (at) => scrollTo(0, (1 - Math.cos(at * Math.PI * 6)) * 200));
   // `?speed=activity` leaves out all but that.
