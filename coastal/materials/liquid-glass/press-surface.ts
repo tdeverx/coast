@@ -7,7 +7,7 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
   return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
 }
 
-type Touch = { nudge(x: number, y: number, swell?: boolean): void };
+type Touch = { nudge(x: number, y: number, hit?: boolean): void };
 const touches = new WeakMap<Element, Touch>();
 /** The touch of a glass surface, for what bumps into it. Glass that does not answer a hand has none. */
 export const touchOf = (node: Element | null | undefined) => (node ? touches.get(node) : undefined);
@@ -104,7 +104,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
     }, { movesLayout: true });
   };
 
-  const nudge = (x: number, y: number, swell = false) => {
+  const nudge = (x: number, y: number, hit = false) => {
     if (scene.reducedMotion || scene.error) return;
     if (!stop) {
       w = node.offsetWidth;
@@ -112,7 +112,7 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene) {
       if (!w || !h) return;
       machine.size(w, h);
     }
-    machine.nudge(x, y, swell);
+    machine.nudge(x, y, hit);
     if (!stop) run();
     else scene.requestFrame();
   };

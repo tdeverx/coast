@@ -100,12 +100,15 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
       }
       const { response, bounce } = motions.push;
       springTo(spring, target, { response, dampingRatio: 1 - bounce });
-      // All the speed it picks up on the way goes into the rebound: its own when it comes loose, its neighbour's when it comes home.
+      // All the speed it picks up on the way goes into the rebound, always the way it travels. Coming loose, it
+      // pulls its neighbour along until the thread snaps. Coming home, it knocks its neighbour on.
       let top = 0;
       return link.run((dt) => {
         const before = spring.value, moving = stepSpring(spring, dt), now = spring.value;
         top = Math.max(top, Math.abs(spring.velocity));
-        if (target && before < SNAPS && now >= SNAPS) touchOf(node.querySelector('[data-coast-liquid-material]'))?.nudge(-way.x * top, -way.y * top);
+        if (target && before < SNAPS && now >= SNAPS) {
+          for (const pulled of [node.querySelector('[data-coast-liquid-material]'), home]) touchOf(pulled)?.nudge(-way.x * top, -way.y * top);
+        }
         if (!target && before > MEETS && now <= MEETS) touchOf(home)?.nudge(way.x * top, way.y * top, true);
         draw(moving);
         return moving;
