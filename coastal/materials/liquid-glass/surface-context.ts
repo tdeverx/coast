@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import type { Appearance, GlassSurfaceHandle, Rect, SurfaceOptions } from './vendor';
+import type { Appearance, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
 
 const surfaceKey = Symbol('coast-glass-surface');
 const groupKey = Symbol('coast-glass-group');
@@ -39,5 +39,20 @@ export function groupRect(node: HTMLElement, host: HTMLElement): Rect {
     y: piece.offsetTop + pose.y + piece.offsetHeight * (1 - pose.scale) / 2 + at.y * pose.scale,
     width: at.width * pose.scale,
     height: at.height * pose.scale,
+  };
+}
+
+/**
+ * A member's shape where its group draws it. `box` is where the member stands now, `size` how big it is laid out.
+ * Pressing and pulling stretch the two sides differently, so each has its own scale. Corners follow the short side and stay round.
+ */
+export function shapeWithin(shape: Shape, box: Rect, size: { width: number; height: number }): Shape {
+  const x = box.width / (size.width || 1), y = box.height / (size.height || 1);
+  const corner = Math.min(box.width, box.height) / (Math.min(size.width, size.height) || 1);
+  const { rect: r, radii: [a, b, c, d] } = shape;
+  return {
+    ...shape,
+    rect: { x: box.x + r.x * x, y: box.y + r.y * y, width: r.width * x, height: r.height * y },
+    radii: [a * corner, b * corner, c * corner, d * corner] as Radii,
   };
 }
