@@ -74,7 +74,8 @@
 <style>
   /* What scrolls cuts off what stands out of it, so there is room for glass that lifts. It takes no space. */
   .view { margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); padding-block: var(--space-gap); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
-  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding-inline: var(--space-edge); }
+  /* Glass draws a little past itself. That is cut off here, or there would be something to scroll to. */
+  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding-inline: var(--space-edge); overflow-x: clip; }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
   .step { width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
   .join { display: flex; flex-direction: column; align-items: center; }

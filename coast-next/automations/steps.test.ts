@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { flat } from '../../coastal/layout/flow';
-import { blockOf, blocks } from './blocks';
-import { againstAt, find, lacks, made, put, take, troubles } from './steps';
+import { all, blockOf, blocks, open, type Scope } from './blocks';
+import { againstAt, find, lacks, made, put, take, touches, troubles } from './steps';
 
 const names = (steps: Parameters<typeof flat>[0]) => flat(steps).map((step) => (step as ReturnType<typeof made>).block);
 
@@ -43,4 +43,18 @@ test('says what no longer fits, and what is missing', () => {
   expect(lacks([made('request')])).toBeTruthy();
   expect(lacks([made('request'), made('approve')])).toBeUndefined();
   expect(find(steps, 'nothing')).toBeUndefined();
+});
+test('only offers what someone may touch, down to what a block can be set to', () => {
+  const may = new Set<Scope>(['lists', 'notes']);
+  expect(open(blocks, may).every(({ scope }) => !scope || may.has(scope))).toBe(true);
+  expect(open(blocks, all)).toHaveLength(blocks.length);
+  expect([...touches([made('watched'), made('note', { may })])]).toEqual(['notes']);
+  expect([...touches([made('watched'), made('note')])].sort()).toEqual(['notes', 'people']);
+  expect([...touches([made('time'), made('wait')])]).toEqual([]);
+});
+test('what comes with Coast works as it stands', async () => {
+  const source = await Bun.file(new URL('./automations.svelte.ts', import.meta.url)).text();
+  const used = [...source.matchAll(/made\('([\w-]+)'/g)].map(([, id]) => id!);
+  expect(used.length).toBeGreaterThan(40);
+  for (const id of used) expect(blocks.some((block) => block.id === id)).toBe(true);
 });

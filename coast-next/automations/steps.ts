@@ -1,6 +1,6 @@
 // What an automation is made of, and everything that can be done to it: put a block in, take one out, and say why one does not fit.
 import { flat, type FlowPlace, type FlowWay } from '../../coastal/layout/flow';
-import { aboutWords, blockOf, type About, type Block, type Option, type Value } from './blocks';
+import { aboutWords, all, blockOf, open, type About, type Block, type Option, type Scope, type Value } from './blocks';
 
 export type Step = {
   id: string;
@@ -12,13 +12,13 @@ export type Step = {
 };
 let many = 0;
 export const another = (name: string) => `${name}-${++many}`;
-type Made = { set?: Record<string, Value>; plain?: Record<string, string>; ways?: Record<string, Step[]>; id?: string };
+type Made = { set?: Record<string, Value>; plain?: Record<string, string>; ways?: Record<string, Step[]>; id?: string; may?: ReadonlySet<Scope> };
 /** A step of this block, as it comes, or with something set. */
-export function made(block: string, { set = {}, plain, ways = {}, id = another(block) }: Made = {}): Step {
+export function made(block: string, { set = {}, plain, ways = {}, id = another(block), may = all }: Made = {}): Step {
   const of = blockOf(block);
   return {
     id, block, plain,
-    set: { ...Object.fromEntries((of.options ?? []).map((option) => [option.id, option.start])), ...set },
+    set: { ...Object.fromEntries((of.options ?? []).map((option) => [option.id, option.kind === 'choice' && !open(option.options, may).some(({ value }) => value === option.start) ? open(option.options, may)[0].value : option.start])), ...set },
     ways: of.ways?.map(({ value, label }) => ({ id: value, label, steps: ways[value] ?? [] })),
   };
 }
@@ -51,8 +51,8 @@ export function againstAt(block: Block, steps: Step[], { after }: FlowPlace): st
   return against(block, [...before, list[at]]);
 }
 /** Puts a block in at a place. When it splits, what came after it goes on in its first way. */
-export function put(steps: Step[], place: FlowPlace, block: string) {
-  const { list, at } = find(steps, place.after)!, step = made(block);
+export function put(steps: Step[], place: FlowPlace, block: string, may = all) {
+  const { list, at } = find(steps, place.after)!, step = made(block, { may });
   const into = place.way ? list[at].ways!.find(({ id }) => id === place.way)!.steps : list, from = place.way ? 0 : at + 1;
   if (step.ways && from < into.length) step.ways[0].steps = into.splice(from);
   into.splice(from, 0, step);
@@ -77,6 +77,11 @@ export function lacks(steps: Step[]): string | undefined {
   if (!flat(steps).some((step) => blockOf(step.block).as === 'Then')) return 'It doesn’t do anything yet.';
   if (troubles(steps).size) return 'A step doesn’t fit where it stands.';
 }
+/** Everything it touches, through its blocks and through what they are set to. Whoever makes or turns it on needs all of these. */
+export const touches = (steps: Step[]) => new Set<Scope>(flat(steps).flatMap((step) => {
+  const { scope, options = [] } = blockOf(step.block);
+  return [scope, ...options.flatMap((option) => (option.kind === 'choice' ? option.options.filter(({ value }) => value === step.set[option.id]).map(({ scope }) => scope) : []))].filter((one) => !!one) as Scope[];
+}));
 /** The few options that are worth changing without the canvas. */
 export const plain = (steps: Step[]): { step: Step; option: Option; label: string }[] =>
   flat(steps).flatMap((step) => Object.entries(step.plain ?? {}).map(([id, label]) => ({ step, label, option: blockOf(step.block).options!.find((option) => option.id === id)! })));

@@ -14,19 +14,23 @@
   const hub = new Hub(), automations = new Automations(), queue = new Queue(), asked = new URLSearchParams(location.search);
   untrack(() => { hub.open = false; });
   $effect(() => () => hub.stop());
-  let who = $state(asked.has('member') ? 'member' : 'admin'), at: string | undefined = $state(asked.get('open') ?? undefined);
+  let who = $state(asked.has('member') ? 'member' : asked.has('admin') ? 'admin' : 'owner'), at: string | undefined = $state(asked.get('open') ?? undefined);
   const go = (to?: string) => { at = to; scrollTo({ top: 0, behavior: 'instant' }); };
-  const one = $derived(at ? automations.one(at) : undefined);
+  $effect(() => { if (who !== 'member') automations.as = who as 'owner' | 'admin'; });
+  const one = $derived(at ? automations.one(at) : undefined), member = $derived(who === 'member' ? 'rowan' : undefined);
 </script>
 
-{#snippet admin()}<Swap by="push" id={one?.id ?? 'all'} what={{ one }}>{#snippet children({ one })}{#if one}<One {one} {automations} onback={() => go()} onopen={go} />{:else}<Overview {automations} {queue} onopen={go} />{/if}{/snippet}</Swap>{/snippet}
-{#snippet content()}<Swap what={who}>{#snippet children(who)}{#if who === 'admin'}{@render admin()}{:else}<Mine who="rowan" {queue} {automations} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap by="push" id={`${!!member} ${one?.id}`} what={{ one, member }}>{#snippet children({ one, member })}
+  {#if one}<One {one} {automations} who={member} onback={() => go()} onopen={go} />
+  {:else if member}<Mine who={member} {queue} {automations} onopen={go} />
+  {:else}<Overview {automations} {queue} onopen={go} />{/if}
+{/snippet}</Swap>{/snippet}
 
 {#snippet bar()}
   <Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}
     <Stack across>
-      {#if one && who === 'admin'}<Button bare icon="left" label="All automations" onclick={() => go()} />
-      {:else}<Segmented label="Who is looking" options={[{ value: 'admin', label: 'Admin' }, { value: 'member', label: 'Member' }]} bind:value={who} />
+      {#if one}<Button bare icon="left" label="Back" onclick={() => go()} />
+      {:else}<Segmented label="Who is looking" options={[{ value: 'owner', label: 'Owner' }, { value: 'admin', label: 'Admin' }, { value: 'member', label: 'Member' }]} bind:value={who} />
         <Button bare icon="server" label="The server can run them" pressed={automations.runs} onclick={() => (automations.runs = !automations.runs)} />{/if}
     </Stack>
   {/snippet}</Bar>
