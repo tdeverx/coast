@@ -151,7 +151,7 @@
     const stop = new AbortController(), { signal } = stop;
     const leave = () => { if (at?.node === node) at = undefined; };
     // To the next one it goes straight on, without a moment of nothing in between.
-    const past = pointed(node, (is) => { if (led) return; if (is) go(id, node); else requestAnimationFrame(leave); });
+    const past = pointed(node, (is) => { if (led) return; if (is) go(id, node); else setTimeout(leave); });
     node.addEventListener('pointermove', () => { if (led) { led = false; go(id, node); } }, { signal });
     node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) go(id, node); }, { signal });
     // The browser also says this while what has the keyboard is taken off the page, and nothing may change just then.
@@ -174,7 +174,7 @@
 {#snippet says(it: Says)}
   {#if it.made && it.shown}<div class="says" data-lg-live bind:this={it.box} role={page ? 'dialog' : undefined} tabindex="-1" aria-label={it.now?.page?.title} aria-hidden={!it.now?.page} inert={!it.here || !page} {@attach it.begin} {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => it.here, 'push', { gone: it.gone })}>
     <Surface material="glass" size="panel" shape="pill" nest fit><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => it.here && !!it.now?.page, 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={it.here ? it.shown.id : 'nothing'} what={it.here ? it.shown : { id: 'nothing' }} fit>{#snippet children({ note, page }, here)}
-      {#if note}<div class="words" style:--tall="{it.tall}px"><Note short turned {note} /></div>
+      {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
         <div class="body" class:long={it.long} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div>

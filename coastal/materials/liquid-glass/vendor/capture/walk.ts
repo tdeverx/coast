@@ -247,6 +247,9 @@ function childNodesOf(element: Element): ArrayLike<Node> {
   return element.childNodes;
 }
 
+/** Coast: ms a picture keeps its size before it gets a copy of its own at that size. */
+const STANDS = 120;
+
 /**
  * Coast: the size something has in the page's layout, when it is drawn a little larger or smaller than that. Glass that
  * lifts or bounces stretches what is in it a little differently in every picture, and a copy made for each of those sizes
@@ -272,6 +275,10 @@ export class Walker {
   /** Form fields, to notice values set from script. */
   readonly forms = new Set<ElementRecord>();
   private readonly keys = new WeakMap<Node, number[]>();
+  /** Coast: what each picture is drawn from now, and which size it asked for. */
+  private readonly copies = new WeakMap<HTMLImageElement, { src: string; resource: Resource; asked: string; settles: ReturnType<typeof setTimeout> | undefined }>();
+  /** Coast: the last copy made of each picture. */
+  private readonly latest = new Map<string, Resource>();
   private readonly textCache = new Map<string, CachedTextRun>();
   private readonly pendingText = new Map<string, PendingTextGroup>();
   private nextSheet = 1;
@@ -1427,6 +1434,51 @@ export class Walker {
     );
   }
 
+  /**
+   * Coast: the copy a picture is drawn from. One that changes size keeps the copy it has, drawn larger or smaller, until it
+   * stands still, and also until the next copy is there. So it is never a picture late, and no copy is made for a size it only passes.
+   */
+  private copyOf(img: HTMLImageElement, src: string, readable: HTMLImageElement, size: { width: number; height: number }): Resource {
+    const { store } = this;
+    const key = `img|${size.width}x${size.height}|${src}`;
+    const own = this.copies.get(img)?.src === src ? this.copies.get(img)! : null;
+    const exact = store.get(key);
+    const use = (resource: Resource) => {
+      clearTimeout(own?.settles);
+      this.copies.set(img, { src, resource, asked: "", settles: undefined });
+      this.latest.set(src, resource);
+      return resource;
+    };
+    if (exact?.state === "ready") return use(exact);
+    const last = own?.resource.state === "ready" ? own.resource : this.latest.get(src);
+    if (last?.state !== "ready") return use(exact ?? store.putAsync(key, () => bitmapOf(readable, size.width, size.height)));
+    const make = () => {
+      if (!img.isConnected) return;
+      const there = store.get(key);
+      if (there?.state === "ready") return this.host.loaded(img);
+      // Someone else asked for the same one.
+      if (there) { const mine = this.copies.get(img); if (mine) mine.settles = setTimeout(make, STANDS); return; }
+      const made = store.putAsync(key, async () => {
+        const bitmap = await bitmapOf(readable, size.width, size.height);
+        // Told once it can be drawn. Nobody holds it yet, so it goes with the unused ones if it is not wanted after all.
+        setTimeout(() => {
+          if (made.state !== "ready" || made.refs) return;
+          store.acquire(made); store.release(made);
+          if (img.isConnected) this.host.loaded(img);
+        });
+        return bitmap;
+      });
+    };
+    // The first time it is seen it only borrows what the same picture has elsewhere.
+    if (!own) { this.copies.set(img, { src, resource: last, asked: key, settles: undefined }); make(); }
+    else if (own.asked !== key) {
+      clearTimeout(own.settles);
+      own.asked = key; own.resource = last;
+      own.settles = setTimeout(make, STANDS);
+    }
+    return last;
+  }
+
   private image(
     record: ElementRecord,
     img: HTMLImageElement,
@@ -1453,11 +1505,8 @@ export class Walker {
       return;
     }
     const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, natural.vector);
-    const key = `img|${size.width}x${size.height}|${src}`;
-    const resource =
-      this.store.get(key) ??
-      this.store.putAsync(key, () => bitmapOf(readable, size.width, size.height));
-    const k = size.width / natural.width;
+    const resource = this.copyOf(img, src, readable, size);
+    const k = (resource.state === "ready" ? resource.width : size.width) / natural.width;
     const source = {
       x: place.source.x * k,
       y: place.source.y * k,

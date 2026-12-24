@@ -38,7 +38,7 @@
 
 <div class="note" class:loud class:turned data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
-  {#if note.open}<button class="open" data-corner type="button" data-lg-whole data-tint data-answer={answer.steps} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
+  {#if note.open}<button class="open" data-corner type="button" data-tint data-answer={answer.steps} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
   {#if turned}{@render count()}{:else if faces.length || note.art || note.icon}<div class="lead">

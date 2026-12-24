@@ -70,7 +70,7 @@ Everything that is pressed and stands on its own is one of these. A line in a li
 | --- | --- | --- |
 | Pointed at | The glass lifts, takes one step of tint, and light passes through the words | 80% ink, and light passes through it |
 | Held | It stays up, stretches along with the hand, three steps of tint | 60% ink, a little out of focus |
-| On | Keeps one step of tint and the light | 80% ink and the light stays. A heart, a star, a bookmark and a bell fill in. Give any other a `whenOn` with another icon. An emoji has none, so the others beside it are `passed` and step back to 40% until they are pointed at |
+| On | Keeps one step of tint and the light | 80% ink and the light stays. A heart, a star, a bookmark, a bell and a chat bubble fill in. Give any other a `whenOn` with another icon. An emoji has none, so the others beside it are `passed` and step back to 40% until they are pointed at |
 | Busy | Quiet, with the light. It keeps its size, its words and the keyboard, and cannot be pressed again | The same |
 | Disabled | Quiet, and still | The same |
 

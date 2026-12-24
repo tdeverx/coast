@@ -34,7 +34,7 @@
   const back = $derived(deeper && hub.out);
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
 
 {#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} />{/snippet}
 {#snippet yours(here: boolean)}{#if instead}<Swap fit="high" id={instead.activity ? 'instead' : 'activity'} what={{ now: instead.activity }}>{#snippet children({ now }, counts)}{#if now}{@render now()}{:else}{@render line(here && counts)}{/if}{/snippet}</Swap>{:else}{@render line(here)}{/if}{/snippet}

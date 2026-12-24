@@ -12,6 +12,7 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | `by` | `'slide' \| 'focus'` | `'slide'` | Along the top or the foot: slides in, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
+| `within` | `boolean` | `false` | It stands along the top or the foot of something smaller than the screen, like a strip or a panel. There it is as high as `stands` says and no wider than that, so a `falloff` runs out in it, over the room beside one control. |
 | `stands` | `number` | `0` | How high what stands on it is, in px, when that can be more than one control. |
 | `art` | `string` |  | A picture that comes up out of the edge, under the blur. |
 | `falloff` | `'top' \| 'right' \| 'bottom' \| 'left'` |  | The side its opacity falls off to, on the curve of the blur, for a strip that ends in the middle of the screen. It runs that much wider there, so what stands on it keeps the full blur. |

@@ -2,10 +2,12 @@
 <script lang="ts">
   import { Button, Card, Cell, FullPlayer, screen, Section } from '../../coastal';
   import type { Playback } from './playback.svelte';
-  let { playback, covered = false, under = 0, volume = $bindable(70), controls = $bindable(false), stands = $bindable(0) }: {
+  let { playback, covered = false, quiet = false, under = 0, volume = $bindable(70), controls = $bindable(false), stands = $bindable(0) }: {
     playback: Playback;
     /** Something else has the screen for a moment, like the hub. */
     covered?: boolean;
+    /** Someone is busy with something over it, like writing to friends. */
+    quiet?: boolean;
     /** How high what is said over it stands, in px. */
     under?: number;
     volume?: number;
@@ -31,6 +33,6 @@
   <Section title={playback.among!.title}>{#each playback.among!.list as { id, art, title, line, short } (id)}<Card shape={song ? 'square' : 'wide'} caption {art} name={short?.name ?? title} line={id === now.id ? 'Playing' : short?.line ?? line} onclick={() => playback.pick(id)} />{/each}</Section>
 {/snippet}
 
-<FullPlayer playing={now} open={playback.whole} {covered} host={playback.host} words={playback.words} {under} bind:volume={() => (screen.phone ? undefined : volume), (to) => (volume = to ?? 0)} bind:muted={playback.muted}
+<FullPlayer playing={now} open={playback.whole} {covered} {quiet} host={playback.host} words={playback.words} {under} bind:volume={() => (screen.phone ? undefined : volume), (to) => (volume = to ?? 0)} bind:muted={playback.muted}
   onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip}
   tools={song ? undefined : tools} more={playback.among ? { label: song ? 'Up next' : 'Episodes', content: list } : undefined} bind:controls bind:stands />

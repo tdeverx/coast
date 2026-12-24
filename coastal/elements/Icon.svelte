@@ -16,7 +16,9 @@
     ArrowLeft02Icon,
     ArrowRight01Icon,
     ArrowRight02Icon,
+    ArrowUp02Icon,
     ArrowUpRight01Icon,
+    BubbleChatIcon,
     AtSignIcon,
     BookOpen01Icon,
     Bookmark01Icon,
@@ -179,6 +181,8 @@
     book: BookOpen01Icon,
     orbit: OrbitIcon,
     external: ArrowUpRight01Icon,
+    chat: BubbleChatIcon,
+    send: ArrowUp02Icon,
     moon: Moon02Icon,
     hd: HdIcon,
     skip: NextIcon,
@@ -207,7 +211,9 @@
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
   /** One closed shape, so it can be filled when it is on. */
-  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell']);
+  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell', 'chat']);
+  /** What stands inside the shape goes when it is filled, or it would be lost in it. The shape itself comes first. */
+  const parts = (name: IconName, full: boolean) => (full && fillable.has(name) ? shapes[name]!.slice(0, 1) : shapes[name]!);
 </script>
 <script lang="ts">
   import { useMotion } from '../materials/linked.svelte';
@@ -217,7 +223,7 @@
     size?: 'small' | 'normal' | 'large';
     /** How it went. Only for news of that, and next to words that say it too. */
     tone?: 'success' | 'warning' | 'info' | 'danger';
-    /** Filled in, where the picture is one closed shape, like a heart. The others stay as they are. */
+    /** Filled in, where the picture is one closed shape, like a heart or what someone says. The others stay as they are. */
     on?: boolean;
     /** Turns a quarter round and back, like the arrow of something that opens in place. */
     turned?: boolean;
@@ -225,7 +231,7 @@
   const { follow } = useMotion();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each shapes[name] as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
 
 <style>
   svg { --icon: var(--size-icon); display: block; flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }

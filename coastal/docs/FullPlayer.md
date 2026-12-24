@@ -23,6 +23,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `more` | `{ label: string; content: Snippet }` |  | What comes up under the controls, like the episodes or the songs to come: a `Section` of `Card`s. |
 | `under` | `number` | `0` | How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. |
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
+| `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. |
 
@@ -52,4 +53,5 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - With `host`, whatever changes it for everyone is off, and its line says who has the controls. Volume, subtitles and going back still work.
 - Take the pill along: `shown={controls}`. What there is to say meanwhile goes in a `Caption` with `above={stands}`, whose own height goes back as `under`, like the next episode, a note with `left`.
 - `covered` while the side is open: the controls leave and their keys wait.
+- `quiet` while someone writes in a `Chat` over it: the controls stay away whatever the pointer does, and the keys still work. The press that ends it only does that, and the next move brings them back.
 - The full screen button is only there where the browser allows it.

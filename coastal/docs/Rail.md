@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass beside the strip, that goes along from one to the next. Pressed, that same glass grows into the page of it, and the strip stays where it is.
+A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it. Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -10,7 +10,8 @@ A side when it is closed: a slim strip down the right of the screen that is alwa
 | `there` | `boolean` | `true` | It is part of the screen, so the page leaves room for it. Turn it off on a phone, over a film, or for whoever does not want it. |
 | `open` | `boolean` | `false` | The side it belongs to is open and has its place. |
 | `notes` | `NoteContent[]` | required | The ones it is about, like friends. As many as there are: they scroll, and only those in sight exist. |
-| `foot` | `NoteContent[]` | `[]` | The few that stay put at the foot, the last one where the side has its `corner`. |
+| `foot` | `NoteContent[]` | `[]` | The few that stay put at the foot. |
+| `last` | `NoteContent` |  | Stands in a pill of its own under all of that, like the `Pill` on top: its icon, and how much is new. |
 | `page` | `SidePage` |  | What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. |
 | `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that. |
 | `back` | `() => void` |  | The way back, for a page that came out of another. |

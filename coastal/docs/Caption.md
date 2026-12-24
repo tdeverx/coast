@@ -26,6 +26,6 @@ For what is worth interrupting: an invite with a clock on it, an award, anything
 
 With `by="focus"` the blur, the dark and the picture come and go together with the words: the page goes out of focus as the words come into it.
 
-It answers a hand like glass of its size does, although it has no glass: it lifts under a pointer, gives when it is pressed or pulled, and springs back (`useWhole`).
+The words have no glass, so they stand still under a hand. Only the buttons on them lift, give and spring back.
 
 It says one note at a time and shows how many wait. It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull down sends it away. How long it stays comes from the note (`stays`).

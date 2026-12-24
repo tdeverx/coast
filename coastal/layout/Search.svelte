@@ -1,10 +1,11 @@
 <!--
   The search along the top. At rest it is one button: a magnifying glass, where you are and what that is part of. Pressed, the same piece
   of glass opens where it stands into the field you type in, with everything you can reach under it. The magnifying glass never moves.
+  Away from where you started, a way back splits off to its left, and it makes room for that.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
 <script lang="ts" generics="T extends object">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import Button from '../elements/Button.svelte';
   import Icon from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
@@ -14,8 +15,10 @@
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
   import { provideRoom } from '../materials/room';
+  import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
-  let { open, label, about, name, line, query, hint, path = [], list, view, active, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children }: {
+  import { screen } from '../tokens/screen';
+  let { open, label, about, name, line, query, hint, path = [], list, view, active, before, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onreturn, onkeydown, children }: {
     open: boolean;
     /** What it does, for a screen reader, in front of where you are. */
     label: string;
@@ -36,6 +39,8 @@
     view: string;
     /** The id of the one the keys are on, for a screen reader. The page keeps it in sight. */
     active?: string;
+    /** The page you came from. With it a button back to there stands on the left. */
+    before?: string;
     input?: HTMLInputElement;
     /** The glass, to hand the keys back to. */
     element?: HTMLElement;
@@ -44,11 +49,15 @@
     ontype: (text: string) => void;
     /** One step back. */
     onback: () => void;
+    /** Back to the page before this one. */
+    onreturn?: () => void;
     onkeydown: (event: KeyboardEvent) => void;
     /** Draws the list, and hears whether it is still the one that counts. */
     children: Snippet<[list: T, now: boolean]>;
   } = $props();
-  const id = $props.id(), { focus, widen } = useMotion();
+  const id = $props.id(), { focus, share, widen } = useMotion();
+  // On a phone the open field needs the whole width.
+  const apart = $derived(!!before && !(open && screen.phone));
   const answer = useAnswer(() => !open, () => false);
   const tint = $derived(tintOf(answer.steps, element)), said = $derived({ name, line });
   // Closed it answers as one button. Open, only what is in it does.
@@ -57,12 +66,17 @@
   $effect(() => (element ? answer.watch(element) : undefined));
   widen(() => element, () => open);
   $effect(() => { if (open && active) document.getElementById(active)?.parentElement?.scrollIntoView({ block: 'nearest' }); });
+  /** Whoever went back with the keyboard goes on from here once the button is gone. */
+  const goes = async (event: MouseEvent) => { onreturn?.(); await tick(); if (!before && event.detail === 0) element?.focus({ preventScroll: true }); };
   const inside = (event: Event) => event.target instanceof Node && !!element?.contains(event.target);
 </script>
 
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
 <svelte:window onpointerdown={(event) => { if (open && !inside(event)) onclose(); }} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && inside(event)) event.preventDefault(); }} />
 
+<div class="search" {@attach share('--apart', () => apart)}>
+<Group gap="gap" at="top">
+<span class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!apart} onclick={goes} /></span>
 <Material bind:element moves class="coastal-search" data-open={open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
   role={open ? undefined : 'button'} tabindex={open ? undefined : 0} aria-label={open ? undefined : `${label}. ${name}, ${line}`}
   onclick={open ? undefined : onopen}
@@ -86,8 +100,12 @@
   </div>
   <Swap id={open ? view : undefined} what={open ? list : undefined}>{#snippet children(list, now)}<div class="list" id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>
 </Material>
+</Group>
+</div>
 
 <style>
+  .search { --apart: 0; --room: calc(var(--apart) * (var(--size-control) + var(--space-gap))); position: relative; width: max-content; }
+  .back { position: absolute; }
   :global(.coastal-search) {
     --open: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge)));
     /* One line high this is a capsule, so the corner never has to change. */
@@ -97,7 +115,8 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     width: max-content;
-    max-width: min(var(--size-panel), calc(100vw - 2 * calc(var(--reach-blur) - var(--space-edge))));
+    max-width: min(var(--size-panel), calc(100vw - 2 * calc(var(--reach-blur) - var(--space-edge)) - var(--room)));
+    margin-inline-start: var(--room);
     border-radius: var(--corner);
     overflow: clip;
     pointer-events: auto;
