@@ -140,7 +140,7 @@
     {:else if line.kind === 'moment'}
       {@const { note, at } = line.moment}
       {@render when(at, line.moment.waits ? short(at, minute) : undefined)}<Dot full={line.fresh} />
-      <Surface material="glass" size="panel" nest art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
+      <Surface material="glass" size="panel" nest interactive art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
         <Swap id={reads(note)} what={note}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
       </Surface>
     {:else}{@render when(line.at)}<Dot full /><Text as="h2" role="title">{line.kind === 'now' ? 'Now' : 'Last looked'}</Text>{/if}

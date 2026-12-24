@@ -232,7 +232,8 @@
   .drop { display: contents; }
   .one { position: relative; display: block; }
   .stack { position: relative; flex: none; }
-  .saying .body { touch-action: none; }
+  /* A finger on what it says holds that, and never the page. */
+  .saying .stack { touch-action: none; }
   /* Their places are kept, out or not. They take no room beside the pill, so it alone says where the circle stands. */
   .below { position: absolute; top: 100%; right: calc(-1 * var(--past)); display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
   .small .below { gap: var(--space-nest); padding-top: calc(var(--space-nest) + var(--past)); }
