@@ -9,6 +9,7 @@
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
+  import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
@@ -51,11 +52,10 @@
   const used = $derived(live && (over || at || opener.open));
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
-    node.addEventListener('pointerenter', (event) => { over = event.pointerType !== 'touch'; }, { signal });
-    node.addEventListener('pointerleave', () => { over = false; }, { signal });
+    const past = pointed(node, (is) => { over = is; });
     node.addEventListener('focusin', (event) => { at = (event.target as Element).matches(':focus-visible'); }, { signal });
     node.addEventListener('focusout', (event) => { if (!node.contains(event.relatedTarget as Node | null)) at = false; }, { signal });
-    return () => stop.abort();
+    return () => { past(); stop.abort(); };
   };
   // Its controls are glass, so they only exist while they can be seen: made out of sight, then they come into focus.
   let made = $state(false), here = $state(false);
