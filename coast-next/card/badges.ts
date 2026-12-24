@@ -59,7 +59,7 @@ const requests: Record<NonNullable<Facts['request']>, Omit<CardBadge, 'id'>> = {
   ready: { label: 'Ready', icon: 'checkCircle', tone: 'success' },
   declined: { label: 'Declined', icon: 'closeCircle', tone: 'danger' },
 };
-const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
+export const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
 const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** It is in the library: it is out, and not something that still has to come. */

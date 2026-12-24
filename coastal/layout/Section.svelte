@@ -1,30 +1,49 @@
 <!-- One titled part of a page. A row runs past both edges and starts and stops on them, a list fills the width in columns, and a whole one is as wide as the page. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
-  let { title, href, list = false, children }: {
+  import Swap from '../materials/Swap.svelte';
+  import { together } from '../materials/together';
+  let { title, href, list = false, shown = '', at = 0, end, children }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
     /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. */
     list?: boolean | 'whole';
-    children: Snippet;
+    /** Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. */
+    shown?: string;
+    /** What a row starts at, counted from 0. What comes before it is there to scroll back to. */
+    at?: number;
+    /** What chooses between the rows, beside the title. Under it where that is too narrow. */
+    end?: Snippet;
+    children: Snippet<[shown: string]>;
   } = $props();
+  /** Only a row that is new goes to where it starts. Where someone scrolled to stays. */
+  const start: Attachment<HTMLElement> = (node) => {
+    const first = untrack(() => at);
+    if (!first) return;
+    return together(node, () => {
+      const one = node.children[first];
+      if (one) node.scrollLeft += one.getBoundingClientRect().left - node.getBoundingClientRect().left - parseFloat(getComputedStyle(node).paddingInlineStart);
+    });
+  };
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
+{#snippet row(which: string)}<div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render children(which)}</div>{/snippet}
+
 <section aria-label={title}>
-  <div class="title">{#if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}</div>
-  {#if list}<div class="list" class:whole={list === 'whole'}>{@render children()}</div>{:else}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" role="group" aria-label={title} tabindex="0">{@render children()}</div>
-  {/if}
+  <div class="title">{#if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
+  {#if list}<div class="list" class:whole={list === 'whole'}>{@render children(shown)}</div>{:else if shown}<Swap id={shown} what={shown} children={row} />{:else}{@render row('')}{/if}
 </section>
 
 <style>
   section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   h2 { margin: 0; font: inherit; }
-  .title { padding-inline: var(--space-edge); }
+  .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge); }
+  .end { min-width: 0; max-width: 100%; pointer-events: auto; }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge); }
   .whole { grid-template-columns: minmax(0, 1fr); }
   .row {

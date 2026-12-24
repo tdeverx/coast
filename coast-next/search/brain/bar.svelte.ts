@@ -80,7 +80,7 @@ export class Bar {
     });
     return lines;
   });
-  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? '' : this.at.page, world: worlds.find((world) => world.id === this.at.world)! });
+  readonly here = $derived({ name: this.at.title ? title(this.at.title)?.name ?? this.at.page : this.at.page, world: worlds.find((world) => world.id === this.at.world)! });
 
   show = async () => {
     if (this.open) return this.input?.focus();

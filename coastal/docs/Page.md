@@ -23,3 +23,5 @@ Goes in the content layer. Put sections in it, and a `Hero` if the page opens on
 `aside` is for a page with a `Side` that stays open next to it, like a tool with its settings. The page then ends where the side begins. On a screen too small for both the side goes over it.
 
 It keeps the strips along the top and the foot free at rest, for the bar and the player. What scrolls under them stays sharp: they stand on their own glass.
+
+`top()` glides back up to the hero, for when something pressed further down changes what stands there. Bind the page to call it: `bind:this={page}`, then `page.top()`.
