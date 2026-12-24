@@ -11,12 +11,12 @@ const angles: Record<Edge, number> = { right: 0, bottom: 90, left: 180, top: 270
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. */
-export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string): SurfaceOptions {
+/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. */
+export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1): SurfaceOptions {
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material === 'glass') return { material: 'clear', optics: glass, tint };
   if (material === 'clear') return { material: 'clear', optics: clear };
-  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
+  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: blur.progressiveBlur! * share, progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? 1 : 0)) as [number, number, number, number] }) } };
 }
 
 // Sixteen is the most the glass can read out of a mask.

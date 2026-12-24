@@ -48,7 +48,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^elements\//.test(file) && !ownSides.test(file) && /^padding(-inline.*|-left|-right)?$/.test(prop) && (prop === 'padding' ? sides(value) : [value]).some((side) => side !== '0'))
       return add(line, `${prop} at the sides is worked out in tokens/ends.css, stand it in a Surface and put data-ends on the line: ${value}`);
     // A picture behind everything, not ink.
-    if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && value === 'var(--opacity-shade)') return;
+    if (file.endsWith('layout/Edge.svelte') && prop === 'opacity' && /^var\(--(opacity-shade|here)\)$/.test(value)) return;
     // How much ink there is comes from one place. Two pieces have words the glass or nothing at all draws for them.
     if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/Segmented\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);

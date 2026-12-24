@@ -1,0 +1,784 @@
+:root{
+  --card-primary-size: 58px;
+  --card-control-hover-scale:1.08;
+  --card-hover-duration:320ms;
+}
+/* Proposal only. A single state contract overrides scoped styles from existing callers. */
+/* app.css resolves --control-hover-fill here for every descendant. */
+:root{
+  /* Canonical Coast status colours. Semantic consumers use these tokens. */
+  --success:#34ee91;
+  --danger:#ff626e;
+  --control-ink-rest-opacity:.7;
+  --control-ink-hover-opacity:.8;
+  --control-ink-pressed-opacity:.6;
+  --control-ink-inactive-opacity:.4;
+  --control-hover-opacity:5%;
+  --control-emphasized-hover-opacity:10%;
+  --control-pressed-opacity:15%;
+  --control-pressed-fill:color-mix(in srgb,var(--white) var(--control-pressed-opacity),transparent);
+  --glass-hover-edge-boost:10%;
+  /* Keep the existing 2 px text gap, 4 px segment inset and 8 / 12 px auth gaps. */
+  --space-unit:2px;
+  --space-hairline:calc(var(--space-unit) / 2);
+  --space-text:var(--space-unit);
+  --space-inset:calc(2 * var(--space-unit));
+  --space-tight:calc(3 * var(--space-unit));
+  --space-action:calc(4 * var(--space-unit));
+  --space-row:calc(5 * var(--space-unit));
+  --space-group:calc(6 * var(--space-unit));
+  --space-panel:calc(8 * var(--space-unit));
+  --space-section:calc(10 * var(--space-unit));
+  --space-dialog:calc(12 * var(--space-unit));
+  --space-page:calc(16 * var(--space-unit));
+  /* Page clearances account for navigation and the player. */
+  --page-clearance:calc(3 * var(--space-page));
+  --page-top:calc(var(--page-clearance) + var(--space-action));
+  --page-bottom:calc(var(--page-clearance) + var(--space-panel));
+  --control-pad-block:calc(var(--space-row) / 2);
+  --radius-mark:4px;
+  --radius-small:8px;
+  --radius-pill:999px;
+  --radius-circle:50%;
+  --metric-spacing:var(--space-tight);
+  --media-card-corner-radius:calc(var(--leading-card-metric) / 2 + var(--metric-spacing) + 2 * var(--media-card-hover-edge-width));
+}
+.after{
+  /* Standalone segment buttons supply the label for every action. */
+  --action-label:var(--weight-bold) var(--text-sm)/var(--leading-relaxed) var(--font-sans);
+  --help-label:var(--weight-medium) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  --row-label:var(--weight-semibold) var(--text-sm)/var(--leading-menu) var(--font-sans);
+  --action-badge:calc(var(--leading-card-metric) + 2 * var(--metric-spacing));
+  --action-small:var(--control-compact-height);
+  --icon-pill-extra:calc(2 * var(--segment-inset));
+  --action-small-width:calc(var(--action-small) + var(--icon-pill-extra));
+  --action-regular:var(--segment-height);
+  --action-regular-width:calc(var(--action-regular) + var(--icon-pill-extra));
+  --action-large:var(--card-primary-size);
+  --action-feedback:var(--fast) var(--ease);
+  --control-movement:var(--motion) var(--ease);
+  --action-hover-scale:var(--card-control-hover-scale);
+  /* Cubic Hermite samples through the badge curve, about 8 ms apart.
+     Preserve both turns, easing to zero speed at 47%, 81% and rest. */
+  --action-spring:linear(
+    0, .0327, .0771, .1345, .2051, .2859, .375, .4707, .5713, .6736,
+    .7743, .8718, .9646, 1.0513, 1.1302, 1.1998, 1.2579, 1.302, 1.3301, 1.34 47%,
+    1.3295, 1.3025, 1.2654, 1.2247, 1.186, 1.1496, 1.1143, 1.0789,
+    1.0422, 1.0033, .965, .932, .9088, .9 81%,
+    .9033, .9124, .9263, .944, .9634, .9815, .9948, 1
+  );
+  --action-scale-motion:var(--card-hover-duration) var(--action-spring);
+  --control-ink-press-blur:1.25px;
+  /* Approximate Motion Lab's 43 ms attack and exponential release in CSS. */
+  --control-ink-press-motion:130ms cubic-bezier(.22,.65,.38,1);
+  --control-ink-release-motion:380ms cubic-bezier(.22,.65,.38,1);
+  --action-opacity:.75;
+  --action-gap:var(--space-action);
+  --icon-stroke:2;
+  --action-radius:var(--radius-pill);
+  --focus-ring:2px solid var(--accent);
+  --focus-outset:4px;
+  --focus-inset:-2px;
+  --menu-row-ink:color-mix(in srgb,var(--white) calc(100% * var(--action-opacity)),transparent);
+}
+.after :is(.menu-row,.menu-row-copy,.menu-action-label,.menu-row-note){
+  font:var(--row-label)!important;
+  letter-spacing:var(--tracking-normal)!important
+}
+.after [data-action]{
+  font:var(--action-label)!important;
+  letter-spacing:var(--tracking-normal)!important
+}
+.after .segmented-control>[data-index]:not([aria-pressed=true],[aria-current=page]){
+  font-weight:var(--weight-semibold)!important
+}
+.after .media-card{
+  --menu-bridge:var(--icon-pill-extra);
+  --artwork-badge-radius:calc(var(--action-badge) / 2);
+  --card-menu-width:calc(var(--action-badge) + var(--menu-bridge))
+}
+.after .media-card .art{--card-primary-size:var(--action-large)}
+/* The surface and its actions each scale about their own centre. */
+.after :is([data-action],[data-badge-motion-surface],.media-card .art,.detail-card,.review-card,.achievement-icon,
+  .artwork-badge,.sampled-primary,.sampled-menu,.controls a.artwork,.toast-avatar .avatar){
+  transform-origin:var(--control-scale-origin,center)
+}
+/* The whole card grows together. Only direct interaction adds another
+   spring, sized relative to the card's target so the two settle at 1.08×. */
+@property --surface-zoom{syntax:"<number>";inherits:true;initial-value:1}
+@media(prefers-reduced-motion:no-preference){
+  .after :is(.profile-target:is(:hover,:focus-visible),.featured .profile-target) .media-card:not(.loading) .art{
+    --surface-zoom:var(--media-card-hover-scale)
+  }
+  .after :is(.media-card .art,.detail-card,.review-card,.achievement-icon){
+    --media-card-hover-scale:var(--media-surface-hover-scale);
+    transform:scale(var(--surface-zoom));
+    transition:--surface-zoom var(--action-scale-motion)
+  }
+  .after .art.fullscreen-artwork,.after .loading>.art{--surface-zoom:1!important}
+  .after :is(.media-card:not(.loading) .art:not(.fullscreen-artwork),
+    .detail-card:not(.promoted-card),.review-card:not(.promoted-card),.achievement-icon){
+    --action-local-scale:calc(var(--action-hover-scale) / var(--media-card-hover-scale))
+  }
+  .after :is(.artwork-badge,.sampled-primary,.sampled-menu){
+    transition:--card-glass-scale var(--action-scale-motion);
+    &:has([data-action]:is(:hover,:focus-visible):not(:disabled,[aria-disabled=true],[data-feedback=none])){
+      --card-glass-scale:var(--action-local-scale,var(--action-hover-scale))
+    }
+  }
+  .after .art.custom-artwork:has(.play:is(:hover,:focus-visible))::before{--card-glass-scale:var(--action-local-scale,var(--action-hover-scale))}
+  .after .art.custom-artwork:has(.card-menu-pill:is(:hover,:focus-visible))::before{--live-menu-scale:var(--action-local-scale,var(--action-hover-scale))}
+}
+.after .media-card .art.banner{min-height:calc(var(--action-large) + var(--space-group))}
+.after .media-card .art:is(.square,.fanart,.circle){min-height:calc(var(--action-large) + 2 * var(--action-badge) + var(--space-group))}
+.after .toggle-control{display:flex;align-items:center}
+.after .toggle-control .settings-switch{min-width:0;flex:1}
+
+.after .controls{min-height:calc(var(--action-regular) + var(--space-group))}
+/* Use the same spacing on the isolated element boards as in compositions. */
+.after .example{gap:var(--space-panel);padding:var(--space-panel)}
+.after .example>.row{gap:var(--action-gap)}
+.after .menu-example{gap:var(--space-panel)}
+.after .matrix{gap:var(--space-dialog) clamp(var(--space-action),4vw,var(--space-dialog))}
+.after .all-actions:not(.paired){gap:var(--space-group);padding-bottom:var(--space-group)}
+@media(max-width:330px){
+  .after .example .all-actions,.after .matrix{column-gap:var(--space-inset)}
+}
+@media(max-width:310px){
+  .after .example{padding-inline:var(--space-action)}
+}
+.after :is(.auth-actions,.profile-actions,.settings-chrome,.editor-header,.onboarding-nav,.toast-actions,.notice-actions){gap:var(--action-gap)}
+.after .report-row{border-radius:var(--radius-small)}
+.after .sync-info-slot{margin-inline-start:calc((var(--icon-inline) - var(--action-small-width)) / 2)}
+.after .settings-field-help{padding-inline:var(--settings-copy-inset,calc(var(--space-row) + var(--space-text) + var(--space-hairline)))}
+.after :is(.detail-card,.review-card){
+  padding:var(--space-panel);
+  border-radius:var(--glass-surface-radius);
+  gap:var(--space-group)
+}
+
+.after [data-action] :is(svg:not(.shimmer-definition),.metric-icon){opacity:1!important}
+.after .artwork-badge .metric-icon{width:var(--glyph-size);height:var(--glyph-size)}
+.after .metric-content{gap:var(--action-gap)}
+.after .artwork-badge [data-action=badge]{min-inline-size:0;white-space:nowrap}
+.after [data-static]{cursor:default}
+.after .badge-value{min-inline-size:0;overflow:hidden;text-overflow:ellipsis}
+.after .friend-badge .friend-heads{--head-size:var(--glyph-size)}
+.after .friend-badge .avatar{
+  --avatar-size:var(--glyph-size)!important;
+  font:var(--action-label)!important;
+  line-height:var(--glyph-size)!important
+}
+.after .friend-badge .friend-overflow{
+  margin-inline-start:var(--action-gap);font:var(--action-label);padding:0;
+  color:inherit;background:none
+}
+/* Share the available width and reserve More before it fades in. */
+.after .badge-row{
+  --corner-inset:var(--media-card-badge-inset);
+  display:flex;align-items:center;gap:var(--action-gap);position:absolute;inset-inline:var(--corner-inset)
+}
+.after .art.circle .badge-row{--corner-inset:15%}
+.after .badge-row[data-edge=top]{inset-block-start:var(--corner-inset)}
+.after .badge-row[data-edge=bottom]{inset-block-end:max(var(--corner-inset),var(--card-bottom-overlay-inset))}
+.after .art.has-artwork-menu .badge-row[data-edge=top]{
+  inset-inline-end:calc(var(--corner-inset) + var(--card-menu-width) + var(--action-gap))
+}
+.after .badge-corner{display:flex;min-width:0}
+.after .badge-corner:has(.card-metric,.friend-badge){flex-shrink:0}
+.after .badge-corner[data-corner$=right]{margin-inline-start:auto}
+@media(pointer:coarse){
+  .after .artwork:has(.square){width:166px}
+}
+.after [data-finish=clear]{background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+.after [data-action]>.glass-button-content{gap:inherit}
+/* Resolve the renderer's own edge values on the action. Only the inner
+   light and shade on its ::before layer change with the tint. */
+.after :is([data-action][data-finish=glass],[data-badge-glass],[data-segment-surface]){
+  --edge-boost:0%;
+  --edge-top:var(--coast-glass-top-inner-opacity);
+  --edge-bottom:var(--coast-glass-bottom-inner-opacity);
+  --edge-left:var(--coast-glass-left-inner-opacity);
+  --edge-right:var(--coast-glass-right-inner-opacity);
+  &::before{
+    --coast-glass-top-inner-opacity:calc(var(--edge-top) + var(--edge-boost));
+    --coast-glass-bottom-inner-opacity:calc(var(--edge-bottom) + var(--edge-boost));
+    --coast-glass-left-inner-opacity:calc(var(--edge-left) + var(--edge-boost));
+    --coast-glass-right-inner-opacity:calc(var(--edge-right) + var(--edge-boost));
+    @media(prefers-reduced-motion:no-preference){transition:box-shadow var(--action-feedback)}
+  }
+}
+.after [data-field-range][data-range-over] > [data-badge-glass],
+.after [data-field-toggle]:not(.disabled,[data-field-busy]) .switch:is(:hover,:has(:focus-visible)) [data-badge-glass] {
+  --edge-boost:var(--glass-hover-edge-boost);
+}
+/* Shared transient tint. A consumer can use --interaction-tint as its
+   overlay paint without inheriting any button motion or content effects. */
+.after :is([data-interaction-tint],[data-action]){
+  --interaction-tint:var(--button-persistent-fill,transparent);
+  &:is(:hover,:focus-visible,.pin-hover,:where([data-button-preview=pin-hover]) [data-owned-button],.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button],:where([data-field-preview-state=hover] [data-field-picker]:not([data-picker-disabled],[data-field-busy])) .picker-badge [data-owned-button]):not(:disabled,[aria-disabled=true],[data-feedback=none]){
+    --interaction-tint:var(--button-hover-fill,var(--button-persistent-fill,var(--control-hover-fill)))
+  }
+  &:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static],[data-feedback=none],[data-action][data-finish=clear]){
+    --interaction-tint:var(--button-pressed-fill,var(--control-pressed-fill))
+  }
+}
+/* Paint button feedback independently of the ink. */
+.after [data-action][data-finish=glass]{
+  --edge-boost:0%;
+  &>.glass-button-content::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background-color:var(--interaction-tint);transition:background-color var(--action-feedback);
+    @media(prefers-reduced-motion:reduce){transition:none}
+  }
+  &:is(:hover,:focus-visible,.pin-hover,:where([data-button-preview=pin-hover]) [data-owned-button],.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-feedback=none]){
+    --edge-boost:var(--glass-hover-edge-boost)
+  }
+}
+.after .chart-visual .chart-legend-row{
+  transition:background-color var(--action-feedback);
+  &:not([aria-pressed=true],:disabled,[aria-disabled=true]):is(:hover,:focus-visible){background:var(--control-hover-fill)}
+}
+.after .sampled-primary>[data-action],.after .sampled-menu>[data-action]{
+  opacity:var(--card-controls-opacity,0);
+  pointer-events:var(--card-controls-pointer-events,none)
+}
+.after .sampled-primary>[data-action]{position:absolute;inset:0;z-index:2}
+.after .card-metric .glass-button-content>span{display:inline-flex}
+.after .dialog.glass{border:0;border-radius:var(--glass-surface-radius)}
+.after .dialog.glass .stack{min-width:0}
+.after .dialog.glass .stack>*{min-width:0}
+/* Shared framed dialogs. Content changes width, not material or hierarchy. */
+.after .dialog[data-coast-dialog]{
+  --dialog-inset:clamp(var(--space-panel),4vw,var(--space-dialog));
+  padding:var(--dialog-inset);
+  gap:var(--space-panel);
+  grid-template-rows:auto minmax(0,1fr);
+  overflow:hidden;
+}
+.after .dialog[data-coast-dialog][open]{display:grid}
+.after .dialog[data-coast-dialog]::backdrop{
+  background:color-mix(in srgb,var(--canvas) 20%,transparent);
+}
+.after .dialog[data-coast-dialog][role=alertdialog]{
+  --dialog-inset:var(--space-panel);
+  width:min(368px,calc(100vw - 32px));
+  gap:var(--space-group);
+}
+.after .dialog[data-coast-dialog]:has(>[data-coast-dialog-footer]){grid-template-rows:auto minmax(0,1fr) auto}
+.after .dialog[data-coast-dialog] > :is([data-coast-dialog-heading],[data-coast-dialog-body],[data-coast-dialog-footer]){
+  min-inline-size:0;
+}
+.after .review-dialog-heading{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-group);
+}
+.after .review-dialog-heading h2{
+  margin:0;min-inline-size:0;overflow-wrap:anywhere;
+  --label-standalone-opacity:1;
+}
+.after .review-dialog-heading > [data-owned-button]{flex:none}
+.after [data-coast-dialog-body]{
+  display:grid;align-content:start;gap:var(--space-panel);
+  min-block-size:0;overflow-y:auto;overscroll-behavior:contain;
+}
+.after [data-coast-dialog-body] .review-dialog-message{
+  margin:0;color:var(--ink);line-height:var(--leading-normal);overflow-wrap:anywhere;
+}
+.after [data-coast-dialog-footer]{
+  display:flex;justify-content:flex-end;flex-wrap:wrap;align-items:center;
+  gap:var(--space-action);padding-block-start:var(--space-group);
+  border-block-start:var(--space-hairline) solid var(--line);
+}
+.after [data-coast-dialog-footer] > :is(.form-actions,.row){justify-content:flex-end}
+
+.after[data-example=buttons][data-state="6"] .matrix .glass{background:var(--surface-hover)!important;backdrop-filter:none!important}
+.after [data-action]{
+  --foreground:var(--field-info-color,var(--white));
+  --strength:var(--action-opacity);
+  color:var(--foreground)!important;
+  transform:none!important;
+  transition:opacity var(--action-feedback)!important;
+  /* Dim the content once, including filled SVGs, independently of the glass edges. */
+  &:not(.glass,[data-action]),&:not([data-action])>.glass-button-content{
+    opacity:var(--strength)!important;
+    transition:opacity var(--action-feedback)!important;
+    @media(prefers-reduced-motion:reduce){transition:none!important}
+  }
+  &:is(.control-danger,.menu-row-danger){--foreground:var(--danger)}
+  &:is(:hover,:focus-visible,.pin-hover,:where([data-button-preview=pin-hover]) [data-owned-button],.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button],[aria-pressed=true],[aria-current=page],[aria-expanded=true],:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button]):not([data-static],[data-field-star]:not([data-field-star-hover],:focus-visible))):not(:disabled,[aria-disabled=true],[data-feedback=none]){--strength:1;color:var(--foreground)!important}
+  &:is(:disabled,[aria-disabled=true]):not([aria-busy=true]){--strength:var(--control-disabled-opacity);color:var(--foreground)!important}
+  &.glass:is(:disabled,[aria-disabled=true]){opacity:1!important}
+  &:is(:focus-visible,.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button]){outline:var(--focus-ring)!important;outline-offset:var(--focus-outset)!important}
+  @media(prefers-reduced-motion:no-preference){
+    &[data-action]{transition:opacity var(--action-feedback),transform var(--action-scale-motion),background-color var(--action-feedback)!important}
+  }
+  @media(prefers-reduced-motion:reduce){transition:none!important}
+}
+/* Row selection, pointer and keyboard use the same foreground as Button.
+   Apply opacity to the ink so the row highlight and track keep their own paint. */
+.after .menu-row{
+  transition:background-color var(--action-feedback),color var(--action-feedback)!important;
+  &:not(.menu-row-danger){
+    color:var(--menu-row-ink)!important;
+    &:is([aria-checked=true],[aria-pressed=true],[aria-current=page],[aria-expanded=true]){color:var(--white)!important}
+  }
+  &:not([data-field-row],:disabled,[aria-disabled=true],.disabled,:has(> :is(input,textarea,select):disabled)):is(:hover,:focus-visible,:has(:focus-visible),.pin-hover,.pin-focus){
+    background-color:var(--control-hover-fill)!important;
+    &:not(.menu-row-danger){color:var(--white)!important}
+  }
+  &:not([data-field-row]):is(:focus-visible,:has(>input:focus-visible),.pin-focus){outline:var(--focus-ring);outline-offset:var(--focus-inset)}
+}
+/* One row interaction, regardless of the Field Item's content or parent. */
+.after .menu-row[data-field-row] {
+  --field-ink-opacity:var(--control-ink-rest-opacity);
+  --field-row-fill:transparent;
+  background-color:var(--field-row-fill)!important;
+  outline:none;
+  &:not(:is(:disabled,[aria-disabled=true],[data-picker-disabled],.disabled,[inert],[data-field-busy],:has(:is(input,textarea,select):disabled))) {
+    &:is(:hover,.pin-hover,:where([data-field-preview-state=hover] [data-field-row])) {
+      --field-ink-opacity:var(--control-ink-hover-opacity);
+      --field-row-fill:var(--control-hover-fill);
+    }
+    &:is(:focus-within,.pin-focus,:where([data-field-preview-state=focused] [data-field-row])) {
+      --field-ink-opacity:var(--control-ink-hover-opacity);
+      --field-row-fill:color-mix(in srgb,var(--white) var(--control-emphasized-hover-opacity),transparent);
+    }
+  }
+  &:is(:disabled,[aria-disabled=true],[data-picker-disabled],.disabled,[data-field-busy],:has(:is(input,textarea,select):disabled)) {
+    --field-ink-opacity:var(--control-ink-inactive-opacity);
+    &:not([data-field-toggle]){opacity:1}
+  }
+  & > :is(.field-caption,.field-label,.choice-copy,.choice-end){
+    color:var(--white);
+    --label-standalone-opacity:var(--field-ink-opacity);
+  }
+  &[data-field] > :is(input:not([type=range]),textarea,select,.field-file-value){
+    color:color-mix(in srgb,var(--white) calc(100% * var(--field-ink-opacity)),transparent);
+    -webkit-text-fill-color:currentColor;
+  }
+}
+.after .menu-row[data-field-row] :is(input,textarea,select):focus-visible{outline:none}
+@media(forced-colors:active),(prefers-contrast:more){
+  .after .menu-row[data-field-row]:is(:focus-visible,:has(:focus-visible)),
+  .after [data-field-preview-state=focused] .menu-row[data-field-row]:not(:disabled,[data-picker-disabled],.disabled){
+    outline:var(--focus-ring);
+    outline-offset:var(--focus-inset);
+  }
+}
+.after :is(.menu-row-copy>small,.menu-row>.trailing,.settings-field-help){font:var(--help-label)}
+.after .menu-row-note{color:inherit}
+.after svg[viewBox="0 0 24 24"]:not([data-icon-size]) [stroke-width][stroke="currentColor"]{stroke-width:var(--icon-stroke)}
+.after .settings-frame{--settings-trailing-action-size:var(--action-small-width)}
+.after .settings-aligned{--settings-chrome-action-size:var(--action-regular-width)}
+.after .editor-options{--editor-arrow-width:var(--action-regular-width)}
+@media(max-width:767px){
+  .after .editor-options-body{inline-size:min(var(--editor-auth-width),calc(100% - 2 * (var(--action-small-width) + var(--segment-inset))))}
+}
+/* Grow mostly inward. A fixed pivot inset keeps outer travel uniform at every width. */
+.after :is(.file-choose-action [data-action],.picker-badge [data-action],.picker-badge[data-badge-motion-surface],
+  [data-field-toggle] [data-badge-motion-surface],[data-field-range] > [data-badge-motion-surface]) {
+  --control-scale-origin:calc(100% - var(--space-group)) center;
+  &:dir(rtl){--control-scale-origin:var(--space-group) center}
+}
+/* File's Badge and the track surfaces share one transform and one spring.
+   Track motion is decorative; input geometry does not participate. */
+@media(prefers-reduced-motion:no-preference){
+  .after [data-badge-motion-surface]{transition:transform var(--action-scale-motion)}
+  .after [data-action]:is(:hover:not([data-field-star]),:focus-visible,[data-field-star-hover],.pin-hover,:where([data-button-preview=pin-hover]) [data-owned-button],.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button],:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button]):not([data-static],[data-field-star]:not([data-field-star-hover],:focus-visible))):not(:disabled,[aria-disabled=true],[data-feedback=none],[data-segment-option],.picker-badge [data-action]),
+  .after [data-action][data-field-group-control]:is([data-button-active],:not([data-field-star]):is([aria-pressed=true],[aria-checked=true])):not(:disabled,[aria-disabled=true],[data-feedback=none]),
+  .after [data-field-toggle]:not(.disabled,[data-field-busy]) .switch:is(:hover,:active,:has(:focus-visible)) > [data-badge-motion-surface],
+  .after [data-field-preview-state=hover] [data-field-toggle]:not(.disabled,[data-field-busy]) [data-badge-motion-surface],
+  .after [data-field-range]:not([data-range-dimmed]):is([data-range-over],:has(input:focus-visible)) > [data-badge-motion-surface],
+  .after [data-field-preview-state=hover] [data-field-range]:not([data-range-dimmed]) > [data-badge-motion-surface],
+  .after [data-field-picker]:not([data-picker-disabled],[data-field-busy]) > .picker-badge [data-action]:hover,
+  .after [data-field-preview-state=hover] [data-field-picker]:not([data-picker-disabled],[data-field-busy]) > .picker-badge [data-owned-button],
+  .after [data-field-picker]:not([data-picker-disabled],[data-field-busy]) > [data-badge-motion-surface]:hover,
+  .after [data-field-preview-state=hover] [data-field-picker]:not([data-picker-disabled],[data-field-busy]) > [data-badge-motion-surface]{
+    transform:scale(var(--action-local-scale,var(--action-hover-scale)))!important
+  }
+}
+.after [data-field-toggle]{
+  --toggle-thumb-fill:var(--white);
+  --toggle-content-opacity:var(--control-ink-rest-opacity);
+  --label-standalone-opacity:var(--toggle-content-opacity);
+  &.disabled{opacity:1}
+  &:not(.disabled,[data-field-busy]):has(.switch:is(:hover,:has(input:focus-visible))){
+    --toggle-content-opacity:var(--control-ink-hover-opacity)
+  }
+  &:not(.disabled,[data-field-busy]):has(.switch:is(:active,:has(input:active))){
+    --toggle-content-opacity:var(--control-ink-pressed-opacity)
+  }
+  &:is(.disabled,[data-field-busy]){
+    --toggle-content-opacity:var(--control-ink-inactive-opacity)
+  }
+  & .toggle-thumb{opacity:var(--toggle-content-opacity)}
+}
+.after .toggle.menu-row > .switch:last-child{
+  margin-inline-end:calc(var(--field-badge-inset) - var(--field-row-inline-inset));
+}
+.after .toggle .switch:has(input:focus-visible) .track{outline:var(--focus-ring);outline-offset:2px}
+.after [data-field-toggle].menu-row .coast-label{color:var(--white)}
+.after [data-field-preview-state=hover] [data-field-toggle].menu-row:not(.disabled,[data-field-busy]),
+.after [data-field-preview-state=focused] [data-field-toggle].menu-row:not(.disabled,[data-field-busy]){
+  --toggle-content-opacity:var(--control-ink-hover-opacity);
+}
+@media(forced-colors:none) and (prefers-contrast:no-preference){
+  .after [data-field-toggle].menu-row .switch:has(input:focus-visible) .track{outline:none}
+}
+@media(forced-colors:active),(prefers-contrast:more){
+  .after [data-field-preview-state=focused] [data-field-toggle].menu-row:not(.disabled){
+    outline:var(--focus-ring);outline-offset:var(--focus-inset)
+  }
+}
+@media(forced-colors:active){
+  .after [data-field-toggle] .toggle-thumb{opacity:1}
+  .after [data-field-toggle].menu-row .coast-label{--label-standalone-opacity:1;color:FieldText}
+  .after [data-field-toggle].menu-row.disabled .coast-label{color:GrayText}
+}
+
+.after :is(.rating-star,.profile-target,.chart-legend-row):focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-outset)}
+.after .rating-star{color:var(--menu-row-ink)}
+.after .rating-star :is(.rating-star-outline,.rating-star-fill){transition:color var(--action-feedback)}
+.after .rating-star:is(:hover,:focus-visible):not(:disabled){color:var(--white)}
+.after .segmented-control:not(.rebasing) .sliding-pill-indicator{transition:width var(--control-movement),height var(--control-movement),transform var(--control-movement),opacity var(--action-feedback)}
+.after .toggle .toggle-thumb{transition:inset-inline-start var(--control-movement),opacity var(--action-feedback)!important}
+/* Busy is a shared Field Item state rather than a validation outcome. */
+.after .menu-row[data-field][data-field-busy]{
+  --field-ink-opacity:var(--control-ink-inactive-opacity)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .after :is(.menu-row,.sliding-pill-indicator,.toggle .track,.media-card .art,.chart-legend-row,.rating-star-outline,.rating-star-fill),
+  .after .toggle .toggle-thumb{transition:none!important}
+}
+@media(forced-colors:active){
+  .after{--focus-ring:2px solid Highlight}
+  .after :is([data-action],.segmented-control button,.menu-row){color:ButtonText!important}
+  .after .menu-row[data-field] > :is(.field-caption,input:not([type=range]),textarea,select,.field-file-value){color:FieldText}
+  .after .menu-row[data-field]:has(:is(input,textarea,select):disabled) > :is(.field-caption,input:not([type=range]),textarea,select,.field-file-value){color:GrayText}
+  .after .menu-row[data-field] > .field-caption{--label-standalone-opacity:1}
+  .after [data-field-picker] .field-label{color:FieldText;--label-standalone-opacity:1;opacity:1}
+  .after [data-field-picker][data-picker-disabled] .field-label{color:GrayText}
+  .after [data-field-picker]:has(:focus-visible),.after [data-field-preview-state=focused] [data-field-picker]:not([data-picker-disabled]){outline:var(--focus-ring);outline-offset:var(--focus-inset)}
+}
+.after .connection-preference{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:var(--auth-action-gap)}
+.after .connection-preference>[data-action]{margin-top:calc((var(--control-height) - var(--action-small))/2 + var(--menu-frame-inset,calc(var(--space-text) + var(--space-hairline))))}
+.after .card-preview .media-card:has(.badge-corner) .art.poster{min-inline-size:calc(var(--card-menu-width) + var(--action-badge) + 2 * var(--space-page))}
+
+
+.after .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--action-gap)}
+
+/* The motion inspector can preview the reduced preference on the proposed side. */
+.after[data-reduce]{--card-hover-duration:0ms;--fast:0ms;--motion:0ms;--action-hover-scale:1;--media-surface-hover-scale:1}
+.after[data-reduce] *,.after[data-reduce] *::before,.after[data-reduce] *::after{transition:none!important;animation:none!important}
+.after[data-reduce] :is([data-action],[data-badge-motion-surface],.media-card .art,.detail-card,.review-card,.achievement-icon,.controls a.artwork):is(:hover,:focus-visible,:active,:has(:focus-visible)){transform:none!important}
+@media(prefers-reduced-motion:reduce){
+  .after .media-card .art:is(:hover,:has(:focus-visible)){transform:none!important}
+}
+
+
+.after .controls a.artwork svg{width:var(--icon-inline);height:var(--icon-inline)}
+@media(prefers-reduced-motion:reduce){
+  .after :is(.controls a.artwork,.toast-avatar .avatar,.toast-artwork .art){transform:none!important}
+}
+
+.after .static-matrix{gap:10px 8px;text-align:center}
+.after .static-matrix .size-label{text-align:left;font-size:11px}
+
+.after .button-content-grid{
+  grid-column:1 / -1;border-collapse:collapse;text-align:center;
+  width:min(100%,420px);font-size:12px
+}
+.after .button-content-grid :is(th,td){padding:12px clamp(4px,2vw,12px)}
+.after .button-content-grid thead th{
+  color:#e2e8f3;font-weight:650
+}
+.after .button-content-grid th:first-child{text-align:left;white-space:nowrap}
+.after .button-content-grid tbody th{font-weight:600}
+.after .button-content-grid td>span:not([data-static]){color:#99a6bc}
+/* Keep each specimen centred on its column header, including fixed-width icon grids. */
+.after .button-content-grid td{text-align:center;vertical-align:middle}
+.after .button-content-grid td > [data-action]{margin-inline:auto;vertical-align:middle}
+.after .button-content-grid td > .icon-button[data-action]{display:inline-grid}
+
+
+/* Hosts own placement; every search/list input inside is the same Field Item. */
+.after .inventory-field-slot{flex:1 1 auto;min-inline-size:0}
+.after :is(.search-controls,.browse-search) > .inventory-field-slot{min-inline-size:min(100%,200px)}
+.after .request-form > .inventory-field-slot{min-inline-size:min(100%,160px)}
+
+/* The rail uses the shared glass spring; only the moving pill takes the
+   transient tint. Ink is independent so the background never blurs. */
+.after [data-segment-host]{grid-template-columns:minmax(0,1fr)!important;justify-items:center}
+@media(prefers-reduced-motion:no-preference){
+  .after [data-segment-group]{transition:scale var(--action-scale-motion)}
+  .after :is([data-segment-hit-area]:hover,[data-segment-hit-area]:has([data-segment-option]:focus-visible),:is([data-segment-preview="hover"],[data-segment-preview="focus"]) [data-segment-hit-area]) [data-segment-group]{
+    scale:var(--action-hover-scale)
+  }
+}
+.after :is([data-segment-hit-area]:hover,[data-segment-hit-area]:has([data-segment-option]:focus-visible),:is([data-segment-preview="hover"],[data-segment-preview="focus"]) [data-segment-hit-area]) [data-segment-surface]{
+  --edge-boost:var(--glass-hover-edge-boost)
+}
+.after [data-segment-track]{
+  --segment-fill:transparent;
+  --segment-rest-ink:calc(var(--control-ink-rest-opacity) - .1);
+  :where([data-segment-hit-area]:hover,[data-segment-preview="hover"] [data-segment-hit-area]) &,
+  &:has(>:where([data-indicator]:is(:focus-visible,.pin-focus,:where([data-segment-preview="focus"]) [data-segment-copy="0"][data-segment-item="1"]))){
+    --segment-rest-ink:var(--control-ink-rest-opacity);
+    --segment-fill:var(--control-hover-fill)
+  }
+  &[data-pill-pressed],&:has(>[data-indicator]:is(:active,.pin-press,:where([data-segment-preview="pressed"]) [data-segment-copy="0"][data-segment-item="1"])){
+    --segment-fill:var(--control-pressed-fill)
+  }
+  &>.sliding-pill-indicator{
+    background:var(--segment-fill);
+    transition:width var(--control-movement),height var(--control-movement),transform var(--control-movement),
+      opacity var(--action-feedback),background-color var(--action-feedback);
+  }
+  &[data-rebasing]>.sliding-pill-indicator{transition:none}
+  @media(prefers-reduced-motion:reduce){&>.sliding-pill-indicator{transition:none}}
+}
+
+/* Shared menu controller, narrower Field layout. */
+.after [data-compact-field-menu]{max-inline-size:min(var(--field-compact-menu-width),calc(100vw - 32px))}
+
+/* Menus paint only the shared glass; no page scrim on their top-layer backdrop. */
+.after [data-menu-glass]::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+
+/* Fields and Menus share one action row. Only the menu width is compact. */
+.after{
+  --field-action-gap:var(--space-inset);--field-action-rail-inset:var(--space-inset);
+  --field-action-hit-size:calc(2 * var(--space-group));
+  --field-compact-menu-width:244px
+}
+/* Keep the Field caption aligned with its siblings. Menu rails use
+   twice the vertical inset; the Field action end uses the vertical inset. */
+.after .menu-row[data-field-action-group]{
+  --field-action-edge-inset:max(0px,calc((var(--field-item-height) - var(--field-action-hit-size)) / 2));
+  padding-inline:var(--field-row-inline-inset) var(--field-action-edge-inset);
+}
+.after :is(.menu-surface,[data-field-action-preview-layout=menu]) .menu-row[data-field-action-group]{
+  padding-inline:calc(2 * var(--field-action-edge-inset));
+}
+.after :is(.menu-surface,[data-field-action-preview-layout=menu]) [data-field-action-group] > [data-field-action-caption]{
+  display:none;
+}
+.after :is(.menu-surface,[data-field-action-preview-layout=menu]) [data-field-action-group] > [data-field-action-rail]{
+  flex:1 1 0;
+  justify-content:space-between;
+}
+/* Main commands use one gap for every space, not just between Buttons. */
+.after [data-field-action-distribution=even] > [data-field-action-rail]{
+  gap:var(--field-action-edge-inset);
+  padding-inline-start:var(--field-action-edge-inset);
+}
+.after :is(.menu-surface,[data-field-action-preview-layout=menu]) .menu-row[data-field-action-distribution=even]{
+  padding-inline:0;
+}
+.after :is(.menu-surface,[data-field-action-preview-layout=menu]) [data-field-action-distribution=even] > [data-field-action-rail]{
+  justify-content:space-evenly;
+  padding-inline:0;
+  column-gap:0;
+}
+.after .menu-surface:has(> .menu-content [data-field-action-group]){
+  max-inline-size:min(var(--field-compact-menu-width),calc(100vw - 32px));
+}
+.after [data-field-action-preview-layout=menu]{max-width:min(100%,var(--field-compact-menu-width))}
+
+/* Keep supporting layouts on the same spacing scale as fields and menus. */
+.after [data-social-card].glass{
+  border-radius:var(--glass-surface-radius);
+  padding:var(--space-group);
+  gap:var(--space-group);
+}
+.after [data-social-card].has-progress{padding-bottom:calc(var(--space-section) + var(--space-action))}
+.after [data-social-card] :is(.invite-actions,.actions){gap:var(--action-gap)}
+.after .notification-popover.glass{--popover-inset:var(--space-panel)}
+.after .notification-popover .popover-heading{padding:var(--space-group) var(--popover-inset)}
+.after .notification-popover .popover-content{padding:var(--popover-inset)}
+.after .empty:has(> .empty-icon [data-label-size]){
+  border:0;background:transparent;display:grid;justify-items:center;gap:var(--space-group);
+  padding:var(--space-section) var(--space-panel);
+  & > :is(.empty-icon,h1,h2,p){margin:0}
+  & > p{color:var(--muted);line-height:var(--leading-normal);max-width:48ch}
+}
+
+.after [data-icon-size="badge"] { inline-size:14px!important; block-size:14px!important; flex:none }
+.after [data-label-size="badge"] { --label-mark-size:14px; --label-size:11px; --label-weight:700; --label-gap-default:4px; --label-gap-button:3px; --label-gap-field:7px; --label-link-gap:2px; --label-chevron-stroke:3.5; --label-chevron-size:14.406px; --label-chevron-offset:-2.352px }
+.after [data-action="badge"] { --glyph-size:14px; --button-glyph-stroke:3; --button-icon-label-gap:3px; --button-label-size:11px; --button-label-weight:700 }
+
+.after [data-icon-size="small"] { inline-size:16px!important; block-size:16px!important; flex:none }
+.after [data-label-size="small"] { --label-mark-size:16px; --label-size:11.5px; --label-weight:750; --label-gap-default:5px; --label-gap-button:4px; --label-gap-field:8px; --label-link-gap:2px; --label-chevron-stroke:3.5; --label-chevron-size:15.061px; --label-chevron-offset:-2.550px }
+.after [data-action="small"] { --glyph-size:16px; --button-glyph-stroke:2.7; --button-icon-label-gap:4px; --button-label-size:11.5px; --button-label-weight:750 }
+
+.after [data-icon-size="regular"] { inline-size:18px!important; block-size:18px!important; flex:none }
+.after [data-label-size="regular"] { --label-mark-size:18px; --label-size:12px; --label-weight:800; --label-gap-default:6px; --label-gap-button:5px; --label-gap-field:9px; --label-link-gap:2px; --label-chevron-stroke:3.5; --label-chevron-size:15.716px; --label-chevron-offset:-2.748px }
+.after [data-action="regular"] { --glyph-size:18px; --button-glyph-stroke:2.7; --button-icon-label-gap:5px; --button-label-size:12px; --button-label-weight:800 }
+
+.after [data-icon-size="large"] { inline-size:28px!important; block-size:28px!important; flex:none }
+.after [data-label-size="large"] { --label-mark-size:28px; --label-size:14px; --label-weight:850; --label-gap-default:6px; --label-gap-button:5px; --label-gap-field:9px; --label-link-gap:2px; --label-chevron-stroke:3.5; --label-chevron-size:18.335px; --label-chevron-offset:-3.539px }
+.after [data-action="large"] { --glyph-size:28px; --button-glyph-stroke:2.5; --button-icon-label-gap:5px; --button-label-size:14px; --button-label-weight:850 }
+
+.after [data-icon-size="heading"] { inline-size:28px!important; block-size:28px!important; flex:none }
+.after [data-label-size="heading"] { --label-mark-size:28px; --label-size:20px; --label-weight:800; --label-gap-default:8px; --label-gap-button:7px; --label-gap-field:11px; --label-link-gap:2px; --label-chevron-stroke:2.5; --label-chevron-size:28.000px; --label-chevron-offset:-7.042px }
+
+/* Button owns its geometry, ink, motion and focus. Shared tint and material tokens remain in proposal.css. */
+/* Button dimensions and ink scale. Keep both finishes on the same tokens. */
+.after [data-action]{
+  --action-size:var(--action-regular);
+  --action-pad:calc(var(--segment-padding-inline) + var(--segment-inset));
+  --button-label-size:var(--text-sm);
+  --button-label-weight:800;
+}
+.after [data-action=badge]{
+  --action-size:var(--action-badge);
+  --action-pad:var(--action-gap);
+  --action-pad-block:0px;
+  --button-label-size:11px;
+  --button-label-weight:700
+}
+.after [data-action=small]{
+  --action-size:var(--action-small);
+  --action-pad:var(--segment-padding-inline);
+  --button-label-size:11.5px;
+  --button-label-weight:750
+}
+.after [data-action=large]{
+  --action-size:var(--action-large);
+  --icon-pill-extra:0px;
+  --button-label-weight:850
+}
+.after [data-action]{
+  box-sizing:border-box;scale:none!important;gap:var(--action-gap)!important;border:0!important;
+  min-height:var(--action-size)!important;padding:var(--action-pad-block,var(--control-pad-block)) var(--action-pad)!important;border-radius:var(--action-radius)!important;
+  & svg:not(.shimmer-definition,[data-icon-size]){width:var(--glyph-size)!important;height:var(--glyph-size)!important}
+  &[data-glyph]{
+    --glyph-width:calc(var(--action-size) + var(--icon-pill-extra));
+    min-width:var(--glyph-width)!important;width:var(--glyph-width)!important;height:var(--action-size)!important;
+    padding:0!important;justify-content:center
+  }
+}
+/* The rail paints one shared surface behind these Clear Buttons. The
+   Button still owns the size, hit area, ink and actual activation. */
+.after [data-action][data-segment-option]{
+  flex:none;
+  background:transparent!important;
+  transform:none!important;
+  white-space:nowrap;
+}
+/* Content widths may grow. Keep the shell heights and icon-only geometry. */
+.after [data-action] :is(.action-copy-ink,.badge-value){
+  font-size:var(--button-label-size);font-weight:var(--button-label-weight);text-align:center
+}
+.after [data-action]:has(.button-ink :is(.with-action-icon,[data-label-content=both])){
+  gap:var(--button-icon-label-gap)!important;
+  padding-inline-start:calc(var(--action-size) * 2 / 7)!important
+}
+/* A text-only badge gets the same breathing room on both sides. */
+.after [data-action=badge]:has(.button-ink :is(.action-copy-ink,[data-label-content=text])):not(:has(.button-ink :is(.with-action-icon,[data-label-content=both]))){
+  padding-inline:calc(var(--action-pad) + var(--space-inset))!important
+}
+.after [data-action=badge]:has(.button-ink :is(.with-action-icon,[data-label-content=both])){
+  padding-inline-end:calc(var(--action-pad) + var(--space-inset))!important
+}
+.after [data-action] .button-ink svg:not(.coast-icon-filled,.shimmer-definition,[data-icon-size]){stroke-width:var(--button-glyph-stroke)}
+.after [data-action] svg:not(.coast-icon-filled,.shimmer-definition,[data-icon-size]) [stroke-width][stroke="currentColor"]{
+  stroke-width:var(--button-glyph-stroke)
+}
+
+/* A circle uses the same height as its pill with no extra width. */
+.after [data-action][data-glyph][data-icon-shape=circle]{--icon-pill-extra:0px}
+.after [data-action][data-glyph][data-icon-shape=pill]{--icon-pill-extra:calc(2 * var(--segment-inset))}
+/* A horizontal row action uses the Regular glyph without the padded Button
+   shell. The invisible 24px minimum target stays with the actual Button. */
+.after [data-owned-button][data-field-group-control][data-action=regular][data-glyph]{
+  --action-size:max(var(--glyph-size),var(--field-action-hit-size));
+  --action-pad:0px;
+  --action-pad-block:0px;
+}
+
+/* A held button keeps the same Glass highlights as hover and focus. */
+.after [data-action][data-finish=glass]:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static],[data-feedback=none]){
+  --edge-boost:var(--glass-hover-edge-boost)
+}
+/* Ink opacity lives here, not on the shell or its overlay. */
+.after [data-action] {
+  --button-ink-opacity:var(--control-ink-rest-opacity);
+  --button-grip-motion:var(--control-ink-release-motion);
+  opacity:1!important;
+  & > .glass-button-content {opacity:1!important}
+}
+.after [data-action][data-segment-option] {--button-ink-opacity:var(--segment-rest-ink,var(--control-ink-rest-opacity))}
+.after [data-action] .button-ink {
+  display:inline-flex;min-width:0;gap:inherit;align-items:center;justify-content:inherit;
+  transition:filter var(--button-grip-motion),opacity var(--action-feedback);
+  --label-standalone-opacity:1;
+  --content-ink-opacity:var(--button-ink-opacity);
+  &:not(:has(.content-shimmer)){opacity:var(--button-ink-opacity)}
+}
+.after [data-action]:is(:hover:not([data-field-star]),[data-field-star-hover],.pin-hover,:where([data-button-preview=pin-hover]) [data-owned-button],
+  :where([data-segment-track]) > [data-indicator][data-segment-option]):not(:disabled,[aria-disabled=true],[data-feedback=none]),
+.after [data-action]:is(:focus-visible,[aria-current=page],[data-segment-selected],.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button],[aria-pressed=true],[aria-expanded=true]:not([data-disclosure-motion=turn]),[data-button-active]):not(:disabled,[aria-disabled=true],[data-static]){
+  --button-ink-opacity:var(--control-ink-hover-opacity);
+}
+.after [data-action]:is(:active,.pin-press,:where([data-button-preview=pin-press]) [data-owned-button],
+  :where([data-segment-preview="pressed"]) [data-segment-copy="0"][data-segment-item="1"],
+  :where([data-pill-pressed]) > [data-indicator][data-segment-option],
+  :where(.menu-rating:active) [data-field-star-hover]):not(:disabled,[aria-disabled=true],[data-static],[data-feedback=none],[data-field-star]:not([data-field-star-hover],:focus-visible)){
+  --button-grip-motion:var(--control-ink-press-motion);
+  --button-ink-opacity:var(--control-ink-pressed-opacity);
+  & .button-ink {filter:blur(var(--control-ink-press-blur))}
+}
+.after [data-action]:is(:disabled,[aria-disabled=true],[aria-busy=true]){--button-ink-opacity:var(--control-ink-inactive-opacity)}
+/* A chosen reaction remains prominent. Other reactions still work normally. */
+.after :where([data-field-action-group]:not(:hover,:has(:focus-visible)):has([data-field-reaction]:is([aria-pressed=true],[aria-checked=true])))
+  [data-owned-button][data-field-reaction]:not(:is([aria-pressed=true],[aria-checked=true])){
+  --button-ink-opacity:var(--control-ink-inactive-opacity);
+}
+@media(prefers-reduced-motion:reduce){
+  .after [data-action] .button-ink{transition:none}
+}
+
+/* Standalone buttons use the hover treatment for focus, not a ring.
+   Keep a minimal foreground cue with feedback off and respect forced colours. */
+.after [data-action]:is(:focus-visible,.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static]){
+  outline:none!important
+}
+@media(forced-colors:active),(prefers-contrast:more){
+  .after [data-action]:is(:focus-visible,.pin-focus,:where([data-button-preview=pin-focus]) [data-owned-button]):not(:disabled,[aria-disabled=true],[data-static]){
+    outline:2px solid currentColor!important
+  }
+}
+
+/* Persistent state is not hover: hold the fill without holding scale or press blur. */
+.after [data-owned-button] {
+  --button-state-color:var(--white);
+  &.control-danger {
+    --button-state-color:var(--danger);
+    --button-hover-fill:color-mix(in srgb,var(--danger) var(--button-state-opacity,var(--control-hover-opacity)),transparent);
+    --button-pressed-fill:color-mix(in srgb,var(--danger) var(--control-pressed-opacity),transparent);
+  }
+  &:is([aria-pressed=true],[aria-expanded=true]:not([data-disclosure-motion=turn]),[data-button-active]):not(:disabled,[aria-disabled=true]) {
+    --button-persistent-fill:color-mix(in srgb,var(--button-state-color) var(--button-state-opacity),transparent);
+    &[data-finish=clear]:not([data-field-group-control]) { background:var(--interaction-tint)!important }
+  }
+  &:is([aria-pressed=true],[aria-expanded=true]:not([data-disclosure-motion=turn]),[data-button-active]) {
+    --button-state-opacity:var(--control-hover-opacity);
+    --button-hover-fill:color-mix(in srgb,var(--button-state-color) var(--control-emphasized-hover-opacity),transparent);
+  }
+}
+
+
+/* Disclosure turns its glyph, never the glass face or the click target. */
+.after [data-disclosure-motion=turn] > .glass-button-content {
+  display:grid;place-items:center;inline-size:100%;block-size:100%;
+}
+.after [data-disclosure-motion=turn] .glass-button-content svg:not(.shimmer-definition) {
+  rotate:0deg; transform-origin:center;
+}
+.after [data-disclosure-motion=turn][aria-expanded=true] .glass-button-content svg:not(.shimmer-definition) {
+  rotate:90deg;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .after [data-disclosure-motion=turn] .glass-button-content svg:not(.shimmer-definition) {transition:rotate var(--fast) var(--ease)}
+}

@@ -1,0 +1,46 @@
+<!-- The frame every demo stands in: the app in the middle, places on the left, the hub on the right,
+     search in the top middle and the pill in the corner. -->
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
+  import { makeMoves, setMoves } from '../../system/feel'; import { feels } from '../../system/trail.svelte'; import Pages from '../../system/Pages.svelte';
+  import Button from '../../components/Button.svelte'; import Label from '../../components/Label.svelte';
+  import { setHub, setNav, type Nav, type Page as Side } from '../sidebar/system/hub.svelte';
+  import { Coast, setCoast, takes, type Page } from './coast.svelte';
+  import Places from './frame/Places.svelte'; import Command from './frame/Command.svelte'; import Pill from './frame/Pill.svelte'; import HubSide from './frame/HubSide.svelte'; import Rail from './frame/Rail.svelte'; import Picker from './frame/Picker.svelte'; import Controls from './frame/Controls.svelte'; import AppPage from './pages/AppPage.svelte';
+  const coast = new Coast(), moves = makeMoves(feels.push), query = new URLSearchParams(location.search);
+  setCoast(coast); setHub(coast); setMoves(() => moves); onDestroy(() => coast.stop());
+  // The exploration parts ask for sidebar pages. Out here the same things open as full pages.
+  const full = (p: Side): Page => p.kind === 'title' ? { kind: 'title', id: p.id } : p.kind === 'friend' ? { kind: 'person', id: p.id } : p.kind === 'party' ? { kind: 'title', id: 'night-ferry' } : p.kind === 'inbox' ? { kind: 'activity' } : p.kind === 'profiles' ? { kind: 'person', id: coast.profile } : p;
+  setNav({ go: (p: Side, e?: Event) => coast.app.go(full(p), e), back: () => coast.app.back(), home: () => coast.app.home() } as unknown as Nav);
+  let width = $state(innerWidth), top = $state(0);
+  const phone = $derived(width < 768), SIDE = 408;
+  coast.take = takes.find(t => t.id === location.hash.slice(1)) ?? takes[0];
+  if (query.has('places')) coast.left = true; if (query.has('hub')) coast.right = true;
+  // Places floats over the page, so only the hub takes room from it.
+  const R = $derived(phone ? 0 : coast.right ? SIDE - 24 : coast.take.slim === 'pill' ? 0 : 56);
+  // Search stays in the middle of the window until the hub would cover it, then in the middle of what is left.
+  const LEFT = 190, tight = $derived(!phone && coast.right && width - 2 * SIDE < 280), free = $derived(width - SIDE - LEFT);
+  const middle = $derived(phone ? Math.max(0, width - 64 - 16 - 8 - coast.pill) : tight ? Math.max(48, free) : Math.max(180, width - 2 * (coast.right ? SIDE : 230) - 32));
+  // One thing happens on its own, once, so the pill gets to speak.
+  const hello = setTimeout(() => { if (!coast.right && !coast.finding && !query.has('quiet')) coast.say({ art: 'winterkeep', text: 'Winterkeep is ready', line: 'You asked for it on Monday', go: { kind: 'requests' } }); }, 6000); onDestroy(() => clearTimeout(hello));
+</script>
+<svelte:window bind:innerWidth={width} onhashchange={() => coast.take = takes.find(t => t.id === location.hash.slice(1)) ?? coast.take} />
+<div class="demo" style={moves.css} style:--slide="0px" style:--shift="0px" style:--mid={tight ? `${LEFT + free / 2 - 8}px` : '50%'} style:--right={`${R}px`} style:--room={`calc(100vw - 2 * var(--page) - ${R}px)`} style:--middle={`${middle}px`} style:--l={coast.amount.left} style:--r={coast.amount.right}>
+  <main inert={phone && (coast.left || coast.right) || coast.picking}><Pages trail={coast.app} solid onscroll={y => top = y}>{#snippet children(page)}<AppPage {page} {phone} />{/snippet}</Pages></main>
+  {#if top > 24}<div class="haze"><ProgressiveBlur edge="top" size="100%" radius={12} steps={3} tint="black" tintOpacity={.5} /></div>{/if}
+  <header class="corner" inert={coast.picking}>
+    {#if coast.app.deep}<span in:moves.pop><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => coast.app.back()} /></span>{/if}
+    <span class="menu" class:gone={coast.left} inert={coast.left}><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'menu', label: 'Places' }} onclick={() => coast.left = true} />{#if !phone && !coast.app.deep}<Label icon="coast" text="Coast" scale="large" />{/if}</span>
+  </header>
+  <Command {phone} away={phone && (coast.left || coast.right) || coast.picking} squeezed={phone && middle < 72} />
+  <Rail {phone} /><Places /><HubSide /><Pill {phone} />
+  {#if coast.picking}<Picker />{/if}
+  {#if !query.has('bare')}<Controls {phone} />{/if}
+</div>
+<style>
+  @media (max-width: 767px) { .demo :global(.shell[data-side=left]) { width: 100%; } }
+  .demo { position: fixed; inset: 0; background: #000; --veil: 150%; } .demo :global(.shell[data-side=left]) { --hub-width: 336px; } .demo :global(.shell[data-side=right]) { --veil: 136%; } main { position: absolute; inset: 0; } .haze { position: fixed; inset: 0 0 auto; height: 104px; z-index: 11; pointer-events: none; }
+  .corner { position: fixed; z-index: 12; top: 24px; left: var(--page); display: flex; align-items: center; gap: 12px; } .menu { display: flex; align-items: center; gap: 12px; transition: opacity var(--action-feedback); } .gone { opacity: 0; }
+  @media (max-width: 767px) { .corner { top: 20px; left: 16px; } .corner > span + .menu { display: none; } }
+</style>

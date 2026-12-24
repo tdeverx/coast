@@ -1,0 +1,25 @@
+<!-- Not part of Coast: flip between takes, and between the things still being decided. -->
+<script lang="ts">
+  import Button from '../../../components/Button.svelte'; import SegmentedControl from '../../../components/SegmentedControl.svelte'; import Field from '../../../components/Field.svelte'; import FieldItem from '../../../components/FieldItem.svelte'; import { liquidGlass } from '../../../components/internal/glass.ts'; import { useMoves } from '../../../system/feel'; import { takes, useCoast, type CoverKind, type Take } from '../coast.svelte';
+  let { phone }: { phone: boolean } = $props(); const coast = useCoast(), moves = useMoves(); let open = $state(false), said = 0, box: HTMLElement;
+  const choose = (t: Take) => { coast.unfolded = coast.picking = false; coast.side.home(); coast.take = t; history.replaceState(null, '', `#${t.id}`); };
+  const kinds: [CoverKind, string][] = [['film', 'Films'], ['show', 'Shows'], ['season', 'Seasons'], ['episode', 'Episodes'], ['album', 'Albums'], ['book', 'Books'], ['comic', 'Comics'], ['game', 'Games']];
+  const news = [{ who: 'bea', text: 'Bea wants to be friends', line: 'Knows Mira and Ana', go: { kind: 'activity' } }, { who: 'mira', art: 'saltglass', text: 'Mira loved your rating', line: 'Saltglass, 9 out of 10', go: { kind: 'friend', id: 'mira' } }, { art: 'kestrel-station', text: 'Kestrel Station is on', line: 'S3 E7, just now', go: { kind: 'title', id: 'kestrel-station' } }] as const;
+  function tell() { const n = news[said++ % news.length]; open = false; coast.right = false; coast.say({ ...n, ask: n.text.startsWith('Bea') ? coast.asks.find(a => a.id === 'bea') : undefined }); }
+</script>
+<svelte:window onpointerdown={e => { if (open && !box.contains(e.target as Node)) open = false; }} />
+<div class="controls" class:phone bind:this={box}>
+  {#if open}<div class="card scroller" in:moves.pop out:moves.pop>
+    {#if !phone}<p>{coast.take.line}</p>{/if}
+    <section><h3>The hub is</h3><SegmentedControl label="The hub is" value={coast.take.home} onchange={v => coast.take = { ...coast.take, home: v as Take['home'] }} options={[{ value: 'rows', label: 'One list' }, { value: 'tabs', label: 'Tabs' }, { value: 'now', label: 'A timeline' }]} /></section>
+    <section><h3>Switching profile</h3><SegmentedControl label="Switching profile" value={coast.take.faces} onchange={v => coast.take = { ...coast.take, faces: v as Take['faces'] }} options={[{ value: 'line', label: 'In a line' }, { value: 'page', label: 'A page' }, { value: 'unfold', label: 'Unfolds' }, { value: 'full', label: 'Full' }]} /></section>
+    {#if !phone}<section><h3>The slim bar</h3><SegmentedControl label="The slim bar" value={coast.take.slim} onchange={v => coast.take = { ...coast.take, slim: v as Take['slim'] }} options={[{ value: 'pops', label: 'Pops out' }, { value: 'opens', label: 'Opens hub' }, { value: 'pill', label: 'Only the pill' }]} /></section>{/if}
+    <section class="try"><Button actionSize="small" contentSpec={{ text: 'Send a notification', icon: 'bell' }} onclick={tell} /><Button actionSize="small" contentSpec={{ text: coast.music ? 'Stop the music' : 'Play music', icon: 'volume' }} onclick={() => { if (coast.music) coast.music = null; else coast.play('hollow-tide'); }} /><Button actionSize="small" contentSpec={{ text: coast.busy ? 'Quiet night' : 'Busy night', icon: 'friends' }} onclick={() => coast.setBusy(!coast.busy)} /></section>
+    <section><h3>Covers in the hero</h3><Field>{#each kinds as [k, name] (k)}<FieldItem toggle label={name} bind:checked={coast.covers[k]} />{/each}</Field></section>
+  </div>{/if}
+  <div class="bar"><i use:liquidGlass={{ variant: 'clear' }}></i><SegmentedControl label="Take" value={coast.take.id} onchange={v => choose(takes.find(t => t.id === v)!)} options={takes.map(t => ({ value: t.id, label: t.name }))} /><Button actionSize="small" iconShape="circle" finish="clear" contentSpec={{ icon: 'sliders', label: 'What is different, and what is still open' }} onclick={() => open = !open} /></div>
+</div>
+<style>
+  .controls { position: fixed; z-index: 90; left: 50%; bottom: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 8px; } .bar { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 99px; } .bar i { position: absolute; inset: 0; border-radius: inherit; background: rgb(12 14 20 / .72); backdrop-filter: blur(12px); } .bar > :global(:not(i)) { position: relative; }
+  .card { width: min(400px, calc(100vw - 32px)); box-sizing: border-box; max-height: min(640px, calc(100dvh - 104px)); display: grid; gap: 20px; padding: 20px; border-radius: 24px; background: rgb(14 16 22 / .97); box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .6); transform-origin: 50% 100%; } p { font: 650 14px/20px var(--font-sans); } section { display: grid; gap: 8px; justify-items: start; } h3 { font: var(--detail); color: var(--quiet-ink); } .try { display: flex; flex-wrap: wrap; } .try > :global(*) { width: auto !important; } section > :global(.field), section > :global(:last-child:not(.segmented-control)) { width: 100%; }
+</style>

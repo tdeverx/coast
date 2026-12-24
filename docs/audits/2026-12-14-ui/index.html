@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Coast · UI review</title>
+  <link rel="icon" href="../../../static/coast-mark.png">
+  <link rel="stylesheet" href="review.css">
+  <script defer src="field-feedback-policy.js"></script>
+  <script defer src="field-preview.js"></script>
+  <script defer src="inventory.js"></script>
+  <script defer src="review-families.js"></script><script defer src="proposals.js"></script>
+  <script defer src="examples.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main-content">Skip to content</a>
+  <header class="top">
+    <button class="outline" id="prev" aria-label="Previous item" title="Previous item"><span data-icon="left"></span></button>
+    <select id="component-picker" aria-label="Choose inventory item"></select>
+    <nav id="modes" aria-label="Inventory views">
+      <a href="?view=inventory#Button" data-mode="inventory">New UI</a>
+      <a href="migrations.html" data-mode="migrations">Old UI</a>
+      <a href="register.html">Register</a>
+      <a href="/materials/">Liquid glass</a>
+      <a href="/materials/?view=blur">Progressive blur</a>
+    </nav>
+    <button class="outline" id="next" aria-label="Next item" title="Next item"><span data-icon="right"></span></button>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <h1 id="title" class="sr-only"></h1>
+    <div class="review-grid">
+      <div class="review-controls">
+        <div id="toolbar" class="examples-toolbar">
+          <div id="preview-controls"></div>
+          <select id="choose-role" aria-label="Style and proposed size" hidden></select>
+          <button id="styles" aria-controls="roles" aria-expanded="false" hidden>All styles</button>
+        </div>
+        <section id="motion-tools" aria-label="Animation playback" hidden>
+          <b id="timing"></b>
+          <button id="play-motion" class="outline">Play</button>
+          <label><input id="slow" type="checkbox"> ¼ speed</label>
+          <label><input id="reduce" type="checkbox"> Reduce motion</label>
+        </section>
+        <div id="button-options" hidden>
+          <label><input id="button-glass" type="checkbox" role="switch" checked> Glass finish</label>
+          <label><input id="button-circles" type="checkbox" role="switch"> Circle icon buttons</label>
+          <label><input id="button-feedback" type="checkbox" role="switch" checked> Interaction feedback</label>
+          <label><input id="button-destructive" type="checkbox" role="switch"> Destructive intent</label>
+        </div>
+        <div id="label-options" role="group" aria-label="Label options" hidden>
+          <div class="preview-group">
+            <span id="label-mode-caption" class="preview-label">Label mode</span>
+            <div class="preview-options" role="group" aria-labelledby="label-mode-caption">
+              <button type="button" data-label-mode="plain" aria-pressed="true">Plain</button>
+              <button type="button" data-label-mode="link" aria-pressed="false">Link</button>
+            </div>
+          </div>
+          <div class="preview-group" id="label-spacing-options">
+            <span id="label-spacing-caption" class="preview-label">Icon–text spacing</span>
+            <div class="preview-options" role="group" aria-labelledby="label-spacing-caption">
+              <button type="button" data-label-spacing="default" aria-pressed="true">Default</button>
+              <button type="button" data-label-spacing="button" aria-pressed="false">Button</button>
+              <button type="button" data-label-spacing="field" aria-pressed="false">Field</button>
+            </div>
+          </div>
+          <div class="preview-group" id="label-placement-options">
+            <span id="label-placement-caption" class="preview-label">Icon placement</span>
+            <div class="preview-options" role="group" aria-labelledby="label-placement-caption">
+              <button type="button" data-label-placement="leading" aria-pressed="true">Leading</button>
+              <button type="button" data-label-placement="trailing" aria-pressed="false">Trailing</button>
+            </div>
+          </div>
+          <div class="preview-group">
+            <span id="label-state-caption" class="preview-label">States</span>
+            <div class="preview-options" role="group" aria-labelledby="label-state-caption">
+              <button type="button" data-label-state="rest" aria-pressed="true">Rest</button>
+              <button type="button" data-label-state="hover" aria-pressed="false" hidden>Hover</button>
+              <button type="button" data-label-state="pressed" aria-pressed="false" hidden>Pressed</button>
+              <button type="button" data-label-state="busy" aria-pressed="false">Busy</button>
+            </div>
+          </div>
+          <label><input id="label-danger" type="checkbox" role="switch"> Danger ink</label>
+        </div>
+        <section id="field-options" aria-label="Field options" hidden>
+          <div class="preview-group">
+            <span id="field-kind-caption" class="preview-label">Input type</span>
+            <div class="preview-options" id="field-kinds" role="group" aria-labelledby="field-kind-caption"></div>
+          </div>
+          <div id="field-text-options" class="field-text-options">
+            <label class="field-label-editor">Text behavior
+              <select id="field-text-format" aria-label="Text behavior">
+                <option value="text">Plain text</option>
+                <option value="email">Email</option>
+                <option value="password">Password</option>
+                <option value="url">URL</option>
+                <option value="search">Search</option>
+                <option value="number">Number</option>
+              </select>
+            </label>
+            <div id="field-mask-option" class="field-option-toggles" hidden>
+              <label><input id="field-mask" type="checkbox" role="switch" checked> Hide characters</label>
+            </div>
+          </div>
+          <div class="field-option-toggles" id="field-multiline-option"><label><input id="field-multiline" type="checkbox" role="switch"> Allow multiple lines</label></div>
+          <div id="field-picker-options" class="preview-group" role="group" aria-label="Picker options" hidden>
+            <span id="field-picker-placement" class="preview-label">Picker placement</span>
+            <div class="preview-options" role="group" aria-labelledby="field-picker-placement">
+              <button type="button" data-field-picker-placement="pinned" aria-pressed="true">Pinned</button>
+              <button type="button" data-field-picker-placement="centered" aria-pressed="false">Centred</button>
+            </div>
+            <div class="field-option-toggles"><label><input id="field-picker-editable" type="checkbox" role="switch"> Editable value</label></div>
+          </div>
+          <div id="field-action-layout-options" class="preview-group" hidden>
+            <span class="preview-label" id="field-action-layout">Action group layout</span>
+            <div class="preview-options" role="group" aria-labelledby="field-action-layout">
+              <button type="button" data-field-action-layout="field" aria-pressed="true">Field</button>
+              <button type="button" data-field-action-layout="menu" aria-pressed="false">Menu</button>
+            </div>
+          </div>
+          <div id="field-actions-options" class="preview-group" hidden>
+            <span class="preview-label" id="field-action-examples">Action group example</span>
+            <div class="preview-options" role="group" aria-labelledby="field-action-examples">
+              <button type="button" data-field-action-example="rating" aria-pressed="true">Rating</button>
+              <button type="button" data-field-action-example="reaction" aria-pressed="false">Reaction</button>
+              <button type="button" data-field-action-example="main" aria-pressed="false">Main actions</button>
+            </div>
+          </div>
+          <div class="field-option-toggles" id="field-group-option"><label><input id="field-grouped" type="checkbox" role="switch"> Group rows</label></div>
+          <label class="field-label-editor">Label text <input id="field-label-text" type="text" placeholder="Use the input’s default" maxlength="80"></label>
+          <div class="field-option-toggles" role="group" aria-label="Field content">
+            <label><input id="field-show-label" type="checkbox" role="switch" checked> Show label</label>
+            <label><input id="field-leading-icon" type="checkbox" role="switch" checked> Leading icon</label>
+            <label><input id="field-optional" type="checkbox" role="switch"> Optional note</label>
+            <label><input id="field-required" type="checkbox" role="switch"> Required</label>
+          </div>
+          <div class="preview-group" id="field-validation-options">
+            <span class="preview-label" id="field-validity-caption">Validation</span>
+            <div class="field-option-toggles" role="radiogroup" aria-labelledby="field-validity-caption">
+              <label><input id="field-validation-none" type="radio" name="field-validation" value="none" checked> Off</label>
+              <label><input id="field-validation-info" type="radio" name="field-validation" value="info"> Info</label>
+              <label><input id="field-valid" type="radio" name="field-validation" value="valid"> Valid</label>
+              <label><input id="field-invalid" type="radio" name="field-validation" value="invalid"> Invalid</label>
+            </div>
+          </div>
+        </section>
+        <section id="scale-tools" hidden>
+          <div id="roles" hidden></div>
+        </section>
+      </div>
+      <section id="viewer" aria-label="Proposed preview">
+        <div id="compare"></div>
+      </section>
+      <section id="details" aria-labelledby="changes-title">
+        <h2 id="changes-title">What’s changing</h2>
+        <div id="changes"></div>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to review and compare the proposals.</noscript>
+  </main>
+</body>
+</html>

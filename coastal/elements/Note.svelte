@@ -27,12 +27,12 @@
 
 <div class="note" class:loud data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
-  {#if note.open}<button class="open" type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
+  {#if note.open}<button class="open" data-corner type="button" data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={[note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   <div class="row" data-ends>
   {#if faces.length || note.art || note.icon}<div class="lead">
     {#each faces as face (face.name)}<div class="one"><Media size="control" shape="circle" art={face.art} name={face.name} /></div>{:else}
-      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} /></Surface>{/if}
+      {#if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
     {/each}
     {#if note.done !== undefined}<Ring done={note.done} />{/if}
   </div>{/if}
@@ -56,7 +56,7 @@
     inset: calc(-1 * var(--space-nest));
     padding: 0;
     border: 0;
-    border-radius: var(--corner);
+    --side: var(--height-row);
     background: none;
     pointer-events: auto;
     cursor: pointer;

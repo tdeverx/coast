@@ -1,0 +1,21 @@
+<!-- Left: where you go in Coast, and nothing else. Four doors, one open, tucked into the corner over the page.
+     Press anywhere else, or pick a page, and it is gone. -->
+<script lang="ts">
+  import Shell from '../../sidebar/parts/Shell.svelte'; import Icon, { type IconName } from '../../../components/internal/Icon.svelte'; import { useMoves } from '../../../system/feel'; import { tall, wide } from '../../shared/data'; import { useCoast, type Medium } from '../coast.svelte';
+  const coast = useCoast(), moves = useMoves();
+  const doors: { id: Medium; name: string; icon: IconName; art: string; places: [string, string?][] }[] = [
+    { id: 'watch', name: 'Watch', icon: 'play', art: 'saltglass', places: [['For You'], ['Films', '1,061'], ['Shows', '143'], ['Collections', '38'], ['Discover']] },
+    { id: 'listen', name: 'Listen', icon: 'volume', art: 'hollow-tide', places: [['For You'], ['Albums', '318'], ['Artists', '96'], ['Playlists', '9'], ['Discover']] },
+    { id: 'read', name: 'Read', icon: 'library', art: 'paper-astronomers', places: [['For You'], ['Books', '64'], ['Comics', '211'], ['Discover']] },
+    { id: 'play', name: 'Play', icon: 'gamepad', art: 'emberline', places: [['For You'], ['Games', '143'], ['Discover']] }];
+</script>
+{#if coast.left}<button class="away" type="button" tabindex="-1" aria-label="Close places" onclick={() => coast.left = false}></button>{/if}
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<Shell side="left" label="Places" pages={false}><div class="doors scroller" onclick={e => { if (e.target === e.currentTarget) coast.left = false; }}>{#each doors as d, i (d.id)}{@const open = coast.medium === d.id}<section class:open style:height={open ? `${64 + d.places.length * 40 + 8}px` : '56px'} in:moves.arrive|global={{ i }}><img src={open ? tall(d.art) : wide(d.art)} alt="" /><button class="knob" type="button" aria-expanded={open} onclick={() => { if (!open) coast.visit(d.id, 'For You'); }}><Icon name={d.icon} /><strong>{d.name}</strong></button>
+  {#if open}<nav aria-label={d.name}>{#each d.places as [p, n], j (p)}<button type="button" aria-current={coast.place === p ? 'page' : undefined} onclick={() => { coast.visit(d.id, p); coast.left = false; }} in:moves.arrive={{ i: j + 1, y: 12 }}><span>{p}</span>{#if n}<em class="nums">{n}</em>{/if}</button>{/each}</nav>{/if}</section>{/each}</div></Shell>
+<style>
+  .away { position: fixed; inset: 0; z-index: 19; border: 0; background: none; cursor: default; } .doors { height: 100%; box-sizing: border-box; padding: 20px; display: grid; gap: 8px; align-content: start; overflow-y: auto; }
+  section { position: relative; border-radius: 24px; overflow: hidden; transition: height var(--move); } section::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), inset 0 1.5px 1px -.5px rgb(255 255 255 / .5); } img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale var(--move), filter var(--action-feedback); filter: brightness(.72); } section:hover img { scale: 1.04; filter: brightness(.9); } .open img { filter: brightness(1); } .open::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 5%, rgb(0 0 0 / .72) 80%); }
+  .knob { position: absolute; z-index: 2; inset: 0 0 auto; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border: 0; background: none; cursor: pointer; text-shadow: 0 1px 12px rgb(0 0 0 / .6); } .knob strong { font: 850 22px/28px var(--font-sans); letter-spacing: -.03em; } .knob :global(svg) { width: 20px; height: 20px; }
+  nav { position: absolute; z-index: 2; inset: auto 8px 8px; display: grid; } nav button { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; border: 0; background: none; border-radius: 16px; cursor: pointer; font: 650 15px/20px var(--font-sans); color: rgb(255 255 255 / .85); transition: background var(--action-feedback); } nav button:hover { background: rgb(255 255 255 / .1); } nav [aria-current] { background: rgb(255 255 255 / .18); color: #fff; box-shadow: inset 0 .5px 0 rgb(255 255 255 / .4); } em { font: var(--detail); opacity: .8; }
+</style>

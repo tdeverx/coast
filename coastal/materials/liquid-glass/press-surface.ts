@@ -7,6 +7,9 @@ function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
   return `translate3d(${x + (width - w) / 2}px,${y + (height - h) / 2}px,0) scale(${width / w},${height / h})`;
 }
 
+/** How far along something lets go: the thread of a piece that pulls away, and glass that changes size. */
+export const SNAPS = 0.9;
+
 type Touch = { nudge(x: number, y: number, hit?: boolean): void };
 const touches = new WeakMap<Element, Touch>();
 /** The touch of a glass surface, for what bumps into it. Glass that does not answer a hand has none. */

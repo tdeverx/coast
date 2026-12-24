@@ -9,7 +9,7 @@
   import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, pressed, expanded, disabled = false, busy = false, interactive, connected, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, pressed, expanded, disabled = false, busy = false, interactive, connected, onjoin, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -36,6 +36,8 @@
     interactive?: boolean;
     /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. Left out, it does neither. Only for glass. */
     connected?: boolean;
+    /** It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. */
+    onjoin?: () => void;
     /** Makes it a button. Every surface then answers the pointer the same way. */
     onclick?: (event: MouseEvent) => void;
     /** With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. */
@@ -59,11 +61,11 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} {disabled} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if material !== 'fill' && material !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? !!onclick} {connected} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? !!onclick} {connected} {onjoin} data-answer={answer.steps || undefined} options={drawn(material, edge, undefined, tint)}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={answer.steps || undefined} class="coastal-surface" data-body data-corner data-material={material} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} aria-label={holds ? undefined : label} aria-pressed={holds ? undefined : pressed} aria-expanded={holds ? undefined : expanded} aria-busy={busy || undefined} aria-disabled={busy || undefined} disabled={(button && disabled) || undefined} onclick={button ? press : undefined} role={button ? 'button' : undefined} type={button ? 'button' : undefined}>{@render inside()}</svelte:element>

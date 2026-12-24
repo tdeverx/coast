@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI register · Coast</title><link rel="stylesheet" href="review.css">
+<script defer src="field-preview.js"></script><script defer src="inventory.js"></script><script defer src="review-families.js"></script><script defer src="proposals.js"></script>
+<script defer src="inventory-register.js"></script><script defer src="register-view.js"></script></head>
+<body>
+<header class="register-header"><nav aria-label="Inventory views"><a href="index.html?view=inventory#Button">New UI</a><a href="migrations.html">Old UI</a><a href="register.html" aria-current="page">Register</a></nav></header>
+<main class="register">
+  <h1>UI register</h1>
+  <p>Approval, ownership and migration destinations. Everything here is local to the review; nothing has been deployed.</p>
+  <p id="register-count" role="status"></p>
+  <div class="register-filters">
+    <label>Find an item <input type="search" id="register-search" placeholder="Name, owner or file"></label>
+    <label>Show <select id="register-filter" aria-label="Show"><option value="all">Everything</option><option>Approved</option><option>In review</option><option>Reusable candidate</option><option>Owner only</option><option>Feature retained</option><option>Merge</option><option>Reuse</option><option>Local</option><option>Example</option><option>Keep</option></select></label>
+  </div>
+  <p><a href="UI-REGISTER.json">Download JSON</a> · <a href="UI-REGISTER.md">Read the Markdown index</a></p>
+  <div id="register-results"></div>
+</main></body></html>

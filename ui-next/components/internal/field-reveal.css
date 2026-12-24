@@ -1,0 +1,7 @@
+/* Picker and inline grouped disclosure use the same reveal timing. */
+.after {
+  --field-reveal-duration:calc(var(--fast) * 1.7);
+  --field-reveal-ease:cubic-bezier(.28,.76,.32,1);
+  --field-reveal-reverse-ease:cubic-bezier(.68,0,.72,.24);
+  --field-reveal-travel:var(--space-row);
+}

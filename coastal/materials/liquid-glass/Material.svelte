@@ -26,6 +26,8 @@
     dragInset?: number;
     /** One with the nearest glass of its group, or on its own. Left out, it cannot connect. */
     connected?: boolean;
+    /** It has just flowed into its neighbour. */
+    onjoin?: () => void;
     children?: Snippet;
     element?: HTMLElement;
     /** Svelte equivalent of upstream's custom rendered element. Attach the supplied ref to its DOM node. */
@@ -33,7 +35,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, enter = false, dragWithin, dragInset = 12, connected, children,
+    options, as = 'div', href, type, disabled, press, enter = false, dragWithin, dragInset = 12, connected, onjoin, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -66,7 +68,7 @@
       actionPress?.down(event);
     } : attributes.onpointerdown,
   });
-  const connect = connecting(() => !!connected, link, () => scene?.());
+  const connect = connecting(() => !!connected, link, () => scene?.(), () => onjoin?.());
   const attach = (node: HTMLElement) => {
     element = node;
     return () => { if (element === node) element = undefined; };
