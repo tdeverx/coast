@@ -24,3 +24,12 @@ All text. If a role does not fit, the text is in the wrong place.
 On glass the text turns dark when what is behind the glass is light and even, and back again. Icons do the same. Nothing has to be set for it, as long as nothing sets a colour.
 
 `role` is how it looks, `as` is what it means.
+
+| Role | For | Weight |
+| --- | --- | --- |
+| `hero` | The one name a page is about | 800 |
+| `title` | The name of a part of the page, or of something big | 800 |
+| `body` | Names, buttons and facts. What you read first in a row | 650 |
+| `small` | The line under something, usually `quiet` | 500 |
+
+Text is bold unless it only explains something else. What matters less gets smaller and `quiet`, never a weight of its own. There is no role for a long piece of reading yet, `body` is too heavy for more than two lines.
