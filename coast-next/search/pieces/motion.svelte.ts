@@ -27,12 +27,12 @@ export function useArrivals() {
         return on;
       });
     }),
-    /** Whenever `when` changes, the element goes from the size, corner and place it had to the ones it now wants. */
+    /** Whenever `when` changes, the element goes from the size and corner it had to the ones it now wants. */
     grows(element: () => HTMLElement | undefined, when: () => unknown, move: () => MotionName = () => 'push') {
-      type Size = { width: number; height: number; corner: number; left: number };
+      type Size = { width: number; height: number; corner: number };
       let before: Size | undefined, stop: (() => void) | undefined;
-      const size = (node: HTMLElement): Size => ({ width: node.offsetWidth, height: node.offsetHeight, corner: Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, node.offsetHeight / 2), left: node.offsetLeft - (node.parentElement?.offsetLeft ?? 0) });
-      const set = (node: HTMLElement, value?: Size) => { node.style.width = value ? `${value.width}px` : ''; node.style.height = value ? `${value.height}px` : ''; node.style.borderRadius = value ? `${value.corner}px` : ''; node.style.marginLeft = value ? `${value.left}px` : ''; };
+      const size = (node: HTMLElement): Size => ({ width: node.offsetWidth, height: node.offsetHeight, corner: Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, node.offsetHeight / 2) });
+      const set = (node: HTMLElement, value?: Size) => { node.style.width = value ? `${value.width}px` : ''; node.style.height = value ? `${value.height}px` : ''; node.style.borderRadius = value ? `${value.corner}px` : ''; };
       $effect.pre(() => { when(); const node = untrack(element); if (node) before = size(node); });
       $effect(() => {
         when();
@@ -45,7 +45,7 @@ export function useArrivals() {
         set(node, from);
         stop = link.run((dt) => {
           const on = stepSpring(clock, dt);
-          set(node, on ? { width: between(from.width, to.width), height: between(from.height, to.height), corner: between(from.corner, to.corner), left: between(from.left, to.left) } : undefined);
+          set(node, on ? { width: between(from.width, to.width), height: between(from.height, to.height), corner: between(from.corner, to.corner) } : undefined);
           return on;
         });
       });

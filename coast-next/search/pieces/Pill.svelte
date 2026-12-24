@@ -1,6 +1,6 @@
 <!--
   The bar itself: one piece of glass. At rest it is a pill at the top left: search, the page you are on and the place it is in. The magnifying glass never changes.
-  It opens into the middle, as the same piece of glass.
+  It opens where it stands, as the same piece of glass, so the magnifying glass stays put.
   Open, it is the field you type in, with everything you can reach under it.
 -->
 <script lang="ts">
@@ -43,6 +43,6 @@
     pointer-events: auto;
     cursor: pointer;
   }
-  :global(.bar-pill[data-open]) { width: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge))); max-width: none; margin-inline: auto; --corner: var(--radius); cursor: auto; }
+  :global(.bar-pill[data-open]) { width: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge))); max-width: none; --corner: var(--radius); cursor: auto; }
   :global(.bar-pill[data-lg-fallback]) { background: var(--fill-shade); }
 </style>
