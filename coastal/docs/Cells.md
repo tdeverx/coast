@@ -6,6 +6,7 @@ Lines that belong together, on one piece of glass. Every `Cell` in it is as roun
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
+| `label` | `string` |  | For a screen reader, when nothing on the page names them. |
 | `material` | `'glass' \| 'fill'` | `'glass'` | A fill is for cells that already stand in glass. |
 | `children` | `Snippet` | required | Each one a `Cell`. |
 
@@ -21,3 +22,5 @@ Lines that belong together, on one piece of glass. Every `Cell` in it is as roun
 ```
 
 One piece of glass for lines that belong together, never one each. Lines that do not belong together go in another `Cells`, `nest` apart.
+
+Several lines to fill in are a form: one `Cells` with a [Field](Field.md) in each. Give it a `label` when nothing on the page names it.

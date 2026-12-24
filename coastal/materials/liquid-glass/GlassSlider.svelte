@@ -170,7 +170,8 @@
     const page = Math.max(unit, (range.max - min) / 10);
     const keys: Record<string, number> = { ArrowRight: shown + rtl * unit, ArrowLeft: shown - rtl * unit,
       ArrowUp: shown + unit, ArrowDown: shown - unit, PageUp: shown + page, PageDown: shown - page, Home: min, End: range.max };
-    if (!Object.hasOwn(keys, e.key)) return;
+    // Coast: in a menu, up and down go to the next line.
+    if (!Object.hasOwn(keys, e.key) || (/^Arrow(Up|Down)$/.test(e.key) && root.closest('[role=menu]'))) return;
     e.preventDefault();
     const next = change(keys[e.key]!);
     onValueCommit?.(next);

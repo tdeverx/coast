@@ -7,6 +7,7 @@
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
   import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
+  import { provideRoom } from '../materials/room';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, disabled = false, busy = false, danger = false, answers = false, interactive, connected, href, submit = false, form, tells = {}, element = $bindable(), onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, or nothing until it answers, for what stands in something that has a body. */
@@ -62,6 +63,7 @@
   const steps = $derived(does ? answer.steps : Math.min(1, answer.steps));
   // What cannot be pressed leaves the ink as it finds it.
   const ink = $derived(does || answers || disabled || busy ? inkOf(steps, disabled || busy) : undefined);
+  provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   // Clear glass has no answer of its own: a tint would take its clearness away.
   const tint = $derived(material === 'glass' ? tintOf(steps, element) : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
@@ -143,6 +145,8 @@
   :global(.coastal-surface[data-holds]) > .inside { position: relative; pointer-events: none; }
   /* Only what is a button itself is pressed instead of it. */
   :global(.coastal-surface[data-holds] .coastal-surface:not([data-press], [data-holds])) { pointer-events: none; }
+  /* While one thing gives way to a shorter one, what is left of it ends at the edge of the glass. */
+  .inside:has(> :global(.swap), > :global(* > .swap)) { overflow: clip; }
   :global(.coastal-surface[data-shape='circle']) > .inside { justify-content: center; padding: 0; }
   :global(.coastal-surface[data-size='panel']) > .inside { --outer-corner: max(0px, calc(var(--corner) - var(--space-gap))); display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-gap); }
   :global(.coastal-surface[data-nest]) > .inside {

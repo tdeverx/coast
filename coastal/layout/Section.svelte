@@ -2,8 +2,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Text from '../elements/Text.svelte';
-  let { title, list = false, children }: {
+  import Link from '../elements/Link.svelte';
+  let { title, href, list = false, children }: {
     title: string;
+    /** The whole of it is there, and the title leads to it. */
+    href?: string;
     /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. */
     list?: boolean;
     children: Snippet;
@@ -11,7 +14,7 @@
 </script>
 
 <section aria-label={title}>
-  <div class="title"><Text as="h2" role="title">{title}</Text></div>
+  <div class="title">{#if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}</div>
   {#if list}<div class="list">{@render children()}</div>{:else}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
   <div class="row" role="group" aria-label={title} tabindex="0">{@render children()}</div>
@@ -20,6 +23,7 @@
 
 <style>
   section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
+  h2 { margin: 0; font: inherit; }
   .title { padding-inline: var(--space-edge); }
   .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-nest); padding-inline: var(--space-edge); }
   .row {

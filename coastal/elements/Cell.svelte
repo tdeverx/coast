@@ -10,9 +10,10 @@
   import { provideLine } from './line';
   import Media from './Media.svelte';
   import Stack from '../layout/Stack.svelte';
+  import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { label, icon, art, line, value, opens = false, pressed, disabled = false, busy = false, danger, hint, href, away = false, menu, keeps = false, one = false, details, open = $bindable(false), onclick, children }: {
+  let { label, icon, art, line, value, opens = false, pressed, disabled = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, details, open = $bindable(false), onclick, children }: {
     label: string;
     icon?: IconName;
     /** A small picture in front, in place of the icon. */
@@ -29,6 +30,8 @@
     busy?: boolean;
     /** Takes something away or cannot be undone. */
     danger?: boolean;
+    /** How it went, in its icon. Only next to words that say it too. */
+    tone?: 'success' | 'warning' | 'danger';
     /** A few words more, shown when a pointer rests on it. */
     hint?: string;
     /** Goes there: a real link. */
@@ -62,7 +65,9 @@
     else if (menu) opener.toggle();
     else if (!keeps) inside?.close();
   } : undefined);
-  const role = $derived(!inside || children ? undefined : pressed === undefined ? 'menuitem' as const : keeps ? 'menuitemcheckbox' as const : 'menuitemradio' as const);
+  /** What it does, at the very end. */
+  const sign = $derived<IconName | undefined>(pressed ? 'check' : details ? 'right' : away ? 'external' : menu && !inside ? 'choose' : opens || menu ? 'right' : undefined);
+  const role = $derived(!inside || children || !(does || href) ? undefined : pressed === undefined ? 'menuitem' as const : keeps ? 'menuitemcheckbox' as const : 'menuitemradio' as const);
   const tells = $derived({
     role, checked: role && role !== 'menuitem' ? pressed : undefined,
     opens: menu ? 'menu' as const : undefined, open: menu ? opener.open : details ? open : undefined, controls: details ? `${id}-more` : undefined,
@@ -79,16 +84,16 @@
   }
 </script>
 
-{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} />{/if}<span class="words"><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
+{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words"><Text>{label}</Text>{#if line}<Text role="small" quiet>{line}</Text>{/if}</span></Stack>{/snippet}
 
 <Surface material="none" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
   <span class="cell" class:held={!!control && !disabled} onclick={control && hand}>
     <span class="name" id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
-    {#if value}<span class="value"><Text quiet>{value}</Text></span>{/if}
+    {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
     {#if children}<span class="end" class:one onkeydown={along}>{@render children()}</span>{/if}
-    {#if pressed}<Icon name="check" />{:else if details}<Icon name="right" turned={open} />{:else if away}<Icon name="external" />{:else if menu && !inside}<Icon name="choose" />{:else if opens || menu}<Icon name="right" />{/if}
+    {#if sign || pressed !== undefined}<Swap what={sign}>{#snippet children(name)}<Icon {name} turned={details ? open : undefined} />{/snippet}</Swap>{/if}
   </span>
 </Surface>
 {#if details}
@@ -100,8 +105,12 @@
   .held { cursor: pointer; }
   .name { flex: 1 1 auto; min-width: 0; }
   .words { min-width: 0; }
-  .words > :global(.text), .value > :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .value { flex: 0 1 auto; min-width: 0; max-width: 50cqw; }
+  .words > :global(.text), .value :global(.text) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .value { flex: 0 1 auto; min-width: 0; }
+  .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
+  /* What someone fills in gets the room, the label only what it needs. */
+  .cell:has(:global([data-fills])) > .name { flex: 0 1 auto; }
+  .cell:has(:global([data-fills])) > .end { flex: 1 1 calc(var(--size-panel) / 2); }
   .end { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
   .more { --high: 0px; height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */

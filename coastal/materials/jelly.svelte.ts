@@ -37,7 +37,7 @@ export function useJelly({ track, view, choices, at, pick }: {
       const node = track();
       if (!node || !machine || !layout || !handle) return false;
       const frame = machine.advance(dt, now);
-      const colour = resolveColor('var(--highlight)', node), rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-shade')) / 100;
+      const colour = resolveColor('var(--highlight)', node), rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
       const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, tabBar: true });
       // The same steps as everything else: on is one, pointed at is one more, held is three.

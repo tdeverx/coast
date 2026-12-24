@@ -225,5 +225,5 @@
   [data-tone='warning'] { color: var(--warning); }
   [data-tone='danger'] { color: var(--danger); }
   .solid { fill: currentColor; }
-  .turns { rotate: var(--turn); }
+  .turns { --turn: 0turn; rotate: var(--turn); }
 </style>

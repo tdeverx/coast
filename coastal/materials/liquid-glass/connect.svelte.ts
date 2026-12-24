@@ -4,7 +4,7 @@ import type { Attachment } from 'svelte/attachments';
 import { createSpring, springSet, springTo, stepSpring } from './vendor';
 import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { motions } from '../../tokens/motion';
-import type { Link } from '../linked.svelte';
+import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { touchOf } from './press-surface';
 import { morphPose, morphScale } from './surface-context';
@@ -16,6 +16,8 @@ const within = (value: number) => Math.min(1, Math.max(0, value));
 /** Slow to shrink away, quick to grow. */
 const grown = (apart: number) => 1 - (1 - within(apart)) ** 2;
 const smooth = (value: number) => value * value * (3 - 2 * value);
+/** What is in it is there only while there is room for it. */
+const there = (apart: number) => smooth(within((apart - 0.25) * 2));
 
 /** Where something is laid out, whatever is moving it at the moment. */
 function placeOf(node: HTMLElement) {
@@ -57,10 +59,12 @@ export function connecting(connected: () => boolean, link: Link, scene: () => Gl
 
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
+      // Only what is in it blurs, the glass takes its shape.
+      for (const inside of node.querySelectorAll<HTMLElement>('[data-coast-liquid-material] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
       const poseAt = (value: number) => ({ x: way.x * (1 - value), y: way.y * (1 - value), scale: grown(value) });
       const styleAt = (value: number) => {
         const { x, y, scale } = poseAt(value);
-        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: String(smooth(within((value - 0.25) * 2))) };
+        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: String(there(value)) };
       };
       // Longer threads on the way, and none left once it stands in its place.
       morphScale.set(node, grown(apart) * (1 + within(1 - apart) * 0.64));

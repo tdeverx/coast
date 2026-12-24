@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
-import { checkFile, checkStyles, greys, iconWeight } from './rules';
+import { checkFile, checkStyles, greys, iconWeight, swapsByHand } from './rules';
 
 const tokens = new Set(['muted', 'opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -78,4 +78,12 @@ test('text and icons let their ink through in one way', () => {
 test('every level of ink is a token', () => {
   const css = readFileSync(join(import.meta.dir, '../tokens/ink.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => found !== '100%')).toEqual([]);
+});
+test('what stands in glass changes in one way', () => {
+  const inside = (text: string, material = 'material="glass"') => swapsByHand(`<Surface ${material}>${text}</Surface>`).length;
+  const bad = ["<Icon name={on ? 'close' : 'left'} />", "<Text>{on ? 'On' : 'Off'}</Text>", '{#if on}<Text>On</Text>{:else}<Text>Off</Text>{/if}', '{#key name}<Text>{name}</Text>{/key}', '<Swap what={name} by="fade">{#snippet children(name)}<Text>{name}</Text>{/snippet}</Swap>', "<Surface><Text>{on ? 'On' : 'Off'}</Text></Surface>", "{#each names as name (name)}<Icon name={on ? 'close' : 'left'} />{/each}"];
+  for (const text of bad) { expect(inside(text)).toBe(1); expect(inside(text, 'material={finish}')).toBe(1); }
+  for (const text of bad.filter((text) => !text.startsWith('<Surface'))) expect(inside(text, '')).toBe(0);
+  expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
+  expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
 });

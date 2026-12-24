@@ -48,7 +48,7 @@
     if (!shown) return;
     // The chosen one, or the first.
     const all = items();
-    (all.find((item) => item.getAttribute('aria-checked') === 'true') ?? all[0])?.focus({ preventScroll: true });
+    (all.find((item) => item.getAttribute('aria-checked') === 'true') ?? all[0] ?? box?.querySelector<HTMLElement>('.list'))?.focus({ preventScroll: true });
   });
 
   /** Under what opened it, or over it where there is more room, and always on the screen. */
@@ -112,9 +112,9 @@
 <div class="menu" class:above role="presentation" bind:this={box} inert={!here} onkeydown={key} {@attach keepPlace} {@attach slide(() => shown, 'carry')}>
   <div class="come" {@attach fade(() => shown)}>
     <Cells>
-      <Swap id={String(levels.length)} what={level} by="fade" fit>
+      <Swap id={String(levels.length)} what={level} fit>
         {#snippet children(now)}
-          <div class="list" role="menu" aria-label={now.label}>
+          <div class="list" role="menu" tabindex="-1" aria-label={now.label}>
             {#if now !== levels[0]}<Cell icon="left" label={now.label} keeps onclick={back} />{/if}
             {@render now.cells()}
           </div>
@@ -127,7 +127,7 @@
 <style>
   .beside { position: absolute; inset: 0; }
   .here { pointer-events: auto; }
-  .menu { position: absolute; width: max-content; visibility: hidden; translate: 0 calc(-1 * var(--space-gap)); pointer-events: auto; }
+  .menu { --room: 100svh; position: absolute; width: max-content; visibility: hidden; translate: 0 calc(-1 * var(--space-gap)); pointer-events: auto; }
   .above { translate: 0 var(--space-gap); }
   .come { opacity: 0; visibility: hidden; }
   .list {

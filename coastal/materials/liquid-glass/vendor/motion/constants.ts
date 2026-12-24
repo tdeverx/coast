@@ -1,7 +1,9 @@
 /** UiUi response periods are in seconds. Distances use CSS pixels. */
 export const press = { pullLimit: 32, actionLimit: 4,
   /** Coast: how much something grows under a pointer, as a share of its size and never more than a press gives it. */
-  hover: 0.08 } as const;
+  hover: 0.08,
+  /** Coast: up and down the way the reference lifts its own small glass (lift.ts): quick to rise, slower to settle. */
+  raise: { response: 0.27, dampingRatio: 0.625 }, drop: { response: 0.5, dampingRatio: 0.7 } } as const;
 
 export const lens = {
   settle: { dampingRatio: 0.85, response: 0.4 },

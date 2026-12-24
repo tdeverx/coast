@@ -1,6 +1,6 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
-  import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Text } from '../../coastal';
+  import { Bar, Dock, Edge, Frame, Hero, Icon, Media, Page, Section, Side, Stack, Stage, Surface, Swap, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from, hero, film } from './media';
   import Materials from './review/Materials.svelte';
@@ -49,7 +49,7 @@
 {#snippet pill()}
   <Bar shown={on.pill} bind:width={room}>
     {#snippet end()}
-      <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Icon name={on.hub ? 'close' : 'left'} /></Surface>
+      <Surface material="glass" shape="round" nest label="Your hub" pressed={on.hub} onclick={() => (on.hub = !on.hub)}><Surface shape="circle" /><Swap what={on.hub ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap></Surface>
     {/snippet}
   </Bar>
 {/snippet}

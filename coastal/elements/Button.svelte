@@ -7,10 +7,11 @@
   import Shimmer from '../materials/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Stack from '../layout/Stack.svelte';
+  import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, wide = false, size = 'normal', material = 'glass', pressed, whenOn, disabled, busy, whenBusy, danger, tone, hint, colour, connected, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -35,6 +36,8 @@
     whenBusy?: Says;
     /** Takes something away or cannot be undone. */
     danger?: boolean;
+    /** How it went, in its icon. Only next to words that say it too. */
+    tone?: 'success' | 'warning' | 'danger';
     /** A few words more, shown when a pointer rests on it. A bare one shows its label by itself. */
     hint?: string;
     /** The colour of its light, like one taken from a picture. */
@@ -61,7 +64,7 @@
   let element = $state<HTMLElement>();
   const opener = useOpener(() => ({ label, menu, element })), inside = useInside();
   const now = $derived<Says>({ ...(pressed && whenOn), ...(busy && whenBusy) });
-  const says = $derived(now.label ?? label), picture = $derived(now.icon ?? icon);
+  const says = $derived(now.label ?? label), picture = $derived(sign ? undefined : now.icon ?? icon);
   const isOpen = $derived(menu ? opener.open : open);
   const press = $derived(onclick || menu ? (event: MouseEvent) => {
     onclick?.(event);
@@ -74,12 +77,12 @@
 <Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
   {pressed} {disabled} {busy} {danger} {connected} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   <span class="middle"><Shimmer {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
-    {#if sign}<Text role="title">{sign}</Text>{:else if picture}<Icon name={picture} on={pressed} turned={isOpen !== undefined && picture === 'right' ? isOpen : undefined} />{/if}
-    {#if !bare}<Text role={size === 'small' ? 'small' : 'body'}>{says}</Text>{/if}
+    {#if sign}<Text>{sign}</Text>{/if}
+    {#if picture}<Swap what={picture}>{#snippet children(name)}<Icon {name} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/snippet}</Swap>{/if}
+    {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
   </Stack></Shimmer></span>
 </Surface>
 
 <style>
   .middle { display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
-  .middle :global(.text) { overflow: hidden; text-overflow: ellipsis; }
 </style>
