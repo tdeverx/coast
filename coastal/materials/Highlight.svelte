@@ -3,6 +3,7 @@
 -->
 <script lang="ts">
   import GlassHighlight from './liquid-glass/GlassHighlight.svelte';
+  import { whenStill } from './pointed';
   import { useMaterialSurface } from './liquid-glass/surface-context';
   const surface = useMaterialSurface();
   let target = $state<HTMLElement | null>(null);
@@ -10,16 +11,21 @@
   $effect(() => {
     const host = surface?.()?.element;
     if (!host) return;
+    let off = () => {};
     const find = (event: Event) => {
       const found = event.target instanceof Element ? event.target.closest<HTMLElement>('button, a, [role="button"]') : null;
-      target = found && found !== host && host.contains(found) ? found : null;
+      off();
+      if (found === target) return;
+      target = null;
+      if (found && found !== host && host.contains(found)) off = whenStill(found, () => (target = found));
     };
-    const clear = () => (target = null);
+    const clear = () => { off(); target = null; };
     host.addEventListener('pointerover', find);
     host.addEventListener('focusin', find);
     host.addEventListener('pointerleave', clear);
     host.addEventListener('focusout', clear);
     return () => {
+      off();
       host.removeEventListener('pointerover', find);
       host.removeEventListener('focusin', find);
       host.removeEventListener('pointerleave', clear);

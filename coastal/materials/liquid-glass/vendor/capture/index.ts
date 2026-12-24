@@ -186,7 +186,7 @@ const parentOf = (element: Element): Element | null => {
 export function createCapture(
   root: HTMLElement,
   host: CaptureHost,
-  options: { backdrop: Rgba },
+  options: { backdrop: Rgba; hoverStyles?: false },
 ): Capture {
   const telemetry = host.telemetry;
   const backdrop = options.backdrop;
@@ -560,8 +560,11 @@ export function createCapture(
     }
     if (mark(top, "deep")) schedule();
   };
-  listen(root, "pointerover", hover);
-  listen(root, "pointerout", hover);
+  // Coast: only for a page that has such styles.
+  if (options.hoverStyles !== false) {
+    listen(root, "pointerover", hover);
+    listen(root, "pointerout", hover);
+  }
 
   // A scripted scroll can already have been drawn. Ignore its later native notification
   // only if the element is still at exactly the position that was marked.

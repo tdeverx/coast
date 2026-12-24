@@ -38,6 +38,37 @@ const press = () => {
 };
 const once = (act: () => void) => { let done = false; return () => { if (!done) { done = true; act(); } }; };
 
+/** A mouse that rests over the middle of something, or goes down over it. The browser says the same when things scroll away under it. */
+function mouse(over: () => Element) {
+  let was: Element | null = null;
+  const round = (one: Element | null) => { const all: Element[] = []; for (let at = one; at; at = at.parentElement) all.push(at); return all; };
+  const at = (share = 0.5) => { const { left, top, width, height } = over().getBoundingClientRect(); return { clientX: left + width / 2, clientY: top + height * share }; };
+  const say = (to: Element, type: string, point: object, relatedTarget: Element | null, bubbles = true) => to.dispatchEvent(new PointerEvent(type, { bubbles, pointerId: 1, pointerType: 'mouse', isPrimary: true, relatedTarget, ...point }));
+  const go = (now: Element | null, point: object) => {
+    if (now !== was) {
+      const before = round(was), after = round(now);
+      if (was) say(was, 'pointerout', point, now);
+      for (const one of before) if (!after.includes(one)) say(one, 'pointerleave', point, now, false);
+      if (now) say(now, 'pointerover', point, was);
+      for (const one of after.reverse()) if (!before.includes(one)) say(one, 'pointerenter', point, was, false);
+      was = now;
+    }
+    if (now) say(now, 'pointermove', point, null);
+  };
+  return {
+    move(share?: number) { const point = at(share); go(document.elementFromPoint(point.clientX, point.clientY), point); },
+    away() { go(null, {}); },
+    /** Two fingers on a trackpad, over the same spot. */
+    wheel(deltaY: number) { const point = at(); document.elementFromPoint(point.clientX, point.clientY)?.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY, wheelDeltaY: -3 * deltaY, ...point } as WheelEventInit)); },
+  };
+}
+/** Scrolls something that far, evenly, the way a trackpad does. `pointed` lets the mouse lie on what passes. */
+function swipe(over: () => Element, far: number, pointed: boolean) {
+  const hand = mouse(over);
+  let gone = 0;
+  return (at: number) => { hand.wheel(at * far - gone); gone = at * far; if (pointed) hand.move(); };
+}
+
 /** Activity, with as many items as the build was given (SPEED_ITEMS). */
 async function activity() {
   const phases = [], bell = () => [...document.querySelectorAll<HTMLElement>('button')].find((one) => /^Activity/.test(one.ariaLabel ?? ''))!.click();
@@ -53,6 +84,13 @@ async function activity() {
   feed().dispatchEvent(new Event('touchstart'));
   phases.push(await phase('activity scrolls', 2000, (at) => { feed().scrollTop = end - at * 3000; }));
   await rest(900);
+  phases.push(await phase('activity scrolls by hand', 2000, swipe(feed, -3000, false)));
+  await rest(900);
+  phases.push(await phase('activity scrolls under the mouse', 2000, swipe(feed, 3000, true)));
+  await rest(900);
+  const hand = mouse(feed);
+  phases.push(await phase('mouse goes over activity', 2000, (at) => hand.move(0.25 + at / 2)));
+  hand.away(); await rest(900);
   phases.push(await phase('hub closes on activity', 1200, once(pill)));
   await rest(1500);
   phases.push(await phase('hub closed on activity, still', 4000, () => {}));
@@ -87,6 +125,9 @@ export async function measure() {
     await rest(900);
     phases.push(await phase('hub open, still', 800, () => {}));
     phases.push(await phase('hub scrolls', 1500, (at) => { column().scrollTop = at * 400; }));
+    await settle();
+    phases.push(await phase('hub scrolls under the mouse', 1500, swipe(column, 400, true)));
+    mouse(column).away();
     await settle();
     phases.push(await phase('page scrolls under hub', 1500, (at) => scrollTo(0, at * 900)));
     await settle();

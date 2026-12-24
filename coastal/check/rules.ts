@@ -214,6 +214,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
   // Every watcher answers on its own, and the glass is drawn again for each.
   if (!/materials\/resized\.ts$/.test(file)) for (const match of markup.matchAll(/new ResizeObserver\b/g)) add(match.index, 'follow a size with resized() from materials/resized.ts, so the glass is drawn once for all that changed');
+  // Whatever scrolls past under a pointer would answer on its way, and the glass is drawn for each.
+  if (file !== 'materials/pointed.ts') for (const match of markup.matchAll(/['"]pointerenter['"]|\bonpointerenter\b|['"]mouseenter['"]|\bonmouse(?:enter|over)\b|:hover\b/g)) add(match.index, `${match[0]} answers to what only scrolls past, use pointed() from materials/pointed.ts`);
   if (file.endsWith('.svelte')) for (const [at, what] of swapsByHand(text)) add(at, /more than/.test(what) ? `${what}, use Swap as it is, or by="push" for a page` : `${what} in glass changes at once, use Swap so it comes into focus and the glass takes its shape`);
   if (file.endsWith('.svelte')) for (const [at, what] of answersByHand(text)) add(at, what);
   if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');
