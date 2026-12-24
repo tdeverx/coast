@@ -6,7 +6,7 @@ All text. A role sets size, weight and line height together. The colour is that 
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `role` | `'hero' \| 'title' \| 'body' \| 'small'` | `'body'` |  |
+| `role` | `'hero' \| 'long' \| 'title' \| 'body' \| 'read' \| 'small'` | `'body'` | `long` is for a hero's name that needs more room, `read` for sentences. |
 | `quiet` | `boolean` | `false` | Steps back: the line under something, or a value beside its name. |
 | `counts` | `boolean` | `false` | For a number that changes: every digit is as wide as the next, so nothing shifts. |
 | `as` | `'span' \| 'p' \| 'h1' \| 'h2' \| 'h3'` | `'span'` |  |

@@ -89,10 +89,10 @@ export function iconWeight(tokens: string, icon: string): number {
 type Node = { type: string; start: number; name?: string } & Record<string, unknown>;
 const isNode = (value: unknown): value is Node => typeof (value as Node | null)?.type === 'string';
 
-/** Nothing but an `<img>` in what a `Swap` draws. */
+/** Nothing but an `<img>` or a `Shade` in what a `Swap` draws: neither has anything to come into focus on. */
 const onlyPicture = (swap: Node) => {
   const drawn = JSON.stringify(swap.fragment);
-  return /"type":"RegularElement"[^{}]*"name":"img"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!img")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
+  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"Shade)"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
 /**

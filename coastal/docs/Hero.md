@@ -2,19 +2,35 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A picture to every edge with its words standing on the foot of it.
+A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something covers it, and while someone is at it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `art` | `string` | required |  |
-| `children` | `Snippet` | required |  |
+| `titles` | `Featured[]` | required | What it shows. With more than one they take turns, in this order. |
+| `shown` | `number` | `$bindable(0)` | Which of them, counted from 0. |
+| `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
+| `hold` | `number` | `5` | How long a picture stays, before its trailer and after it, in seconds. |
+| `onplace` | `(id: string, seconds: number) => void` |  | Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. |
+| `actions` | `Snippet<[title: Featured]>` |  | The `Button`s for a title: the main one first, on glass, then icons on clear glass. |
 
 <!-- /options -->
 
 ## Use
 
-The first thing on a page. Words go inside, the picture and its fade are taken care of.
+The first thing on a page, for one title or for a few that take turns. Hand it what there is of a title and it finds the place: what belongs to it, its logo or name, facts, story and a few words beside the buttons. What is left out leaves no gap.
 
 ```svelte
-<Hero art={picture}><Text as="h1" role="hero">Saltglass</Text></Hero>
+<Hero titles={[{ id: 'saltglass', name: 'Saltglass', art, tint, facts: ['Film', '2026'], story, note: 'On your watchlist' }]} bind:shown {covered}>
+  {#snippet actions(title)}
+    <Button icon="info" label="Learn more" href={pageOf(title.id)} />
+    <Button bare material="clear" icon="bookmark" label="Keep for later" onclick={() => keep(title.id)} />
+  {/snippet}
+</Hero>
 ```
+
+- **Buttons**: one main one on glass with an icon and a word, then up to three icons on clear glass, then More.
+- **Turns**: a picture stays `hold` seconds, then its trailer plays to its end without a sound, then its picture is back for as long again. Without a trailer it moves on after twice `hold`. One title alone stops there.
+- **Trailer**: hand over `src`, and in `part` which part of the video is film, so its black bars stay out of sight. While either is still being looked up, say `wait`. The picture stays until everything is ready, and comes back when the trailer pauses, ends or fails.
+- **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu is open, while the keyboard is on it, and while `covered` says that something lies over it. For someone who asked for less movement nothing starts until they press play.
+- **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
+- **No picture**: then it is lower, with a glow in its `tint`. Without a tint it glows in blue.

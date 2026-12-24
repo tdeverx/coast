@@ -2,7 +2,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   let { role = 'body', quiet = false, counts = false, as = 'span', children }: {
-    role?: 'hero' | 'title' | 'body' | 'small';
+    /** `long` is for a hero's name that needs more room, `read` for sentences. */
+    role?: 'hero' | 'long' | 'title' | 'body' | 'read' | 'small';
     /** Steps back: the line under something, or a value beside its name. */
     quiet?: boolean;
     /** For a number that changes: every digit is as wide as the next, so nothing shifts. */
@@ -17,7 +18,9 @@
 <style>
   .text { display: block; margin: 0; color: inherit; font: var(--text-body); }
   [data-role='hero'] { font: var(--text-hero); letter-spacing: var(--tracking-tight); }
+  [data-role='long'] { font: var(--text-hero-long); letter-spacing: var(--tracking-tight); }
   [data-role='title'] { font: var(--text-title); letter-spacing: var(--tracking-tight); }
+  [data-role='read'] { font: var(--text-read); }
   [data-role='small'] { font: var(--text-small); }
   .text.counts { font-variant-numeric: tabular-nums; }
 </style>

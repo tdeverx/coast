@@ -20,7 +20,7 @@
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
 {#snippet lead()}
-  <Hero art={hero.wide}><Stack gap="nest"><Text as="h1" role="hero">Notes</Text><Text quiet>Press a row to say it</Text></Stack></Hero>
+  <Hero titles={[{ id: 'Notes', name: 'Notes', art: hero.wide, facts: ['Press a row to say it'] }]} />
 {/snippet}
 
 {#snippet content()}

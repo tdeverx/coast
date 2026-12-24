@@ -1,0 +1,81 @@
+<!--
+  A trailer that plays by itself over the picture it stands on, without its black bars. Until it plays, when it stops and
+  when it cannot play there is nothing of it, so what is under it is what you see. The glass over it follows it.
+-->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { useMotion } from '../materials/linked.svelte';
+  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
+  import { filled, type Part } from './crop';
+  let { src, part, wait = false, from = 0, play = false, sound = false, onplay, onend, onfail, onplace, ongone }: {
+    src: string;
+    /** The part of it that is film, in px of the video itself. The rest are black bars, and stays outside. */
+    part?: Part;
+    /** Where its film is, is still being looked up. It loads, and does not start. */
+    wait?: boolean;
+    /** Where it starts, in seconds. */
+    from?: number;
+    /** Plays and is in sight. Without it, it loads and stands ready. */
+    play?: boolean;
+    sound?: boolean;
+    /** It has started. */
+    onplay?: () => void;
+    /** It has come to its end. */
+    onend?: () => void;
+    onfail?: () => void;
+    /** Where it is, in seconds, a few times a second and when it stops. To go on from there somewhere else. */
+    onplace?: (seconds: number) => void;
+    /** It is out of sight again. */
+    ongone?: () => void;
+  } = $props();
+  const { fade } = useMotion(), scene = useMaterialScene();
+  let video = $state.raw<HTMLVideoElement>(), size = $state.raw({ width: 0, height: 0 }), room = $state.raw({ width: 0, height: 0 }), runs = $state(false), seen = $state(false);
+  const place = $derived(filled(size, room, part)), ready = $derived(!!place && !wait);
+  const shows = $derived(play && runs);
+
+  const measure: Attachment<HTMLElement> = (node) => {
+    const watch = new ResizeObserver(() => { room = { width: node.clientWidth, height: node.clientHeight }; });
+    watch.observe(node);
+    return () => watch.disconnect();
+  };
+  const load: Attachment<HTMLVideoElement> = (node) => {
+    video = node;
+    // Told to the element itself, or a browser may hold back one that starts without being asked.
+    node.muted = untrack(() => !sound);
+    node.src = src;
+    return () => {
+      untrack(tell);
+      node.pause(); node.removeAttribute('src'); node.load();
+      video = undefined;
+    };
+  };
+  const stand: Attachment<HTMLVideoElement> = (node) => {
+    if (!place) return;
+    for (const side of ['width', 'height', 'left', 'top'] as const) node.style[side] = `${place[side].toFixed(2)}px`;
+  };
+  const tell = () => { if (video && seen) onplace?.(video.ended ? 0 : video.currentTime); };
+
+  $effect(() => { if (video) video.muted = !sound; });
+  $effect(() => {
+    const node = video;
+    if (!node) return;
+    if (!play || !ready) return node.pause();
+    let here = true;
+    untrack(() => void node.play().catch(() => { if (here) onfail?.(); }));
+    return () => { here = false; };
+  });
+  // Its frames go to the glass only while there is something to see.
+  $effect(() => { const glass = scene?.(); if (glass && video && seen) return glass.addSource(video); });
+</script>
+
+<div class="trailer" aria-hidden="true" {@attach measure} {@attach fade(() => shows, 'refocus', { gone: () => { seen = false; ongone?.(); } })}>
+  <video muted playsinline preload="auto" disablepictureinpicture tabindex="-1" {@attach load} {@attach stand}
+    onloadedmetadata={({ currentTarget: node }) => { size = { width: node.videoWidth, height: node.videoHeight }; if (from > 0 && from < node.duration - 1) node.currentTime = from; }}
+    onplaying={() => { runs = seen = true; onplay?.(); }} ontimeupdate={tell} onpause={() => { tell(); runs = false; }} onended={() => { tell(); runs = false; onend?.(); }} onerror={() => { if (video?.getAttribute('src')) onfail?.(); }}></video>
+</div>
+
+<style>
+  .trailer { position: absolute; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; background: var(--canvas); }
+  video { position: absolute; display: block; max-width: none; }
+</style>

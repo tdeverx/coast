@@ -16,7 +16,7 @@
 
 <svelte:window bind:innerWidth={room} onkeydown={(event) => { bar.shortcut(event); if (event.key === 'Escape') hub = false; }} />
 
-{#snippet content()}<Place at={bar.at} later={bar.later} />{/snippet}
+{#snippet content()}<Place at={bar.at} later={bar.later} from={() => undefined} onplace={() => {}} onlater={(id) => (bar.later = bar.later.includes(id) ? bar.later.filter((one) => one !== id) : [...bar.later, id])} />{/snippet}
 {#snippet pill()}<Corner label="Your hub" pressed={hub} onclick={() => (hub = !hub)} shown={!(phone && bar.open)}><Surface shape="circle" /><Icon name={hub ? 'close' : 'left'} /></Corner>{/snippet}
 {#snippet search()}<Edge at="top" whole shade shown={bar.open} /><Dock at="top" wide><SearchBar /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub} />{/snippet}

@@ -30,7 +30,7 @@
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
-{#snippet lead()}<Hero art={titles[0].wide}><Stack gap="nest"><Text as="h1" role="hero">{titles[0].name}</Text></Stack></Hero>{/snippet}
+{#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]} />{/snippet}
 {#snippet content()}
   {#if page}{@render page()}{:else}<Page hero={lead}>
     <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>

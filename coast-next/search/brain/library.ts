@@ -1,7 +1,10 @@
 // Everything the bar can reach: titles, places, universes and people. No looks in here.
 import real from 'virtual:library';
 import { from } from '../../for-you/media';
+import type { Featured } from '../../../coastal';
 import type { IconName } from '../../../coastal/elements/Icon.svelte';
+import clip from '../../hero/clip.webm';
+import { say } from '../../hero/said';
 
 export type Medium = 'watch' | 'listen' | 'read' | 'play';
 export type Title = {
@@ -12,18 +15,22 @@ export type Title = {
   /** How far in you are, 0 to 1. */
   done?: number;
   tall: string | null; wide: string | null; large: string | null;
+  /** For the hero. */
+  story?: string | null; certificate?: string | null; logo?: string | null; tint?: string | null; trailer?: string;
+  /** Why it is featured, in a few words. */
+  why?: string;
 };
 
 /** A real library, made by prepare.py and kept outside the repo. Only `titles` has to be there. */
 export type Library = {
-  titles: Title[]; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
+  titles: Title[]; /** Chosen by whoever looks after the server, in their order. */ featured?: string[]; faces?: Partial<Record<Medium, string[]>>; counts?: Partial<Record<Medium, Partial<Record<PageName, string>>>>;
   universes?: { name: string; match: string; lead?: string }[];
 };
 
 const order: Medium[] = ['watch', 'listen', 'read', 'play'];
 const kinds = { watch: 'show', listen: 'album', read: 'comic', play: 'game' };
 const made: Title[] = from(0).map((title, i) => ({
-  id: title.id, kind: kinds[order[i % 4]], medium: order[i % 4], name: title.name, genres: ['Drama'], here: i % 6 !== 5, minutes: 96, done: i ? 0 : 0.4, tall: title.tall, wide: title.wide, large: title.wide,
+  id: title.id, kind: kinds[order[i % 4]], medium: order[i % 4], name: title.name, genres: ['Drama'], here: i % 6 !== 5, minutes: 96, done: i ? 0 : 0.4, tall: title.tall, wide: title.wide, large: title.wide, ...say(title.id), trailer: i % 3 ? undefined : clip,
 }));
 export const titles: Title[] = real?.titles ?? made;
 export const title = (id: string) => titles.find((item) => item.id === id);
@@ -31,6 +38,18 @@ export const wideOf = (item?: Title) => item?.large ?? item?.wide ?? item?.tall 
 export const smallOf = (item?: Title) => item?.wide ?? item?.tall ?? '';
 const kindNames: Record<string, string> = { show: 'Show', movie: 'Film', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
 export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.year].filter(Boolean).join(', ');
+
+const length = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
+/** The bars burnt into the clip that stands in for trailers. In Coast this comes from the plugin on the server. */
+const film = { x: 0, y: 92, width: 1280, height: 536 };
+/** A title as the hero takes it. `from` is where its trailer goes on, in seconds. */
+export const heroOf = (item: Title, { note, from }: { note?: string; from?: number } = {}): Featured => ({
+  id: item.id, name: item.name, logo: item.logo ?? undefined, art: item.large ?? undefined, tint: item.tint ?? undefined, story: item.story ?? undefined, note,
+  path: item.medium === 'watch' ? undefined : item.by ?? undefined,
+  facts: [kindNames[item.kind], item.year ? String(item.year) : '', item.minutes ? length(item.minutes) : '', item.certificate ?? '', ...item.genres].filter(Boolean),
+  trailer: item.trailer ? { src: item.trailer, part: film, from } : undefined,
+});
+export const featured = (real?.featured?.map(title).filter((item) => item !== undefined) ?? titles.filter((item) => item.why));
 
 export type PageName = 'For You' | 'Library' | 'Discover' | 'Later' | 'Requests' | 'Upcoming';
 export const iconOf: Record<Medium, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };

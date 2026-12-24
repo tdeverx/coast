@@ -1,6 +1,7 @@
 export { default as Frame } from './layout/Frame.svelte';
 export { default as Page } from './layout/Page.svelte';
 export { default as Hero } from './layout/Hero.svelte';
+export type { Featured } from './layout/featured';
 export { default as Section } from './layout/Section.svelte';
 export { default as Side, type SidePage } from './layout/Side.svelte';
 export { default as Bar } from './layout/Bar.svelte';
@@ -36,6 +37,9 @@ export { default as Dot } from './elements/Dot.svelte';
 export { default as Ring } from './elements/Ring.svelte';
 export { default as Scrubber } from './elements/Scrubber.svelte';
 export { default as Text } from './elements/Text.svelte';
+export { default as Title } from './elements/Title.svelte';
+export { default as Trailer } from './elements/Trailer.svelte';
+export { filled, type Part } from './elements/crop';
 export { default as Icon } from './elements/Icon.svelte';
 export { default as Faces, type Person } from './elements/Faces.svelte';
 export { default as Pictures } from './elements/Pictures.svelte';

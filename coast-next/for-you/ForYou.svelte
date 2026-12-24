@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Caption, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Cell, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Stage, Surface, Swap, Text, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
@@ -10,7 +10,7 @@
   import { groups, week, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
-  import { wideOf } from '../search/brain/library';
+  import { featured, heroOf, wideOf } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import { from, film } from './media';
@@ -36,6 +36,15 @@
     const { id, name, medium, by, minutes, done } = item, length = (minutes ?? 90) * 60;
     untrack(() => playback.start({ id, title: name, line: by ?? undefined, art: wideOf(item), kind: medium === 'watch' ? 'film' : 'song', at: Math.round(length * (done ?? 0)), length }));
   });
+  // On top, what is worth finding out about. What you are in the middle of is further down.
+  const seen = new Map<string, number>();
+  const place = (id: string, seconds: number) => void seen.set(id, seconds);
+  const leads = $derived(home ? featured.map((item) => heroOf(item, { note: item.why, from: seen.get(item.id) })) : []);
+  let lead = $state(0), liked = $state<string[]>([]);
+  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id]);
+  const keep = (id: string) => { search.later = flip(search.later, id); };
+  /** Something lies over the page. */
+  const covered = $derived(on.stage || on.dialog || on.menu || review.materials || search.open);
   let wide = $state(0), over = $state(false);
   $effect(() => () => { hub.stop(); talk.stop(); playback.end(); });
   type Title = ReturnType<typeof from>[number];
@@ -50,17 +59,23 @@
 
 <svelte:window bind:innerWidth={screen} onkeydown={(event) => { search.shortcut(event); if (event.key === 'Escape' && hub.open) hub.out(); }} />
 
-{#snippet lead(hero: Title)}
-  <Hero art={hero.wide}>
-    <Stack gap="nest"><Text as="h1" role="hero">{hero.name}</Text><Text quiet>Drama, 2 seasons</Text></Stack>
-  </Hero>
+{#snippet more()}
+  <Cell icon="play" label="Play" onclick={() => (search.playing = featured[lead])} />
+  <Cell icon="plus" label="Add to a list" onclick={() => {}} />
+  <Cell icon="share" label="Share" onclick={() => {}} />
+{/snippet}
+{#snippet actions(it: Featured)}
+  <Button icon="info" label="Learn more" onclick={() => search.go({ world: 'watch', page: 'For You', title: it.id })} />
+  <Button bare material="clear" icon="bookmark" label="Keep for later" pressed={search.later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => keep(it.id)} />
+  <Button bare material="clear" icon="heart" label="Like" pressed={liked.includes(it.id)} whenOn={{ label: 'Liked' }} onclick={() => (liked = flip(liked, it.id))} />
+  <Button bare material="clear" icon="more" label="More" menu={more} />
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, at: search.at }}>{#snippet children(now)}{#if now.home}{@render page(now.titles)}{:else}<Place at={now.at} later={search.later} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={home ? hub.me : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.leads, here)}{:else}<Place at={now.at} later={search.later} covered={covered || !here} from={(id) => seen.get(id)} onlater={keep} onplace={place} />{/if}{/snippet}</Swap>{/snippet}
 
-{#snippet page(titles: Title[])}
-  {#snippet hero()}{@render lead(titles[0])}{/snippet}
+{#snippet page(titles: Title[], leads: Featured[], here: boolean)}
+  {#snippet hero()}<Hero titles={leads} bind:shown={lead} covered={covered || !here} onplace={place} {actions} />{/snippet}
   <Page {hero}>
     <Section title="Carry on">{#each titles.slice(4) as title (title.id)}<Media shape="wide" art={title.wide} name={title.name} />{/each}</Section>
     <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Media art={title.tall} name={title.name} />{/each}</Section>

@@ -26,7 +26,7 @@
   --size-control: 44px;                      /* anything you press */
   --size-card: clamp(180px, 20vw, 260px);    /* height of every card, its shape sets the width */
   --size-panel: 360px;                       /* the hub, a dialog, a menu, the search */
-  --size-hero: 75svh;
+  --size-hero: clamp(500px, 72svh, 700px);    /* as high as Everyday Coast's, never so high that the page under it is out of sight */
   --size-line: 2px;                          /* the focus ring */
 
   /* Card shapes */
@@ -37,9 +37,11 @@
   /* Text: weight, size and line height only come as a set. Bold by default, only the line under something is lighter. */
   --font: Inter, system-ui, sans-serif;
   --text-hero: 800 58px/1 var(--font);
+  --text-hero-long: 800 28px/1.12 var(--font);   /* a name too long for that */
   --text-title: 800 20px/1.2 var(--font);
   --text-body: 650 14px/1.4 var(--font);    /* names, buttons, facts */
   --text-small: 600 11px/1.4 var(--font);   /* the line under something */
+  --text-read: 500 14px/1.6 var(--font);    /* sentences, like what a film is about */
   --tracking-tight: -0.025em;                /* hero and title only */
 
   /* Colour. There is no grey: what steps back is the same ink let through, so what is under it tints it. */
@@ -73,7 +75,9 @@
   :root {
     --space-edge: 16px;
     --space-section: 32px;
+    --size-hero: 520px;
     --text-hero: 800 34px/1 var(--font);
+    --text-hero-long: 800 24px/1.12 var(--font);
   }
 }
 
