@@ -1,6 +1,7 @@
 <!-- On or off, at once. Hold it and clear glass comes up over the thumb and slides along with the hand. Stands in a `Cell`, which names it. -->
 <script lang="ts">
   import GlassSwitch from '../materials/liquid-glass/GlassSwitch.svelte';
+  import { drawn } from '../materials/materials';
   import { useLine } from './line';
   let { on = $bindable(false), label, disabled = false, name, value = 'on', onchange }: {
     on?: boolean;
@@ -18,7 +19,7 @@
   $effect(() => line?.holds(() => put(!on)));
 </script>
 
-<span class="switch"><GlassSwitch checked={on} onCheckedChange={put} disabled={off} {name} {value} aria-label={label} aria-labelledby={label ? undefined : line?.id} /></span>
+<span class="switch"><GlassSwitch {...drawn('clear')} checked={on} onCheckedChange={put} disabled={off} {name} {value} aria-label={label} aria-labelledby={label ? undefined : line?.id} /></span>
 
 <style>
   .switch {
@@ -29,6 +30,7 @@
     --lg-switch-off: var(--fill-quiet);
     --lg-switch-on: color-mix(in srgb, var(--success) var(--opacity-shade), transparent);
     --lg-switch-thumb: var(--ink);
+    --lg-thumb-shadow: none;
     --lg-disabled-opacity: var(--opacity-off);
     display: flex;
     pointer-events: auto;

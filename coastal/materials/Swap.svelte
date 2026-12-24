@@ -28,7 +28,8 @@
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!(fits || tall) || !here()) return;
     const read = () => {
-      const wide = fits ? node.offsetWidth : 0, high = node.offsetHeight;
+      // To the part of a px, as words are: a rounded width takes it from the space at their end. Not the box on the screen, which a press stretches.
+      const box = getComputedStyle(node), wide = fits ? parseFloat(box.width) || 0 : 0, high = parseFloat(box.height) || 0;
       if (wide !== size?.wide || high !== size.high) size = { wide, high };
     };
     const watch = new ResizeObserver(read);

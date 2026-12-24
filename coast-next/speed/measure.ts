@@ -25,7 +25,7 @@ async function phase(name: string, ms: number, act: (progress: number) => void) 
   };
 }
 
-const button = () => document.querySelector<HTMLElement>('[aria-label="Your hub"][aria-pressed]')!;
+const button = () => document.querySelector<HTMLElement>('[data-layer=pill] button[aria-label^="Your hub"]')!;
 /** Only the click, as the review panel does it. */
 const pill = () => button().click();
 /** A press as a pointer makes it. Glass moves under a finger, so this is not the same work as a click. */

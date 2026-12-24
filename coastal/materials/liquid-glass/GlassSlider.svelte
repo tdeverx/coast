@@ -10,13 +10,13 @@
   import { placeThumb, sliderFill, thumbRoom, thumbStage, thumbTransform } from './thumb-stage.svelte';
 
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onchange' | 'defaultValue' | 'role'> &
-    Pick<SurfaceOptions, 'material'|'appearance'|'specular'> & {
+    Pick<SurfaceOptions, 'material'|'optics'|'appearance'|'specular'> & {
       value?: number; defaultValue?: number; onValueChange?: (value: number) => void; onValueCommit?: (value: number) => void;
       min?: number; max?: number; step?: number; weight?: number; ticks?: boolean; disabled?: boolean; name?: string;
       getValueText?: (value: number) => string; tint?: string | null;
     };
   let { value: controlled, defaultValue, onValueChange, onValueCommit, min = 0, max = 100, step = 1,
-    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', tint, appearance, specular,
+    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, tint, appearance, specular,
     'aria-label': label = 'Value', 'aria-labelledby': labelledBy, 'aria-describedby': describedBy, style, onpointerdown, onpointermove, onpointerup, onpointercancel, onlostpointercapture, ...attributes }: Props = $props();
   function initial() { return controlled ?? defaultValue ?? min; }
   let local = $state(initial());
@@ -43,7 +43,7 @@
   let grab: { x: number; fraction: number; width: number; lastX: number; time: number; velocity: number; speed: number | null } | undefined;
 
   const renderer: ReturnType<typeof controlSurface> = controlSurface(() => stage.fixed ? fixedNode : thumb, () => ({
-    body: false, material, appearance, specular, radius: 'capsule', lensHeight: Math.ceil(stage.size.height * 1.7),
+    body: false, material, optics, appearance, specular, radius: 'capsule', lensHeight: Math.ceil(stage.size.height * 1.7),
     ...thumbRoom(stage.size, stage.fixed ? 14 : 0), }), (now, dt, handle) => {
       if (!root || !thumb || !rail || !handle) return false;
       const size = stage.size;
