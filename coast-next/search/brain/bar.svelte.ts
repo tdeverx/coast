@@ -281,7 +281,7 @@ const big = (list: Item[]) => list.map((item, i): Item => (!i && item.kind === '
 /** Every word has to be there, at the start of a word, or nearly, for a slip of the finger. */
 function matches(text: string, query: string) {
   const words = plain(text).split(' ');
-  return plain(query).split(' ').every((term) => words.some((word) => word.startsWith(term) || term.length > 3 && near(word.slice(0, term.length + 1), term)));
+  return plain(query).split(' ').every((term) => words.some((word) => word.startsWith(term) || term.length > 4 && near(word.slice(0, term.length + 1), term)));
 }
 const plain = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').trim();
 function near(a: string, b: string) {
