@@ -27,8 +27,8 @@
 
 {#snippet actions(it: Featured)}
   {#if open}
-    <Button icon="play" label="Play" onclick={() => {}} />
-    <Button bare material="clear" icon="bookmark" label="Keep for later" pressed={later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => onlater(it.id)} />
+    <Button material="clear" icon="play" label="Play" onclick={() => {}} />
+    <Button bare material="none" icon="bookmark" label="Keep for later" pressed={later.includes(it.id)} whenOn={{ label: 'Kept for later' }} onclick={() => onlater(it.id)} />
   {/if}
 {/snippet}
 
