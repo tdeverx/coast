@@ -41,7 +41,7 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | --- | --- |
 | `useMotion()` → `slide`, `fade` | Something that comes and goes. `slide` travels on a spring, `fade` answers in place on `--motion` |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
-| `useLink()` → `moved([scroller])` | What a hand moves directly. Scrolling uses it |
+| `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |
 
 All of it can turn round halfway without a jump, and jumps straight to the end for someone who asked for less motion (`still` tells a `run` of your own).
 
@@ -55,7 +55,7 @@ One `curve`, in the same file, decides how anything goes from nothing to full: t
 
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `Morph` opens one piece into several, `Highlight` is the lit spot that follows the pointer.
 
-Scrolling with a trackpad moves the page and draws the glass in one go (`linked-wheel-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it. Touch, the keyboard, zooming and a mouse wheel stay the browser's.
+Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
 
 `materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the switches, sliders, menus and toolbars built on it, and what joined it to the old UI. The motion those need is here, waiting and not offered yet: `vendor/motion`, `control-surface.svelte.ts` and `thumb-stage.svelte.ts`. It becomes the second of two physics, touch for things that stay put and jelly for clear glass that travels over something. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
 

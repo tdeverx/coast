@@ -8,6 +8,18 @@ import { motions, type MotionName } from '../tokens/motion';
 export type Step = (dt: number) => boolean;
 export type Link = ReturnType<typeof linkTo>;
 
+/** One step for every picture the screen shows, with no glass drawn along. */
+function frames(step: Step) {
+  let last = performance.now();
+  const tick = (now: number) => {
+    const on = step(Math.max(0, now - last) / 1000);
+    last = now;
+    if (on) frame = requestAnimationFrame(tick);
+  };
+  let frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+}
+
 /**
  * The one way anything moves here. A CSS transition is run by the browser on its own, and the glass, which
  * draws what it reads from the page, comes after it. A step linked to the glass is taken first, then the glass
@@ -31,20 +43,15 @@ export function linkTo(scene: () => GlassScene | undefined) {
         return stop;
       }
       // Until there is glass, or when there is none, only the page moves.
-      let last = performance.now();
-      const tick = (now: number) => {
-        const on = step(Math.max(0, now - last) / 1000);
-        last = now;
-        if (on) frame = requestAnimationFrame(tick);
-      };
-      let frame = requestAnimationFrame(tick);
-      return () => cancelAnimationFrame(frame);
+      return frames(step);
     },
-    /** For what a hand moves directly, like a scroll: it has just moved, draw the glass there now. */
+    /** For a scroll: this has just been scrolled, draw the glass there now. */
     moved(scrollers: Element[]) {
       const glass = scene();
       if (glass && !glass.error) glass.syncScroll(scrollers);
     },
+    /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
+    glide: frames,
   };
 }
 
@@ -65,7 +72,7 @@ function springClock(name: MotionName): Clock {
 }
 
 /** `--motion`, the answer in place. */
-function answerClock(): Clock {
+export function answerClock(): Clock {
   let value = 0, from = 0, target = 0, passed = 0, length = 0;
   let curve: [number, number, number, number] = [0, 0, 1, 1];
   return {
