@@ -28,7 +28,7 @@ export const lengths = [{ value: '', label: 'No end' }, { value: 'tonight', labe
 
 const everything = ['Films', 'Series', 'Documentaries', 'Kids'];
 const groups = (): Group[] => [
-  { id: 'friends', name: 'Friends', rights: { screen: 'on', music: 'on', games: 'on', reading: 'on', parties: 'on', links: 'on', libraries: everything, age: 'None', bitrate: '40 Mbps', convert: 'on', requests: '5', approval: 'itself', invites: '3', profiles: '5', 'auto-lists': 'make', 'auto-notes': 'use', 'auto-requests': 'off' } },
+  { id: 'friends', name: 'Friends', rights: { screen: 'on', music: 'on', games: 'on', reading: 'on', parties: 'on', links: 'on', libraries: everything, age: 'None', bitrate: '40 Mbps', convert: 'on', requests: '5', approval: 'itself', invites: '3', profiles: '5', 'auto-lists': 'use', 'auto-notes': 'use', 'auto-requests': 'off' } },
   { id: 'family', name: 'Family', rights: { screen: 'on', music: 'on', games: 'off', reading: 'on', parties: 'on', links: 'off', libraries: everything, age: 'None', bitrate: '40 Mbps', convert: 'on', requests: '2', approval: 'admin', invites: 'None', profiles: 'None', 'auto-lists': 'use', 'auto-notes': 'use', 'auto-requests': 'off' } },
   { id: 'members', name: 'Members', rights: { screen: 'on', music: 'off', games: 'off', reading: 'off', parties: 'on', links: 'off', libraries: ['Films', 'Series'], age: 'None', bitrate: '20 Mbps', convert: 'off', requests: '1', approval: 'admin', invites: 'None', profiles: 'None', 'auto-lists': 'off', 'auto-notes': 'off', 'auto-requests': 'off' } },
 ];

@@ -9,7 +9,8 @@ export type Right = { id: string; label: string; icon: IconName; section: string
 
 const list = (...labels: string[]): Choice[] => labels.map((label) => ({ value: label, label }));
 const onOff: Choice[] = [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }];
-const makes: Choice[] = [{ value: 'off', label: 'Off' }, { value: 'use', label: 'Turn on' }, { value: 'make', label: 'Make their own' }];
+// Making their own is not offered yet (Taylor, 25 December: "not yet"). `may` in automations.svelte.ts still knows `make`, for when it is.
+const makes: Choice[] = [{ value: 'off', label: 'Off' }, { value: 'use', label: 'Turn on' }];
 export const rights: Right[] = [
   { id: 'screen', label: 'Films & TV', icon: 'film', section: 'In Coast', options: onOff },
   { id: 'music', label: 'Music', icon: 'headphones', section: 'In Coast', options: onOff },
