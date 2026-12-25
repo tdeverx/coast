@@ -98,7 +98,7 @@
   const stays = $derived(song || !!playing.paused || menu() || shelf || !!hands && (hands.grown && !fingers || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined) || keys || moving !== undefined || pointing !== undefined);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
-  $effect(() => { const to = hands; if (!to) return; Object.assign(to, { there, full: can ? full : undefined, flip, home: element }); return () => { to.there = false; }; });
+  $effect(() => { const to = hands; if (!to) return; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });
   function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, IDLE * 1000); }
   $effect(() => { if (!stays) untrack(wake); });
   // What brought it back to the film was a hand on something else, so the controls wait for the next one.
@@ -166,7 +166,7 @@
   }
 </script>
 
-<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; if (hands) hands.keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; fingers = last === 'touch'; busy = quiet; }} />
+<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; if (hands) hands.keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; fingers = last === 'touch'; busy = quiet; if (there) wake(); }} />
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->

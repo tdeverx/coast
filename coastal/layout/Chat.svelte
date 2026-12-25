@@ -4,7 +4,8 @@
   One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that.
   What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before,
   and what goes down flows into the pill it came from.
-  Over a film the same pill holds its controls: small it is the time and play, grown the line and all the rest, and the chat takes their place.
+  Over a film the same pill holds its controls, small or in one wide row, and one more button swaps those for the chat and back, in glass that
+  stays as it is. The time and the picture someone goes to on the line come out over it, and so does what its buttons open.
 -->
 <script lang="ts">
   import { flushSync, tick, untrack } from 'svelte';
@@ -14,7 +15,10 @@
   import Button from '../elements/Button.svelte';
   import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
+  import Media from '../elements/Media.svelte';
+  import { clock } from '../elements/note';
   import Surface from '../elements/Surface.svelte';
+  import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
   import Group from '../materials/Group.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
@@ -25,7 +29,7 @@
   import { screen } from '../tokens/screen';
   import { useAside } from './aside.svelte';
   import Controls from './Controls.svelte';
-  import type { Held } from './hands.svelte';
+  import { Drop, type Held } from './hands.svelte';
 
   let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
     /** Everything said, the newest last. What someone is still writing stands after that, with `writing`. */
@@ -67,21 +71,37 @@
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
   const text = $derived(draft.trim()), view = $derived(!open || alone ? 'rest' : picking ? 'pick' : 'write'), sends = $derived(view === 'write' && !!text);
 
-  // The controls: what the pointer or a tap asks for. Pointing at the chat or the reactions is not asking for the line.
+  // The controls: what the pointer or a tap asks for. Pointing at a button that is there already is not asking for the rest.
   let lit = $state(false), tapped = $state(false);
   const hands = $derived(player?.hands), held = $derived(!!player && !aside), song = $derived(player?.playing.kind === 'song');
   const all = $derived(held && view === 'rest' && !!hands?.there && (song || lit || tapped || hands.keys || !!hands.page || hands.moving !== undefined));
   const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
-  /** On a phone the middle has no room for as much on both sides. */
-  const place = $derived(at === 'middle' && screen.phone ? 'right' : at), edge = $derived(place === 'left' ? 'left' : 'right');
+  const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
   $effect(() => { const to = hands; if (!to) return; to.grown = all; return () => { to.grown = to.keys = false; to.page = undefined; }; });
   $effect(() => { if (hands && (!hands.there || !plays)) { lit = tapped = hands.keys = false; hands.page = undefined; } });
   const pointing: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, away = pointed(node, (is) => { if (!is) lit = false; });
-    node.addEventListener('pointerover', ({ target, pointerType }) => { if (pointerType !== 'touch' && !(target as Element).closest('[data-talk]')) lit = true; }, { signal });
+    node.addEventListener('pointerover', ({ target, pointerType }) => { if (pointerType !== 'touch' && !(target as Element).closest('[data-stays]')) lit = true; }, { signal });
     node.addEventListener('focusin', ({ target }) => { const to = hands, is = (target as Element).matches(':focus-visible'); if (to && plays) queueMicrotask(() => { to.keys = is; }); }, { signal });
     node.addEventListener('focusout', () => { const to = hands; if (to) queueMicrotask(() => { to.keys = false; }); }, { signal });
     return () => { away(); stop.abort(); };
+  };
+  // What comes out over it: the place someone goes to on the line, and what a button opens.
+  const ahead = new Drop<{ at: number; still?: string; chapter?: string }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
+  const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
+  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: now.chapters?.findLast((one) => one.at <= seconds)?.title })); });
+  $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
+  let tallest = $state(0), size = $state({ wide: 0, high: 0 });
+  const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
+  /** Where the line and what is said share the width, what is said makes way for it as well. */
+  const shares = $derived(place === 'middle' || screen.narrow);
+  /** Over that place, as far as the line reaches, and clear of what is said where that has a side to itself. */
+  const placed = () => {
+    const what = ahead.what, line = hands?.line, now = player?.playing;
+    if (!what || !line || !home || !said || !now || !size.wide) return;
+    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), taken = shares ? 0 : said.offsetWidth, share = now.length ? what.at / now.length : 0;
+    const start = Math.max(track.left, place === 'left' ? whole.left + taken : 0), end = Math.min(track.right, place === 'left' ? Infinity : whole.right - taken);
+    return start - whole.left + share * Math.max(0, end - start - size.wide);
   };
   /** What is said makes way for all of the controls, and whatever stands over them hears how high they are. */
   const high: Attachment<HTMLElement> = (node) => resized(() => {
@@ -216,6 +236,13 @@
 
   /** The keyboard of a phone only comes up in the same breath as the press. */
   function write() { if (!open) before = document.activeElement; flushSync(() => { open = true; picking = false; about = undefined; }); input?.focus(); }
+  /** The controls again, all of them: whoever pressed it is there. */
+  async function control({ pointerType }: PointerEvent) {
+    open = picking = false; about = undefined;
+    // The player kept them away while someone was writing.
+    await tick(); hands?.wake?.(); await tick();
+    if (pointerType === 'mouse') lit = true; else tapped = true;
+  }
   function pick() { if (!open) before = document.activeElement; straight = !open; about = undefined; open = picking = true; }
   /** Who had the keyboard before, and gets it back. And whether there was no line to write in first. */
   let before: Element | null = null, straight = false;
@@ -311,16 +338,24 @@
         {/each}
       </div>
       <div class="foot">
-        <div bind:this={home} {@attach pointing} {@attach high}><Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) tapped = true; else if (view !== 'pick') write(); }}>
+        <div class="home" bind:this={home} {@attach pointing} {@attach high}>
+          {#if sheet.what}<div class="sheet" inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" connected={!sheet.out} onjoin={sheet.joined}>
+            <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content()}</div>{/snippet}</Swap>
+          </Surface></div></div>{/if}
+          <div class="way" {@attach follow('--way', () => (ahead.out && shares ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach follow('--ahead', placed, 'carry', 'px')}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
+            {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
+            <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
+          </Surface></div>{/if}</div>
+          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) tapped = true; else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
-              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} count={unseen} onchat={alone ? undefined : write} />{/if}
+              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if unseen}<Badge icon="chat" count={unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
-              {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
+              {:else}<div class="pick" class:small={screen.phone} role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
-            {#if player}<div class="play" inert={!plays} {@attach share('--all', () => all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" data-talk {@attach share('--end', () => open || all, 'push')}><Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if player}<div class="play" data-stays inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
+            {#if !alone}<div class="end" data-stays {@attach share('--end', () => open || all, 'push')}>{#if held && !(screen.phone && view === 'pick')}<Button bare material="none" icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={(event) => (plays ? write() : control(event as PointerEvent))} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
           </div>
         </Surface></div>
       </div>
@@ -336,8 +371,8 @@
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
     --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --broad: var(--most);
-    /* How far the middle of play is from the end. `Controls` leave room for it there. */
-    --after: calc(2.5 * var(--size-control) + 2 * var(--space-nest));
+    /* What stands at the end of it, once it is open. */
+    --ends: var(--size-control);
     position: absolute;
     bottom: 0;
     --under: max(calc(var(--space-edge) + var(--above)), env(safe-area-inset-bottom));
@@ -347,7 +382,7 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .held { --more: max(0px, var(--high) - var(--height-row)); --broad: min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)); }
+  .held { --more: max(0px, var(--high) - var(--height-row)); --broad: min(2.5 * var(--size-panel), 100vw - 2 * var(--space-edge)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
   /* As far from what is in the side as from the edge. */
   [data-at='right'] { right: 0; translate: calc(-1 * var(--aside) * (var(--width-side) - var(--space-edge)) - var(--railed) * (var(--space-edge) + var(--size-control))); }
   [data-at='left'] { left: 0; }
@@ -380,21 +415,40 @@
   .in { position: relative; display: grid; }
   /* One control high at rest, as the pill in the other corner. */
   .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-nest)); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
-  .write, .pick { display: flex; align-items: center; width: calc(var(--most) - 2 * var(--space-nest)); min-height: var(--size-control); }
+  .write, .pick { display: flex; align-items: center; width: calc(var(--broad) - 2 * var(--space-nest)); min-height: var(--size-control); }
   /* The button at the end stands over this. */
   .rest { padding-inline-end: calc(var(--size-control) - var(--space-tight)); }
-  .write, .pick { padding-inline-end: calc(var(--size-control) + var(--space-nest)); }
+  .write, .pick { padding-inline-end: calc(var(--ends) + var(--space-nest)); }
   [data-at='left'] .rest { padding-inline: calc(var(--size-control) - var(--space-tight)) 0; }
-  [data-at='left'] :is(.write, .pick) { padding-inline: calc(var(--size-control) + var(--space-nest)) 0; }
+  [data-at='left'] :is(.write, .pick) { padding-inline: calc(var(--ends) + var(--space-nest)) 0; }
   .pick { justify-content: space-between; }
-  /* A whole control in the line. At rest it is as big as your picture in the other corner, with as little round it. */
-  .end { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; inset: auto calc(-1 * var(--less)) calc(-1 * var(--less)) auto; }
+  /* In a wide one they stand together, by the buttons. Six of them take all of a phone, so there the way back is through the line. */
+  .held .small { --ends: var(--size-control); }
+  .held .pick:not(.small) { justify-content: end; gap: var(--space-nest); }
+  .held[data-at='left'] .pick:not(.small) { justify-content: start; }
+  /* Whole controls in the line. At rest it is as big as your picture in the other corner, with as little round it. */
+  .end, .play { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; inset: auto calc(-1 * var(--less)) calc(-1 * var(--less)) auto; }
+  .end { display: flex; gap: var(--space-tight); }
   /* The button stands at the edge the pill does, under the pictures. */
-  [data-at='left'] .end { right: auto; left: calc(-1 * var(--less)); }
-  /* Over the room the controls leave for it, as far from the end small as grown. */
-  .play { --all: 0; --less: calc((1 - var(--all)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; right: calc(var(--after) - var(--outer-height) / 2); bottom: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
-  [data-at='left'] .play { right: auto; left: calc(var(--after) - var(--outer-height) / 2); }
-  [data-at='middle'] .play { right: calc(100% / 2 - var(--outer-height) / 2); }
+  [data-at='left'] .end { flex-direction: row-reverse; right: auto; left: calc(-1 * var(--less)); }
+  /* At the other end, in the room the controls leave for it. */
+  .play { right: auto; left: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
+  [data-at='left'] .play { left: auto; right: calc(-1 * var(--less)); }
+  .home { position: relative; display: grid; justify-items: inherit; }
+  /* Both start out in the pill, and come up out of its top. */
+  .sheet { --sheet: 0px; position: relative; width: min(2 * var(--size-panel), var(--broad)); height: var(--sheet); }
+  .up { position: absolute; inset: 0 0 auto; padding-block-end: var(--space-gap); }
+  /* What stands in it stands side by side. */
+  .page { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-nest); }
+  /* A row of cards runs on to the edge of the glass. */
+  .page:has(> :global(section)) { margin-inline: calc(-1 * var(--space-gap)); }
+  .ahead { --ahead: 0px; position: absolute; left: var(--ahead); bottom: 0; width: max-content; padding-block-end: var(--space-gap); }
+  .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
+  .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
+  .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }
+  /* The picture says how wide it is, whatever the part is called. */
+  .shot + .when { contain: inline-size; }
+  .short { padding-block-end: var(--space-nest); }
   textarea { flex: 1; min-width: 0; max-height: calc(2 * var(--size-control)); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
   ::placeholder { color: inherit; opacity: 1; }
 </style>
