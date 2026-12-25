@@ -35,16 +35,6 @@
   // Drawn away first, like the whole menu, so that it has somewhere to come from.
   let come = $state.raw<number[]>([0]);
   const live = $derived(levels.filter((one) => one.here)), level = $derived(live.at(-1)!);
-  /** How high the one on top is, which no one under it goes past. Each also knows how high it was when it was on top itself, to glide back to. */
-  let high = $state(0), free = $state.raw<number[]>([0]);
-  const own = new Map<number, number>();
-  const listOf = (id: number) => box?.querySelector<HTMLElement>(`[data-level="${id}"] .list`);
-  const keep = () => { const list = listOf(level.id); if (list) own.set(level.id, list.offsetHeight); };
-  const loose = (id: number) => { if (!free.includes(id)) free = [...free, id]; };
-  $effect(() => {
-    const id = level.id;
-    void tick().then(() => { const list = listOf(id); if (!list) return; high = list.scrollHeight; if (list.offsetHeight === list.scrollHeight) loose(id); });
-  });
   /** How many lie on top of it. */
   const under = (one: Level) => (one.here ? live.length - 1 - live.indexOf(one) : 0);
   let box = $state<HTMLDivElement>(), shown = $state(false), above = $state(false);
@@ -61,17 +51,14 @@
   /** Back to the one under it, or to one further down. What lay on top goes, and the line that opened it has the keyboard again. */
   const back = (to = live.at(-2)) => {
     if (!to || to === level) return;
-    keep();
     const at = live.indexOf(to), line = live[at + 1]?.from;
     levels = levels.map((one) => (one.here && live.indexOf(one) > at ? { ...one, here: false } : one));
     void tick().then(() => (line?.isConnected ? line : box?.querySelector<HTMLElement>('.sheet:not([inert]) .list'))?.focus({ preventScroll: true }));
   };
-  const gone = (id: number) => { levels = levels.filter((one) => one.id !== id); come = come.filter((one) => one !== id); free = free.filter((one) => one !== id); own.delete(id); };
+  const gone = (id: number) => { levels = levels.filter((one) => one.id !== id); come = come.filter((one) => one !== id); };
   provideInside({
     enter: (name, inner) => {
       const id = ++made, at = document.activeElement;
-      keep();
-      free = free.filter((one) => one !== level.id);
       levels = [...levels, { id, label: name, cells: inner, here: true, from: at instanceof HTMLElement && box?.contains(at) ? at : undefined }];
       void tick().then(() => { come = [...come, id]; return tick(); }).then(() => (items()[0] ?? box?.querySelector<HTMLElement>('.sheet:not([inert]) .list'))?.focus({ preventScroll: true }));
     },
@@ -154,7 +141,7 @@
             <!-- A press on what still shows of one underneath goes back to it. What is in it is out of reach then, so the press lands here. -->
             <!-- svelte-ignore a11y_click_events_have_key_events (Escape and the left arrow go back too) -->
             <div class="lies" role="presentation" onclick={(event) => { if (lies && event.target === event.currentTarget) back(one); }} {@attach follow('--under', () => lies, 'push', '')}>
-              <div class="sheet" class:held={one !== level || !free.includes(one.id)} data-level={one.id} inert={one !== level} {@attach follow('--high', () => (one === level ? own.get(one.id) ?? high : high) || undefined, 'push', 'px', { there: () => { if (one === level) loose(one.id); } })}>
+              <div class="sheet" inert={one !== level}>
                 <Cells disabled={one !== level}>
                   <div class="list" role="menu" tabindex="-1" aria-label={one.label}>
                     {#if one.id}<Cell icon="left" label={one.label} keeps onclick={() => back()} />{/if}
@@ -181,11 +168,10 @@
   .layer { grid-area: 1 / 1; align-self: start; min-width: 0; visibility: hidden; translate: 0 var(--space-gap); }
   .above .layer { align-self: end; translate: 0 calc(-1 * var(--space-gap)); }
   .arrives { opacity: 0; visibility: hidden; }
-  /* Under another it steps back towards what opened the menu, one `nest` for each on top of it, and its lines are as quiet as any that cannot be used. */
-  .lies { --under: 0; translate: 0 calc(var(--under) * -1 * var(--space-nest)); }
-  .above .lies { translate: 0 calc(var(--under) * var(--space-nest)); }
-  /* Under another it is no higher than that one, so nothing of it shows past the foot. It glides there, and back when it is on top again. */
-  .held .list { max-height: min(var(--high), var(--room) - 2 * var(--space-tight)); overflow: hidden; }
+  /* Under another it steps back towards what opened the menu, one `nest` for each on top of it, and gets a little smaller as a whole, with everything in it. Its lines are as quiet as any that cannot be used. */
+  /* by hand: the smaller part is a `nest` less wide, over the width of a menu */
+  .lies { --under: 0; transform-origin: top; scale: calc(1 - var(--under) * 0.035); translate: 0 calc(var(--under) * -1 * var(--space-nest)); }
+  .above .lies { transform-origin: bottom; translate: 0 calc(var(--under) * var(--space-nest)); }
   .list {
     display: grid;
     gap: var(--space-tight);

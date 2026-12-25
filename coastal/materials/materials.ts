@@ -62,6 +62,10 @@ export { onPicture };
 export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
   `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
 
+/** A colour that is all there in the middle and runs out to both sides, on that same curve. */
+export const middle = (colour: string) =>
+  `linear-gradient(to right, ${[...stops.map(({ at, amount }) => ({ at: at / 2, amount })), ...stops.toReversed().map(({ at, amount }) => ({ at: 1 - at / 2, amount }))].map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
+
 /** A light up where the sun would be, that runs out all round on that same curve. */
 export const glow = (colour: string) =>
   `radial-gradient(90% 105% at 24% 20%, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${((1 - amount) * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;

@@ -51,6 +51,7 @@ export { default as Profile } from './elements/Profile.svelte';
 export { default as Crowd } from './elements/Crowd.svelte';
 export { default as Heads } from './elements/Heads.svelte';
 export { default as Badge } from './elements/Badge.svelte';
+export { default as Divider } from './elements/Divider.svelte';
 export { default as Dot } from './elements/Dot.svelte';
 export { default as Ring } from './elements/Ring.svelte';
 export { default as Scrubber } from './elements/Scrubber.svelte';

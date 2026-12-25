@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Button, Cell, Rating } from '../../coastal';
+  import { Button, Cell, Divider, Rating } from '../../coastal';
   import { EDITIONS, LANGUAGES, PARTS, PLATFORMS, SEASONS, TRACKS, VERSIONS, asksOf, found, grouped, heard, linked, paged, roundOf, roundSays, said, scopeOf, screened as onScreen, seasonOf, stateOf, tasted } from './acts';
   import type { BadgeId, Made } from './badges';
   import { roles, type Can } from './can';
@@ -68,14 +68,17 @@
   {#each LANGUAGES as language, i (language.code)}
     {#snippet results()}
       {#each found(language.code).slice(0, 5) as one (one.id)}<Cell label={one.name} line={said(one) || undefined} pressed={now.subtitles === one.name} keeps onclick={() => set({ subtitles: one.name })} />{:else}<Cell label="No subtitles found" disabled onclick={() => {}} />{/each}
+      <Divider />
       <Cell icon="search" label="Advanced search" opens onclick={() => { tongue = language.code; open('subtitles'); }} />
     {/snippet}
     <Cell label={language.label} value={i ? undefined : 'Yours'} menu={results} />
+    {#if !i}<Divider />{/if}
   {/each}
 {/snippet}
 {#snippet subtitles()}
   {#each TRACKS as one (one)}<Cell label={one} pressed={(now.subtitles ?? TRACKS[0]) === one} onclick={() => set({ subtitles: one })} />{/each}
   {#if now.subtitles && !TRACKS.includes(now.subtitles)}<Cell label={now.subtitles} line="Downloaded" pressed onclick={() => {}} />{/if}
+  <Divider />
   {#if can.subtitles}<Cell icon="search" label="Find more" menu={languages} />{/if}
 {/snippet}
 {#snippet plays()}
@@ -83,6 +86,7 @@
   {#if resumes}<Cell icon="skipBack" label="From the beginning" onclick={() => onplay(true)} />{/if}
   {#if kind === 'album' || kind === 'artist'}<Cell icon="shuffle" label="Shuffle" onclick={() => onplay(true)} />
   {:else if screened && kind !== 'collection'}
+    <Divider />
     <Cell icon="film" label="Version" value={now.version ?? VERSIONS[0]} menu={versions} />
     {#if !group}<Cell icon="subtitles" label="Subtitles" value={now.subtitles ?? TRACKS[0]} menu={subtitles} />{/if}
   {/if}
@@ -101,11 +105,12 @@
 <!-- Checking in. -->
 {#snippet episodes()}
   {@const list = parts[part] ?? []}
-  {#each list as one, i (one)}<Cell icon={!part && !i ? 'userCheck' : undefined} label={!part && !i ? `Check in to ${one}` : one} onclick={() => checkIn(one)} />{/each}
+  {#each list as one, i (one)}<Cell icon={!part && !i ? 'userCheck' : undefined} label={!part && !i ? `Check in to ${one}` : one} onclick={() => checkIn(one)} />{#if !part && !i}<Divider />{/if}{/each}
+  <Divider />
   {#if part}<Cell icon="left" label={kind === 'artist' ? 'Earlier tracks' : 'Earlier episodes'} keeps onclick={() => (part -= 1)} />{/if}
   {#if part < parts.length - 1}<Cell icon="right" label={kind === 'artist' ? 'More tracks' : 'More episodes'} keeps onclick={() => (part += 1)} />{/if}
 {/snippet}
-{#snippet checks()}<Cell icon="check" label="Finish" onclick={finish} /><Cell icon="close" label="Cancel check-in" onclick={leave} />{/snippet}
+{#snippet checks()}<Cell icon="check" label="Finish" onclick={finish} /><Divider /><Cell icon="close" label="Cancel check-in" onclick={leave} />{/snippet}
 {#snippet checkins()}
   {#if checked}<Cell icon="userCheck" label="Checked in" value={parted ? checked.what : undefined} menu={checks} />
   {:else if parted}<Cell icon="userCheck" label="Check in" menu={episodes} />
@@ -133,6 +138,7 @@
     {@const why = seasonOf(season, which === 'sharp', here, asks)}
     <Cell label={`Season ${season}`} value={why} disabled={!!why} pressed={all.includes(season)} keeps onclick={() => flip(season, which)} />
   {/each}
+  <Divider />
   <Cell icon="download" label={all.length > 1 ? `Request ${all.length} seasons` : 'Request season'} opens disabled={!all.length} onclick={() => { sharp = which === 'sharp'; open('request'); }} />
 {/snippet}
 {#snippet sharpSeasons()}{@render seasons('sharp')}{/snippet}
@@ -140,6 +146,7 @@
   {#each asks as one (one.id)}
     {#snippet answer()}
       <Cell icon="info" label={stateOf[one.state]} value={one.yours ? undefined : one.by} disabled onclick={() => {}} />
+      <Divider />
       {#if can.answer && one.state === 'asked'}
         <Cell icon="check" label="Approve" opens onclick={() => open('approve', one.id)} />
         <Cell icon="close" label="Decline" danger opens onclick={() => open('decline', one.id)} />
@@ -153,13 +160,16 @@
   {#if can.left === 0}<Cell icon="info" label="No requests left this week" disabled onclick={() => {}} />
   {:else if kind === 'series'}
     {@render seasons('plain')}
+    <Divider />
     <Cell icon="hd" label="Request 4K" menu={sharpSeasons} />
   {:else}
     {@const taken = asks.find((one) => !one.sharp && one.state !== 'declined')}
     {@const taken4k = asks.find((one) => one.sharp && one.state !== 'declined')}
     <Cell icon="film" label="Standard" value={here ? 'In your library' : taken ? 'Requested' : undefined} opens={!here && !taken} disabled={here || !!taken} onclick={() => { sharp = false; open('request'); }} />
+    <Divider />
     <Cell icon="hd" label="4K" value={taken4k ? 'Requested' : undefined} opens={!taken4k} disabled={!!taken4k} onclick={() => { sharp = true; open('request'); }} />
   {/if}
+  <Divider />
   {#if asks.length}<Cell icon="list" label="Manage requests" value={String(asks.length)} menu={answers} />{/if}
 {/snippet}
 
@@ -168,6 +178,7 @@
   {#if round?.state === 'planned' || round?.state === 'playing'}<Cell icon="clock" label="Log a play session" opens onclick={() => open('session')} />
   {:else if round?.state === 'paused'}<Cell icon="play" label="Resume playthrough" onclick={() => turn('playing')} />{/if}
   <Cell icon="plus" label={round ? 'Start another playthrough' : 'Start a playthrough'} opens onclick={() => open('playthrough')} />
+  <Divider />
   {#each rounds as one (one.id)}<Cell label={one.platform} line={`${roundSays[one.state]} · ${one.done}% · ${day(one.since)}`} pressed={one.id === round?.id} keeps onclick={() => set({ round: one.id })} />{/each}
 {/snippet}
 {#snippet tracking()}
@@ -177,6 +188,7 @@
       <Cell icon="clock" label="Update progress" value={`${round.done}%`} opens onclick={() => open('progress')} />
       {#if round.state === 'playing' || round.state === 'paused'}<Cell icon={round.state === 'paused' ? 'play' : 'pause'} label={round.state === 'paused' ? 'Resume playthrough' : 'Pause playthrough'} keeps onclick={() => turn(round.state === 'paused' ? 'playing' : 'paused')} />{/if}
       <Cell icon="list" label={round.state === 'dropped' ? 'Show in Progress' : 'Hide from Progress'} keeps onclick={() => turn(round.state === 'dropped' ? 'playing' : 'dropped')} />
+      <Divider />
     {/if}
     <Cell icon="layers" label={now.queued ? 'Remove from queue' : 'Add to queue'} keeps onclick={() => set({ queued: !now.queued })} />
   {:else if reads}
@@ -194,19 +206,24 @@
   {:else}<Cell icon="clock" label="View history" value={day(now.last)} disabled={!onopen} onclick={() => onopen?.()} />{/if}
   {#if game}
     <Cell icon="history" label="View play sessions" opens disabled={!round} onclick={() => open('past')} />
+    <Divider />
     {#if round?.state === 'done' && !replaying}<Cell icon="replay" label="Start replay" onclick={() => mine.begun(id, now, { again: true })} />{/if}
   {:else if kind === 'track'}<Cell icon="rewind" label="Forget your place" opens onclick={() => open('reset')} />
   {:else if reads}
+    <Divider />
     <Cell icon="eyeOff" label="Mark as unread" opens disabled={!now.reading && !now.watched} onclick={() => open('unwatch')} />
     <Cell icon="rewind" label="Forget your place" danger opens disabled={!now.page} onclick={() => open('reset')} />
   {:else if screened}
+    <Divider />
     <Cell icon="eyeOff" label={`Mark as not ${say.done}`} opens disabled={!now.watched && !resumes} onclick={() => open('unwatch')} />
     <Cell icon="rewind" label="Forget your place" danger opens disabled={!resumes} onclick={() => open('reset')} />
+    <Divider />
     <Cell icon="trash" label="Remove from history" danger opens disabled={!now.watched && !now.last} onclick={() => open('past')} />
   {/if}
 {/snippet}
 {#snippet lists()}
   <Cell icon="plus" label="New list" opens onclick={() => open('list')} />
+  <Divider />
   {#each mine.lists as { name, ids } (name)}<Cell label={name} pressed={ids.includes(id)} keeps onclick={() => mine.list(name, id)} />{/each}
 {/snippet}
 {#snippet editions()}{#each EDITIONS as one (one)}<Cell label={one} pressed={(now.edition ?? EDITIONS[0]) === one} onclick={() => set({ edition: one })} />{/each}{/snippet}
@@ -219,6 +236,7 @@
   {/if}
   <Cell icon="eye" label="Tracking" menu={tracking} />
   <Cell icon="history" label="History" menu={history} />
+  <Divider />
   <Cell icon="list" label="Lists" menu={lists} />
 {/snippet}
 
@@ -231,6 +249,7 @@
   {#if here && can.links && linked(kind)}
     {#if screened}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />
     {:else}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" opens onclick={() => open('link')} />{/if}
+    <Divider />
   {/if}
   {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
   {#if can.plan}<Cell icon="calendar" label={say.plan} value={day(now.planned)} opens onclick={() => open('plan')} />{/if}
@@ -262,6 +281,7 @@
   {@render starts()}
   {#if onpick}{#snippet several()}<Cell icon="checklist" label="Select multiple" onclick={onpick} />{/snippet}<Cell icon="sliders" label="Manage" menu={several} />{/if}
   {#if can.social}<Cell icon="history" label="View history" disabled={!onopen} onclick={() => onopen?.()} />{/if}
+  <Divider />
   {#if can.admin}<Cell icon="shield" label="Admin" menu={admin} />{/if}
 {/snippet}
 {#snippet actions()}
@@ -269,7 +289,9 @@
   {#if now.unknown}<Cell icon="refresh" label="Look it up" line="Coast does not know this one yet" busy={looking} keeps onclick={look} />
   {:else}
     {#if can.checkIn}{@render checkins()}{/if}
+    <Divider />
     {@render stars()}
+    <Divider />
     <Cell icon="check" label={say.mark} menu={logs} />
     {#if game ? replaying || now.watched || rounds.some(({ state }) => state === 'done') : (reads ? now.again || now.reading === 'done' || now.watched : screened && (now.watched || now.again))}
       {@const going = game ? replaying : !!now.again}
@@ -284,12 +306,14 @@
       {:else}<Cell icon="download" label="Request" hint="Requests are off for you" disabled onclick={() => {}} />{/if}
     {/if}
     <Cell icon="sliders" label="Manage" menu={manage} />
+    <Divider />
     <Cell only label="Keep">
       <Button bare material="none" icon="bookmark" label="Keep for later" pressed={!!now.saved} whenOn={{ label: 'Kept for later' }} onclick={onsave} />
       <Button bare material="none" icon="collection" label="Add to collection" pressed={!!now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} onclick={() => set({ collected: !now.collected })} />
       <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => set({ liked: !now.liked })} />
       <Button bare material="none" icon="image" label="Set as profile background" pressed={mine.behind === id} whenOn={{ icon: 'check', label: 'Your profile background' }} onclick={() => (mine.behind = mine.behind === id ? undefined : id)} />
     </Cell>
+    <Divider />
     {#if (here && can.links && linked(kind)) || can.social || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
     {#if can.admin}<Cell icon="shield" label="Admin" menu={admin} />{/if}
   {/if}
@@ -300,7 +324,9 @@
   {#if entry}
     <Cell icon="left" label="Move earlier" keeps disabled={entry.first} onclick={() => entry.onmove(-1)} />
     <Cell icon="right" label="Move later" keeps disabled={entry.last} onclick={() => entry.onmove(1)} />
+    <Divider />
     <Cell icon="close" label="Remove entry" danger opens onclick={() => open('entry')} />
+    <Divider />
     <Cell icon="more" label="Title actions" menu={all} />
   {:else}{@render all()}{/if}
 {/snippet}
