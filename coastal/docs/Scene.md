@@ -8,8 +8,9 @@ The picture of what a page is about, in the top right corner behind it, running 
 | --- | --- | --- | --- |
 | `art` | `string` | required |  |
 | `out` | `boolean` | required | It belongs in the corner now. |
-| `from` | `() => HTMLElement \| null \| undefined` | required | What shows it small. That is asked with every step, since it may move meanwhile. Without it the picture comes up where it is. |
-| `onback` | `() => void` | required | It is back where it came from. |
+| `within` | `boolean` | `false` | In the corner of what it stands in, like a panel, instead of the screen's. That clips it. |
+| `from` | `() => HTMLElement \| null \| undefined` |  | What shows it small. That is asked with every step, since it may move meanwhile. Without it the picture comes up where it is. |
+| `onback` | `() => void` |  | It is back where it came from. |
 
 <!-- /options -->
 

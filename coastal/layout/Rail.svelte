@@ -31,6 +31,7 @@
   import Edge from './Edge.svelte';
   import Goes from './Goes.svelte';
   import Lazy from './Lazy.svelte';
+  import Scene from './Scene.svelte';
   import type { SidePage } from './Side.svelte';
   let { label, there = true, open = false, notes, foot = [], last, page, from, back, onclose }: {
     /** For a screen reader. */
@@ -47,7 +48,7 @@
     last?: NoteContent;
     /** What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. */
     page?: SidePage;
-    /** The `id` of the one on the strip that the page is of. It stands next to that. */
+    /** The `id` of the one on the strip that the page is of. It stands next to that, or without one next to the `Pill` on top. */
     from?: string;
     /** The way back, for a page that came out of another. Only such a page has its title over it: what the first one is about stands right beside it. */
     back?: () => void;
@@ -80,6 +81,9 @@
   const closes = $derived(shown && !!page && !!last && from === last.id);
   /** Where each of them stands, for as long as it exists. */
   const nodes = new Map<string, HTMLElement>();
+  /** Where the `Pill` on top stands. */
+  let above = $state<HTMLElement>();
+  const homeOf = (id?: string) => (id === undefined ? above : nodes.get(id));
   const px = (node: Element, name: string) => parseFloat(getComputedStyle(node).getPropertyValue(name)) || 0;
 
   /** What has its page open, or its way there or back. Its place on the strip is what closes that, and a picture is over in the page. */
@@ -128,6 +132,8 @@
     readonly kind: 0 | 1 | 2;
     made = $state(false); ready = $state(false); here = $state(false);
     shown = $state.raw<Now>();
+    /** The picture behind its page, also while that leaves. */
+    art = $state<string>();
     x = $state<number>(); y = $state<number>();
     /** How high its page is, and how high what it is about. */
     high = $state(0); tall = $state(0);
@@ -145,7 +151,7 @@
     readonly now = $derived.by(() => (now && which(page ? from : at?.id) === this.kind ? now : undefined));
     constructor(kind: 0 | 1 | 2) {
       this.kind = kind;
-      $effect.pre(() => { if (this.now) this.shown = this.now; });
+      $effect.pre(() => { if (this.now) this.shown = this.now; if (this.now?.page?.art) this.art = this.now.page.art; });
       $effect(() => { if (this.now && shown) this.made = true; });
       $effect(() => { this.here = this.made && this.ready && shown && !!this.now; });
       $effect(() => { void this.now; void this.here; void this.high; void from; void aside.past; untrack(this.place); });
@@ -156,7 +162,7 @@
     /** Round what it is about while it only says that. A page stands beside the strip, next to it as near as the screen has room for, under a player. */
     place = () => {
       const { now } = this;
-      if (now) this.home = (page ? nodes.get(from ?? '') : at?.node) ?? this.home;
+      if (now) this.home = (page ? homeOf(from) : at?.node) ?? this.home;
       if (!this.home?.isConnected || !root || (this.kind === 2 && !this.high)) return;
       const { top, height } = this.home.getBoundingClientRect(), all = root.getBoundingClientRect(), middle = top + height / 2 - all.top, edge = px(root, '--space-edge'), first = Math.max(edge, aside.past && aside.past + px(root, '--space-gap'));
       if (now) { this.x = page ? root.offsetWidth : edge - px(root, '--space-nest'); if (!page) this.tall = height; }
@@ -203,11 +209,11 @@
   // Whoever pressed it with the keyboard goes on in it, and back to where they were when it goes.
   $effect(() => {
     if (!page) return;
-    const node = untrack(() => nodes.get(from ?? ''))?.querySelector('button'), box = () => all[which(from)].box;
+    const node = untrack(() => (from === undefined ? document.activeElement as HTMLElement | null : nodes.get(from)?.querySelector('button'))), box = () => all[which(from)].box;
     return () => { const had = all.some(({ box }) => box?.contains(document.activeElement)); if (had && !page) node?.focus({ preventScroll: true }); else handKeys(() => (page ? box() : node ?? undefined)); };
   });
   // The glass may still have to be made for it.
-  $effect(() => { const box = page && all[which(from)].box; if (box && untrack(() => nodes.get(from ?? ''))?.querySelector(':focus-visible')) void tick().then(() => box.focus({ preventScroll: true })); });
+  $effect(() => { const box = page && all[which(from)].box; if (box && untrack(() => (from === undefined ? document : nodes.get(from)))?.querySelector(':focus-visible')) void tick().then(() => box.focus({ preventScroll: true })); });
   const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && page && shown && !event.defaultPrevented) { event.preventDefault(); if (back) back(); else onclose?.(); } };
   /** Whether one that scrolls stands between the pill and what stays put. Past that it lies under those, and a pointer there means them. */
   const clear = (node: HTMLElement) => { const box = node.getBoundingClientRect(), room = root!.getBoundingClientRect(), middle = box.top + box.height / 2 - room.top; return middle > top && middle < room.height - bottom; };
@@ -255,7 +261,7 @@
   {@const own = it.kind === 2 ? last : undefined}
   {#if own || it.made}<div class="says" data-lg-live {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => !!own || it.here, 'push', { gone: it.gone, hear: (share) => { it.seen = share > 0.02; } })}><Group>
     {#if it.made && it.shown}<div class="box" bind:this={it.box} role={page ? 'dialog' : undefined} tabindex="-1" aria-label={it.now?.page?.title} aria-hidden={!it.now?.page && !it.shown.note?.actions} inert={!it.here} {@attach it.begin} {@attach holds}>
-    <Surface material="glass" size="panel" shape="pill" nest fit connected={own && !it.here} onjoin={it.gone}><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => !!own || (it.here && !!it.now?.page), 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={own || it.here ? it.shown.id : 'nothing'} what={own || it.here ? it.shown : { id: 'nothing' }} fit stands={it.shown.page ? undefined : 'beside'}>{#snippet children({ note, page, deep }, here)}
+    <Surface material="glass" size="panel" shape="pill" nest fit connected={own && !it.here} onjoin={it.gone}>{#if it.art}<div class="end foot" data-corner data-body><Scene within art={it.art} out={it.here && !!it.now?.page?.art} onback={() => (it.art = undefined)} /></div>{/if}<div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => !!own || (it.here && !!it.now?.page), 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={own || it.here ? it.shown.id : 'nothing'} what={own || it.here ? it.shown : { id: 'nothing' }} fit stands={it.shown.page ? undefined : 'beside'}>{#snippet children({ note, page, deep }, here)}
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure} {@attach lands}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
@@ -276,6 +282,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if page && shown}<div class="outside" onclick={onclose}></div>{/if}
 <div class="rail" role="group" aria-label={label} inert={!shown} bind:this={root} {@attach fits} {@attach focus(() => shown, 'push')} {@attach follow('--held', () => aside.past, 'carry')} {@attach follow('--top', () => top, 'carry')} {@attach follow('--bottom', () => bottom, 'carry')}>
+  <div class="above" bind:this={above} {@attach (node) => { node.style.setProperty('--pill', `${aside.pill}px`); }}></div>
   {@render says(all[0])}
   <Plane past><Fade edge="top" late past stands={top} much={runs}><Fade edge="bottom" late past stands={under} much={runs}><div class="many" {@attach (node) => resized(place, node, node.firstElementChild!)} onscroll={place} onpointerleave={quit} role="presentation"><Lazy {label} items={stand} key={({ id }) => id} grows onmove={place}>{#snippet children(note)}{@render one(note)}{/snippet}</Lazy></div></Fade></Fade></Plane>
   <!-- As everywhere in a side, what scrolls goes on under what stays put. -->
@@ -294,6 +301,7 @@
   .rail { --held: 0px; --top: 0px; --bottom: 0px; position: absolute; inset: 0 0 0 auto; width: var(--reach-blur); opacity: 0; visibility: hidden; }
   /* From under the pill, or the player it stands in, to what stays put. The sheet goes on past the screen and so does this, for the blur to see. As wide as leaves room for the ring of the keyboard. */
   .many { position: absolute; inset: 0 calc(var(--space-section) + var(--space-edge) - var(--space-nest)) 0 auto; width: calc(var(--size-control) + 2 * var(--space-nest)); padding-inline: var(--space-nest); padding-block: calc(var(--space-section) + var(--top)) calc(var(--space-section) + var(--bottom)); scroll-padding-block: calc(var(--space-section) + var(--top)) calc(var(--space-section) + var(--bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: none; }
+  .above { --pill: 0px; position: absolute; top: var(--space-edge); right: var(--space-edge); width: var(--size-control); height: max(var(--size-control), var(--pill) - var(--space-edge)); pointer-events: none; }
   .few { position: absolute; inset: auto var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: grid; gap: var(--space-gap); }
   /* As high as the pill is at rest: an icon, and the number over it. What it turns into while its page is open stands in this place too, so nothing else moves. */
   .kept { --news: 0; width: var(--size-control); height: calc(var(--size-control) + var(--news) * (var(--space-nest) + var(--size-icon))); }
@@ -320,6 +328,9 @@
   .ends { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; margin: calc(-1 * var(--space-nest)); }
   .body { min-height: 0; }
   .body > div { padding: var(--space-nest); }
+  /* Cards as high as in a side. A section goes on to the edge of the glass, and no strip stands over it here. */
+  .body { --size-card: calc(3 * var(--size-control)); }
+  .body :global(section) { --clear: 0px; margin: var(--space-gap) calc(-1 * var(--space-nest)); }
   .deep > div { padding-block-start: calc(var(--size-control) + 2 * var(--space-nest)); }
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */

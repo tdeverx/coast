@@ -13,7 +13,7 @@ A side when it is closed: a slim strip down the right of the screen that is alwa
 | `foot` | `NoteContent[]` | `[]` | The few that stay put at the foot. |
 | `last` | `NoteContent` |  | Stands in a pill of its own under all of that, like the `Pill` on top: its icon, and how much is new. |
 | `page` | `SidePage` |  | What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. |
-| `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that. |
+| `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that, or without one next to the `Pill` on top. |
 | `back` | `() => void` |  | The way back, for a page that came out of another. Only such a page has its title over it: what the first one is about stands right beside it. |
 | `onclose` | `() => void` |  | Someone wants the page gone: a press beside it, or Escape. |
 
