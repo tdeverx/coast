@@ -29,7 +29,7 @@
     value?: string;
     /** Only names the lines under it, up to the next heading. */
     heading?: boolean;
-    /** Leads to more, and says so with an arrow. */
+    /** Leads to more, and says so with an arrow. While that stands next to it, set `open` and the line stays lit. */
     opens?: boolean;
     /** The one chosen in a list. It gets a tick, and no tint. */
     pressed?: boolean;
@@ -53,7 +53,7 @@
     one?: boolean;
     /** More lines that open right under it, in the same glass. */
     details?: Snippet;
-    /** Whether they are open. */
+    /** Whether they are open, or what it `opens`. */
     open?: boolean;
     /** Brings back what it was set to at first. Hand it over only while it is set to something else: a button for it then comes up beside the label, or a line on top of its `menu`. */
     onreset?: () => void;
@@ -82,7 +82,7 @@
   const role = $derived(!inside || children || !(does || href) ? undefined : pressed === undefined ? 'menuitem' as const : keeps ? 'menuitemcheckbox' as const : 'menuitemradio' as const);
   const tells = $derived({
     ticked: pressed !== undefined, role, checked: role && role !== 'menuitem' ? pressed : undefined,
-    opens: menu ? 'menu' as const : undefined, open: menu ? opener.open : details ? open : undefined, controls: details ? `${id}-more` : undefined,
+    opens: menu ? 'menu' as const : undefined, open: menu ? opener.open : details ? open : (opens && open) || undefined, controls: details ? `${id}-more` : undefined,
   });
   /** On the line beside the control. What can be pressed itself does that itself. */
   const hand = (event: MouseEvent) => { if (!disabled && !busy && !(event.target as Element).closest('button, a, input, textarea, [role="slider"]')) control?.(); };
@@ -146,7 +146,8 @@
   .words { min-width: 0; }
   .words.long { padding-block: var(--space-nest); overflow-wrap: anywhere; }
   .heading { padding-block: var(--space-nest) var(--space-tight); }
-  .value { flex: 0 1 auto; min-width: 0; }
+  /* Up to half a panel it is there whole, and the name gives way. */
+  .value { flex: none; }
   .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
   /* What someone fills in gets the room, the label only what it needs. */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }

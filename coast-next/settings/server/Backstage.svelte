@@ -51,7 +51,7 @@
   {:else if deep && who && further === 'as'}<As {who} {people} />
   {:else if deep && who}<Person {who} {people} onback={back} onas={() => onpath([...path, 'as'])} ongroup={into} onjellyfin={() => onpath([...path, 'jellyfin'])} />
   {:else if deep && group}<Group {group} {people} onback={back} onopen={into} onjellyfin={() => onpath([...path, 'jellyfin'])} />
-  {:else if deep && one}<One {one} {automations} onback={back} onopen={into} />
+  {:else if deep && one}<One {hub} {one} {automations} onback={back} onopen={into} />
   {:else if deep && service}<Page><Section title={service.name} list><Service {service} on={!!running.services[service.id]} {settings} disabled={!may('services')} more={often} {last} onchange={(on) => { running.services[service.id] = on; }} /></Section></Page>
   {:else}
     <Page>

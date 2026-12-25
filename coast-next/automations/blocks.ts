@@ -16,7 +16,7 @@ type Kind =
   | { kind: 'time' | 'text'; start: string }
   | { kind: 'switch'; start: boolean };
 export type Value = string | string[] | boolean;
-export type Option = Kind & { id: string; label: string; icon: IconName };
+export type Option = Kind & { id: string; label: string; icon: IconName; /** What it is set to says enough without its name. */ alone?: true };
 /** What a block can be about. It hands these on, and the ones after it can only use what they were handed. */
 export type About = 'title' | 'person' | 'request';
 export type Block = {
@@ -42,9 +42,9 @@ const days = (id: string, label: string, start: string, icon: IconName = 'clock'
 const streams = (label: string, start: string): Option => ({ id: 'streams', label, icon: 'play', kind: 'number', min: 0, max: 100, start });
 /** The things Coast does by itself, by the name people know them by. */
 export const jobs = list('Library', 'Watch history', 'Requests', 'Trakt', 'Steam', 'Recommendations', 'Details and artwork', 'Backup');
-const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', kind: 'several', options: list('Films', 'Series', 'Music', 'Books'), start: [], empty: 'Everything' };
-const which: Option = { id: 'which', label: 'List', icon: 'list', kind: 'choice', options: list('Up next', 'Film night', 'Watched'), start: 'up-next' };
-const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 'friends', kind: 'choice', options: list('Everyone', 'Members', 'Managed profiles'), start: 'everyone' };
+const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', alone: true, kind: 'several', options: list('Films', 'Series', 'Music', 'Books'), start: [], empty: 'Everything' };
+const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: list('Up next', 'Film night', 'Watched'), start: 'up-next' };
+const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 'friends', alone: true, kind: 'choice', options: list('Everyone', 'Members', 'Managed profiles'), start: 'everyone' };
 /** The same, for what someone may also have for themselves alone. */
 const mine: Option = { ...whose, options: [...whose.options.map((one) => ({ ...one, scope: 'people' as const })), { value: 'me', label: 'Mine' }] };
 
@@ -63,9 +63,9 @@ export const blocks: Block[] = [
   { id: 'busy', as: 'When', scope: 'server', label: 'The server gets busy', icon: 'server', options: [streams('Streams, from', '4')] },
   { id: 'calm', as: 'When', scope: 'server', label: 'The server goes quiet', icon: 'moon', options: [streams('Streams, at most', '0'), { id: 'for', label: 'For', icon: 'clock', kind: 'number', note: 'minutes', min: 1, max: 720, start: '15' }] },
   { id: 'person', as: 'When', scope: 'people', label: 'For each person, daily', icon: 'friends', gives: ['person'], options: [whose] },
-  { id: 'access', as: 'When', scope: 'people', label: 'Someone asks for more', icon: 'key', gives: ['person'], options: [{ id: 'what', label: 'What', icon: 'sliders', kind: 'choice', options: list('Higher bitrate', 'Managed profiles', 'An invitation'), start: 'higher-bitrate' }] },
+  { id: 'access', as: 'When', scope: 'people', label: 'Someone asks for more', icon: 'key', gives: ['person'], options: [{ id: 'what', label: 'What', icon: 'sliders', alone: true, kind: 'choice', options: list('Higher bitrate', 'Managed profiles', 'An invitation'), start: 'higher-bitrate' }] },
   { id: 'member', as: 'When', scope: 'people', label: 'A membership runs out', icon: 'userCheck', gives: ['person'], options: [days('days', 'Before', '7')] },
-  { id: 'fails', as: 'When', scope: 'server', label: 'Something fails', icon: 'warning', options: [{ id: 'what', label: 'What', icon: 'server', kind: 'several', options: list('Backups', 'Syncs', 'Connections'), start: [], empty: 'Anything' }] },
+  { id: 'fails', as: 'When', scope: 'server', label: 'Something fails', icon: 'warning', options: [{ id: 'what', label: 'What', icon: 'server', alone: true, kind: 'several', options: list('Backups', 'Syncs', 'Connections'), start: [], empty: 'Anything' }] },
 
   { id: 'quota', as: 'Only if', scope: 'requests', label: 'Quota is left in Seerr', icon: 'checklist', needs: 'person', ways: yes, options: [{ id: 'least', label: 'At least', icon: 'ticket', kind: 'number', note: 'left', min: 1, max: 50, start: '1' }] },
   { id: 'started', as: 'Only if', scope: 'requests', label: 'They watch what they ask for', icon: 'eye', needs: 'person', ways: yes, options: [{ id: 'open', label: 'Not started, at most', icon: 'layers', kind: 'number', note: 'titles', min: 0, max: 50, start: '3' }] },
@@ -80,7 +80,7 @@ export const blocks: Block[] = [
   { id: 'bandwidth', as: 'Only if', scope: 'server', label: 'Bandwidth is left', icon: 'broadcast', ways: yes, options: [{ id: 'free', label: 'At least', icon: 'sliders', kind: 'number', note: '% free', min: 1, max: 99, start: '40' }] },
   { id: 'storage', as: 'Only if', scope: 'server', label: 'There is room left', icon: 'server', ways: yes, options: [{ id: 'free', label: 'At least', icon: 'layers', kind: 'number', note: '% free', min: 1, max: 99, start: '15' }] },
 
-  { id: 'wait', as: 'Wait', label: 'Wait', icon: 'clock', options: [{ id: 'for', label: 'For', icon: 'clock', kind: 'number', note: 'hours', min: 1, max: 720, start: '24' }] },
+  { id: 'wait', as: 'Wait', label: 'A while', icon: 'clock', options: [{ id: 'for', label: 'For', icon: 'clock', kind: 'number', note: 'hours', min: 1, max: 720, start: '24' }] },
   { id: 'until-watched', as: 'Wait', scope: 'requests', label: 'Until they start one', icon: 'play', needs: 'person' },
   { id: 'until-quota', as: 'Wait', scope: 'requests', label: 'Until there is quota', icon: 'checklist', needs: 'person' },
   { id: 'until-quiet', as: 'Wait', scope: 'server', label: 'Until it’s quiet', icon: 'moon', options: [streams('Streams, at most', '0'), { id: 'latest', label: 'But no longer than', icon: 'clock', kind: 'number', note: 'hours', min: 1, max: 24, start: '6' }] },
@@ -109,8 +109,8 @@ export const blocks: Block[] = [
     { id: 'split', label: 'Shared', icon: 'sliders', kind: 'choice', options: list('Evenly', 'By standing'), start: 'evenly' }, { id: 'full', label: 'When it’s full', icon: 'warning', kind: 'choice', options: list('Lower everyone', 'New ones wait'), start: 'new-ones-wait' },
     { id: 'when', label: 'Changes a stream', icon: 'play', kind: 'choice', options: list('When it starts', 'At a pause or skip', 'Right away'), start: 'at-a-pause-or-skip' }, { id: 'home', label: 'Leave out people at home', icon: 'home', kind: 'switch', start: true }] },
   { id: 'stop', as: 'Then', scope: 'people', label: 'Stop their stream', icon: 'stop', needs: 'person' },
-  { id: 'job', as: 'Then', scope: 'server', label: 'Run a task', icon: 'refresh', options: [{ id: 'which', label: 'Which', icon: 'server', kind: 'choice', options: jobs, start: 'library' },
-    { id: 'speed', label: 'Speed', icon: 'autoplay', kind: 'choice', options: list('Full', 'Slow while busy', 'Always slow'), start: 'slow-while-busy' }] },
+  { id: 'job', as: 'Then', scope: 'server', label: 'Run a task', icon: 'refresh', options: [{ id: 'which', label: 'Which', icon: 'server', alone: true, kind: 'choice', options: jobs, start: 'library' },
+    { id: 'speed', label: 'Speed', icon: 'autoplay', alone: true, kind: 'choice', options: list('Full', 'Slow while busy', 'Always slow'), start: 'slow-while-busy' }] },
   { id: 'slow', as: 'Then', scope: 'server', label: 'Slow all tasks down', icon: 'pause', options: [{ id: 'to', label: 'To', icon: 'sliders', kind: 'choice', options: list('Slow', 'A stop'), start: 'slow' }, { id: 'for', label: 'At most for', icon: 'clock', kind: 'number', note: 'hours', min: 1, max: 24, start: '4' }] },
   { id: 'remove', as: 'Then', scope: 'people', label: 'Remove it', icon: 'trash', needs: 'title', final: true },
 ];

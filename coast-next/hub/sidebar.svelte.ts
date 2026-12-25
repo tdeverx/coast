@@ -1,5 +1,5 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
-import type { NoteContent } from '../../coastal';
+import type { Beside, NoteContent } from '../../coastal';
 import { History } from '../activity/history.svelte';
 import { Friends } from '../friends/friends.svelte';
 import { Going } from '../hub-rows/going.svelte';
@@ -22,6 +22,7 @@ export class Hub {
   place = $state<HubPlace>();
   /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is. */
   at = $state.raw<string[]>([]);
+  #beside = $state.raw<Beside>();
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
   room = $state(0);
@@ -68,7 +69,16 @@ export class Hub {
   get status() { return this.settings.status; }
   set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
-  set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; this.at = []; } }
+  set open(open) { this.#door.open = open; if (open) return; this.who = false; this.place = undefined; this.at = []; const it = this.#beside; this.#beside = undefined; it?.gone?.(); }
+  /** Whatever is on the page puts its options here, and the sidebar opens with them. Another `id` takes their place, nothing closes it. Activity and Settings still come over it, and it is there again after. */
+  get beside() { return this.#beside; }
+  set beside(beside) {
+    const same = beside?.id === this.#beside?.id;
+    this.#beside = beside;
+    if (same) return;
+    if (beside) { this.open = true; this.home(); this.who = false; }
+    else if (!this.place) this.open = false;
+  }
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };

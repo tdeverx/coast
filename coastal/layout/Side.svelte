@@ -14,6 +14,13 @@
     /** Made when it opens and gone when it is out of sight. Hears whether it is still the one that counts, and which page it is: one that leaves goes on showing what it was. */
     content: Snippet<[here: boolean, page: SidePage]>;
   };
+  /** What something on the page can be set to, while that stays in use beside the side. */
+  export type Beside = SidePage & {
+    /** The thing itself, over its options on a screen with no room for both. */
+    preview?: Snippet;
+    /** Hears that the side was closed. */
+    gone?: () => void;
+  };
 </script>
 <script lang="ts">
   import { untrack } from 'svelte';

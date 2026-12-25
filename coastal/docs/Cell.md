@@ -13,7 +13,7 @@ One line in `Cells`: what it is on the left, what it says or does on the right. 
 | `long` | `boolean` | `false` | The line under it may take as many lines as it needs, for a few words of help. |
 | `value` | `string` |  | What it is set to, quietly on the right. |
 | `heading` | `boolean` | `false` | Only names the lines under it, up to the next heading. |
-| `opens` | `boolean` | `false` | Leads to more, and says so with an arrow. |
+| `opens` | `boolean` | `false` | Leads to more, and says so with an arrow. While that stands next to it, set `open` and the line stays lit. |
 | `pressed` | `boolean` |  | The one chosen in a list. It gets a tick, and no tint. |
 | `disabled` | `boolean` |  |  |
 | `busy` | `boolean` | `false` |  |
@@ -26,7 +26,7 @@ One line in `Cells`: what it is on the left, what it says or does on the right. 
 | `keeps` | `boolean` | `false` | In a menu: it stays open after this, for something that is ticked on and off. |
 | `one` | `boolean` | `false` | The buttons at its end exclude each other: once one is on, the others step back. |
 | `details` | `Snippet` |  | More lines that open right under it, in the same glass. |
-| `open` | `boolean` | `$bindable(false)` | Whether they are open. |
+| `open` | `boolean` | `$bindable(false)` | Whether they are open, or what it `opens`. |
 | `onreset` | `() => void` |  | Brings back what it was set to at first. Hand it over only while it is set to something else: a button for it then comes up beside the label, or a line on top of its `menu`. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes the whole line one button. Leave it out when the line holds a control of its own. |
 | `children` | `Snippet` |  | A control of its own, at the end. |

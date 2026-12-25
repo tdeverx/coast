@@ -20,7 +20,7 @@
 </script>
 
 {#snippet content()}<Swap by="push" id={`${!!member} ${one?.id}`} what={{ one, member }}>{#snippet children({ one, member })}
-  {#if one}<One {one} {automations} who={member} onback={() => go()} onopen={go} />
+  {#if one}<One {hub} {one} {automations} who={member} onback={() => go()} onopen={go} />
   {:else if member}<Mine who={member} {queue} {automations} onopen={go} />
   {:else}<Page><Section title="Automations" list><Overview {automations} onopen={go} /></Section><Standing {automations} {queue} /></Page>{/if}
 {/snippet}</Swap>{/snippet}

@@ -562,6 +562,25 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
   };
 }
 
+/** Brings what stands in a scroller to the middle of it, both ways, on push. Where that is, is asked again with every step, since the room may change meanwhile. Someone who scrolls takes over. */
+function bring(link: Link, view: HTMLElement, to: () => HTMLElement | undefined) {
+  const spring = createSpring(), from = { x: view.scrollLeft, y: view.scrollTop };
+  const put = (share: number) => {
+    const node = to();
+    if (!node) return false;
+    const box = node.getBoundingClientRect(), all = view.getBoundingClientRect(), most = { x: view.scrollWidth - view.clientWidth, y: view.scrollHeight - view.clientHeight };
+    const there = (now: number, start: number, size: number, first: number, room: number, end: number) => Math.max(0, Math.min(end, now + start + size / 2 - first - room / 2));
+    const x = there(view.scrollLeft, box.left, box.width, all.left, all.width, most.x), y = there(view.scrollTop, box.top, box.height, all.top, all.height, most.y);
+    view.scrollTo({ left: from.x + (x - from.x) * share, top: from.y + (y - from.y) * share, behavior: 'instant' });
+    link.moved([view]);
+    return true;
+  };
+  if (link.still) { put(1); return () => {}; }
+  springTo(spring, 1, springOf('push'));
+  const stop = link.glide((dt) => { const on = stepSpring(spring, dt); return put(spring.value) && on; }), hand = new AbortController();
+  for (const kind of ['wheel', 'pointerdown', 'keydown']) view.addEventListener(kind, stop, { signal: hand.signal, passive: true });
+  return () => { stop(); hand.abort(); };
+}
 /** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
 function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
   const spring = createSpring(), from = view.scrollLeft;
@@ -626,6 +645,7 @@ export function useMotion() {
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
     scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
+    bring: (view: HTMLElement, to: () => HTMLElement | undefined) => bring(link, view, to),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
     share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };
