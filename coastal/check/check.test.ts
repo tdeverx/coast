@@ -121,6 +121,12 @@ test('buttons beside each other keep their distance', () => {
   expect(file('<Stack across gap="nest"><Icon name="play" /><Text>Play</Text></Stack><Stack across><Button label="a" /></Stack>', 'page')).toBe(0);
 });
 
+test('what is as long as what it says is never narrower than it is high', () => {
+  for (const css of ['a { height: 100%; padding: 0 var(--space-gap); border-radius: var(--radius-round) }', 'a { min-width: 0; white-space: nowrap; padding: var(--space-gap); border-radius: var(--radius-round) }']) expect(styles(css)).toBe(1);
+  for (const css of ['a { min-width: 100%; height: 100%; padding: 0 var(--space-gap); border-radius: var(--radius-round) }', 'a { height: 100%; border-radius: var(--radius-round) }', 'a { height: 100%; padding: 0 var(--space-gap) }']) expect(styles(css)).toBe(0);
+  const surface = readFileSync(new URL('../elements/Surface.svelte', import.meta.url), 'utf8');
+  expect(surface.match(/\n  \.inside \{([^}]*)\}/)?.[1]).toMatch(/min-width: var\(--height\);\s*min-height: var\(--height\);/);
+});
 test('a button without glass has no background', () => {
   const bad = ['<Button label="a" material="fill" onclick={go} />', '<Button label="a" material={sky ? \'clear\' : \'fill\'} menu={all} />', '<Surface onclick={go}>a</Surface>', '{#if a}<Surface material="fill" href="/a">a</Surface>{/if}'];
   for (const text of bad) expect(filledButtons(text)).toHaveLength(1);

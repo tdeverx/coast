@@ -56,6 +56,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 <Button tinted tone="info" icon="friends" label="Join" onclick={join} />
 ```
 
+- With very little to say, like `1`, it is a circle: it is never narrower than it is high.
 - Its icon and its words change through [Swap](Swap.md) by themselves, also when `label` or `icon` is simply another one. The glass takes the new size.
 - `whenOn` and `whenBusy` say what it shows then. Where the words tell that it is on, a screen reader hears only the words.
 - `menu` holds the `Cell`s of a [Menu](Menu.md). `opens` and `open` are for something else it opens.

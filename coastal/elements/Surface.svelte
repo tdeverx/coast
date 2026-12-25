@@ -147,6 +147,8 @@
   :global(.coastal-surface[data-shape='round']) { --ink-in: calc(var(--space-gap) - var(--gone) + max(0px, (var(--height) - var(--size-control)) / 2)); }
   /* Lower than a control, so its ends are nearer too. */
   :global(.coastal-surface[data-size='small']) { --ink-in: var(--space-nest); }
+  /* As long as what it says, so it can be as short as it is high. Then it is a circle too, unless it is nested and follows what it stands in. */
+  :global(.coastal-surface[data-fit]) { --corner: var(--outer-corner, max(var(--radius), calc(var(--height) / 2))); }
   :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
   :global(.coastal-surface:is([data-shape='round'], [data-shape='circle'])) { --corner: var(--radius-round); }
   :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
@@ -170,6 +172,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-nest);
+    /* Never narrower than it is high, however little it says. There a round end is a half circle, so it is a circle. */
+    min-width: var(--height);
     min-height: var(--height);
     padding-inline: var(--ink-in);
     --outer-gap: 0px;
@@ -181,6 +185,8 @@
     transition: background var(--motion);
   }
   :global(.coastal-surface[data-size='small']) > .inside { gap: var(--space-tight); }
+  /* What says less than that stands in the middle. */
+  :global(.coastal-surface[data-fit]) > .inside { justify-content: safe center; }
   /* Under everything else, and inside the corner. It takes no part in what is pressed. */
   .art { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; overflow: clip; pointer-events: none; }
   .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
