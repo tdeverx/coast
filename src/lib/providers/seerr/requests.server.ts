@@ -399,11 +399,11 @@ export async function requestMedia(userId: string, input: unknown) {
           (data.is4k ? destination.existing?.status4k : destination.existing?.status) === 5)) ||
         (item.kind === 'show' && !remaining.length))
     )
-      throw new Error('This version or season selection is already available or requested.');
+      throw new AppError(409,'This version or season selection is already available or requested.');
     if (existing.length && (item.kind === 'movie' || !remaining.length)) {
       const mine = existing.find((r) => r.userId === userId && matchesSelection(r));
       if (mine) return mine;
-      throw new Error('This version or season selection has already been requested.');
+      throw new AppError(409,'This version or season selection has already been requested.');
     }
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${connection.id}`},0))`

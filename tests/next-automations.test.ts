@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ComponentProps } from 'svelte';
-import { all, blockOf } from '../src/lib/automations/blocks';
-import { ready, taskOf, type Automation } from '../src/lib/automations/ready';
+import { all, blockOf, jobs } from '../src/lib/automations/blocks';
+import { ready, taskOf, tasks, type Automation } from '../src/lib/automations/ready';
 import { find, flat, lacks, made, put, take } from '../src/lib/automations/steps';
 import type Automations from '../src/next/automations/Automations.svelte';
 import type Mine from '../src/next/automations/Mine.svelte';
@@ -116,4 +116,9 @@ test('an admin answers what asks an admin, and nobody else’s question', () => 
   expect(forAdmins({ automationId: 'unwatched', step: 'keep' }, some)).toBe(false);
   expect(forAdmins({ automationId: 'queue', step: 'approve' }, some)).toBe(true);
   expect(forAdmins({ automationId: 'gone', step: 'admin' }, some)).toBe(false);
+});
+
+test('every task of Coast can be chosen in "Run a task", or its automation could not be saved', () => {
+  const known = new Set(jobs.map(({ value }) => value));
+  expect(tasks.filter(({ which }) => !known.has(which)).map(({ id }) => id)).toEqual([]);
 });

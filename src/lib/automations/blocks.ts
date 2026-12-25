@@ -42,7 +42,7 @@ const yes: Choice[] = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'Ot
 const days = (id: string, label: string, start: string, icon: IconName = 'clock'): Option => ({ id, label, icon, kind: 'number', note: 'days', min: 1, max: 365, start });
 const streams = (label: string, start: string): Option => ({ id: 'streams', label, icon: 'play', kind: 'number', min: 0, max: 100, start });
 /** The things Coast does by itself, by the name people know them by. */
-export const jobs = list('Library', 'Watch history', 'Requests', 'Trakt', 'Steam', 'Recommendations', 'Details and artwork', 'Backup');
+export const jobs = list('Library', 'Watch history', 'Requests', 'Trakt', 'Recommendations', 'Details and artwork', 'Steam', 'Game achievements', 'Live activity', 'Server streams', 'Changes from Jellyfin', 'New titles and airtimes', 'Backup');
 const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', alone: true, kind: 'several', options: list('Films', 'Series', 'Music', 'Books'), start: [], empty: 'Everything' };
 const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: list('Up next', 'Film night', 'Watched'), start: 'up-next' };
 const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 'friends', alone: true, kind: 'choice', options: list('Everyone', 'Members', 'Managed profiles'), start: 'everyone' };

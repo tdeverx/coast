@@ -46,7 +46,7 @@ const change = v.partial(v.strictObject({
   on: v.boolean(), how: v.picklist(['try', 'ask', 'does']), locked: v.boolean(), steps: v.pipe(v.array(step), v.maxLength(40)), skips,
 }));
 /** Steps as Coast keeps them: every block exists, every option is one of its own and set to something it can be, and no name twice. */
-function checked(steps: Step[]): Step[] {
+export function checked(steps: Step[]): Step[] {
   const all = flat(steps);
   if (all.length > 40) throw new AppError(400, 'An automation has 40 steps at most.');
   if (new Set(all.map(({ id }) => id)).size !== all.length) throw new AppError(400, 'Two steps have the same name.');

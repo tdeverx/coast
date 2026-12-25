@@ -2,9 +2,10 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { getSql } from '../src/lib/server/db';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { fire, gated, refused, requested, round } from '../src/lib/server/automations/engine.server';
-import { automations, fresh, makeAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
+import { automations, checked, fresh, makeAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
 import { automationsView, ownStanding, settleHeld } from '../src/lib/server/automations/view.server';
-import { timings } from '../src/lib/server/automations/tasks.server';
+import { taskShape, timings, usualTiming } from '../src/lib/server/automations/tasks.server';
+import { taskOf, tasks } from '../src/lib/automations/ready';
 import type { SessionUser } from '../src/lib/server/auth';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -132,6 +133,8 @@ run('tasks read their timing from the services, so the update changes none of it
   const before = await sql`select id, settings from provider_instances order by id`, policy = await sql`select value from system_settings where key = 'backup-policy'`;
   const all = await timings(sql);
   expect(Object.keys(all).sort()).toEqual(['achievements', 'backup', 'catalogue', 'details', 'history', 'library', 'live', 'picks', 'requests', 'steam', 'streams', 'trakt', 'updates']);
+  // Each of them can be saved with the steps it is shown with, so its timing can be changed.
+  for (const { id } of tasks) expect(() => taskShape(id, checked(taskOf(id, usualTiming(id)).steps))).not.toThrow();
   await automationsView(owner);
   expect(await sql`select id, settings from provider_instances order by id`).toEqual(before);
   expect(await sql`select value from system_settings where key = 'backup-policy'`).toEqual(policy);
