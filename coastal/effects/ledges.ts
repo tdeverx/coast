@@ -67,20 +67,22 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
         const box = boxOf(node);
         // Far off the screen, where it is says enough.
         const seen = box.width > 0 && box.y < weather.height && box.y + box.height > 0 && box.x < weather.width && box.x + box.width > 0;
-        let share = seen && node.checkVisibility({ visibilityProperty: true }) ? 1 : 0;
+        const there = seen && node.checkVisibility({ visibilityProperty: true });
+        let share = there ? 1 : 0;
         // What fades does so in its own style, see `linked.svelte.ts`.
         if (share) for (const { style } of over) if (style.opacity) share *= Number(style.opacity);
         // How far it is on its way out at the top of a `Fade`.
         let out = 0;
         if (share && reach) { const { y, height } = boxOf(reach); if (height) out = 1 - (box.y - y) / height; }
         share *= 1 - ramp(out);
-        // What comes in on a side looks whole well before it is: the weather is behind it by then.
-        if (share && layer !== PAGE) covers.push({ box, corner, layer, share: layer >= SHELTERED && !strip ? Math.min(1, 2.5 * share) : share, to, shows });
+        // What comes in on a side looks whole before it says so: its glass is drawn while what is in it still fades in. The weather is behind it from the start.
+        const whole = layer >= SHELTERED && !strip;
+        if ((whole ? there : share) && layer !== PAGE) covers.push({ box, corner, layer, share: whole ? 1 : share, to, shows });
         if (!ledge) continue;
         // What lies on it stays sharp, so it is gone before that is out of focus.
         // Lifted or pressed, it is drawn larger or smaller than it is.
-        const own = node.offsetWidth, by = own && Math.abs(box.width / own - 1) > 0.001 ? box.width / own : 1;
-        weather.place(ledge, box, layer === PAGE, by);
+        const wide = node.offsetWidth, high = node.offsetHeight;
+        weather.place(ledge, box, wide && high ? { width: wide, height: high } : box);
         ledge.corner = corner; ledge.share = seen ? (out > 0 ? share * (1 - ramp(2 * out)) : share) : 1;
       }
       for (const { ledge } of found) if (ledge) {

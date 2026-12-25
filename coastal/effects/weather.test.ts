@@ -10,7 +10,7 @@ function sky(kind: WeatherKind, strength = 0.65) {
   weather.come(true);
   const card = makeLedge(3, 0, 3);
   weather.ledges.set('card', card);
-  const stand = (box = { x: 300, y: 400, width: 173, height: 260 }, scrolls = true) => { weather.place(card, box, scrolls); card.corner = 20; };
+  const stand = (box = { x: 300, y: 400, width: 173, height: 260 }, own?: { width: number; height: number }) => { weather.place(card, box, own); card.corner = 20; };
   stand();
   const run = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) { stand(card.box); weather.step(1 / 60); } };
   return { weather, card, stand, run };
@@ -30,19 +30,25 @@ describe('snow', () => {
     run(60);
     const before = card.snow.slice(), flakes = weather.flakes.length;
     // Lifted by a twentieth about its middle, on a bar that does not scroll.
-    weather.place(card, { x: 300 - 173 * 0.025, y: 400 - 260 * 0.025, width: 173 * 1.05, height: 260 * 1.05 }, false, 1.05);
+    const own = { width: 173, height: 260 };
+    weather.place(card, { x: 300 - 173 * 0.025, y: 400 - 260 * 0.025, width: 173 * 1.05, height: 260 * 1.05 }, own);
+    expect(card.snow).toEqual(before);
+    // Pulled: wider and lower than it is, and off to a side.
+    weather.place(card, { x: 330, y: 410, width: 173 * 1.2, height: 260 * 0.9 }, own);
     expect(card.snow).toEqual(before);
     expect(weather.flakes.length).toBe(flakes);
-    weather.place(card, { x: 300, y: 400, width: 173, height: 260 }, false, 1);
+    weather.place(card, { x: 300, y: 400, width: 173, height: 260 }, own);
     expect(card.snow).toEqual(before);
   });
-  test('scrolls along, and is shaken off by what moves by itself', () => {
+  test('goes along with what moves, and is shaken off by what changes size by itself', () => {
     const { card, stand, run } = sky('snow');
     run(60);
     const before = lies(card.snow);
     stand({ ...card.box, y: 200 });
     expect(lies(card.snow)).toBe(before);
-    stand({ ...card.box, y: 230 }, false);
+    stand({ ...card.box, x: 420, y: 230 });
+    expect(lies(card.snow)).toBe(before);
+    stand({ ...card.box, width: 230 });
     expect(lies(card.snow)).toBeLessThan(before);
   });
   test('hangs over the edge unevenly, no two alike, and by little on what is low', () => {
@@ -55,7 +61,7 @@ describe('snow', () => {
     const hangs = over(), middle = hangs.slice(8, -8);
     expect(Math.max(...middle)).toBeGreaterThan(3);
     expect(Math.min(...middle)).toBeLessThan(1.5);
-    const other = makeLedge(3, 0, 40); weather.place(other, card.box, true);
+    const other = makeLedge(3, 0, 40); weather.place(other, card.box);
     expect(other.lip).not.toEqual(card.lip);
     expect(Math.max(...over({ ...card, box: { ...card.box, height: 20 } }))).toBeLessThanOrEqual(2);
   });

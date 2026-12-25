@@ -26,6 +26,8 @@ export type Ledge = {
   held: boolean;
   /** How much larger than itself it is drawn: lifted or pressed, it is the same thing with the same snow. */
   by: number;
+  /** Its size before anything lifts, presses or pulls it. */
+  own?: { width: number; height: number };
   /** How high the snow lies, one for every `tight` px of its own. */
   snow: Float32Array;
   /** How far it hangs over the edge in the same places, as a share of its height. */
@@ -121,16 +123,18 @@ export class Weather {
       return 0.08 + 0.8 * clamp(0.36 + 0.4 * Math.sin(u * 0.067 + seed * 5) + 0.24 * Math.sin(u * 0.029 + seed * 2) + 0.16 * Math.sin(u * 0.21 + seed)) ** 1.4;
     });
   }
-  /** It stands here now. What moves or changes by itself shakes off its snow, what scrolls takes it along, and so does what is only lifted or pressed: `by` is how much larger it is drawn. */
-  place(ledge: Ledge, box: Box, scrolls: boolean, by = 1) {
-    const before = ledge.box, was = ledge.by, step = this.sizes.tight, count = Math.max(2, Math.ceil(box.width / by / step) + 1);
-    // Its own size and its middle say whether it changed or moved. Lifted or pressed it only looks larger or smaller, and keeps what lies on it where it lies.
-    const grown = Math.abs(box.width / by - before.width / was) + Math.abs(box.height / by - before.height / was);
-    const gone = scrolls ? 0 : Math.hypot(box.x + box.width / 2 - before.x - before.width / 2, box.y + box.height / 2 - before.y - before.height / 2);
+  /**
+   * It stands here now, and `own` is its size before anything lifts, presses or pulls it. Only a size of its own that changes shakes snow off:
+   * what scrolls, moves, or is drawn larger or smaller takes what lies on it along.
+   */
+  place(ledge: Ledge, box: Box, own: { width: number; height: number } = box) {
+    const was = ledge.own, by = own.width ? box.width / own.width : 1, step = this.sizes.tight, count = Math.max(2, Math.ceil(own.width / step) + 1);
+    const before = ledge.box, grown = was ? Math.abs(own.width - was.width) + Math.abs(own.height - was.height) : 0;
+    ledge.own = own;
     ledge.box = box; ledge.by = by;
     if (ledge.lip.length !== count) ledge.lip = this.#lip(ledge.seed, count);
     if (!before.width) { ledge.snow = new Float32Array(count); return; }
-    if (grown + gone > 0.5) this.shake(ledge, clamp((grown + gone) / (3 * this.sizes.gap), 0.03, 0.6));
+    if (grown > 0.5) this.shake(ledge, clamp(grown / (3 * this.sizes.gap), 0.03, 0.6));
     if (ledge.snow.length !== count) {
       const old = ledge.snow, next = new Float32Array(count);
       for (let i = 0; i < count; i++) next[i] = old[Math.round((i / (count - 1)) * (old.length - 1))] ?? 0;
