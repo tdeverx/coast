@@ -22,6 +22,7 @@ export const episode = ({ id, name, series, season, at, art = '', minutes = 48, 
   id, kind: 'film', title: series, line: `${season.replace(/^Season (?=\d)/, 'S')} E${at + 1}  ${name}`, art, short: { name, line: `Episode ${at + 1}` }, ...run(minutes, left),
   still: art ? () => art : undefined,
   chapters: parts(minutes * 60, [0, 'Before'], [0.05, 'Opening'], [0.07, name], [0.96, 'Credits']),
+  segments: [['Recap', 0, 0.05], ['Intro', 0.05, 0.07], ['Outro', 0.96, 1]].map(([type, start, end]) => ({ type: String(type), start: Math.round(Number(start) * minutes * 60), end: Math.round(Number(end) * minutes * 60) })),
 });
 /** How long it is and where you are in it, in seconds. */
 export const run = (minutes: number, left?: number) => ({ at: left ? Math.max(0, Math.round((minutes - left) * 60)) : 0, length: Math.round(minutes * 60) });

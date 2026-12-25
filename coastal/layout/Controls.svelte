@@ -86,11 +86,13 @@
   .time { --share: 100%; display: flex; gap: var(--space-nest); padding-inline: var(--space-nest); }
   .hole { flex: none; width: var(--outer-height); }
   .both { width: calc(2 * var(--outer-height) + var(--space-tight)); }
-  .all { width: calc(min(2.5 * var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); }
+  .all { width: calc(min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); }
   /* It is there to be read, so all of the ink stays although the glass can be pressed. */
   .line { --share: 100%; flex: 1; min-width: 0; padding-inline: var(--space-gap); }
   .lead { display: flex; align-items: end; gap: var(--space-nest); }
-  .name { display: flex; align-items: baseline; gap: var(--space-nest); }
+  .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
   .names { flex: 1; min-width: 0; }
+  /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
+  .name > :global(:last-child:not(:first-child)) { flex: 1 1 calc(2 * var(--size-control)); }
   .loud { --loud: 0; width: calc(max(0, var(--loud)) * 2 * var(--size-control)); opacity: 0; visibility: hidden; }
 </style>

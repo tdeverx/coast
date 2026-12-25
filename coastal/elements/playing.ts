@@ -23,7 +23,20 @@ export type Playing = {
   length: number;
   /** Its parts, in order, and where each begins, in seconds. */
   chapters?: Chapter[];
+  /** Stretches of it that can be skipped, in seconds, by the names a Jellyfin server has for them. */
+  segments?: Segment[];
   /** What it looks like there, in seconds, for whoever goes along its line. Nothing where there is no picture yet. */
   still?: (seconds: number) => string | undefined;
 };
 export type Chapter = { at: number; title: string };
+/** `type` is one of Jellyfin's: `Intro`, `Recap`, `Preview`, `Commercial` or `Outro`. Others are left alone. */
+export type Segment = { type: string; start: number; end: number };
+
+const skips: Record<string, string> = { Intro: 'Skip intro', Recap: 'Skip recap', Preview: 'Skip preview', Commercial: 'Skip ads', Outro: 'Skip credits' };
+/** Too short to be worth a press, and how near its end counts as the end. */
+const SHORT = 3, NEAR = 2;
+/** What can be skipped where it is now, and what a button for that says. Nothing where it would only end: what comes next is offered in its own way. */
+export function skippable({ at, length, segments = [] }: Pick<Playing, 'at' | 'length' | 'segments'>): (Segment & { label: string }) | undefined {
+  const now = segments.findLast(({ type, start, end }) => Object.hasOwn(skips, type) && end - start >= SHORT && at >= start && at < end && end < length - NEAR);
+  return now && { ...now, label: skips[now.type]! };
+}
