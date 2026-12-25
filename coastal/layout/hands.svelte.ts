@@ -1,4 +1,4 @@
-import type { Snippet } from 'svelte';
+import { tick, type Snippet } from 'svelte';
 import type { IconName } from '../elements/Icon.svelte';
 import type { Playing } from '../elements/playing';
 
@@ -12,6 +12,8 @@ export class Hands {
   full = $state<boolean>();
   flip = $state.raw<() => void>();
   home = $state.raw<HTMLElement>();
+  /** Brings the controls, as a hand on the picture does. */
+  wake = $state.raw<() => void>();
   /** From the pill: all of it is there, the keyboard is in it, and how high it stands from the foot of the screen, in px. */
   grown = $state(false);
   keys = $state(false);
@@ -21,6 +23,8 @@ export class Hands {
   /** Where the line is dragged to, and what is pointed at on it, in seconds. */
   moving = $state<number>();
   pointing = $state<number>();
+  /** The line itself, for what comes out over the place someone goes to on it. */
+  line = $state.raw<HTMLElement>();
 }
 
 /** What a pill needs to hold the controls of what is playing. */
@@ -42,3 +46,21 @@ export type Held = {
   onvolume?: (to: number) => void;
   onmute?: () => void;
 };
+
+/**
+ * One thing that splits off from a pill and flows back into it: made while it is still one with it, out a step later, and gone once it is back.
+ * Hand `connected={!out}` and `onjoin={joined}` to its glass, and draw it while there is a `what`.
+ */
+export class Drop<T> {
+  what = $state.raw<T>();
+  out = $state(false);
+  /** The next one changes what it holds. Nothing sends it back, with the last one still in it. */
+  set(next: T | undefined) {
+    if (next === undefined) { this.out = false; return; }
+    const fresh = this.what === undefined;
+    this.what = next;
+    if (!fresh) this.out = true;
+    else void tick().then(() => { this.out = this.what !== undefined; });
+  }
+  joined = () => { if (!this.out) this.what = undefined; };
+}
