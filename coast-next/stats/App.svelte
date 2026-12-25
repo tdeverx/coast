@@ -1,4 +1,4 @@
-<!-- For You with the widgets beside the sidebar, and the pages they lead to: Stats and Calendar. The segments top left go round between them. -->
+<!-- For You with the widgets as the left half of the sidebar, and the pages they lead to: Stats and Calendar. The segments top left go round between them. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Bar, Button, Card, Cell, Cells, Edge, Frame, Link, Page, Rows, Scroll, Section, Segmented, Stack, Swap, screen } from '../../coastal';
@@ -10,8 +10,7 @@
   import { Hub } from '../hub/sidebar.svelte';
   import Calendar from './Calendar.svelte';
   import Chart from './Chart.svelte';
-  import { dateOf, say, TODAY } from './days';
-  import Detail from './Detail.svelte';
+    import Detail from './Detail.svelte';
   import { catalogue, Stats, type Full, type Id, type View } from './stats.svelte';
   import { table } from './tables';
 
@@ -19,6 +18,7 @@
   $effect(() => () => hub.stop());
   const places = [{ value: 'home', label: 'For You' }, { value: 'stats', label: 'Stats' }, { value: 'calendar', label: 'Calendar' }];
   let words = $state(false);
+  const choosing = $derived(stats.beside?.kind === 'widgets');
 
   /** The address says where someone is, so every title that leads to a page is a real link. */
   const read = () => {
@@ -42,21 +42,18 @@
     const beside: Shown & { href?: string } = { id, title: now.kind === 'widget' ? catalogue[now.id].name : now.kind === 'day' ? 'Calendar' : 'Widgets', href: now.kind === 'widgets' ? undefined : link[id] ?? '#stats', content: detail, gone: () => { stats.beside = undefined; stats.hand = undefined; } };
     untrack(() => { hub.beside = beside; });
   });
-  // The widgets are in use next to the sidebar, so a press on one doesn't close it.
-  $effect(() => { hub.along = stats.walled ? 'widgets' : undefined; });
-  // Opened again, the sidebar brings the widgets back.
-  $effect(() => { if (!hub.open) untrack(() => { stats.away = false; stats.look = undefined; }); });
+  // On For You nothing on the page is in use while a widget's detail is open, so the sidebar closes as it always does.
+  $effect(() => { hub.own = stats.page === 'home'; });
+  $effect(() => { if (!hub.open) untrack(() => { stats.look = undefined; }); });
 </script>
 
 <svelte:window onhashchange={read} />
 
 {#snippet detail(_: boolean, page: { id: string })}<Detail {stats} what={page.id} />{/snippet}
-{#snippet tools()}<Stack across><Button bare icon="sliders" label="Choose widgets" pressed={stats.beside?.kind === 'widgets'} onclick={() => (stats.beside = stats.beside?.kind === 'widgets' ? undefined : { kind: 'widgets' })} /><Button bare icon="close" label="Put the widgets away" onclick={() => (stats.away = true)} /></Stack>{/snippet}
 {#snippet reading()}<Button bare icon="list" label="Read it instead" pressed={words} onclick={() => (words = !words)} />{/snippet}
 
-{#snippet content()}<Swap id={stats.walled ? 'widgets' : stats.page} what={{ page: stats.walled ? 'widgets' : stats.page }}>{#snippet children({ page })}
-  {#if page === 'widgets'}<Page aside><Section title={say(dateOf(TODAY))} list="whole" end={tools}><Wall label="Widgets" bind:items={stats.wall} editing={stats.beside?.kind === 'widgets'}>{#snippet children(item)}<Chart {stats} id={item.id as Id} />{/snippet}</Wall></Section></Page>
-  {:else if page === 'stats'}<Page aside={hub.open}><Section title="Stats" list="whole" end={reading}><Swap id={words ? 'words' : 'charts'} what={{ words }}>{#snippet children({ words })}
+{#snippet content()}<Swap id={stats.page} what={{ page: stats.page }}>{#snippet children({ page })}
+  {#if page === 'stats'}<Page aside={hub.open}><Section title="Stats" list="whole" end={reading}><Swap id={words ? 'words' : 'charts'} what={{ words }}>{#snippet children({ words })}
     {#if words}<Stack across="columns">{#each stats.whole as { id } (id)}<Cells title={catalogue[id as Id].name}><Scroll label={catalogue[id as Id].name}>{#each table(id as Id, stats.finish) as { label, line, value, art } (label + line)}<Cell {label} {line} {value} {art} />{/each}</Scroll></Cells>{/each}</Stack>
     {:else}<Wall label="Stats" roomy still bind:items={stats.whole}>{#snippet children(item)}<Chart {stats} id={item.id as Id} large />{/snippet}</Wall>{/if}
   {/snippet}</Swap></Section></Page>
@@ -65,13 +62,19 @@
 {/snippet}</Swap>{/snippet}
 
 {#snippet bar()}<Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}<Segmented label="Where" options={places} bind:value={() => stats.page, go} />{/snippet}</Bar>{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={hub.open && !hub.canvas} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={hub.open && !hub.canvas} further={stats.halved && stats.reach === 'further'} />{/snippet}
 {#snippet rows()}<Stack>
   <Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />
-  {#if stats.inside}<Stack gap="nest"><Stack across spread><Link label="Your stats" href="#stats" /><Link label="Calendar" href="#calendar" /></Stack><Wall label="Widgets" still items={stats.few}>{#snippet children(item)}<Chart {stats} id={item.id as Id} />{/snippet}</Wall></Stack>{/if}
+  {#if stats.inside}<Stack gap="nest"><Stack across spread><Link label="Your stats" href="#stats" /><Link label="Calendar" href="#calendar" /></Stack><Wall label="Widgets" still items={stats.few}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall></Stack>{/if}
   {#if hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}
 </Stack>{/snippet}
-{#snippet side()}<HubSide {hub} instead={{ rows }} />{/snippet}
-{#snippet pill()}<HubPill {hub} />{/snippet}
+<!-- The left half: every widget someone chose, and under them the way to choose. -->
+{#snippet half()}<Stack>
+  <Wall label="Widgets" bind:items={stats.wall} editing={choosing}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall>
+  <Stack across spread><Button material="none" icon="sliders" label="Choose widgets" pressed={choosing} onclick={() => (stats.beside = choosing ? undefined : { kind: 'widgets' })} /></Stack>
+</Stack>{/snippet}
+{#snippet side()}<HubSide {hub} instead={{ rows }} {half} halved={stats.halved} />{/snippet}
+{#snippet more(connected: boolean | number)}{#if stats.can}<Button bare icon="layers" label="Widgets" {connected} pressed={stats.on} onclick={() => (stats.on = !stats.on)} />{/if}{/snippet}
+{#snippet pill()}<HubPill {hub} {more} />{/snippet}
 
 <Frame {content} {bar} {blur} hub={side} {pill} />

@@ -3,8 +3,8 @@
   import { Button, Cell, Cells, Picker, Rows, Segmented, Slider, Stack, Swap, Switch, Text, type NoteContent } from '../../coastal';
   import { Sheet, Tray, Widget } from '../../coastal/charts';
   import Chart from './Chart.svelte';
-  import { album, called, episodes, game, hourName, hours, hourTitle, months, mostly, NEXT, nice, past, rated, stars, taste, titleOf, TODAY, weeks, dayMonth } from './days';
-  import { catalogue, ids, kinds, spans, widths, type Id, type Stats } from './stats.svelte';
+  import { album, called, episodes, game, hourName, hours, hourTitle, months, mostly, NEXT, nice, past, picks, rated, split, stars, taste, titleOf, TODAY, weeks, dayMonth } from './days';
+  import { catalogue, ids, kinds, reaches, sizes, spans, type Id, type Reach, type Size, type Stats } from './stats.svelte';
   let { stats, what }: { stats: Stats; /** `day`, `widgets`, or the widget. */ what: string } = $props();
   const id = $derived(what as Id);
   let at: number | undefined = $state(), pad: Sheet | undefined = $state();
@@ -19,6 +19,7 @@
     if (id === 'clock') { const hour = at ?? hours[stats.kind].indexOf(Math.max(...hours[stats.kind])); return { title: `Around ${hourName(hour).toLowerCase().replace(/ (am|pm)$/, (part) => part.toUpperCase())}`, notes: [...new Set([hourTitle(hour).id, 'kestrel-station', 'hollow-tide'])].slice(0, 3).map((title, i) => note(title, titleOf(title).name, i ? 'Now and then' : 'Most evenings', titleOf(title).tall)) }; }
     if (id === 'rates') { const pile = at ?? 9; return { title: `${stars[pile]} ${stars[pile] === '1' ? 'star' : 'stars'}`, notes: [...new Map(rated.filter((one) => one.pile === pile).map((one) => [one.name, one])).values()].slice(0, 5).map((one) => note(one.id, one.name, `${stars[pile]} stars`, one.art)) }; }
     if (id === 'rings') { const week = at ?? 50; return { title: `The week of ${dayMonth(week * 7)}`, notes: weeks[week] ? made(mostly(past.slice(week * 7, week * 7 + 7), 4)) : [] }; }
+    if (id === 'split') return { title: at === undefined ? 'This week' : `${split[at].name}, this week`, notes: at === undefined ? split.filter(({ most }) => most[0]).map(({ name, value, most }) => note(name, most[0].name, `${name}, ${nice(value)}`, most[0].art)) : made(split[at].most) };
     if (id === 'coin') return { title: 'Earned with', notes: [note('ferry', 'Night Ferry', 'Watched the night it came out', titleOf('night-ferry').tall)] };
     return undefined;
   });
@@ -40,15 +41,19 @@
   </Stack>
 {:else if what === 'widgets'}
   <Stack>
-    <Cells title="Beside the sidebar" message="Hold a widget to move it.">{#each ids as id (id)}<Cell icon={catalogue[id].icon} label={catalogue[id].name}><Switch bind:on={() => stats.wall.some((one) => one.id === id), (on) => stats.put(id, on)} /></Cell>{/each}</Cells>
+    <Cells title="In the left half" message="Hold a widget to move it.">{#each ids as id (id)}<Cell icon={catalogue[id].icon} label={catalogue[id].name}><Switch bind:on={() => stats.wall.some((one) => one.id === id), (on) => stats.put(id, on)} /></Cell>{/each}</Cells>
+    <Cells title="The blur behind them"><Picker icon="layers" label="It reaches" options={reaches} bind:value={() => stats.reach, (to) => (stats.reach = to as Reach)} /></Cells>
   </Stack>
 {:else}
   <Stack>
     {#if choices}<Segmented label={catalogue[id].name} options={[...choices]} bind:value={() => (id === 'week' ? stats.span : stats.kind), (to) => { at = undefined; if (id === 'week') stats.span = to as typeof stats.span; else stats.kind = to as typeof stats.kind; }} />{/if}
-    {#if !(id === 'plan' && stats.walled && stats.wall.some((one) => one.id === 'plan'))}<Chart {stats} {id} live bind:at />{/if}
+    {#if !(id === 'plan' && stats.halved && stats.wall.some((one) => one.id === 'plan'))}<Chart {stats} {id} live bind:at />{/if}
     {#if id === 'plan'}
       <Stack gap="nest"><Text as="h3">{stats.held ? `${stats.held.name}, which night?` : 'Later'}</Text>{#if later.length}<Tray label="Later" things={later} bind:picked={stats.hand} bind:over={stats.over} ondrop={stats.plan} />{:else}<Text quiet>Everything has a night.</Text>{/if}</Stack>
       {#if stats.mine.length}<Rows named label="You planned" notes={stats.mine.map(({ day, title }): NoteContent => ({ id: title, title: titleOf(title).name, line: called(day), art: titleOf(title).tall, actions: [{ text: `Take ${titleOf(title).name} back`, icon: 'undo', run: () => stats.unplan(title) }] }))} />{/if}
+    {:else if id === 'pick'}
+      <Button wide icon="shuffle" label="Another" onclick={() => (stats.picked = (stats.picked + 1) % picks.length)} />
+      <Cells title={picks[stats.picked].name}><Cell icon="clock" label={picks[stats.picked].line} /><Cell icon="sparkle" label={picks[stats.picked].why} /></Cells>
     {:else if id === 'finish'}
       <Cells title="Emberline" message={`${nice(game.left)} left to play.`}>
         <Cell icon="calendar" label="Done by" value={dayMonth(TODAY + stats.finish)} />
@@ -62,9 +67,9 @@
     {:else if id === 'taste'}
       <Cells title="Friends">{#each taste as friend (friend.id)}<Cell art={friend.art} label={friend.name} value={`${friend.match}%`} pressed={stats.friend === friend.id} onclick={() => (stats.friend = friend.id)} />{/each}</Cells>
     {:else if more}<Swap fit="high" id={more.title} what={more}>{#snippet children({ title, notes })}{#if notes.length}<Rows named label={title} notes={notes} />{:else}<Cells {title}><Cell icon="moon" label="A week off" line="The ring still grows" /></Cells>{/if}{/snippet}</Swap>{/if}
-    <Cells title="Beside the sidebar">
+    <Cells title="In the left half">
       <Cell icon="layers" label="Show it there"><Switch bind:on={() => stats.wall.some((one) => one.id === id), (on) => stats.put(id, on)} /></Cell>
-      {#if stats.wall.some((one) => one.id === id)}<Picker icon="ruler" label="Width" options={widths} bind:value={() => stats.wideness(id), (to) => stats.widen(id, to as string)} />{/if}
+      {#if catalogue[id].sizes.length > 1 && stats.wall.some((one) => one.id === id)}<Picker icon="ruler" label="Size" options={sizes.filter(({ value }) => catalogue[id].sizes.includes(value))} bind:value={() => stats.sizeOf(id), (to) => stats.resize(id, to as Size)} />{/if}
     </Cells>
   </Stack>
 {/if}

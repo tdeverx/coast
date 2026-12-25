@@ -99,3 +99,11 @@ export const taste = friends.filter(({ art }) => art).sort((a, b) => b.match - a
 const subjects: [string, string, number][] = [['Slow drama', 'saltglass', 88], ['Science fiction', 'kestrel-station', 81], ['Mystery', 'understory', 72], ['Survival games', 'emberline', 66], ['Ambient', 'hollow-tide', 74], ['Comedy', 'amber-route', 38], ['Horror', 'night-ferry', 22]];
 /** The closer someone is, the closer they stand on each. */
 export const between = (id: string): Share[] => { const roll = seeded([...id].reduce((all, letter) => all * 31 + letter.charCodeAt(0), 7)), { match } = taste.find((one) => one.id === id)!; return subjects.map(([name, title, a]) => ({ name, art: titleOf(title).wide, a, b: Math.max(4, Math.min(97, Math.round(a + (roll() - 0.5) * 3.4 * (100 - match)))) })); };
+
+/** What Coast would put on next, the likeliest first: how long it takes, and why this one. */
+export const picks = ([['understory', 'A film, 1h 41m', 'Ana gave it 5 stars'], ['parallax-motel', 'A series, 48m each', 'Close to Saltglass'], ['low-sun', 'A film, 2h 4m', 'On your list since May'], ['winterkeep', 'Season 2, 52m each', 'You asked for it'], ['glasshouse-nine', 'Issue 9, 20m', 'New this week']] as const).map(([id, line, why]) => ({ id, name: titleOf(id).name, art: titleOf(id).tall, wide: titleOf(id).wide, line, why }));
+/** The last seven days by what was done with them. `doing` is how a sentence says it, `most` what it mostly was. */
+export const split = ([['Watch', 'watching', ['show', 'film']], ['Play', 'playing', ['game']], ['Listen', 'listening', ['album']], ['Read', 'reading', ['book', 'comic']]] as [string, string, Kind[]][]).map(([name, doing, of]) => {
+  const days = past.slice(-7).map((day) => ({ ...day, things: day.things.filter(({ title }) => of.includes(kindOf(title))) })), most = mostly(days, 3);
+  return { name, doing, value: total(days.map((day) => ({ ...day, minutes: sum(day.things.map(({ minutes }) => minutes)) }))), art: most[0] ? titleOf(most[0].title).wide : '', most };
+});

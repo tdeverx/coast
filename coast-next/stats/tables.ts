@@ -1,5 +1,5 @@
 // Everything a chart draws, in words, for whoever would rather read it.
-import { album, average, dateOf, dayMonth, episodes, game, hourName, hours, months, mostly, NEXT, nice, past, rated, say, stars, taste, TODAY, total, weeks } from './days';
+import { album, average, dateOf, dayMonth, episodes, game, hourName, hours, months, mostly, NEXT, nice, past, rated, split, say, stars, taste, TODAY, total, weeks } from './days';
 import type { Id } from './stats.svelte';
 
 export type Line = { label: string; line?: string; value: string; art?: string };
@@ -13,5 +13,6 @@ export function table(id: Id, finish: number): Line[] {
   if (id === 'run') return episodes.map(({ code, name }, i) => ({ label: name, line: code, value: i < NEXT ? 'Watched' : i === NEXT ? 'Up next' : '' }));
   if (id === 'rings') return weeks.map((minutes, week) => ({ label: `Week of ${say(dateOf(week * 7), { day: 'numeric', month: 'long' })}`, value: minutes ? nice(minutes) : 'A rest' })).reverse();
   if (id === 'taste') return taste.map(({ name, art, match }) => ({ label: name, art, value: `${match}%` }));
+  if (id === 'split') return split.map(({ name, value, most }) => ({ label: name, line: most[0]?.name, value: nice(value) }));
   return [];
 }

@@ -4,26 +4,38 @@ import type { WallItem } from '../../coastal/charts';
 import type { Hub } from '../hub/sidebar.svelte';
 import { base, TODAY, titleOf, wait, type Day } from './days';
 
-export type Id = 'week' | 'clock' | 'sheet' | 'rates' | 'record' | 'month' | 'year' | 'rings' | 'run' | 'plan' | 'finish' | 'taste' | 'coin';
+export type Id = 'week' | 'clock' | 'sheet' | 'split' | 'pick' | 'rates' | 'record' | 'month' | 'year' | 'rings' | 'run' | 'plan' | 'finish' | 'taste' | 'coin';
 export type Full = 'home' | 'stats' | 'calendar';
 export type View = 'day' | 'week' | 'month';
-/** `wide` is what a widget would like on the wall, in px. */
-export const catalogue: Record<Id, { name: string; icon: IconName; wide: number; tall?: boolean }> = {
-  week: { name: 'Your time', icon: 'clock', wide: 380, tall: true }, clock: { name: 'When you watch', icon: 'moon', wide: 290 }, sheet: { name: 'Page a day', icon: 'calendar', wide: 150 },
-  rates: { name: 'How you rate', icon: 'star', wide: 430 }, record: { name: 'Hollow Tide', icon: 'headphones', wide: 330, tall: true }, month: { name: 'Your month', icon: 'calendar', wide: 460, tall: true },
-  year: { name: 'Your year', icon: 'history', wide: 540 }, rings: { name: 'Your rings', icon: 'orbit', wide: 260 }, run: { name: 'Kestrel Station', icon: 'film', wide: 340 },
-  plan: { name: 'Plan the week', icon: 'checklist', wide: 600, tall: true }, finish: { name: 'Finish Emberline', icon: 'gamepad', wide: 440 }, taste: { name: 'Closest taste', icon: 'friends', wide: 290 }, coin: { name: 'Opening Night', icon: 'sparkle', wide: 150 },
+/** The three sizes a widget has in the sidebar: half as wide as it and as high as that, as wide as it, or as high as it is wide too. */
+export type Size = 'small' | 'wide' | 'big';
+const HALF = 172, WHOLE = 360;
+const shapes: Record<Size, Pick<WallItem, 'wide' | 'tall'>> = { small: { wide: HALF }, wide: { wide: WHOLE }, big: { wide: WHOLE, tall: true } };
+/** `sizes` are the ones it can be, the first is how it comes. */
+export const catalogue: Record<Id, { name: string; icon: IconName; sizes: Size[] }> = {
+  week: { name: 'Your time', icon: 'clock', sizes: ['big', 'wide'] }, clock: { name: 'When you watch', icon: 'moon', sizes: ['small', 'wide', 'big'] }, sheet: { name: 'Page a day', icon: 'calendar', sizes: ['small', 'big'] },
+  split: { name: 'What it was', icon: 'layers', sizes: ['wide'] }, pick: { name: 'Pick for me', icon: 'shuffle', sizes: ['big', 'small'] }, rates: { name: 'How you rate', icon: 'star', sizes: ['big'] },
+  record: { name: 'Hollow Tide', icon: 'headphones', sizes: ['big', 'small'] }, month: { name: 'Your month', icon: 'calendar', sizes: ['big'] }, year: { name: 'Your year', icon: 'history', sizes: ['wide'] },
+  rings: { name: 'Your rings', icon: 'orbit', sizes: ['small', 'big'] }, run: { name: 'Kestrel Station', icon: 'film', sizes: ['wide'] }, plan: { name: 'Plan the week', icon: 'checklist', sizes: ['big'] },
+  finish: { name: 'Finish Emberline', icon: 'gamepad', sizes: ['wide'] }, taste: { name: 'Closest taste', icon: 'friends', sizes: ['wide', 'small'] }, coin: { name: 'Opening Night', icon: 'sparkle', sizes: ['small'] },
 };
 export const ids = Object.keys(catalogue) as Id[];
-const item = (id: Id, more: Partial<WallItem> = {}): WallItem => ({ id, wide: catalogue[id].wide, tall: catalogue[id].tall, ...more });
-/** How wide someone can make one, as a share of what it likes. */
-export const widths = [{ value: '0.7', label: 'Narrow' }, { value: '1', label: 'Normal' }, { value: '1.5', label: 'Wide' }];
+const item = (id: Id, more: Partial<WallItem> = {}): WallItem => ({ id, ...shapes[catalogue[id].sizes[0]], ...more });
+export const sizes: { value: Size; label: string }[] = [{ value: 'small', label: 'Small' }, { value: 'wide', label: 'Wide' }, { value: 'big', label: 'Big' }];
+/** The order they come in: a big one, two small ones, a wide one, and so on, so no two alike lie on each other. */
+const order: Id[] = ['week', 'clock', 'sheet', 'split', 'pick', 'year', 'rates', 'rings', 'coin', 'run', 'record', 'finish', 'month', 'taste', 'plan'];
 
 export const spans = [{ value: 'week', label: 'Week' }, { value: 'month', label: '30 days' }, { value: 'year', label: 'Year' }] as const;
 export const kinds = [{ value: 'all', label: 'Every day' }, { value: 'week', label: 'Weekdays' }, { value: 'end', label: 'Weekends' }] as const;
 
 /** What stands in the sidebar: the detail of a widget, one day, or which widgets there are. */
 export type Beside = { kind: 'widget'; id: Id } | { kind: 'day'; day: number } | { kind: 'widgets' };
+
+export type Reach = 'further' | 'same';
+export const reaches = [{ value: 'further', label: 'Under them' }, { value: 'same', label: 'As it was' }];
+/** What someone chose is still so the next time. */
+const kept = (name: string) => { try { return localStorage.getItem(`coast-${name}`); } catch { return null; } };
+const keep = (name: string, value: string) => { try { localStorage.setItem(`coast-${name}`, value); } catch { /* It only lasts as long as the page then. */ } };
 
 export class Stats {
   #pointed = $state<number>();
@@ -35,13 +47,21 @@ export class Stats {
   /** The day the calendar is on. */
   day = $state(TODAY);
   beside = $state.raw<Beside>();
-  /** Someone put the widgets away and kept the sidebar. */
-  away = $state(false);
-  wall = $state.raw<WallItem[]>(ids.map((id) => item(id)));
+  /** The widgets are out: as the sidebar's left half, or in it where there is no room for two. It stays as someone left it. */
+  #on = $state(kept('widgets') !== 'off');
+  get on() { return this.#on; }
+  set on(on) { this.#on = on; keep('widgets', on ? 'on' : 'off'); if (!on && this.beside?.kind === 'widgets') this.beside = undefined; }
+  /** How far the sidebar's blur and dark go while the half is out: on under it, or no further than they always do. To try both. */
+  #reach = $state<Reach>(kept('reach') === 'same' ? 'same' : 'further');
+  get reach() { return this.#reach; }
+  set reach(reach) { this.#reach = reach; keep('reach', reach); }
+  wall = $state.raw<WallItem[]>(order.map((id) => item(id)));
   /** The ones on the Stats page. The calendar's have a page of their own. */
-  whole = $state.raw<WallItem[]>([item('week', { wide: 620 }), item('clock', { wide: 420, tall: true }), item('year', { wide: 1100 }), item('record', { wide: 480 }), item('rates', { wide: 580, tall: true }), item('finish', { wide: 560 }), item('run', { wide: 560 }), item('rings', { wide: 460, tall: true }), item('taste', { wide: 460, tall: true })]);
+  whole = $state.raw<WallItem[]>([{ id: 'week', wide: 620, tall: true }, { id: 'clock', wide: 420, tall: true }, { id: 'year', wide: 1100 }, { id: 'split', wide: 460 }, { id: 'rates', wide: 620, tall: true }, { id: 'record', wide: 440, tall: true }, { id: 'rings', wide: 440, tall: true }, { id: 'finish', wide: 560 }, { id: 'run', wide: 560 }, { id: 'pick', wide: 620, tall: true }, { id: 'taste', wide: 420, tall: true }, { id: 'sheet', wide: 300 }, { id: 'coin', wide: 300 }]);
   /** The few in the sidebar itself. */
-  few = $state.raw<WallItem[]>([item('week', { wide: 300, tall: false }), item('clock', { wide: 210 }), item('sheet')]);
+  few = $state.raw<WallItem[]>([{ id: 'week', ...shapes.wide }, item('clock'), item('sheet'), item('split')]);
+  /** Which of the picks is in sight. */
+  picked = $state(0);
   /** What is in someone's hand while they plan, and the day it is held over. */
   hand = $state<string>();
   over = $state<number>();
@@ -55,16 +75,18 @@ export class Stats {
   finish = $state(12);
   readonly days: Day[] = $derived(this.mine.length ? base.map((day) => { const own = this.mine.filter((one) => one.day === day.at); return own.length ? { ...day, things: [...own.map(({ title }) => wait(day.at, title, 'On your own')), ...day.things.filter((thing) => !own.some(({ title }) => `${day.at}-${title}-wait` === thing.id))] } : day; }) : base);
   constructor(public hub: Hub, private narrow: () => boolean) {}
-  /** The widgets have the page: the sidebar is open next to it and there is room for both. Never in the place of a page someone went to on purpose. */
-  get walled() { return this.page === 'home' && this.hub.open && !this.hub.who && !this.away && !this.narrow(); }
-  /** They stand in the sidebar while they are nowhere else. */
-  get inside() { return !this.walled && this.page !== 'stats'; }
+  /** Where they can be out at all: not on the page that is made of them, and not next to a page that is in use beside the sidebar. */
+  get can() { return this.page === 'home' || (this.page === 'calendar' && this.narrow()); }
+  /** They are the sidebar's left half. */
+  get halved() { return this.on && this.can && !this.narrow(); }
+  /** They stand in the sidebar itself, a few of them, where there is no room for a half. */
+  get inside() { return this.on && this.can && this.narrow(); }
   plan = (title: string, day: number) => { if (day < TODAY) return; this.mine = [...this.mine.filter((one) => one.title !== title), { day, title }]; this.later = this.later.filter((one) => one !== title); this.hand = this.over = undefined; };
   unplan = (title: string) => { this.mine = this.mine.filter((one) => one.title !== title); this.later = [title, ...this.later]; };
   /** A day was pressed: it gets what is in someone's hand, or it opens. */
   press = (day: number) => { if (this.hand && day >= TODAY) this.plan(this.hand, day); else { this.day = day; this.beside = { kind: 'day', day }; } };
   get held() { return this.hand ? titleOf(this.hand) : undefined; }
   put = (id: Id, on: boolean) => { this.wall = on ? [item(id), ...this.wall] : this.wall.filter((one) => one.id !== id); };
-  widen = (id: Id, by: string) => { this.wall = this.wall.map((one) => (one.id === id ? { ...one, wide: Math.round(catalogue[id].wide * Number(by)) } : one)); };
-  wideness = (id: Id) => { const one = this.wall.find((one) => one.id === id); return one ? widths.reduce((best, now) => (Math.abs(Number(now.value) - one.wide / catalogue[id].wide) < Math.abs(Number(best.value) - one.wide / catalogue[id].wide) ? now : best)).value : '1'; };
+  resize = (id: Id, to: Size) => { this.wall = this.wall.map((one) => (one.id === id ? { id, ...shapes[to] } : one)); };
+  sizeOf = (id: Id): Size => { const one = this.wall.find((one) => one.id === id); return !one ? catalogue[id].sizes[0] : one.tall ? 'big' : one.wide > HALF ? 'wide' : 'small'; };
 }
