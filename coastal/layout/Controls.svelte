@@ -53,7 +53,7 @@
     <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.title}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>{/snippet}</Swap></div>
     <Text counts>{clock(playing.at)}</Text><Text quiet counts>−{left}</Text>
   </div>
-  <div {@attach track}><Scrubber label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>
+  <div {@attach track}><Scrubber tall label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>
 </div>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
@@ -88,7 +88,10 @@
   .both { width: calc(2 * var(--outer-height) + var(--space-tight)); }
   .all { width: calc(min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); }
   /* It is there to be read, so all of the ink stays although the glass can be pressed. */
-  .line { --share: 100%; flex: 1; min-width: 0; padding-inline: var(--space-gap); }
+  .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); }
+  /* As high as the pill, so the line is easy to hit. */
+  .row .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
+  .all > .line { margin-block-start: calc(-1 * var(--space-nest)); padding-block-start: var(--space-nest); }
   .lead { display: flex; align-items: end; gap: var(--space-nest); }
   .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
   .names { flex: 1; min-width: 0; }

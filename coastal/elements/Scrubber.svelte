@@ -8,7 +8,7 @@
   import { clock } from './note';
   import type { Chapter } from './playing';
 
-  let { label, at, length, onseek, chapters = [], disabled = false, moving = $bindable(), pointing = $bindable() }: {
+  let { label, at, length, onseek, chapters = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
     label: string;
     /** Where it is, in seconds. */
@@ -21,6 +21,8 @@
     chapters?: Chapter[];
     /** It still says where it is, and cannot be moved, like when someone else has the controls. */
     disabled?: boolean;
+    /** All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. */
+    tall?: boolean;
     /** Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. */
     moving?: number;
     /** What a mouse points at, in seconds, to say what is there. Nothing while none does. */
@@ -60,11 +62,12 @@
   }
 </script>
 
-<div class="scrubber" role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
+<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */
   .scrubber { display: flex; align-items: center; gap: var(--space-tight); height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
+  .tall::before { content: ''; position: absolute; inset: 0; }
   .scrubber[aria-disabled] { cursor: default; }
   .part { --done: 0; --long: 1; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
   i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--share), transparent); transition: background var(--motion); }
