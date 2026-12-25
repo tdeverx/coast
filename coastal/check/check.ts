@@ -32,11 +32,11 @@ for (const file of kitFiles()) {
 
 problems.push(...sameNames(kitFiles().map((file) => relative(kit, file))));
 
-const index = read(join(kit, 'index.ts')), apart = read(join(kit, 'studio/index.ts'));
+const index = read(join(kit, 'index.ts')), apart: Record<string, string> = { studio: read(join(kit, 'studio/index.ts')), charts: read(join(kit, 'charts/index.ts')) };
 for (const piece of pieces()) {
-  const optional = piece.file.startsWith('studio/'), tool = optional || piece.file.startsWith('tools/'), shipped = index.includes(`./${piece.file}'`);
+  const folder = piece.file.split('/')[0], optional = folder in apart, tool = optional || piece.file.startsWith('tools/'), shipped = index.includes(`./${piece.file}'`);
   if (shipped === tool) problems.push({ file: piece.file, line: 0, text: tool ? `is ${optional ? 'not for every app' : 'for building only'}, index.ts must not export it` : 'is not exported from index.ts' });
-  if (optional && !apart.includes(`./${piece.name}.svelte'`)) problems.push({ file: piece.file, line: 0, text: 'is not exported from studio/index.ts' });
+  if (optional && !apart[folder].includes(`./${piece.name}.svelte'`)) problems.push({ file: piece.file, line: 0, text: `is not exported from ${folder}/index.ts` });
   if (!existsSync(join(reference, 'examples', `${piece.name}.svelte`))) problems.push({ file: `reference/examples/${piece.name}.svelte`, line: 0, text: `${piece.name} has nothing to show in the reference` });
   const doc = existsSync(piece.usage) ? read(piece.usage) : '';
   const fresh = withOptions(doc, piece), shown = relative(kit, piece.usage);

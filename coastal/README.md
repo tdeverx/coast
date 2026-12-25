@@ -12,6 +12,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `docs/` | How to use each piece |
 | `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
 | `studio/` | Optional, and not in `index.ts`: `Studio`, one thing in the middle with its options beside it. The reference is made with it, so an app that brings it in has the very same |
+| `charts/` | Optional, and not in `index.ts`: pictures of what someone did and what is coming. `Wall` sets out `Widget`s, and in each stands a chart or a calendar. They take the same glass, corners, type and movement as everything else |
 | `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 

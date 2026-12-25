@@ -2,7 +2,7 @@ import { tick } from 'svelte';
 import type { IconName, TileContent } from '../index';
 import { entries, folders } from './state.svelte';
 
-export const folderIcons: Record<string, IconName> = { Guide: 'book', Elements: 'sparkle', Layout: 'crop', Materials: 'layers', Effects: 'snow', Studio: 'image', Tokens: 'ruler', Tools: 'sliders' };
+export const folderIcons: Record<string, IconName> = { Guide: 'book', Elements: 'sparkle', Layout: 'crop', Materials: 'layers', Effects: 'snow', Studio: 'image', Charts: 'calendar', Tokens: 'ruler', Tools: 'sliders' };
 export const inFolder = (folder: string) => entries.filter((entry) => entry.folder === folder);
 export const pieces = (many: number) => `${many} ${many === 1 ? 'page' : 'pages'}`;
 type Found = TileContent & { to: { folder?: string; entry?: string } };

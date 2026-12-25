@@ -251,6 +251,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
+      // Only what is counted knows how high a bar is or where a face stands. A chart hands over the number, its style block makes a size of it.
+      if (match[2]?.startsWith('--') && /^charts\//.test(file)) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {

@@ -1,0 +1,20 @@
+// Pictures of what someone did and what is coming: widgets, charts and calendars. An app that shows none of that never carries them, so they are not in the kit's own index.
+export { default as Wall } from './Wall.svelte';
+export { fits, type Placed, type WallItem } from './wall';
+export { default as Widget } from './Widget.svelte';
+export { default as Bars } from './Bars.svelte';
+export { default as Clock } from './Clock.svelte';
+export { default as Coin } from './Coin.svelte';
+export { default as Days } from './Days.svelte';
+export { default as Heaps } from './Heaps.svelte';
+export { default as Meet } from './Meet.svelte';
+export { default as Month } from './Month.svelte';
+export { default as Near } from './Near.svelte';
+export { default as Nights } from './Nights.svelte';
+export { default as Record } from './Record.svelte';
+export { default as Reveal } from './Reveal.svelte';
+export { default as Rings } from './Rings.svelte';
+export { default as Sheet } from './Sheet.svelte';
+export { default as Tray } from './Tray.svelte';
+export { default as Year } from './Year.svelte';
+export type { Bar, ChartDay, ChartThing, Heaped, Share, Track } from './data';
