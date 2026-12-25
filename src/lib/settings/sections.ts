@@ -21,21 +21,20 @@ export const administratorSettings = [
   ['library-insights', 'Library analytics'],
   ['analytics-policy', 'Analytics collection'],
   ['admin', 'Overview'],
-  ['accounts', 'Accounts'],
   ['maintenance', 'Maintenance'],
   ['integrations', 'Integrations'],
   ['jobs', 'Jobs & schedules'],
   ['benchmarks', 'Benchmarking'],
   ['backups', 'Backups'],
-  ['users', 'Members'],
   ['policies', 'Policies'],
   ['activity', 'Activity & diagnostics'],
   ['developer', 'Developer tools'],
   ['ui-reference', 'UI reference'],
 ] as const;
-export const settingsSections = [...personalSettings, ...administratorSettings];
+export type SettingsSection = (typeof personalSettings | typeof administratorSettings)[number][0];
+/** The settings loader still has a branch for the removed Members section, so only its type names 'users'. */
+export const settingsSections: readonly (readonly [SettingsSection | 'users', string])[] = [...personalSettings, ...administratorSettings];
 export const settingsTitles: Record<string, string> = Object.fromEntries(settingsSections);
-export type SettingsSection = (typeof settingsSections)[number][0];
 
 export const preferenceFields = {
   account: ['skipSingleProfilePicker'],

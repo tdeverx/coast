@@ -81,7 +81,7 @@
 
 {#snippet inspector()}
   <div class="stack">
-    <VariantControls {name} {groups} value={variant} onchange={selectState} />
+    <VariantControls {groups} value={variant} onchange={selectState} />
     {#if custom || only.length}<ItemOptions {name} only={custom?undefined:only} custom={values} change={accept} />{/if}
     {#each switches as option (option.key)}
       <AuthSurface><PreviewToggle label={option.label} icon="sliders" checked={Boolean(draft.props[option.key]??option.initial)}

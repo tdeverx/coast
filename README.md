@@ -181,7 +181,7 @@ In **Settings → Policies**, administrators choose:
 - **Registration:** invite-only or open sign-ups.
 - **Required connection:** Jellyfin, Trakt, either, or none.
 
-The defaults are invite-only registration with Jellyfin required. Configure an approved Jellyfin server before inviting users under that policy. Administrators create expiring, single-use codes in **Settings → Accounts**.
+The defaults are invite-only registration with Jellyfin required. Configure an approved Jellyfin server before inviting users under that policy. Administrators create expiring, single-use codes in **Backstage → People** in the new interface.
 
 New users create their Coast username, display name and password, connect their services, and optionally upload a profile picture or choose a connected-service image. Animated GIFs keep their animation. Selected initial imports finish on a loading screen before users enter the app; failed imports offer recovery actions.
 

@@ -3,21 +3,18 @@
   import { liquidGlass } from '#lib/ui/materials/glass.js';
   import { defaultSeasonalPreferences } from '#lib/seasonal/defaults.js';
   import { seasonalPreview } from '#lib/seasonal/preview.js';
-  import AccountAccessControls from './AccountAccessControls.svelte';
   import { metadataFamilies, metadataProviders, sourcePreference, type MetadataFamily, type MetadataProviderName } from '#lib/catalogue/metadata/resolve.js';
   import ServiceHeader from '#lib/auth/ui/ServiceHeader.svelte';
   import GlassSeparator from '#lib/auth/ui/GlassSeparator.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
-  import Toggle from '#lib/ui/components/Toggle.svelte';
   import { profilePath } from '#lib/profile/url.js';
   import { diagnosticLevels } from '#lib/diagnostics.js';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import SettingsOverview from '#lib/settings/SettingsOverview.svelte';
-  import MemberFeaturePermissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import SettingsSidebar from '#lib/settings/SettingsSidebar.svelte';
   import { canViewAnalytics } from '#lib/analytics/access.js';
   import { analyticsHref, analyticsViews } from '#lib/analytics/navigation.js';
@@ -42,13 +39,12 @@
   import { onDestroy, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import { backMediaDetails, navigateMedia } from '#lib/ui/media-navigation.js';
-  import { accountPages, adminOverviewPages, connectionPageHref, memberPageHref, memberPages, personaliseSettings, quickAccessHome, settingsHome, settingsPage } from '#lib/settings/navigation.js';
+  import { accountPages, adminOverviewPages, connectionPageHref, personaliseSettings, quickAccessHome, settingsHome, settingsPage } from '#lib/settings/navigation.js';
   import type { CardLayout, CardLayoutTarget, CardLayouts } from '#lib/ui/cards/layout.js';
 
   import { message, refreshRouteDependencies } from '#lib/ui/client.js';
   import Button from '#lib/ui/components/Button.svelte';
   import Icon, { type IconName } from '#lib/ui/components/Icon.svelte';
-  import Dialog from '#lib/ui/components/Dialog.svelte';
   import QueueList from '#lib/ui/components/QueueList.svelte';
   import EmptyState from '#lib/ui/components/EmptyState.svelte';
   const loadJobs = () => import('#lib/ui/components/JobsSettings.svelte');
@@ -58,7 +54,6 @@
   const loadIntegrations = () => import('#lib/ui/components/IntegrationSettings.svelte');
   const loadConnections = () => import('#lib/ui/components/ConnectionCard.svelte');
   const loadMemberInvites = () => import('#lib/auth/ui/MemberInvites.svelte');
-  const loadInvites = () => import('./AdminInviteSettings.svelte');
   const loadSeasonalControls = () => import('../SeasonalEffectsSettings.svelte');
   const loadReferenceEditor = () => import('../../../routes/(classic)/ui-preview/ReferenceEditor.svelte');
   const { change, preview, feedback } = useClient();
@@ -120,13 +115,11 @@
     provider.enabled && !['tmdb', 'igdb'].includes(provider.provider)));
   const connection = $derived(connectionProviders.find(provider => provider.id === location.service));
   const integration = $derived(data.providers.find(provider => provider.id === location.integration));
-  const member = $derived(data.accounts.items.find(account => account.id === location.member));
   const headingLocation = $derived({
     ...location,
     parent: returnToQuickAccess ? quickAccessHome : location.parent,
     title: connection?.name ?? integration?.name ?? (
-      !location.memberView && member ? member.settings.profile?.displayName || member.username
-      : location.section === 'playback' && viewer?.access?.libraryOnly ? 'Reading' : location.title
+      location.section === 'playback' && viewer?.access?.libraryOnly ? 'Reading' : location.title
     ),
   });
   const linkedJellyfinSources = $derived(data.providers.flatMap(provider =>
@@ -185,8 +178,6 @@
     ['normal', 'Dismiss automatically'], ['persistent', 'Keep until dismissed'],
   ], 'bell');
   const personalNotifications = [{ id: 'default', label: 'Use installation default', icon: 'bell' }, ...notificationOptions] as const;
-  const roles = choices([['user', 'Member'], ['admin', 'Administrator']], 'user');
-  let newAccountRole = $state<'user' | 'admin'>('user');
   let noticePresentation = $state<'normal' | 'persistent'>('normal');
   const diagnosticsOptions = diagnosticLevels.map(id => ({ id, label: id[0].toUpperCase() + id.slice(1), icon: 'list' as const }));
   const siteAccessOptions = choices([
@@ -205,21 +196,6 @@
   ], 'play');
   const subtitleOptions = choices([['off', 'Off'], ['preferred', 'Preferred languages'], ['always', 'Always enable']], 'subtitles');
 
-
-  let bulkAccess=$state(false),selectingAccounts=$state(false),selectedAccounts=$state<string[]>([]);
-  const membersPage = $derived(settingsUrl.searchParams.get('before'));
-  $effect(() => {
-    // Route changes drop the previous list's selection, while a data refresh preserves it.
-    data.usersTab;
-    membersPage;
-    location.member;
-    location.memberView;
-    selectedAccounts = [];
-    bulkAccess = false;
-    selectingAccounts = false;
-    editing = null;
-  });
-
   let apiToken = $state(''),
     apiName = $state(''),
     apiDays = $state(90),
@@ -229,7 +205,6 @@
     busy = $state(false),
     prefs = $state(untrack(() => readPreferences())),
     policy = $state(untrack(() => readPolicy())),
-    deleteId = $state(''),
     resetOpen = $state(false),
     subtitleLanguagesText = $state(untrack(() => prefs.subtitleLanguages.join(', '))),
     policyLanguagesText = $state(untrack(() => policy?.subtitleLanguages.join(', ') ?? '')),
@@ -240,16 +215,6 @@
       .split(separator)
       .map((value) => value.trim())
       .filter(Boolean);
-  let editing = $state<{
-    id: string;
-    username: string;
-    email: string;
-    role: 'admin' | 'user';
-    disabled: boolean;
-    password: string;
-    personalBitrateMbps: number;
-    sharedBitrateMbps: number;
-  } | null>(null);
   let initializedPage = untrack(() => location.key);
   const systemPreferences = $derived(data.section === 'policies' || data.section === 'activity' || data.section === 'developer');
   const ownsHome = $derived(!viewer?.access?.libraryOnly && data.capabilities?.homeProfiles === true);
@@ -457,68 +422,6 @@
   </div>
 {/snippet}
 
-{#snippet editMember(member: typeof data.accounts.items[number])}
-  {#if editing}
-    {@const account = editing}
-    <form class="stack" aria-label={`Edit ${account.username}`} onsubmit={async (event) => {
-      event.preventDefault();
-      if (!editing) return;
-      const { email, role, disabled, password, id, personalBitrateMbps, sharedBitrateMbps } = editing;
-      const patch = { email, role, disabled, personalBitrateMbps, sharedBitrateMbps,
-        ...(password ? { password } : {}) };
-      if (await save(`admin/users/${id}`, patch, 'Account updated.', 'PATCH')) editing = null;
-    }}>
-      <SettingsField label="Email (optional)">
-        <input type="email" bind:value={account.email} maxlength="254" disabled={busy} />
-      </SettingsField>
-      <SettingsChoice label="Role" icon="shield" options={roles} bind:value={account.role} disabled={busy || account.id === viewer?.id} />
-      <SettingsSwitch label="Disable Coast account" descriptionBelow bind:checked={account.disabled} disabled={busy || account.id === viewer?.id} />
-      <SettingsField label="Personal stream limit (Mbps)">
-        <input type="number" min="1" max="1000" bind:value={account.personalBitrateMbps} disabled={busy} />
-      </SettingsField>
-      <SettingsField label="Shared playback budget (Mbps)" hint="Managed profiles share this bandwidth equally. Playback links share one slot.">
-        {#snippet children(help)}
-          <input aria-describedby={help} type="number" min="1" max="1000" bind:value={account.sharedBitrateMbps} disabled={busy} />
-        {/snippet}
-      </SettingsField>
-      {#if account.id !== viewer?.id}
-        <SettingsField label="New Coast password" hint="Leave blank to keep the current sign-in method. Use at least 8 characters with uppercase, lowercase and a special character. Changing this keeps the Jellyfin password as it was.">
-          {#snippet children(help)}
-            <input aria-describedby={help} type="password" autocomplete="new-password" bind:value={account.password}
-              minlength="8" maxlength="128" disabled={busy} />
-          {/snippet}
-        </SettingsField>
-      {/if}
-      <p class="settings-field-help">
-        Role, access and password changes sign this account out on every device. Jellyfin role sync
-        applies again at its next Jellyfin sign-in.
-      </p>
-      <div class="row">
-        <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save account'}</Button>
-        <Button disabled={busy} onclick={() => editing = null}>Cancel</Button>
-      </div>
-    </form>
-  {:else}
-    <AuthSurface>
-      <div class="menu-row settings-display-row">
-        <AccountIdentity name={member.settings.profile?.displayName || member.username} avatar={member.settings.profile?.avatar}
-          detail={member.email || member.username} />
-      </div>
-    </AuthSurface>
-    <div class="row">
-      <Button size="segment" onclick={() => {
-        editing = { id: member.id, username: member.username, email: member.email ?? '', role: member.role,
-          disabled: member.disabled, password: '',
-          personalBitrateMbps: member.settings.personalBitrateMbps ?? data.config?.maxBitrateMbps ?? 120,
-          sharedBitrateMbps: member.settings.sharedBitrateMbps ?? 20 };
-      }}>Edit account</Button>
-      {#if member.id !== viewer?.id}
-        <Button size="segment" emphasis="subtle" danger onclick={() => { error = ''; deleteId = member.id; }}>Delete account</Button>
-      {/if}
-    </div>
-  {/if}
-{/snippet}
-
 <svelte:head>{#if open && !preview}<title>{location.title} · Coast</title>{/if}</svelte:head>
 <SettingsSidebar {open} label={location.quick ? 'Quick access' : location.admin ? 'Admin' : 'Settings'} onclose={closeSettings} {onclosed}
   dashboard={dashboardOpen ? analyticsDashboard : undefined} fullBackdrop={personalising || dashboardOpen || referenceOpen}>
@@ -575,8 +478,7 @@
     libraryOnly={viewer?.access?.libraryOnly === true}
     {returnFromPersonalise}
     saveForm={location.section && (fields.length || canEditName) ? draftForm : undefined} {busy} {dirty}
-    footer={dirty ? saveControls : undefined}
-    {dialogs}>
+    footer={dirty ? saveControls : undefined}>
     {@render content()}
   </SettingsOverview>
 {/snippet}
@@ -1069,9 +971,7 @@
               {#if ownsHome}
                 {@render pageLink('Home profiles', '/home-profiles?manage=1', 'friends')}
               {/if}
-              {#if viewer?.role === 'admin' && !viewer.access?.libraryOnly}
-                {@render pageLink('Invitations', '/settings/users?view=invites', 'ticket')}
-              {:else}
+              {#if viewer?.role !== 'admin' || viewer.access?.libraryOnly}
                 {@render pageLink(accountPages.invites.label, '/settings/account?view=invites', accountPages.invites.icon)}
               {/if}
               {@render pageLink(accountPages.advanced.label, '/settings/account?view=advanced', accountPages.advanced.icon)}
@@ -1342,114 +1242,6 @@
             {/if}
           </div>
         {/if}
-      {:else if data.section === 'users'}<div class="settings-sections">
-          {#if data.usersTab!=='users'}
-            {#await loadInvites()}{@render loadingSection()}
-            {:then { default: AdminInviteSettings }}
-              {#key data.usersTab}<AdminInviteSettings view={data.usersTab} servers={data.presetServers} />{/key}
-            {:catch}{@render failedSection()}{/await}
-          {:else if location.member}
-            {#if member}
-              {#if location.memberView === 'identity'}
-                {@render editMember(member)}
-              {:else if location.memberView === 'features' && data.config}
-                {#key member.id}<MemberFeaturePermissions account={member} config={data.config} />{/key}
-              {:else if location.memberView}
-                <AccountAccessControls userId={member.id} section={location.memberView}
-                  onchange={() => void refreshRouteDependencies(['settings'])} />
-              {:else}
-                <AuthSurface>
-                  <div class="menu-row settings-display-row">
-                    <AccountIdentity name={member.settings.profile?.displayName || member.username} avatar={member.settings.profile?.avatar}
-                      detail={[member.username, member.email].filter(Boolean).join(' · ')} />
-                  </div>
-                </AuthSurface>
-                <AuthSurface>
-                  {#each Object.entries(memberPages) as [key, destination] (key)}
-                    {#if member.role === 'user' || key !== 'access' && key !== 'invites'}
-                      {@render pageLink(destination.label, memberPageHref(member.id, key as keyof typeof memberPages, membersPage), destination.icon)}
-                    {/if}
-                  {/each}
-                </AuthSurface>
-                <AccountAccessControls userId={member.id} section="summary" onchange={() => void refreshRouteDependencies(['settings'])} />
-              {/if}
-            {:else}
-              <p class="settings-field-help">This member is no longer available.</p>
-            {/if}
-          {:else}
-          <div class="row">
-            <Button size="segment" emphasis="subtle" pressed={selectingAccounts} onclick={() => {
-              selectingAccounts = !selectingAccounts;
-              if (!selectingAccounts) { selectedAccounts = []; bulkAccess = false; }
-            }}>{selectingAccounts ? 'Done selecting' : 'Select members'}</Button>
-            {#if selectedAccounts.length}
-              <Button size="segment" emphasis="subtle" onclick={() => bulkAccess = !bulkAccess}>
-                Apply access to {selectedAccounts.length} selected
-              </Button>
-            {/if}
-          </div>
-          {#if bulkAccess}
-            <AccountAccessControls selection={selectedAccounts} onclose={() => { bulkAccess = false; }}
-              onchange={() => void refreshRouteDependencies(['settings'])} />
-          {/if}
-          <AuthSurface>
-            {#each data.accounts.items as user (user.id)}
-              {@const role = user.role === 'admin' ? 'Administrator' : 'Member'}
-              {@const status = user.disabled ? 'Suspended' : user.expired ? 'Expired' : 'Active'}
-              {@const name = user.settings.profile?.displayName || user.username}
-              {#if selectingAccounts && user.role === 'user'}
-                <Toggle class="menu-row settings-switch settings-identity-row" label={`Select ${user.username}`}
-                  checked={selectedAccounts.includes(user.id)} disabled={selectedAccounts.length >= 20 && !selectedAccounts.includes(user.id)}
-                  onchange={checked => {
-                    selectedAccounts = checked ? [...selectedAccounts, user.id] : selectedAccounts.filter(id => id !== user.id);
-                    if (!selectedAccounts.length) bulkAccess = false;
-                  }}>
-                  <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={role} />
-                </Toggle>
-              {:else}
-                <a class="menu-row settings-identity-row" href={memberPageHref(user.id, undefined, membersPage)}>
-                  <AccountIdentity {name} avatar={user.settings.profile?.avatar} detail={role} />
-                  <span class="menu-row-note">{status}</span>
-                  <span class="menu-chevron"><Icon name="right" size={16} /></span>
-                </a>
-              {/if}
-            {/each}
-          </AuthSurface>
-          {#if data.accounts.next}<div class="row"><Button emphasis="subtle" href={'/settings/users?before='+data.accounts.next}>Next page</Button></div>{/if}
-          {#if settingsUrl.searchParams.has('before')}<div class="row"><Button emphasis="subtle" href="/settings/users">First page</Button></div>{/if}
-          <SettingsGroup label="Create a Coast account" icon="user">
-            <form
-              class="stack"
-              onsubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget,
-                  body = values(form);
-                if (
-                  await save(
-                    'admin/users',
-                    { ...body, role: newAccountRole, email: body.email || undefined },
-                    'Account created.'
-                  )
-                ) {
-                  form.reset();
-                  newAccountRole = 'user';
-                }
-              }}
-            >
-              <SettingsField label="Username">
-                <input name="username" required minlength="3" maxlength="32" />
-              </SettingsField>
-              <SettingsField label="Password">
-                <input name="password" type="password" required minlength="8" autocomplete="new-password" />
-              </SettingsField>
-              <SettingsField label="Email (optional)"><input name="email" type="email" /></SettingsField>
-              <SettingsChoice label="Role" icon="shield" options={roles} bind:value={newAccountRole}
-                hint="Administrators can change installation policies and manage accounts. Members manage their own tracking and connections." />
-              <Button type="submit" disabled={busy}>Create account</Button>
-            </form>
-          </SettingsGroup>
-        {/if}
-        </div>
       {:else if data.section === 'policies' && !location.policy}
         <AuthSurface>
           {#each Object.entries(policyPages) as [key, page] (key)}
@@ -1619,42 +1411,6 @@
 
       <Button disabled={busy} onclick={() => resetOpen = false}>Keep preferences</Button>
     </div>
-  </div>
-{/snippet}
-{#snippet dialogs()}
-  <div class="settings-dialog">
-
-
-
-<Dialog
-  onclose={() => deleteId = ''}
-  open={!!deleteId}
-  title="Delete this Coast account?"
->
-  <div class="stack">
-    <p>
-      This removes the Coast account and its local tracking data. Linked service accounts will
-      remain intact.
-    </p>
-    <p class="settings-field-help">External account deletion is not supported by the current adapters.</p>
-    <div class="row">
-      <Button
-        danger
-        disabled={busy}
-        onclick={async () => {
-          if (await save(`admin/users/${deleteId}`, {}, 'Account deleted.', 'DELETE')) {
-            deleteId = '';
-            void onsection('/settings/users', { replace: true });
-          }
-        }}
-      >Delete Coast account</Button>
-      <Button disabled={busy} onclick={() => deleteId = ''}>Cancel</Button>
-    </div>
-  </div></Dialog
->
-
-
-
   </div>
 {/snippet}
 

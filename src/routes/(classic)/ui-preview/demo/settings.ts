@@ -40,8 +40,6 @@ export function settingsPreviewHref(scenario: string) {
   if (scenario==='quick-access') return quickAccessHome;
   if (scenario==='personal') return settingsHome;
   if (scenario==='administrator') return settingsHome;
-  if (scenario==='invitations' || scenario==='invitation-defaults')
-    return '/settings/users?view='+(scenario==='invitations'?'invites':'defaults');
   if (scenario==='unmatched-jellyfin' || scenario==='unmatched-trakt')
     return '/settings/integrations?view='+(scenario==='unmatched-trakt'?'unmatched-trakt':'unmatched');
   return '/settings/'+scenario;
@@ -52,11 +50,9 @@ export function settingsPreviewData(href: string) {
   const url = new URL(href,base);
   const params = url.searchParams;
   const section = target?.section ?? 'appearance';
-  const usersTab = params.get('view')==='invites' ? 'invites' : params.get('view')==='defaults' ? 'defaults' : 'users';
   const issueView = params.get('view');
   const data: Awaited<ReturnType<typeof loadSettingsData>> = {
-    section, usersTab, presetServers:[{id,name:provider.name,authorityId:id}],
-    accounts:{items:[{...user,disabled:false,expired:false,hasLocalPassword:true,libraryOnly:false,createdAt:new Date(today)}],next:null},
+    section, usersTab:'users', presetServers:[], accounts:{items:[],next:null},
     unmatchedCatalogue: issueView==='unmatched' || issueView==='unmatched-trakt'
       ? {provider:issueView==='unmatched'?'jellyfin':'trakt',items:[],page:1,more:false} : null,
     featurePermissions:Object.fromEntries(featureDefinitions.map(([key])=>[key,true])),

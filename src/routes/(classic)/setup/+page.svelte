@@ -21,7 +21,6 @@
   ]);
   const index = $derived(options.findIndex(option => option.value === data.step));
   const routes = [
-    { href:'/settings/users?view=invites', label:'Invite members', icon:'friends' },
     { href:'/settings/integrations', label:'Connect services', icon:'server' },
     { href:'/settings/backups', label:'Manage backups', icon:'collection' },
   ] as const;

@@ -57,7 +57,7 @@
   <LoginBackdrop artwork={data.artwork} still stillArtwork={background}>
     <div class="auth-card">
       {#if data.adminOwner}
-        <SettingsPanel target={direct} onclose={() => void goto('/settings/users')} />
+        <SettingsPanel target={direct} onclose={() => void goto('/settings')} />
       {:else if data.ownOnly}
         <SettingsPanel target={direct} onclose={() => void goto('/for-you')} />
       {:else}

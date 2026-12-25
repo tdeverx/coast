@@ -1,6 +1,6 @@
 # Experimental features
 
-In **Settings → Accounts → Members**, select a member and open **Feature permissions**. **Allow** exposes the feature in the member’s **Settings → Features**. **Enable** sets the member’s current preference. Either the member or an administrator can change it. Revoking access hides the toggle and preserves the saved choice.
+An administrator decides who may use a feature in **Backstage → People** in the new interface. Granting it shows the feature in the member’s **Settings → Features**, where they turn it on or off. The People pages do not list artwork reflections, the browse sidebar or the analytics dashboard; existing grants for those keep working, and `PATCH /api/v1/admin/users/<id>/features` changes them. Revoking access hides the toggle and preserves the saved choice.
 
 Experiments default off on new installations. The migration retains existing grants and choices. Settings opens in the sidebar for every signed-in account.
 

@@ -118,8 +118,6 @@ test('every live Settings section is reachable in the production sidebar specime
     expect(resolveReference('settings.sidebar',section)?.state.scenario).toBe(section);
     expect(settingsPreviewData(settingsPreviewHref(section)).section).toBe(section);
   }
-  expect(settingsPreviewData(settingsPreviewHref('invitations')).usersTab).toBe('invites');
-  expect(settingsPreviewData(settingsPreviewHref('invitation-defaults')).usersTab).toBe('defaults');
   expect(settingsPreviewData(settingsPreviewHref('unmatched-jellyfin')).unmatchedCatalogue?.provider).toBe('jellyfin');
   expect(settingsPreviewData(settingsPreviewHref('unmatched-trakt')).unmatchedCatalogue?.provider).toBe('trakt');
 });

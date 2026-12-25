@@ -15,10 +15,7 @@
   import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import { quickAccessHome, settingsTarget } from '#lib/settings/navigation.js';
   import { settingsPreviewData, settingsPreviewHref } from './demo/settings';
-  import InlineInvites from '#lib/settings/redesign/AdminInviteSettings.svelte';
-  import InlineMember from '#lib/settings/redesign/AccountAccessControls.svelte';
   import MemberInvites from '#lib/auth/ui/MemberInvites.svelte';
-  import Permissions from '#lib/settings/MemberFeaturePermissions.svelte';
   import Demand from '#lib/settings/AdminDemand.svelte';
   import { id } from './demo/fixtures';
   let {name,scenario}: {name:string;scenario:string} = $props();
@@ -34,8 +31,6 @@
   let seasonal = $state(defaultSeasonalPreferences());
   let region = $state('GB');
   const regions = [{ id: 'GB', label: 'United Kingdom' }, { id: 'US', label: 'United States' }];
-  const servers = [{id,name:'Home',authorityId:id}];
-  const config = {experimentalMusic:true,experimentalGaming:true,experimentalBooks:true,experimentalComics:true,experimentalParties:true,experimentalPlanning:true,allowPlaybackSharing:false,enableRequests:true};
   function relaySettingsLink(event: MouseEvent) {
     const link = (event.target as Element).closest('a');
     if (!link) return;
@@ -80,12 +75,6 @@
           description="Use glass effects where supported." />
       </SettingsGroup>
     {/if}
-  {:else if name === 'admin.invites'}
-    <InlineInvites view={scenario==='defaults'?'defaults':'invites'} {servers}/>
-  {:else if name === 'admin.member'}
-    <InlineMember userId={scenario==='account'?id:undefined} selection={[id]} onclose={()=>{}} onchange={()=>{}}/>
-  {:else if name === 'admin.permissions'}
-    <Permissions account={{id,username:'Alex',role:'user',settings:{}}} {config}/>
   {:else if name === 'admin.demand'}<Demand query=""/>
   {:else if name === 'account.invites'}<MemberInvites/>
   {/if}

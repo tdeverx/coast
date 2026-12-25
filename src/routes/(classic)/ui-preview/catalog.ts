@@ -122,7 +122,7 @@ type ExampleState = {id:string; label:string; reference:string; scenario:string}
 const mounts: Readonly<Record<string, number>> = usage.mounts;
 function countUses(specimen: typeof specimens[number]) {
   if (specimen.id === 'ui.native') return usage.nativeExamples;
-  if (['pages.browse','sharing.landing','admin.invites','admin.member'].includes(specimen.id))
+  if (['pages.browse','sharing.landing'].includes(specimen.id))
     return specimen.sources.reduce((sum, source) => sum + (mounts[source] ?? 0), 0);
   return mounts[specimen.sources[0]] ?? 0;
 }
