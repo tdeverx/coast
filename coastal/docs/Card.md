@@ -15,8 +15,18 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
+| `look` | `LookName` | `'lift'` | How it answers and how it says it is picked. See `elements/card.ts`. |
+| `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape, its look and what it knows. |
+| `level` | `boolean` | `true` | In a line: every picture takes the same room, so all names start in one place. A wide one is cut to a square for it. |
+| `kind` | `string` |  | What it is, like Film. A search finds all sorts, so there it says so. |
+| `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
+| `aside` | `boolean` | `false` | Another one beside it is pointed at, or picked. |
+| `done` | `number` |  | How far along it is, from 0 to 1, for a look that shows it. |
+| `by` | `'slice' \| 'disc' \| 'ring'` |  | How the pie in a badge is drawn. |
+| `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
+| `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. |
 
 <!-- /options -->
 
@@ -34,6 +44,12 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - Under a pointer or the keyboard the card lifts, takes one step of tint, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
+
+### Looks and places, a concept
+
+- `look` is how it answers, how it says it is picked and how far along it is. The same on every shape. See [Look](Look.md).
+- `place` makes it a line, for the side or for what a search found. It keeps its shape, its look and its badges, there without glass. In a search it says its `kind`. With `level` every picture takes the same room.
+- `picked` is only there while someone picks several. A badge with `done` has a [Pie](Pie.md) for an icon.
 
 ### Badges
 

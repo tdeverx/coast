@@ -2,6 +2,8 @@
 <script module lang="ts">
   import {
     Alert02Icon,
+    AudioBook01Icon,
+    ChampionIcon,
     ArrowDown01Icon,
     Delete02Icon,
     File01Icon,
@@ -203,6 +205,8 @@
     undo: Undo02Icon,
     file: File01Icon,
     globe: GlobeIcon,
+    audiobook: AudioBook01Icon,
+    trophy: ChampionIcon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */

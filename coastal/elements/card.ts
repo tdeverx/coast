@@ -2,6 +2,16 @@ import type { Snippet } from 'svelte';
 import type { Face } from './note';
 import type { IconName } from './Icon.svelte';
 
+/**
+ * How a card answers, and how it says that it is picked or how far along it is. The card and its options are the same in all of them.
+ * `lift` is today's. `edge`: the inner border of the old card. `track`: that border fills as you go. `frame`: the picture lets go of its edge.
+ * `glass`: a sheet of glass comes over it. `foot`: its name stands in it. `spot`: the others step back. `plate`: it stands on a plate with its name. `cut`: what it says stands in a bite out of its corner.
+ */
+export const lookNames = ['lift', 'edge', 'track', 'frame', 'glass', 'foot', 'spot', 'plate', 'cut'] as const;
+export type LookName = (typeof lookNames)[number];
+/** Those that show how far along it is themselves, so no badge has to. */
+export const shows = (look: LookName) => look === 'track' || look === 'frame' || look === 'plate' || look === 'cut';
+
 export const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof corners)[number];
 
@@ -16,6 +26,8 @@ export type CardBadge = {
   /** What it says. With only an icon or faces to show, a screen reader still says it. */
   label: string;
   icon?: IconName;
+  /** How far along, from 0 to 1: a pie in place of the icon. */
+  done?: number;
   /** The icon says enough: never the words, or only when there is no room for them. */
   bare?: boolean | 'tight';
   /** Fills the icon in, where it can be, like a star. */

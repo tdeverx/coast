@@ -22,7 +22,7 @@ const tokenOnly: Record<string, RegExp> = {
 const never = /^(z-index|font-(size|weight|family|style)|line-height|filter|backdrop-filter|box-shadow|text-shadow|animation.*|text-transform)$/;
 
 /** The space at the start and end of a line comes from `Surface` and tokens/ends.css. These few have no line in them, or stand on the edge of the screen. */
-const ownSides = /^elements\/(Surface|Segmented|Faces|Switcher)\.svelte$/;
+const ownSides = /^elements\/(Surface|Segmented|Faces|Switcher|Card)\.svelte$/;
 /** The sides of a padding or margin, out of its one to four parts. */
 const sides = (value: string) => { const parts = postcss.list.space(value); return [parts[1] ?? parts[0], parts[3] ?? parts[1] ?? parts[0]]; };
 
@@ -275,7 +275,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   }
   // A level of ink is worked out from the state, never picked, and only text and icons take it.
   if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
-  if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
+  if (!/elements\/(Text|Icon|Pie)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Pie let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
