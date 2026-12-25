@@ -35,6 +35,7 @@ import {
   readingLevels,
   stepAdapt,
   tintTone,
+  TONE_FADE_S,
 } from "../core/adapt";
 import { materialReach, reflectionFrostOf, resolveMaterial, tuneMaterial } from "../core/material";
 import type { OpticalTuning, TintAmount } from "../core/material";
@@ -1977,25 +1978,27 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
             labels: fixedTone === "dark" ? 1 : 0,
           };
       } else {
-        const next = stepAdapt(record.adapt, input, dt, motionQuery.matches);
+        const before = record.adapt;
+        const next = stepAdapt(before, input, dt, motionQuery.matches);
         const host = adaptiveTint ? record.adaptParent?.adapt : undefined;
         const state = next.state;
-        record.adapt =
+        if (
           host &&
           (state.tone !== host.tone ||
             state.mix !== host.mix ||
             state.labels !== host.labels ||
             state.pending !== host.pending ||
             state.pendingFor !== host.pendingFor)
-            ? {
-                ...state,
-                tone: host.tone,
-                mix: host.mix,
-                labels: host.labels,
-                pending: host.pending,
-                pendingFor: host.pendingFor,
-              }
-            : state;
+        ) {
+          // Coast: glass that comes to follow other glass, or another one than before, fades to
+          // its tone as that glass itself would. Taking it at once cut its labels and its dimming
+          // over while a side opened. In step with it, the two stay the same.
+          const at = !before.shown || motionQuery.matches ? Infinity : Math.max(0, Math.min(dt, 0.1)) / TONE_FADE_S;
+          const toward = (from: number, to: number) => (to > from ? Math.min(to, from + at) : Math.max(to, from - at));
+          const mix = toward(before.mix, host.mix), labels = toward(before.labels, host.labels);
+          if (mix !== host.mix || labels !== host.labels) moving = true;
+          record.adapt = { ...state, tone: host.tone, mix, labels, pending: host.pending, pendingFor: host.pendingFor };
+        } else record.adapt = state;
         if (next.moving) moving = true;
       }
       const tone = adaptsOf(record) ? record.adapt.tone : fixedTone;
