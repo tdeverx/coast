@@ -37,6 +37,8 @@ export class Hub {
   below = $state.raw<Snippet>();
   /** The page is a canvas that goes on under the sidebar, so nothing is blurred or dark behind that. */
   canvas = $state(false);
+  /** What is beside the page came out of the hub itself, like the detail of something in its left half. So nothing on the page is in use, and the hub closes as it always does. */
+  own = $state(false);
   #beside = $state.raw<Beside>();
   /** Where the hub was before that, to go back to. */
   #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();

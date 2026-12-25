@@ -8,7 +8,7 @@
   import type { Hub, HubPlace } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
   import { people, unlock } from './people';
-  let { hub, first = [], rows, instead }: {
+  let { hub, first = [], rows, instead, half, halved }: {
     hub: Hub;
     /** What stands before the rest of what is going on, like what is playing. */
     first?: NoteContent[];
@@ -16,6 +16,9 @@
     rows?: NoteContent[];
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
+    /** The side's left half, like widgets, and whether it is out. Without it the hub is as it always was. */
+    half?: Snippet;
+    halved?: boolean;
   } = $props();
   // What someone chose for a slow device reaches every blur in the kit.
   $effect(() => { blurs.progressive = hub.settings.now.progressive !== false; });
@@ -23,7 +26,7 @@
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
   /** What is set up on the page, or was opened from here, stays in use beside it, where there is room for both. */
-  const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((!!hub.beside || !!hub.along) && !screen.narrow);
+  const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived(((!!hub.beside && !hub.own) || !!hub.along) && !screen.narrow);
   /** What the bell and the settings button bring, in the place of the rows. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
@@ -45,7 +48,7 @@
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
 {#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={hub.open && hub.place ? pages[hub.place] : beside} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={hub.open && hub.place ? pages[hub.place] : beside} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} {half} {halved} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
   {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
