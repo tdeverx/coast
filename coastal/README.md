@@ -140,6 +140,8 @@ A button's tint for pointing, being on and being held is one rule (`materials/an
 
 A device that cannot keep up is noticed once, for everything: `watchDevice()` in the app's root counts slow pictures, and `device.struggles` goes from 0 to 2 when three stretches of two seconds in a row spent more than three tenths of their time on pictures slower than thirty a second. The app takes one thing away with each step, the costliest first, and only where the choice was left to it: at 1 what scrolls away fades (`blurs.away`), at 2 the weather is half as strong. A step is taken while nothing moves. It is kept on the device, never goes back by itself, and 0 starts it over.
 
+`ahead.on` is an experiment and off: a finger moves the page before any script hears of it, so glass that stands still over the page shows it a picture late. On, the page is drawn for that glass where its speed says it will be one picture on. Not for an app until it has been judged on a phone.
+
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 
 Inter is in `fonts/`, under the SIL Open Font License.

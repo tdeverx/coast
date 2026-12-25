@@ -80,6 +80,8 @@ export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
 export { device, watchDevice } from './effects/device';
+/** An experiment, see the README. */
+export { ahead } from './materials/liquid-glass/vendor/scene/ahead';
 export { screen } from './tokens/screen';
 export { layers, type LayerName } from './tokens/layers';
 export { default as Chat } from './layout/Chat.svelte';

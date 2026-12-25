@@ -43,6 +43,8 @@ import type { RadiusSpec } from "../core/geometry";
 import { capsuleRadii, fromDomRect, resolveRadii } from "../core/geometry";
 import type { RenderClient } from "../render/client";
 import { createActivity } from "./activity";
+import { createAhead } from "./ahead";
+import { FIXED, VIEWPORT } from "../capture/frames";
 import { isRevealStyle, panelBoxes, panelChildBox } from "./ios/panel";
 import { supportsIOSPacing, isAppleTouchDevice } from "./ios/detect";
 import { createDragPad } from "./ios/drag-pad";
@@ -878,6 +880,19 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let lastScrollAt = -Infinity;
   let lastScrollPollAt = -Infinity;
   let lastScroll: Float32Array = new Float32Array(0);
+  // Coast: where the page will be by the next picture, and which glass rides along with it.
+  const guess = createAhead();
+  const rides = new WeakMap<Element, boolean>();
+  const ridesPage = (element: Element) => {
+    let known = rides.get(element);
+    if (known === undefined) {
+      known = true;
+      for (let at: Element | null = element; at && known; at = at.parentElement)
+        if (getComputedStyle(at).position === "fixed") known = false;
+      rides.set(element, known);
+    }
+    return known;
+  };
   /** `wants` skipped comparing scroll offsets because a full frame was coming anyway. */
   let scrollUnchecked = false;
 
@@ -2072,7 +2087,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     lastViewportWidth = viewport.width;
     lastViewportHeight = viewport.height;
     const page = doc.documentElement;
-    const pageLeft = -window.scrollX, pageTop = -window.scrollY;
+    // Coast: the page is drawn where it will be. Glass that rides with it is asked for that much further on, which comes to the same picture as before.
+    const [aheadX, aheadY] = guess.read(now, window.scrollX, window.scrollY);
+    const pageLeft = -window.scrollX - aheadX, pageTop = -window.scrollY - aheadY;
     // Canvases reach past their surfaces; near the right or bottom edge of the page that would
     // make it scroll. When the page's overflow on an axis is no more than what canvases added
     // last frame, it is theirs, and their sides on that axis are trimmed to the page's size.
@@ -2246,7 +2263,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         id: record.id,
         rank: record.rank,
         ...(record.surfaceParent && { within: record.surfaceParent.id }),
-        screen: record.screen,
+        screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
         size: record.size,
         opacity: record.opacity,
         bleed: record.bleed,
@@ -2330,7 +2347,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       sequence,
       time: now,
       viewport: { ...viewport, page: [pageLeft, pageTop, pageLeft + Math.max(viewport.width, page.scrollWidth), pageTop + Math.max(viewport.height, page.scrollHeight)] },
-      scroll,
+      scroll: aheadX || aheadY ? scroll.map((value, i) => (i % 3 === 0 ? value : scroll[i - (i % 3)] === VIEWPORT ? value + (i % 3 === 1 ? aheadX : aheadY) : scroll[i - (i % 3)] === FIXED ? value - (i % 3 === 1 ? aheadX : aheadY) : value)) : scroll,
       surfaces: frames,
       offscreen,
     });
