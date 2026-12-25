@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { icon: 'menu', label: 'Pages', open: false } };
+  export const about: About = { screen: true, base: { icon: 'menu', label: 'Pages', open: false }, more: [{ title: 'before', all: { 'Where you started': { before: undefined }, 'Further in': { before: 'For You' } } }] };
 </script>
 <script lang="ts">
   import { Cell, Dock, Fold, Frame, Stack } from '../../index';
@@ -11,7 +11,7 @@
 
 {#snippet content()}<Behind />{/snippet}
 {#snippet bar()}<Dock at="top">{#snippet start()}
-  <Fold icon={options.icon} label={options.label} bind:open={() => options.open, (open) => change('open', open)}>
+  <Fold icon={options.icon} label={options.label} before={options.before} onreturn={() => change('before', undefined)} bind:open={() => options.open, (open) => change('open', open)}>
     {#snippet children(leave)}<Stack gap="tight"><Cell icon="film" label="Watch" pressed onclick={leave} /><Cell icon="book" label="Read" pressed={false} onclick={leave} /></Stack>{/snippet}
   </Fold>
 {/snippet}</Dock>{/snippet}

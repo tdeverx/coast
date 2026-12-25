@@ -42,7 +42,7 @@
 </script>
 
 <div class="dock" class:ends={start || middle || end} class:three={middle} class:wide class:above={above === true} data-at={at} inert={!shown} {@attach focus(() => shown)} {@attach follow('--above', () => (typeof above === 'number' ? above : 0), 'refocus')} {@attach share('--whole', () => whole)} {@attach follow('--aside', () => Number(pushed), 'push', '')}>
-  {#if start || middle || end}<div class="first" bind:clientWidth={head} inert={whole} {@attach focus(() => !whole)}>{@render start?.()}</div>{#if middle}<div class="middle" {@attach follow('--over', () => ((tail ?? 0) - (head ?? 0)) / 2, 'push')}>{@render middle(room)}</div>{/if}<div class="last" class:leaves={free} bind:clientWidth={tail} bind:offsetWidth={width} style:width={free ? `${free}px` : undefined}>{@render end?.()}</div>{#if middle}<div class="strip" bind:clientWidth={strip}></div>{#if under && !whole}<div class="under">{@render under()}</div>{/if}{/if}
+  {#if start || middle || end}<div class="first" bind:clientWidth={head} inert={whole} {@attach focus(() => !whole)}>{@render start?.()}</div>{#if middle}<div class="middle" {@attach follow('--head', () => head, 'push')} {@attach follow('--tail', () => tail, 'push')} {@attach follow('--strip', () => strip, 'push')}>{@render middle(room)}</div>{/if}<div class="last" class:leaves={free} bind:clientWidth={tail} bind:offsetWidth={width} style:width={free ? `${free}px` : undefined}>{@render end?.()}</div>{#if middle}<div class="strip" bind:clientWidth={strip}></div>{#if under && !whole}<div class="under">{@render under()}</div>{/if}{/if}
   {:else}<div>{@render children?.()}</div>{/if}
 </div>
 
@@ -67,14 +67,19 @@
     padding: var(--space-edge);
   }
   .ends > div:not(.leaves) { width: auto; }
-  /* Both ends take as much, so the middle is the middle, until one of them needs more. */
-  .three { grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); justify-content: normal; column-gap: 0; padding-inline-end: calc(var(--space-edge) + var(--aside) * var(--width-side)); }
-  .three > .last { justify-self: end; }
+  .three { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: normal; column-gap: 0; padding-inline-end: calc(var(--space-edge) + var(--aside) * var(--width-side)); }
+  .three > div:not(.under, .strip) { grid-row: 1; }
+  .three > .first { grid-column: 1; justify-self: start; min-width: max-content; }
+  .three > .last { grid-column: 2; justify-self: end; min-width: max-content; }
   /* What is not there takes no gap either. */
   .three > .first:not(:empty) { padding-inline-end: var(--space-gap); }
   .three > .last:is(.leaves, :not(:empty)) { box-sizing: content-box; padding-inline-start: var(--space-gap); }
-  /* With the strip to itself it reaches over both ends, from the middle of the whole. */
-  .middle { --over: 0px; display: grid; justify-content: center; translate: calc(var(--whole) * var(--over)); }
+  /* In the middle of the strip, until it would run over one of the ends: then it stands against that. With the strip to itself neither counts. */
+  .middle {
+    --head: 0px; --tail: 0px; --strip: 100vw; --beside: calc((var(--strip) - 100%) / 2);
+    grid-column: 1 / -1; justify-self: center; min-width: max-content;
+    translate: clamp(calc((1 - var(--whole)) * var(--head) - var(--beside)), 0px, calc(var(--beside) - (1 - var(--whole)) * var(--tail)));
+  }
   .strip { position: absolute; inset: 0 calc(var(--space-edge) + var(--aside) * var(--width-side)) auto var(--space-edge); }
   .under { grid-column: 1 / -1; }
 </style>

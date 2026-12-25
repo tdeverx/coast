@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search in the middle of the top: the line you type in, made like the one of a `Chat`. At rest it is as large and one button, with only what it is for in it. Pressed, you type in it, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left, and the two stand in the middle as one. It decides nothing: what is found, and what the keys do, is up to the page.
+The search in the middle of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -16,16 +16,14 @@ The search in the middle of the top: the line you type in, made like the one of 
 | `list` | `T` |  | What it found, below it. Handed on to what draws it, also while it leaves. Without it there is only the line to type in. |
 | `view` | `string` | required | Which list that is. Another one swaps, the same one only changes. |
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
-| `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
 | `small` | `boolean` | `false` | At rest only the magnifying glass, for where something else stands beside it and there is little room. |
-| `room` | `number` |  | How wide it can be at most, in px, with the way back beside it. A `Dock` hands it to its `middle`. |
+| `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to its `middle`. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The button it is at rest, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |
 | `onclose` | `() => void` | required |  |
 | `ontype` | `(text: string) => void` | required |  |
 | `onback` | `() => void` | required | One step back. |
-| `onreturn` | `() => void` |  | Back to the page before this one. |
 | `onkeydown` | `(event: KeyboardEvent) => void` | required |  |
 | `children` | `Snippet<[list: T, now: boolean]>` | required | Draws the list, and hears whether it is still the one that counts. |
 
@@ -46,9 +44,9 @@ The search of a whole app, in the `middle` of a `Dock` along the top. It is the 
 </Dock>
 ```
 
-It is the line of a [Chat](Chat.md): as high, as round, with its button nested at the end. At rest it is as large, with only the `hint` in it. `said` takes the place of that for a moment, like when they picked something that is done at once.
+At rest it is as high as a button and only as wide as the `hint` in it. Open it is the line of a [Chat](Chat.md): as high, as round, with its button nested at the end. `said` takes the place of that for a moment, like when they picked something that is done at once.
 
-It is as wide as a line can be, or as the `room` its `Dock` hands it. It stands higher than a button beside it, with its middle at the same height.
+Open it is as wide as a line can be, or as the `room` its `Dock` hands it. Then it stands higher than a button beside it, with its middle at the same height.
 
 Leave out `list` until there is something to show, and nothing opens below the line. Given one, a panel as wide as the line splits off and flows back in the way everything in a [Group](Group.md) does, as far under it as what splits off from the [Pill](Pill.md). On the way back a long list gets lower too, so it goes up into the line. Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.
 
@@ -56,8 +54,6 @@ The ways to the pages are not in it. They stand on the left of the same strip, i
 
 There is no blur and no darkening behind any of it.
 
-On a phone the open line takes the whole width: the way back flows into it, and `whole` on the `Dock` has the rest of the strip step aside.
+On a phone the open line takes the whole width: `whole` on the `Dock` has the rest of the strip step aside.
 
 `small` leaves only a round button with the magnifying glass at rest, for where something else stands beside it on a phone.
-
-Give it `before` once there is a page to go back to. A round button splits off on its left, and the search makes room; without `before` it flows back in. What `onreturn` does is up to the page, like landing as far down as they had scrolled.

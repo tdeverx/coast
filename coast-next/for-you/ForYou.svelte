@@ -175,8 +175,8 @@
 {#snippet bar()}
   <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} whole={alone} leave={hub.open ? hub.rest : wide} aside={hub.open} under={hub.below}>
     <!-- An open page's own choices take the place of the pages on a phone, and stand beside them where there is room. -->
-    {#snippet start()}<Stack across>{#if !screen.phone}<Links />{/if}<Swap fit id={hub.corner ? 'corner' : screen.phone ? 'pages' : undefined} what={hub.corner ?? (screen.phone ? pages : undefined)}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap></Stack>{/snippet}
-    {#snippet middle(room)}<SearchBar {room} back={!hub.corner} small={!!hub.corner && screen.phone} />{/snippet}
+    {#snippet start()}<Stack across>{#if !screen.phone}<Links back={!hub.corner} />{/if}<Swap fit id={hub.corner ? 'corner' : screen.phone ? 'pages' : undefined} what={hub.corner ?? (screen.phone ? pages : undefined)}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap></Stack>{/snippet}
+    {#snippet middle(room)}<SearchBar {room} small={!!hub.corner && screen.phone} />{/snippet}
   </Dock>
 {/snippet}
 

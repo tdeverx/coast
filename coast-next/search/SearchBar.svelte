@@ -3,11 +3,12 @@
   import { Button, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type TileContent } from '../../coastal';
   import { statuses } from '../settings/list.svelte';
   import { useBar, type Item } from './brain/bar.svelte';
-  import { smallOf, sourceOf, wideOf } from './brain/library';
+  import { lineBadge } from '../card/badges';
+  import { mine } from '../card/yours.svelte';
+  import { goingOf } from '../progress/titles';
+  import { about, factsOf, smallOf, sourceOf, wideOf } from './brain/library';
   import type { Snippet } from 'svelte';
-  let { back = true, small = false, room, loading = 0, nothing }: {
-    /** The way back stands beside it, once there is one. */
-    back?: boolean;
+  let { small = false, room, loading = 0, nothing }: {
     /** Only the magnifying glass, until it opens. */
     small?: boolean;
     /** How wide it can be, from its `Dock`. */
@@ -25,14 +26,17 @@
     if (item.fit !== 'row' || item.person) return {};
     return { art: item.title?.tall ?? undefined, shape: item.title?.kind === 'artist' ? 'circle' : item.title?.medium === 'listen' ? 'square' : 'poster' };
   };
-  const tile = (item: Item): Found => ({
-    item, id: `bar-${item.id}`, label: item.name, line: item.note, icon: item.icon, fit: item.fit, href: item.href, above: item.above, ...picture(item),
+  /** The same badge a card of it has. */
+  const badge = ({ kind, title }: Item) => (kind === 'title' && title ? lineBadge({ ...factsOf(title), ...goingOf(title).facts, ...mine.of(title.id) }) : undefined);
+  const tile = (item: Item, badged = badge(item)): Found => ({
+    // The badge says how much is left, so the line under the name says what it is.
+    item, id: `bar-${item.id}`, label: item.name, line: badged?.id === 'left' ? about(item.title!) : item.note, badge: badged, icon: item.icon, fit: item.fit, href: item.href, above: item.above, ...picture(item),
     person: item.person && { name: item.person.name, status: statuses.find(({ label }) => label === item.person!.on) },
     done: item.title?.done && item.title.done < 1 && (item.kind === 'title' || item.fit === 'banner') ? item.title.done : undefined,
     bare: item.kind === 'outside', here: bar.isHere(item) || item.id === `world-${bar.at.world}`, opens: !!item.next && !item.aside && !item.control,
     says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
   });
-  const tiles = $derived((nothing ? [] : loading ? bar.list.filter(({ kind }) => kind !== 'outside') : bar.list).map(tile));
+  const tiles = $derived((nothing ? [] : loading ? bar.list.filter(({ kind }) => kind !== 'outside') : bar.list).map((item) => tile(item)));
 </script>
 
 {#snippet end({ item }: Found)}
@@ -50,7 +54,7 @@
 
 <Search open={bar.open} label="Search and go" about="Places, people, settings and results" said={bar.said} {small} {room}
   query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.path.length ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
-  active={bar.current && `bar-${bar.current.id}`} before={back ? bar.before : undefined} onreturn={bar.return} bind:input={bar.input} bind:element={bar.button}
+  active={bar.current && `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={nothing ?? 'Nothing called that'} {loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

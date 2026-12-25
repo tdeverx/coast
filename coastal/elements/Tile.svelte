@@ -7,6 +7,7 @@
   import Shade from '../materials/Shade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import Avatar from './Avatar.svelte';
+  import Button from './Button.svelte';
   import Icon from './Icon.svelte';
   import Media from './Media.svelte';
   import Text from './Text.svelte';
@@ -29,7 +30,9 @@
   // Pointed at and reached by the keys are one thing here. Only being held down comes from the hand.
   const answer = useAnswer(() => true, () => false), steps = $derived(Math.max(answer.steps, Number(lit) + Number(!!tile.here)));
   const fit = $derived(tile.fit ?? 'line'), big = $derived(fit === 'row' || fit === 'banner'), behind = $derived(tile.shape === 'behind' && tile.art);
-  const id = $derived(now ? tile.id : undefined), says = $derived(tile.says ?? [tile.label, tile.line].filter(Boolean).join(', '));
+  const id = $derived(now ? tile.id : undefined), says = $derived([tile.says ?? [tile.label, tile.line].filter(Boolean).join(', '), big && tile.badge?.label].filter(Boolean).join(', '));
+  /** Beside a picture with corners the words stand at its foot. */
+  const low = $derived(fit === 'row' && !!tile.art && !behind && !tile.person && tile.shape !== 'circle');
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
@@ -41,7 +44,7 @@
     {#if tile.person}<span class="person"><Avatar name={tile.person.name} art={tile.art} status={tile.person.status} /></span>
     {:else if tile.art && !behind}<span class="cover" data-body><Media size="control" shape={tile.shape === 'behind' ? 'poster' : tile.shape} art={tile.art} name="" /></span>
     {:else}<Icon name={tile.icon} />{/if}
-    <span class="words"><Text role={fit === 'banner' ? 'title' : fit === 'tile' ? 'small' : 'body'} lines={1}>{tile.label}</Text>{#if tile.line && big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}</span>
+    <span class="words" class:low>{#if tile.badge && big}<span class="badge"><Button size="small" material="clear" icon={tile.badge.icon} label={tile.badge.label} pressed={tile.badge.on} tone={tile.badge.tone} lit={tile.badge.lit} colour={tile.badge.colour} /></span>{/if}<Text role={fit === 'banner' ? 'title' : fit === 'tile' ? 'small' : 'body'} lines={1}>{tile.label}</Text>{#if tile.line && big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}</span>
     {#if fit !== 'tile'}
       {#if tile.line && !big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}
       {@render end?.()}
@@ -59,7 +62,9 @@
   /* A picture stands as far from the side as from the top. Ink stands where the ink above it does. */
   .line { --outer-ink: var(--in); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); margin-inline: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
-  .under { position: relative; margin: 0 var(--space-nest) var(--space-nest); }
+  .low { align-self: end; }
+  .badge { display: block; width: max-content; margin-block-end: var(--space-tight); }
+  .under { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin: 0 var(--space-nest) var(--space-nest); }
 
   [data-fit='tile'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
   [data-fit='tile'][data-person] { min-height: calc(var(--height-row) + var(--space-gap)); }
