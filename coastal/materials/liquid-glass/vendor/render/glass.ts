@@ -28,7 +28,7 @@ import glassFragment from "./shaders/glass.frag.glsl?raw";
 import lightingSource from "./shaders/lighting.glsl?raw";
 import tabDispersion from "./shaders/tab-dispersion.frag.glsl?raw";
 
-export const MAX_SHAPES = 8;
+export const MAX_SHAPES = 12;
 
 /** Merging, in CSS px: shapes start melting 7.33 px apart and fully merge at a 24 px radius. */
 const MERGE_START_GAP = 7.33;

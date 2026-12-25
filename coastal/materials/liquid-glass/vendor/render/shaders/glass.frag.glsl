@@ -97,7 +97,7 @@ uniform int uInks;
 uniform vec4 uInk[8];
 uniform vec4 uLabelMap;
 
-const int MAX_SHAPES = 8;
+const int MAX_SHAPES = 12;
 uniform int uBodyEnd;
 #if defined(GLASS_MULTI) || defined(GLASS_EXTENDED)
 // Dominant body index and the inset past every merge and corner (GlassPass.setBodyBounds).

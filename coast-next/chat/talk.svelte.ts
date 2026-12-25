@@ -16,6 +16,9 @@ const answers: Said[] = [[0, 'Ha, exactly'], [1, 'Shh, watch this bit'], [2, 'No
 const WRITES = 2;
 const signs = ['😂', '😮', '❤️', '🔥', '👏'];
 
+/** What was said while everyone came in. Below nought it was you. */
+const before: [number, string][] = [[1, 'Is it tonight?'], [0, 'It is, at nine'], [-1, 'I will be there'], [2, 'Bringing my blanket'], [1, 'Nobody tell me how it ends'], [0, 'You have seen it twice'], [1, 'Still']];
+
 export class Talk {
   lines = $state.raw<ChatLine[]>([]);
   felt = $state.raw<Felt[]>([]);
@@ -31,7 +34,7 @@ export class Talk {
   begin() {
     this.stop();
     this.felt = [];
-    this.lines = untrack(() => [{ id: `said-${this.#next++}`, from: this.#who(0), text: 'Everyone in?' }, { id: `said-${this.#next++}`, text: 'Here, with snacks' }, { id: `said-${this.#next++}`, from: this.#who(2), text: 'Lights off then', signs: [{ sign: '👏', count: 2, by: [this.#who(0), this.#who(1)] }] }]);
+    this.lines = untrack(() => [...before.map(([friend, text]) => ({ id: `said-${this.#next++}`, from: friend < 0 ? undefined : this.#who(friend), text })), { id: `said-${this.#next++}`, from: this.#who(0), text: 'Everyone in?' }, { id: `said-${this.#next++}`, text: 'Here, with snacks' }, { id: `said-${this.#next++}`, from: this.#who(2), text: 'Lights off then', signs: [{ sign: '👏', count: 2, by: [this.#who(0), this.#who(1)] }] }]);
     this.#tick = setInterval(() => { if (this.alive && !document.hidden) this.speak(); }, 14_000);
   }
   #who(at: number) { const all = this.friends(); return all[at % all.length]; }

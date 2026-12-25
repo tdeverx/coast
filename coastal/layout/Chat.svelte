@@ -20,6 +20,7 @@
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
+  import { overflow } from '../materials/materials';
   import Group from '../materials/Group.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
@@ -65,8 +66,8 @@
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;
   } = $props();
-  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws eight pieces of glass at most: these, the pill and one on its way out. */
-  const MOST = 6, FEW = 3, STAYS = 6, APART = 200;
+  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws twelve pieces of glass at most: these, the pill and one on its way out. */
+  const MOST = 10, FEW = 5, STAYS = 6, APART = 200;
   const { focus, follow, share } = useMotion(), link = useLink(), side = useAside();
 
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
@@ -355,7 +356,7 @@
 
 <div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach reach}><div></div></div>
-  <div class="scroll" class:open bind:this={scroller} onscroll={scrolls}><div class="sight"><Fade edge="top" late="long" blurs={tall}><div class="stand"><Group down>
+  <div class="scroll" class:open bind:this={scroller} onscroll={scrolls}><div class="sight"><Fade edge="top" late stands={room.last} blurs={overflow === 'blur' && tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
       <div class="said" role="log" aria-label="Chat" aria-live={back ? 'off' : undefined} bind:this={said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
@@ -403,13 +404,15 @@
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
     --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --broad: var(--most);
+    /* What is said goes up as high as this, a panel and a half. */
+    --tall: calc(var(--size-panel) * 3 / 2);
     /* What stands at the end of it, once it is open. */
     --ends: var(--size-control);
     position: absolute;
     bottom: 0;
     --under: max(calc(var(--space-edge) + var(--above)), env(safe-area-inset-bottom));
     width: calc(var(--broad) + 2 * var(--space-edge));
-    height: min(100%, calc(var(--size-panel) + var(--height-row) + var(--more) + var(--under)));
+    height: min(100%, calc(var(--tall) + var(--height-row) + var(--more) + var(--under)));
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -424,9 +427,9 @@
   [data-at='middle'] { left: calc(100% / 2); translate: calc(-100% / 2 - var(--aside) * var(--width-side) / 2); }
   .all, .said, .row, .foot { grid-template-columns: minmax(0, 1fr); }
   .stand { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; padding: 0 var(--space-edge) var(--under); }
-  /* What is said has this much, and the blur's reach of it is the way out. */
+  /* What is said has this much, and the upper two thirds of it are the way out. */
   .room { position: absolute; inset: 0 0 calc(var(--under) + var(--height-row) + var(--more)); visibility: hidden; }
-  .room > div { height: calc(var(--reach-blur) + var(--size-control)); }
+  .room > div { height: calc(100% * 2 / 3); }
   /* It says how far, and what there is to see stays in the same place. */
   .scroll { --length: 0px; height: 100%; overflow: hidden; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: none; }
   .scroll.open { overflow-y: auto; }
@@ -444,7 +447,7 @@
   .row { --high: 0px; container-type: inline-size; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
   .row.still { height: auto; }
   /* Done, it goes up as far as anything said can stand, through the way out. */
-  .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--size-panel) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
+  .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--tall) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
   .foot { display: grid; }
   .in { position: relative; display: grid; }
   /* One control high at rest, as the pill in the other corner. */

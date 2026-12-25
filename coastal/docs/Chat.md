@@ -39,12 +39,12 @@ People who watch something together. It goes in the `player` layer, and follows 
 - All that is said stands `--space-gap` apart, whoever said it.
 - With something written that button sends, in tinted glass. Enter does too, and Shift with Enter starts a new line. Sending closes the line, and so does Enter with nothing in it. What was in sight stays, with what you said under it, and leaves after its usual time.
 - With `keys`, Enter and `C` open it from anywhere and `R` opens the reactions. Turn it on over a film, while nothing lies over that. The keyboard goes back to where it was.
-- What is done goes up and out through the blur at the top, the oldest first, and what is left keeps its place. Only a line nobody finished flows back into the pill.
+- What is done goes up and out through the falloff at the top, the oldest first, and what is left keeps its place. Only a line nobody finished flows back into the pill.
 - `shown` takes the pill away along with the controls of a film. What someone says still comes, down where the pill stood, and the pill comes out of it when it is back.
-- At rest up to three are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last six, since a `Group` draws eight pieces of glass at most.
+- At rest up to five are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last ten, since a `Group` draws twelve pieces of glass at most.
 - A line with `writing` is a friend who is still at it: three dots with their head, where the message will come. Give the message the same `id` and it takes their place in the same glass. Leave the line out and it flows back. It counts as nothing said, and stays for as long as it is there, so take it out when someone stops.
 - The head of whoever feels something stands behind the emoji that rises, yours too.
-- What is said can go as high as a panel. In the last stretch, one control longer than a blur reaches, it goes through the progressive blur and runs out: a message halfway in is less sharp at its top than at its foot. Only the messages do, so what is behind them stays sharp.
+- What is said can go as high as a panel and a half, or as high as there is room. The upper two thirds of that are the way out: it gets less and less there, on the same curve as everything else that runs out. Only the messages do, so what is behind them stays as it is. `overflow` in `materials/materials.ts` brings the progressive blur back, here as in the side.
 - Heads stand at the edge the chat stands at, one under the other, and so does the button in the pill. Hand it `you` for yours.
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
