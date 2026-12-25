@@ -85,7 +85,8 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       }
       for (const { ledge } of found) if (ledge) {
         const x = ledge.box.x + ledge.box.width / 2;
-        ledge.dry = ledge.share < 0.5 || covers.some((cover) => !cover.shows && (cover.to ? true : cover.layer > ledge.layer) && hides(cover, x, ledge.box.y + 1) > 0.5);
+        ledge.held = covers.some((cover) => !cover.shows && (cover.to ? true : cover.layer > ledge.layer) && hides(cover, x, ledge.box.y + 1) > 0.5);
+        ledge.dry = ledge.share < 0.5 || ledge.held;
       }
       return covers;
     },

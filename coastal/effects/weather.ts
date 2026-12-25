@@ -22,6 +22,8 @@ export type Ledge = {
   share: number;
   /** Out of the weather: it stands on a blur, or it is not there. */
   dry: boolean;
+  /** Something stands in front of it for a while, like a side: nothing new comes to lie, and what lies there stays. */
+  held: boolean;
   /** How much larger than itself it is drawn: lifted or pressed, it is the same thing with the same snow. */
   by: number;
   /** How high the snow lies, one for every `tight` px of its own. */
@@ -60,7 +62,7 @@ export function outline({ box: { width, height }, corner }: Pick<Ledge, 'box' | 
 export const hangs = ({ box, snow, lip }: Ledge, i: number) => Math.min(box.height / 10, snow[i]! * lip[i]!);
 
 export function makeLedge(layer: number, now: number, seed = Math.random() * 100): Ledge {
-  return { box: { x: 0, y: 0, width: 0, height: 0 }, corner: 0, layer, share: 1, dry: false, by: 1, snow: new Float32Array(0), lip: new Float32Array(0), seed, beads: [], trails: [], seen: now };
+  return { box: { x: 0, y: 0, width: 0, height: 0 }, corner: 0, layer, share: 1, dry: false, held: false, by: 1, snow: new Float32Array(0), lip: new Float32Array(0), seed, beads: [], trails: [], seen: now };
 }
 
 export class Weather {
@@ -265,7 +267,7 @@ export class Weather {
     if (this.kind === 'snow' && !ledge.dry && this.strength) {
       // It snowed out of sight too, so what scrolls into view is not bare.
       if (seen) { const away = this.now - ledge.seen; if (away > 1) for (let i = 0; i < snow.length; i++) snow[i] = Math.max(snow[i]!, this.#room(ledge, i) * clamp((away * this.strength) / 40, 0, 0.9)); }
-    } else for (let i = 0; i < snow.length; i++) if (snow[i]) snow[i] = Math.max(0, snow[i]! - dt * (this.kind === 'rain' ? 2.2 : 9));
+    } else if (!(ledge.held && this.kind === 'snow' && this.strength)) for (let i = 0; i < snow.length; i++) if (snow[i]) snow[i] = Math.max(0, snow[i]! - dt * (this.kind === 'rain' ? 2.2 : 9));
     if (!seen) { if (ledge.beads.length || ledge.trails.length) { ledge.beads = []; ledge.trails = []; } return; }
     ledge.seen = this.now;
     // Too steep, and it slides to the lower side. Less snow than before, and it settles.

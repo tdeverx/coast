@@ -2,7 +2,9 @@ import type { Cover } from './marks';
 import type { Ledge, Weather } from './weather';
 import { hangs, outline } from './weather';
 
-type Spot = { ledge: Ledge; canvas: HTMLCanvasElement; wide: number; high: number; x: number; y: number; shown: Float32Array; wet: boolean; run: string };
+type Spot = { ledge: Ledge; canvas: HTMLCanvasElement; wide: number; high: number; x: number; y: number; shown: Float32Array; wet: boolean; run: string; seen: boolean; told: number; news: boolean };
+/** How often the glass takes a new look at what lies under a blur it shows. Snow gathers slowly. */
+const LOOKS = 1500;
 
 /**
  * What lies and runs on the page itself, each on a picture that stands with what it lies on. A finger scrolls the page
@@ -21,7 +23,7 @@ export function settled(weather: Weather, ink: string, ground: string) {
     const glass = node.firstElementChild;
     if (overflowX !== 'visible' || overflowY !== 'visible') node.after(canvas);
     else if (glass?.matches('[data-lg-canvas]')) glass.after(canvas); else node.prepend(canvas);
-    const spot = { ledge, canvas, wide: 0, high: 0, x: 0, y: 0, shown: new Float32Array(0), wet: false, run: '' };
+    const spot = { ledge, canvas, wide: 0, high: 0, x: 0, y: 0, shown: new Float32Array(0), wet: false, run: '', seen: false, told: -Infinity, news: false };
     spots.set(node, spot);
     return spot;
   };
@@ -110,6 +112,10 @@ export function settled(weather: Weather, ink: string, ground: string) {
     draw(found: Iterable<{ node: HTMLElement; ledge: Ledge }>, covers: Cover[], density: number) {
       turn++;
       const sides = covers.filter(({ to, shows }) => !shows && (to === 'left' || to === 'right'));
+      // The blur a side stands on shows what lies on the page under it. The glass reads a picture once, when it comes to stand
+      // in the page, so one under such a blur is stood there anew now and then, and is nothing to the glass anywhere else.
+      const blurs = covers.filter(({ shows, share }) => shows && share > 0), clock = performance.now();
+      const look = (spot: Spot) => { spot.told = clock; spot.news = false; spot.canvas.parentNode?.insertBefore(spot.canvas, spot.canvas.nextSibling); };
       const gone = new Map(spots), here = String(Math.round(weather.here * 1000) / 1000);
       const now: { spot: Spot; dx: number; dy: number; by: number }[] = [];
       for (const { node, ledge } of found) {
@@ -128,6 +134,9 @@ export function settled(weather: Weather, ink: string, ground: string) {
         // Only standing somewhere else than what it lies on moves it: scrolled together, they stay together.
         if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) { spot.x += dx; spot.y += dy; canvas.style.left = `${spot.x}px`; canvas.style.top = `${spot.y}px`; }
         if (canvas.style.opacity !== here) canvas.style.opacity = here;
+        const seen = blurs.some(({ box: { x, y, width, height } }) => box.x < x + width && box.x + box.width > x && box.y - over < y + height && box.y + box.height > y);
+        if (seen !== spot.seen) { spot.seen = seen; canvas.toggleAttribute('data-lg-ignore', !seen); spot.news = true; spot.told = -Infinity; if (!seen) look(spot); }
+        if (seen && spot.news && clock - spot.told > LOOKS) look(spot);
         const wide = Math.ceil(box.width / by), high = Math.ceil(over + Math.min(box.height / by, wet || spot.wet ? Infinity : over + ledge.corner));
         const other = wide !== spot.wide || high !== spot.high || canvas.width !== Math.round(wide * density);
         // Runs of rain change with every picture and are slow enough for every other one.
@@ -139,7 +148,7 @@ export function settled(weather: Weather, ink: string, ground: string) {
           canvas.width = Math.round(wide * density); canvas.height = Math.round(high * density);
           canvas.style.width = `${wide}px`; canvas.style.height = `${high}px`;
         }
-        spot.shown = snow.slice(); spot.wet = wet; spot.run = run;
+        spot.shown = snow.slice(); spot.wet = wet; spot.run = run; spot.news = true;
         draw(spot, density, strips, by);
       }
     },
