@@ -68,6 +68,7 @@ export { default as Plane } from './materials/Plane.svelte';
 export { default as Shade } from './materials/Shade.svelte';
 export { default as Sky } from './effects/Sky.svelte';
 export type { SkyName } from './tokens/sky';
+export { provideBehind, type Behind } from './effects/behind';
 export { default as Veil } from './materials/Veil.svelte';
 export { clock, saying, type Face, type NoteAction, type NoteContent } from './elements/note';
 export type { Chapter, Playing, Segment } from './elements/playing';
