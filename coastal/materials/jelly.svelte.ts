@@ -10,6 +10,7 @@ import type { Rgba } from './liquid-glass/vendor/protocol';
 import type { Rect } from './liquid-glass/vendor';
 import { handSpeed } from './hand';
 import { pointed } from './pointed';
+import { reaches } from './reaches';
 import { resized } from './resized';
 
 type Point = { x: number; y: number };
@@ -54,6 +55,8 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const colour = own[0]?.colour, rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
       const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true });
+      // What lies on it, like snow, goes along when it grows or is pulled.
+      reaches(node, shapes[0]!.rect, layout.bar);
       // The same steps as everything else: on is one, pointed at is one more, held is three. by hand: steps, see tokens/ink.css
       const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
