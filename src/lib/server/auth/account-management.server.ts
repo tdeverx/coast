@@ -148,7 +148,7 @@ export async function manageAccount(actor:SessionUser|null,userId:string,raw:unk
       from users where id=${userId} for no key update`);
     if(!user)throw new AppError(404,'Account not found.');
     // Signing someone out is a change to their account: only the owner does that to an admin, and nobody to the owner.
-    await requireChangeOf(admin,user);
+    await requireChangeOf(admin,user as {role:string;owner:boolean});
     if(action==='revoke-sessions')await stopLocalSessions(tx,userId);
     else {
       if(user.role!=='user')throw new AppError(409,'This operation is available for member accounts.');
