@@ -4,13 +4,13 @@ import {error} from '@sveltejs/kit';
 import {AppError} from '../src/lib/server/security/errors';
 import {DomainError} from '../src/lib/core/errors';
 import {openDetailLink} from '../src/lib/server/detail-links';
-import {GET as person} from '../src/routes/people/[id]/+server';
-import {GET as group} from '../src/routes/media/reading-collection/[id]/+server';
-import {GET as book} from '../src/routes/media/openlibrary/[externalId]/+server';
-import {GET as comic} from '../src/routes/media/comic-vine/[externalId]/+server';
-import {GET as remoteGame} from '../src/routes/games/igdb/[instance]/[id]/+server';
-import {GET as musicSource} from '../src/routes/music/[connection]/[id]/+server';
-import {GET as history} from '../src/routes/media/[id]/history/+server';
+import {GET as person} from '../src/routes/(classic)/people/[id]/+server';
+import {GET as group} from '../src/routes/(classic)/media/reading-collection/[id]/+server';
+import {GET as book} from '../src/routes/(classic)/media/openlibrary/[externalId]/+server';
+import {GET as comic} from '../src/routes/(classic)/media/comic-vine/[externalId]/+server';
+import {GET as remoteGame} from '../src/routes/(classic)/games/igdb/[instance]/[id]/+server';
+import {GET as musicSource} from '../src/routes/(classic)/music/[connection]/[id]/+server';
+import {GET as history} from '../src/routes/(classic)/media/[id]/history/+server';
 
 const id='00000000-0000-4000-8000-000000000001';
 const origin='http://coast.invalid';
@@ -34,8 +34,8 @@ test('private detail bookmarks open the matching popup and preserve accepted que
 });
 
 for(const [path,loader,href] of [
- ['src/routes/games/[id]/+page.server.ts','gameDetailData',`/games/${id}?section=activity`],
- ['src/routes/music/work/[id]/+page.server.ts','musicDetailData',`/music/work/${id}?page=2`],
+ ['src/routes/(classic)/games/[id]/+page.server.ts','gameDetailData',`/games/${id}?section=activity`],
+ ['src/routes/(classic)/music/work/[id]/+page.server.ts','musicDetailData',`/music/work/${id}?page=2`],
 ] as const){
  const source=new Bun.Transpiler({loader:'ts'}).transformSync(await Bun.file(path).text()).replace(/^import[^;]+;\n?/gm,'').replace('export const load','const load');
  function route(read:()=>unknown){

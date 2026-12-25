@@ -1,9 +1,9 @@
 <script lang="ts">
   import { seasonalPreview } from '#lib/seasonal/preview.js';
-  import { mainPageDestination } from '#lib/actions.js';
+  import { classicRoute, mainPageDestination } from '#lib/actions.js';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
-  import '../app.css';
+  import '../../app.css';
   import LoginBackdrop from '#lib/auth/ui/LoginBackdrop.svelte';
   let { data, children } = $props();
   import { reader, closeReading, hideReading } from '#lib/reading/client.svelte.js';
@@ -53,7 +53,7 @@
   });
   $effect(() => {
     if (!collectionPeriod) return;
-    const visit = page.url.pathname + ':' + page.route.id;
+    const visit = page.url.pathname + ':' + classicRoute(page.route.id);
     untrack(() => analyticsVisit(visit));
   });
   const scoreScope=$derived(data.user && data.experimentalCardTasteScores && data.tastePublication
@@ -314,14 +314,14 @@
   ));
   const seasonalOwner = $derived(seasonalVisible && !watching && !reader.visible
     && !page.data.authArtwork && !profilePickerOpen ? data.user?.id : undefined);
-  let seasonalRuntime = $state.raw<ReturnType<typeof import('../../renderers/seasonal/index.mjs').mountSeasonalEffects>>();
+  let seasonalRuntime = $state.raw<ReturnType<typeof import('../../../renderers/seasonal/index.mjs').mountSeasonalEffects>>();
   let seasonalLoadError = $state(false);
   reportImportFailure(() => seasonalOwner && seasonalLoadError ? 'Seasonal effects could not load.' : '', 'current-viewer');
   $effect(() => {
     if (!seasonalOwner) return;
     let closed = false;
     seasonalLoadError = false;
-    void import('../../renderers/seasonal/index.mjs').then(({mountSeasonalEffects}) => {
+    void import('../../../renderers/seasonal/index.mjs').then(({mountSeasonalEffects}) => {
       if (!closed && customMix) seasonalRuntime = mountSeasonalEffects(customMix);
     }).catch(() => { if (!closed) seasonalLoadError = true; });
     return () => {
@@ -336,8 +336,8 @@
   onNavigate(async (navigation) => {
     if (navigation.shallow) return;
     // These routes animate their own view changes.
-    const previewRoute = navigation.from?.route.id;
-    if ((previewRoute === '/ui-preview/login' || previewRoute === '/home-profiles') && navigation.to?.route.id === previewRoute) return;
+    const previewRoute = classicRoute(navigation.from?.route.id);
+    if ((previewRoute === '/ui-preview/login' || previewRoute === '/home-profiles') && classicRoute(navigation.to?.route.id) === previewRoute) return;
     if (player.session && player.session.mediaType !== 'audio' && !syncedPlayer.room && !player.paused) pausePlayback();
     if (navigation.to?.url.pathname === '/home-profiles' && reader.visible) await hideReading();
 

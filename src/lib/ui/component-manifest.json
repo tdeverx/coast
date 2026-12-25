@@ -8,8 +8,8 @@
     "usedBy": [
       "src/lib/auth/ui/AccountAccess.svelte",
       "src/lib/auth/ui/ProfileManager.svelte",
-      "src/routes/home-profiles/claim/+page.svelte",
-      "src/routes/setup/+page.svelte"
+      "src/routes/(classic)/home-profiles/claim/+page.svelte",
+      "src/routes/(classic)/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -58,7 +58,7 @@
     "elements": [],
     "usedBy": [
       "src/lib/ui/components/Header.svelte",
-      "src/routes/setup/+page.svelte"
+      "src/routes/(classic)/setup/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -166,23 +166,23 @@
       "src/lib/ui/work-menu/ReadingCommands.svelte",
       "src/lib/ui/work-menu/ScreenActions.svelte",
       "src/lib/ui/work-menu/WorkHistory.svelte",
-      "src/routes/+error.svelte",
-      "src/routes/discover/+page.svelte",
-      "src/routes/for-you/+page.svelte",
-      "src/routes/games/+page.svelte",
-      "src/routes/home-profiles/claim/+page.svelte",
-      "src/routes/library/+page.svelte",
-      "src/routes/lists/+page.svelte",
-      "src/routes/media/[id]/+page.svelte",
-      "src/routes/music/+page.svelte",
-      "src/routes/onboarding/+page.svelte",
-      "src/routes/onboarding/Services.svelte",
-      "src/routes/planning/+page.svelte",
-      "src/routes/progress/+page.svelte",
-      "src/routes/search/+page.svelte",
-      "src/routes/setup/+page.svelte",
-      "src/routes/share/+page.svelte",
-      "src/routes/synced/[id]/+page.svelte"
+      "src/routes/(classic)/+error.svelte",
+      "src/routes/(classic)/discover/+page.svelte",
+      "src/routes/(classic)/for-you/+page.svelte",
+      "src/routes/(classic)/games/+page.svelte",
+      "src/routes/(classic)/home-profiles/claim/+page.svelte",
+      "src/routes/(classic)/library/+page.svelte",
+      "src/routes/(classic)/lists/+page.svelte",
+      "src/routes/(classic)/media/[id]/+page.svelte",
+      "src/routes/(classic)/music/+page.svelte",
+      "src/routes/(classic)/onboarding/+page.svelte",
+      "src/routes/(classic)/onboarding/Services.svelte",
+      "src/routes/(classic)/planning/+page.svelte",
+      "src/routes/(classic)/progress/+page.svelte",
+      "src/routes/(classic)/search/+page.svelte",
+      "src/routes/(classic)/setup/+page.svelte",
+      "src/routes/(classic)/share/+page.svelte",
+      "src/routes/(classic)/synced/[id]/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -262,7 +262,7 @@
     ],
     "usedBy": [
       "src/lib/media/DetailPanel.svelte",
-      "src/routes/share/+page.svelte"
+      "src/routes/(classic)/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -306,7 +306,7 @@
       "src/lib/ui/work-menu/ReadingCommands.svelte",
       "src/lib/ui/work-menu/ScreenActions.svelte",
       "src/lib/ui/work-menu/WorkHistory.svelte",
-      "src/routes/lists/+page.svelte"
+      "src/routes/(classic)/lists/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -329,12 +329,12 @@
       "src/lib/ui/components/QueueList.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
       "src/lib/ui/pages/MainPageSkeleton.svelte",
-      "src/routes/+error.svelte",
-      "src/routes/discover/+page.svelte",
-      "src/routes/games/+page.svelte",
-      "src/routes/library/+page.svelte",
-      "src/routes/music/+page.svelte",
-      "src/routes/search/+page.svelte"
+      "src/routes/(classic)/+error.svelte",
+      "src/routes/(classic)/discover/+page.svelte",
+      "src/routes/(classic)/games/+page.svelte",
+      "src/routes/(classic)/library/+page.svelte",
+      "src/routes/(classic)/music/+page.svelte",
+      "src/routes/(classic)/search/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -423,7 +423,7 @@
       "SegmentedControl"
     ],
     "usedBy": [
-      "src/routes/+layout.svelte"
+      "src/routes/(classic)/+layout.svelte"
     ],
     "dynamicComposition": false
   },
@@ -447,13 +447,13 @@
       "src/lib/ui/components/StreamsPanel.svelte",
       "src/lib/ui/materials/MaterialTweaker.svelte",
       "src/lib/ui/pages/MainPageSkeleton.svelte",
-      "src/routes/discover/+page.svelte",
-      "src/routes/for-you/+page.svelte",
-      "src/routes/games/+page.svelte",
-      "src/routes/music/+page.svelte",
-      "src/routes/planning/+page.svelte",
-      "src/routes/search/+page.svelte",
-      "src/routes/synced/[id]/+page.svelte"
+      "src/routes/(classic)/discover/+page.svelte",
+      "src/routes/(classic)/for-you/+page.svelte",
+      "src/routes/(classic)/games/+page.svelte",
+      "src/routes/(classic)/music/+page.svelte",
+      "src/routes/(classic)/planning/+page.svelte",
+      "src/routes/(classic)/search/+page.svelte",
+      "src/routes/(classic)/synced/[id]/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -506,9 +506,9 @@
       "src/lib/ui/components/WorkActions.svelte",
       "src/lib/ui/panels/BrowseSidebar.svelte",
       "src/lib/ui/work-menu/ScreenActions.svelte",
-      "src/routes/onboarding/Services.svelte",
-      "src/routes/search/+page.svelte",
-      "src/routes/setup/+page.svelte"
+      "src/routes/(classic)/onboarding/Services.svelte",
+      "src/routes/(classic)/search/+page.svelte",
+      "src/routes/(classic)/setup/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -540,8 +540,8 @@
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewValueInput.svelte",
       "src/lib/ui/components/AccountFields.svelte",
-      "src/routes/onboarding/Services.svelte",
-      "src/routes/setup/+page.svelte"
+      "src/routes/(classic)/onboarding/Services.svelte",
+      "src/routes/(classic)/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -614,8 +614,8 @@
       "src/lib/ui/components/PartyCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
-      "src/routes/library/+page.svelte",
-      "src/routes/share/+page.svelte"
+      "src/routes/(classic)/library/+page.svelte",
+      "src/routes/(classic)/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -650,7 +650,7 @@
       "src/lib/reading/Details.svelte",
       "src/lib/reading/GroupDetails.svelte",
       "src/lib/ui/cards/editor/CardLayoutEditor.svelte",
-      "src/routes/share/+page.svelte"
+      "src/routes/(classic)/share/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -664,8 +664,8 @@
     "usedBy": [
       "src/lib/profile/Details.svelte",
       "src/lib/ui/components/MediaPage.svelte",
-      "src/routes/discover/+page.svelte",
-      "src/routes/for-you/+page.svelte"
+      "src/routes/(classic)/discover/+page.svelte",
+      "src/routes/(classic)/for-you/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -680,8 +680,8 @@
     "usedBy": [
       "src/lib/media/ManageHistory.svelte",
       "src/lib/ui/components/MediaDetails.svelte",
-      "src/routes/lists/+page.svelte",
-      "src/routes/progress/+page.svelte"
+      "src/routes/(classic)/lists/+page.svelte",
+      "src/routes/(classic)/progress/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -738,7 +738,7 @@
       "Toast"
     ],
     "usedBy": [
-      "src/routes/+layout.svelte"
+      "src/routes/(classic)/+layout.svelte"
     ],
     "dynamicComposition": true
   },
@@ -763,7 +763,7 @@
       "src/lib/settings/AdminDemand.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/work-menu/WorkHistory.svelte",
-      "src/routes/library/+page.svelte"
+      "src/routes/(classic)/library/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -798,7 +798,7 @@
       "PlaybackTimeline"
     ],
     "usedBy": [
-      "src/routes/+layout.svelte"
+      "src/routes/(classic)/+layout.svelte"
     ],
     "dynamicComposition": false
   },
@@ -916,7 +916,7 @@
     ],
     "usedBy": [
       "src/lib/ui/work-menu/ScreenActions.svelte",
-      "src/routes/media/[id]/+page.svelte"
+      "src/routes/(classic)/media/[id]/+page.svelte"
     ],
     "dynamicComposition": false
   },
@@ -935,8 +935,8 @@
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/RecommendAction.svelte",
       "src/lib/ui/components/Shelf.svelte",
-      "src/routes/games/+page.svelte",
-      "src/routes/music/+page.svelte"
+      "src/routes/(classic)/games/+page.svelte",
+      "src/routes/(classic)/music/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -970,10 +970,10 @@
       "src/lib/ui/components/NotificationInbox.svelte",
       "src/lib/ui/components/Shelf.svelte",
       "src/lib/ui/components/StreamsPanel.svelte",
-      "src/routes/games/+page.svelte",
-      "src/routes/music/+page.svelte",
-      "src/routes/onboarding/+page.svelte",
-      "src/routes/setup/+page.svelte"
+      "src/routes/(classic)/games/+page.svelte",
+      "src/routes/(classic)/music/+page.svelte",
+      "src/routes/(classic)/onboarding/+page.svelte",
+      "src/routes/(classic)/setup/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -1009,16 +1009,16 @@
       "src/lib/ui/components/MediaPage.svelte",
       "src/lib/ui/components/NextEpisodeScreen.svelte",
       "src/lib/ui/pages/SectionDetails.svelte",
-      "src/routes/discover/+page.svelte",
-      "src/routes/for-you/+page.svelte",
-      "src/routes/games/+page.svelte",
-      "src/routes/library/+page.svelte",
-      "src/routes/lists/+page.svelte",
-      "src/routes/music/+page.svelte",
-      "src/routes/planning/+page.svelte",
-      "src/routes/progress-experiment/+page.svelte",
-      "src/routes/progress/+page.svelte",
-      "src/routes/search/+page.svelte"
+      "src/routes/(classic)/discover/+page.svelte",
+      "src/routes/(classic)/for-you/+page.svelte",
+      "src/routes/(classic)/games/+page.svelte",
+      "src/routes/(classic)/library/+page.svelte",
+      "src/routes/(classic)/lists/+page.svelte",
+      "src/routes/(classic)/music/+page.svelte",
+      "src/routes/(classic)/planning/+page.svelte",
+      "src/routes/(classic)/progress-experiment/+page.svelte",
+      "src/routes/(classic)/progress/+page.svelte",
+      "src/routes/(classic)/search/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -1073,7 +1073,7 @@
       "src/lib/ui/components/MediaHero.svelte",
       "src/lib/ui/components/ReviewCard.svelte",
       "src/lib/ui/components/Shelf.svelte",
-      "src/routes/media/[id]/+page.svelte"
+      "src/routes/(classic)/media/[id]/+page.svelte"
     ],
     "dynamicComposition": true
   },
@@ -1099,7 +1099,7 @@
       "src/lib/settings/SettingsSwitch.svelte",
       "src/lib/settings/redesign/SettingsEditor.svelte",
       "src/lib/ui/cards/editor/PreviewToggle.svelte",
-      "src/routes/onboarding/Services.svelte"
+      "src/routes/(classic)/onboarding/Services.svelte"
     ],
     "dynamicComposition": true
   },

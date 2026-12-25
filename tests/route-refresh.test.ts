@@ -48,7 +48,7 @@ test('a shallow close during pending refresh supersedes its captured state',asyn
  expect(h.page.state.friendsPopover).toBe(false);
 });
 
-const [jobsComponent,settingsEditor,...libraryComponents]=await Promise.all(['src/lib/ui/components/JobsSettings.svelte','src/lib/settings/redesign/SettingsEditor.svelte','src/routes/music/+page.svelte','src/routes/games/+page.svelte'].map(read));
+const [jobsComponent,settingsEditor,...libraryComponents]=await Promise.all(['src/lib/ui/components/JobsSettings.svelte','src/lib/settings/redesign/SettingsEditor.svelte','src/routes/(classic)/music/+page.svelte','src/routes/(classic)/games/+page.svelte'].map(read));
 const jobsScript=jobsComponent.match(/<script[^>]*>([\s\S]*?)<\/script>/u)![1];
 const jobsTree=ts.createSourceFile('jobs.ts',jobsScript,ts.ScriptTarget.Latest,true);
 const mount=(jobsTree.statements.find(node=>ts.isExpressionStatement(node)&&ts.isCallExpression(node.expression)&&node.expression.expression.getText(jobsTree)==='onMount') as ts.ExpressionStatement).expression as ts.CallExpression;

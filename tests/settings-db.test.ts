@@ -19,7 +19,7 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { effectiveReleaseDate, snapshotRank } from '../src/lib/catalogue/metadata/release-date.server';
 import { mediaViewsForIds, screenWorkSummaries } from '../src/lib/server/queries/media';
 import { media, mediaRequests, metadataSnapshots, providerInstances, traktCatalogueIssues, works } from '../src/lib/server/db/schema';
-import { GET as openSettings } from '../src/routes/settings/[[section]]/+server';
+import { GET as openSettings } from '../src/routes/(classic)/settings/[[section]]/+server';
 import { GET as loadSidebar } from '../src/routes/api/v1/settings/sidebar/+server';
 import { listHomeProfiles, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
 import { loadSettingsData } from '../src/lib/settings/data.server';

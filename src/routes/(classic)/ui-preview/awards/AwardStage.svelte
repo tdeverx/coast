@@ -3,9 +3,9 @@
     coinView,
     bakeMaps,strike,
     estimateDepth
-  } from '../../../../renderers/awards/index.js';
+  } from '../../../../../renderers/awards/index.js';
   import {untrack} from 'svelte';
-  import type {AwardView, Design, Inscription, Maps,Face} from '../../../../renderers/awards/index.js';
+  import type {AwardView, Design, Inscription, Maps,Face} from '../../../../../renderers/awards/index.js';
   type PreviewMap = Pick<Maps,'height'|'normal'>;
   let {form, design, inscription, moving, side, maps=$bindable(), processing=$bindable(), retry=0}:{form:string;design?:Design;inscription:Inscription;moving:boolean;side?:Face;maps?:PreviewMap[];processing?:string;retry?:number}=$props();
   let stage=$state<HTMLDivElement>(), view=$state.raw<AwardView>(), marks=$state.raw<ReturnType<typeof strike>>(), message=$state('');

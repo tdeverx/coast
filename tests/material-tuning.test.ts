@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { blendModes, glassPresets } from '../src/lib/ui/materials/presets';
 import { materialSurface, materialNames, defaultMaterialDrafts, materialDraftOverrides, readMaterialDrafts, sliderGroups, colorControls } from '../src/lib/ui/materials/tuning';
-import { approvalStatus } from '../src/routes/ui-preview/reference';
+import { approvalStatus } from '../src/routes/(classic)/ui-preview/reference';
 
 describe('material drafts', () => {
   test('all four materials share their fallback settings except refraction', () => {

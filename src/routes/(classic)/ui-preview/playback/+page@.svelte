@@ -1,5 +1,5 @@
 <script lang="ts">
-  import '../../../app.css';
+  import '../../../../app.css';
   import {providePreviewClient} from '#lib/ui/client-context.js';
   import NextEpisodeScreen from '#lib/ui/components/NextEpisodeScreen.svelte';
   import Button from '#lib/ui/components/Button.svelte';

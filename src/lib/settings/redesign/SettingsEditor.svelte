@@ -23,7 +23,7 @@
   import { analyticsHref, analyticsViews } from '#lib/analytics/navigation.js';
   import UnmatchedCatalogueItems from '#lib/settings/UnmatchedCatalogueItems.svelte';
   import { detailPanelHref } from '#lib/media/detail-target.js';
-  import type { LayoutData } from '../../../routes/$types';
+  import type { LayoutData } from '../../../routes/(classic)/$types';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
   import { experimentalFeatures, featureDefinitions, featurePreferenceEnabled, type Feature, type FeatureChoices } from '#lib/features.js';
   import {apiScopes,apiScopeLabels,type ApiScope} from '#lib/public-api.js';
@@ -60,7 +60,7 @@
   const loadMemberInvites = () => import('#lib/auth/ui/MemberInvites.svelte');
   const loadInvites = () => import('./AdminInviteSettings.svelte');
   const loadSeasonalControls = () => import('../SeasonalEffectsSettings.svelte');
-  const loadReferenceEditor = () => import('../../../routes/ui-preview/ReferenceEditor.svelte');
+  const loadReferenceEditor = () => import('../../../routes/(classic)/ui-preview/ReferenceEditor.svelte');
   const { change, preview, feedback } = useClient();
   type CardEditor = typeof import('#lib/ui/cards/editor/CardLayoutEditor.svelte').default;
   let { data, target, open = true, onclose, onclosed, onsection = navigateMedia, cardEditor: LoadedCardEditor, collectionPolicy }: {

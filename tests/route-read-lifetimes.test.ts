@@ -6,7 +6,7 @@ import {compileRunes,componentScript,moduleUrl,resourceUrl,svelteUrl} from './fi
 const profileScript=(await componentScript('src/lib/profile/Details.svelte'))
  .replace(/let \{ data, modal = false, detailHref \}: \{[\s\S]*?\} = \$props\(\);/, 'const modal=false,detailHref=undefined;')
  .replace('const sectionId = $props.id();','const sectionId = "profile-fixture";');
-const onboardingScript=(await componentScript('src/routes/onboarding/+page.svelte'))
+const onboardingScript=(await componentScript('src/routes/(classic)/onboarding/+page.svelte'))
  .replace(/\bimport\s*[\s\S]*?\bfrom\s*['"][^'"]+['"];?/g,'').replace('let {data,form}=$props();','');
 const {createProfile,createOnboarding}=await import(moduleUrl(compileRunes(`
  import {untrack} from ${JSON.stringify(svelteUrl)};

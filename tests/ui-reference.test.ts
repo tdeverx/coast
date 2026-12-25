@@ -1,15 +1,15 @@
 import { settingsSections } from '../src/lib/settings/sections';
-import { settingsPreviewData, settingsPreviewHref } from '../src/routes/ui-preview/demo/settings';
+import { settingsPreviewData, settingsPreviewHref } from '../src/routes/(classic)/ui-preview/demo/settings';
 import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { load } from '../src/routes/ui-preview/+layout.server';
-import { load as redirectReference } from '../src/routes/ui-preview/+page.server';
-import { referenceEntries, referenceHref, referenceSection, resolveReference } from '../src/routes/ui-preview/catalog';
-import { standard, variantGroups, variantProps, visibleProps } from '../src/routes/ui-preview/item-controls';
-import { contracts } from '../src/routes/ui-preview/props';
+import { load } from '../src/routes/(classic)/ui-preview/+layout.server';
+import { load as redirectReference } from '../src/routes/(classic)/ui-preview/+page.server';
+import { referenceEntries, referenceHref, referenceSection, resolveReference } from '../src/routes/(classic)/ui-preview/catalog';
+import { standard, variantGroups, variantProps, visibleProps } from '../src/routes/(classic)/ui-preview/item-controls';
+import { contracts } from '../src/routes/(classic)/ui-preview/props';
 import manifest from '../src/lib/ui/component-manifest.json';
-import { approvalStatus, referenceRecipes, componentScenarios, dynamicOwners, scenarios } from '../src/routes/ui-preview/reference';
+import { approvalStatus, referenceRecipes, componentScenarios, dynamicOwners, scenarios } from '../src/routes/(classic)/ui-preview/reference';
 import { renderedComponents, referenceDispatches, referenceRenderers, internalReferenceOwners, validateRecipeDispatches, validateReferenceCoverage } from '../scripts/ui-inventory';
 
 function sourceFiles(directory:string):string[]{
@@ -19,7 +19,7 @@ function sourceFiles(directory:string):string[]{
   });
 }
 const files=sourceFiles(resolve('src')).map(path=>relative(process.cwd(),path));
-const sourceViews=files.filter(path=>path.endsWith('.svelte')&&!path.startsWith('src/routes/ui-preview/'))
+const sourceViews=files.filter(path=>path.endsWith('.svelte')&&!path.startsWith('src/routes/(classic)/ui-preview/'))
   .map(path=>({path,...renderedComponents(path,readFileSync(path,'utf8'))}));
 const rendered=Object.fromEntries(sourceViews.map(view=>[view.path,view.rendered]));
 const dynamicImports=Object.fromEntries(sourceViews.map(view=>[view.path,view.dynamicImports]));
@@ -165,14 +165,14 @@ test('reference validation rejects duplicate identities, scenario drift and miss
 });
 
 test('dynamic declarations and thin routes cannot silently lose their concrete owners',()=>{
-  expect(()=>validateReferenceCoverage({...reference(),dynamicOwners:{'src/routes/no-such-route/+page.svelte':['src/lib/reading/Reader.svelte']}})).toThrow('Reference source does not exist');
-  expect(()=>validateReferenceCoverage({...reference(),dynamicOwners:{'src/routes/+layout.svelte':['src/lib/reading/AbsentReader.svelte']}})).toThrow('Reference source does not exist');
-  expect(()=>validateReferenceCoverage({...reference(),rendered:{...rendered,'src/routes/media/[id]/+page.svelte':[]}})).toThrow('no longer delegates');
-  expect(()=>validateReferenceCoverage({...reference(),dynamicImports:{...dynamicImports,'src/routes/+layout.svelte':[]}})).toThrow('Declared dynamic reference import is absent');
+  expect(()=>validateReferenceCoverage({...reference(),dynamicOwners:{'src/routes/(classic)/no-such-route/+page.svelte':['src/lib/reading/Reader.svelte']}})).toThrow('Reference source does not exist');
+  expect(()=>validateReferenceCoverage({...reference(),dynamicOwners:{'src/routes/(classic)/+layout.svelte':['src/lib/reading/AbsentReader.svelte']}})).toThrow('Reference source does not exist');
+  expect(()=>validateReferenceCoverage({...reference(),rendered:{...rendered,'src/routes/(classic)/media/[id]/+page.svelte':[]}})).toThrow('no longer delegates');
+  expect(()=>validateReferenceCoverage({...reference(),dynamicImports:{...dynamicImports,'src/routes/(classic)/+layout.svelte':[]}})).toThrow('Declared dynamic reference import is absent');
 });
 
 test('new feature or route UI must declare reference ownership instead of escaping the flat inventory',()=>{
-  for(const path of ['src/lib/new-feature/Unrepresented.svelte','src/routes/unrepresented/+page.svelte']){
+  for(const path of ['src/lib/new-feature/Unrepresented.svelte','src/routes/(classic)/unrepresented/+page.svelte']){
     expect(()=>validateReferenceCoverage({...reference(),sources:[...files,path]})).toThrow(path);
   }
 });
@@ -189,14 +189,14 @@ test('every recipe has a real name dispatch in its selected renderer',()=>{
 
 test('dynamic import evidence excludes TypeScript-only imports',()=>{
   const source="<script lang='ts'>let Reader: typeof import('#lib/reading/Reader.svelte').default; const open=()=>import('#lib/media/DetailPanel.svelte');</script>";
-  expect(renderedComponents('src/routes/+layout.svelte',source).dynamicImports).toEqual(['src/lib/media/DetailPanel.svelte']);
+  expect(renderedComponents('src/routes/(classic)/+layout.svelte',source).dynamicImports).toEqual(['src/lib/media/DetailPanel.svelte']);
 });
 
 test('production usage counts count render sites and ignore specimen mounts', () => {
   const source = `<script>import Button from '#lib/ui/components/Button.svelte';</script>
     <Button />{#each [1,2,3] as item}<Button>{item}</Button>{/each}
     {#await import('#lib/ui/components/Dialog.svelte') then module}<module.default />{/await}`;
-  const result = renderedComponents('src/routes/example/+page.svelte', source);
+  const result = renderedComponents('src/routes/(classic)/example/+page.svelte', source);
   expect(result.renderSites).toEqual(Array(2).fill(manifest.Button.path));
   expect(result.dynamicSites).toEqual([manifest.Dialog.path]);
   const sites = sourceViews.filter(view => !view.path.endsWith('/MaterialTweaker.svelte'))

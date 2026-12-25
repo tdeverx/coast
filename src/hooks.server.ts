@@ -50,7 +50,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   event.locals.needsTmdb = false;
   if (event.url.pathname === '/api/v1/health') return resolve(event);
   // The development preview renders the signed-out screen even during setup.
-  const loginPreview = event.route.id === '/ui-preview/login';
+  const loginPreview = event.route.id === '/(classic)/ui-preview/login';
   if (loginPreview && !dev) error(404, 'Not found');
   const session = loginPreview ? null : await authenticateSession(event.cookies.get(SESSION_COOKIE));
   if (session) {

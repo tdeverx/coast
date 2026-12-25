@@ -24,7 +24,7 @@ Keep code beside the feature that owns it. Share a helper when it has a concrete
 | `src/lib/ui/shelves` | Cancellable client data sources for the shared Shelf renderer. |
 | `src/lib/ui/work-menu` | Medium-specific action composition and stable game, reading and music command dialogs, behind the shared `WorkMenu` component. |
 | `src/lib/ui/panels` | Browser navigation and URL state for Friends, Notifications and Streams. |
-| `src/routes/ui-preview`, `src/lib/ui/charts` | Preview recipes, fictional chart data and experimental chart examples. |
+| `src/routes/(classic)/ui-preview`, `src/lib/ui/charts` | Preview recipes, fictional chart data and experimental chart examples. |
 | `coastal` | The Coastal UI kit, a workspace package that imports nothing from Coast. Its README, `docs/` and strict check own its rules; `bun run kit:check` runs them. |
 | `coast-next` | The locked v0.1 design built on the kit, with fictional data. A drawing to compare with, outside the application build, and deleted before the new interface merges. |
 | `tests`, `scripts`, `drizzle`, `docs` | Verification, operational tooling, immutable schema history and source-of-truth guidance. |

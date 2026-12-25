@@ -7,7 +7,7 @@ import {finishTraktAuthorization,getTrakt,startTraktAuthorization,updateSyncPref
 
 import {saveConnection} from '../src/lib/providers/connections.server';
 import * as instances from '../src/lib/providers/instances.server';
-import {GET as traktCallback} from '../src/routes/connections/trakt/callback/+server';
+import {GET as traktCallback} from '../src/routes/(classic)/connections/trakt/callback/+server';
 import {context as diagnosticContext,diagnosticStore} from '../src/lib/server/diagnostics';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
 import * as providerFetch from '../src/lib/server/security/provider-fetch';

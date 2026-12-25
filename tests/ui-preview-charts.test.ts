@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { dataRows, fixtures, getChartModel, getChartPeriod, getDatasetOptions, styles, supportedMediums, tasteWeights } from '../src/routes/ui-preview/charts/data';
-import type { ChartFixture, ChartMedium } from '../src/routes/ui-preview/charts/types';
+import { dataRows, fixtures, getChartModel, getChartPeriod, getDatasetOptions, styles, supportedMediums, tasteWeights } from '../src/routes/(classic)/ui-preview/charts/data';
+import type { ChartFixture, ChartMedium } from '../src/routes/(classic)/ui-preview/charts/types';
 
 const fixture = (id: string) => {
 	const value = fixtures.find(fixture => fixture.id === id);

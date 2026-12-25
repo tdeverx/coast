@@ -1,4 +1,4 @@
-import { decodeArtwork, prepare } from '../../../../renderers/awards/index.js';
+import { decodeArtwork, prepare } from '../../../../../renderers/awards/index.js';
 import type { awardArtwork } from '#lib/providers/tmdb/award-artwork.server.js';
 
 export type Title = {id: string; title: string; year: string};

@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {contracts,defaultSlot,emptyCustomisation,handlerMode,parseData,specimenDefaults} from '../src/routes/ui-preview/props';
+import {contracts,defaultSlot,emptyCustomisation,handlerMode,parseData,specimenDefaults} from '../src/routes/(classic)/ui-preview/props';
 import {previewProps} from '../scripts/ui-props';
 
 test('each reusable component has a source-matched contract and independent synthetic input',()=>{

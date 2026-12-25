@@ -5,7 +5,7 @@ import {resolveAction,actionUrl} from '../src/lib/actions';
 import { categoryEnabled, surfaceEnabled } from '../src/lib/experimental';
 import { searchSelection, searchDemand } from '../src/lib/search-selection';
 
-const code = new Bun.Transpiler({ loader: 'ts' }).transformSync((await Bun.file('src/routes/search/+page.server.ts').text())
+const code = new Bun.Transpiler({ loader: 'ts' }).transformSync((await Bun.file('src/routes/(classic)/search/+page.server.ts').text())
   .replace(/^import[^;]+;\n?/gm, '').replace('export const load', 'const load'));
 const enabled = { experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true, siteAccess: 'public-read-only' };
 function fixture(config: object = enabled, overrides: Record<string,unknown> = {}) {

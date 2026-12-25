@@ -1,7 +1,7 @@
-import { entries, openDiary, recordWatch, thumbnail, regionName } from '../../../../renderers/awards/index.js';
-import { dayKey, weekPrefix, watchWeek } from '../../../../renderers/awards/index.js';
+import { entries, openDiary, recordWatch, thumbnail, regionName } from '../../../../../renderers/awards/index.js';
+import { dayKey, weekPrefix, watchWeek } from '../../../../../renderers/awards/index.js';
 
-import type { StoredWatch } from '../../../../renderers/awards/index.js';
+import type { StoredWatch } from '../../../../../renderers/awards/index.js';
 import type {Sample} from './artwork';
 export function awardDiary() {
   const initialDay=dayKey(new Date());

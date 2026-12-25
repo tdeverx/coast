@@ -1,7 +1,7 @@
-import {approvalStatus} from '../src/routes/ui-preview/reference';
+import {approvalStatus} from '../src/routes/(classic)/ui-preview/reference';
 import {expect,test} from 'bun:test';
-import {menuEntries,menuConditions} from '../src/routes/ui-preview/menu-examples';
-import {createPreviewTransport,id,menuPreviewItem} from '../src/routes/ui-preview/demo/fixtures';
+import {menuEntries,menuConditions} from '../src/routes/(classic)/ui-preview/menu-examples';
+import {createPreviewTransport,id,menuPreviewItem} from '../src/routes/(classic)/ui-preview/demo/fixtures';
 import {menuCondition} from '../src/lib/ui/controls/menu-preview';
 import {parse} from 'svelte/compiler';
 import {emojis,reactionLabels} from '../src/lib/social/model';
@@ -9,7 +9,7 @@ import {emojis,reactionLabels} from '../src/lib/social/model';
 const state=async(fetch:ReturnType<typeof createPreviewTransport>)=>(await fetch(`/api/v1/collection/${id}`)).json();
 
 test('interactive menu fixtures retain modal dialog accessibility through their owner wrapper',async()=>{
- const source=await Bun.file(new URL('../src/routes/ui-preview/MenuPreviewScope.svelte',import.meta.url)).text();
+ const source=await Bun.file(new URL('../src/routes/(classic)/ui-preview/MenuPreviewScope.svelte',import.meta.url)).text();
  const {fragment}=parse(source,{modern:true});
  const owners=fragment.nodes.filter(node=>node.type==='RegularElement'&&node.fragment.nodes.some(child=>child.type==='RenderTag'));
  expect(owners).toHaveLength(1);

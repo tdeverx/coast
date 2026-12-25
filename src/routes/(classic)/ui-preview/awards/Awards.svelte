@@ -6,7 +6,7 @@
     designs,layers,ticketStyles,
     finishNames,
     dayKey
-  } from '../../../../renderers/awards/index.js';
+  } from '../../../../../renderers/awards/index.js';
   import {onMount,untrack} from 'svelte';
   import Browser from '../Browser.svelte';
   import {useCanvas} from '../workspace';
@@ -22,7 +22,7 @@
 
   import type {Snippet} from 'svelte';
   import type {WorkspaceParts} from '../workspace';
-  import type {Art,Face,Ticket,Maps} from '../../../../renderers/awards/index.js';
+  import type {Art,Face,Ticket,Maps} from '../../../../../renderers/awards/index.js';
   import type {Kind} from './artwork';
   type Options=Record<string,string|{name:string}>;
   let {award,select,layout}:{award:string|null;select:(id:string)=>void;layout:Snippet<[WorkspaceParts]>}=$props();
