@@ -162,7 +162,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     if (hold) {
       hand.at(point.x);
       // A press that trembles is still a press.
-      if (!hold.goes && Math.abs(point.x - hold.from) > moves.trembles) { hold.goes = true; machine?.up(true); }
+      if (!hold.goes && Math.abs(point.x - hold.from) > moves.drags) { hold.goes = true; machine?.up(true); }
       if (hold.goes) { flow!.by(hold.at - point.x); hold.at = point.x; }
     }
     glass.wake();

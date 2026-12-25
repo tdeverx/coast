@@ -9,9 +9,7 @@ export const waits = {
   rests: 80,
   /** A pointer has to mean it before something opens under it. */
   opens: 120,
-  /** A row that rolls has stopped, and goes on to the nearest. */
-  lands: 150,
-  /** A list has stopped scrolling. */
+  /** A list has stopped scrolling, or a row of choices has stopped rolling. */
   pauses: 160,
   /** From one that comes to the next, when several come at once. */
   follows: 200,
@@ -39,9 +37,7 @@ export const lasts = {
 
 /** How far a hand goes, in px. */
 export const moves = {
-  /** Less is a press that trembles. */
-  trembles: 3,
-  /** Something held by a pointer comes along. */
+  /** Something held by a pointer comes along. Less is a press that trembles. */
   drags: 5,
   /** A finger moves something instead of pressing it. */
   swipes: 10,

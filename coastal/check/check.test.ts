@@ -204,7 +204,7 @@ test('a size is never a token times something', () => {
 });
 test('a wait or a distance in a script is a token', () => {
   for (const code of ['setTimeout(go, 150);', 'const LONG = 500;', 'if (Math.abs(x) > 45) go();', 'const steps = { a: -3 };']) expect(looseNumbers(code, false).filter(({ why }) => !why)).toHaveLength(1);
-  for (const code of ['setTimeout(go, waits.lands);', 'const half = width / 2;', 'x.toFixed(4);', 'let lines: 1 | 2 | 3;', 'list.slice(-3);', 'if (off < 0.01) stop();']) expect(looseNumbers(code, false)).toHaveLength(0);
+  for (const code of ['setTimeout(go, waits.pauses);', 'const half = width / 2;', 'x.toFixed(4);', 'let lines: 1 | 2 | 3;', 'list.slice(-3);', 'if (off < 0.01) stop();']) expect(looseNumbers(code, false)).toHaveLength(0);
   expect(looseNumbers('// by hand: a PIN has four digits\nconst places = 4;', false)[0]!.why).toBe('a PIN has four digits');
   expect(looseNumbers('<script lang="ts">let of = 5;</script>\n<p>{of > 7}</p>', true).map(({ line }) => line)).toEqual([1, 2]);
 });

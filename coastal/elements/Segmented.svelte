@@ -116,7 +116,7 @@
     rests();
   }
   /** A finger that lets go leaves it rolling, so it lands once it is still. */
-  function rests() { clearTimeout(rest); if (!finger) rest = setTimeout(land, waits.lands); }
+  function rests() { clearTimeout(rest); if (!finger) rest = setTimeout(land, waits.pauses); }
   // Someone else's hand on it goes before our glide.
   const taken = () => { stop(); clearTimeout(rest); gliding = false; touched = true; };
   const lifts = () => { finger = false; if (touched) rests(); };
