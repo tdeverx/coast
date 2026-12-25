@@ -63,7 +63,7 @@ export class Marks {
   }
 
   #lying({ sizes }: Weather, ledge: Ledge, here: number) {
-    const { box, snow, beads, trails } = ledge, step = sizes.tight;
+    const { box, snow, beads, trails } = ledge, step = sizes.tight * ledge.by;
     if (!here) return;
     for (const { u, from, to, r, left } of trails) this.#trail(box.x + u, box.y + from, box.y + to, r, here * left * 0.3);
     for (const { u, v, r, speed, from } of beads) {

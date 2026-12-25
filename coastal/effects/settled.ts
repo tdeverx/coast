@@ -49,11 +49,12 @@ export function settled(weather: Weather, ink: string, ground: string) {
 
   /** How far it reaches over the edge it lies on. */
   const over = Math.ceil(1.5 * gap);
-  const draw = ({ ledge, canvas, wide, high }: Spot, density: number, strips: Cover[]) => {
-    const on = canvas.getContext('2d')!, { snow, box, beads, trails } = ledge, step = weather.sizes.tight;
-    on.setTransform(density, 0, 0, density, 0, 0);
-    on.clearRect(0, 0, wide, high);
-    on.translate(0, over);
+  const draw = ({ ledge, canvas, wide, high }: Spot, density: number, strips: Cover[], by: number) => {
+    const on = canvas.getContext('2d')!, { snow, box, beads, trails } = ledge, step = weather.sizes.tight * ledge.by;
+    // Drawn in px of the screen, on a picture in px of its own: inside something lifted or pressed those are not the same.
+    on.setTransform(density / by, 0, 0, density / by, 0, 0);
+    on.clearRect(0, 0, wide * by, high * by);
+    on.translate(0, over * by);
     const trail = (u: number, from: number, to: number, r: number, alpha: number) => {
       if (to - from <= 1) return;
       const tint = on.createLinearGradient(0, from, 0, to);
@@ -139,7 +140,7 @@ export function settled(weather: Weather, ink: string, ground: string) {
           canvas.style.width = `${wide}px`; canvas.style.height = `${high}px`;
         }
         spot.shown = snow.slice(); spot.wet = wet; spot.run = run;
-        draw(spot, density, strips);
+        draw(spot, density, strips, by);
       }
     },
     stop() { for (const [node, spot] of spots) leave(node, spot); },

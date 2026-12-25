@@ -25,6 +25,17 @@ describe('snow', () => {
     expect(Math.max(...card.snow)).toBeLessThanOrEqual(weather.most * 1.05);
     expect(card.snow[0]).toBeLessThan(1.5);
   });
+  test('stays as it lies on what is only lifted or pressed', () => {
+    const { weather, card, run } = sky('snow');
+    run(60);
+    const before = card.snow.slice(), flakes = weather.flakes.length;
+    // Lifted by a twentieth about its middle, on a bar that does not scroll.
+    weather.place(card, { x: 300 - 173 * 0.025, y: 400 - 260 * 0.025, width: 173 * 1.05, height: 260 * 1.05 }, false, 1.05);
+    expect(card.snow).toEqual(before);
+    expect(weather.flakes.length).toBe(flakes);
+    weather.place(card, { x: 300, y: 400, width: 173, height: 260 }, false, 1);
+    expect(card.snow).toEqual(before);
+  });
   test('scrolls along, and is shaken off by what moves by itself', () => {
     const { card, stand, run } = sky('snow');
     run(60);

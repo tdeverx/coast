@@ -63,6 +63,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       if (stale && now - asked > 250) { asked = now; look(); }
       const covers: Cover[] = [];
       for (const { node, layer, over, reach, corner, ledge, to, shows } of found) {
+        const strip = to !== undefined;
         const box = boxOf(node);
         // Far off the screen, where it is says enough.
         const seen = box.width > 0 && box.y < weather.height && box.y + box.height > 0 && box.x < weather.width && box.x + box.width > 0;
@@ -73,10 +74,13 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
         let out = 0;
         if (share && reach) { const { y, height } = boxOf(reach); if (height) out = 1 - (box.y - y) / height; }
         share *= 1 - ramp(out);
-        if (share && layer !== PAGE) covers.push({ box, corner, layer, share, to, shows });
+        // What comes in on a side looks whole well before it is: the weather is behind it by then.
+        if (share && layer !== PAGE) covers.push({ box, corner, layer, share: layer >= SHELTERED && !strip ? Math.min(1, 2.5 * share) : share, to, shows });
         if (!ledge) continue;
         // What lies on it stays sharp, so it is gone before that is out of focus.
-        weather.place(ledge, box, layer === PAGE);
+        // Lifted or pressed, it is drawn larger or smaller than it is.
+        const own = node.offsetWidth, by = own && Math.abs(box.width / own - 1) > 0.001 ? box.width / own : 1;
+        weather.place(ledge, box, layer === PAGE, by);
         ledge.corner = corner; ledge.share = seen ? (out > 0 ? share * (1 - ramp(2 * out)) : share) : 1;
       }
       for (const { ledge } of found) if (ledge) {
