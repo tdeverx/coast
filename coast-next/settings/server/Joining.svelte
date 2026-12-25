@@ -45,7 +45,7 @@
     <Cell icon="atSign" label="Username"><Field required length={32} autocomplete="off" state={taken ? 'wrong' : username && met(names) ? 'good' : 'info'} message={taken ? 'Already taken' : undefined} rules={names} bind:value={username} /></Cell>
     <Cell icon="key" label="Password"><Field kind="password" required autocomplete="new-password" state={password && met(words) ? 'good' : 'info'} rules={words} bind:value={password} /></Cell>
     <Cell icon="mail" label="Email"><Field kind="email" note="Optional" bind:value={email} /></Cell>
-    <Picker icon="shield" label="Role" line={people.me.role === 'owner' ? undefined : 'Only the owner makes an admin'} options={[{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin', disabled: people.me.role !== 'owner' }]} bind:value={() => role as string, (to) => { role = to as Role; }} />
+    <Picker icon="shield" label="Role" line={people.mayMake ? undefined : 'Only the owner makes an admin'} options={[{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin', disabled: !people.mayMake }]} bind:value={() => role as string, (to) => { role = to as Role; }} />
     <Picker icon="friends" label="Group" options={people.groups.map(({ id, name }) => ({ value: id, label: name }))} bind:value={group} />
   </Cells>
   {#snippet actions()}<Button label="Cancel" onclick={() => (making = false)} /><Button tinted submit label="Make account" disabled={!good} />{/snippet}
