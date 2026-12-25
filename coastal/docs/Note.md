@@ -10,6 +10,7 @@ One thing the app tells you: who or what it is about, what happened, and what yo
 | `loud` | `boolean` | `false` | Says it in the size of a title, for when it is the only thing being said. |
 | `more` | `number` | `0` | How many wait behind it. |
 | `short` | `boolean` | `false` | Keeps the title and the line under it to one line each, for rows that are all as high. |
+| `turned` | `boolean` | `false` | The other way round, behind a picture that stands there already: it leaves room for that at its end, and the words run up to it. |
 
 <!-- /options -->
 
@@ -45,5 +46,7 @@ To change what it says, hand over a new one with the same `id`. Do not make a se
 The buttons are small glass ones, in a toast and in a row alike. Said loud, as in a caption, they are a step larger like the words. All are glass, and the `main` one is tinted glass. A small button is still pressed over the height of a normal one.
 
 `short` is for rows under each other: the title and the line stay on one line each and end in dots, so every row is as high as the next. A pill or a caption shows all of it.
+
+`turned` is for a note that comes out from behind its picture, to the left: the words end at the right and leave room there for that picture, which the note does not draw.
 
 `loading` shows empty shapes in place of the words. Hand over the real note with the same `id` and it comes into focus in the same row.

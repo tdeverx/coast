@@ -9,7 +9,7 @@
   import { resized } from './resized';
   import { together } from './together';
   const room = useRoom();
-  let { what, id, by = 'focus', fit, children }: {
+  let { what, id, by = 'focus', fit, stands, children }: {
     /** What is handed to `children`. Without it there is nothing. */
     what: T | undefined;
     /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
@@ -18,6 +18,8 @@
     by?: 'focus' | 'fade' | 'push';
     /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. */
     fit?: boolean | 'high';
+    /** With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. */
+    stands?: 'left' | 'middle' | 'right';
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
   } = $props();
@@ -69,7 +71,7 @@
   });
 </script>
 
-<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
+<div class="swap" class:fit={fits} class:tall data-stands={stands} bind:this={element} {@attach motion.size(() => size)}>
   {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
@@ -77,6 +79,9 @@
   .swap { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; height: 100%; }
   .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
   .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
+  [data-stands] > .slot { inset: auto auto 0 0; transform-origin: 0 100%; }
+  [data-stands='right'] > .slot { inset: auto 0 0 auto; transform-origin: 100% 100%; }
+  [data-stands='middle'] > .slot { left: calc(100% / 2); translate: calc(-100% / 2); transform-origin: bottom; }
   .tall { --high: 0px; position: relative; display: block; height: var(--high); }
   .tall > .slot { position: absolute; inset: 0 0 auto; }
   /* It stretches with its glass, from the corner it is held at. */

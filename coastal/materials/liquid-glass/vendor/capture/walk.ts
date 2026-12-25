@@ -249,6 +249,8 @@ function childNodesOf(element: Element): ArrayLike<Node> {
 
 /** Coast: ms a picture keeps its size before it gets a copy of its own at that size. */
 const STANDS = 120;
+/** Coast: how much larger than shown a copy may be before a smaller one is made. */
+const LARGER = 2;
 
 /**
  * Coast: the size something has in the page's layout, when it is drawn a little larger or smaller than that. Glass that
@@ -1451,6 +1453,8 @@ export class Walker {
     };
     if (exact?.state === "ready") return use(exact);
     const last = own?.resource.state === "ready" ? own.resource : this.latest.get(src);
+    // One that is a little larger than asked for does as well, and spares the card another picture.
+    if (last?.state === "ready" && last.width >= size.width && last.width <= size.width * LARGER) return use(last);
     if (last?.state !== "ready") return use(exact ?? store.putAsync(key, () => bitmapOf(readable, size.width, size.height)));
     const make = () => {
       if (!img.isConnected) return;

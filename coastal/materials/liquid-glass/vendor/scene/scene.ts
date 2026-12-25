@@ -341,6 +341,10 @@ interface SurfaceRecord {
   surfaceParent: SurfaceRecord | null;
   /** Coast: it stands in something marked `data-lg-still`, so it does not follow a film behind it. */
   still: boolean;
+  /** Coast: what holds this glass with everything under it (`data-lg-rides`). When that lifts or gives, the glass looks the same all the while. */
+  readonly rides: HTMLElement | null;
+  /** Coast: the opacity last sent. */
+  sentOpacity: number;
   radii: Radii;
   size: { width: number; height: number };
   border: { left: number; top: number };
@@ -917,6 +921,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
             body: record.options.body,
             // 0 until ranked (a surface added since the last frame): not known.
             rank: record.rank || undefined,
+            clear: !record.options.body && shapesOf(record).length === 0,
           }
         : null;
     },
@@ -1810,6 +1815,34 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** Scratch reused per frame (cleared before and after draw so DOM nodes are never retained). */
   const frameOpacities = new Map<Element, number>();
   const frameAdapted = new Set<SurfaceRecord>();
+  /** Coast: how each whole was lifted in the last frame. */
+  const lifts = new WeakMap<HTMLElement, string>();
+  /**
+   * Coast: glass on something that is on its way up or down, picture and all. Nothing in it changes, so its canvas goes along
+   * as it is, like the picture does, and it is drawn once more when that has come to rest. The large blur on a hero was
+   * drawn anew for every step of a hover. If any glass on it does change, all of it is drawn, as one may show through another.
+   */
+  const ridingAlong = (): Set<SurfaceRecord> => {
+    const wholes = new Map<HTMLElement, SurfaceRecord[]>(), riding = new Set<SurfaceRecord>();
+    for (const record of surfaces.values()) {
+      if (!record.rides || !record.visible || record.culled || record.element.hasAttribute("data-lg-hidden")) continue;
+      const others = wholes.get(record.rides);
+      if (others) others.push(record);
+      else wholes.set(record.rides, [record]);
+    }
+    for (const [whole, records] of wholes) {
+      let lift = "";
+      for (let at: HTMLElement | null = whole; at; at = at.parentElement) lift += at.style.getPropertyValue("--_lg-action-transform");
+      const moves = lift !== (lifts.get(whole) ?? "");
+      lifts.set(whole, lift);
+      if (!moves) continue;
+      const same = (record: SurfaceRecord) =>
+        !!record.placed && !record.pendingGeometry && (record.enterFrom === -1 || !record.options.body) && record.sentShapes === shapesOf(record) &&
+        record.opacity === record.sentOpacity && !specularOf(record) && record.sentMaterial === materialOf(record);
+      if (records.every(same)) for (const record of records) riding.add(record);
+    }
+    return riding;
+  };
   let roomTimer = 0;
   /** Scratch for the cull test: the larger of each side's bleed now and as last placed. */
   const cullBleed: [number, number, number, number] = [0, 0, 0, 0];
@@ -2022,6 +2055,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     let reached = 0;
     let reachedBottom = 0;
     let roomUntil = Infinity;
+    const riding = ridingAlong();
+    if (riding.size) scene.requestFrame();
     for (const record of surfaces.values()) {
       // Glass another part draws for a while (a menu's button while it morphs) is hidden.
       const hidden = record.element.hasAttribute("data-lg-hidden");
@@ -2192,6 +2227,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ...(cast && { cast: cast.bleed }),
         ...(metersBackdrop(record) ? {} : { meterBackdrop: false }),
         ...(record.still && { still: true }),
+        ...(riding.has(record) && { rides: true }),
         labelsInGlass,
       };
       // Only what changed crosses to the worker, which keeps the rest.
@@ -2199,6 +2235,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (shapes !== record.sentShapes) update.shapes = record.sentShapes = shapes;
       if (surfaceMaterial !== record.sentMaterial)
         update.material = record.sentMaterial = surfaceMaterial;
+      record.sentOpacity = record.opacity;
       frames.push(update);
       const { canvas, element } = record;
       const boxFor = (around: Bleed) =>
@@ -2507,6 +2544,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       cssRadii: null,
       styleDirty: true,
       surfaceParent: null,
+      rides: element.closest<HTMLElement>("[data-lg-rides]"),
+      sentOpacity: NaN,
       still: !!element.closest("[data-lg-still], [data-lg-live]")?.hasAttribute("data-lg-still"),
       radii: capsuleRadii({ width: 0, height: 0 }),
       size: { width: 0, height: 0 },

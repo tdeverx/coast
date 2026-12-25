@@ -66,6 +66,14 @@ export function characterOf({ small, large, compact, grown }: Preset, width: num
 /** The fastest a push makes it, in px per second: it then goes no further than `far`. */
 export const fastest = ({ far, release }: Character) => (far * 2 * Math.PI) / release.response;
 
+/**
+ * How much faster something goes back than its spring alone would take it, per px it is out of its place, in 1 per second: the
+ * harder it was pulled, the more. `force` is how far a hand went to take it there, in px, whoever did. From `LONG` px on it starts
+ * back as fast as it would otherwise only be on its way through its place.
+ */
+const LONG = 160;
+export const snaps = (force: number, { response }: SpringParams) => (Math.min(1, force / LONG) * 2 * Math.PI) / response;
+
 /** How far a push of 1 px per second takes it before it turns round. A pull goes just as far, so a thread and a push of one speed are as strong. */
 export function carries({ response, dampingRatio }: SpringParams) {
   const swing = Math.sqrt(1 - dampingRatio * dampingRatio);

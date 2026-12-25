@@ -11,6 +11,5 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'backstage': return { id: 'backstage', title: 'Backstage', href: '#backstage' };
     case 'activity': return { id: 'activity', title: 'Activity', href: '#all-activity' };
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people) } : { id: 'settings', title: 'Settings' };
-    case 'requests': return { id: 'requests', title: 'Requests' };
   }
 }

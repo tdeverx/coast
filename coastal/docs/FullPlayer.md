@@ -21,6 +21,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `muted` | `boolean` | `$bindable(false)` |  |
 | `tools` | `Snippet` |  | `Button`s with a `menu`, for what a film can be set to: subtitles, sound, quality. |
 | `more` | `{ label: string; content: Snippet }` |  | What comes up under the controls, like the episodes or the songs to come: a `Section` of `Card`s. |
+| `hands` | `Hands` |  | Its controls stand in the pill of a `Chat`, in place of the foot of the screen. Hand the same ones to that as its `player`. |
 | `under` | `number` | `0` | How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. |
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
@@ -44,8 +45,9 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - Hand the snippet to `Frame` from the moment it opens until `ongone`, or the picture has nothing to go back with.
 - It is one picture: it sets off where the small player has it and lands where that will have it, whether that is pinned open or not. Meanwhile the frame of the small one is a window on it, so there are never two to see. It goes back into the pill meanwhile (`layout/flight.svelte.ts`). Without a `Player` it is simply there.
 - The page is out of reach and under black. A finger can pull the picture down: it follows, gets smaller and lets the page through. Let go past a third, or with a flick, it goes back to the small player.
-- A `film` is as large as fits. A double press, or `C`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
+- A `film` is as large as fits. A double press, or `Z`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or `more` is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.
+- With `hands` it draws none of them: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. Menus, `more` and `tools` are for the foot only.
 - They stand on the blur and the dark of an `Edge`, with no box round them. Play is the one large button, in clear glass. The rest has no glass.
 - Pointing at the line says the time and the chapter there, and the name makes way for it.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, C fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.

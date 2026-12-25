@@ -80,7 +80,7 @@ export interface CaptureHost {
    */
   surfaceOf(
     element: Element,
-  ): { id: number; labelsInGlass: boolean; body: boolean; rank?: number } | null;
+  ): { id: number; labelsInGlass: boolean; body: boolean; rank?: number; clear?: boolean } | null;
   /**
    * Every glass surface's element, walked or not: one inside a subtree that was hidden when it
    * was captured (a header fading in from opacity 0) still has content moving under it.
@@ -145,6 +145,8 @@ interface GlassRect {
   /** Its box on screen, with room for what glass draws around it. */
   readonly rect: Rect;
   readonly onScreen: boolean;
+  /** Coast: it draws no glass at all now, so nothing is under it. Only its place in the order counts. */
+  readonly clear: boolean;
 }
 
 /** Include the frost around the farthest reflection when scheduling nearby changes. */
@@ -691,6 +693,7 @@ export function createCapture(
         rank: info.rank,
         rect,
         onScreen: intersects(rect, viewport),
+        clear: info.clear ?? false,
       });
     }
     return glass;
@@ -722,7 +725,7 @@ export function createCapture(
       ? { x: live.left, y: live.top, width: live.width, height: live.height }
       : shift(rect, -chain.x, -chain.y);
     // Glass off screen draws nothing: what is under it is captured once it is back, or when idle.
-    if (owner === 0) return list.some((g) => g.onScreen && intersects(g.rect, now));
+    if (owner === 0) return list.some((g) => g.onScreen && !g.clear && intersects(g.rect, now));
     // A surface's own content paints over its glass, so only glass painted after that surface
     // sees it: a menu's items are no backdrop for the trigger and toolbar it opened from, and
     // its morph restyling them every frame needn't capture them every frame.
@@ -730,6 +733,7 @@ export function createCapture(
     return list.some(
       (g) =>
         g.onScreen &&
+        !g.clear &&
         g.id !== owner &&
         (ownerRank === undefined || g.rank === undefined || g.rank > ownerRank) &&
         intersects(g.rect, now),

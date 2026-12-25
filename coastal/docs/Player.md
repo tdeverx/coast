@@ -8,6 +8,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | --- | --- | --- | --- |
 | `playing` | `Playing` |  | What is playing. Without it there is only the pill. |
 | `shown` | `boolean` | `true` | Lets it go back into the pill, like when the side shows what is playing itself. It plays on. |
+| `aside` | `boolean` |  | The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. |
 | `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
 | `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
 | `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. |
@@ -26,7 +27,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 Once, in the pill layer, round the `Pill`. It is always there, also when nothing plays: then there is only the pill.
 
 ```svelte
-<Player {playing} shown={!hub} bind:width onplay={play} onskip={next} onstop={stop} onseek={go}>
+<Player {playing} shown aside={hub} bind:width onplay={play} onskip={next} onstop={stop} onseek={go}>
   <Pill label="Your hub" pressed={hub} onclick={toggle}>…</Pill>
 </Player>
 ```
@@ -42,9 +43,10 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - It lifts by the same few px at rest as opened out, so the lift does not change while it opens under the pointer.
 - Its top right corner stays where it is while it opens and closes. Opening and closing bounce at the other sides. The pill bounces along, by the same rule as all glass ([Group](Group.md)): carried on when the player opens, hit when it closes, both slanting, the way the middle of the player goes (`share` with `carries`).
 - When the pill grows or shrinks for something it says, or more splits off below it, the player is knocked along the same way. It gives as its own size does, so a large player gives less than a small one.
-- The picture always fills the frame and grows with it. Never make it larger than the frame and cut it off: the glass on top can lose it when the frame changes size.
+- A film is always cropped to fill the frame, whatever its shape, and grows with it. There are never bars, and no choice about it here. Never make it larger than the frame and cut it off: the glass on top can lose it when the frame changes size.
 - The pill stays itself. Pointing at it opens the player as well.
 - What comes next waits as a drop: past the player at rest, on its picture when it is open.
+- `aside`: while a side is open it stands beside that instead, on its left, opened out and without the pill and the pin, and goes back when the side closes. On a small screen there is no room beside a side, so there it leaves, and the side shows what is playing.
 - `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
 - `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.

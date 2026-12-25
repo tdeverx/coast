@@ -57,6 +57,7 @@ Every split, join and change of size bounces by the same calculation as a drag t
 
 - The force is the speed it really had, that way. Turned round halfway only the way back counts, and a thread that did not snap just lets go. A finger that holds it halfway pulls the thread too, and what it lets go of goes on at the speed of the finger.
 - Whatever takes part in one movement bounces on one spring, that of the piece that is left, hit or grown, so a small circle and a wide pill move as one. Never further than a press goes.
+- A drag that is let go goes back harder the further it went, up to twice as fast as its spring alone would take it (`snaps`). A short one is as it was. A thread that snaps lets go the same way.
 - What can split or join always bounces, also when it cannot be pressed. Other glass that does not answer a hand (`interactive`) stands still.
 - What stands in glass is held at its corner and stretches with it, while it bounces and while it goes to another size, never more than under a hand. No piece does that itself.
 

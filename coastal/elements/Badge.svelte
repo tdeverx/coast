@@ -1,23 +1,29 @@
 <!-- How many are new. In the ink, turned round, so it is never taken for a status, which is a colour. In a filled icon it says what they are as well. -->
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
-  import Text from './Text.svelte';
   let { count, icon }: {
     /** Above 99 it says so. Leave the badge out when there is nothing. */
     count: number;
     /** Stands in this one, filled, in place of a circle. Only one with room in it, like `chat`. It has room for two digits, and above 99 it says 99. */
     icon?: IconName;
   } = $props();
+  const cut = $props.id();
 </script>
 
-<span class="badge" data-body>{#if icon}<span class="in"><Icon name={icon} on /><span class="number"><Text role="small" counts>{Math.min(count, 99)}</Text></span></span>{:else}<span class="round" class:long={count > 99}><Text role="small" counts>{count > 99 ? '99+' : count}</Text></span>{/if}</span>
+<!-- The number is cut out, so what it stands on shows through, whatever that is. -->
+{#snippet number(most: number)}<text x="50%" y="50%">{count > most ? `${most}${icon ? '' : '+'}` : count}</text>{/snippet}
+<span class="badge" data-body><svg class="round" class:long={!icon && count > 99} role="img" aria-label={String(count)}>
+  <mask id={cut} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" />{@render number(99)}</mask>
+  <g mask="url(#{cut})">{#if icon}<Icon name={icon} on />{:else}<rect class="shape" width="100%" height="100%" />{/if}</g>
+</svg></span>
 
 <style>
   /* Lower than what it stands beside, so it is as far in from every side as it is from above. */
-  .badge { display: grid; flex: none; place-items: center; min-width: calc(var(--size-icon) + 2 * var(--space-tight)); height: calc(var(--size-icon) + 2 * var(--space-tight)); }
-  .round { --share: 100%; display: grid; place-items: center; width: var(--size-icon); height: var(--size-icon); border-radius: var(--radius-round); background: var(--ink); color: var(--canvas); }
-  .in { --share: 100%; display: grid; place-items: center; }
-  .in > :global(*) { grid-area: 1 / 1; }
-  .number { color: var(--canvas); }
+  .badge { --share: 100%; display: grid; flex: none; place-items: center; min-width: calc(var(--size-icon) + 2 * var(--space-tight)); height: calc(var(--size-icon) + 2 * var(--space-tight)); }
+  .round { display: block; width: var(--size-icon); height: var(--size-icon); fill: currentColor; }
   .long { width: calc(var(--size-icon) + var(--space-nest)); }
+  .shape { rx: calc(var(--size-icon) / 2); }
+  /* In a mask, what is light stays and what is dark goes. */
+  mask rect { fill: var(--ink); }
+  text { fill: var(--canvas); font: var(--text-small); font-variant-numeric: tabular-nums; text-anchor: middle; dominant-baseline: central; }
 </style>

@@ -1,0 +1,44 @@
+import type { Snippet } from 'svelte';
+import type { IconName } from '../elements/Icon.svelte';
+import type { Playing } from '../elements/playing';
+
+/**
+ * Between a `FullPlayer` and the pill that holds its controls, which stand in two layers. Make one and hand it to both.
+ * The player says when the controls may be there, the pill what someone does with them.
+ */
+export class Hands {
+  /** From the player: the controls are there, whether it has the whole display, which is left out where it can't, and what takes the keyboard back. */
+  there = $state(false);
+  full = $state<boolean>();
+  flip = $state.raw<() => void>();
+  home = $state.raw<HTMLElement>();
+  /** From the pill: all of it is there, the keyboard is in it, and how high it stands from the foot of the screen, in px. */
+  grown = $state(false);
+  keys = $state(false);
+  high = $state(0);
+  /** What is open in it, by its id. */
+  page = $state<string>();
+  /** Where the line is dragged to, and what is pointed at on it, in seconds. */
+  moving = $state<number>();
+  pointing = $state<number>();
+}
+
+/** What a pill needs to hold the controls of what is playing. */
+export type Held = {
+  hands: Hands;
+  playing: Playing;
+  /** Who has the controls, when that is someone else. */
+  host?: string;
+  /** What opens in the pill, each with a button of its own, like the subtitles or the episodes. */
+  pages?: { id: string; icon: IconName; label: string; content: Snippet }[];
+  /** From 0 to 100. Without it there is no volume. */
+  volume?: number;
+  muted?: boolean;
+  onplay: () => void;
+  onstop: () => void;
+  onseek: (seconds: number) => void;
+  onback?: () => void;
+  onskip?: () => void;
+  onvolume?: (to: number) => void;
+  onmute?: () => void;
+};

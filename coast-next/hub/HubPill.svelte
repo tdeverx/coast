@@ -17,7 +17,7 @@
     /** Something else has the whole screen and took the picture over, like picking who you are. This is the one button left of it all. */
     instead?: Pick<ComponentProps<typeof Button>, 'icon' | 'label' | 'onclick'>;
   } = $props();
-  const count = $derived(hub.count), status = $derived(statuses.find(({ value }) => value === hub.status));
+  const count = $derived(hub.count), fresh = $derived(hub.news.activity), status = $derived(statuses.find(({ value }) => value === hub.status));
   const you = $derived(people.find(({ id }) => id === hub.me)!);
   /** An invite runs out, so it goes before the party you are in. */
   const ongoing = $derived(hub.invite ? hub.history.here(hub.invite) : hub.going.party);
@@ -26,7 +26,7 @@
 
 <Pill notes={notes ?? hub.history.notes} activity={ongoing} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open || !!instead} onclick={hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
-    {#if !instead}<Button bare icon="bell" label={count ? `Activity, ${count} new` : 'Activity'} news={count > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />{/if}
+    {#if !instead}<Button bare icon="bell" label={fresh ? `Activity, ${fresh} new` : 'Activity'} news={fresh > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />{/if}
     <Button bare icon={instead?.icon ?? 'close'} label={instead?.label ?? 'Close'} {connected} onclick={instead?.onclick ?? hub.close} />
   {/snippet}
   {#snippet children(upright)}<Rest {count} {ongoing} {upright} />{/snippet}

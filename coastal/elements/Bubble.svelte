@@ -2,6 +2,7 @@
   One thing someone said, in a drop of glass. It stands in a `Group`: it splits off from the glass it was said in, and flows back into it.
   Whoever said it stands at the edge the chat stands at, so all heads are under each other, and yours holds a tint besides. What others feel
   about it comes up at the other end, and the drop grows for it. While they still write it there are three dots, and the words come in their place.
+  Answered with a reaction, its words give way to what there is to pick from, in the same glass and beside the same head, and are back once one is picked.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
@@ -9,11 +10,12 @@
   import Shimmer from '../materials/Shimmer.svelte';
   import Swap from '../materials/Swap.svelte';
   import Avatar from './Avatar.svelte';
-  import type { ChatLine, Who } from './chat';
-  import Media from './Media.svelte';
+  import Heads from './Heads.svelte';
+  import Button from './Button.svelte';
+  import type { ChatLine, Reaction, Who } from './chat';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { line, you, at = 'left', connected, pressed, onjoin, onclick }: {
+  let { line, you, at = 'left', connected, reactions, onreact, onjoin, onclick }: {
     line: ChatLine;
     /** You, for the picture beside what you said. */
     you?: Who;
@@ -21,11 +23,13 @@
     at?: 'left' | 'right';
     /** One with the glass it came out of, or pulled away from it. */
     connected?: boolean | number;
-    /** It is the one that is being answered. */
-    pressed?: boolean;
+    /** What can be felt about it. While they are handed to it they stand in it, in place of the words. */
+    reactions?: Reaction[];
+    /** One of those is pressed. */
+    onreact?: (sign: string) => void;
     /** It has flowed back, and is out of sight. */
     onjoin?: () => void;
-    /** Answers it with a reaction. */
+    /** Pressed, for a reaction to it, or to leave it at that. */
     onclick?: () => void;
   } = $props();
   const who = $derived(line.from ?? you);
@@ -39,10 +43,10 @@
 </script>
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
-{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : undefined} what={count ? felt : undefined} fit>{#snippet children(what)}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<span class="heads">{#each what.heads as one (one.name)}<span><Media shape="circle" size="fill" art={one.art} name={one.name} /></span>{/each}</span>{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/snippet}</Swap></span>{/snippet}
-{#snippet says()}<Swap id={line.writing ? 'dots' : 'words'} what={line} fit>{#snippet children(what)}{#if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
+{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count && !reactions ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : 'none'} what={{ felt: count && !reactions ? felt : undefined }} fit>{#snippet children({ felt: what })}{#if what}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/if}{/snippet}</Swap></span>{/snippet}
+{#snippet says()}<Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>{#snippet children({ line: what, reactions: all })}{#if all}<span class="pick" role="group" aria-label="React to this">{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}</span>{:else if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
 
-<Surface material="glass" nest fit tinted={!line.from} {label} busy={line.writing} {connected} {pressed} {onjoin} {onclick}>
+<Surface material="glass" nest fit tinted={!line.from} holds {label} busy={line.writing} {connected} expanded={line.writing ? undefined : !!reactions} {onjoin} {onclick}>
   <span class="all" class:headed={!!who} data-at={at} data-ends>
     {@render (at === 'left' ? head : answers)()}
     {@render says()}
@@ -51,6 +55,8 @@
 </Surface>
 
 <style>
+  /* As large as fits in the glass as it is, so that it only gets wider. */
+  .pick { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); display: flex; margin-block: calc(-1 * var(--space-tight)); }
   .all { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   /* It is there to be read, so all of the ink stays although it can be pressed. */
   .words, .felt { --share: 100%; }
@@ -60,11 +66,6 @@
   .words { display: block; max-width: calc(min(100cqw, var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
   /* As high as the words that come. */
   .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
-  /* Each a little over the next, with a clear edge between the two. */
-  .heads { --next: calc(1.5 * var(--size-icon) - var(--space-tight)); display: flex; }
-  .heads > span { width: var(--size-icon); height: var(--size-icon); }
-  .heads > span + span { margin-inline-start: calc(-1 * var(--space-tight)); }
-  .heads > span:not(:last-child) { mask: radial-gradient(circle at var(--next) calc(var(--size-icon) / 2), transparent calc(var(--size-icon) / 2 + var(--size-line)), var(--canvas) calc(var(--size-icon) / 2 + var(--size-line) * 1.25)); }
   /* With nothing in it, it takes no room: what comes brings its own, and what the words kept at their end. */
   .signs { display: block; flex: none; }
   .felt { display: block; }

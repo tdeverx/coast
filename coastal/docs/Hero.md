@@ -16,6 +16,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 | `onopen` | `(title: Featured) => void` |  | What a press anywhere on it does, for one between the rows. The same as its main button. |
 | `onplace` | `(id: string, seconds: number) => void` |  | Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. |
 | `actions` | `Snippet<[title: Featured]>` |  | The `Button`s for a title: the main one first, on clear glass, then icons without glass. |
+| `row` | `Snippet` |  | A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it. |
 
 <!-- /options -->
 
@@ -37,6 +38,7 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **Trailer**: hand over `src`, and in `part` which part of the video is film, so its black bars stay out of sight. While either is still being looked up, say `wait`. The picture stays until everything is ready, and comes back when the trailer pauses, ends or fails.
 - **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu or a dialog is open, while the keyboard is on it, and while `covered` says that something lies over it. For someone who asked for less movement nothing starts until they press play.
 - **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
+- **Cropped**: a picture and a trailer always fill it, whatever their shape. There are never bars, also not those that are in the video itself.
 - **Height**: always `--size-hero`, unless it is `full`, whatever it shows, so nothing under it moves. The words stand on the buttons and a longer name grows upwards. The note takes two lines at most, so the buttons stay where they are.
 - **Blur and dark**: a `Veil`. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
 - **No picture**: then a glow in its `tint`. Without a tint it glows in blue.
@@ -59,7 +61,8 @@ The same piece further down a page, for something worth stopping at. It shows pi
 
 - **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
 - **`card`** stands in a `Section`, as many as there are. It has the corners of a [Card](Card.md) and its wide shape, larger. On a phone it is as wide as the page has room for.
-- **Pressing it** anywhere but on a button does `onopen`, and it takes the tint a card takes. A `card` lifts and gives under the hand too. One that runs off both sides has no edge to lift by, so it stays where it is.
+- **Pressing it** anywhere but on a button does `onopen`, like on a card. A `card` takes the tint, lifts and gives under the hand too. One that runs off both sides has no edge to lift by, so it stays as it is, and only its buttons answer.
+- **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. It grows by as much as the row is high. A card in it has its own menu.
 - **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.
 - **Many titles as one**, like a universe: a name, a picture and how many there are in `facts`, with one button to see them all.
 - The note is for `across`. On a card the title of the `Section` says why they are there.

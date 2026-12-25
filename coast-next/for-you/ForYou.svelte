@@ -23,11 +23,12 @@
   import Backstage from '../settings/server/Backstage.svelte';
   import { tabsOf } from '../settings/server/tabs';
   import { titleOf as called } from '../settings/titles';
-  import { pageOf, placeOf } from '../title/library';
+  import { alike, pageOf, placeOf } from '../title/library';
   import Collection from '../title/Collection.svelte';
   import Feature from '../title/Feature.svelte';
   import Marks from '../title/Marks.svelte';
   import Poster from '../title/Poster.svelte';
+  import Titled from '../card/Title.svelte';
   import { begin } from '../title/play';
   import { from } from './media';
   import Materials from './review/Materials.svelte';
@@ -119,8 +120,15 @@
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
+<!-- What is in it, where it has episodes, and else more like it. -->
+{#snippet within(item: Title)}
+  {@const season = pageOf(item.id)?.page.seasons?.[0]}
+  {#if season}<Section title={season.name}>{#each season.episodes as one, at (one.id)}<Titled guide kind="episode" caption owner={hub.me === 'morgan'} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => open(item.id)} onplay={(start) => begin(playback, item, { season, at }, start)} />{/each}</Section>
+  {:else}<Section title="More like this">{@render cards(alike(item))}</Section>{/if}
+{/snippet}
 {#snippet between(item: Title, place: 'across' | 'card')}
-  <Feature title={item} {place} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} />
+  {#snippet row()}{@render within(item)}{/snippet}
+  <Feature title={item} {place} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} {row} />
 {/snippet}
 
 {#snippet page(titles: Titles, others: Title[], leads: Featured[], here: boolean)}
@@ -150,20 +158,21 @@
 
 {#snippet side()}
   <HubRail {hub} there={rail} />
-  <HubSide {hub} first={playback.row} />
+  <!-- The small player stands beside it, where there is room for that. -->
+  <HubSide {hub} first={screen.narrow ? playback.row : []} />
   <Dialog bind:open={on.dialog} alert title="Hide from Progress?" message="Night Ferry goes from this row. Your place in it is kept.">
     {#snippet actions()}<Button label="Cancel" onclick={() => (on.dialog = false)} /><Button tinted danger label="Hide" onclick={() => (on.dialog = false)} />{/snippet}
   </Dialog>
 {/snippet}
 
 {#snippet pill()}
-  <Player playing={playback.playing} shown={!hub.open && on.pill && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+  <Player playing={playback.playing} shown={on.pill && !alone} aside={hub.open} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
     <HubPill {hub} upright={rail} notes={notes.filter((note) => !loud(note))} onleave={leave} shown={on.pill && !alone && (!on.stage || controls || on.hub)} />
   </Player>
 {/snippet}
 
 <!-- On a phone what Caption says takes the whole foot, so it stands on that. -->
-{#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} bind:open={writes} />{/snippet}
+{#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. -->
 {#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage} />{/snippet}

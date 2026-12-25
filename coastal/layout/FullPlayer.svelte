@@ -20,11 +20,12 @@
   import Swap from '../materials/Swap.svelte';
   import Edge from './Edge.svelte';
   import { useFlight, type Spot } from './flight.svelte';
+  import type { Hands } from './hands.svelte';
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
   import { screen as sizes } from '../tokens/screen';
 
-  let { playing, open, onclose, ongone, onplay, onstop, onseek, onback, onskip, host, words, volume = $bindable(), muted = $bindable(false), tools, more, covered = false, quiet = false, under = 0, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onstop, onseek, onback, onskip, host, words, volume = $bindable(), muted = $bindable(false), tools, more, covered = false, quiet = false, under = 0, hands, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -53,6 +54,8 @@
     tools?: Snippet;
     /** What comes up under the controls, like the episodes or the songs to come: a `Section` of `Card`s. */
     more?: { label: string; content: Snippet };
+    /** Its controls stand in the pill of a `Chat`, in place of the foot of the screen. Hand the same ones to that as its `player`. */
+    hands?: Hands;
     /** How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. */
     under?: number;
     /** Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. */
@@ -91,18 +94,20 @@
   };
 
   // The controls.
-  let awake = $state(true), keys = $state(false), shelf = $state(false), moving = $state<number>(), pointing = $state<number>(), timer: ReturnType<typeof setTimeout> | undefined;
-  const stays = $derived(song || !!playing.paused || menu() || shelf || keys || moving !== undefined || pointing !== undefined);
+  let awake = $state(true), keys = $state(false), shelf = $state(false), moving = $state<number>(), pointing = $state<number>(), fingers = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
+  const stays = $derived(song || !!playing.paused || menu() || shelf || !!hands && (hands.grown && !fingers || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined) || keys || moving !== undefined || pointing !== undefined);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
+  $effect(() => { const to = hands; if (!to) return; Object.assign(to, { there, full: can ? full : undefined, flip, home: element }); return () => { to.there = false; }; });
   function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, IDLE * 1000); }
   $effect(() => { if (!stays) untrack(wake); });
   // What brought it back to the film was a hand on something else, so the controls wait for the next one.
   $effect(() => { if (quiet) return () => { clearTimeout(timer); awake = false; }; });
   $effect(() => () => clearTimeout(timer));
 
-  let foot = $state(0), wide = $state(0), high = $state(0), ratio = $state(16 / 9);
-  const measure: Attachment<HTMLElement> = (node) => resized(() => { foot = node.offsetHeight; }, node);
+  let own = $state(0), wide = $state(0), high = $state(0), ratio = $state(16 / 9);
+  const foot = $derived(hands ? hands.high : own);
+  const measure: Attachment<HTMLElement> = (node) => resized(() => { own = node.offsetHeight; }, node);
   const screen: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; high = node.offsetHeight; }, node);
   /** As large as it can be with all of it in sight. */
   const fits: Attachment<HTMLElement> = (node) => {
@@ -133,9 +138,9 @@
   };
 
   const go = (by: number) => onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
-  const back = () => (shelf ? (shelf = false) : onclose());
+  const back = () => { if (hands?.page) hands.page = undefined; else if (shelf) shelf = false; else onclose(); };
   const free: Record<string, () => void> = {
-    Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, c: () => { whole = !whole; }, f: () => { if (can) flip(); },
+    Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); },
   };
   const led: Record<string, () => void> = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-10), ArrowRight: () => go(30) };
   function key(event: KeyboardEvent) {
@@ -155,36 +160,38 @@
   function tap() {
     // That press was for closing what was over it.
     if (busy) return;
-    if (shelf) shelf = false;
+    if (shelf || hands?.page) { shelf = false; if (hands) hands.page = undefined; }
     else if (last === 'touch' && there && !stays) { clearTimeout(timer); awake = false; }
     else wake();
   }
 </script>
 
-<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; busy = quiet; }} />
+<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; if (hands) hands.keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; fingers = last === 'touch'; busy = quiet; }} />
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->
-<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !(quiet && awake)} bind:this={element} {@attach screen} {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach follow('--rise', () => (there ? foot : 0), 'refocus')}
+<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !(quiet && awake)} bind:this={element} {@attach screen}
   onfocusin={({ target }) => { keys = target !== element && (target as Element).matches(':focus-visible'); }} onfocusout={() => { keys = false; }}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys for the same are on the window) -->
   <div class="hand" onclick={tap} ondblclick={() => { whole = !whole; }} {@attach swipe((far) => { pulled = far; }, onclose, 'down')}></div>
   <Plane past>
     <div class="screen">
       <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
-      <div class="picture" data-corner {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+      <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
+      <div class="picture" data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
       </div>
     </div>
   </Plane>
 
-  <Edge at="bottom" by="focus" shade shown={there} stands={song || shelf ? high : foot + under} />
+  <Edge at="bottom" by="focus" shade shown={there && (!hands || song)} stands={song || shelf ? high : foot + under} />
   <Plane>
-    <div class="said" {@attach focus(() => up && pulled === 0 && !song && !shelf && !under)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
+    <div class="said" {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !shelf && !under)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
       {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
-      <div class="foot" {@attach measure}>
+      {#if hands}<div class="pill" {@attach follow('--clear', () => foot, 'push')}></div>
+      {:else}<div class="foot" {@attach measure}>
         <div class="line">
           <div class="lead" {@attach focus(() => aim === undefined, 'carry')}>
             <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<Text as="h2" role="long" lines={1}>{what.title}</Text>{@const line = host ? `${host} has the controls` : what.line ?? chapter(what.at)}{#if line}<Text quiet lines={1}>{line}</Text>{/if}{/snippet}</Swap></div>
@@ -198,7 +205,7 @@
             {#if song}<Button bare material="none" icon="skipBack" label="Previous song" disabled={!!host || !onback} onclick={onback} />{:else}<Button bare material="none" icon="rewind" label="Back 10 seconds" disabled={!!host} onclick={() => go(-10)} />{/if}
             <Button bare size="large" material="clear" icon={playing.paused ? 'play' : 'pause'} label={playing.paused ? 'Play' : 'Pause'} disabled={!!host} onclick={onplay} />
             {#if song}<Button bare material="none" icon="skip" label="Next song" disabled={!!host || !onskip} onclick={onskip} />{:else}<Button bare material="none" icon="forward" label="Forward 30 seconds" disabled={!!host} onclick={() => go(30)} />{/if}
-            <Button bare material="none" icon="stop" label={host ? 'Leave' : 'Stop'} onclick={onstop} />
+            <Button bare material="none" icon="exit" label={host ? 'Leave' : 'Stop'} onclick={onstop} />
           </div>
           <div class="group">
             {#if volume !== undefined}<div class="volume" {@attach listen}>
@@ -211,18 +218,13 @@
           </div>
         </div>
         <div class="more" data-more><Swap fit="high" id={shelf ? 'more' : undefined} what={shelf ? more?.content : undefined}>{#snippet children(content)}<div class="shelf">{@render content()}</div>{/snippet}</Swap></div>
-      </div>
+      </div>{/if}
     </div>
   </Plane>
 </section>
 
 <style>
   section {
-    /* From the small player to the whole screen, how far a finger has pulled it down, and how high what is said stands. */
-    --full: 0; --pulled: 0; --rise: 0px;
-    /* All of it in sight, or filled. */
-    --crop: 0; --fit-wide: 100%; --fit-high: 100%;
-    --left: 0px; --top: 0px; --width: 100%; --height: 100%;
     position: absolute;
     inset: 0;
     outline: none;
@@ -232,8 +234,13 @@
   /* The sheet goes on past the screen. What is on it keeps to the screen. */
   .hand { position: absolute; inset: 0; touch-action: none; }
   .screen { position: absolute; inset: var(--space-section); }
-  .behind { position: absolute; inset: calc(-1 * var(--space-section)); background: var(--canvas); opacity: 0; visibility: hidden; }
+  .behind { position: absolute; inset: calc(-1 * (var(--space-section) + var(--reach-blur))); background: var(--canvas); opacity: 0; visibility: hidden; }
   .picture {
+    /* From the small player to the whole screen, and how far a finger has pulled it down. */
+    --full: 0; --pulled: 0;
+    /* All of it in sight, or filled. */
+    --crop: 0; --fit-wide: 100%; --fit-high: 100%;
+    --left: 0px; --top: 0px; --width: 100%; --height: 100%;
     --small: calc(1 - var(--full));
     /* Pulled down it goes along with the finger and gets smaller, down to half. */
     --less: calc(1 - var(--pulled) / 2);
@@ -256,6 +263,7 @@
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }
   .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); }
   .foot { grid-row: 2; padding-block-end: max(var(--space-edge), env(safe-area-inset-bottom)); }
+  .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   .line { position: relative; padding-inline: var(--space-edge); }
   .lead { display: flex; align-items: end; gap: var(--space-gap); margin-block-end: var(--space-nest); opacity: 0; visibility: hidden; }
   .names { flex: 1; min-width: 0; }
@@ -269,7 +277,8 @@
   .volume { display: flex; align-items: center; }
   .loud { --loud: 0; width: calc(max(0, var(--loud)) * 2 * var(--size-control)); opacity: 0; visibility: hidden; }
   .shelf { padding-block-start: var(--space-gap); }
-  .said { position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  /* How high the controls stand that it makes way for. */
+  .said { --rise: 0px; position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */
   .cover { container-type: size; margin: var(--reach-blur) var(--space-edge) var(--space-section); }
   .cover :global(.slot) { display: grid; place-content: center; }

@@ -16,11 +16,13 @@
   let wait: ReturnType<typeof setTimeout> | undefined, from = { x: 0, y: 0 }, opened = false;
   const ask = (at?: { x: number; y: number }) => { if (!opener.open) opener.toggle(at); };
   const drop = () => clearTimeout(wait);
-  const menuKey = (event: MouseEvent) => { event.preventDefault(); drop(); ask(event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined); };
+  /** Something in it may have a menu of its own, like a card in the row of a `Hero`. Then only that one opens. */
+  const other = ({ target }: Event) => (target as Element).closest('.options') !== element;
+  const menuKey = (event: MouseEvent) => { if (other(event)) return; event.preventDefault(); drop(); ask(event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined); };
   const down = (event: PointerEvent) => {
     opened = false;
     drop();
-    if (event.pointerType !== 'touch') return;
+    if (event.pointerType !== 'touch' || other(event)) return;
     from = { x: event.clientX, y: event.clientY };
     wait = setTimeout(() => { opened = true; ask(from); }, LONG);
   };

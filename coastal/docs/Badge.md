@@ -20,4 +20,6 @@ After what the news is behind, like your picture in the pill. With `icon` it sta
 {#if count}<Badge {count} />{/if}
 ```
 
+The number is cut out of it, so the glass or the page shows through. Nothing is painted behind or over it.
+
 It has no colours to choose from: red, amber, green and blue say how something is, a number says how much.

@@ -10,7 +10,7 @@ import { people } from './people';
 
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
-export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends' | 'requests';
+export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends';
 
 export class Hub {
   who = $state(false);
@@ -38,10 +38,14 @@ export class Hub {
   readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at[0] === 'activity' ? 'backstage' : undefined);
   /** What came since you last saw each. What waits for an answer stays in there, but once seen it is not new. */
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
-  /** For the pill and the bell. The server's news is not yours, even when you run it: the row that leads Backstage says that. */
-  readonly count = $derived(this.news.activity);
+  /** Requests wait for an answer on the hub's own rows of whoever has them there, so they count as yours, and not Backstage too. */
+  readonly #asked = $derived(this.running.people.me.role === 'owner' ? this.running.open : 0);
+  /** For the pill: what is new and what waits on your own rows, each once. */
+  readonly count = $derived(this.news.activity + this.#asked);
+  /** The same for Backstage, on its row and on its pill. The server's news is not yours, even when you run it. */
+  readonly behind = $derived(this.news.backstage - (this.#asked && this.history.backstage.filter(({ at, note }) => at > this.looked.backstage && note.id === 'rowan').length) + this.running.waits - this.#asked);
   /** What always stands first, and the rest of what is going on. */
-  readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.news.backstage, () => this.go('backstage')));
+  readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.behind, () => this.go('backstage')));
   readonly rows = $derived(this.going.notes(this.running.people.me.role));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
@@ -64,7 +68,7 @@ export class Hub {
   get status() { return this.settings.status; }
   set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
-  set open(open) { this.#door.open = open; /* The hub has these on its own rows. */ if (this.place === 'requests') this.home(); if (!open) { this.who = false; this.place = undefined; this.at = []; } }
+  set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; this.at = []; } }
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };

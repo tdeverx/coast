@@ -2,7 +2,7 @@ import type { Radii, Rect, Shape } from "../protocol";
 import { clamp, fitRadii, fromBox, scaleRadii } from "../core/geometry";
 import { springSet, springTo, type SpringParams } from "../core/spring";
 import { press as config } from "./constants";
-import { carries, characterOf, createGive, fastest, touch } from "./physics";
+import { carries, characterOf, createGive, fastest, snaps, touch, type Character } from "./physics";
 import { shape } from "./shape";
 
 export interface PressOptions {
@@ -125,6 +125,13 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     sampled = true;
     target(false, origin, back);
   }
+  /** The further it was pulled, the harder it goes back, never faster than a push makes it. A finger and a thread let go alike. */
+  function snap({ width: w, height: h }: Size, like: Character) {
+    const long = Math.max(1, w, h), back = snaps(Math.hypot(x.value / Math.max(1, w), y.value / Math.max(1, h)) * like.stiff, like.release), most = fastest(like);
+    give.push('x', -x.value * back, most);
+    give.push('y', -y.value * back, most);
+    give.push('strain', -strain.value * back, most / long / 2);
+  }
   return {
     get pressed() {
       return held;
@@ -170,6 +177,7 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
       revision += 1;
       held = false;
       if (sampled || reduced()) target(false);
+      if (sampled && !reduced()) snap({ width, height }, spec);
     },
     hover(on) {
       if (raised === on) return;
@@ -189,7 +197,9 @@ export function createPressMachine(options: PressOptions = {}): PressMachine {
     letGo(as = { width, height }) {
       if (held || reduced()) return;
       revision += 1;
-      loose(characterOf(touch, as.width, as.height).release);
+      const like = characterOf(touch, as.width, as.height);
+      loose(like.release);
+      snap(as, like);
     },
     push(vx, vy, hit = false, as = { width, height }) {
       if (reduced() || !Math.max(as.width, as.height) || !(vx || vy)) return;
