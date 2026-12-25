@@ -123,6 +123,11 @@
   {#if title.out && !music && !reads && title.out <= new Date()}<Cell icon="clock" label={kind === 'film' || kind === 'collection' || game ? 'On release date' : 'On air date'} onclick={() => (game ? mine.played(id, now, title.out) : mine.watched(id, title.out))} />{/if}
   <Cell icon="calendar" label="Choose a date" opens onclick={() => open('watched')} />
 {/snippet}
+{#snippet reactions()}
+  <Cell only label="Reaction">
+    {#each REACTIONS as [sign, label] (sign)}<Button bare material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
+  </Cell>
+{/snippet}
 {#snippet agains()}
   {#if game ? replaying : now.again}<Cell icon="close" label={say.end} onclick={() => (game ? turn('dropped') : set({ again: undefined }))} />
   {:else}
@@ -297,9 +302,7 @@
       {@const going = game ? replaying : !!now.again}
       <Cell icon="replay" label={going ? say.again : say.start} value={going && now.again ? `Since ${day(now.again)}` : undefined} menu={agains} />
     {/if}
-    {#if can.social}<Cell only label="Reaction">
-      {#each REACTIONS as [sign, label] (sign)}<Button bare material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
-    </Cell>{/if}
+    {#if can.social}<Cell icon="smile" label="Reaction" value={now.reaction} menu={reactions} />{/if}
     {#if screened && kind !== 'collection'}
       {#if can.request || (can.answer && asks.length)}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} menu={requests} />
       {:else if asked}<Cell icon="download" label="Request" menu={answers} />
