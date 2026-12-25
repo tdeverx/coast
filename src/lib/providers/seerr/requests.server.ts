@@ -439,8 +439,9 @@ export async function requestMedia(userId: string, input: unknown) {
       });
     return request;
   });
-  // Automations hear of it once it is kept. They never hold up the answer, and what they miss the timed round picks up.
-  if (made) void automationEngine().then(engine => engine.requested(made!)).catch(() => {});
+  // Automations hear of it once it is kept, so the answer already says whether it went on or waits. What fails here
+  // never fails the request: the timed round picks it up.
+  if (made) await automationEngine().then(engine => engine.requested(made!)).catch(() => {});
   return asked;
 }
 
