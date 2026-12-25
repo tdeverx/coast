@@ -63,7 +63,7 @@
   /* What is in it says how wide it gets, so the words have to know what there is: as wide as what it stands in, without the space round them, the head and what others feel. */
   .all { --taken: 0px; --head: 0px; }
   .headed { --head: calc(var(--outer-height) + var(--space-nest)); }
-  .words { display: block; max-width: calc(min(100cqw, var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
+  .words { display: block; max-width: calc(min(100vw - 2 * var(--space-edge), var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
   /* As high as the words that come. */
   .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
   /* With nothing in it, it takes no room: what comes brings its own, and what the words kept at their end. */

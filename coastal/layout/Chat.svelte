@@ -444,7 +444,7 @@
   [data-at='left'] :is(.all, .said, .foot) { justify-items: start; }
   [data-at='middle'] :is(.all, .said, .foot) { justify-items: center; }
   /* It is nothing at first and pushes the others up as it comes. What is in it hangs from its top, so it starts out in the pill. */
-  .row { --high: 0px; container-type: inline-size; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
+  .row { --high: 0px; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
   .row.still { height: auto; }
   /* Done, it goes up as far as anything said can stand, through the way out. */
   .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--tall) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }

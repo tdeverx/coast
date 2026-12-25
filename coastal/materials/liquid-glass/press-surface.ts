@@ -1,6 +1,7 @@
 // Adapted from upstream useActionPress (MIT; see vendor/LICENSE).
 import { createPressMachine, type GlassScene, type Rect } from './vendor';
 import { pointed } from '../pointed';
+import { resized } from '../resized';
 import { forecast, lookAhead } from './vendor/scene/ios/forecast';
 
 function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
@@ -34,15 +35,26 @@ type End = 'leaves' | 'stops' | 'hits';
 export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false } = {}) {
   let end: End | undefined, over = true, fast = 0, held = new Map<Touch, Size>();
   const by = {};
+  // Heard from the watcher while it goes on: reading it here, between what else moves, would have the page laid out once more for every picture.
+  const sizes = new Map<HTMLElement, { size: Size; stop: () => void }>();
+  const sizeOf = (glass: HTMLElement) => {
+    let known = sizes.get(glass);
+    if (!known) {
+      const read = () => ({ width: glass.offsetWidth, height: glass.offsetHeight }), its = { size: read(), stop: resized(() => { its.size = read(); }, glass) };
+      sizes.set(glass, (known = its));
+    }
+    return known.size;
+  };
+  const forget = () => { for (const { stop } of sizes.values()) stop(); sizes.clear(); };
   const letGo = () => { for (const [touch, size] of held) touch.pull(by, undefined, size); held = new Map(); };
   /** Everyone who takes part with the speed it gets, for `speed` whole ways per second. The last says whether it is what is left or hit. */
   function* each(speed: number): Generator<[Touch, Way, Size, boolean]> {
     const all = [...parts()], lead = all[0]?.[0];
     if (!(lead instanceof HTMLElement)) return;
-    const size = { width: lead.offsetWidth, height: lead.offsetHeight }, times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
+    const size = sizeOf(lead), times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
     for (const [glass, way] of all) { const touch = glass && touches.get(glass); if (touch) yield [touch, times(way), size, glass === lead]; }
     const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && touches.get(whole);
-    if (touch) yield [touch, times(all[0][1]), { width: whole!.offsetWidth, height: whole!.offsetHeight }, true];
+    if (touch) yield [touch, times(all[0][1]), sizeOf(whole!), true];
   }
   return {
     /** It sets off, or is turned round halfway: then whoever was held is let go, and only the speed it has from here on counts. */
@@ -62,9 +74,10 @@ export function rebound(parts: () => Iterable<readonly [Element | null | undefin
         touch.pull(by, lead ? way : { x: -way.x, y: -way.y }, size);
         held.set(touch, size);
       }
+      if (over) forget();
       return over;
     },
-    stop() { letGo(); over = true; },
+    stop() { letGo(); forget(); over = true; },
   };
 }
 
