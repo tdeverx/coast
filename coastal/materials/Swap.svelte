@@ -66,7 +66,7 @@
       if (swaps) trail = next === undefined ? [] : back ? trail.slice(0, on + 1) : [...trail, next];
       slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.here && back ? false : slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true, back }));
       // Whoever got here with the keyboard stays here.
-      if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus());
+      if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true }));
     });
   });
 </script>

@@ -11,19 +11,25 @@
   import { resized } from '../materials/resized';
   import { together } from '../materials/together';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
-  let { label, steps, lit, add, children }: {
+  let { label, steps, lit, at, within = false, aside = false, onadd, children }: {
     /** For a screen reader. */
     label: string;
     /** From the top down. After one with `ways` nothing follows, what comes next stands in those. */
     steps: T[];
     /** What something passed on its way, by the ids of steps and by `step/way`. Those lines are bright. See `passed`. */
     lit?: ReadonlySet<string>;
-    /** `Cell`s for what can come in at a place. Every line then gets a plus that opens them. */
-    add?: Snippet<[place: FlowPlace]>;
+    /** What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes to the middle of the sheet. */
+    at?: string | FlowPlace;
+    /** It is as high as what it stands in, and scrolls up and down too. For above the options in a side. */
+    within?: boolean;
+    /** A side stands over the end of it, like in a `Studio` with `fill`. It goes on under that, and what is looked at stands clear of it. Not on a screen too small for both. */
+    aside?: boolean;
+    /** Something is to come in at a place. Every line then gets a plus for it. */
+    onadd?: (place: FlowPlace) => void;
     /** Draws a step, one panel wide. */
     children: Snippet<[step: T]>;
   } = $props();
-  const { arrive } = useMotion();
+  const { arrive, bring, share } = useMotion();
   let there = false;
   $effect(() => { there = true; });
   /** The first step stands in the middle, and what is looked at stays put when the sheet gets wider. */
@@ -32,12 +38,18 @@
     const read = () => {
       const now = view.scrollWidth;
       if (now === wide) return;
+      // What is looked at is brought there by itself.
+      if (key) return void (wide = now);
       view.scrollLeft += wide ? (now - wide) / 2 : (now - view.clientWidth) / 2;
       wide = now;
     };
     const leave = together(view, read), stop = resized(read, view.firstElementChild as HTMLElement);
     return () => { leave(); stop(); };
   };
+  const adds = (place: FlowPlace) => typeof at === 'object' && at.after === place.after && at.way === place.way;
+  let view = $state<HTMLElement>();
+  const key = $derived(typeof at === 'object' ? `${at.after}/${at.way ?? ''}` : at);
+  $effect(() => { const node = view; if (!key || !node) return; return bring(node, () => node.querySelector<HTMLElement>('[data-at]') ?? undefined); });
   const is = (id: string) => !!lit?.has(id);
   /** Whether the line from the middle to the way that was taken runs over this half of another. */
   const over = (step: T, half: number) => {
@@ -49,35 +61,38 @@
 {#snippet join(place: FlowPlace, on: boolean, name?: string, last = false)}
   <div class="join">
     {#if !place.way}<span class="line" class:on></span>{/if}
-    {#if add}{#snippet menu()}{@render add(place)}{/snippet}<Button size="small" bare={!name} icon="plus" label={name ?? 'Add a step here'} {menu} />{:else if name}<div class="name"><Text role="small" quiet={!on}>{name}</Text></div>{/if}
+    {#if onadd}<div data-at={adds(place) || undefined}><Button size="small" bare={!name} icon="plus" label={name ?? 'Add a step here'} pressed={adds(place)} onclick={() => onadd(place)} /></div>{:else if name}<div class="name"><Text role="small" quiet={!on}>{name}</Text></div>{/if}
     {#if !last}<span class="line" class:on></span>{/if}
   </div>
 {/snippet}
 
 {#snippet column(steps: T[], from?: { step: T; way: FlowWay })}
-  {#if from && (add || steps.length || from.way.label)}{@render join({ after: from.step.id, way: from.way.id }, is(`${from.step.id}/${from.way.id}`), from.way.label, !steps.length)}{/if}
+  {#if from && (onadd || steps.length || from.way.label)}{@render join({ after: from.step.id, way: from.way.id }, is(`${from.step.id}/${from.way.id}`), from.way.label, !steps.length)}{/if}
   {#each steps as step, i (step.id)}
-    <div class="step" role="listitem" {@attach arrive(() => untrack(() => there))}>{@render children(step)}</div>
+    <div class="step" role="listitem" data-at={at === step.id || undefined} {@attach arrive(() => untrack(() => there))}>{@render children(step)}</div>
     {#if step.ways?.length}
       <span class="line" class:on={step.ways.some((way) => is(`${step.id}/${way.id}`))}></span>
       <div class="ways">{#each step.ways as way, i (way.id)}<div class="way" role="list" aria-label={way.label}>
         <div class="turn" class:on={is(`${step.id}/${way.id}`)}><span class:over={over(step, i - 0.25)}></span><span class:over={over(step, i + 0.25)}></span></div>
         {@render column(way.steps as T[], { step, way })}
       </div>{/each}</div>
-    {:else if i < steps.length - 1 || add}{@render join({ after: step.id }, i < steps.length - 1 && is(step.id) && is(steps[i + 1].id), undefined, i === steps.length - 1)}{/if}
+    {:else if i < steps.length - 1 || onadd}{@render join({ after: step.id }, i < steps.length - 1 && is(step.id) && is(steps[i + 1].id), undefined, i === steps.length - 1)}{/if}
   {/each}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-<div class="view" role="group" aria-label={label} tabindex="0" {@attach middle}><div class="sheet" role="list">{@render column(steps)}</div></div>
+<div class="view" class:within role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach share('--beside', () => aside, 'push')}><div class="sheet" role="list">{@render column(steps)}</div></div>
 
 <style>
   /* What scrolls cuts off what stands out of it, so there is room for glass that lifts. It takes no space. */
-  .view { margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); padding-block: var(--space-gap); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  .view { --beside: 0; --end: calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side))); scroll-padding-inline: var(--space-edge) var(--end); margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  .within { height: 100%; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .within > .sheet { min-height: 100%; }
   /* Glass draws a little past itself. That is cut off here, or there would be something to scroll to. */
-  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding-inline: var(--space-edge); overflow-x: clip; }
+  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding: var(--space-gap) var(--end) var(--space-gap) var(--space-edge); overflow: clip; }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
   .step { width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
+  .within .step { width: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); }
   .join { display: flex; flex-direction: column; align-items: center; }
   .name { padding-block: var(--space-tight); }
   .line, .turn { --wire: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); }

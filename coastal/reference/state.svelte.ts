@@ -1,7 +1,7 @@
 import entries from 'virtual:coastal';
 import { examples } from './examples';
 import type { IconName } from '../index';
-import { startPattern, type Pattern } from '../tools/pattern';
+import { startPattern, type Beside, type Pattern } from '../studio';
 import type { Entry, Knob } from './read';
 
 type Given = Record<string, unknown>;
@@ -26,34 +26,46 @@ const signs: Record<string, IconName> = {
 export const signOf = ({ name, takes }: Knob): IconName => signs[name] ?? ({ switch: 'checklist', choice: 'sliders', words: 'lowercase', number: 'ruler', icon: 'smile', made: 'file' } as const)[takes];
 /** Everything a piece can look like, option by option, straight from its options. */
 export function looks(entry: Entry): { title: string; all: Look[] }[] {
-  const { base = {}, with: needs = {}, same = [], more = [] } = aboutOf(entry), knobs = (entry.knobs ?? []).filter(({ name }) => !same.includes(name));
+  const { base = {}, with: needs = {}, same = [] } = aboutOf(entry), knobs = (entry.knobs ?? []).filter(({ name }) => !same.includes(name));
   const look = (knob: Knob, value: unknown): Given => ({ ...base, ...needs[knob.name], [knob.name]: value });
   const switches = knobs.filter(({ takes, name }) => takes === 'switch' && !(name in base));
-  return [
+  const all = [
     { title: switches.length ? 'On or off' : '', all: [{ name: 'Normal', options: base }, ...switches.map((knob) => ({ name: knob.start ? `${called(knob.name)} off` : called(knob.name), options: look(knob, !knob.start) }))] },
     ...knobs.filter(({ takes }) => takes === 'choice').map((knob) => ({ title: called(knob.name), all: knob.values.map((value) => ({ name: says(value), options: look(knob, value) })) })),
-    ...more.map(({ title, all }) => ({ title: called(title), all: Object.entries(all).map(([name, options]) => ({ name: name[0]!.toUpperCase() + name.slice(1), options: { ...base, ...options } })) })),
+    ...ready(entry).map(({ group, name, options }) => ({ title: group, all: [{ name, options: { ...base, ...options } }] })),
   ];
+  // An example may add to what an option shows by itself, under the same title.
+  const groups = new Map<string, Map<string, Look>>();
+  for (const { title, all: looks } of all) { const group = groups.get(title) ?? new Map<string, Look>(); groups.set(title, group); for (const one of looks) group.set(one.name, one); }
+  return [...groups].map(([title, looks]) => ({ title, all: [...looks.values()] }));
 }
 /** The looks its options alone do not show, by name, to put it in at once. */
 export const ready = (entry: Entry) => (aboutOf(entry).more ?? []).flatMap(({ title, all }) => Object.entries(all).map(([name, options]) => ({ id: `${title}: ${name}`, group: called(title), name: name[0]!.toUpperCase() + name.slice(1), options })));
+/** First how it looks, then how it stands there now, then what is in it. What only code can give comes last. */
+export const groupsOf = (entry: Entry): { title: string; all: Knob[] }[] => {
+  const all = entry.knobs ?? [], group = ({ takes }: Knob) => (takes === 'choice' ? 'Look' : takes === 'switch' ? 'State' : takes === 'made' ? 'In code' : 'Content');
+  return ['Look', 'State', 'Content', 'In code'].map((title) => ({ title, all: all.filter((knob) => group(knob) === title) })).filter(({ all }) => all.length);
+};
 /** Without the ones it would have anyway. */
 const set = (entry: Entry, given: Given) => (entry.knobs ?? []).filter(({ name, start, takes }) => given[name] !== undefined && given[name] !== '' && given[name] !== (start ?? (takes === 'switch' ? false : undefined)));
 /** How it is written the way it stands there now. */
 export function written(entry: Entry, given: Given): string {
-  const parts = set(entry, given).map(({ name }) => { const value = given[name]; return value === true ? ` ${name}` : typeof value === 'string' ? ` ${name}="${value}"` : ` ${name}={${JSON.stringify(value)}}`; });
+  const parts = set(entry, given).map(({ name }) => { const value = given[name]; return value === true ? ` ${name}` : typeof value === 'string' ? ` ${name}="${value}"` : ` ${name}={${JSON.stringify(value, (_, part) => (typeof part === 'string' && part.startsWith('data:') ? '…' : part))}}`; });
   return entry.knobs?.some(({ name, required }) => name === 'children' && required) ? `<${entry.name}${parts.join('')}>…</${entry.name}>` : `<${entry.name}${parts.join('')} />`;
 }
 /** The page that draws one piece on a screen of its own. */
 export const screenOf = (name: string, options: Given) => `./screen.html#${name}:${encodeURIComponent(JSON.stringify(options))}`;
 
-export type Panel = 'browse' | 'options' | 'canvas';
+export type Panel = 'options' | 'canvas';
 export class Reference {
   at = $state.raw<Entry>();
   open = $state(false);
-  panel = $state<Panel>('browse');
-  query = $state('');
-  folder = $state('');
+  /** What the side is on, when it is not on the list of everything. */
+  panel = $state<Panel>();
+  /** Which folder is open in there. */
+  folder = $state<string>();
+  /** What the one in the middle can be set to, as it hands it over. */
+  beside = $state.raw<Beside>();
   /** How wide the one in the middle is, in px, once someone says so. */
   width = $state<number>();
   /** One more each time it has to come in anew. */
@@ -64,7 +76,6 @@ export class Reference {
   highlight = $state('');
   spaces = $state(false);
   rate = $state(false);
-  picking = false;
   /** Where it was left, to come back to the same place. */
   last: string | undefined;
   #ready = $state<Record<string, string>>({});
@@ -78,14 +89,16 @@ export class Reference {
     this.last = next ? undefined : this.at?.id;
     this.at = next;
     this.width = undefined;
-    // Picked out of the list it stays there, so you can look at one after the other.
-    if (!next || !settable(next)) this.panel = 'browse'; else if (!this.picking) this.panel = 'options';
-    this.picking = false;
+    this.folder = undefined;
+    this.panel = next && settable(next) ? 'options' : undefined;
   };
-  get found() {
-    const words = this.query.trim().toLowerCase();
-    return entries.filter((entry) => (!this.folder || entry.folder === this.folder) && (!words || `${entry.name} ${entry.folder} ${entry.about}`.toLowerCase().includes(words)));
-  }
+  /** The one that leaves lets go after the next one is there, and that is not to be heard any more. */
+  hear = (entry: Entry, beside: Beside | undefined) => { if (entry.id === this.at?.id || (!this.at && !beside)) this.beside = beside; };
+  flip = () => { this.open = !this.open; };
+  /** The button for it stands beside the way to close the side. Pressed again, what was there is back. */
+  canvas = () => { this.folder = undefined; this.panel = this.panel === 'canvas' ? (this.beside ? 'options' : undefined) : 'canvas'; };
+  /** One step out: the folder, the options, then the side. */
+  out = () => { if (this.folder) this.folder = undefined; else if (this.panel === 'canvas') this.canvas(); else if (this.panel) this.panel = undefined; else this.open = false; };
   /** What it starts from: its example, in one of the ready looks if one was picked. */
   #start = (entry: Entry): Given => ({ ...aboutOf(entry).base, ...ready(entry).find(({ id }) => id === this.#ready[entry.id])?.options });
   given = (entry: Entry): Given => ({ ...this.#start(entry), ...this.#given[entry.id] });

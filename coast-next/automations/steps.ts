@@ -1,6 +1,6 @@
 // What an automation is made of, and everything that can be done to it: put a block in, take one out, and say why one does not fit.
 import { flat, type FlowPlace, type FlowWay } from '../../coastal/layout/flow';
-import { aboutWords, all, blockOf, open, type About, type Block, type Option, type Scope, type Value } from './blocks';
+import { aboutWords, all, blockOf, open, says, type About, type Block, type Option, type Scope, type Value } from './blocks';
 
 export type Step = {
   id: string;
@@ -56,11 +56,23 @@ export function put(steps: Step[], place: FlowPlace, block: string, may = all) {
   const into = place.way ? list[at].ways!.find(({ id }) => id === place.way)!.steps : list, from = place.way ? 0 : at + 1;
   if (step.ways && from < into.length) step.ways[0].steps = into.splice(from);
   into.splice(from, 0, step);
+  return step;
 }
 /** Takes a step out. What stood in its first way that had anything takes its place. */
 export function take(steps: Step[], id: string) {
   const { list, at } = find(steps, id)!;
   list.splice(at, 1, ...(list[at].ways?.find((way) => way.steps.length)?.steps ?? []));
+}
+/** What a step is set to, in a few words for the canvas. What limits nothing is left out. */
+export function short(step: Step): string {
+  const lower = (words: string) => (/^(Friday|Seerr|Trakt)/.test(words) ? words : words.replace(/^./, (first) => first.toLowerCase()));
+  const said = (blockOf(step.block).options ?? []).flatMap((option) => {
+    const now = step.set[option.id];
+    if (option.kind === 'switch') return now ? [option.label] : [];
+    if (!now.toString()) return [];
+    return [option.alone || option.kind === 'text' ? says(option, now) : `${option.label} ${lower(says(option, now))}`];
+  });
+  return said.map((words, i) => (i ? lower(words) : words)).join(', ');
 }
 /** The steps that no longer get what they need, like after one before them was taken out, and why. */
 export function troubles(steps: Step[]): Map<string, string> {

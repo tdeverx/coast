@@ -57,7 +57,8 @@
   .shimmer { position: relative; display: grid; width: fit-content; max-width: 100%; min-width: 0; }
   /* Where the light passes there is `--opacity-shimmer` more ink than the level it finds, whichever that is. In a control the level is the control's,
      on its own it steps back to the one for `over` first, so the light makes it whole. */
-  .ink { display: grid; min-width: 0; }
+  /* No wider than there is room, so words that are too long end in dots. */
+  .ink { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .over { position: absolute; inset: 0; pointer-events: none; }
   /* Two coats of the same ink, with nothing to blend, which is what makes it cheap to draw. The second fills that share of what the first
      leaves open: the light over the rest. CSS has no way to divide two shares but as the slope of an angle. */
@@ -88,6 +89,7 @@
     top: var(--space-tight);
     left: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     width: 100cqw;
     height: 100cqh;
     --share: var(--lit);
