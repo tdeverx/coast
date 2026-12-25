@@ -11,6 +11,7 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | `rail` | `boolean` |  | For a side that has a `Rail`: while it is closed a sliver stays, and the rest comes to that. Says whether the rail is there. |
 | `by` | `'slide' \| 'focus'` | `'slide'` | Along the top or the foot: slides in, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
+| `further` | `boolean` | `false` | Along a side whose `Side` has its `half` out: the blur and its dark reach twice as far in, on the same curve. Without it they end where they always do, and the half stands on the page as it is. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
 | `within` | `boolean` | `false` | It stands along the top or the foot of something smaller than the screen, like a strip or a panel. There it is as high as `stands` says and no wider than that, so a `falloff` runs out in it, over the room beside one control. |
 | `stands` | `number` | `0` | How high what stands on it is, in px, when that can be more than one control. |
@@ -38,3 +39,5 @@ To make something with its own shape out of the same blur, use `<Surface materia
 Under a `Caption` it comes `by="focus"`, in place and in unison with the words, and it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.
 
 Behind a side that has a [Rail](Rail.md), `rail` says whether that is there. While the side is closed a sliver of the strip stays, as wide as the ones along the top and the foot, and it widens into the whole as the side opens. It has no dark of its own, also with `shade`, and comes up over half of its width, so it never begins in a line. Such a strip follows a trailer on the page, which the others do not.
+
+Behind a side with its `half` out, `further` takes the blur and its dark twice as far in, on the same curve, so both columns stand on the same quiet ground. It moves there with the half, on push. Without it the half stands on the page as it is, and only what is glass in it keeps the page back.

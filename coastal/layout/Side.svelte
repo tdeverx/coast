@@ -31,7 +31,8 @@
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
   import { handKeys } from './keyboard';
-  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, children }: {
+  import { screen } from '../tokens/screen';
+  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, half, halved = true, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. The button for it is one of those `beside` the pill. Without this it stays, and what is beside it can be used meanwhile. */
     onclose?: () => void;
@@ -54,6 +55,10 @@
     page?: SidePage;
     /** One level further in, over the content or the page, which waits under it. Another `id` is further in again, and one it came past goes back. */
     deeper?: SidePage;
+    /** Its left half: a second column, as wide as the content and one gap from it, for what goes along with all of it. It comes and goes with the side, scrolls by itself, and stays as it is while a page or something deeper has the right. Not on a screen too narrow for two. */
+    half?: Snippet;
+    /** Brings the half in, and out again, while the side stays. */
+    halved?: boolean;
     children: Snippet;
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
@@ -112,7 +117,12 @@
       </div>
     </Fade></Fade></Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
-    {#if !runs}<Edge at="top" falloff="left" /><Edge at="bottom" falloff="left" />{/if}
+    {#if !runs}<div class="ends" class:wide={!!half && halved && !screen.narrow}><Edge at="top" falloff="left" /><Edge at="bottom" falloff="left" /></div>{/if}
+    <!-- The other half of the same side: it stands on a sheet like the content, runs out at the same two ends, and has no header of its own. -->
+    {#if half && !screen.narrow}<div class="half" inert={!open || !halved} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true })}><div class="whole" {@attach focus(() => halved)}><Plane past><Fade edge="top" late past much={runs}><Fade edge="bottom" late past much={runs}>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
+      <div class="column there" role="group" aria-label={`${label}, left half`} tabindex="0">{@render half()}</div>
+    </Fade></Fade></Plane></div></div>{/if}
     {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
@@ -147,6 +157,12 @@
   .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
   .end { inset-block: calc(var(--reach-blur) + var(--space-section) + var(--stands)) auto; height: var(--space-section); }
   .all, .level { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .ends { position: absolute; inset: 0; pointer-events: none; }
+  /* The strips at both ends run on over the half. */
+  .ends.wide { left: calc(-1 * (var(--size-panel) + var(--space-gap))); }
+  /* As wide as the side, and so far left of it that one gap lies between what stands in the two. It comes from as far again, so it is out of sight when the side is. On a screen too narrow for both there is none. */
+  .half { position: absolute; inset: 0 calc(100% - 2 * var(--space-edge) + var(--space-gap)) 0 auto; width: var(--width-side); visibility: hidden; translate: var(--width-side); }
+  .whole { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */
@@ -163,7 +179,7 @@
     visibility: hidden;
   }
   /* It is the `Swap` round it that comes and goes. */
-  .page { opacity: 1; visibility: inherit; }
+  .page, .there { opacity: 1; visibility: inherit; }
   .title { margin-block-end: var(--space-gap); }
   h2 { margin: 0; font: inherit; }
   /* A section runs past the margins by itself, as it does on the page. */

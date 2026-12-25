@@ -12,7 +12,7 @@
   import { resized } from '../materials/resized';
   import { useAside } from './aside.svelte';
   import { drawn, fade as fading } from '../materials/materials';
-  let { at, shown = true, rail, by = 'slide', shade = false, above = false, within = false, stands = 0, art, falloff }: {
+  let { at, shown = true, rail, by = 'slide', shade = false, further = false, above = false, within = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Brings it in, and out again. */
     shown?: boolean;
@@ -22,6 +22,8 @@
     by?: 'slide' | 'focus';
     /** Darkens along with the blur, for text to stand on. */
     shade?: boolean;
+    /** Along a side whose `Side` has its `half` out: the blur and its dark reach twice as far in, on the same curve. Without it they end where they always do, and the half stands on the page as it is. */
+    further?: boolean;
     /** For what stands above the player, along the bottom. */
     above?: boolean;
     /** It stands along the top or the foot of something smaller than the screen, like a strip or a panel. There it is as high as `stands` says and no wider than that, so a `falloff` runs out in it, over the room beside one control. */
@@ -51,7 +53,7 @@
   $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)}>
+<div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)} {@attach side && follow('--further', () => Number(further), 'push', '')}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
@@ -63,7 +65,7 @@
 </div>
 
 <style>
-  .edge { --stands: 0px; --here: 1; --whole: 1; --rail: 0; --wide: calc(var(--reach-side) + var(--space-section)); --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+  .edge { --stands: 0px; --here: 1; --whole: 1; --rail: 0; --further: 0; --wide: calc((1 + var(--further)) * var(--reach-side) + var(--space-section)); --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
   /* It goes on past the screen as far as everything else that a blur has to see there, so it never ends in sight, also when the spring lands. */
   [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }

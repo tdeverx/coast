@@ -18,6 +18,8 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
 | `page` | `SidePage` |  | Takes the place of the content, in and out of focus, under the same header. The content stays where it was, for when it is taken away again. |
 | `deeper` | `SidePage` |  | One level further in, over the content or the page, which waits under it. Another `id` is further in again, and one it came past goes back. |
+| `half` | `Snippet` |  | Its left half: a second column, as wide as the content and one gap from it, for what goes along with all of it. It comes and goes with the side, scrolls by itself, and stays as it is while a page or something deeper has the right. Not on a screen too narrow for two. |
+| `halved` | `boolean` | `true` | Brings the half in, and out again, while the side stays. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -68,3 +70,11 @@ Each page scrolls by itself and is made anew when it opens, so what is in it can
 What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`, and the one before to go back a step. So a button of the frame changes what is there, and a line in it goes further in.
 
 With a [Rail](Rail.md) it is never quite gone: a slim strip of what is in it stays while it is closed.
+
+A `half` is a second column to the left of the content: as wide as it, one gap from it, with the same top, the same foot and the same blurs at its ends, so the two read as one side. It has no header and no button of its own: what turns it on and off stands with the other buttons of the side, and sets `halved`. It comes and goes with the side on push, and with `halved` in place.
+
+```svelte
+<Side label="Your hub" open={hub} onclose={close} {half} halved={widgets}>…</Side>
+```
+
+The half scrolls by itself, because the two hold different lists and the right one changes into pages while the left one stays. A press in it that opens something hands that to `page` or `deeper`, so it shows on the right and the half stays where it was. On a screen too narrow for two columns there is no half: put a few of its pieces in the content there. Behind it, `<Edge further>` takes the blur under it too.

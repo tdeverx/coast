@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { open: true, label: 'Example' } };
+  export const about: About = { screen: true, base: { open: true, label: 'Example' }, more: [{ title: 'half', all: { 'With a left half': { halves: true }, 'And the blur under it': { halves: true, further: true } } }] };
 </script>
 <script lang="ts">
   import { Bar, Button, Edge, Frame, Side, Stack, type SidePage } from '../../index';
@@ -13,9 +13,10 @@
 </script>
 
 {#snippet content()}<Behind />{/snippet}
+{#snippet half()}<Stack><Lines /><Lines /></Stack>{/snippet}
 {#snippet inside()}<Lines />{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={options.open} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={options.open} further={options.halves && options.further && options.halved !== false} />{/snippet}
 {#snippet foot()}<Button icon="right" label="Deeper" onclick={() => (deeper = true)} />{/snippet}
-{#snippet hub()}<Side {...options} onclose={() => change('open', false)} {foot} footed={!deeper} deeper={deeper ? page : undefined} back={deeper ? () => (deeper = false) : undefined}><Stack><Lines /><Lines /></Stack></Side>{/snippet}
+{#snippet hub()}<Side {...options} half={options.halves ? half : undefined} onclose={() => change('open', false)} {foot} footed={!deeper} deeper={deeper ? page : undefined} back={deeper ? () => (deeper = false) : undefined}><Stack><Lines /><Lines /></Stack></Side>{/snippet}
 {#snippet pill()}<Bar>{#snippet end()}<Button icon="layers" label="Side" pressed={options.open} onclick={() => change('open', !options.open)} />{/snippet}</Bar>{/snippet}
 <Frame {content} {blur} {hub} {pill} />
