@@ -65,16 +65,27 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
     : scope.length ? sql`select id from works where id in (${sql.join(scope.map(id => sql`${id}::uuid`), sql`,`)})` : sql`select id from works where false`;
   const canAdvance=(episode:SQL,state:SQL)=>sql`not coalesce(${state}.dropped,false) and not coalesce(${state}.paused,false)
     and not (${rewatchFields(ownerId,episode,state).watched}) and ${episodeHasAiredForProgress(episode,metadataSource)}`;
-  return sql`with recursive
-  visibility as materialized (
-    select category,
-      social_visible(${ownerId}::uuid,${viewerId}::uuid,'collection',category) as collection_visible,
-      social_visible(${ownerId}::uuid,${viewerId}::uuid,'activity',category) as activity_visible,
-      social_visible(${ownerId}::uuid,${viewerId}::uuid,'progress',category) as progress_visible,
-      social_visible(${ownerId}::uuid,${viewerId}::uuid,'favourites',category) as favourites_visible,
-      social_visible(${ownerId}::uuid,${viewerId}::uuid,'ratings',category) as ratings_visible
-    from (select distinct category from works) categories
-  ), edges as (
+  // The links between a title and its parts. For a few titles they are looked up per title, since building every
+  // link in the library first costs about a second. Every other scope needs them all and builds them once.
+  const parentsOf=(id:SQL)=>sql`select parent_id from game_variants where game_id=${id} and kind is not null
+      union all select parent_id from media_relationships where child_id=${id} and kind in ('contains','collection','sequence')
+      union all select show_id from episodes where media_id=${id} and not is_special
+      union all select season_id from episodes where media_id=${id} and season_id is not null and not is_special
+      union all select show_id from seasons where media_id=${id}`;
+  const childrenOf=(id:SQL)=>sql`select game_id as child_id from game_variants where parent_id=${id} and kind is not null
+      union all select child_id from media_relationships where parent_id=${id} and kind in ('contains','collection','sequence')
+      union all select media_id from episodes where show_id=${id} and not is_special
+      union all select media_id from episodes where season_id=${id} and not is_special
+      union all select media_id from seasons where show_id=${id}`;
+  const closure = Array.isArray(scope) ? sql`assessment_roots(id) as (
+    ${seeds}
+    union select e.parent_id from assessment_roots r cross join lateral (${parentsOf(sql`r.id`)}) e
+  ), descendants(root,id) as (
+    select id,id from assessment_roots
+    union select d.root,e.child_id from descendants d cross join lateral (${childrenOf(sql`d.id`)}) e
+  ), edges as materialized (
+    select d.id as parent_id,e.child_id from (select distinct id from descendants) d cross join lateral (${childrenOf(sql`d.id`)}) e
+  )` : sql`edges as (
     select parent_id,game_id as child_id from game_variants where kind is not null
     union select parent_id,child_id from media_relationships where kind in ('contains','collection','sequence')
     union select show_id,media_id from episodes where not is_special
@@ -86,14 +97,24 @@ export function collectionCTE(ownerId: string | SQL, viewerId: string | SQL, sou
   ), descendants(root,id) as (
     select id,id from assessment_roots
     union select d.root,e.child_id from descendants d join edges e on e.parent_id=d.id
-  ), scoped_works as (select w.* from works w where exists(select 1 from descendants d where d.id=w.id)), observed_shows as materialized (
+  )`;
+  return sql`with recursive
+  visibility as materialized (
+    select category,
+      social_visible(${ownerId}::uuid,${viewerId}::uuid,'collection',category) as collection_visible,
+      social_visible(${ownerId}::uuid,${viewerId}::uuid,'activity',category) as activity_visible,
+      social_visible(${ownerId}::uuid,${viewerId}::uuid,'progress',category) as progress_visible,
+      social_visible(${ownerId}::uuid,${viewerId}::uuid,'favourites',category) as favourites_visible,
+      social_visible(${ownerId}::uuid,${viewerId}::uuid,'ratings',category) as ratings_visible
+    from (select distinct category from works) categories
+  ), ${closure}, scoped_works as (select w.* from works w where exists(select 1 from descendants d where d.id=w.id)), observed_shows as materialized (
     select distinct e.show_id as id from episodes e join tracking_state t on t.media_id=e.media_id and t.user_id=${ownerId}
     where not e.is_special${scopedParent(sql`e.show_id`)} and (t.watched or t.position_seconds>0)
   ), active_shows as materialized (
-    select observed.id from observed_shows observed where exists(
+    select observed.id from observed_shows observed cross join lateral (
       select 1 from episodes remaining left join tracking_state rt on rt.media_id=remaining.media_id and rt.user_id=${ownerId}
       where remaining.show_id=observed.id and not remaining.is_special
-        and ${canAdvance(sql`remaining.media_id`,sql`rt`)})
+        and ${canAdvance(sql`remaining.media_id`,sql`rt`)} limit 1) one
   ), observed_albums as materialized (
     select distinct r.parent_id as id from media_relationships r join music_works mw on mw.id=r.child_id
     where r.kind='contains'${scopedParent(sql`r.parent_id`)} and mw.kind='track' and (
