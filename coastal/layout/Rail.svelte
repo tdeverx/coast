@@ -46,7 +46,7 @@
     page?: SidePage;
     /** The `id` of the one on the strip that the page is of. It stands next to that. */
     from?: string;
-    /** The way back, for a page that came out of another. */
+    /** The way back, for a page that came out of another. Only such a page has its title over it: what the first one is about stands right beside it. */
     back?: () => void;
     /** Someone wants the page gone: a press beside it, or Escape. */
     onclose?: () => void;
@@ -62,9 +62,9 @@
   const said = $derived([...notes, ...foot, ...(last ? [last] : [])].find(({ id }) => id === at?.id));
   // The strip shows the face or the icon already, and a pill its number. What it says is only the words.
   const words = (note: NoteContent): NoteContent => ({ ...note, sign: undefined, actions: undefined, open: undefined, news: note === last ? undefined : note.news });
-  type Now = { id: string; note?: NoteContent; page?: SidePage };
+  type Now = { id: string; note?: NoteContent; page?: SidePage; /** It came out of another, so it says what it is. */ deep?: boolean };
   /** The page goes before what is pointed at, so nothing changes under whoever is using it. */
-  const now = $derived<Now | undefined>(page ? { id: `page ${page.id}`, page } : said && { id: reads(words(said)), note: words(said) });
+  const now = $derived<Now | undefined>(page ? { id: `page ${page.id}`, page, deep: !!back } : said && { id: reads(words(said)), note: words(said) });
   const puts = (id?: string) => id !== undefined && (last?.id === id || foot.some((note) => note.id === id));
   /** Where each of them stands, for as long as it exists. */
   const nodes = new Map<string, HTMLElement>();
@@ -115,7 +115,7 @@
     look: Attachment<HTMLElement> = (node) => {
       const read = () => {
         const more = (node.firstElementChild as HTMLElement).offsetHeight - node.clientHeight;
-        this.head = parseFloat(getComputedStyle(node.firstElementChild!).paddingBlockStart) || 0;
+        this.head = px(node, '--size-control') + 2 * px(node, '--space-nest');
         this.long = more > 1; this.up = node.scrollTop > 1; this.down = more - node.scrollTop > 1;
       };
       const still = resized(read, node, node.firstElementChild!);
@@ -178,13 +178,13 @@
 
 {#snippet says(it: Says)}
   {#if it.made && it.shown}<div class="says" data-lg-live bind:this={it.box} role={page ? 'dialog' : undefined} tabindex="-1" aria-label={it.now?.page?.title} aria-hidden={!it.now?.page} inert={!it.here || !page} {@attach it.begin} {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => it.here, 'push', { gone: it.gone })}>
-    <Surface material="glass" size="panel" shape="pill" nest fit><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => it.here && !!it.now?.page, 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={it.here ? it.shown.id : 'nothing'} what={it.here ? it.shown : { id: 'nothing' }} fit>{#snippet children({ note, page }, here)}
+    <Surface material="glass" size="panel" shape="pill" nest fit><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => it.here && !!it.now?.page, 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={it.here ? it.shown.id : 'nothing'} what={it.here ? it.shown : { id: 'nothing' }} fit>{#snippet children({ note, page, deep }, here)}
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
+        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} class:deep role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
         {#if it.long && here && !runs}<div class="end" data-corner><Edge at="top" by="focus" within stands={it.head} shown={it.up} /></div>{/if}
-        <Plane><div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div></Plane>
+        {#if deep}<Plane><div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div></Plane>{/if}
       </div>{/if}
     {/snippet}</Swap></div>
     {#if it.long && !runs}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
@@ -228,7 +228,8 @@
   /* It goes on to the edge of the glass on every side, under the title too, and ends nowhere before that. */
   .ends { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; margin: calc(-1 * var(--space-nest)); }
   .body { min-height: 0; }
-  .body > div { padding: calc(var(--size-control) + 2 * var(--space-nest)) var(--space-nest) var(--space-nest); }
+  .body > div { padding: var(--space-nest); }
+  .deep > div { padding-block-start: calc(var(--size-control) + 2 * var(--space-nest)); }
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */
   .long > div { overflow: visible clip; }
