@@ -5,11 +5,13 @@ import { friends, household, people, party as film, type Person } from '../share
 export type Way = { id: string; name: string; line: string; shape: 'edge' | 'panel' };
 /** Taylor's pick, 25 December: people inside the sidebar. A mini sidebar opens the same thing as a panel. */
 export const ways: Way[] = [
-  { id: 'full', name: 'Full sidebar', line: 'The party sits on top of the usual sidebar. An invite is a small row, and grows once you are in.', shape: 'edge' },
+  { id: 'full', name: 'Full sidebar', line: 'The party sits on top of the usual sidebar. An invite is a small row, and a party you are going to is a tall card.', shape: 'edge' },
   { id: 'mini', name: 'Mini sidebar', line: 'The same party in a glass panel beside the strip, and nothing else in it.', shape: 'panel' }
 ];
-/** The one page this demo adds to the app. */
-const room: Extra = { kind: 'extra', id: 'everyone', name: 'Everyone' };
+/** The one page this demo adds to the sidebar. */
+const more: Extra = { kind: 'extra', id: 'party', name: 'Party' };
+/** A party you have already said yes to. */
+export const planned = { title: 'understory', when: 'Tomorrow at 20:00', people: ['wren', 'mira', 'ana'] };
 const order = ['joss', 'devi', 'mira', 'ana', 'wren', 'oskar', 'bea', 'rowan', 'june', 'sol', 'pip', 'theo'];
 export const someone = (id: string): Person => people[id] ?? household.find(p => p.id === id)!;
 
@@ -17,7 +19,8 @@ export class Party extends Coast {
   way = $state(ways[0]);
   here = $state<string[]>([...film.people]);
   asked = $state<string[]>([]);
-  whole = $state(false);
+  /** Still going to the planned one. */
+  going = $state(true);
   at = $state(41 * 60 + 8);
   echo = $state('');
   /** The cell under the header, so the picture knows where to land and where to leave from. */
@@ -36,12 +39,11 @@ export class Party extends Coast {
   /** Fill the room to this many, counting you. */
   fill(n: number) { this.#stopAsking(); this.here = order.filter(x => x !== this.profile).slice(0, n - 1); }
   react(e: string) { clearTimeout(this.#echo); this.echo = ''; if (e) this.#echo = setTimeout(() => this.echo = e, 1400); }
-  get seeing() { return this.whole || this.app.now.page.kind === 'extra'; }
-  /** Open the room, or put it away if it is already there. */
-  see(event?: Event) { if (this.seeing) { if (this.whole) this.whole = false; else this.app.back(); } else this.full(room, event); }
-  override leave() { this.joined = false; this.whole = false; this.#stopAsking(); if (this.app.now.page.kind === 'extra') this.app.back(); if (this.side.now.page.kind === 'party') this.side.home(); }
+  /** The fuller party: reactions, up next and who to ask. It changes the sidebar's page, like Activity does. */
+  see(event?: Event) { if (this.side.now.page.kind === 'extra') this.side.back(); else this.side.go(more, event, 'focus'); }
+  override leave() { this.joined = false; this.#stopAsking(); if (['party', 'extra'].includes(this.side.now.page.kind)) this.side.home(); }
   /** Back to the invite, as if nothing had happened. */
-  again() { this.leave(); this.app.home(); this.side.home(); this.right = false; this.here = [...film.people]; this.setBusy(true); this.reacted = {}; this.at = 41 * 60 + 8; }
+  again() { this.leave(); this.app.home(); this.side.home(); this.right = false; this.going = true; this.here = [...film.people]; this.setBusy(true); this.reacted = {}; this.at = 41 * 60 + 8; }
   #stopAsking() { for (const t of this.#waits.values()) clearTimeout(t); this.asked = []; }
   override stop() { super.stop(); clearInterval(this.#clock); clearTimeout(this.#echo); this.#stopAsking(); }
 }

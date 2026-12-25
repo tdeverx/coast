@@ -1,4 +1,4 @@
-<!-- Everyone in the party as circles. In a big room the friends who could come wait round the edge. -->
+<!-- Everyone in the party as circles. -->
 <script lang="ts">
   import Drift from '../../system/Drift.svelte'; import Icon from '../../components/internal/Icon.svelte'; import type { Ring } from '../../system/drift'; import { useMoves } from '../../system/feel'; import { party as film, titles, wide } from '../shared/data'; import { someone, useParty } from './party.svelte';
   let { room = false, small = false, onring }: { room?: boolean; small?: boolean; onring?: (r: Ring, over: boolean) => void } = $props(); const party = useParty(), moves = useMoves();

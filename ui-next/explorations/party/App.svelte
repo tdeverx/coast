@@ -1,5 +1,5 @@
 <!-- Everyday Coast's frame with a party in it. The places, search, pill, slim bar and pages are the everyday demo's own;
-     the right side, and the page of everyone, are this demo's. -->
+     the right side is this demo's. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte';
@@ -7,7 +7,7 @@
   import Button from '../../components/Button.svelte'; import Label from '../../components/Label.svelte';
   import { setHub, setNav, type Nav, type Page as Side } from '../sidebar/system/hub.svelte';
   import { setCoast, type Page } from '../demo/coast.svelte'; import { Party, ways } from './party.svelte';
-  import Places from '../demo/frame/Places.svelte'; import Command from '../demo/frame/Command.svelte'; import Pill from '../demo/frame/Pill.svelte'; import PartySide from './Side.svelte'; import Everyone from './Everyone.svelte'; import Rail from '../demo/frame/Rail.svelte'; import Picker from '../demo/frame/Picker.svelte'; import Controls from './Controls.svelte'; import AppPage from '../demo/pages/AppPage.svelte';
+  import Places from '../demo/frame/Places.svelte'; import Command from '../demo/frame/Command.svelte'; import Pill from '../demo/frame/Pill.svelte'; import PartySide from './Side.svelte'; import Rail from '../demo/frame/Rail.svelte'; import Picker from '../demo/frame/Picker.svelte'; import Controls from './Controls.svelte'; import AppPage from '../demo/pages/AppPage.svelte';
   const coast = new Party(), moves = makeMoves(feels.push), query = new URLSearchParams(location.search);
   setCoast(coast); setHub(coast); setMoves(() => moves); onDestroy(() => coast.stop());
   // The exploration parts ask for sidebar pages. Out here the same things open as full pages.
@@ -25,7 +25,7 @@
 </script>
 <svelte:window bind:innerWidth={width} onhashchange={() => coast.way = ways.find(t => t.id === location.hash.slice(1)) ?? coast.way} />
 <div class="demo" class:mini={coast.way.shape === 'panel'} style={moves.css} style:--slide={phone ? '0px' : `${coast.amount.left * (SIDE - 24)}px`} style:--shift={`${L}px`} style:--right={`${R}px`} style:--room={`calc(100vw - 2 * var(--page) - ${L + R}px)`} style:--middle={`${middle}px`} style:--l={coast.amount.left} style:--r={coast.amount.right}>
-  <main inert={phone && (coast.left || coast.right) || coast.picking}><Pages trail={coast.app} solid onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'extra'}<Everyone {phone} />{:else}<AppPage {page} {phone} />{/if}{/snippet}</Pages></main>
+  <main inert={phone && (coast.left || coast.right) || coast.picking}><Pages trail={coast.app} solid onscroll={y => top = y}>{#snippet children(page)}<AppPage {page} {phone} />{/snippet}</Pages></main>
   {#if top > 24}<div class="haze"><ProgressiveBlur edge="top" size="100%" radius={12} steps={3} tint="black" tintOpacity={.5} /></div>{/if}
   <header class="corner" inert={coast.picking}>
     {#if coast.app.deep}<span in:moves.pop><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => coast.app.back()} /></span>{/if}

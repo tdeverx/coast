@@ -6,16 +6,16 @@ Run: `EXPLORATION=party bun run --bun vite --config ui-next/explorations/vite.co
 Add `#full` or `#mini` for a sidebar. The sliders button beside them fills the party up to 13.
 
 ## What Taylor picked (25 December)
-- An invite is a small row like every other cell. In a party, or going to a planned one, it is the big picture cell. (A planned party is not in this demo.)
-- Full sidebar: header, party cell, everyone as circles, See more, then the usual sidebar. No reactions or up next.
+- An invite is a small row like every other cell. A party you said yes to is a tall card that stands out (`Planned.svelte`).
+- In a party there is no big card: header, everyone's heads, then the usual bar with Leave, and See more as the same bar. No reactions or up next. In the full sidebar the usual rows follow.
 - Mini sidebar: the same in a glass panel beside the strip, only as tall as the party.
-- See more opens the same thing as a page, with more on it.
+- See more changes the sidebar's page, the way Activity and Settings do (`More.svelte`): heads, the bar, reactions, up next and asking people in. In the mini sidebar that happens inside the panel; it never opens the full sidebar. There is no full page.
 
-The three first takes (Soft edge, Panel, Whole screen) are in this folder's history. `whole` in `Side.svelte` and `Everyone.svelte` is left from the last one and nothing opens it.
+The first takes (Soft edge, Panel, Whole screen) and the page of everyone are in this folder's history. `Circles.svelte` can still draw that page's ring (`room`); nothing asks for it.
 
 ## Where things are
-- `Side.svelte`: the pill, sidebar and whole screen as one shape, and the picture that travels with it. Drag it to the right to put it back in the pill.
-- `Cell.svelte`: invited or joined. `Home.svelte`: what is under it. `Everyone.svelte`: the room. `Circles.svelte`: who the circles are.
+- `Side.svelte`: the pill and sidebar as one shape, and the picture that travels with it. Drag it to the right to put it back in the pill.
+- `Cell.svelte`: the bar, invited or joined. `Home.svelte`: what is under it. `Circles.svelte`: who the circles are.
 - `party.svelte.ts`: who is in, who is asked, which take. Extends the everyday demo's `Coast`.
 - General, nothing from Coast in them: `system/Grown.svelte` (glass that can be any size), `system/Drift.svelte` and `system/drift.ts` (circles that settle).
 
