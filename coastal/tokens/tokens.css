@@ -60,6 +60,7 @@
   --opacity-shade: 60%;   /* darkening what is behind, and how much there is of quiet text and of what is held down */
   --opacity-rest: 70%;    /* text and icons in anything you can press */
   --opacity-off: 40%;     /* the same, when it cannot be used now or is busy */
+  --opacity-line: 40%;    /* the line that sets two groups apart, nothing else */
   --opacity-shimmer: 20%; /* how much brighter the ink is where the shimmer passes */
 
   /* Focus */
