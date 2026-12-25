@@ -2,11 +2,11 @@
 import { Coast, useCoast, type Extra } from '../demo/coast.svelte';
 import { friends, household, people, party as film, type Person } from '../shared/data';
 
-export type Way = { id: string; name: string; line: string; shape: 'edge' | 'panel'; everyone: 'page' | 'inside' | 'whole'; invite: 'tile' | 'row' };
+export type Way = { id: string; name: string; line: string; shape: 'edge' | 'panel' };
+/** Taylor's pick, 25 December: people inside the sidebar. A mini sidebar opens the same thing as a panel. */
 export const ways: Way[] = [
-  { id: 'edge', name: 'Soft edge', line: 'The pill opens into the usual sidebar, with no hard edge. Everyone has a page of their own.', shape: 'edge', everyone: 'page', invite: 'tile' },
-  { id: 'panel', name: 'Panel', line: 'The pill stays one piece of glass and grows into a floating panel. Everyone is inside it.', shape: 'panel', everyone: 'inside', invite: 'row' },
-  { id: 'whole', name: 'Whole screen', line: 'The pill opens the sidebar, and the sidebar opens again to fill the screen. Leave never moves.', shape: 'edge', everyone: 'whole', invite: 'tile' }
+  { id: 'full', name: 'Full sidebar', line: 'The party sits on top of the usual sidebar. An invite is a small row, and grows once you are in.', shape: 'edge' },
+  { id: 'mini', name: 'Mini sidebar', line: 'The same party in a glass panel beside the strip, and nothing else in it.', shape: 'panel' }
 ];
 /** The one page this demo adds to the app. */
 const room: Extra = { kind: 'extra', id: 'everyone', name: 'Everyone' };
@@ -38,7 +38,7 @@ export class Party extends Coast {
   react(e: string) { clearTimeout(this.#echo); this.echo = ''; if (e) this.#echo = setTimeout(() => this.echo = e, 1400); }
   get seeing() { return this.whole || this.app.now.page.kind === 'extra'; }
   /** Open the room, or put it away if it is already there. */
-  see(event?: Event) { if (this.seeing) { if (this.whole) this.whole = false; else this.app.back(); } else if (this.way.everyone === 'whole') this.whole = true; else this.full(room, event); }
+  see(event?: Event) { if (this.seeing) { if (this.whole) this.whole = false; else this.app.back(); } else this.full(room, event); }
   override leave() { this.joined = false; this.whole = false; this.#stopAsking(); if (this.app.now.page.kind === 'extra') this.app.back(); if (this.side.now.page.kind === 'party') this.side.home(); }
   /** Back to the invite, as if nothing had happened. */
   again() { this.leave(); this.app.home(); this.side.home(); this.right = false; this.here = [...film.people]; this.setBusy(true); this.reacted = {}; this.at = 41 * 60 + 8; }

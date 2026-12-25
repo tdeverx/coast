@@ -4,16 +4,18 @@
   import { untrack } from 'svelte'; import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte'; import Grown, { between, type Box } from '../../system/Grown.svelte'; import Pages from '../../system/Pages.svelte'; import { Spring } from '../../system/spring.svelte'; import { reduced } from '../../system/feel';
   import { setNav, type Nav } from '../sidebar/system/hub.svelte'; import HubPage from '../demo/hub/HubPage.svelte'; import { large } from '../demo/heroes'; import { party as film } from '../shared/data'; import Home from './Home.svelte'; import Everyone from './Everyone.svelte'; import { useParty } from './party.svelte';
   let { phone }: { phone: boolean } = $props(); const party = useParty(), nav = party.side as unknown as Nav; setNav(nav); let W = $state(innerWidth), H = $state(innerHeight), top = $state(0), el = $state<HTMLElement>();
-  const feel = { response: .5, bounce: .16 }, open = new Spring<number>(0, feel), inside = new Spring<number>(0, { response: .6, bounce: .1 }), whole = new Spring<number>(0, { response: .56, bounce: .06 });
+  const feel = { response: .5, bounce: .16 }, open = new Spring<number>(0, feel), inside = new Spring<number>(0, { response: .6, bounce: .1 }), whole = new Spring<number>(0, { response: .56, bounce: .06 }), tall = new Spring<number>(200, { response: .5, bounce: .1 }); let inner = $state(0);
+  // The panel is as tall as the party in it; a page opened inside it gets the full height.
+  $effect(() => { const most = H - 32, to = party.side.now.page.kind === 'home' && inner ? Math.min(most, inner) : most; untrack(() => tall.set(to, { instant: reduced() || open.current < .05 })); });
   const follow = (s: Spring<number>, on: boolean) => untrack(() => s.set(on ? 1 : 0, { instant: reduced() }));
   $effect(() => { void follow(open, party.right); }); $effect(() => { void follow(whole, party.whole && party.right); });
   $effect(() => { const on = party.joined; untrack(() => inside.set(on ? 1 : 0, { instant: reduced() || !party.right })); });
-  $effect(() => { const v = Math.max(0, Math.min(1, open.current)); untrack(() => party.amount.right = v); });
+  $effect(() => { const v = Math.max(0, Math.min(1, open.current)); untrack(() => party.amount.right = panel ? Math.min(.9, v) : v); });
   $effect(() => { if (!party.right) { party.unfolded = false; party.whole = false; if (party.amount.right < .01 && party.side.deep) { party.side.home(); party.side.still = true; } } });
   const o = $derived(open.current), k = $derived(Math.max(0, Math.min(1, o))), w = $derived(Math.max(0, Math.min(1, whole.current))), j = $derived(Math.max(0, inside.current));
-  const panel = $derived(party.way.shape === 'panel'), pad = $derived(phone ? 8 : 16), wide = $derived(phone ? W - (panel ? 16 : 0) : panel ? 392 : 408), over = $derived(phone || panel ? 0 : 160), edge = $derived(phone ? 16 : 20);
+  const panel = $derived(party.way.shape === 'panel' && !phone), pad = 16, strip = 68, wide = $derived(phone ? W : panel ? 392 : 408), over = $derived(phone || panel ? 0 : 160), edge = $derived(phone ? 16 : 20);
   const pill = $derived<Box>({ x: W - edge - party.pill, y: edge, w: party.pill, h: 48, r: 24 }), full = $derived<Box>({ x: 0, y: 0, w: W, h: H, r: 0 });
-  const hub = $derived<Box>(panel ? { x: W - wide - pad, y: pad, w: wide, h: H - 2 * pad, r: 34 } : { x: W - wide - over, y: 0, w: wide + over, h: H, r: 0 });
+  const hub = $derived<Box>(panel ? { x: W - wide - pad - strip, y: pad, w: wide, h: tall.current, r: 34 } : { x: W - wide - over, y: 0, w: wide + over, h: H, r: 0 });
   const box = $derived(between(between(pill, hub, o), full, w));
   // The one picture. Without a party there is nothing to carry.
   const home = $derived(party.side.now.page.kind === 'home'), settled = $derived(o > .995 && j < .004);
@@ -35,9 +37,9 @@
   {#if !panel}<div class="veil" class:phone style:opacity={1}>{#if !phone}<ProgressiveBlur edge="right" size="100%" radius={16} steps={5} trimBands /><ProgressiveBlur edge="right" size="100%" radius={0} tint="black" tintOpacity={.9} />{/if}</div>{/if}
   {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" style:object-position={`${50 - 38 * Math.min(1, j) * k * (1 - w)}% 50%`} /></div>{/if}
   {#if w > .01}<div class="room" style:opacity={Math.max(0, w * 1.7 - .7)} inert={!party.whole}><Everyone {phone} whole /></div>{#if !phone}<i class="side" style:opacity={w}></i>{/if}{/if}
-  <div class="column" class:boxed={panel} inert={phone && party.whole} style:left={`${W - wide - (panel ? pad : 0)}px`} style:top={`${panel ? pad : 0}px`} style:width={`${wide}px`} style:height={`${panel ? H - 2 * pad : H}px`} style:--hub-width={`${wide}px`} style:opacity={phone ? Math.min(1, Math.max(0, (k - .2) * 2)) * (1 - w) : k > .98 ? 1 : Math.max(0, (k - .2) * 1.6)}>
-    <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'home'}<div class="content"><Home {bare} /></div>{:else}<HubPage {page} />{/if}{/snippet}</Pages>
-    {#if top > 6}<div class="lip"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="lip shade"></div>{/if}<div class="lip low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div>
+  <div class="column" class:boxed={panel} inert={phone && party.whole} style:left={`${W - wide - (panel ? pad + strip : 0)}px`} style:top={`${panel ? pad : 0}px`} style:width={`${wide}px`} style:height={`${panel ? hub.h : H}px`} style:--hub-width={`${wide}px`} style:opacity={phone ? Math.min(1, Math.max(0, (k - .2) * 2)) * (1 - w) : k > .98 ? 1 : Math.max(0, (k - .2) * 1.6)}>
+    <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'home'}<div class="content" bind:offsetHeight={inner}><Home {bare} mini={panel} /></div>{:else}<HubPage {page} />{/if}{/snippet}</Pages>
+    {#if top > 6}<div class="lip"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="lip shade"></div>{/if}{#if !panel || inner > H - 32 || party.side.now.page.kind !== 'home'}<div class="lip low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div>{/if}
   </div>
 </Grown>{/if}
 <style>
@@ -45,6 +47,6 @@
   .art { position: absolute; overflow: hidden; mask-composite: intersect; pointer-events: none; } .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .room { position: absolute; inset: 0; } .side { position: absolute; inset: 0 0 0 auto; width: 560px; background: linear-gradient(to left, rgb(0 0 0 / .72) 45%, transparent); pointer-events: none; }
   .column { position: absolute; overflow: hidden; --hub-gutter: 24px; } .boxed { border-radius: 34px; --hub-gutter: 16px; } @media (max-width: 767px) { .column { --hub-gutter: 16px; } }
-  .content { display: grid; gap: var(--group-gap); align-content: start; padding: 24px var(--hub-gutter) 104px; min-width: 0; } .boxed .content { padding-top: 16px; } .content > :global(*) { min-width: 0; }
+  .content { display: grid; gap: var(--group-gap); align-content: start; padding: 24px var(--hub-gutter) 104px; min-width: 0; } .boxed .content { padding-block: 16px; } .content > :global(*) { min-width: 0; }
   .lip { position: absolute; inset: 0 0 auto; height: 76px; pointer-events: none; z-index: 1; } .low { inset: auto 0 0; height: 72px; } .shade { background: linear-gradient(rgb(0 0 0 / .5), transparent); mask-image: linear-gradient(to left, #000 72%, transparent); }
 </style>

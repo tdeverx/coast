@@ -1,10 +1,10 @@
-<!-- The party, asked or joined: one cell that never leaves its place under the header. Joining lets its picture out
+<!-- The party, asked or joined: one cell that never leaves its place under the header. A small row like the others while it is an invite, big once you are in. Joining lets its picture out
      to fill the top of the sidebar; leaving brings it back. -->
 <script lang="ts">
   import Plate from '../shared/Plate.svelte'; import Button from '../../components/Button.svelte'; import { useMoves } from '../../system/feel'; import { party as film, titles } from '../shared/data'; import { clock, useNav } from '../sidebar/system/hub.svelte'; import { time, useParty } from './party.svelte';
   let { bare }: { /** Its picture is somewhere else right now. */ bare: boolean } = $props();
-  const party = useParty(), nav = useNav(), moves = useMoves(), name = titles[film.title].name; const row = $derived(party.way.invite === 'row');
-  const press = (e: MouseEvent) => { if (!party.joined) nav.go({ kind: 'party' }, e); else if (party.way.everyone === 'inside') nav.go({ kind: 'title', id: film.title }, e); else party.see(e); };
+  const party = useParty(), nav = useNav(), moves = useMoves(), name = titles[film.title].name; const row = $derived(!party.joined);
+  const press = (e: MouseEvent) => { if (!party.joined) nav.go({ kind: 'party' }, e); else party.see(e); };
   const when = $derived(party.joined ? time(party.at) : party.invite?.seconds ? clock(party.invite.seconds) : 'Now');
 </script>
 <div class="cell" class:slim={row} class:joined={party.joined} class:bare bind:this={party.cell}><Plate art={film.title} fade={row ? 'end' : 'none'} radius="24px" label={party.joined ? `${name}, ${party.with}` : `${name}, ${party.invite?.text}`} onclick={press}><div class="in">
