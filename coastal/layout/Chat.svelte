@@ -260,7 +260,8 @@
 
   const there = $derived((up || rows.length > 0) && !(aside && screen.narrow));
   const risen = (id: string) => { if (rows.some(({ line, rises }) => rises && line.id === id)) rows = rows.filter(({ line }) => line.id !== id); };
-  const stands = (id: string) => { rows = rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
+  /** Said again with less movement, for a line that already does, so then nothing changes. */
+  const stands = (id: string) => { if (rows.some((row) => row.line.id === id && row.up && !row.still)) rows = rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
   /** The pill has stepped aside, and what is said stands at the edge by itself. */
   let away = $state(untrack(() => !up));
   // It waits for what is still one with it. Once gone it stays gone, whoever leaves after that.
