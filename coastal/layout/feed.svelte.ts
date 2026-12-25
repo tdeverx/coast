@@ -101,7 +101,8 @@ export class Feed {
   #was = 0;
   joined = (id: string) => { this.rows = this.rows.filter(({ line, out }) => out || line.id !== id); };
   risen = (id: string) => { if (this.rows.some(({ line, rises }) => rises && line.id === id)) this.rows = this.rows.filter(({ line }) => line.id !== id); };
-  stands = (id: string) => { this.rows = this.rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
+  /** Only one that does not stand yet: a row that already does would be written again, and with no motion that never ends. */
+  stands = (id: string) => { if (this.rows.some((row) => row.line.id === id && row.up && !row.still)) this.rows = this.rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
   /** Something stands on its way out, or goes there. */
   tall = $derived(this.rows.some(({ rises }) => rises) || this.rows.reduce((sum, { line }) => sum + (this.highs[line.id] ?? 0), 0) - this.sight.sunk > this.room.high - this.room.last);
 
