@@ -1,6 +1,6 @@
 <!-- The small player and the way it opens and closes. The pill in its corner is the same one as everywhere, with the hub it opens. -->
 <script lang="ts">
-  import { Bar, Button, Edge, Frame, Hero, Icon, Card, Page, Player, Section, Stack, Surface, Text, lasts, type NoteContent } from '../../coastal';
+  import { Dock, Button, Edge, Frame, Hero, Icon, Card, Page, Player, Section, Stack, Surface, Text, lasts, type NoteContent } from '../../coastal';
   import { FrameRate } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import { Hub } from '../hub/sidebar.svelte';
@@ -36,7 +36,7 @@
 {/snippet}
 
 {#snippet bar()}
-  <Bar leave={hub.open ? hub.rest : wide} shown={!hub.over && !over}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Dock at="top" leave={hub.open ? hub.rest : wide} shown={!hub.over && !over}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} first={playback.row} />{/snippet}

@@ -11,7 +11,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `aside` | `boolean` |  | The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. |
 | `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
 | `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
-| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. |
+| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
 | `onplay` | `() => void` | required | Plays or pauses. |
 | `onskip` | `() => void` |  | On to the next one. Only for a song. |
@@ -50,4 +50,4 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
 - `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.
-- `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. With a `sky` that takes the place of the picture.
+- `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. It opens out by itself to say so, on a phone too. With a `sky` that takes the place of the picture.

@@ -3,6 +3,7 @@ import { Automations } from '../automations/automations.svelte';
 import { Queue } from '../automations/queue.svelte';
 import { lasts, type NoteContent } from '../../coastal';
 import { from, type Title } from '../for-you/media';
+import { linkOf, renewed, type Invite } from '../people/joining';
 import { People } from '../people/people.svelte';
 import { another } from './mine.svelte';
 
@@ -41,7 +42,36 @@ export class Running {
   drop(id: string) { this.failed = this.failed.filter((one) => one.id !== id); }
   /** Jellyfin stopped answering. */
   down = $state(false);
-  invites = $state([{ id: 'film', name: 'Film club', group: 'friends', used: 2, of: 5, until: '31 December' }, { id: 'cousins', name: 'Cousins', group: 'family', used: 0, of: 3, until: 'Sunday' }]);
+  /** Every invite that went out, the newest first. What each can be is in `people/joining.ts`. */
+  invites = $state<Invite[]>([
+    { id: 'cousins', name: 'Cousins', group: 'family', account: 'managed', member: '90 days', used: 0, of: 3, until: 'Sunday', soon: true, by: 'rowan', joined: [] },
+    { id: 'film', name: 'Film club', group: 'friends', account: 'choice', member: '', used: 2, of: 5, until: '31 December', soon: true, by: 'morgan', joined: [{ name: 'Joss', state: 'ready', id: 'joss' }, { name: 'Devi', state: 'ready', id: 'devi' }] },
+    { id: 'books', name: 'Book club', group: 'members', account: 'managed', member: '', used: 3, of: 6, until: '23 January', by: 'morgan', joined: [{ name: 'ada', state: 'setting' }, { name: 'noor', state: 'failed' }, { name: 'ines', state: 'look' }] },
+    { id: 'work', name: 'Mira', group: 'members', account: 'coast', member: '365 days', used: 1, of: 1, until: '2 December', by: 'joss', joined: [{ name: 'Mira', state: 'ready', id: 'mira' }] },
+    { id: 'summer', name: 'Summer guests', group: 'members', account: 'managed', member: '30 days', used: 1, of: 4, until: '31 August', over: true, by: 'morgan', joined: [{ name: 'tove', state: 'gone' }] },
+    { id: 'neighbours', name: 'Neighbours', group: 'friends', account: 'choice', member: '', used: 0, of: 2, until: '7 January', back: true, by: 'rowan', joined: [] },
+  ]);
+  /** New ones, each with its link. The links are only ever handed back here, once. */
+  invite(what: Omit<Invite, 'id' | 'used' | 'joined' | 'by'>, links: number): string[] {
+    for (let i = 0; i < links; i++) this.invites.unshift({ ...what, id: another('invite'), used: 0, joined: [], by: this.people.you });
+    this.people.wrote(what.name, links > 1 ? `${links} invites, for ${this.people.group(what.group)!.name}` : `Invite, for ${this.people.group(what.group)!.name}`);
+    return Array.from({ length: links }, () => linkOf());
+  }
+  /** Stops working from now on. Whoever joined with it stays. */
+  takeBack(invite: Invite) { this.invites.find(({ id }) => id === invite.id)!.back = true; this.people.wrote(invite.name, 'Invite taken back'); }
+  /** The old link stops, and a new one is good for what was left. Hands back the new link, once. */
+  renew(invite: Invite): string {
+    const [old, next] = renewed($state.snapshot(invite) as Invite, another('invite'));
+    this.invites = this.invites.flatMap((one) => (one.id === invite.id ? [next, old] : [one]));
+    this.people.wrote(invite.name, 'New link for the invite');
+    return linkOf();
+  }
+  /** An admin looked whether Jellyfin made the account: it is there and theirs, or it is not and Coast tries again. */
+  looked(invite: Invite, name: string, there: boolean) {
+    const one = this.invites.find(({ id }) => id === invite.id)?.joined.find((one) => one.name === name);
+    if (one) one.state = 'setting';
+    this.people.wrote(name, there ? 'Found in Jellyfin' : 'Not in Jellyfin, trying again');
+  }
   told = $state([{ id: 'away', title: 'Away on Saturday', line: 'From 9:00 for an hour or two', loud: false }]);
   /** What it found in a service and could not place. */
   lost = $state.raw([{ id: 'one', name: 'low.sun.2023.directors.cut', on: 'jellyfin' }, { id: 'two', name: 'Tide (short)', on: 'trakt' }]);

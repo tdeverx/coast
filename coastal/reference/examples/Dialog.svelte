@@ -11,7 +11,7 @@
   };
 </script>
 <script lang="ts">
-  import { Bar, Button, Cell, Cells, Dialog, Field, Frame, Stack, Switch, Text } from '../../index';
+  import { Button, Cell, Cells, Dialog, Dock, Field, Frame, Stack, Switch, Text } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import type { Shown } from '../examples';
   let { options, change }: Shown = $props();
@@ -38,5 +38,5 @@
     {/snippet}
   </Dialog>
 {/snippet}
-{#snippet bar()}<Bar>{#snippet end()}<Button icon="layers" label="Dialog" opens="dialog" onclick={() => change('open', true)} />{/snippet}</Bar>{/snippet}
+{#snippet bar()}<Dock at="top">{#snippet end()}<Button icon="layers" label="Dialog" opens="dialog" onclick={() => change('open', true)} />{/snippet}</Dock>{/snippet}
 <Frame {content} {bar} />

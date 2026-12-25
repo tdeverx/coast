@@ -85,5 +85,7 @@ export const levelOf = (who: { role: Role; areas: Areas }, area: string): Level 
 type Someone = { id: string; role: Role; areas: Areas };
 /** Whether `who` may change `whom`. Only the owner changes an admin, and nobody changes the owner or their own access as an admin. */
 export const mayChange = (who: Someone, whom: Someone) => who.role === 'owner' || (who.role === 'admin' && who.areas.people === 'change' && whom.role === 'member');
+/** Whether `who` may make a member an admin. The owner's alone, until the owner lets the admins: then every admin who changes people may. Only the owner says so. */
+export const mayMakeAdmin = (who: Someone, admins: boolean) => who.role === 'owner' || (admins && who.role === 'admin' && who.areas.people === 'change');
 /** A group with an admin in it is the owner's to change, or an admin could give themselves more by way of it. */
 export const mayChangeGroup = (who: Someone, inside: Someone[]) => who.role === 'owner' || (who.role === 'admin' && who.areas.people === 'change' && inside.every((whom) => mayChange(who, whom)));

@@ -18,7 +18,8 @@
   .media { position: relative; height: var(--size-card); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
   [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
-  [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); }
+  /* A letter is a face like any other: what is behind it shows through it no more than through a picture. */
+  [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); background: linear-gradient(var(--fill-quiet), var(--fill-quiet)), var(--canvas); }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
   /* Out of the flow, or Safari makes whatever stands round it as wide as the file is. */

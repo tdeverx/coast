@@ -6,7 +6,7 @@ Someone's picture on its way from one place to another and back: one picture, so
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `face` | `Pick<ComponentProps<typeof Avatar>, 'name' \| 'art' \| 'status'>` | required | Whose it is, as it looks in both places. |
+| `face` | `Pick<ComponentProps<typeof Avatar>, 'name' \| 'art' \| 'status' \| 'pinned'>` | required | Whose it is, as it looks in both places. |
 | `out` | `boolean` | required | It belongs over there now. |
 | `from` | `() => HTMLElement \| null \| undefined` | required | The two places. They are asked with every step, since either may move meanwhile. |
 | `to` | `() => HTMLElement \| null \| undefined` | required |  |

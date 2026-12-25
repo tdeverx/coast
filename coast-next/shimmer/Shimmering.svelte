@@ -1,6 +1,6 @@
 <!-- The shimmer in every place it is for. Every piece is from the kit. -->
 <script lang="ts">
-  import { Bar, Frame, Hero, Icon, Media, Page, Section, Shimmer, Stack, Surface, Swap, Text } from '../../coastal';
+  import { Dock, Frame, Hero, Icon, Media, Page, Section, Shimmer, Stack, Surface, Swap, Text } from '../../coastal';
   import { FrameRate } from '../../coastal/tools';
   import { from, hero } from '../for-you/media';
   import { accent } from './colour';
@@ -44,14 +44,14 @@
 {/snippet}
 
 {#snippet bar()}
-  <Bar>
+  <Dock at="top">
     {#snippet end()}
       <Stack across gap="nest">
         <Surface material="glass" shape="round" pressed={loading} onclick={() => (loading = !loading)}><Shimmer><Text>Loading</Text></Shimmer></Surface>
         <Surface material="glass" shape="round" pressed={many} onclick={() => (many = !many)}><Shimmer><Text>Many</Text></Shimmer></Surface>
       </Stack>
     {/snippet}
-  </Bar>
+  </Dock>
 {/snippet}
 
 <Frame {content} {bar} />

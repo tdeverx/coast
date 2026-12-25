@@ -1,4 +1,4 @@
-import type { Weather } from '../tokens/sky';
+import { own, type Mix, type Weather } from '../tokens/sky';
 
 /** Draws one stretch of sea in any weather. What the weather is comes from `tokens/sky.ts`, this only knows how light falls. */
 const vertex = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
@@ -52,10 +52,22 @@ void main() {
 }`;
 
 type Numbers = Record<string, number | number[]>;
-const parts = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+/** A build may shorten a colour to one letter each for red, green and blue. */
+const parts = (hex: string) => [0, 1, 2].map((i) => parseInt(hex.length === 4 ? hex[i + 1]!.repeat(2) : hex.slice(2 * i + 1, 2 * i + 3), 16) / 255);
+/** A colour of the kit as the page has it, read once. */
+const read = new Map<string, number[]>();
+function colour(name: string) {
+  if (!read.has(name)) read.set(name, parts(name in own ? own[name as keyof typeof own] : getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()));
+  return read.get(name)!;
+}
+/** All of a mix together. What is left over is the page colour. */
+const mixed = (mix: Mix) => {
+  const shares = Object.entries(mix), rest = 100 - shares.reduce((sum, [, share]) => sum + share, 0);
+  return [0, 1, 2].map((i) => [['canvas', rest] as const, ...shares].reduce((sum, [name, share]) => sum + (colour(name)[i]! * share) / 100, 0));
+};
 const single = ['sun', 'across', 'stars', 'cloud', 'fog', 'lamp'] as const, triple = ['top', 'mid', 'low', 'light'] as const;
 /** As numbers, so one can turn into the other. */
-export const flat = (weather: Weather): Numbers => Object.fromEntries([...single.map((name) => [name, weather[name]]), ...triple.map((name) => [name, parts(weather[name])])]);
+export const flat = (weather: Weather): Numbers => Object.fromEntries([...single.map((name) => [name, weather[name]]), ...triple.map((name) => [name, mixed(weather[name])])]);
 export const toward = (from: Numbers, to: Numbers, share: number): Numbers => Object.fromEntries(Object.entries(from).map(([name, a]) => {
   const b = to[name]!;
   return [name, typeof a === 'number' ? a + ((b as number) - a) * share : a.map((part, i) => part + ((b as number[])[i]! - part) * share)];

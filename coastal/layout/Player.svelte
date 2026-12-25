@@ -36,7 +36,7 @@
     open?: boolean;
     /** Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. */
     pinned?: boolean;
-    /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. */
+    /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** On a small screen, opened out it takes the whole width: let what else is up there step aside. */
     over?: boolean;
@@ -71,6 +71,9 @@
     get full() { return here && !beside; },
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
+  // What went wrong is not left for someone to find: it opens out and says so, also where it is only a frame round the pill.
+  const amiss = $derived(here && !!playing?.wrong && sizes.panel > 0);
+  $effect(() => { if (amiss) open = true; });
   const stays = $derived(here && (pinned || beside) && !small && sizes.panel > 0);
   // by hand: a film is 16 by 9, like --shape-wide
   $effect(() => { aside.past = !here || beside ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });

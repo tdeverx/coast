@@ -248,10 +248,10 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
       // Only the browser knows how wide a piece in another layer is.
-      if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
+      if (match[2] === 'width' && file.endsWith('layout/Dock.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
-      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'background' && /(materials\/Shade|layout\/Hero)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /(materials\/Fade|layout\/Hero)\.svelte$/.test(file)) continue;
       // The blur on what is in it is that curve too, and the filter is its own.
       if (match[2] === 'filter' && file.endsWith('materials/Fade.svelte')) continue;
       // The picture in a strip comes up on that same curve.

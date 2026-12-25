@@ -1,6 +1,6 @@
 <!-- The player on the whole screen, and how it comes out of the small one: a film, a series, a record, and a film someone else has the controls of. -->
 <script lang="ts">
-  import { Bar, Button, Caption, Card, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text, type NoteContent } from '../../coastal';
+  import { Button, Caption, Card, Dock, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text, type NoteContent } from '../../coastal';
   import { FrameRate } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import { Hub } from '../hub/sidebar.svelte';
@@ -38,7 +38,7 @@
   <Whole {playback} covered={hub.open} under={said ? high : 0} {hands} bind:volume bind:controls bind:stands />
 {/snippet}
 {#snippet bar()}
-  <Bar leave={hub.open ? hub.rest : room} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Dock at="top" leave={hub.open ? hub.rest : room} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Dock>
 {/snippet}
 {#snippet blur()}
   <Edge at="bottom" by="focus" shade shown={!!said && !controls} stands={high} />

@@ -1,12 +1,16 @@
 <!-- A title as Coast shows it anywhere: its card, with what is known about it, in the corners someone picked, and its menu. -->
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import { Card } from '../../coastal';
-  import { badgesOf, hereOf, type Made } from './badges';
+  import { paged } from './acts';
+  import { badgesOf, hereOf, type Kind, type Made } from './badges';
+  import type { Can } from './can';
+  import type { Picks } from './picks.svelte';
   import { places } from './places.svelte';
   import TitleMenu from './TitleMenu.svelte';
   import type { Shown } from './titles';
   import { mine } from './yours.svelte';
-  let { title, kind = 'film', wide: lies = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, featured, onopen, onplay = () => {}, onsave, onfeature }: {
+  let { title, kind = 'film', wide: lies = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, can, entry, picks, featured, onopen, onplay = () => {}, onsave, onfeature }: {
     title: Shown; kind?: Made;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -21,6 +25,12 @@
     saved?: boolean;
     /** Looks after the server, so its menu has more in it. */
     owner?: boolean;
+    /** What this person may do with it. Without it, what a member may, or an admin with `owner`. */
+    can?: Can;
+    /** It stands in a list someone ordered themselves, so it can be moved and taken out there. */
+    entry?: ComponentProps<typeof TitleMenu>['entry'];
+    /** The cards round it can be picked together. While that goes on a press picks it, and nothing else comes up. */
+    picks?: Picks;
     /** Whether it stands on top of For You. */
     featured?: boolean;
     onopen?: () => void;
@@ -29,22 +39,26 @@
     onsave?: () => void; onfeature?: () => void;
   } = $props();
   /** The kind whose look and badges it has. */
-  const as = $derived(kind === 'comic' || kind === 'game' ? undefined : kind);
+  const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' ? kind : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
   const shape = $derived(lies ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
   const now = $derived({ ...title.facts, ...mine.of(title.id), ...(saved !== undefined && { saved }) });
   // Asking for it does not bring it, so this goes by what the library says.
   const here = $derived(!away && hereOf(title.facts));
-  const badges = $derived([...badgesOf(now), ...(top ? [{ id: 'here' as const, icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]);
+  const picking = $derived(!!picks?.on), picked = $derived(picking && picks!.has(title.id));
+  const badges = $derived([...badgesOf(now), ...(top ? [{ id: 'here' as const, icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : []), ...(picked ? [{ id: 'picked' as const, icon: 'checkCircle' as const, bare: true, lit: true, label: 'Selected' }] : [])]);
   const corners = $derived.by(() => {
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids.includes('watched'));
-    return { ...set, ...(guide && !placed && { 'top-left': [...(set['top-left'] ?? []), 'watched'] }), ...(top && { 'top-right': ['here'] }) };
+    return { ...set, ...(guide && !placed && { 'top-left': [...(set['top-left'] ?? []), 'watched'] }), ...(top && { 'top-right': ['here'] }), ...(picking && { 'top-right': ['picked'] }) };
   });
 </script>
 
-<TitleMenu {title} {kind} {now} {here} {owner} {featured} {onopen} {onplay} onsave={onsave ?? (() => mine.set(title.id, { saved: !now.saved }))} {onfeature}>
-  {#snippet children(menu, behind)}
+<TitleMenu {title} {kind} {now} {here} {owner} {can} {entry} {featured} {onopen} {onplay} onsave={onsave ?? (() => mine.set(title.id, { saved: !now.saved }))} {onfeature} onpick={picks && (() => picks.start(title.id, kind))}>
+  {#snippet children(menu, behind, request)}
+    <!-- The one thing to do right here: play it, read it, or ask for it when it is not there. A game has none, and neither has someone who only looks. -->
+    {@const action = !menu || kind === 'game' || kind === 'volume' ? undefined : here ? { icon: paged(kind) ? 'book' as const : 'play' as const, label: `${paged(kind) ? 'Read' : 'Play'} ${title.name}`, onclick: () => onplay() } : request && !now.request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
-      badges={badges.map((badge) => ({ ...badge, menu: badge.id === 'here' ? undefined : behind[badge.id] }))} {corners} action={here ? { icon: 'play', label: `Play ${title.name}`, onclick: () => onplay() } : undefined} {menu} onclick={() => onopen?.()} />
+      badges={badges.map((badge) => ({ ...badge, menu: picking || badge.id === 'here' || badge.id === 'picked' ? undefined : behind[badge.id] }))} {corners} action={picking ? undefined : action} menu={picking ? undefined : menu}
+      onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} />
   {/snippet}
 </TitleMenu>
