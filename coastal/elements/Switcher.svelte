@@ -138,7 +138,7 @@
       <div inert={showing !== 'switch'} {@attach focus(() => showing === 'switch')}>
         <Button wide icon={middle.lock ? 'key' : undefined} label="Switch" onclick={() => pick(front)} />
       </div>
-      <div inert={showing !== 'pin'} {@attach focus(() => showing === 'pin')}><Pin label={`PIN for ${middle.name}`} onfull={check} bind:this={pin} /></div>
+      <div inert={showing !== 'pin'} {@attach focus(() => showing === 'pin')}><Pin size="control" label={`PIN for ${middle.name}`} onfull={check} bind:this={pin} /></div>
     </div>
     {@render children?.()}
   </div>
