@@ -1,6 +1,7 @@
 import { layers } from '../tokens/layers';
 import { hides, type Cover } from './marks';
 import { ramp } from '../materials/materials';
+import { seenAt } from '../materials/reaches';
 import { makeLedge, type Ledge, type Weather } from './weather';
 
 /** Where the page itself is, the blurs a side stands on, which the weather falls in front of, and what stands on them, which it falls behind and never lies on. */
@@ -66,7 +67,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       const covers: Cover[] = [];
       for (const { node, layer, over, reach, corner, ledge, to, shows } of found) {
         const strip = to !== undefined;
-        const box = boxOf(node);
+        const box = seenAt(node);
         // Far off the screen, where it is says enough.
         const seen = box.width > 0 && box.y < weather.height && box.y + box.height > 0 && box.x < weather.width && box.x + box.width > 0;
         const there = seen && node.checkVisibility({ visibilityProperty: true });

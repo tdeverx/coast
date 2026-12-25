@@ -2,7 +2,7 @@ import type { Cover } from './marks';
 import type { Ledge, Weather } from './weather';
 import { hangs, outline } from './weather';
 
-type Spot = { ledge: Ledge; canvas: HTMLCanvasElement; wide: number; high: number; x: number; y: number; shown: Float32Array; wet: boolean; run: string; seen: boolean; told: number; news: boolean };
+type Spot = { ledge: Ledge; canvas: HTMLCanvasElement; wide: number; high: number; x: number; y: number; shown: Float32Array; wet: boolean; run: string; by: number; seen: boolean; told: number; news: boolean };
 /** How often the glass takes a new look at what lies under a blur it shows. Snow gathers slowly. */
 const LOOKS = 1500;
 
@@ -23,7 +23,7 @@ export function settled(weather: Weather, ink: string, ground: string) {
     const glass = node.firstElementChild;
     if (overflowX !== 'visible' || overflowY !== 'visible') node.after(canvas);
     else if (glass?.matches('[data-lg-canvas]')) glass.after(canvas); else node.prepend(canvas);
-    const spot = { ledge, canvas, wide: 0, high: 0, x: 0, y: 0, shown: new Float32Array(0), wet: false, run: '', seen: false, told: -Infinity, news: false };
+    const spot = { ledge, canvas, wide: 0, high: 0, x: 0, y: 0, shown: new Float32Array(0), wet: false, run: '', by: 1, seen: false, told: -Infinity, news: false };
     spots.set(node, spot);
     return spot;
   };
@@ -142,13 +142,15 @@ export function settled(weather: Weather, ink: string, ground: string) {
         // Runs of rain change with every picture and are slow enough for every other one.
         const strips = sides.filter(({ box: { x, y, width, height } }) => box.x < x + width + 2 * gap && box.x + box.width > x - 2 * gap && box.y < y + height && box.y + box.height > y);
         const run = strips.map(({ box: { x, width }, share }) => `${Math.round(x - box.x)} ${Math.round(width)} ${share.toFixed(2)}`).join();
-        if (!other && run === spot.run && !((wet || spot.wet) && (turn + i) % 2 === 0) && snow.length === spot.shown.length && !snow.some((lies, at) => Math.abs(lies - spot.shown[at]!) > 0.35 || (!lies && !!spot.shown[at]))) continue;
+        // Under what gives it stretches along, a little with every picture.
+        const gave = Math.abs(ledge.by - spot.by) * box.width > 0.25;
+        if (!other && !gave && run === spot.run && !((wet || spot.wet) && (turn + i) % 2 === 0) && snow.length === spot.shown.length && !snow.some((lies, at) => Math.abs(lies - spot.shown[at]!) > 0.35 || (!lies && !!spot.shown[at]))) continue;
         if (other) {
           spot.wide = wide; spot.high = high;
           canvas.width = Math.round(wide * density); canvas.height = Math.round(high * density);
           canvas.style.width = `${wide}px`; canvas.style.height = `${high}px`;
         }
-        spot.shown = snow.slice(); spot.wet = wet; spot.run = run; spot.news = true;
+        spot.shown = snow.slice(); spot.wet = wet; spot.run = run; spot.by = ledge.by; spot.news = true;
         draw(spot, density, strips, by);
       }
     },
