@@ -53,7 +53,7 @@
     "src/lib/providers/trakt/AccessFields.svelte": 4,
     "src/lib/reading/Details.svelte": 1,
     "src/lib/reading/GroupDetails.svelte": 1,
-    "src/lib/reading/Reader.svelte": 1,
+    "src/lib/reading/Reader.svelte": 2,
     "src/lib/reading/ReadingLaunch.svelte": 3,
     "src/lib/recommendations/DynamicFeed.svelte": 2,
     "src/lib/settings/AdminDemand.svelte": 1,
@@ -243,7 +243,8 @@
     "src/routes/(next)/+layout.svelte": 1,
     "src/routes/(next)/next/[...rest]/+page.svelte": 1,
     "src/routes/(next)/next/for-you/+page.svelte": 1,
-    "src/routes/(next)/next/media/[id]/+page.svelte": 1
+    "src/routes/(next)/next/media/[id]/+page.svelte": 1,
+    "src/routes/(next)/next/ReaderOver.svelte": 1
   },
   "nativeExamples": 18,
   "menus": {

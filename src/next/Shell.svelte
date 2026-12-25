@@ -23,6 +23,8 @@
   import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
   import { Playback } from './player/playback.svelte';
   import { Talk } from './player/talk.svelte';
+  import { reader } from '#lib/reading/client.svelte.js';
+  import type { Component } from 'svelte';
   import Whole from './player/Whole.svelte';
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
@@ -61,6 +63,9 @@
 
   // What plays, for every page. Cards, menus and pages start it through `plays`.
   const playback = new Playback();
+  /** Coast's own reader, which lies over everything. Fetched when something is first opened in it. */
+  let Reading: Component | undefined = $state.raw();
+  $effect(() => { if (reader.visible && !Reading) void import('../routes/(next)/next/ReaderOver.svelte').then((piece) => { Reading = piece.default; }).catch((cause) => told.failed('Opening', cause)); });
   /** The chat of the party you are in. */
   const talk = new Talk(() => user?.id);
   $effect(() => { plays.with = playback; return () => { plays.with = undefined; }; });
@@ -149,4 +154,5 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
+{#if Reading}<Reading />{/if}
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} player={held} {toast} />

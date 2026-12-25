@@ -51,7 +51,7 @@
     <!-- The one thing to do right here: play it, or ask for it when it is not there. Someone who only looks has neither. -->
     {@const reads = title.kind === 'book' || title.kind === 'comic'}
     {@const action = !menu || title.kind === 'game' || title.kind === 'volume' ? undefined
-      : title.thing ? (title.thing.available ? { icon: reads ? 'book' as const : 'play' as const, label: `${reads ? 'Read' : 'Play'} ${title.name}`, onclick: () => void (reads ? plays.other(true) : plays.music(title.thing!)) } : undefined)
+      : title.thing ? (title.thing.available ? { icon: reads ? 'book' as const : 'play' as const, label: `${reads ? 'Read' : 'Play'} ${title.name}`, onclick: () => void (reads ? plays.read(title.thing!) : plays.music(title.thing!)) } : undefined)
       : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} art={(wide ? title.wide : title.tall) || undefined} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}

@@ -31,7 +31,7 @@
   let last: { key: string; it: Catalogue } | undefined;
   const it = $derived.by(() => {
     const key = `${thing.id} ${thing.workId}`;
-    if (last?.key !== key) last = { key, it: untrack(() => new Catalogue(thing, { viewer: () => page.data, onplay: (what, how) => (how.read ? plays.other(true) : plays.music(what, how.shuffle)) })) };
+    if (last?.key !== key) last = { key, it: untrack(() => new Catalogue(thing, { viewer: () => page.data, onplay: (what, how) => (how.read ? plays.read(what) : plays.music(what, how.shuffle)) })) };
     return last.it;
   });
   const kind = $derived(thing.kind), name = $derived(thing.name), say = $derived(wordsOf(kind));
