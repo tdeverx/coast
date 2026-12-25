@@ -35,7 +35,8 @@
 
   /** From where to where each part goes. Without chapters it is one. */
   const parts = $derived.by(() => {
-    const cuts = [0, ...chapters.map(({ at }) => at).filter((at) => at > 0 && at < length), length];
+    // Each start once and in order: some files carry two chapters at the same moment, and a part is told apart by where it starts.
+    const cuts = [0, ...[...new Set(chapters.map(({ at }) => at).filter((at) => at > 0 && at < length))].sort((one, other) => one - other), length];
     return cuts.slice(1).map((to, i) => ({ from: cuts[i]!, to }));
   });
   const done = ({ from, to }: { from: number; to: number }): Attachment<HTMLElement> => (node) => {
