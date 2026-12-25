@@ -9,6 +9,7 @@
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
+  import { falls } from './falls';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
@@ -124,10 +125,9 @@
     blurs.progressive = chosen !== 'off';
     blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
   });
-  // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it snows in winter. A device that struggles gets half, unless they set how much themselves.
-  const frozen = new Set(['flurries', 'snow', 'flakes', 'sleet', 'hail', 'graupel', 'diamond']);
+  // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it is the season's theme, unless they turned it off. A device that struggles gets half, unless they set how much themselves.
   const season = $derived(yours.account.settings.seasonalEffects), usual = 65;
-  const falling = $derived(season?.mode === 'custom' ? (season.mix.rain === 'off' ? undefined : frozen.has(season.mix.rain) ? 'snow' as const : 'rain' as const) : [11, 0, 1].includes(new Date().getMonth()) ? 'snow' as const : 'rain' as const);
+  const falling = $derived(falls(season));
   const amount = $derived((yours.now('strength') as number) * (yours.now('strength') === usual && device.struggles > 1 ? 0.5 : 1));
 
   // Visits are counted under the address, as the same pages are in the classic interface.

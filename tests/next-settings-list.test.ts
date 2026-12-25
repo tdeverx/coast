@@ -113,3 +113,17 @@ test('a profile in a home has fewer, and keeps the two that are its own to give'
   expect(shown.filter(({ own, id }) => own && !['wishes', 'odd-page'].includes(id))).toEqual([]);
   expect(shown.some(({ id }) => id === 'wishes') && shown.some(({ id }) => id === 'odd-page')).toBe(true);
 });
+
+test('what falls follows the season and the themes someone left on', async () => {
+  const { falls } = await import('../src/next/falls');
+  const { defaultSeasonalPreferences } = await import('../src/lib/seasonal/defaults');
+  const season = { ...defaultSeasonalPreferences(), mode: 'automatic' as const };
+  expect(falls(season, 11)).toBe('snow');
+  expect(falls(season, 3)).toBe('rain');
+  expect(falls(season, 7)).toBeUndefined();
+  // Winter turned off: December stays dry.
+  expect(falls({ ...season, disabledThemes: ['winter'] }, 11)).toBeUndefined();
+  // Their own mix says it whatever the month.
+  expect(falls({ ...season, mode: 'custom', mix: { ...season.mix, rain: 'hail' } }, 7)).toBe('snow');
+  expect(falls({ ...season, mode: 'custom', mix: { ...season.mix, rain: 'off' } }, 11)).toBeUndefined();
+});

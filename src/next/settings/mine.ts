@@ -43,7 +43,7 @@ export function read(setting: Setting, account: Account): Value {
     case 'subtitle-languages': return settings.subtitleLanguages ?? policy.subtitleLanguages;
     case 'audience': return social(account).audience;
     case 'keep-chat': return settings.social?.keepPartyMessages !== false;
-    case 'seen-media': return socialCategories.filter((one) => (settings.social?.categories?.[one] ?? 'public') !== 'private');
+    case 'seen-media': return socialCategories.filter((one) => account.policy.featurePermissions[one] && (settings.social?.categories?.[one] ?? 'public') !== 'private');
     case 'notify': return notified.filter((one) => settings.social?.notifications?.[one] !== false);
     case 'notes-stay': return settings.notificationLevel === 'normal' || settings.notificationLevel === 'persistent' ? settings.notificationLevel : 'server';
     case 'weather': return seasons(account).mode !== 'off';
@@ -71,7 +71,9 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
     case 'subtitles': return { patch: { subtitlePrompt: value === 'ask', ...(value === 'ask' ? {} : { subtitlesAlways: value === 'always' }) } };
     case 'audience': return sees({ audience: value });
     case 'keep-chat': return sees({ keepPartyMessages: value });
-    case 'seen-media': { const on = new Set(value as string[]), now = social(account).categories; return sees({ categories: Object.fromEntries(socialCategories.map((one) => [one, on.has(one) ? (now[one] === 'private' || !now[one] ? 'public' : now[one]) : 'private'])) }); }
+    case 'seen-media': { const on = new Set(value as string[]), now = social(account).categories; 
+      // A medium they may not use is not theirs to say anything about here, so it keeps what it had.
+      return sees({ categories: Object.fromEntries(socialCategories.flatMap((one) => (!account.policy.featurePermissions[one] ? (now[one] ? [[one, now[one]]] : []) : [[one, on.has(one) ? (now[one] === 'private' || !now[one] ? 'public' : now[one]) : 'private']]))) }); }
     case 'notify': { const on = new Set(value as string[]); return { patch: { socialNotifications: Object.fromEntries(notified.map((one) => [one, on.has(one)])) } }; }
     case 'notes-stay': return { patch: { notificationLevel: value === 'server' ? null : value } };
     case 'weather': return season({ mode: value ? (seasons(account).mode === 'off' ? 'automatic' : seasons(account).mode) : 'off' });
@@ -90,8 +92,10 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
 export const start = (setting: Setting, account: Account): Value => read(setting, { ...account, settings: setting.keeps.some((key) => key.startsWith('collection.')) ? {} : { collection: account.settings.collection }, device: {} });
 
 /** Whether this account has the setting at all. */
-export function there(setting: Setting, { policy, managed }: Account) {
+export function there(setting: Setting, { policy, managed, settings }: Account) {
   if (managed && setting.own && !kept.has(setting.id)) return false;
+  // Seen by nobody, there is nothing left to say part by part.
+  if (setting.id.startsWith('sees-') && settings.social?.audience === 'private') return false;
   const granted = setting.keeps.map(feature).filter((one) => one !== undefined);
   return !granted.length || granted.some((one) => policy.featurePermissions[one]);
 }
@@ -103,7 +107,7 @@ const regions: Choice[] = Object.entries({ GB: 'United Kingdom', US: 'United Sta
 export function options(setting: Setting, account: Account): Choice[] | undefined {
   if (!('options' in setting)) return;
   const now = read(setting, account), chosen = [now].flat().map(String).filter(Boolean);
-  if (setting.id === 'media') return setting.options.filter(({ value }) => account.policy.featurePermissions[value as Feature]);
+  if (setting.id === 'media' || setting.id === 'seen-media') return setting.options.filter(({ value }) => account.policy.featurePermissions[value as Feature]);
   if (setting.id === 'region') return [...regions, ...chosen.filter((one) => !regions.some(({ value }) => value === one)).map((value) => ({ value, label: value }))];
   if (setting.id === 'subtitle-languages' || setting.id === 'winner') { const more = chosen.filter((one) => !setting.options.some(({ value }) => value === one)); return more.length ? [...setting.options, ...more.map((value) => ({ value, label: setting.id === 'winner' ? 'An account that is gone' : value }))] : undefined; }
 }
