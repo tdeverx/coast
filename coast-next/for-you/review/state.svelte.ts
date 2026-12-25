@@ -5,7 +5,7 @@ import { Talk } from '../../notes/talk.svelte';
 class Review {
   on = $state<Record<LayerName, boolean>>({
     backdrop: true, content: true, stage: false, bar: true, blur: true,
-    hub: false, pill: true, player: false, weather: true, dialog: false, menu: false, toast: true,
+    hub: false, pill: true, player: false, sfx: true, dialog: false, menu: false, toast: true,
   });
   /** One of every material, over the page. */
   materials = $state(false);

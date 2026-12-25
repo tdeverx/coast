@@ -11,5 +11,5 @@
 
 {#snippet content()}<Page><Section title="Out in it">{#each titles as { id, name, tall } (id)}<Card art={tall} {name} />{/each}</Section></Page>{/snippet}
 {#snippet bar()}<Dock at="top"><Surface material="glass" shape="round"><Text>Glass</Text></Surface></Dock>{/snippet}
-{#snippet weather()}<Weather {...options} kind={options.kind ?? 'snow'} />{/snippet}
-<Frame {content} {bar} {weather} />
+{#snippet sfx()}<Weather {...options} kind={options.kind ?? 'snow'} />{/snippet}
+<Frame {content} {bar} {sfx} />
