@@ -41,7 +41,7 @@
     busy?: boolean;
     /** Takes something away or cannot be undone. What it says and how it answers are in `--danger`. */
     danger?: boolean;
-    /** Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too. */
+    /** Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too, on a shade that keeps it readable on any picture. */
     tinted?: boolean | 'success' | 'warning' | 'info' | 'danger';
     /** Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. */
     answers?: boolean;
@@ -81,12 +81,13 @@
   const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => on && !tells.ticked);
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
   const steps = $derived(Math.max(Number(pointed), does ? answer.steps : Math.min(1, answer.steps)));
-  // What cannot be pressed leaves the ink as it finds it.
-  const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy || (passed && !steps && !on)) : undefined);
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
   const deep = $derived(!tinted ? 0 : disabled || busy ? 1 : TINTED), tone = $derived(typeof tinted === 'string' ? tinted : undefined);
+  // What cannot be pressed leaves the ink as it finds it.
+  const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy || (passed && !steps && !on), !!tone) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
-  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep + steps, element, tone && `var(--${tone})`) : undefined);
+  // A colour stands on a shade, so that red still reads on something red.
+  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep + steps, element, tone && `var(--${tone})`, tone && 'var(--fill-shade)') : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
   const link = $derived(href && !disabled && !busy ? href : undefined);
   const as = $derived(!button ? 'div' as const : href ? 'a' as const : 'button' as const);

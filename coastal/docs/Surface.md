@@ -20,7 +20,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `disabled` | `boolean` | `false` | Cannot be used now. |
 | `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
 | `danger` | `boolean` | `false` | Takes something away or cannot be undone. What it says and how it answers are in `--danger`. |
-| `tinted` | `boolean \| 'success' \| 'warning' \| 'info' \| 'danger'` |  | Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too. |
+| `tinted` | `boolean \| 'success' \| 'warning' \| 'info' \| 'danger'` |  | Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too, on a shade that keeps it readable on any picture. |
 | `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
 | `pointed` | `boolean` | `false` | Someone points at something that stands on it, which it cannot see itself. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
@@ -52,7 +52,7 @@ A button is tinted by one step of `--opacity-hover` when it is pointed at or on,
 
 With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. Clear glass takes this one too.
 
-Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
+Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. With a tint in a colour they are whole until they are held down, or they would sink into it. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 

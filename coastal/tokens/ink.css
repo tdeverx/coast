@@ -1,5 +1,5 @@
 /* How much of the ink there is, for text and icons alike. Six levels, each with one job, and nothing else is let through:
-   whole    100%  what you read and cannot press
+   whole    100%  what you read and cannot press, and what is in the colour of the tint it stands on
    over      80%  pointed at, reached by keyboard, or on. As much as leaves room for the shimmer to make it whole
    rest      70%  anything you can press
    press     60%  held down, and a little out of focus
@@ -9,6 +9,7 @@
    so levels never pile up when things nest, and a picture or glass in between keeps all of itself. */
 :root { --share: 100%; --share-quiet: var(--opacity-shade); --soft: none; }
 [data-ink] { --share-quiet: min(var(--share), var(--opacity-shade)); --soft: none; }
+[data-ink='whole'] { --share: 100%; }
 [data-ink='over'] { --share: calc(100% - var(--opacity-shimmer)); }
 [data-ink='rest'] { --share: var(--opacity-rest); }
 [data-ink='press'] { --share: var(--opacity-shade); --soft: blur(var(--blur-press)); }
