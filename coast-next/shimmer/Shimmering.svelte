@@ -1,6 +1,6 @@
 <!-- The shimmer in every place it is for. Every piece is from the kit. -->
 <script lang="ts">
-  import { Bar, Frame, Hero, Icon, Media, Page, Section, Shimmer, Stack, Surface, Text } from '../../coastal';
+  import { Bar, Frame, Hero, Icon, Media, Page, Section, Shimmer, Stack, Surface, Swap, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from, hero } from '../for-you/media';
   import { accent } from './colour';
@@ -14,8 +14,8 @@
   <Hero titles={[{ id: 'Shimmer', name: 'Shimmer', art: hero.wide, facts: ['Point at a button, or press one'] }]}>{#snippet actions()}
       <Stack across>
         <Stack><Surface material="glass" shape="round" onclick={() => {}}><Shimmer><Stack across gap="nest"><Icon name="search" /><Text>Find</Text></Stack></Shimmer></Surface></Stack>
-        <Stack><Surface material="glass" shape="round" pressed={following} onclick={() => (following = !following)}><Shimmer><Text>{following ? 'Following' : 'Follow'}</Text></Shimmer></Surface></Stack>
-        <Stack><Surface material="glass" shape="round" label={saving ? 'Saving' : 'Save'} onclick={save}><Shimmer on={saving || undefined}><Text>{saving ? 'Saving' : 'Save'}</Text></Shimmer></Surface></Stack>
+        <Stack><Surface material="glass" shape="round" pressed={following} onclick={() => (following = !following)}><Shimmer><Swap what={following ? 'Following' : 'Follow'}>{#snippet children(word)}<Text>{word}</Text>{/snippet}</Swap></Shimmer></Surface></Stack>
+        <Stack><Surface material="glass" shape="round" label={saving ? 'Saving' : 'Save'} onclick={save}><Shimmer on={saving || undefined}><Swap what={saving ? 'Saving' : 'Save'}>{#snippet children(word)}<Text>{word}</Text>{/snippet}</Swap></Shimmer></Surface></Stack>
         <Surface material="glass" shape="circle" label="Close" onclick={() => {}}><Shimmer><Icon name="close" /></Shimmer></Surface>
       </Stack>
   {/snippet}</Hero>
