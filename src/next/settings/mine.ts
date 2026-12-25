@@ -42,6 +42,7 @@ export function read(setting: Setting, account: Account): Value {
     case 'subtitles': return settings.subtitlePrompt ? 'ask' : settings.subtitlesAlways ?? policy.subtitlesAlways ? 'always' : 'auto';
     case 'subtitle-languages': return settings.subtitleLanguages ?? policy.subtitleLanguages;
     case 'audience': return social(account).audience;
+    case 'keep-chat': return settings.social?.keepPartyMessages !== false;
     case 'seen-media': return socialCategories.filter((one) => (settings.social?.categories?.[one] ?? 'public') !== 'private');
     case 'notify': return notified.filter((one) => settings.social?.notifications?.[one] !== false);
     case 'notes-stay': return settings.notificationLevel === 'normal' || settings.notificationLevel === 'persistent' ? settings.notificationLevel : 'server';
@@ -69,6 +70,7 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
   switch (setting.id) {
     case 'subtitles': return { patch: { subtitlePrompt: value === 'ask', ...(value === 'ask' ? {} : { subtitlesAlways: value === 'always' }) } };
     case 'audience': return sees({ audience: value });
+    case 'keep-chat': return sees({ keepPartyMessages: value });
     case 'seen-media': { const on = new Set(value as string[]), now = social(account).categories; return sees({ categories: Object.fromEntries(socialCategories.map((one) => [one, on.has(one) ? (now[one] === 'private' || !now[one] ? 'public' : now[one]) : 'private'])) }); }
     case 'notify': { const on = new Set(value as string[]); return { patch: { socialNotifications: Object.fromEntries(notified.map((one) => [one, on.has(one)])) } }; }
     case 'notes-stay': return { patch: { notificationLevel: value === 'server' ? null : value } };

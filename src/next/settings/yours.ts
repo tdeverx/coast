@@ -68,6 +68,8 @@ export const yours: Tab[] = [
       onOff('social', 'Friends', 'friends', true, { keeps: 'features.social', own, also: 'social recommendations reactions' }),
       onOff('presence', 'Show when you’re here', 'broadcast', true, { keeps: 'features.presence', own, needs: 'social', also: 'online status live activity presence' }),
       onOff('parties', 'Parties', 'party', true, { keeps: 'features.parties', own, needs: 'social', also: 'watch together synced' }),
+      // New: Coast keeps what is said in a party, and this is the one place that says so.
+      onOff('keep-chat', 'Keep your party messages', 'chat', true, { keeps: 'social.keepPartyMessages', line: 'Coast keeps messages and reactions from parties, with their place in the film', own, needs: 'parties', also: 'chat reactions history privacy stored saved record delete' }),
     ] },
     { id: 'hear', name: 'What you hear about', settings: [
       several('notify', 'Notifications', 'bell', choices({ 'friend-accepted': 'New friends', recommendation: 'Recommendations', reaction: 'Reactions', 'synced-invite': 'Party invites' }), { keeps: 'socialNotifications', own, near, also: 'notify alerts quiet silent' }),

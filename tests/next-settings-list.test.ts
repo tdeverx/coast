@@ -91,6 +91,9 @@ test('settings that Coast keeps in another shape save the shape the classic inte
   expect(write(one('sees-ratings'), 'same', account({ social })).patch!.social).toMatchObject({ sections: { ratings: undefined } });
   expect(read(one('seen-media'), account({ social: { ...social, categories: { game: 'private' } } }))).toEqual(['screen', 'music', 'book', 'comic']);
   expect((write(one('seen-media'), ['music'], account({ social })).patch!.social as { categories: object }).categories).toEqual({ screen: 'private', music: 'friends', game: 'private', book: 'private', comic: 'private' });
+  // What is said in a party is kept unless someone says no, and saying so loses nothing else.
+  expect(read(one('keep-chat'), account())).toBe(true);
+  expect(write(one('keep-chat'), false, account({ social })).patch).toEqual({ social: { ...social, keepPartyMessages: false } });
   // A feature is only sent when it changes, and one the account may not have is never sent.
   expect(write(one('media'), ['screen', 'music', 'game', 'book'], account()).patch).toEqual({ features: { comic: false } });
   expect(write(one('media'), ['screen'], account({}, { policy: { ...account().policy, featurePermissions: { screen: true, music: true } } })).patch).toEqual({ features: { music: false } });
