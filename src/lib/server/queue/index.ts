@@ -5,7 +5,7 @@ export {updateTaskActions} from './task-commands.server';
 import { isConfirmedRequestDenial, requestDeliveryMessages, type ProviderActionError } from '#lib/providers/contracts.js';
 import { dependencyScopeSql, queueOrderCteSql } from './dependencies';
 import { maintenanceKinds, serviceTasks, serviceTraversalKinds } from '#lib/providers/tasks.js';
-import { taskRetryAttentionAttempts, jobIdentityScope, purposePriority, readJobPurpose, promotedPurpose, type JobPurpose } from '#lib/providers/job-policy.js';
+import { taskRetryAttentionAttempts, jobIdentityScope, ownWatchingKinds, purposePriority, readJobPurpose, promotedPurpose, type JobPurpose } from '#lib/providers/job-policy.js';
 import { jobExecution, JobYield } from './execution';
 import { requestPriority, providerJob, registerJobRequestPriority, updateJobRequestPriority, releaseJobRequestPriority, ProviderQueueBusyError, ProviderQueueTimeoutError, type RequestPriority } from '../security/request-priority';
 import { context, logDiagnostic, classifyFailure, diagnosticErrorCode } from '../diagnostics';
@@ -18,7 +18,7 @@ import { outboxActions, providerConnections, providerInstances, users } from '..
 import { requireAdmin, type SessionUser } from '../auth';
 import { AppError } from '../security/errors';
 import { ProviderHttpError } from '../security/provider-fetch';
-import { notify, notifyAdministrators, resolveNotification } from '../notifications';
+import { notify, notifyAdministrators, resolveNotification, resurfaceNotification } from '../notifications';
 import { displayLabel } from '#lib/ui/labels.js';
 import { DomainError } from '#lib/core/errors.js';
 import * as v from 'valibot';
@@ -40,6 +40,7 @@ export type JobOutcome = { checked?: number; added?: number; refreshed?: number;
 export type ActionHandler = (action: OutboxAction) => Promise<void | JobOutcome>;
 
 const independentQueueKinds=['feature.reconcile','webhook.deliver','planning.reminder','benchmark.run','taste.refresh','jellyfin.streams','jellyfin.updates'];
+const sharedMaintenanceKinds=maintenanceKinds.filter(kind=>jobIdentityScope(kind)==='instance');
 const automaticQueueKinds=[...maintenanceKinds,'jellyfin.delta','taste.refresh','social.checkin-complete','planning.reminder','webhook.deliver'];
 const handlers = new Map<string, ActionHandler>();
 function defaultJobPurpose(kind: string): JobPurpose {
@@ -107,7 +108,10 @@ function featureTransitionBlockedSql(action:string) {
 
 /** Read models and workers share eligibility; priority never bypasses a gate. */
 function pendingEligibleSql(action:string,connection:string,instance:string,cached=true) {
+  // An account waiting for a new sign-in keeps its own work for afterwards. A
+  // shared read must end instead, so another account can take it over.
   return `(${action}.next_attempt_at<=NOW()
+    AND (${connection}.status IS DISTINCT FROM 'error' OR ${action}.kind IN ${sqlKinds(sharedMaintenanceKinds)})
     AND NOT ${featureTransitionBlockedSql(action)}
     AND (coalesce((SELECT value->>'developerMode' FROM system_settings WHERE key='coast'),'false')<>'true'
       OR ${action}.kind NOT IN ${sqlKinds(automaticQueueKinds)} OR ${action}.payload->>'_manual'='true')
@@ -306,20 +310,47 @@ async function notifyJobAttention(db:ReturnType<typeof getSql>,action:OutboxActi
   const ownerAction=permanent&&!!action.connectionId&&!sharedAttentionKinds.has(action.kind)
     && ['provider.authentication','provider.permission'].includes(failure.code);
   const requestAction=permanent&&action.kind==='seerr.request';
-  const [instance]=action.instanceId?await db<{name:string;provider:string}[]>`select name,provider from provider_instances where id=${action.instanceId}`:[];
+  const [instance]=action.instanceId?await db<{name:string;provider:string;connectionStatus:string|null}[]>`select name,provider,
+    (select status from provider_connections where id=${action.connectionId??null}::uuid) as "connectionStatus" from provider_instances where id=${action.instanceId}`:[];
+  // The note about the refused sign-in already says what to do.
+  if(instance?.connectionStatus==='error')return;
   const provider=instance?.provider??action.kind.split('.')[0];
   const label=instance?.name??displayLabel(provider);
   const task=serviceTasks(provider).find(task=>task.kinds.includes(action.kind));
-  if(ownerAction||requestAction){
+  if(requestAction&&!ownerAction){
     await notify({
-      userId:action.userId,kind:'external-action',title:ownerAction?`Check your ${label} connection`:'Your media request could not be sent',
-      body:ownerAction||isConfirmedRequestDenial(failure.code)?message:'Seerr could not accept the request. Try again or contact a Coast admin if it keeps failing.',
+      userId:action.userId,kind:'external-action',title:'Your media request could not be sent',
+      body:isConfirmedRequestDenial(failure.code)?message:'Seerr could not accept the request. Try again or contact a Coast admin if it keeps failing.',
       level:'persistent',sourceKey:`outbox:${action.id}`,
-      data:{actorId:action.userId,subjectId:action.id,destination:ownerAction?'/settings/connections':'/for-you?view=watch'},
+      data:{actorId:action.userId,subjectId:action.id,destination:'/for-you?view=watch'},
     },db);
     return;
   }
-  await notifyAdmins(db,`${label} · ${task?.title??displayLabel(action.kind)} needs review`,message,`job-attention:${action.id}`,action);
+  const personal=ownerAction||ownWatchingKinds.includes(action.kind);
+  // A refused sign-in is one problem of the account, whichever job met it first.
+  const kind=ownerAction&&failure.code==='provider.authentication'?null:action.kind;
+  const scope=sharedAttentionKinds.has(action.kind)?action.instanceId??'coast':action.connectionId??action.userId;
+  // One note per cause: the account or shared service, the kind of job and the failure code.
+  const sourceKey=`${personal?'outbox':'job-attention'}:cause:${scope}:${kind??'account'}:${failure.code}`;
+  const title=ownerAction?`Check your ${label} connection`:`${label} · ${task?.title??displayLabel(action.kind)} needs review`;
+  await resurfaceSolvedCause(db,action,kind,failure.code,sourceKey);
+  if(personal)await notify({
+    userId:action.userId,kind:'external-action',title,body:message,level:'persistent',sourceKey,
+    data:{actorId:action.userId,subjectId:action.id,destination:ownerAction?'/settings/connections':'/settings/jobs'},
+  },db);
+  else await notifyAdmins(db,title,message,sourceKey,action);
+}
+
+/** A cause is solved once none of its jobs still needs attention. Its next
+ * failure is news again, even for a person who closed the earlier note. */
+async function resurfaceSolvedCause(db:ReturnType<typeof getSql>,action:OutboxAction,kind:string|null,code:string,sourceKey:string){
+  const scope=sharedAttentionKinds.has(action.kind)
+    ?sql`${sql.raw(taskInstanceSql('failing','connection'))} is not distinct from ${action.instanceId??null}::text`
+    :sql`failing.user_id=${action.userId}::uuid and failing.connection_id is not distinct from ${action.connectionId}::uuid`;
+  const unsolved=sql`exists(select 1 from outbox_actions failing left join provider_connections connection on connection.id=failing.connection_id
+    where failing.id<>${action.id}::uuid and ${kind?sql`failing.kind=${kind}`:sql`true`} and failing.payload->'_jobFailure'->>'code'=${code}
+      and ${sql.raw(jobAttentionSql('failing'))} and ${sql.raw(currentTaskGenerationSql('failing','connection'))} and ${scope})`;
+  await resurfaceNotification(db,action.userId,sourceKey,unsolved);
 }
 
 function notifySteamReview(db:ReturnType<typeof getSql>,action:OutboxAction,count:number,examples:readonly string[]=[]){

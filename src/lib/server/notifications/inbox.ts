@@ -8,7 +8,7 @@ import { activityFeed } from '#lib/social/queries.server.js';
 import { friends } from '#lib/social/service.server.js';
 import { statusesForUsers } from '#lib/social/status.server.js';
 import { defaultNotificationFilters,notificationKinds,notificationDestination,type NotificationFilters,type NotificationEntry } from '#lib/notifications/model.js';
-import { inbox } from './index.js';
+import { inbox, notificationJobSql } from './index.js';
 import type { ToastNotification } from '#lib/ui/controls/notification-toasts.js';
 
 const socialKinds = ['friend-request','friend-accepted','recommendation','reaction','synced-invite'];
@@ -58,7 +58,7 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  job.kind as job_kind,provider.id as job_instance,job.connection_id as job_connection,job.payload->'_jobFailure'->>'code' as failure_code,provider.name as service_name,provider.provider as provider_kind,
  request.state as request_state,case when room.id is not null then case when room.ended_at is not null then 'Ended' when room.paused then 'Paused' else 'Playing' end end as session_state
  from notifications n left join outbox_actions job on n.kind='external-action'
-   and job.id=case when n.source_key~'^(outbox|job-attention):[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then split_part(n.source_key,':',2)::uuid end
+   and job.id=${getSql().unsafe(notificationJobSql('n'))}
    and (job.user_id=n.user_id or ${user.role==='admin'} and n.source_key like 'job-attention:%')
  left join provider_connections connection on connection.id=job.connection_id
  left join provider_instances provider on provider.id=connection.instance_id or (job.kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','trakt.air-schedule') and job.kind like provider.provider||'.%' and provider.id::text=job.payload->>'instanceId')

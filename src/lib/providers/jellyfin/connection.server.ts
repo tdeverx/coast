@@ -7,10 +7,12 @@ import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.js';
 import { providerConnections, syncCheckpoints } from '#lib/server/db/schema.js';
 import { decryptCredential } from '#lib/server/security/credentials.js';
-import { enqueueAction } from '#lib/server/queue/index.js';
+import { enqueueAction, type OutboxAction } from '#lib/server/queue/index.js';
+import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { JellyfinAdapter } from '#lib/providers/jellyfin/adapter.server.js';
 import { getInstance, instanceTransport } from '#lib/providers/instances.server.js';
 import { connectionFor, saveConnection, type ConnectionSaved } from '#lib/providers/connections.server.js';
+import { holdRefusedSignIn } from '#lib/providers/sign-in.server.js';
 
 const uuid = v.pipe(v.string(), v.uuid());
 
@@ -75,6 +77,21 @@ export async function getJellyfin(userId: string, connectionId: string) {
       credentials.accessToken
     ),
   };
+}
+
+/** One page can answer 401 for its own reasons. Only a token that cannot even name
+ * its own user was really refused; then the account waits for a new sign-in. */
+export async function checkRefusedJellyfinSignIn(action: OutboxAction, error: unknown) {
+  if (!action.connectionId || !(error instanceof ProviderHttpError) || error.status !== 401) return;
+  let context: Awaited<ReturnType<typeof getJellyfin>> | undefined;
+  try {
+    context = await getJellyfin(action.userId, action.connectionId);
+    await context.adapter.accessIdentity(context.connection.externalUserId!);
+  } catch (cause) {
+    if (!context || !(cause instanceof ProviderHttpError) || cause.status !== 401) return;
+    const refused = context;
+    await getDb().transaction(tx => holdRefusedSignIn(tx, refused));
+  }
 }
 
 export async function updateJellyfinPlaybackImport(

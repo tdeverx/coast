@@ -30,6 +30,8 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
           throw new PermanentActionError('This service is disabled by the administrator.');
         return await handler(action);
       } catch (error) {
+        if (action.kind.startsWith('jellyfin.'))
+          await (await import('#lib/providers/jellyfin/connection.server.js')).checkRefusedJellyfinSignIn(action, error);
         if (error instanceof ProviderActionError) throw new PermanentActionError(error.message,error.code);
         throw error;
       }

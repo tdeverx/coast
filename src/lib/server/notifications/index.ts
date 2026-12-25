@@ -168,6 +168,16 @@ export async function recordFeedbackNotifications(actor:SessionUser|null,input:u
 export async function resolveNotification(userId: string, sourceKey: string, database = getSql()) {
   await database`DELETE FROM notifications WHERE user_id = ${userId} AND source_key = ${sourceKey}`;
 }
+/** The same problem came back after it was solved: show its note as new again,
+ * to the person it is about and to the admins who have it. */
+export async function resurfaceNotification(database: NotificationDatabase, userId: string, sourceKey: string, unless?: SQL) {
+  await notificationQuery(database, sql`UPDATE notifications SET read_at = NULL, dismissed_at = NULL, toast_hidden_at = NULL, created_at = NOW()
+    WHERE user_id IN (SELECT id FROM users WHERE id = ${userId}::uuid OR role = 'admin') AND source_key = ${sourceKey} ${unless ? sql`AND NOT (${unless})` : sql``}`);
+}
+/** The job a failure note is about. A note shared by one cause names its latest job in its data. */
+export const notificationJobSql = (notice: string) => `case
+  when ${notice}.source_key~'^(outbox|job-attention):[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then split_part(${notice}.source_key,':',2)::uuid
+  when ${notice}.source_key~'^(outbox|job-attention):cause:' and ${notice}.data->>'subjectId'~'^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then (${notice}.data->>'subjectId')::uuid end`;
 export async function inbox(actor: SessionUser | null, limit = 50, filters:{kind?:string;unread?:boolean;toasts?:boolean;omitContext?:boolean}={}) {
   const user = requireUser(actor);
   // Each lifetime gets a place in the fetch window so a backlog of either cannot block the other.
@@ -189,7 +199,7 @@ export async function inbox(actor: SessionUser | null, limit = 50, filters:{kind
       user.role!=='admin'?sql`(${notifications.sourceKey} is null or ${notifications.sourceKey} not like 'job-attention:%'
         and ${notifications.sourceKey} not like 'admin-attention:%')`:undefined,
       sql`not exists(select 1 from outbox_actions job where ${notifications.kind}='external-action'
-        and job.id=case when ${notifications.sourceKey}~'^(outbox|job-attention):[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then split_part(${notifications.sourceKey},':',2)::uuid end
+        and job.id=${sql.raw(notificationJobSql('notifications'))}
         and (job.user_id=${notifications.userId} or ${user.role==='admin'} and ${notifications.sourceKey} like 'job-attention:%')
         and job.state in ('cancelled','succeeded'))`,
       filters.kind&&filters.kind!=='all'?eq(notifications.kind,filters.kind):undefined,filters.unread||filters.toasts?isNull(notifications.readAt):undefined,filters.toasts?isNull(notifications.toastHiddenAt):undefined))
