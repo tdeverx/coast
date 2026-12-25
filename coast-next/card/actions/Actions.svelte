@@ -1,6 +1,6 @@
 <!-- The card's menu for every kind of title, in every state it has something else to say, tried as everyone who may use it. -->
 <script lang="ts">
-  import { Bar, Frame, Page, Section, Segmented } from '../../../coastal';
+  import { Dock, Frame, Page, Section, Segmented } from '../../../coastal';
   import { called, roles, type Role } from '../can';
   import Picking from '../Picking.svelte';
   import { Picks } from '../picks.svelte';
@@ -24,7 +24,7 @@
   </Page>
 {/snippet}
 {#snippet choose()}<Segmented label="Who is looking" options={Object.entries(called).map(([value, label]) => ({ value, label }))} bind:value={role} />{/snippet}
-{#snippet bar()}<Bar start={choose} />{/snippet}
+{#snippet bar()}<Dock at="top" start={choose} />{/snippet}
 {#snippet toast()}<Picking {picks} />{/snippet}
 
 <Frame {content} {bar} {toast} />
