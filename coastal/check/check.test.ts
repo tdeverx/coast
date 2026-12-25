@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { PHONE, SIDE } from '../tokens/screen';
+import { centreOf, iconsIn } from './centre';
 import { checkFile, checkStyles, filledButtons, glassLists, greys, hiddenColours, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
@@ -172,4 +173,18 @@ test('what is said once is not said again by hand', () => {
   for (const css of ['a { text-overflow: ellipsis }', 'a { -webkit-line-clamp: 2 }', 'a { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent) }']) expect(styles(css)).toBe(1);
   expect(file('<script>let small = innerWidth <= 640;</script><b></b>', 'kit')).toBe(1);
   expect(file('<script>let left = innerWidth - 3;</script><b></b>', 'kit')).toBe(0);
+});
+
+test('an icon moves in a circle only where its weight and its gap to the rim both say so', () => {
+  const of = (d: string) => centreOf([['path', { d }]], 2);
+  expect(of('M4 4H20V20H4Z')).toEqual([0, 0]);
+  // A triangle that points right goes right, one that points up goes up, and never more than one px.
+  const [across, down] = of('M6 4L18 12L6 20Z');
+  expect(across).toBeGreaterThan(0.5); expect(across).toBeLessThanOrEqual(1.2); expect(down).toBe(0);
+  expect(of('M4 20L12 4L20 20Z')[1]).toBeLessThan(-0.5);
+  // The weight of an arrow lies at its head, but it is as far from the rim on both sides.
+  expect(of('M4 12H20M15 7L20 12L15 17')).toEqual([0, 0]);
+  expect(centreOf([['circle', { cx: '7', cy: '12', r: '5', transform: 'matrix(-1 0 0 1 19 0)' }]], 2)).toEqual([0, 0]);
+  expect(() => of('M4 4A2 2 0 0 1 8 8')).toThrow();
+  expect(iconsIn('const icons = { play: PlayIcon,\n left: ArrowLeft01Icon } as const')).toEqual({ play: 'PlayIcon', left: 'ArrowLeft01Icon' });
 });
