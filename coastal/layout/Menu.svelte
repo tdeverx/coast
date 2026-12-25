@@ -172,8 +172,10 @@
   /* by hand: the smaller part is a `nest` less wide, over the width of a menu */
   .lies { --under: 0; transform-origin: top; scale: calc(1 - var(--under) * 0.035); translate: 0 calc(var(--under) * -1 * var(--space-nest)); }
   .above .lies { transform-origin: bottom; translate: 0 calc(var(--under) * var(--space-nest)); }
+  /* No grid: there a row is never less than nothing high, and a `Divider` would take room between two lines. */
   .list {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-tight);
     min-width: min(calc(var(--width-half) + var(--size-control)), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
     max-width: min(var(--size-panel), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
@@ -182,4 +184,5 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
+  .list > :global(*) { flex-shrink: 0; }
 </style>
