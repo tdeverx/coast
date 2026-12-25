@@ -20,7 +20,7 @@
   let date = $state(`${today.getFullYear()}-${two(today.getMonth() + 1)}-${two(today.getDate())}`), time = $state(untrack(() => (ask === 'plan' ? '20:30' : `${two(today.getHours())}:${two(today.getMinutes())}`)));
   const at = () => new Date(`${date}T${time}`);
   let called = $state(''), taken = $state(false), server = $state('home'), sharp = $state(untrack(() => ask === 'request4k')), friend = $state('');
-  let hours = $state('6'), after = $state(false), track = $state(false), made = $state(false), party = $state(false);
+  let hours = $state('6'), after = $state(false), track = $state(false), made = $state(false), party = $state(false), specials = $state(false);
   const friends = people.filter(({ id }) => id !== 'morgan');
   const which = $derived(kind === 'series' && seasons.length ? `This asks for season${seasons.length > 1 ? 's' : ''} ${new Intl.ListFormat('en-GB').format([...seasons].sort().map(String))}.` : undefined);
 
@@ -48,7 +48,7 @@
   {@const again = ask === 'again'}
   <Dialog bind:open title={again ? `${say.verb} ${name} again` : kind === 'album' ? `Log ${name}` : `Mark ${name} as ${say.done}`} message={again ? 'Only what comes after that counts. Your history stays.' : undefined} {onclose}
     onsend={() => { if (again) set({ again: at() }); else if (kind === 'album') set({ last: at() }); else { mine.watched(id, at()); close(); } }}>
-    <Cells material="fill">{@render when()}</Cells>
+    <Cells material="fill">{@render when()}{#if kind === 'series' && !again}<Cell icon="layers" label="Include specials"><Switch bind:on={specials} /></Cell>{/if}</Cells>
     {#snippet actions()}{@render back()}<Button tinted submit label={again ? 'Start' : kind === 'album' ? 'Log it' : say.mark} />{/snippet}
   </Dialog>
 {:else if ask === 'plan'}

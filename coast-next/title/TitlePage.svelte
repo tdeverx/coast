@@ -13,7 +13,7 @@
   import { heroOf, madeOf, type Title } from '../search/brain/library';
   import { nextOf, type Episode, type TitlePageOf } from './pages';
   import { yoursOf as of, type Pick } from './play';
-  let { title, page, alike = [], saved, owner = false, covered = false, from, onplace, onsave, onplay, onopen }: {
+  let { title, page, alike = [], saved, owner = false, featured, covered = false, from, onplace, onsave, onplay, onopen, onfeature }: {
     title: Title; page: TitlePageOf;
     /** Others you may like for the same reasons. */
     alike?: Title[];
@@ -28,6 +28,8 @@
     /** With an episode that was picked, or where you are in it. `start` is from the beginning. */
     onplay: (title: Title, pick?: Pick, start?: boolean) => void;
     onopen: (id: string) => void;
+    /** Whether a title stands on top of For You, and what puts it there or takes it away. For whoever looks after the server. */
+    featured?: (id: string) => boolean; onfeature?: (id: string) => void;
   } = $props();
 
   const facts = $derived<Yours>({ ...page.facts, ...mine.of(title.id) });
@@ -67,7 +69,7 @@
 {#snippet actions(it: Featured)}
   {@const it_is = episode?.episode}
   {@const now = it_is ? of(it_is) : { ...facts, saved: saved(title.id) }}
-  <TitleMenu title={it_is ? { id: it_is.id, name: it_is.name, out: it_is.out } : title} kind={it_is ? 'episode' : madeOf(title)} {now} {here} {owner} onplay={play} onsave={() => onsave(title.id)}>
+  <TitleMenu title={it_is ? { id: it_is.id, name: it_is.name, out: it_is.out } : title} kind={it_is ? 'episode' : madeOf(title)} {now} {here} {owner} featured={!it_is && featured?.(title.id)} onplay={play} onsave={() => onsave(title.id)} onfeature={!it_is && onfeature ? () => onfeature(title.id) : undefined}>
     {#snippet children(menu, behind)}
       {#if here}<Button material="clear" icon="play" label={halfway ? 'Resume' : again ? 'Watch again' : 'Play'} onclick={() => play()} />
       {:else if facts.comes}<Button material="clear" icon="bell" label="Tell me" pressed={saved(title.id)} whenOn={{ icon: 'check', label: 'You will hear' }} onclick={() => onsave(title.id)} />
@@ -83,7 +85,7 @@
 {#snippet hero()}<Hero titles={[lead]} hold={clip ? 0 : undefined} {covered} {actions} onplace={(id, seconds) => { if (id === title.id) onplace(id, seconds); }} />{/snippet}
 
 {#snippet posters(list: Title[])}
-  {#each list as one (one.id)}<Poster title={one} saved={saved(one.id)} {owner} {onopen} onplay={(one, start) => onplay(one, undefined, start)} {onsave} />{/each}
+  {#each list as one (one.id)}<Poster title={one} saved={saved(one.id)} {owner} featured={featured?.(one.id)} {onopen} onplay={(one, start) => onplay(one, undefined, start)} {onsave} onfeature={onfeature && (() => onfeature(one.id))} />{/each}
 {/snippet}
 {#snippet choices()}<Segmented label="Season" options={seasons.map(({ id, name }) => ({ value: id, label: name }))} bind:value={season} />{/snippet}
 {#snippet reviews()}{#each page.reviews ?? [] as { by, says, value } (by)}<Cell label={by} line={says} long value={value ? String(value) : undefined} />{/each}{/snippet}
