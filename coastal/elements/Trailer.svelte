@@ -77,6 +77,7 @@
 </div>
 
 <style>
-  .trailer { position: absolute; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; background: var(--canvas); }
+  /* Nothing under the film: the glass fades each layer by itself, so a black one would darken it halfway. The film fills it. */
+  .trailer { position: absolute; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
   video { position: absolute; display: block; max-width: none; }
 </style>
