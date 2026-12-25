@@ -1,0 +1,19 @@
+<!-- A title from the library as a card, with what its own page knows about it. Every row of the library is made of these. -->
+<script lang="ts">
+  import { madeOf, type Title } from '../search/brain/library';
+  import Card from '../card/Title.svelte';
+  import { factsAt } from './library';
+  let { title, saved, owner = false, featured, onopen, onplay, onsave, onfeature }: {
+    title: Title; saved: boolean;
+    /** Looks after the server, so its menu has more in it. */
+    owner?: boolean;
+    /** Whether it stands on top of For You. */
+    featured?: boolean;
+    onopen: (id: string) => void; onplay: (title: Title, start?: boolean) => void; onsave: (id: string) => void;
+    /** Leave it out for one that cannot stand there. */
+    onfeature?: () => void;
+  } = $props();
+</script>
+
+<Card title={{ id: title.id, name: title.name, tall: title.tall ?? title.wide ?? '', wide: title.wide ?? title.tall ?? '', facts: factsAt(title) }} kind={madeOf(title)} away={!title.here} {saved} {owner} {featured}
+  onopen={() => onopen(title.id)} onplay={(start) => onplay(title, start)} onsave={() => onsave(title.id)} {onfeature} />

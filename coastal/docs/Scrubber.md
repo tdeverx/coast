@@ -1,0 +1,33 @@
+# Scrubber
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Where something is, on one line from its start to its end. Press or drag along it to go somewhere else. With chapters the line is cut where each begins.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `label` | `string` | required | What it is the time of, for a screen reader. |
+| `at` | `number` | required | Where it is, in seconds. |
+| `length` | `number` | required | How long it is, in seconds. |
+| `onseek` | `(seconds: number) => void` | required | Hears where to go, once it is let go. |
+| `chapters` | `Chapter[]` | `[]` | The line is cut where each of them begins. |
+| `disabled` | `boolean` | `false` | It still says where it is, and cannot be moved, like when someone else has the controls. |
+| `tall` | `boolean` | `false` | All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. |
+| `moving` | `number` | `$bindable()` | Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. |
+| `pointing` | `number` | `$bindable()` | What a mouse points at, in seconds, to say what is there. Nothing while none does. |
+
+<!-- /options -->
+
+## Use
+
+In a player, over its controls. It moves only when `at` does, so the app says where it is.
+
+```svelte
+<Scrubber label="Night Ferry" at={1710} length={6840} onseek={go} bind:moving />
+```
+
+- Nothing jumps while it is dragged: `onseek` hears once, when it is let go. Until then `moving` says where that would be.
+- The arrow keys go 10 seconds, Page Up and Page Down a minute, Home and End to either end.
+- `chapters` cut the line where each begins. `pointing` says what a mouse points at, to show the time and the chapter there.
+- Pointed at or held, the line gets clearer, as an icon does.
+- `disabled` still says where it is, for when someone else has the controls.
