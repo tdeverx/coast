@@ -4137,19 +4137,6 @@
       }
     ]
   },
-  "ProviderAutomation": {
-    "path": "src/lib/ui/components/ProviderAutomation.svelte",
-    "props": [
-      {
-        "name": "instance",
-        "type": "{ id: string; provider: string; enabled: boolean; schedule: ProviderSchedule }",
-        "optional": false,
-        "bindable": false,
-        "kind": "data",
-        "nullable": false
-      }
-    ]
-  },
   "QueueList": {
     "path": "src/lib/ui/components/QueueList.svelte",
     "props": [

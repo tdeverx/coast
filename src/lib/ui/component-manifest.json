@@ -543,8 +543,7 @@
     "elements": [
       "Button",
       "Dialog",
-      "Icon",
-      "ProviderAutomation"
+      "Icon"
     ],
     "usedBy": [],
     "dynamicComposition": true
@@ -842,14 +841,6 @@
     "elements": [],
     "usedBy": [
       "src/lib/settings/SettingsSidebar.svelte"
-    ],
-    "dynamicComposition": false
-  },
-  "ProviderAutomation": {
-    "path": "src/lib/ui/components/ProviderAutomation.svelte",
-    "elements": [],
-    "usedBy": [
-      "src/lib/ui/components/IntegrationSettings.svelte"
     ],
     "dynamicComposition": false
   },

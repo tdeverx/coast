@@ -2,7 +2,6 @@ import {reviews as previewReviews} from './demo/fixtures';
 import {parsePreviewJson} from '#lib/ui/preview-input.js';
 import manifest from './prop-manifest.json';
 import {serviceTasks} from '#lib/providers/tasks.js';
-import {providerSchedule} from '#lib/providers/schedule.js';
 import {defaultNotificationFilters} from '#lib/notifications/model.js';
 import {defaultPartySettings} from '#lib/playback/synced/model.js';
 import {progressiveBlurSteps,progressiveTintSteps} from '#lib/ui/materials/progressive-blur.js';
@@ -51,7 +50,7 @@ const examples:Record<string,Record<string,unknown>>={
   OperationProgress:{label:'Importing history',processed:42,total:100},Pagination:{page:1,pages:5,label:'Preview pages',busy:false},PartyCard:{label:'Party preview',background:movie.backdrop,members,inParty:true,embedded:false},PartyMenu:{demoRoom:room,demoUserId:id},
   PersistentPlayer:{},PlaybackTimeline:{mediaId:id,title:movie.title,detail:'2026 · Movie',artwork:movie.poster,current:1800,duration:6600,audio:false,disabled:false,readingActive:false,scrubbing:false},
   ProfileEditor:{open:false,username:'preview',profile:{displayName:'Preview profile',bio:'Stories, music and everything in between.'}},
-  ProfileRecap:{subject:'you',movies:8,episodes:14,seasons:2,previousCount:17,period:'month'},ProgressBar:{progress:.42,label:'Progress'},ProviderAutomation:{instance:{...provider,schedule:providerSchedule('jellyfin')}},
+  ProfileRecap:{subject:'you',movies:8,episodes:14,seasons:2,previousCount:17,period:'month'},ProgressBar:{progress:.42,label:'Progress'},
   QueueList:{actions:[job],emptyTitle:'No queued jobs',emptyDescription:'Work appears here when queued.'},TextLink:{href:`/media/${id}`,text:'Preview title'},Rating:{mediaId:id,value:4},ReactionActions:{targetId:id,targetKind:'work',disabled:false,initialReaction:null},RecommendAction:{workId:id,disabled:false},
   RequestDialog:{open:false,item:movie,initial4k:false,options:[{id,name:'Preview request server',variants:{standard:{serverId:1,requestable:true,available:false,requested:false,seasons:[]},fourK:{serverId:2,requestable:true,available:false,requested:false,seasons:[]}}}]},
   RowFilter:{label:'Filters',selection:false,submenus:false,icon:'filter',groups:[{label:'Selection',value:'all',options:choices}]},RowStyleMenu:{title:'Preview row',artworkOptions:true,mediaKind:'screen',overridePriority:null,overrideShape:null,overrideArtwork:null,overrideOverlay:null},

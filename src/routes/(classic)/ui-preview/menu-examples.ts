@@ -51,7 +51,7 @@ export const menuEntries: MenuEntry[] = [
   menu('navigation', 'Media navigation', 'Header', 'Choose action'),
   menu('row-appearance', 'Row appearance', 'RowStyleMenu', 'Preview row style', [['continue', 'Continue'], ['next', 'Next'], ['paused', 'Paused'], ['watchlist', 'Later'], ['favourites', 'Favourites'], ['finished', 'Finished']]),
   menu('integration', 'Integration', 'IntegrationSettings', 'Preview Jellyfin integration actions'),
-  menu('task', 'Task schedule', 'JobSchedule', '*'),
+  menu('task', 'Background task', 'JobSchedule', '*'),
   menu('job', 'Background job', 'QueueList', '*'),
 ];
 

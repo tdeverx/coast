@@ -71,7 +71,6 @@ const publicCategories = {
   ProfileRecap: 'components',
   ProgressBar: 'elements',
   ProgressiveBlur: 'elements',
-  ProviderAutomation: 'compositions',
   QueueList: 'compositions',
   Rating: 'elements',
   ReactionActions: 'components',
