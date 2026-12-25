@@ -1,6 +1,8 @@
 // A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
 import type { Face, Featured } from 'coastal';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { Thing } from './card/menu/catalogue-offers';
+import { thingOf } from './card/menu/catalogue-shape';
 import type { MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
@@ -12,6 +14,10 @@ export type Shown = {
   kind: Made; href: string; facts: Facts;
   /** Not in the library, so there is nothing to play. */
   away: boolean;
+  /** As the server gave it, for its menu. Only what Coast knows whole has one. */
+  item?: MediaView;
+  /** A game, a book, a comic or music, for the menu those have. */
+  thing?: Thing;
 };
 
 const made: Record<string, Made> = { movie: 'film', show: 'series', season: 'season', episode: 'episode', collection: 'collection', album: 'album', track: 'track', artist: 'artist', book: 'book', comic: 'comic', game: 'game' };
@@ -43,7 +49,7 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
     tall: item.poster ?? item.backdrop ?? '', wide: item.backdrop ?? item.poster ?? '',
     line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
     kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
-    facts: factsOf(item), away: view ? !view.available : false,
+    facts: factsOf(item), away: view ? !view.available : false, item: view, thing: thingOf(item),
   };
 }
 

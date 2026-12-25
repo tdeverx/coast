@@ -1,0 +1,19 @@
+{
+  "epoch": "card-actions-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "The new interface's card menu: every action the classic card menu has, for every kind of title and every role, on the endpoints the classic menu already uses. No server code, query or schema changes with it, so there is nothing to time. The only pinned file that moves is the generated inventory of where interface components are used, which gains the new interface's menu and its dialogs.",
+    "Checked here: type check, the kit's rule check over src/next, the unit tests of the menu's logic (requests, roles, words, the catalogue kinds and the dialogs' bodies against the server's own schemas), and by hand in Chromium on made-up titles: marking a film and a whole series as watched, keeping, liking, and creating a list."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "f3cb62e5c8db3a9e9a5e4fb3c3188f1f3ecb4d0520ad3e6fabfcf59ddc6bd257",
+      "current": "8d397c4b01f634e4ce92acb6b9eef02855488b50a157de8f1462f1f580e2cc14"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7b9547d0bcb962cafe1bf92c87f0b13724c3c33ed352756d06f39af6f2bc257d",
+      "current": "35ce47fd71160ce19d033d4ccdf9433f8fdf4a2fa3d8171ea9ae5dae4c93a3f8"
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { lasts, type NoteContent } from 'coastal';
 import { api, ApiError, message } from '#lib/ui/client.js';
 import { didOf, noteWords, type Did } from './local';
 import type { History } from './history.svelte';
+import type { Words } from './kinds';
 
 type Undo = () => unknown;
 /** What it is about, and a way back if there is one. */
@@ -18,6 +19,11 @@ export class Told {
   did(what: Did, { undo, ...about }: About = {}) {
     const id = `did ${what} ${++this.#made}`;
     this.#say({ id, ...didOf(what, about), stays: undo ? lasts.undo : lasts.brief, actions: undo && [{ text: 'Undo', icon: 'undo', runs: true, run: () => void this.#back(id, undo) }] });
+  }
+  /** Something that worked and has words of its own: what was marked, added, started or asked for. With a way back when there is one. */
+  say(words: Words, undo?: Undo) {
+    const id = `said ${++this.#made}`;
+    this.#say({ id, ...words, stays: undo ? lasts.undo : lasts.brief, actions: undo && [{ text: 'Undo', icon: 'undo', runs: true, run: () => void this.#back(id, undo) }] });
   }
   /** Something you did that did not. `what` starts the sentence, like "Your rating". */
   failed(what: string, cause?: unknown, again?: () => unknown) {
