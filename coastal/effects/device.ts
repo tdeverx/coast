@@ -9,6 +9,8 @@ const STRETCH = 2000, MAY = 0.3, RUNS = 3;
 const AWAY = 5000;
 /** What a page does while it loads says nothing. */
 const SETTLES = 8000;
+/** After a step it gets this long to show what the step was worth, before it is judged again. */
+const RESTS = 20000;
 /** Nothing changes under a finger or while the page moves. */
 const QUIET = 400;
 /** As far down as it goes. */
@@ -59,12 +61,12 @@ export const device = {
 /** Watches how the device keeps up, once for an app. A step is taken while nothing moves, so nothing changes under a finger. Gives back how to stop. */
 export function watchDevice() {
   const meter = struggleMeter();
-  let due = false, moved = -Infinity, at = 0;
+  let due = false, moved = -Infinity, at = 0, rests = SETTLES;
   const stop = frames((dt) => {
     at += dt * 1000;
-    if (at < SETTLES || struggles >= MOST) return true;
+    if (at < rests || struggles >= MOST) return true;
     if (meter.frame(at)) due = true;
-    if (due && performance.now() - moved > QUIET) { due = false; device.struggles = struggles + 1; }
+    if (due && performance.now() - moved > QUIET) { due = false; device.struggles = struggles + 1; rests = at + RESTS; meter.restart(); }
     return true;
   });
   const moves = () => { moved = performance.now(); };
