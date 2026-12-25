@@ -56,21 +56,22 @@ export const logins: Service[] = [
   { id: 'comicvine', name: 'Comic Vine', icon: 'layers', for: 'Comics', asks: [secret()], groups: [] },
 ];
 
+// The server's own. Which of them there are, and what each is set to, comes from Coast.
 export const connected: Service[] = [
-  { id: 'jellyfin', name: 'Jellyfin', icon: 'server', for: 'Library, playback and sign-in', as: 'Living room server', seen: 'Now', asks: [address, home, secret()], groups: [
+  { id: 'jellyfin', name: 'Jellyfin', icon: 'server', for: 'Library, playback and sign-in', asks: [address, home, { ...secret(), note: 'Optional' }], groups: [
     { id: 'server-jellyfin', name: 'What it may do', settings: [
-      onOff('jellyfin-private', 'On your own network', 'home', true, { keeps: 'integration.privateNetwork', also: 'private address' }),
+      onOff('jellyfin-private', 'On your own network', 'home', false, { keeps: 'integration.privateNetwork', also: 'private address' }),
       one('jellyfin-search', 'Who looks for subtitles', 'subtitles', choices({ viewer: 'Whoever watches', server: 'The server' }), { keeps: 'integration.subtitleSearch' }),
     ] },
   ] },
-  { id: 'tmdb', name: 'TMDB', icon: 'film', for: 'Films and series', as: 'Coast', seen: 'Now', asks: [secret()], groups: [] },
-  { id: 'seerr', name: 'Seerr', icon: 'ticket', for: 'Requests', as: 'Requests', seen: '3 minutes ago', asks: [address, home, secret()], groups: [
+  { id: 'tmdb', name: 'TMDB', icon: 'film', for: 'Films and series', asks: [secret()], groups: [] },
+  { id: 'seerr', name: 'Seerr', icon: 'ticket', for: 'Requests', asks: [address, secret()], groups: [
     { id: 'server-seerr', name: 'What it may do', settings: [
-      onOff('seerr-private', 'On your own network', 'home', true, { keeps: 'integration.privateNetwork', also: 'private address' }),
-      one('seerr-with', 'Signs people in with', 'key', choices({ jellyfin: 'Living room server' }), { keeps: 'integration.associatedJellyfin' }),
+      onOff('seerr-private', 'On your own network', 'home', false, { keeps: 'integration.privateNetwork', also: 'private address' }),
+      one('seerr-with', 'Signs people in with', 'key', choices({ '': 'Choose a server' }), { keeps: 'integration.associatedJellyfin' }),
     ] },
   ] },
-  { id: 'trakt', name: 'Trakt', icon: 'history', for: 'History, ratings and lists', as: 'Coast', seen: '12 minutes ago', asks: client, groups: [] },
+  { id: 'trakt', name: 'Trakt', icon: 'history', for: 'History, ratings and lists', asks: client.slice(0, 1), groups: [] },
   { id: 'igdb', name: 'IGDB', icon: 'gamepad', for: 'Games', asks: client, groups: [] },
   { id: 'steam', name: 'Steam', icon: 'gamepad', for: 'Games people own', asks: [secret()], groups: [] },
   { id: 'comicvine', name: 'Comic Vine', icon: 'layers', for: 'Comics', asks: [secret()], groups: [] },

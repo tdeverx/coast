@@ -1,0 +1,48 @@
+<!-- Running the server, as a page: a tab for each area, and the page of one service. Only for an admin, which whoever draws it sees to. -->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { Button, Empty, Page, Section, Segmented, Stack, Swap, Waiting } from 'coastal';
+  import Lines from '../Lines.svelte';
+  import { connected } from '../services';
+  import Connection from './Connection.svelte';
+  import { Connections } from './connections.svelte';
+  import Machine from './Machine.svelte';
+  import { Server } from './installation.svelte';
+  import Services from './Services.svelte';
+  import { tabs } from './tabs';
+  let { path, onpath }: { /** The tab, and what is open in it. */ path: string[]; onpath: (path: string[]) => void } = $props();
+  const settings = new Server(), connections = new Connections();
+  const tab = $derived(tabs.some(({ value }) => value === path[0]) ? path[0]! : tabs[0]!.value);
+  $effect(() => untrack(() => void settings.load()));
+  // What is connected is asked for once someone looks.
+  let asked = false;
+  $effect(() => { if (tab === 'services' && !asked) { asked = true; untrack(() => void connections.load()); } });
+
+  const stage = $derived(tab !== 'services' || settings.stage === 'failed' ? settings.stage : connections.stage === 'ready' ? settings.stage : connections.stage);
+  const again = () => { if (settings.stage === 'failed') void settings.load(); if (connections.stage === 'failed') void connections.load(); };
+  /** What is open in the services: one of them, or what it takes to connect one more. */
+  const at = $derived.by(() => {
+    if (tab !== 'services' || !path[1] || stage !== 'ready') return undefined;
+    const one = connections.one(path[1]), service = one ? connections.service(one) : connected.find(({ id }) => id === path[1]);
+    return service && (one || connections.may(service)) ? { id: path[1], service, one } : undefined;
+  });
+  const services = () => onpath(['services']);
+</script>
+
+{#snippet end()}<Segmented label="Backstage" options={tabs} bind:value={() => tab, (to) => onpath([to])} />{/snippet}
+{#snippet waiting()}<Waiting as="tiles" />{/snippet}
+{#snippet failed()}<Empty sky="fog" title="These settings can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={again} /></Empty>{/snippet}
+
+<Swap by="push" id={at?.id ?? 'tabs'} what={{ at }}>{#snippet children({ at })}
+  <Page>
+    {#if at}
+      <Section title={at.one?.name ?? at.service.name} list><Connection {...at} {connections} onopen={(id) => onpath(['services', id])} onback={services} /></Section>
+    {:else}
+      <Section title="Backstage" list alone {end} shown={tab} instead={stage === 'loading' ? waiting : stage === 'failed' ? failed : undefined}>{#snippet children(tab)}
+        {#if tab === 'people'}<Stack><Lines of="joining" {settings} /></Stack>
+        {:else if tab === 'services'}<Services {connections} {settings} onopen={(id) => onpath(['services', id])} />
+        {:else}<Machine {settings} />{/if}
+      {/snippet}</Section>
+    {/if}
+  </Page>
+{/snippet}</Swap>

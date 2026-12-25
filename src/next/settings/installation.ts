@@ -9,7 +9,7 @@ export const server: Tab[] = [
       one('site', 'Who can look', 'eye', choices({ private: 'Members', 'public-profiles': 'Members, and public profiles', 'public-read-only': 'Everyone' }), { keeps: 'siteAccess', also: 'site access public private',
         ask: { to: 'public-read-only', title: 'Let everyone look?', message: 'Anyone with the address can then see what is on this server, without an account. They can’t play or change anything.', yes: 'Let everyone look' } }),
       one('register', 'Who can join', 'mail', choices({ invite: 'With an invite', open: 'Anyone' }), { keeps: 'registrationMode', also: 'registration sign up',
-        ask: { to: 'open', title: 'Let anyone join?', message: 'Anyone who finds the address can then make an account. They land in the first group.', yes: 'Let anyone join' } }),
+        ask: { to: 'open', title: 'Let anyone join?', message: 'Anyone who finds the address can then make an account. Until now they needed an invite.', yes: 'Let anyone join' } }),
       one('register-with', 'They sign up with', 'key', choices({ jellyfin: 'Jellyfin', trakt: 'Trakt', either: 'Jellyfin or Trakt', none: 'Neither' }), { keeps: 'registrationProvider', also: 'registration provider login' }),
       number('session', 'Stay signed in for', 'clock', 30, [1, 365, 'days'], { keeps: 'sessionLifetimeDays', also: 'session lifetime logout' }),
     ] },
@@ -22,7 +22,7 @@ export const server: Tab[] = [
     ] },
     { id: 'reach', name: 'What may be connected', settings: [
       onOff('trakt', 'Trakt', 'history', true, { keeps: 'enableTrakt', line: 'For everyone’s own account', also: 'sync' }),
-      words('ports', 'Ports', 'link', '80, 443, 8096, 8920, 5055', 'Any', { keeps: 'allowedProviderPorts', also: 'network provider' }),
+      words('ports', 'Ports', 'link', '80, 443, 8096, 8920, 5055', 'None', { keeps: 'allowedProviderPorts', also: 'network provider' }),
       words('hosts', 'Servers', 'server', '', 'Only those above', { keeps: 'serverAllowlist', also: 'network allowlist hosts addresses' }),
     ] },
   ] },
@@ -36,7 +36,7 @@ export const server: Tab[] = [
     ] },
     { id: 'vr', name: 'VRChat', settings: [
       onOff('hevc', 'HEVC video', 'film', false, { keeps: 'allowVrchatHevc', line: 'Not every headset plays it', also: 'vrchat codec' }),
-      number('idle', 'Stops when empty', 'clock', 30, [1, 240, 'minutes'], { keeps: 'vrchatViewerIdleMinutes', also: 'vrchat idle' }),
+      number('idle', 'Stops when empty', 'clock', 30, [1, 120, 'minutes'], { keeps: 'vrchatViewerIdleMinutes', also: 'vrchat idle' }),
     ] },
     { id: 'notes', name: 'Notifications', settings: [
       one('server-notes', 'How long they stay', 'clock', choices({ normal: 'A moment', persistent: 'Until closed' }), { keeps: 'notificationLevel', line: 'Until someone picks their own', also: 'toast duration default' }),
@@ -47,10 +47,10 @@ export const server: Tab[] = [
       onOff('keep-jellyfin', 'From Jellyfin', 'image', true, { keeps: 'cacheServerArtwork', also: 'cache posters storage' }),
     ] },
     { id: 'stats', name: 'Stats', settings: [
-      onOff('collect', 'Keep details', 'history', true, { keeps: 'analytics.enabled', line: 'Searches, visits and playback, only on this server', also: 'analytics collection' }),
+      onOff('collect', 'Keep details', 'history', false, { keeps: 'analytics.enabled', line: 'Searches, visits and playback, only on this server', also: 'analytics collection' }),
       number('collect-for', 'For', 'clock', 90, [1, 3650, 'days'], { keeps: 'analytics.retentionDays', needs: 'collect', also: 'analytics retention' }),
     ] },
-    { id: 'backup', name: 'Backups', settings: [number('backups', 'Keep the last', 'save', 7, [1, 90, 'backups'], { keeps: 'backups.keep', also: 'retention' })] },
+    { id: 'backup', name: 'Backups', settings: [number('backups', 'Keep the last', 'save', 14, [1, 90, 'backups'], { keeps: 'backups.keep', also: 'retention' })] },
     { id: 'log', name: 'Log', settings: [
       one('level', 'Writes down', 'list', choices({ error: 'Errors', warn: 'Warnings', info: 'What happens', debug: 'More', trace: 'Everything' }), { keeps: 'diagnosticLevel', start: 'info', also: 'diagnostics level debug trace' }),
       number('log-size', 'Up to', 'file', 256, [4, 4096, 'MB'], { keeps: 'diagnosticMaxSizeMiB', also: 'diagnostics size' }),
@@ -58,7 +58,7 @@ export const server: Tab[] = [
     ] },
     { id: 'develop', name: 'Development', settings: [
       onOff('developer', 'Developer mode', 'lowercase', false, { keeps: 'developerMode', also: 'debug tools',
-        ask: { to: true, title: 'Turn on developer mode?', message: 'Everyone on this server sees tools that are meant for working on Coast. They can show more than you want.', yes: 'Turn on' } }),
+        ask: { to: true, title: 'Turn on developer mode?', message: 'Coast then starts nothing by itself: jobs, what waits in line and cleaning up all stand still until this is off. You can still start a job yourself.', yes: 'Turn on' } }),
     ] },
   ] },
 ];

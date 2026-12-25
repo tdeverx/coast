@@ -209,7 +209,11 @@
     "src/next/progress/Progress.svelte": 1,
     "src/next/search/Links.svelte": 1,
     "src/next/search/SearchBar.svelte": 1,
-    "src/next/settings/Lines.svelte": 2,
+    "src/next/settings/backstage/Backstage.svelte": 1,
+    "src/next/settings/backstage/Connection.svelte": 1,
+    "src/next/settings/backstage/Machine.svelte": 1,
+    "src/next/settings/backstage/Services.svelte": 1,
+    "src/next/settings/Lines.svelte": 15,
     "src/next/settings/Mini.svelte": 1,
     "src/next/settings/Setting.svelte": 2,
     "src/next/settings/yours/Account.svelte": 1,
@@ -250,6 +254,7 @@
     "src/routes/(classic)/ui-preview/ReferenceEditor.svelte": 1,
     "src/routes/(next)/+layout.svelte": 1,
     "src/routes/(next)/next/[...rest]/+page.svelte": 1,
+    "src/routes/(next)/next/backstage/[...path]/+page.svelte": 1,
     "src/routes/(next)/next/for-you/+page.svelte": 1,
     "src/routes/(next)/next/media/[id]/+page.svelte": 1,
     "src/routes/(next)/next/ReaderOver.svelte": 1
@@ -645,7 +650,7 @@
     "--white": 59
   },
   "materials": {
-    "clear": 34,
+    "clear": 35,
     "glassDark": 4
   },
   "charts": {
