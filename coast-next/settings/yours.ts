@@ -87,7 +87,7 @@ export const yours: Tab[] = [
     { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Off' }), { keeps: 'progressiveBlur', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
     { id: 'season', name: 'Seasons', settings: [
-      onOff('weather', 'Seasonal effects', 'snow', true, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),
+      onOff('weather', 'Seasonal effects', 'snow', false, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),
       slider('strength', 'Strength', 'sliders', 65, { keeps: 'seasonalEffects.mix.intensity', needs: 'weather', near, also: 'snow rain amount intensity' }),
       ...themeGroups.map(({ label, themes }) => several(`themes-${label.toLowerCase()}`, label, label === 'Seasons' ? 'calendar' : 'sparkle', effects(themes).map(({ value, label }) => ({ value, label })), { keeps: 'seasonalEffects.disabledThemes', needs: 'weather', also: 'theme christmas halloween winter holidays' })),
       onOff('behind', 'Keep behind the sidebar', 'layers', true, { keeps: 'seasonalEffects.mix.behindSidebar', needs: 'weather', also: 'snow rain hub' }),

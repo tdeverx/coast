@@ -1,10 +1,8 @@
 // What a page has to do for its notes: keep the list, count down, and hand over a new one when something changes.
-import type { Snippet } from 'svelte';
 import { lasts, type NoteContent } from '../../coastal';
 import type { Answer, Kind } from './kinds';
 
 const stays = { passes: lasts.undo, stays: lasts.read, waits: undefined };
-type Own = Pick<NoteContent, 'own'>;
 
 export class Talk {
   notes = $state.raw<NoteContent[]>([]);
@@ -13,16 +11,16 @@ export class Talk {
     for (const note of this.notes) if (note.left) this.#change(note.id, { left: note.left - 1 });
   }, 1000);
 
-  note(kind: Kind, own?: Snippet): NoteContent {
+  note(kind: Kind): NoteContent {
     const { note } = kind;
     return {
-      ...note, ...(kind.week && { own }), stays: note.done === 0 ? undefined : stays[kind.how],
+      ...note, stays: note.done === 0 ? undefined : stays[kind.how],
       open: () => this.leave(this.notes.find(({ id }) => id === note.id) ?? note),
       actions: kind.undo ? [this.#undo(note.id)] : kind.answers?.map((answer) => ({ text: answer.text, tone: answer.tone, icon: answer.icon, run: () => this.#answer(kind, answer) })),
     };
   }
-  say(kind: Kind, own?: Snippet) {
-    const note = this.note(kind, own);
+  say(kind: Kind) {
+    const note = this.note(kind);
     this.notes = [note, ...this.notes.filter(({ id }) => id !== note.id)];
     if (note.done === 0) this.#work(note.id);
   }

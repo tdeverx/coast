@@ -19,8 +19,8 @@ Rain or snow over the page. It lands on whatever has a body: snow comes to lie o
 Once per screen, in a layer over everything it should land on. It finds that by itself.
 
 ```svelte
-{#snippet weather()}<Weather kind="snow" strength={65} shown={!film} />{/snippet}
-<Frame {content} {bar} {pill} {weather} />
+{#snippet sfx()}<Weather kind="snow" strength={65} shown={!film} />{/snippet}
+<Frame {content} {bar} {pill} {sfx} />
 ```
 
 - It lands on whatever has a body in the layers up to its own: cards, buttons, the bar, the pill. What lies in another one, like a badge on a card, is part of that one.

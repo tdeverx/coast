@@ -11,7 +11,7 @@ const art = (id: string) => titles.find((title) => title.id === id)?.wide;
 /** What pressing an answer turns the note into. */
 export type Answer = { text: string; icon?: IconName; tone?: NoteAction['tone']; then: Partial<NoteContent> & { title: string }; undo?: boolean };
 /** passes: about something you just did. stays: worth a look. waits: needs you, so it does not leave by itself. */
-export type Kind = { how: 'passes' | 'stays' | 'waits'; note: Omit<NoteContent, 'actions' | 'open' | 'stays' | 'own'>; answers?: Answer[]; undo?: boolean; week?: boolean };
+export type Kind = { how: 'passes' | 'stays' | 'waits'; note: Omit<NoteContent, 'actions' | 'open' | 'stays' | 'own'>; answers?: Answer[]; undo?: boolean };
 
 const kind = (how: Kind['how'], note: Kind['note'], answers?: Answer[], more: Partial<Kind> = {}): Kind => ({ how, note, answers, ...more });
 export const groups: { title: string; kinds: Kind[] }[] = [
@@ -68,7 +68,8 @@ export const groups: { title: string; kinds: Kind[] }[] = [
     kind('waits', { id: 'noparty', icon: 'warning', tone: 'danger', title: 'The party didn’t start' }, [{ text: 'Try again', then: { title: 'Your party is on', line: 'Night Ferry', icon: 'party', tone: undefined } }]),
   ] },
   { title: 'Goals', kinds: [
-    kind('stays', { id: 'award', art: art('saltglass'), title: 'Whole shore', line: 'A season in a week' }, undefined, { week: true }),
+    kind('passes', { id: 'nearer', art: art('saltglass'), title: 'Whole shore is close', line: '5 of 7 episodes this week', done: 5 / 7 }),
+    kind('stays', { id: 'award', art: art('saltglass'), title: 'Whole shore', line: 'A season in a week' }),
     kind('stays', { id: 'race', faces: who('Mira'), art: art('winterkeep'), title: 'Mira just passed you', line: 'Twelve before New Year' }),
     kind('stays', { id: 'recap', art: art('hollow-tide'), title: 'Your week is ready', line: '14 hours, 9 titles' }),
   ] },
@@ -101,8 +102,9 @@ export const groups: { title: string; kinds: Kind[] }[] = [
   ] },
 ];
 const rightNow = ['Something you did', 'While you watch'], passing = ['offline', 'unloaded', 'signedout', 'newer'];
+/** What a note says. An award that is won gets the whole screen for a moment, which is not built yet, so it only stands in Activity (Taylor, 25 December). */
+export const said = groups.map(({ title, kinds }) => ({ title, kinds: kinds.filter(({ note }) => note.id !== 'award') }));
 /** Only true right now: what you just did, what is playing, whether Coast answers. It is said, but never kept in Activity. */
 export const brief = new Set(groups.flatMap(({ title, kinds }) => kinds.filter(({ how, note }) => how === 'passes' || rightNow.includes(title) || passing.includes(note.id))));
-/** What cannot wait for a look at the corner: Caption says it. */
-export const urgent = new Set(['party', 'soon']);
-export const week = titles.slice(0, 7);
+/** What Caption says: a seat that is free right now, a plan that is about to start, and how near an award is, which goes by itself. */
+export const urgent = new Set(['party', 'soon', 'nearer']);

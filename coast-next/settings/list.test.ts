@@ -50,7 +50,7 @@ test('the sidebar keeps the few at hand, under the name of their tab', () => {
 test('what needs something is off without it, however far up', () => {
   const settings = new Settings(), rain = all.find(({ id }) => id === 'mix-rain')!;
   expect(settings.off(rain)).toBe(true);
-  settings.now.mix = true;
+  settings.now.weather = settings.now.mix = true;
   expect(settings.off(rain)).toBe(false);
   settings.now.weather = false;
   expect(settings.off(rain)).toBe(true);

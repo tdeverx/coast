@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, device, screen, watchDevice, type Featured, type NoteContent } from '../../coastal';
+  import { Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Page, Player, Section, Stack, Surface, Swap, Text, Weather, device, screen, watchDevice, type Featured, type NoteContent } from '../../coastal';
   import PartyChat from '../chat/PartyChat.svelte';
   import { Talk } from '../chat/talk.svelte';
   import { FrameRate } from '../../coastal/tools';
@@ -13,7 +13,7 @@
   import HubSide from '../hub/HubSide.svelte';
   import { start } from '../hub/people';
   import { levelOf } from '../people/access';
-  import { brief, urgent, week, type Kind } from '../notes/kinds';
+  import { brief, urgent, type Kind } from '../notes/kinds';
   import { Playback } from '../player/playback.svelte';
   import Whole from '../player/Whole.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
@@ -110,12 +110,12 @@
   const LONG = 60;
   /** Between the rows: what is worth finding out about and does not already stand on top. */
   const worth = $derived(all.filter((item) => item.medium === 'watch' && item.large && !item.done && (item.minutes ?? LONG) >= LONG && !heroes.some(({ id }) => id === item.id)).slice(0, 5));
-  // Caption for what cannot wait or is worth a moment, the pill for the rest. What is only true right now is said, but not kept.
+  // Caption for what cannot wait and for what brings an award nearer, the pill for the rest. What is only true right now is said, but not kept.
   const say = (kind: Kind) => (brief.has(kind) ? talk.say(kind) : hub.history.say(kind.note.id));
   // The next episode is offered along with the rest, and staying with this one sends that away.
-  const notes = $derived([...playback.offer, ...talk.notes, ...hub.history.notes.map((note) => (note.id === 'award' ? { ...note, own: shore } : note))]);
+  const notes = $derived([...playback.offer, ...talk.notes, ...hub.history.notes]);
   const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); talk.leave(note); hub.history.leave(note); };
-  const loud = (note: NoteContent) => on.toast && (on.stage || (urgent.has(note.id) && hub.history.answered !== note.id) || !!note.own);
+  const loud = (note: NoteContent) => on.toast && (on.stage || (urgent.has(note.id) && hub.history.answered !== note.id));
   /** The hub's slim strip. A phone has no room for it, and a film has the screen to itself. */
   const rail = $derived(!!hub.settings.now.rail && !screen.phone && !on.stage);
   let stands = $state(0), said = $state<NoteContent>();
@@ -180,8 +180,6 @@
   </Dock>
 {/snippet}
 
-{#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
-
 {#snippet blur()}
   <Edge at="bottom" by="focus" shade shown={!!said && on.blur && !controls} {stands} art={said?.art} />
   <Edge at="right" shade shown={on.hub && on.blur && !hub.canvas} rail={rail && on.blur && !hub.canvas} />
@@ -206,7 +204,7 @@
 {#snippet player()}<PartyChat {hub} talk={chat} {party} {playback} {hands} bind:volume={search.set.volume} shown={on.stage ? controls || (on.hub && !!party) : !alone} above={lifted} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. Nor over a canvas, where snow would be lost among the dots. -->
-{#snippet weather()}<Weather kind={review.falls} strength={falls} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
+{#snippet sfx()}<Weather kind={review.falls} strength={falls} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
 
 {#snippet materials()}<Materials />{/snippet}
 
@@ -222,7 +220,7 @@
   content={on.content ? content : undefined}
   stage={playback.there ? stage : undefined}
   {bar} {blur} hub={side} {pill} {player}
-  weather={on.weather ? weather : undefined}
+  sfx={on.sfx ? sfx : undefined}
   dialog={review.materials ? materials : undefined}
   menu={on.menu ? menu : undefined}
   {toast}

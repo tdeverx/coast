@@ -1,7 +1,7 @@
 <!-- Review tool, only for trying the structure. Says things, switches layers on and off and lists every value. -->
 <script lang="ts">
   import { ahead, blurs, device, Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
-  import { groups as told, type Kind } from '../../notes/kinds';
+  import { said as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
   import { squish } from './squish.svelte';
   import { groups } from './values';

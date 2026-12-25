@@ -17,7 +17,7 @@ Says one thing at the foot of the screen, with no box, like a subtitle. The rest
 
 ## Use
 
-For what is worth interrupting: an invite with a clock on it, an award, anything said over the player or a film. It goes in the toast layer, and its `Edge` in the blur layer:
+For what is worth interrupting: an invite for right now, a plan that is about to start, how near an award is, anything said over the player or a film. It goes in the toast layer, and its `Edge` in the blur layer:
 
 ```svelte
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said} above={playing} {stands} art={said?.art} />{/snippet}
