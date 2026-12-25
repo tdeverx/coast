@@ -1,4 +1,4 @@
-<!-- For You while it loads, while there is nothing in it and when something is wrong, one part at a time. What picks them is in the middle of the foot, and not part of the page. -->
+<!-- For You while it loads, while there is nothing in it and when something is wrong, one part at a time. What picks them is in the middle of the foot, or of a page that is nothing but words, and not part of the page. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Bar, Button, Card, Dock, Edge, Empty, Frame, Hero, Page, Player, Rows, Section, Segmented, Stack, Waiting, provideBehind, screen, type Behind, type Featured, type NoteContent } from '../../coastal';
@@ -24,11 +24,10 @@
   let wide = $state(0), over = $state(false);
   const alone = $derived(screen.phone && search.open);
 
-  /** On a phone what picks them would stand on the words of a page that is nothing else, so there it steps aside. */
+  /** On a phone a button in the bar puts away what picks them. */
   /** `?plain` leaves them out, for a picture of the page alone. */
   const plain = location.search.includes('plain');
   let picks = $state(!plain);
-  $effect(() => { if (screen.phone && states.place === 'page' && pages[states.look]) picks = false; });
 
   // What someone picks is opened, so they see it.
   $effect(() => {
@@ -104,7 +103,7 @@
 {/snippet}
 
 {#snippet toast()}
-  {#if !plain && (picks || !screen.phone)}<Dock at="bottom" above={screen.phone && hub.open}><Stack gap="nest">
+  {#if !plain && (picks || !screen.phone)}<Dock at={says ? 'center' : 'bottom'} above={screen.phone && hub.open}><Stack gap="nest">
     <Segmented label="Behind the words" options={[{ value: 'glow', label: 'Glow' }, { value: 'words', label: 'Just words' }, { value: 'sky', label: 'Lighthouse' }]} bind:value={behind} />
     <Segmented label="State" options={looks[states.place]} bind:value={() => states.look, (look) => states.go(states.place, look)} />
     <Segmented label="Where" options={Object.entries(places).map(([value, label]) => ({ value, label }))} bind:value={() => states.place, (place) => states.go(place as PlaceName)} />
