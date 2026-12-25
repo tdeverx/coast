@@ -90,7 +90,7 @@ test('settings that Coast keeps in another shape save the shape the classic inte
   expect(write(one('sees-activity'), 'friends', account({ social })).patch).toEqual({ social: { audience: 'public', sections: { ratings: 'private', activity: 'friends' }, categories: { music: 'friends' } } });
   expect(write(one('sees-ratings'), 'same', account({ social })).patch!.social).toMatchObject({ sections: { ratings: undefined } });
   expect(read(one('seen-media'), account({ social: { ...social, categories: { game: 'private' } } }))).toEqual(['screen', 'music', 'book', 'comic']);
-  expect((write(one('seen-media'), ['music'], account({ social })).patch!.social as unknown as typeof social).categories).toEqual({ screen: 'private', music: 'friends', game: 'private', book: 'private', comic: 'private' });
+  expect((write(one('seen-media'), ['music'], account({ social })).patch!.social as { categories: object }).categories).toEqual({ screen: 'private', music: 'friends', game: 'private', book: 'private', comic: 'private' });
   // A feature is only sent when it changes, and one the account may not have is never sent.
   expect(write(one('media'), ['screen', 'music', 'game', 'book'], account()).patch).toEqual({ features: { comic: false } });
   expect(write(one('media'), ['screen'], account({}, { policy: { ...account().policy, featurePermissions: { screen: true, music: true } } })).patch).toEqual({ features: { music: false } });
