@@ -214,4 +214,4 @@
   menu={on.menu ? menu : undefined}
   {toast}
 />
-{#if review.rate}<FrameRate />{/if}
+{#if review.rate}<FrameRate pauses={!!import.meta.env.VITE_BLUR_TEST} />{/if}
