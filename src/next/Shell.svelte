@@ -3,7 +3,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Dock, Edge, Frame, screen, watchDevice } from 'coastal';
+  import { Dock, Edge, Frame, Player, Reel, screen, watchDevice } from 'coastal';
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
@@ -18,6 +18,12 @@
   import HubSide from './hub/HubSide.svelte';
   import { History } from './notes/history.svelte';
   import { told } from './notes/told';
+  import { player, stopPlayback } from '#lib/playback/client.svelte.js';
+  import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
+  import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
+  import { Playback } from './player/playback.svelte';
+  import Whole from './player/Whole.svelte';
+  import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
   import SearchBar from './search/SearchBar.svelte';
 
@@ -52,6 +58,32 @@
   $effect(() => { if (user) return hub.watch(() => rail); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
+  // What plays, for every page. Cards, menus and pages start it through `plays`.
+  const playback = new Playback();
+  $effect(() => { plays.with = playback; return () => { plays.with = undefined; }; });
+  let wide = $state(0), over = $state(false);
+  // What the shared workings have to say, like progress that could not be saved, is said here as a note, once each.
+  let heard = '';
+  $effect(() => {
+    const notice = actionFeedback.current, party = syncedPlayer.notice;
+    const text = notice && notice.id !== heard ? notice.text : party;
+    if (!text) return;
+    if (notice && notice.id !== heard) heard = notice.id; else syncedPlayer.notice = '';
+    const [title, ...rest] = text.split(/(?<=[.!?…])\s+/);
+    untrack(() => told.say({ icon: notice?.kind === 'info' ? 'info' : 'warning', tone: notice?.kind === 'info' ? undefined : 'danger', title: title!.replace(/\.$/, ''), line: rest.join(' ').replace(/\.$/, '') || undefined }));
+  });
+  // Someone who may no longer play, or no longer this kind of thing, stops. The same goes for a party.
+  $effect(() => {
+    const can = data.capabilities, kind = (audio: boolean) => (audio ? can.music : can.screen);
+    if ((player.session || player.loading) && (!can.playback || (player.session && !kind(player.session.mediaType === 'audio')) || (player.loading && !kind(player.preparationMediaType === 'audio')))) void stopPlayback();
+    if (syncedPlayer.room && !can.parties) void leaveSynced(true);
+  });
+  // A party someone is in goes on after a reload, and is looked at every two seconds, as in the classic interface.
+  const parties = $derived(!!user && data.capabilities.parties);
+  $effect(() => { syncedPlayer.userId = user?.id || ''; });
+  $effect(() => { if (parties) untrack(() => void restoreSynced()); });
+  $effect(() => { if (!parties || !syncedPlayer.room?.id) return; const timer = setInterval(() => void pollSynced(), 2000); return () => clearInterval(timer); });
+
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
 
@@ -67,7 +99,7 @@
     userStatus.sharePresence = (user?.settings.social?.sections?.presence ?? user?.settings.social?.audience ?? 'friends') !== 'private';
   });
   const present = $derived(!!user && data.capabilities.social && data.capabilities.presence);
-  $effect(() => { if (present) return startPresence(() => false, () => false); });
+  $effect(() => { if (present) return startPresence(() => !!player.session && !player.paused, () => false); });
 
   // The session is looked at once a minute and when the window comes back. One that ran out leads to signing in, and back here after.
   onMount(() => {
@@ -93,16 +125,25 @@
 {#snippet content()}{@render children()}{/snippet}
 
 {#snippet bar()}
-  <Dock at="top" shown={!hub.over} whole={alone} leave={hub.rest}>
+  <Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide}>
     {#snippet beside(room)}<SearchBar {room} />{/snippet}
   </Dock>
 {/snippet}
 
-{#snippet blur()}<Edge at="right" shade shown={hub.open} {rail} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={hub.open} rail={rail && (!playback.whole || hub.open)} />{/snippet}
 
-{#snippet side()}<HubRail {hub} there={rail && !alone} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
-{#snippet pill()}<HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone} upright={rail} />{/snippet}
+{#snippet side()}<HubRail {hub} there={rail && !alone && (!playback.whole || hub.open)} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
+{#snippet pill()}
+  <Player playing={playback.playing} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!playback.whole || playback.controls || hub.open)} upright={rail} />
+  </Player>
+{/snippet}
+
+{#snippet stage()}<Whole {playback} part="stage" covered={hub.open} />{/snippet}
+{#snippet held()}<Whole {playback} part="pill" covered={hub.open} aside={hub.open} at={user?.settings.playerPillSide ?? 'middle'} shown={!alone} />{/snippet}
 
 {#snippet toast()}<Picking />{/snippet}
 
-<Frame {content} {bar} {blur} hub={side} {pill} {toast} />
+<Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
+  film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
+<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} player={held} {toast} />

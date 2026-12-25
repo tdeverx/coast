@@ -16,6 +16,7 @@
   import Shade from '../materials/Shade.svelte';
   import Shimmer from '../effects/Shimmer.svelte';
   import Sky from '../effects/Sky.svelte';
+  import Mirror from '../elements/Mirror.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { useAside } from './aside.svelte';
@@ -25,7 +26,7 @@
   import { screen } from '../tokens/screen';
   import { waits } from '../tokens/hands';
 
-  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, reel, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -49,6 +50,8 @@
     onseek: (seconds: number) => void;
     /** Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. */
     onfull?: () => void;
+    /** The film itself, from a `Reel`. It then moves in the frame, over its still. */
+    reel?: HTMLVideoElement;
     /** The `Pill`. */
     children: Snippet;
   } = $props();
@@ -166,7 +169,7 @@
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
           <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
-            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
+            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>
@@ -221,6 +224,7 @@
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
   .film > :global(*) { height: 100%; }
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .moving { position: absolute; inset: 0; }
   /* As high as a still would be there. */
   .weather { position: relative; aspect-ratio: var(--shape-wide); }
   .film, .dark, .tint { position: absolute; inset: 0; }

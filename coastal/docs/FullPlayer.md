@@ -23,6 +23,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `under` | `number` | `0` | How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. |
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
+| `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. |
 

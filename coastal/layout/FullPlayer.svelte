@@ -12,6 +12,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
+  import Mirror from '../elements/Mirror.svelte';
   import Swap from '../materials/Swap.svelte';
   import { lasts } from '../tokens/hands';
   import Edge from './Edge.svelte';
@@ -20,7 +21,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, hands, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, hands, reel, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -53,6 +54,8 @@
     covered?: boolean;
     /** Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. */
     quiet?: boolean;
+    /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
+    reel?: HTMLVideoElement;
     /** Whether the controls are there, for what comes and goes along with them, like the pill. */
     controls?: boolean;
     /** How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. */
@@ -153,6 +156,7 @@
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
       <div class="picture" data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
+        {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
   </Plane>
@@ -209,6 +213,7 @@
   }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .picture > :global(*) { height: 100%; }
+  .moving { position: absolute; inset: 0; }
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }
   .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); }
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }

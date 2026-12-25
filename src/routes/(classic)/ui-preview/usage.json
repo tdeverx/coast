@@ -204,6 +204,8 @@
     "src/next/hub/One.svelte": 1,
     "src/next/hub/Rest.svelte": 1,
     "src/next/NotYet.svelte": 2,
+    "src/next/player/Sets.svelte": 1,
+    "src/next/player/Whole.svelte": 2,
     "src/next/progress/Progress.svelte": 1,
     "src/next/search/Links.svelte": 1,
     "src/next/search/SearchBar.svelte": 1,

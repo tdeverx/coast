@@ -18,6 +18,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `onstop` | `() => void` | required |  |
 | `onseek` | `(seconds: number) => void` | required | Go there, in seconds. |
 | `onfull` | `() => void` |  | Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. |
+| `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves in the frame, over its still. |
 | `children` | `Snippet` | required | The `Pill`. |
 
 <!-- /options -->

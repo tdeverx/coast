@@ -4,12 +4,17 @@
   "blanketAcceptance": false,
   "review": [
     "The classic player's script moves, line for line, out of PersistentPlayer.svelte into src/lib/playback/engine.svelte.ts, so that the new interface's player can stand on the same code. The component keeps its markup and styles and reads everything from the engine. What earlier reviews pinned in the component's script now lives in the engine and is to be read there. No server code, query or schema changes with it, so there is nothing to time on the server.",
-    "Checked here: type check; the tests that run the player's own handlers (stop and final save, reports, recovery from stream failures, lazy imports, preview guards) now read them from the engine and pass unchanged otherwise. Playing a film, an episode and music through the classic interface on the offline copy against a media server is recorded with the new player's first step."
+    "Checked here: type check; the tests that run the player's own handlers (stop and final save, reports, recovery from stream failures, lazy imports, preview guards) now read them from the engine and pass unchanged otherwise. Playing a film, an episode and music through the classic interface on the offline copy against a media server is recorded with the new player's first step.",
+    "The new interface's small and full screen players stand on the same engine: the engine gains a switch for the classic keys and the listeners for the two media elements, the kit gains a holder for those elements and a mirror that shows the film where it is to be seen, and the shell carries the classic layout's duties for playback, presence and parties. Nothing on the server changes. Checked in Chromium with a made-up film behind a stubbed playback API: start, pause, seek, the end and stop send the same reports as the classic player (start, progress, pause, ended, stop, with played seconds that leave out what was skipped)."
   ],
   "files": {
     "src/lib/ui/components/PersistentPlayer.svelte": {
       "previous": "6b043968428ba5e60dcc46622936fc8cdb362f3376a1eb612635ab4f06fdc190",
       "current": "1c0f78ea7160ac92b7c505f3fa9305c26b4ab280d4535a960213c47855c50d7d"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "b71cf7ab7c4664fcc2f70f2f5f7ac0480769a692dd5d02f8520634a64e1b723e",
+      "current": "33b661fc860eaef06a559d13f68b60d25025573a6589703a5f13cce7bdb8bb1d"
     },
     "tests/lazy-import-lifetimes.test.ts": {
       "previous": "2aa06624e4da909c69d6368112c1279f44298c479560a127581c215d818db362",

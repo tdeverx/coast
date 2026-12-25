@@ -26,7 +26,12 @@ import { feedbackForViewer, type Feedback } from '#lib/ui/action-feedback.svelte
 import type { MediaView } from '#lib/ui/types.js';
 
 export type PlaybackEngine = ReturnType<typeof createPlaybackEngine>;
-export function createPlaybackEngine(options: { /** Drawn, but not to be seen or heard about, like behind a lock. */ concealed?: () => boolean } = {}) {
+export function createPlaybackEngine(options: {
+  /** Drawn, but not to be seen or heard about, like behind a lock. */
+  concealed?: () => boolean;
+  /** The classic player's own keys: Space, Escape and C. A look that has keys of its own turns them off. */
+  keys?: boolean;
+} = {}) {
   const reportCoverage=playbackCoverage();
   const { api, change } = useClient();
 
@@ -834,7 +839,7 @@ export function createPlaybackEngine(options: { /** Drawn, but not to be seen or
     host.addEventListener('pointercancel', cancelPlayerTap);
     const key = (e: KeyboardEvent) => {
       if (
-        concealed() || !active ||
+        options.keys === false || concealed() || !active ||
         e.defaultPrevented ||
         ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A'].includes((e.target as HTMLElement)?.tagName)
       )
@@ -895,6 +900,7 @@ export function createPlaybackEngine(options: { /** Drawn, but not to be seen or
     get animateCrop() { return animateCrop; },
     get tracks() { return tracks; },
     get captions() { return captions; },
+    get outro() { return outro; },
     get currentCard() { return currentCard; },
     get next() { return next; },
     get nextHandoff() { return nextHandoff; },
@@ -922,6 +928,37 @@ export function createPlaybackEngine(options: { /** Drawn, but not to be seen or
     get volume() { return volume; }, set volume(value) { volume = value; },
     get subtitle() { return subtitle; }, set subtitle(value) { subtitle = value; },
     get error() { return error; }, set error(value) { error = value; },
+    /** What the two elements are to hear of, for a look that does not write them out itself. */
+    listen: {
+      film: {
+        ontimeupdate: () => { if (audioMode) return; update(); if (video && performance.now() - lastTiming > 10_000) { lastTiming = performance.now(); tracePlayback('playback.timing'); } },
+        onwaiting: () => { if (!audioMode) waiting(); },
+        onseeking: () => { if (!audioMode) tracePlayback('playback.seek'); },
+        onseeked: () => { if (!audioMode) { videoReady(); publishSystemPosition(); } },
+        oncanplay: videoReady,
+        onloadedmetadata: () => { if (audioMode) return; metadata(); tracePlayback('playback.ready'); },
+        ondurationchange: () => { if (!audioMode) publishSystemPosition(); },
+        onratechange: () => { if (!audioMode) publishSystemPosition(); },
+        onplay: () => { if (!audioMode) player.paused = false; },
+        onplaying: () => { if (!audioMode) playing(); },
+        onpause: () => { if (!audioMode) paused(); },
+        onended: () => { if (!audioMode) void ended(); },
+        onerror: () => { if (!audioMode) nativeFailure(); },
+      },
+      sound: {
+        ontimeupdate: () => { if (audioMode) update(); },
+        onloadedmetadata: () => { if (audioMode) { metadata(); tracePlayback('playback.ready'); } },
+        ondurationchange: () => { if (audioMode) publishSystemPosition(); },
+        onratechange: () => { if (audioMode) publishSystemPosition(); },
+        onplaying: () => { if (audioMode) playing(); },
+        onpause: () => { if (audioMode) paused(); },
+        onwaiting: () => { if (audioMode) waiting(); },
+        onseeking: () => { if (audioMode) seekingStarted(); },
+        onseeked: () => { if (audioMode) seekingEnded(); },
+        onended: () => { if (audioMode) void ended(); },
+        onerror: () => { if (audioMode) nativeFailure(); },
+      },
+    },
     /** The video moved on: now and then that goes to diagnostics. */
     videoTime() { if (video && performance.now() - lastTiming > 10_000) { lastTiming = performance.now(); tracePlayback('playback.timing'); } },
   };
