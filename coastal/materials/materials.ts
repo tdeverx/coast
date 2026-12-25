@@ -14,7 +14,7 @@ export const opposite: Record<Edge, Edge> = { top: 'bottom', bottom: 'top', left
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-let plain = false, tell = () => {};
+let plain = false, away = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 /**
  * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, and what scrolls away only fades. The app keeps what someone chose.
@@ -22,6 +22,9 @@ const watched = createSubscriber((update) => { tell = update; return () => { tel
 export const blurs = {
   get progressive() { watched(); return !plain; },
   set progressive(on: boolean) { if (plain === on) { plain = !on; tell(); } },
+  /** Whether what scrolls away in a side, its `Rail` and a chat runs out in a blur. Off for now, to save work: it fades on the curve of the blur. */
+  get away() { watched(); return away; },
+  set away(on: boolean) { if (away !== on) { away = on; tell(); } },
 };
 
 /** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. */
@@ -44,10 +47,8 @@ export const fade = (edge: Edge, colour: string) =>
 export const late = (edge: Edge, much = 1) =>
   `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
 
-/** For now what scrolls away in a side and its `Rail`, and what is said in a chat, runs out in opacity, on the curve of the blur, to save work. `blur` brings the progressive blur back, for everyone who has not turned `blurs.progressive` off. */
-const overflow = 'opacity' as 'opacity' | 'blur';
-/** Whether what scrolls away runs out in a blur. Otherwise it fades. */
-export const runsOutBlurred = () => overflow === 'blur' && blurs.progressive;
+/** Whether what scrolls away runs out in a blur. Otherwise it fades, on the curve of the blur. */
+export const runsOutBlurred = () => blurs.away && blurs.progressive;
 
 /** The same curve as a number: how much of it there is at a place between 0 and 1. */
 export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at)), curve);

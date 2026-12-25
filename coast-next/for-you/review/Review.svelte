@@ -1,6 +1,6 @@
 <!-- Review tool, only for trying the structure. Says things, switches layers on and off and lists every value. -->
 <script lang="ts">
-  import { Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
+  import { blurs, Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
   import { groups as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
   import { groups } from './values';
@@ -11,7 +11,7 @@
     /** Leaves the foot to what Caption says. */
     above: boolean;
   } = $props();
-  let open = $state(false), view = $state<'Notes' | 'Layers' | 'Values'>('Notes');
+  let open = $state(false), view = $state<'Notes' | 'Layers' | 'Values'>(import.meta.env.VITE_BLUR_TEST ? 'Layers' : 'Notes');
   const front = layers.map((layer) => layer.name).reverse();
   const title = (name: string) => name[0].toUpperCase() + name.slice(1);
   const flip = (name: LayerName) => (review.on[name] = !review.on[name]);
@@ -34,6 +34,12 @@
           </Stack>
         {:else if view === 'Layers'}
           <Stack gap="nest">
+            {#if import.meta.env.VITE_BLUR_TEST}
+              <Surface material="line" pressed={blurs.away} onclick={() => (blurs.away = !blurs.away)}>
+                <Text quiet={!blurs.away}>Where things scroll away</Text>
+                {@render state(blurs.away ? 'Progressive blur' : 'Fade')}
+              </Surface>
+            {/if}
             <Surface material="line" pressed={review.materials} onclick={() => (review.materials = !review.materials)}>
               <Text quiet={!review.materials}>Materials</Text>
               <Text role="small" quiet>One of each</Text>
