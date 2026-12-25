@@ -19,7 +19,7 @@
   import { called, reads, type NoteContent } from '../elements/note';
   import { useMotion } from '../materials/linked.svelte';
   import Fade from '../materials/Fade.svelte';
-  import { overflow } from '../materials/materials';
+  import { runsOutBlurred } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
@@ -52,7 +52,7 @@
     onclose?: () => void;
   } = $props();
   const { deepen, focus, follow, share } = useMotion(), aside = useAside();
-  const runs = Number(overflow === 'opacity');
+  const runs = $derived(Number(!runsOutBlurred()));
   const shown = $derived(there && !open);
   $effect(() => { aside.page = shown && !!page; return () => { aside.page = false; }; });
   $effect(() => { aside.rail = there; return () => { aside.rail = false; }; });
