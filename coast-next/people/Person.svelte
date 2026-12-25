@@ -28,8 +28,8 @@
         <Cell icon="clock" label="Last here" value={who.seen} />
       </Cells>
       {#if who.role === 'admin'}
-        <Cells title="As an admin">
-          {#each areas as area (area.id)}<Picker icon={area.icon} label={area.label} disabled={off} options={levels} bind:value={() => who.areas[area.id] as string, (level) => people.area(who, area.id, level as Level)} />{/each}
+        <Cells title="As an admin" message={own ? 'The same for every admin.' : undefined}>
+          {#each areas as area (area.id)}<Picker icon={area.icon} label={area.label} disabled={off} options={levels} bind:value={() => who.areas[area.id] as string, (level) => people.area(area.id, level as Level)} />{/each}
         </Cells>
       {/if}
       <Cells title={`Only for ${who.name}`} message={ours.length || off ? undefined : `Change a line and it counts for ${who.name} alone.`}>
