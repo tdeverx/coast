@@ -15,7 +15,7 @@ export const curve = 0;
 
 /**
  * What words on a picture stand on, measured from Everyday Coast's hero as Chrome draws it (Safari draws it differently, and that is not the one). Only its strength and its dark. Of the dark, each pair says how far on its way, and how much of the page colour there is.
- * The first stretch from the foot is under the picture, see `Veil`.
+ * The first stretch from the foot is under the picture, see `Hero`.
  */
 export const onPicture = {
   /** The most the blur reaches. How it gets there is `curve`, like every blur. */

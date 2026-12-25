@@ -40,7 +40,7 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
 - **Cropped**: a picture and a trailer always fill it, whatever their shape. There are never bars, also not those that are in the video itself.
 - **Height**: always `--size-hero`, unless it is `full`, whatever it shows, so nothing under it moves. The words stand on the buttons and a longer name grows upwards. The note takes two lines at most, so the buttons stay where they are.
-- **Blur and dark**: a `Veil`. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
+- **Blur and dark**: its own, measured from Everyday Coast's hero as the page draws it. How much and where is `onPicture` in `tokens/materials.ts`, the one place that does not follow the kit's curve. The blur goes on past the left of the picture by `--space-section`, and so does the picture. For a `card` the dark is the shade there is everywhere else, so the card keeps its edge. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
 - **No picture**: then a glow in its `tint`. Without a tint it glows in blue.
 - **Nothing to show**: a page that is empty, did not load or does not exist is one `full` hero, on a `Page` without sections, with a `sky`, a name, a story and the button that helps. Its story is there on a phone too. See [Sky](Sky.md).
 - **Loading**: a title with `loading` and `sky: 'dawn'` shows where the words and the buttons will be. When the real one comes, the sky gives way to its picture.

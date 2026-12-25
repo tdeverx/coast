@@ -13,7 +13,7 @@ A stretch of sea with a lighthouse, for where there is nothing else to show. The
 
 ## Use
 
-For where there is nothing to show and something to say. It fills what it stands in, so the words go over it, on a `Shade` or a `Veil`. Most of the time you want an `Empty`, or a `Hero` with `sky`, which do that by themselves.
+For where there is nothing to show and something to say. It fills what it stands in, so the words go over it, on a `Shade`. Most of the time you want an `Empty`, or a `Hero` with `sky`, which do that by themselves.
 
 ```svelte
 <Sky weather="clear" />
