@@ -959,7 +959,11 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
     // Premultiplied RGB and alpha fade together, leaving the real DOM visible
     // at the zero-blur edge. The fade follows the selected direction.
     float across = progressivePosition(p - uBox[0].xy, uBox[0].zw, 0.0);
-    result *= smoothstep(0.012, 0.10, across) * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
+    float there = smoothstep(0.012, 0.10, across);
+    // Coast: a sliver is so narrow that a tenth of it is a line. It comes up over half of itself, about as many px as the whole takes.
+    if (uProgressiveSliver.x > 0.0)
+      there = mix(smoothstep(0.0, 0.5, progressivePosition(p - uBox[0].xy, uBox[0].zw, uProgressiveSliver.x)), there, uProgressiveSliver.z);
+    result *= there * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
   }
 #endif
   return result;

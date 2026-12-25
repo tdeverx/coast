@@ -37,4 +37,4 @@ To make something with its own shape out of the same blur, use `<Surface materia
 
 Under a `Caption` it comes `by="focus"`, in place and in unison with the words, and it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.
 
-Behind a side that has a [Rail](Rail.md), `rail` says whether that is there. While the side is closed a sliver of the strip stays, as wide as the ones along the top and the foot, and it widens into the whole as the side opens. Such a strip follows a trailer on the page, which the others do not.
+Behind a side that has a [Rail](Rail.md), `rail` says whether that is there. While the side is closed a sliver of the strip stays, as wide as the ones along the top and the foot, and it widens into the whole as the side opens. It has no dark of its own, also with `shade`, and comes up over half of its width, so it never begins in a line. Such a strip follows a trailer on the page, which the others do not.

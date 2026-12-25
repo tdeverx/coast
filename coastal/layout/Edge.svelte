@@ -39,7 +39,7 @@
   /** How much of the blur there is, and of the sliver. */
   let share = $state(untrack(() => ((side || by === 'focus') && !shown ? 0 : 1))), railed = $state(untrack(() => Number(!!rail)));
   /** The dark carries these itself: glass reads what stands in it anew when that is written to, not when something around it is. */
-  const whole = () => part('--whole', () => here, 'push'), rails = () => part('--rail', () => !!rail, 'push');
+  const whole = () => part('--whole', () => here, 'push');
   /** How far it goes on past the screen, in px. */
   let over = $state(0), deep = $state(0), beside = $state(0);
   const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; beside = within && falloff ? parseFloat(getComputedStyle(node).paddingInlineStart) || 0 : 0; }, node);
@@ -56,7 +56,6 @@
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
     {#if side && shade}
-      {#if rail !== undefined}<div class="dim sliver" {@attach whole()} {@attach rails()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div></div>{/if}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
     {:else if shade}<div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div>{/if}
   </Material>
@@ -75,11 +74,10 @@
   [data-here] { visibility: visible; }
   [data-closed] { width: calc(var(--reach-blur) + var(--space-section)); }
   .deep { position: absolute; width: var(--reach-blur); height: 0; }
-  /* The dark comes in with the side. The sliver's own stays at the edge, and makes way for it. */
+  /* The dark comes in with the side. A sliver has none. */
   .dim { position: absolute; inset-block: 0; width: var(--wide); }
   [data-at='right'] .dim { right: 0; translate: calc((1 - var(--whole)) * 100%); }
   [data-at='left'] .dim { left: 0; translate: calc((var(--whole) - 1) * 100%); }
-  [data-at] .sliver { width: calc(var(--reach-blur) + var(--space-section)); --here: calc(var(--rail) * (1 - var(--whole))); translate: none; }
   [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   [data-falloff='right'] { right: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   [data-falloff='top'] { top: calc(-1 * (var(--reach-blur) + var(--space-section))); }
