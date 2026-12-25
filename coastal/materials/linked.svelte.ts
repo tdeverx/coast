@@ -428,7 +428,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
     const own = () => node.closest<HTMLElement>('[data-coast-liquid-material]')?.closest<HTMLElement>('[data-lg-flex]');
     const write = (size = { wide: wide.value, high: high.value }) => { node.style.setProperty('--wide', `${size.wide.toFixed(2)}px`); node.style.setProperty('--high', `${size.high.toFixed(2)}px`); };
     let fresh = true, ways: (readonly [Element, Way])[] = [];
-    /** What stands in it is held at the same corner as the glass, and stretches with it as it does under a hand. */
+    /** What stands in it is held at the same corner as the glass, and stretches with it as it does under a hand. What is held `beside` something keeps its place next to that. */
     const hold = (parts: readonly { node: HTMLElement; own: Size }[], on: boolean) => {
       for (const { node, own } of parts) node.style.scale = on ? `${(wide.target ? stretched(wide.value, own.wide, own.wide, own.high) : 1).toFixed(4)} ${stretched(high.value, own.high, own.wide, own.high).toFixed(4)}` : '';
     };
@@ -438,7 +438,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
       if (!next) return;
       if (fresh || link.still) { fresh = false; bounce.stop(); springSet(wide, next.wide); springSet(high, next.high); return write(); }
       const more = { x: next.wide - wide.value, y: next.high - high.value }, long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
-      const glass = untrack(own), parts = (node.closest('[data-coast-liquid-material]') ? [...node.children] : []).filter((part) => part instanceof HTMLElement).map((node) => ({ node, own: { wide: node.offsetWidth, high: node.offsetHeight } }));
+      const glass = untrack(own), parts = (node.closest('[data-coast-liquid-material]') ? [...node.children] : []).filter((part) => part instanceof HTMLElement && part.dataset.stands !== 'beside').map((node) => { const { width, height } = getComputedStyle(node); return { node, own: { wide: parseFloat(width) || node.offsetWidth, high: parseFloat(height) || node.offsetHeight } }; });
       if (glass && far) {
         // Where all of it will stand, asked before it sets off.
         const all = [glass, ...along(glass)], places = all.map(middle);

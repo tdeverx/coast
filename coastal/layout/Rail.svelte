@@ -2,6 +2,7 @@
   A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it.
   No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it.
   Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from.
+  Someone's picture goes over into their page, and what closes that stands in its place until it is back.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -16,10 +17,10 @@
   import Button from '../elements/Button.svelte';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
-  import { called, reads, type NoteContent } from '../elements/note';
+  import { called, reads, type Face, type NoteContent } from '../elements/note';
   import { useMotion } from '../materials/linked.svelte';
   import Fade from '../materials/Fade.svelte';
-  import { overflow } from '../materials/materials';
+  import { runsOutBlurred } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
@@ -27,6 +28,7 @@
   import { useAside } from './aside.svelte';
   import { handKeys } from './keyboard';
   import Edge from './Edge.svelte';
+  import Goes from './Goes.svelte';
   import Lazy from './Lazy.svelte';
   import type { SidePage } from './Side.svelte';
   let { label, there = true, open = false, notes, foot = [], last, page, from, back, onclose }: {
@@ -46,13 +48,13 @@
     page?: SidePage;
     /** The `id` of the one on the strip that the page is of. It stands next to that. */
     from?: string;
-    /** The way back, for a page that came out of another. */
+    /** The way back, for a page that came out of another. Only such a page has its title over it: what the first one is about stands right beside it. */
     back?: () => void;
     /** Someone wants the page gone: a press beside it, or Escape. */
     onclose?: () => void;
   } = $props();
   const { deepen, focus, follow, share } = useMotion(), aside = useAside();
-  const runs = Number(overflow === 'opacity');
+  const runs = $derived(Number(!runsOutBlurred()));
   const shown = $derived(there && !open);
   $effect(() => { aside.page = shown && !!page; return () => { aside.page = false; }; });
   $effect(() => { aside.rail = there; return () => { aside.rail = false; }; });
@@ -62,13 +64,39 @@
   const said = $derived([...notes, ...foot, ...(last ? [last] : [])].find(({ id }) => id === at?.id));
   // The strip shows the face or the icon already, and a pill its number. What it says is only the words.
   const words = (note: NoteContent): NoteContent => ({ ...note, sign: undefined, actions: undefined, open: undefined, news: note === last ? undefined : note.news });
-  type Now = { id: string; note?: NoteContent; page?: SidePage };
+  type Now = { id: string; note?: NoteContent; page?: SidePage; /** It came out of another, so it says what it is. */ deep?: boolean };
   /** The page goes before what is pointed at, so nothing changes under whoever is using it. */
-  const now = $derived<Now | undefined>(page ? { id: `page ${page.id}`, page } : said && { id: reads(words(said)), note: words(said) });
+  const now = $derived<Now | undefined>(page ? { id: `page ${page.id}`, page, deep: !!back } : said && { id: reads(words(said)), note: words(said) });
   const puts = (id?: string) => id !== undefined && (last?.id === id || foot.some((note) => note.id === id));
   /** Where each of them stands, for as long as it exists. */
   const nodes = new Map<string, HTMLElement>();
   const px = (node: Element, name: string) => parseFloat(getComputedStyle(node).getPropertyValue(name)) || 0;
+
+  /** Whose picture is over in their page, or on its way there or back. */
+  class Out {
+    out = $state(false);
+    readonly id: string;
+    readonly face: Face;
+    page: HTMLElement;
+    constructor(id: string, face: Face, page: HTMLElement) { this.id = id; this.face = face; this.page = page; }
+    from = () => nodes.get(this.id)?.querySelector<HTMLElement>('.avatar');
+    /** The one that counts, when what it stands in is just changing. */
+    to = () => { const all = [...this.page.querySelectorAll<HTMLElement>('.avatar')].filter((one) => one.dataset.who === this.face.name); return all.find((one) => !one.closest('.slot[inert]')) ?? all[0]; };
+    back = () => { outs = outs.filter((one) => one !== this); };
+  }
+  let outs = $state.raw<Out[]>([]);
+  $effect(() => { for (const one of outs) one.out = shown && !!page && from === one.id; });
+  /** Their page is there. If they are in it, that is their picture from the strip. */
+  const lands: Attachment<HTMLElement> = (node) => {
+    const id = untrack(() => from), face = untrack(() => notes.find((note) => note.id === id)?.faces?.[0]);
+    if (id && face) void tick().then(() => {
+      const had = outs.find((one) => one.id === id), one = had ?? new Out(id, face, node);
+      if (!node.isConnected) return;
+      const before = one.page;
+      one.page = node;
+      if (!one.to()) one.page = before; else if (!had) outs = [...outs, one];
+    });
+  };
 
   /**
    * The one piece of glass. It only exists while it can be seen: made as small as nothing behind what it is about, and from there it grows.
@@ -115,7 +143,7 @@
     look: Attachment<HTMLElement> = (node) => {
       const read = () => {
         const more = (node.firstElementChild as HTMLElement).offsetHeight - node.clientHeight;
-        this.head = parseFloat(getComputedStyle(node.firstElementChild!).paddingBlockStart) || 0;
+        this.head = px(node, '--size-control') + 2 * px(node, '--space-nest');
         this.long = more > 1; this.up = node.scrollTop > 1; this.down = more - node.scrollTop > 1;
       };
       const still = resized(read, node, node.firstElementChild!);
@@ -167,10 +195,10 @@
 </script>
 
 {#snippet one(note: NoteContent)}
-  {@const face = note.faces?.[0]}{@const id = note.id}
+  {@const face = note.faces?.[0]}{@const id = note.id}{@const over = outs.find((one) => one.id === id)}
   <div class="one" {@attach watch(id)}>
-    <Surface material="none" shape="circle" label={called(note)} tells={{ open: !!page && from === note.id }} onclick={note.open}>
-      {#if face || note.art}<Avatar name={face?.name ?? note.title} art={face ? face.art : note.art} status={face?.status} />{:else if note.icon}<span class="icon"><Icon name={note.icon} tone={note.tone} />{#if note.news}<span class="news"><Dot full /></span>{/if}</span>{/if}
+    <Surface material="none" shape="circle" label={over?.out ? `Close ${note.title}` : called(note)} tells={{ open: !!page && from === note.id }} onclick={note.open}>
+      {#if face || note.art}<span class:away={over}><Avatar name={face?.name ?? note.title} art={face ? face.art : note.art} status={face?.status} /></span>{#if over}<span class="close"><Swap fit={false} what={over.out ? 'close' : undefined}>{#snippet children()}<Surface material="glass" shape="circle"><Icon name="close" /></Surface>{/snippet}</Swap></span>{/if}{:else if note.icon}<span class="icon"><Icon name={note.icon} tone={note.tone} />{#if note.news}<span class="news"><Dot full /></span>{/if}</span>{/if}
       {#if note.done !== undefined}<Ring done={note.done} />{/if}
     </Surface>
   </div>
@@ -178,13 +206,13 @@
 
 {#snippet says(it: Says)}
   {#if it.made && it.shown}<div class="says" data-lg-live bind:this={it.box} role={page ? 'dialog' : undefined} tabindex="-1" aria-label={it.now?.page?.title} aria-hidden={!it.now?.page} inert={!it.here || !page} {@attach it.begin} {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => it.here, 'push', { gone: it.gone })}>
-    <Surface material="glass" size="panel" shape="pill" nest fit><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => it.here && !!it.now?.page, 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={it.here ? it.shown.id : 'nothing'} what={it.here ? it.shown : { id: 'nothing' }} fit>{#snippet children({ note, page }, here)}
+    <Surface material="glass" size="panel" shape="pill" nest fit><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => it.here && !!it.now?.page, 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={it.here ? it.shown.id : 'nothing'} what={it.here ? it.shown : { id: 'nothing' }} fit stands={it.shown.page ? undefined : 'beside'}>{#snippet children({ note, page, deep }, here)}
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
-      {:else if page}<div class="page" {@attach here && it.measure}>
+      {:else if page}<div class="page" {@attach here && it.measure} {@attach lands}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
+        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} class:deep role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
         {#if it.long && here && !runs}<div class="end" data-corner><Edge at="top" by="focus" within stands={it.head} shown={it.up} /></div>{/if}
-        <Plane><div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div></Plane>
+        {#if deep}<Plane><div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div></Plane>{/if}
       </div>{/if}
     {/snippet}</Swap></div>
     {#if it.long && !runs}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
@@ -205,6 +233,7 @@
     {#each foot as note (note.id)}{@render one(note)}{/each}
     {#if last}{@const id = last.id}<div class="one" {@attach watch(id)}><Surface material="glass" shape="pill" size="panel" nest label={called(last)} tells={{ open: !!page && from === last.id }} onclick={last.open}><Swap id={String(!!last.news)} what={last}>{#snippet children(note)}<div class="own">{#if note.icon}<Icon name={note.icon} tone={note.tone} />{/if}{#if note.news}<Badge count={note.news} />{/if}</div>{/snippet}</Swap></Surface></div>{/if}
   </div></Plane>
+  {#each outs as one (one)}<Goes face={one.face} out={one.out} from={one.from} to={one.to} onback={one.back} />{/each}
 </div>
 
 <style>
@@ -217,6 +246,8 @@
   /* Up to halfway to the next, so there is always one that is pointed at. */
   .one { position: relative; pointer-events: auto; }
   .one::before { content: ''; position: absolute; inset: calc(var(--space-gap) / -2) 0; }
+  .away { opacity: 0; }
+  .close { position: absolute; inset: 0; }
   .icon { position: relative; display: block; }
   .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc(var(--space-nest) / -2); }
   /* Under the strip, so what it is about stands on it. From the middle of that to where it belongs, with its size on the same spring. */
@@ -228,7 +259,8 @@
   /* It goes on to the edge of the glass on every side, under the title too, and ends nowhere before that. */
   .ends { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; margin: calc(-1 * var(--space-nest)); }
   .body { min-height: 0; }
-  .body > div { padding: calc(var(--size-control) + 2 * var(--space-nest)) var(--space-nest) var(--space-nest); }
+  .body > div { padding: var(--space-nest); }
+  .deep > div { padding-block-start: calc(var(--size-control) + 2 * var(--space-nest)); }
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */
   .long > div { overflow: visible clip; }

@@ -65,3 +65,7 @@ An icon alone always stands in a circle, and the check looks for one that does n
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 
 The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.
+
+## On a slow device
+
+`blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have and costs two blurred copies in place of five. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.

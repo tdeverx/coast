@@ -1,3 +1,4 @@
+import { createSubscriber } from 'svelte/reactivity';
 import type { SurfaceOptions } from './liquid-glass/vendor';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
 import { blur, clear, curve, glass, onPicture } from '../tokens/materials';
@@ -13,13 +14,23 @@ export const opposite: Record<Edge, Edge> = { top: 'bottom', bottom: 'top', left
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
+let plain = false, tell = () => {};
+const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
+/**
+ * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, and what scrolls away only fades. The app keeps what someone chose.
+ */
+export const blurs = {
+  get progressive() { watched(); return !plain; },
+  set progressive(on: boolean) { if (plain === on) { plain = !on; tell(); } },
+};
+
 /** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. */
 export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1 }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number } = {}): SurfaceOptions {
   const most = words ? onPicture.blur : blur.progressiveBlur!;
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material === 'glass') return { material: 'clear', optics: glass, tint };
   if (material === 'clear') return { material: 'clear', optics: clear };
-  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
+  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(!blurs.progressive && { progressivePlain: true }), ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
 }
 
 // Sixteen is the most the glass can read out of a mask.
@@ -33,8 +44,10 @@ export const fade = (edge: Edge, colour: string) =>
 export const late = (edge: Edge, much = 1) =>
   `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
 
-/** For now what scrolls away in a side and its `Rail`, and what is said in a chat, runs out in opacity, on the curve of the blur, to save work. `blur` brings the progressive blur back. */
-export const overflow = 'opacity' as 'opacity' | 'blur';
+/** For now what scrolls away in a side and its `Rail`, and what is said in a chat, runs out in opacity, on the curve of the blur, to save work. `blur` brings the progressive blur back, for everyone who has not turned `blurs.progressive` off. */
+const overflow = 'opacity' as 'opacity' | 'blur';
+/** Whether what scrolls away runs out in a blur. Otherwise it fades. */
+export const runsOutBlurred = () => overflow === 'blur' && blurs.progressive;
 
 /** The same curve as a number: how much of it there is at a place between 0 and 1. */
 export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at)), curve);
