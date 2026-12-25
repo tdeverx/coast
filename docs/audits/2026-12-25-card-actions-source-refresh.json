@@ -9,7 +9,7 @@
   "files": {
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f3cb62e5c8db3a9e9a5e4fb3c3188f1f3ecb4d0520ad3e6fabfcf59ddc6bd257",
-      "current": "24ee3d80e87982a92df3059ffda609b3965a26703cfa0e6e8759673f149dc10b"
+      "current": "c1b23e3d789d946ed738f535a3dfc08ffa7e4a82dfc840f823efacd94e87efe8"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "7b9547d0bcb962cafe1bf92c87f0b13724c3c33ed352756d06f39af6f2bc257d",
