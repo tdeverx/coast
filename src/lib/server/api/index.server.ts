@@ -88,6 +88,7 @@ import { handleConflicts } from './conflicts.server';
 import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
+import { handleHomeProfiles } from './home-profiles.server';
 
 export const handler: RequestHandler = async (event) => {
   const { request, url, locals } = event;
@@ -152,6 +153,7 @@ export const handler: RequestHandler = async (event) => {
       if (method==='POST' && path.length===2) return Response.json(await createInvite(user,await readBody(request)));
       if (method==='DELETE' && path.length===3) {await revokeInvite(user,uuid(path[2]));return Response.json({revoked:true});}
     }
+    if(path[0]==='home-profiles'&&path.length===1&&method==='GET')return Response.json(await handleHomeProfiles(user,locals.home));
     if(path[0]==='member-invites') {
       await requireFeature(uid,'social');
       if(method==='GET'&&path.length===1)return Response.json(await memberInviteOverview(user,url.searchParams));

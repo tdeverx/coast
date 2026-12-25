@@ -23,7 +23,7 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "52fbb8fbae6269b3324130c391989382f51a5d6bdf84043530b15000e5099550",
-      "current": "52dc6f003436a303a36203e13d955f30264ebc49f9fbf86598114904116367b4"
+      "current": "2dd12679dbb2f43c506ffc7b83397101f9b6f903224c2c48342ba6d90baec3a1"
     },
     "src/lib/server/api/providers.server.ts": {
       "previous": "5e9bfd78ecaa03a016452a6d4869a1c8be3495783808c9377944cc6082607a5d",
@@ -75,7 +75,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "d5de7fc7b309a18932b2105e24b4e401b191910b4d35ef2de127bcdde8e3b0ce",
-      "current": "41d9929c3681668787996c4ca7eeb6dc3c641ffe22d9c4e69ef8cd5994c60aae"
+      "current": "da26ee0327f60588aa9cc2ccaa4e69270a0569e3cc1a1ff4b44c40f9c69505a4"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "cd91504695a1b18e8e4b436d5db63ac2cd56219713ac9b6b698c0ae7ddbc4490",

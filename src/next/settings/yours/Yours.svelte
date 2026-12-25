@@ -9,6 +9,7 @@
   import type { Yours } from '../yours.svelte';
   import Account from './Account.svelte';
   import Credits from './Credits.svelte';
+  import Profile from './Profile.svelte';
   import Links from './Links.svelte';
   import Services from './Services.svelte';
   let { path, user, settings, managed, onopen }: {
@@ -26,6 +27,7 @@
 </script>
 
 {#if path[0] === 'account' && in1 === 'credits'}<Credits />
+{:else if path[0] === 'account' && in1}{#key in1}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['account'])} />{/key}
 {:else if path[0] === 'account'}<Account {settings} {user} {managed} onopen={into} />
 {:else if path[0] === 'services'}<Services {settings} path={path.slice(1)} onopen={into} />
 {:else if tab && in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} />{/each}</Stack>

@@ -1,6 +1,7 @@
-<!-- Who you are, how you sign in, and what else may use your account. -->
+<!-- Who you are, how you sign in, who lives with you, and what else may use your account. -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import { Button, Cell, Cells, Dialog, Field, Picker, Stack } from 'coastal';
   import { apiScopeLabels, apiScopes } from '#lib/public-api.js';
   import type { UserSettings } from '#lib/server/db/schema.js';
@@ -14,6 +15,8 @@
   import { group } from '../list';
   import type { Yours } from '../yours.svelte';
   import { repository } from './credits';
+  import Home from './Home.svelte';
+  import Invited from './Invited.svelte';
   import { over } from './over.svelte';
   import { pictureOf } from './picture';
   import { does, rules, works, type Key } from './words';
@@ -25,6 +28,9 @@
     onopen: (id: string) => void;
   } = $props();
   const about = $derived(user.settings.profile ?? {});
+
+  /** An admin sends invites in Backstage. The ones here are what a member may send, and are part of having friends. */
+  const can = $derived(page.data.capabilities), home = $derived(!managed && can?.homeProfiles === true), invites = $derived(!managed && can?.social === true && user.role !== 'admin');
 
   const rename = async (displayName: string) => {
     if (displayName.trim() === (about.displayName ?? '')) return;
@@ -88,6 +94,7 @@
   {#if settings.of(group('sign-in').settings).length}<Lines of="sign-in" {settings} first={secret} />
   {:else if password}<Cells title="Signing in">{@render secret()}</Cells>{/if}
 </Stack>
+{#if home || invites}<Stack>{#if home}<Home who={user.id} {onopen} />{/if}{#if invites}<Invited />{/if}</Stack>{/if}
 <Stack>
   <Lines of="apps" {settings}>
     {#each working as one (one.id)}
