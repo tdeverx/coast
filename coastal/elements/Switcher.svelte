@@ -20,11 +20,13 @@
   import Text from './Text.svelte';
   import { resized } from '../materials/resized';
 
-  let { people, value = $bindable(), open = $bindable(false), statuses, status = $bindable(), leave = 0, unlock, children }: {
+  let { people, value = $bindable(), as = 'dial', open = $bindable(false), statuses, status = $bindable(), leave = 0, unlock, children }: {
     /** In an order that never changes, so everyone is always in the same place. */
     people: Person[];
     /** The id of the one in use. */
     value: string;
+    /** Where the stack of faces opens to, see `Faces`. A press on a `fan` or on `drift` changes at once. */
+    as?: ComponentProps<typeof Faces>['as'];
     open?: boolean;
     /** What the one in use can say about themselves. Someone with `line` and no status leaves it out. */
     statuses?: { value: string; label: string; tone?: ComponentProps<typeof Dot>['tone'] }[];
@@ -44,13 +46,13 @@
   $effect(() => { aside.face = top; return () => { aside.face = undefined; }; });
   const answer = useAnswer(() => !open, () => false);
   let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
-  let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>();
+  let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>(), high = $state(0), root = $state<HTMLElement>();
   const me = $derived(people.find((person) => person.id === value)!);
   const middle = $derived(people.find((person) => person.id === front) ?? me);
   const mine = $derived(front === value);
   const said = $derived(statuses?.find((option) => option.value === status));
   const word = $derived(said?.label ?? me.line);
-  const showing = $derived(asking ? 'pin' : !mine ? 'switch' : statuses ? 'status' : 'nothing');
+  const turns = $derived(as === 'dial' || as === 'wheel'), showing = $derived(asking ? 'pin' : !mine && turns ? 'switch' : statuses ? 'status' : 'nothing');
 
   $effect(() => {
     // Someone else in the middle, or closed: whoever was asked for a PIN no longer is.
@@ -61,6 +63,8 @@
   $effect(() => {
     if (!open) near = false;
   });
+  $effect(() => root?.style.setProperty('--faces', `${high.toFixed(1)}px`));
+  const words = $derived(asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : turns ? middle.line : undefined);
   // A name too long for a title is said in body, so it stays whole for longer.
   $effect(() => {
     void me.name;
@@ -110,12 +114,14 @@
     event.stopPropagation();
     if (!asking) return hide();
     asking = false;
+    // Where every face is there to press, nobody else stays in the middle.
+    if (!turns) front = value;
     faces?.focus();
   }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (Escape goes one step back from anything in it) -->
-<div class="switcher" onkeydown={key}>
+<div class="switcher" onkeydown={key} bind:this={root}>
   <Bar shown={!open} {leave}>{#snippet start()}
     <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'} lines={1}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet lines={1}>{word}</Text></span></button>
   {/snippet}</Bar>
@@ -124,8 +130,8 @@
 
   <div class="body" class:open inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
     <div class="who" data-arrives aria-live="polite">
-      <Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>
-      <Swap what={asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : middle.line}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>
+      {#if as === 'dial'}<Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>{/if}
+      <Swap fit="high" what={words}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>
     </div>
     <div class="answer" data-arrives>
       <div class="status" inert={showing !== 'status'} {@attach focus(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
@@ -138,11 +144,11 @@
   </div>
 
   <!-- Last, so the faces pass over everything else on their way. -->
-  <div class="faces"><Faces bind:this={faces} {people} {value} {open} {near} bind:front bind:top away={aside.away} label="Profiles" onopen={show} onpick={pick} /></div>
+  <div class="faces"><Faces bind:this={faces} {people} {value} {as} {open} {near} bind:front bind:top bind:high asks={asking ? front : undefined} away={aside.away} label="Profiles" onopen={show} onpick={pick} /></div>
 </div>
 
 <style>
-  .switcher { position: absolute; inset: 0; pointer-events: none; }
+  .switcher { --faces: calc(3 * var(--size-control)); position: absolute; inset: 0; pointer-events: none; }
   .faces { position: absolute; inset: var(--space-edge) var(--space-edge) auto; }
   /* Under the stack as well, so the two are one thing to press. */
   .name {
@@ -167,8 +173,8 @@
   .back { position: absolute; top: var(--space-edge); left: var(--space-edge); opacity: 0; visibility: hidden; }
   .body {
     position: absolute;
-    /* Starts under the dial: one control, the dial of three, and the gaps between them. */
-    inset: calc(var(--space-edge) + 4 * var(--size-control) + 2 * var(--space-gap)) 0 0;
+    /* Starts under the faces: one control, what they open to, and the gaps between them. */
+    inset: calc(var(--space-edge) + var(--size-control) + var(--faces) + 2 * var(--space-gap)) 0 0;
     display: grid;
     align-content: start;
     grid-template-columns: minmax(0, 1fr);

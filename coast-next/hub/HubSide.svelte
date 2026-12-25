@@ -1,6 +1,6 @@
 <!-- The hub itself: who you are and switching, what is going on, and Activity, Settings and the way Backstage in its place. Goes in the hub layer. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { ComponentProps, Snippet } from 'svelte';
   import { Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
   import HubPage from './HubPage.svelte';
@@ -8,7 +8,7 @@
   import type { Hub, HubPlace } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
   import { people, unlock } from './people';
-  let { hub, first = [], rows, instead, onswitch, onlogout }: {
+  let { hub, first = [], rows, instead, onswitch, onlogout, faces }: {
     hub: Hub;
     /** What stands before the rest of what is going on, like what is playing. */
     first?: NoteContent[];
@@ -17,6 +17,8 @@
     /** Opens the same choice on the whole screen. Without it there is no line for that. */
     onswitch?: () => void;
     onlogout?: () => void;
+    /** Where the faces in the header open to. */
+    faces?: ComponentProps<typeof Switcher>['as'];
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
   } = $props();
@@ -48,7 +50,7 @@
   {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
-    <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
+    <Switcher as={faces} {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
       <Cells>
         {#if onswitch}<Cell icon="fullscreen" label="Who’s watching" onclick={onswitch} />{/if}
         <Cell icon="friends" label="Manage profiles" opens onclick={none} />

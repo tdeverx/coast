@@ -8,6 +8,7 @@ Who you are, along the top of a side, and changing that. Closed it is one line: 
 | --- | --- | --- | --- |
 | `people` | `Person[]` | required | In an order that never changes, so everyone is always in the same place. |
 | `value` | `string` | required | The id of the one in use. |
+| `as` | `ComponentProps<typeof Faces>['as']` | `'dial'` | Where the stack of faces opens to, see `Faces`. A press on a `fan` or on `drift` changes at once. |
 | `open` | `boolean` | `$bindable(false)` |  |
 | `statuses` | `{ value: string; label: string; tone?: ComponentProps<typeof Dot>['tone'] }[]` |  | What the one in use can say about themselves. Someone with `line` and no status leaves it out. |
 | `status` | `string` | `$bindable()` |  |
@@ -36,3 +37,5 @@ Goes in the `header` of a `Side`. Tell the side it is `covered` while this is op
 - Close it when the side closes. Escape goes back one step at a time: the PIN, then the dial, then the side.
 - The face on top is the one from the [Pill](Pill.md): it comes from there when the side opens and goes back when it closes, from wherever it is, also from the dial.
 - `leave` is the room the buttons of the pill take in the layer above. Bind it from their `Bar`.
+
+`as` is where the faces open to, the same four as in `Faces`. On a `dial` and a `wheel` people first turn to someone and then switch. On a `fan` and on `drift` one press on a face switches at once, or asks for the PIN.

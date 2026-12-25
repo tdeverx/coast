@@ -8,7 +8,11 @@ import { episode, film, type Item } from '../player/playback.svelte';
 export const takes = [
   { id: 'focus', name: 'Focus' }, { id: 'hub', name: 'Hub' }, { id: 'face', name: 'Face' },
   { id: 'panes', name: 'Panes' }, { id: 'lens', name: 'Lens' }, { id: 'back', name: 'Straight back in' },
+  { id: 'drift', name: 'Drift' }, { id: 'swipe', name: 'Swipe' }, { id: 'wallet', name: 'Wallet' }, { id: 'wheel', name: 'Wheel' },
 ] as const;
+/** The quick one in the sidebar. */
+export const quick = [{ id: 'dial', name: 'Dial' }, { id: 'fan', name: 'Fan' }, { id: 'wheel', name: 'Wheel' }, { id: 'drift', name: 'Drift' }] as const;
+export type Quick = (typeof quick)[number]['id'];
 export type Take = (typeof takes)[number]['id'];
 
 const wide = (id: string) => from(0).find((title) => title.id === id)!.wide;

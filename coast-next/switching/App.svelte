@@ -7,7 +7,7 @@
   import { Hub } from '../hub/sidebar.svelte';
   import { Playback } from '../player/playback.svelte';
   import Whole from '../player/Whole.svelte';
-  import { pageOf, Picking, takes, type Take } from './picking.svelte';
+  import { pageOf, Picking, quick, takes, type Quick, type Take } from './picking.svelte';
   import Who from './Who.svelte';
 
   const hub = new Hub(), playback = new Playback(), picking = new Picking(hub, (what) => { playback.start(what); playback.full(); });
@@ -18,15 +18,21 @@
   // The page behind is that of whoever goes in, before anyone sees it.
   const titles = $derived(pageOf(picking.open ? picking.front : hub.me)), take = $derived(takes.find(({ id }) => id === picking.take)!);
   let controls = $state(false), stands = $state(0);
+  let faces = $state<Quick>(quick.find(({ id }) => id === asked.get('side'))?.id ?? 'fan');
+  /** Opens the side with everyone in it, once the whole screen is out of the way. */
+  const side = (to: Quick) => { faces = to; if (picking.open) leave(); hub.open = hub.who = true; };
+  const leave = () => { hub.me = 'morgan'; picking.inside = true; picking.look('morgan'); picking.open = false; };
   const go = (to: Take) => { picking.take = to; void picking.show(picking.inside); };
 </script>
 
 {#snippet tries()}
-  <Cell label="Idea" heading />
+  <Cell label="Sidebar" heading />
+  {#each quick as { id, name } (id)}<Cell label={name} pressed={faces === id} one onclick={() => side(id)} />{/each}
+  <Cell label="Full screen" heading />
   {#each takes as { id, name } (id)}<Cell label={name} pressed={picking.take === id} one onclick={() => go(id)} />{/each}
   <Cell label="Where" heading />
   <Cell label="Signing in" pressed={!picking.inside} one onclick={() => void picking.show(false)} />
-  <Cell label="Already in Coast" pressed={picking.inside} one onclick={() => { if (picking.open) { hub.me = 'morgan'; picking.inside = true; picking.look('morgan'); picking.open = false; } else void picking.show(true); }} />
+  <Cell label="Already in Coast" pressed={picking.inside} one onclick={() => { if (picking.open) leave(); else void picking.show(true); }} />
 {/snippet}
 
 {#snippet lead()}<Hero titles={[{ id: titles[0].id, name: titles[0].name, art: titles[0].wide }]} />{/snippet}
@@ -40,8 +46,8 @@
   {#if !picking.there}<Button icon="friends" label="Switch profile" onclick={() => void picking.show(true)} />{/if}
 </Stack>{/snippet}</Bar>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
-{#snippet side()}<HubSide {hub} onswitch={() => void picking.show(true)} onlogout={() => void picking.show(false)} />{/snippet}
+{#snippet aside()}<HubSide {hub} {faces} onswitch={() => void picking.show(true)} onlogout={() => void picking.show(false)} />{/snippet}
 {#snippet pill()}<HubPill {hub} notes={[]} shown={!playback.whole || controls || hub.open} instead={!picking.open ? undefined : picking.inside ? { icon: 'close', label: 'Close', onclick: () => { picking.asking = false; picking.back(); } } : { icon: 'logout', label: 'Log out', onclick: () => {} }} />{/snippet}
 
-<Frame {content} stage={picking.there || playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} />
+<Frame {content} stage={picking.there || playback.there ? stage : undefined} {bar} {blur} hub={aside} {pill} />
 <FrameRate />

@@ -2,19 +2,22 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn: drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack. It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, the dial one control lower.
+Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn: drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack. Or they go somewhere else: `fan` puts everyone next to each other, `wheel` below each other with their names, and on `drift` they float and push each other about. It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, what it opens to one control lower.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `people` | `Person[]` | required |  |
 | `value` | `string` | required | The id of the one in use. |
+| `as` | `'dial' \| 'fan' \| 'wheel' \| 'drift'` | `'dial'` | Where the stack opens to. A dial and a wheel are turned until the right one is in the middle, on the others every face is there to press. |
 | `open` | `boolean` | `false` |  |
 | `near` | `boolean` | `false` | Lets the stack spread a little, when what opens it is under the pointer. |
-| `whole` | `boolean` | `false` | For a dial that has the whole screen: larger, with two on either side and no stack to go back to. Keep it `open`. |
-| `front` | `string` | `$bindable(value)` | The id of the one in the middle of the dial. |
+| `whole` | `boolean` | `false` | For a screen of its own: larger, and no stack to go back to. A dial has two on either side then. Keep it `open`. |
+| `front` | `string` | `$bindable(value)` | The id of the one in the middle of the dial or the wheel. On `drift` of the one who is largest. |
+| `asks` | `string` |  | The id of the one who has to say something first, like a PIN. On a `fan` that one goes to the middle and the others leave. |
 | `label` | `string` | required | What a screen reader calls the dial. |
 | `away` | `boolean` |  | The one in use is somewhere else for now. Its place is kept. |
 | `top` | `HTMLElement` | `$bindable()` | The face of the one in use, for what has to start or end where it is. |
+| `high` | `number` | `$bindable(0)` | How high it is what it opens to, in px, for what stands under it. |
 | `onopen` | `() => void` | required | The stack was pressed. |
 | `onpick` | `(id: string) => void` | required | A face on the dial was pressed. |
 
@@ -33,3 +36,12 @@ It never changes who is in use by itself, it says who was picked. Turning the di
 The stack and the dial are the same faces, so opening it moves them there, on carry. A face answers a pointer and a press with the same tint as glass. All sizes come from one control: a face is one high in the stack, three in the middle of the dial and half of that beside it.
 
 `whole` is the dial for a screen of its own, on a `Stage`: five controls high in the middle, with two faces on either side. It has no stack, so it is always `open`.
+
+`as` says where the stack opens to. The faces are the same, so they fly there and back either way.
+
+- `dial`: three next to each other, the one in the middle large. Turn it.
+- `fan`: everyone in a row, or in rows of five, with their names. One press picks. With `asks` that one goes to the middle and the others leave.
+- `wheel`: below each other with their names beside them. Drag it, flick it or use the wheel of a mouse, and it always lands on someone.
+- `drift`: everyone floats with their name, drawn to the middle, and `front` is the largest. Take one and throw it, and the others move over. Then they come to rest.
+
+`high` tells how much room it takes under the stack, for what stands there.
