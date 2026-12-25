@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One thing to look at and set up: it stands in the middle of the room that is left, on a picture or a pattern to every edge, and its options go to the side of the app. Where the side covers the page, the thing stands above its options there instead. It is what the docs are made with, and not in the kit's own index, so only an app that wants the same has it.
+One thing to look at and set up: it stands in the middle of the room that is left, on a picture or a pattern to every edge, and its options go to the side of the app. Where the side covers the page, the thing stands above its options there instead. With docs there is a segment on top of its options, and they take turns with the thing in the same place. It is what the docs are made with, and not in the kit's own index, so only an app that wants the same has it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -19,7 +19,9 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `width` | `number` |  | This many px wide instead, or as wide as there is room. |
 | `options` | `Snippet<[id: string]>` |  | What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. |
 | `words` | `Snippet` |  | What there is to say about it, along the foot. |
-| `children` | `Snippet<[small: boolean]>` | required | The thing itself. Hears whether it stands above its options. |
+| `docs` | `Snippet` |  | What is written about it, as long as it needs to be: one `Stack`. It gets a segment on top of the options, to swap between it and the thing. |
+| `reading` | `boolean` | `$bindable(false)` | The docs are in the place of the thing. |
+| `children` | `Snippet<[small: boolean]>` | required | The thing itself, and only one. Hears whether it stands above its options. |
 
 <!-- /options -->
 
@@ -42,6 +44,8 @@ For anything someone sets up while they look at it: a card and what stands on it
 - Leave `onclose` off that side while there is room for both. Then the thing can be used too, and pressing it does not close its options.
 - Where the side covers the page there is a `preview`, and the thing stands above its options. It is never in both places at once.
 - Options are lines like everywhere else: `Cells` with a `title`, each a `Picker`, or a `Cell` with a `Switch`, a `Slider` or a `Field`. Hand each its `onreset` while it is set to something else. What brings back all of it comes last.
+- It shows one thing, never several looks beside each other. What else it can look like is an option.
+- `docs` puts a segment on top of the options, Preview or Docs, and what is written takes the place of the thing. Leave it out when there is nothing to read, and there is no segment. Where the side covers the page the docs stand in the side, under that segment.
 - With other `options`, or none, only the side changes. `id` says when it is about something else.
 - `full` for a page of its own. Without it, put it in the `hero` of a [Page](Page.md), with sections under it.
 - `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, like a [Flow](Flow.md), which keeps what it is about in sight itself.

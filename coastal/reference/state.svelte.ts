@@ -5,10 +5,9 @@ import { startPattern, type Beside, type Pattern } from '../studio';
 import type { Entry, Knob } from './read';
 
 type Given = Record<string, unknown>;
-export type Look = { name: string; options: Given };
 export { entries };
 export const folders = [...new Set(entries.map(({ folder }) => folder))];
-/** What stands side by side. The guide is only words, so it has pages and nothing to compare. */
+/** What there is to see. The guide is only words, so it has pages. */
 export const shown = entries.filter(({ folder }) => folder !== 'Guide');
 export const aboutOf = (entry: Entry) => examples[entry.name]?.about ?? {};
 
@@ -24,21 +23,6 @@ const signs: Record<string, IconName> = {
   open: 'eye', shown: 'eye', covered: 'eye', disabled: 'close', danger: 'warning', busy: 'refresh', pressed: 'check', on: 'check', play: 'play', sound: 'volume', hold: 'clock', from: 'clock', wait: 'clock', pinned: 'pin', at: 'fullscreen', edge: 'fullscreen', arrows: 'arrow', opens: 'right', long: 'subtitles', quiet: 'moon', shade: 'moon',
 };
 export const signOf = ({ name, takes }: Knob): IconName => signs[name] ?? ({ switch: 'checklist', choice: 'sliders', words: 'lowercase', number: 'ruler', icon: 'smile', made: 'file' } as const)[takes];
-/** Everything a piece can look like, option by option, straight from its options. */
-export function looks(entry: Entry): { title: string; all: Look[] }[] {
-  const { base = {}, with: needs = {}, same = [] } = aboutOf(entry), knobs = (entry.knobs ?? []).filter(({ name }) => !same.includes(name));
-  const look = (knob: Knob, value: unknown): Given => ({ ...base, ...needs[knob.name], [knob.name]: value });
-  const switches = knobs.filter(({ takes, name }) => takes === 'switch' && !(name in base));
-  const all = [
-    { title: switches.length ? 'On or off' : '', all: [{ name: 'Normal', options: base }, ...switches.map((knob) => ({ name: knob.start ? `${called(knob.name)} off` : called(knob.name), options: look(knob, !knob.start) }))] },
-    ...knobs.filter(({ takes }) => takes === 'choice').map((knob) => ({ title: called(knob.name), all: knob.values.map((value) => ({ name: says(value), options: look(knob, value) })) })),
-    ...ready(entry).map(({ group, name, options }) => ({ title: group, all: [{ name, options: { ...base, ...options } }] })),
-  ];
-  // An example may add to what an option shows by itself, under the same title.
-  const groups = new Map<string, Map<string, Look>>();
-  for (const { title, all: looks } of all) { const group = groups.get(title) ?? new Map<string, Look>(); groups.set(title, group); for (const one of looks) group.set(one.name, one); }
-  return [...groups].map(([title, looks]) => ({ title, all: [...looks.values()] }));
-}
 /** The looks its options alone do not show, by name, to put it in at once. */
 export const ready = (entry: Entry) => (aboutOf(entry).more ?? []).flatMap(({ title, all }) => Object.entries(all).map(([name, options]) => ({ id: `${title}: ${name}`, group: called(title), name: name[0]!.toUpperCase() + name.slice(1), options })));
 /** First how it looks, then how it stands there now, then what is in it. What only code can give comes last. */
@@ -66,6 +50,8 @@ export class Reference {
   folder = $state<string>();
   /** What the one in the middle can be set to, as it hands it over. */
   beside = $state.raw<Beside>();
+  /** Its docs are in its place. That stays from one piece to the next. */
+  reading = $state(false);
   /** How wide the one in the middle is, in px, once someone says so. */
   width = $state<number>();
   /** One more each time it has to come in anew. */
@@ -86,11 +72,12 @@ export class Reference {
   read = () => {
     const next = entries.find(({ id }) => id === location.hash.slice(1));
     if (next?.id === this.at?.id) return;
+    if (!next || !this.at) this.reading = false;
     this.last = next ? undefined : this.at?.id;
     this.at = next;
     this.width = undefined;
     this.folder = undefined;
-    this.panel = next && settable(next) ? 'options' : undefined;
+    this.panel = next?.knobs ? 'options' : undefined;
   };
   /** The one that leaves lets go after the next one is there, and that is not to be heard any more. */
   hear = (entry: Entry, beside: Beside | undefined) => { if (entry.id === this.at?.id || (!this.at && !beside)) this.beside = beside; };
@@ -101,7 +88,10 @@ export class Reference {
   out = () => { if (this.folder) this.folder = undefined; else if (this.panel === 'canvas') this.canvas(); else if (this.panel) this.panel = undefined; else this.open = false; };
   /** What it starts from: its example, in one of the ready looks if one was picked. */
   #start = (entry: Entry): Given => ({ ...aboutOf(entry).base, ...ready(entry).find(({ id }) => id === this.#ready[entry.id])?.options });
-  given = (entry: Entry): Given => ({ ...this.#start(entry), ...this.#given[entry.id] });
+  given = (entry: Entry): Given => {
+    const own = this.#given[entry.id] ?? {}, needs = aboutOf(entry).with ?? {};
+    return Object.assign({}, this.#start(entry), ...Object.keys(own).map((name) => (own[name] === undefined || own[name] === '' ? undefined : needs[name])), own);
+  };
   ready = (entry: Entry) => this.#ready[entry.id] ?? '';
   pick = (entry: Entry, id: string) => { this.#ready[entry.id] = id; this.#given[entry.id] = {}; };
   change = (entry: Entry, name: string, value: unknown) => { this.#given[entry.id] = { ...this.#given[entry.id], [name]: value === '' && !(name in this.#start(entry)) ? undefined : value }; };

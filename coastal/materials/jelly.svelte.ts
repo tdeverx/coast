@@ -7,6 +7,7 @@ import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMach
 import { resolveColor } from './liquid-glass/vendor/core/color';
 import type { Rgba } from './liquid-glass/vendor/protocol';
 import type { Rect } from './liquid-glass/vendor';
+import { handSpeed } from './hand';
 import { pointed } from './pointed';
 import { resized } from './resized';
 
@@ -17,12 +18,12 @@ const CLEAR: Rgba = [0, 0, 0, 0];
  * The second of the two physics: clear glass that travels over a few choices. Held, it comes up out of the glass below,
  * follows the hand and colours what it passes over. At the end of its path it takes the glass below along.
  *
- * `view` is what scrolls in it when there are more than fit.
+ * `view` is what scrolls in it when there are more than fit. Then the clear glass stands still in the middle, and the choices flow under it.
  * What a choice says is only ever in its own colour. The glass turns from the tint of the one into that of the other on its way.
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick }: {
+export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow }: {
   track: () => HTMLElement | undefined;
   view?: () => HTMLElement | undefined;
   choices: (track: HTMLElement) => HTMLElement[];
@@ -33,6 +34,8 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   /** Which one is chosen, or -1. */
   at: () => number;
   pick: (index: number) => void;
+  /** A mouse takes the choices along by so many px, and lets go of them at a speed, per second. A finger scrolls by itself. */
+  flow?: { by: (px: number) => void; land: (speed: number) => void };
 }) {
   let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLElement[] = [];
   let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
@@ -89,7 +92,10 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   }
 
   /** There are more than fit, so a hand on it scrolls and only a press chooses. */
-  let scrolls = $state(false);
+  let scrolls = $state(false), left = 0;
+  /** Where a mouse took hold of the row, and since when it goes along. */
+  let hold: { from: number; at: number; goes: boolean } | undefined;
+  const hand = handSpeed();
   const off = (item: HTMLElement | undefined) => !item || item.matches(':disabled, [aria-disabled="true"]');
   /** What is out of sight has no width, so nothing is drawn outside the glass. */
   const inSight = (r: Rect, wide: number): Rect => { const x = Math.min(wide, Math.max(0, r.x)); return { ...r, x, width: Math.max(0, Math.min(wide, r.x + r.width) - x) }; };
@@ -107,12 +113,15 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       dpr: devicePixelRatio || 1,
     };
     if (!items.length) return;
-    const index = Math.max(0, at());
+    const index = Math.max(0, at()), locked = scrolls && lists() > 1, now = row?.scrollLeft ?? 0;
+    if (!jump) machine?.flow(now - left);
+    left = now;
     if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', calm: true, reducedMotion });
     else {
       machine.layout(layout);
       if (index !== machine.selected || jump) machine.select(index, !jump);
     }
+    machine.hold(locked);
     const next = lensRoom(layout, 'tabBar');
     if (next.lensHeight !== room.lensHeight || next.overhang !== room.overhang || next.overhangY !== room.overhangY) room = next;
     glass.wake();
@@ -135,13 +144,35 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     if (!machine || index < 0 || off(items[index])) return false;
     down = true;
     machine.press(index, point);
+    if (scrolls && flow) {
+      hold = { from: point.x, at: point.x, goes: false };
+      hand.at(point.x);
+      if (index === machine.selected) machine.up(true);
+    }
     glass.wake();
     return true;
   }
-  function move(point: Point) { machine?.move(point); glass.wake(); }
+  function move(point: Point) {
+    machine?.move(point);
+    if (hold) {
+      hand.at(point.x);
+      // A press that trembles is still a press.
+      if (!hold.goes && Math.abs(point.x - hold.from) > 3) { hold.goes = true; machine?.up(true); }
+      if (hold.goes) { flow!.by(hold.at - point.x); hold.at = point.x; }
+    }
+    glass.wake();
+  }
   function end(commit: boolean) {
     pointer = undefined; down = false;
+    const row = hold, speed = hand.letGo() ?? 0;
+    hold = undefined;
     if (!machine?.touching) return;
+    if (row) {
+      machine.release(false);
+      if (commit) guard.mark();
+      if (row.goes || !commit) flow!.land(commit ? -speed : 0); else { machine.up(false); pick(nearest(row.from)); }
+      return glass.wake();
+    }
     const next = machine.release(commit);
     if (commit) { guard.mark(); pick(next); }
     glass.wake();
@@ -198,8 +229,10 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
 
   return {
     /** The chosen one stands somewhere else now, as when a row that goes round starts over. */
-    place: () => measure(true),
+    place: (jump = true) => measure(jump),
     get scrolls() { return scrolls; },
+    /** The choices flow under the glass, so it is clear. Or they have landed. */
+    flows: (on: boolean) => { machine?.up(on); glass.wake(); },
     /** Whether this click is the tail of a press that has already chosen. */
     done: () => guard.consume(),
   };

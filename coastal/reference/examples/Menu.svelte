@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { label: 'More' }, same: ['here'] };
+  export const about: About = { base: { label: 'More' } };
 </script>
 <script lang="ts">
   import { Button, Cell } from '../../index';

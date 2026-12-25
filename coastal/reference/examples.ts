@@ -10,10 +10,8 @@ export type About = {
   screen?: true;
   /** As wide as there is room, like a line in a list, so it stands in columns. */
   wide?: true;
-  /** What an option needs besides itself before there is anything to see. */
+  /** What an option needs besides itself before there is anything to see. It comes along as soon as someone sets that option. */
   with?: Record<string, Given>;
-  /** Options that look the same either way here, so they are only among the controls. */
-  same?: string[];
   /** The ends and the step of a number, so it can be slid. */
   range?: Record<string, [min: number, max: number, step: number]>;
   /** What the options alone do not show: things that only happen together, or content of another kind. */
