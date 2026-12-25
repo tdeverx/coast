@@ -81,6 +81,8 @@
   const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
   $effect(() => { const to = hands; if (!to || !all) return; return () => { to.page = undefined; }; });
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
+  // In the middle, or on a phone, it stands over the subtitles.
+  $effect(() => { if (hands) hands.talks = (open || rows.length > 0) && (place === 'middle' || screen.narrow); });
   const pressing: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     node.addEventListener('focusin', ({ target }) => { const to = hands, is = (target as Element).matches(':focus-visible'); if (to && plays) queueMicrotask(() => { to.keys = is; }); }, { signal });

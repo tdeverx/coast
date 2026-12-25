@@ -186,7 +186,9 @@
 
   <Edge at="bottom" by="focus" shade shown={there && (!hands || song)} stands={song || shelf ? high : foot + under} />
   <Plane>
-    <div class="said" {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !shelf && !under)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
+    {#each [false, true] as top (top)}
+      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !shelf && !under && top === !!hands?.talks)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
+    {/each}
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
       {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
@@ -279,6 +281,8 @@
   .shelf { padding-block-start: var(--space-gap); }
   /* How high the controls stand that it makes way for. */
   .said { --rise: 0px; position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
+  /* Under the corners, while friends talk where it stood. */
+  .said.top { inset-block: calc(var(--space-edge) + var(--size-control) + var(--space-gap)) auto; }
   /* In the middle of what the controls leave free, as large as a panel or as fits. */
   .cover { container-type: size; margin: var(--reach-blur) var(--space-edge) var(--space-section); }
   .cover :global(.slot) { display: grid; place-content: center; }

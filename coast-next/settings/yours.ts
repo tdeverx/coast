@@ -32,6 +32,8 @@ export const yours: Tab[] = [
     ] },
     { id: 'where', name: 'In Coast', settings: [
       onOff('player', 'Play films, series and music', 'play', true, { keeps: 'features.playback', also: 'playback player stream' }),
+      // New: Coast's controls have one place, and it has no chat yet.
+      one('pill-side', 'Controls and chat stand', 'sliders', choices({ middle: 'In the middle', right: 'On the right', left: 'On the left' }), { keeps: 'playerPillSide', own, also: 'player pill party chat messages reactions position corner side centre center' }),
       onOff('reader', 'Read books and comics', 'book', true, { keeps: 'features.reader', own, also: 'reader file open' }),
     ] },
     { id: 'counts', name: 'Music and comics', settings: [
@@ -66,8 +68,6 @@ export const yours: Tab[] = [
       onOff('social', 'Friends', 'friends', true, { keeps: 'features.social', own, also: 'social recommendations reactions' }),
       onOff('presence', 'Show when you’re here', 'broadcast', true, { keeps: 'features.presence', own, needs: 'social', also: 'online status live activity presence' }),
       onOff('parties', 'Parties', 'party', true, { keeps: 'features.parties', own, needs: 'social', also: 'watch together synced' }),
-      // New: Coast has no chat yet, and no such preference.
-      one('chat-side', 'Chat stands', 'chat', choices({ right: 'On the right', middle: 'In the middle', left: 'On the left' }), { keeps: 'partyChatSide', own, needs: 'parties', also: 'party chat messages reactions position corner side' }),
     ] },
     { id: 'hear', name: 'What you hear about', settings: [
       several('notify', 'Notifications', 'bell', choices({ 'friend-accepted': 'New friends', recommendation: 'Recommendations', reaction: 'Reactions', 'synced-invite': 'Party invites' }), { keeps: 'socialNotifications', own, near, also: 'notify alerts quiet silent' }),

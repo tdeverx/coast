@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
+  import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
   import PartyChat from '../chat/PartyChat.svelte';
   import { Talk } from '../chat/talk.svelte';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
@@ -113,6 +113,10 @@
   /** The chat is there for as long as you are in a party. */
   const chat = new Talk(() => hub.going.friends), party = $derived(hub.settings.now.parties ? hub.going.inside?.id : undefined);
   let writes = $state(false);
+  /** Between a film on the whole screen and the pill, which holds its controls. */
+  const hands = new Hands();
+  // On the page the pill makes way for what Caption says, where the two would meet. Over a film Caption stands on the pill.
+  const lifted = $derived(!on.stage && said && (screen.phone || hub.settings.now['pill-side'] === 'middle') ? stands : 0);
 </script>
 
 <svelte:window onkeydown={search.shortcut} onclick={link} />
@@ -155,7 +159,7 @@
   </Page>
 {/snippet}
 
-{#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
+{#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
   <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack><Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{#if !search.open}{@render hub.below?.()}{/if}</Stack>{/snippet}</Bar>
@@ -183,8 +187,8 @@
   </Player>
 {/snippet}
 
-<!-- On a phone what Caption says takes the whole foot, so it stands on that. -->
-{#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
+<!-- Beside the open hub only the chat is left of it, for which it takes a party. -->
+{#snippet player()}<PartyChat {hub} talk={chat} {party} {playback} {hands} bind:volume={search.set.volume} shown={on.stage ? controls || (on.hub && !!party) : !alone} above={lifted} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. Nor over a canvas, where snow would be lost among the dots. -->
 {#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}

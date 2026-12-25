@@ -21,7 +21,7 @@
   let solo = $state(false);
   const hands = new Hands();
   const play = (...what: Parameters<Playback['start']>) => { playback.start(...what); playback.full(); };
-  const at = $derived(hub.settings.now['chat-side']);
+  const at = $derived(hub.settings.now['pill-side']);
 </script>
 
 {#snippet lead()}<Hero titles={[{ id: titles[0].name, name: titles[0].name, art: titles[0].wide }]}>{#snippet actions()}<Button icon="play" label="Back to the film" onclick={playback.full} />{/snippet}</Hero>{/snippet}
@@ -44,9 +44,9 @@
   <Cell label="The intro of an episode" icon="skip" onclick={() => { const one = season.list[0]!; play({ ...one, at: one.chapters![1]!.at }, season); }} />
   <Cell label="Music" icon="headphones" onclick={() => play(songs.list[0]!, songs)} />
   <Cell label="Where the pill lives" heading />
-  <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'right')} />
-  <Cell label="In the middle" pressed={at === 'middle'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'middle')} />
-  <Cell label="Bottom left" pressed={at === 'left'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'left')} />
+  <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (hub.settings.now['pill-side'] = 'right')} />
+  <Cell label="In the middle" pressed={at === 'middle'} one keeps onclick={() => (hub.settings.now['pill-side'] = 'middle')} />
+  <Cell label="Bottom left" pressed={at === 'left'} one keeps onclick={() => (hub.settings.now['pill-side'] = 'left')} />
   <Cell label="Watching alone" pressed={solo} keeps onclick={() => (solo = !solo)} />
   <Cell label="Friends start by themselves" pressed={talk.alive} keeps onclick={() => (talk.alive = !talk.alive)} />
 {/snippet}

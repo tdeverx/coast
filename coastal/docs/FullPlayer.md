@@ -48,6 +48,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - A `film` is as large as fits. A double press, or `Z`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or `more` is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.
 - With `hands` it draws none of them: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. Menus, `more` and `tools` are for the foot only.
+- While that `Chat` stands where the subtitles do, in the middle or on a phone, those come up at the top.
 - They stand on the blur and the dark of an `Edge`, with no box round them. Play is the one large button, in clear glass. The rest has no glass.
 - Pointing at the line says the time and the chapter there, and the name makes way for it.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, C fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.

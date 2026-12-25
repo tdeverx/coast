@@ -39,4 +39,4 @@
 {#snippet sets()}{#if playback}<Sets {playback} />{/if}{/snippet}
 {#snippet list()}{#if playback}<Among {playback} />{/if}{/snippet}
 
-<Chat lines={talk.lines} {player} alone={!party} {you} felt={talk.felt} bind:open at={hub.settings.now['chat-side'] as 'right' | 'left' | 'middle'} aside={hub.open || !!hub.place} {above} {keys} shown={(!!party || !!player) && shown} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
+<Chat lines={talk.lines} {player} alone={!party} {you} felt={talk.felt} bind:open at={hub.settings.now['pill-side'] as 'right' | 'left' | 'middle'} aside={hub.open || !!hub.place} {above} {keys} shown={(!!party || !!player) && shown} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
