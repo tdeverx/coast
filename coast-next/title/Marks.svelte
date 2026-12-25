@@ -21,7 +21,7 @@
 
 <Button bare material="none" icon="bookmark" label="Keep for later" pressed={saved} whenOn={{ label: 'Kept for later' }} onclick={onsave} />
 <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(title.id, { liked: !now.liked })} />
-{#snippet more(menu: Snippet)}<Button bare material="none" icon="more" label="More" {menu} />{/snippet}
+{#snippet more(menu: Snippet | undefined)}{#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}{/snippet}
 {#if given}{@render more(given)}{:else}
 <TitleMenu {title} kind={madeOf(title)} {now} here={title.here} {owner} {featured} {onopen} {onplay} {onsave} {onfeature}>
   {#snippet children(menu)}{@render more(menu)}{/snippet}

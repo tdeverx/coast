@@ -25,7 +25,7 @@ export type BadgeId = 'request' | 'comes' | 'left' | 'behind' | 'rating' | 'matc
 export type Kind = 'film' | 'series' | 'episode' | 'album';
 
 /** What can be done with a title goes by this. Not all of them have a card of their own yet. */
-export type Made = Kind | 'comic' | 'game';
+export type Made = Kind | 'season' | 'collection' | 'track' | 'artist' | 'book' | 'comic' | 'volume' | 'game';
 
 /** All there are, as someone picks them. */
 export const badges: { id: BadgeId; label: string; icon: IconName; on: Kind[] }[] = [

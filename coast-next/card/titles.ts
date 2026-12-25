@@ -54,10 +54,12 @@ const known: Record<Kind, Known[]> = {
 export type Shown = Title & Known & { /** The day it came out. */ out?: Date };
 /** What it is called to have it behind you, and to do it again. */
 const seen = { done: 'watched', mark: 'Mark as watched', again: 'Rewatch', start: 'Start rewatch', end: 'End rewatch', plan: 'Plan to watch', verb: 'Watch' };
+const heard = { ...seen, done: 'listened to', mark: 'Log listen', plan: 'Plan to listen' };
+const read = { done: 'read', mark: 'Mark as read', again: 'Reread', start: 'Start reread', end: 'End reread', plan: 'Plan to read', verb: 'Read' };
 export const words: Record<Made, typeof seen> = {
-  film: seen, series: seen, episode: seen,
-  album: { ...seen, done: 'listened to', mark: 'Log listen', plan: 'Plan to listen' },
-  comic: { done: 'read', mark: 'Mark as read', again: 'Reread', start: 'Start reread', end: 'End reread', plan: 'Plan to read', verb: 'Read' },
+  film: seen, series: seen, season: seen, episode: seen, collection: seen,
+  album: { ...heard, mark: 'Log album' }, track: heard, artist: heard,
+  book: read, comic: read, volume: read,
   game: { done: 'played', mark: 'Mark as played', again: 'Replay', start: 'Start replay', end: 'Stop replay', plan: 'Plan to play', verb: 'Play' },
 };
 /** What a series and an album are made of, to check in to. */
