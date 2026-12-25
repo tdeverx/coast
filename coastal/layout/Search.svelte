@@ -1,6 +1,7 @@
 <!--
-  The search along the top. At rest it is one button: a magnifying glass, where you are and what that is part of. Pressed, the same piece
-  of glass opens where it stands into the field you type in, with everything you can reach under it. The magnifying glass never moves.
+  The search along the top. It is always a pill. At rest it is one button: a magnifying glass, where you are and what that is part of.
+  Pressed, the same pill gets wider where it stands and is the field you type in, and everything you can reach splits off below it, as
+  glass of its own. Closed, that flows back in. The magnifying glass never moves.
   Away from where you started, a way back splits off to its left, and it makes room for that.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
@@ -67,17 +68,21 @@
   provideRoom({ now: 'fill' });
   $effect(() => (element ? answer.watch(element) : undefined));
   widen(() => element, () => open);
+  /** What it opens to is only there from when it splits off until it has flowed back in. On the way back it gets lower too, so a long list goes up into the field and not to its own middle. */
+  let out = $state(false), below = $state<HTMLElement>();
+  $effect.pre(() => { if (open) out = true; });
+  const joined = () => { if (!open) out = false; };
   $effect(() => { if (open && active) document.getElementById(active)?.parentElement?.scrollIntoView({ block: 'nearest' }); });
   /** Whoever went back with the keyboard goes on from here once the button is gone. */
   const goes = async (event: MouseEvent) => { onreturn?.(); await tick(); if (!before && event.detail === 0) element?.focus({ preventScroll: true }); };
-  const inside = (event: Event) => event.target instanceof Node && !!element?.contains(event.target);
+  const inside = (event: Event) => event.target instanceof Node && !!(element?.contains(event.target) || below?.contains(event.target));
 </script>
 
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
 <svelte:window onpointerdown={(event) => { if (open && !inside(event)) onclose(); }} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && inside(event)) event.preventDefault(); }} />
 
 <div class="search" class:small {@attach share('--apart', () => apart)}>
-<Group gap="gap" at="top">
+<Group gap={screen.phone ? 'nest' : 'gap'} at="top">
 <span class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!apart} onclick={goes} /></span>
 <Material bind:element moves class="coastal-search" data-open={open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
   role={open ? undefined : 'button'} tabindex={open ? undefined : 0} aria-label={open ? undefined : `${label}. ${name}, ${line}`}
@@ -100,26 +105,24 @@
       </div>
     </div>
   </div>
-  <Swap id={open ? view : undefined} what={open ? list : undefined}>{#snippet children(list, now)}<div class="list" id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>
 </Material>
+<div class="below" class:phone={screen.phone} bind:this={below}>
+  <Surface material="glass" size="panel" nest="tight" connected={!open} onjoin={joined}>
+    {#if out}<Swap id={open ? view : undefined} what={open ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>{/if}
+  </Surface>
+</div>
 </Group>
 </div>
 
 <style>
-  .search { --apart: 0; --room: calc(var(--apart) * (var(--size-control) + var(--space-gap))); position: relative; width: max-content; }
+  .search { --apart: 0; --room: calc(var(--apart) * (var(--size-control) + var(--space-gap))); --open: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge))); position: relative; width: max-content; }
   .back { position: absolute; }
   :global(.coastal-search) {
-    --open: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge)));
-    /* One line high this is a capsule, so the corner never has to change. */
-    --corner: var(--radius);
     position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
     width: max-content;
     max-width: min(var(--size-panel), calc(100vw - 2 * calc(var(--reach-blur) - var(--space-edge)) - var(--room)));
     margin-inline-start: var(--room);
-    border-radius: var(--corner);
+    border-radius: var(--radius-round);
     overflow: clip;
     pointer-events: auto;
     cursor: pointer;
@@ -144,6 +147,9 @@
   .step { flex: none; --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); }
   /* As near the glass as anything nested, with its icon as far from the edge as the magnifying glass. */
   .end { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); flex: none; margin-inline-end: calc((var(--size-icon) - var(--outer-height)) / 2); }
-  /* What is in it stands as close to the glass as to each other, and its words line up with the field. */
-  .list { --outer-corner: calc(var(--corner) - var(--space-tight)); --outer-ink: calc(var(--space-gap) - var(--space-tight)); width: var(--open); max-height: calc(100svh - 2 * var(--space-edge) - var(--size-control)); padding: 0 var(--space-tight) var(--space-tight); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  /* As wide as the field, and as far under it as what splits off from the `Pill`. Its place is kept, out or not, and takes no room. */
+  .below { --off: var(--space-gap); position: absolute; top: calc(100% + var(--off)); left: var(--room); width: var(--open); }
+  .phone { --off: var(--space-nest); }
+  .below > :global([data-lg-piece] > *) { flex: 1; min-width: 0; }
+  .list { max-height: calc(100svh - 2 * var(--space-edge) - var(--size-control) - var(--off) - 2 * var(--space-tight)); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 </style>

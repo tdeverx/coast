@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search along the top. At rest it is one button: a magnifying glass, where you are and what that is part of. Pressed, the same piece of glass opens where it stands into the field you type in, with everything you can reach under it. The magnifying glass never moves. Away from where you started, a way back splits off to its left, and it makes room for that. It decides nothing: what is found, and what the keys do, is up to the page.
+The search along the top. It is always a pill. At rest it is one button: a magnifying glass, where you are and what that is part of. Pressed, the same pill gets wider where it stands and is the field you type in, and everything you can reach splits off below it, as glass of its own. Closed, that flows back in. The magnifying glass never moves. Away from where you started, a way back splits off to its left, and it makes room for that. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -48,7 +48,9 @@ The search of a whole app, at the start of a `Dock` along the top. It is the bar
 
 Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.
 
-It opens on its own glass, with no blur and no darkening behind it.
+It is a pill at rest and open, always one control high. What it opens to is a panel of its own below, as wide as the field: it splits off and flows back in the way everything in a [Group](Group.md) does, and stands as far under the pill as what splits off from the [Pill](Pill.md). On the way back a long list gets lower too, so it goes up into the field.
+
+There is no blur and no darkening behind either.
 
 On a phone it takes the whole width, so let what stands on the right step aside while it is open.
 
