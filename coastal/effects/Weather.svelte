@@ -1,6 +1,6 @@
 <!--
   Rain or snow over the page. It lands on whatever has a body: snow comes to lie on it, rain splashes, runs down and drips.
-  What is far away falls behind the cards, and all of it goes behind glass. It falls in front of the blur a side stands on. The glass never sees it and never redraws for it.
+  What is far away falls behind the cards, and all of it goes behind glass. It falls in front of the blur a side stands on. The glass never sees what falls and never redraws for it.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
@@ -39,13 +39,15 @@
 
     // Everything else that moves takes its step first, whenever it asked for one. Only then is it known where things are.
     // The browser tells of sizes after all of that and before the screen shows it, so one that changes with every picture is the sign.
-    let passed = 0, turn = false;
+    let passed = 0, turn = false, sided = false;
     const stop = link.glide((dt) => { passed += dt; turn = !turn; probe.style.width = turn ? '1px' : '0'; return true; });
     const quiet = resized(() => {
       const { clientWidth: width, clientHeight: height } = canvas;
       if (!passed || !width) return;
       weather.width = width; weather.height = height;
       const covers = ledges.read();
+      // While a side is open the page stands still, and so does what lies on it: a pointer brushes nothing off.
+      sided = covers.some(({ shows, share }) => shows && share > 0);
       weather.step(passed);
       passed = 0;
       marks.draw(weather, covers, PAGE);
@@ -57,7 +59,7 @@
     let last: PointerEvent | undefined;
     const move = (event: PointerEvent) => {
       const time = last ? (event.timeStamp - last.timeStamp) / 1000 : 0;
-      if (last && time > 0 && time < 0.1) weather.stir(event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
+      if (last && time > 0 && time < 0.1 && !sided) weather.stir(event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
       last = event;
     };
     addEventListener('pointermove', move, { passive: true });

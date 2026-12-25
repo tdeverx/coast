@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Rain or snow over the page. It lands on whatever has a body: snow comes to lie on it, rain splashes, runs down and drips. What is far away falls behind the cards, and all of it goes behind glass. It falls in front of the blur a side stands on. The glass never sees it and never redraws for it.
+Rain or snow over the page. It lands on whatever has a body: snow comes to lie on it, rain splashes, runs down and drips. What is far away falls behind the cards, and all of it goes behind glass. It falls in front of the blur a side stands on. The glass never sees what falls and never redraws for it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Once per screen, in a layer over everything it should land on. It finds that by 
 ```
 
 - It lands on whatever has a body in the layers up to its own: cards, buttons, the bar, the pill. What lies in another one, like a badge on a card, is part of that one.
-- Glass hides what falls behind it, and so does a blur on the page or the bar. The blur a side or its `Rail` stands on does not: the weather goes on across the whole screen there, in front of the blur and behind the side's glass, so nothing is cut off while a side comes and goes. Nothing lies on what stands on that blur.
+- Glass hides what falls behind it, and so does a blur on the page or the bar. The blur a side or its `Rail` stands on does not: the weather goes on across the whole screen there, in front of the blur and behind the side's glass, so nothing is cut off while a side comes and goes. Nothing lies on what stands on that blur. While a side is open, a pointer brushes nothing off. What lies on the page is not seen through that blur yet: the glass does not read it.
 - Snow lies up to 14 px high at the usual strength, in drifts that wander slowly, so it never settles flat. Now and then a lump comes down. It hangs over the edge by a little here and more there. No two pieces get the same. On something low, like a button, it hangs over by a tenth of the height at most, so a label stays free. It scrolls along with what it lies on. On the page it is a picture that stands in what it lies on, so a finger's scroll takes it along too (`settled.ts`). What falls, and what lies on the bar and the pill, is drawn over the screen. Glass that moves or changes shape shakes it off, a pointer brushes it away, and rain melts it.
 - Rain splashes on the top edge, and drops on the face run down and drip.
 - With `shown` off, or `strength` at 0, it stops, fades and is gone. Do that while a film plays.

@@ -4,8 +4,8 @@ import { BEHIND, hangs, outline, type Box, type Ledge, type Weather } from './we
 export const shapes = { flake: 0, streak: 1, bead: 2, trail: 3, cap: 4, body: 5, strip: 6 } as const;
 export const SPAN = 12;
 
-/** Something in front of the weather that hides it: glass, or a strip of blur that is strongest towards `to`. */
-export type Cover = { box: Box; corner: number; layer: number; share: number; to?: 'top' | 'right' | 'bottom' | 'left' };
+/** Something in front of the weather: glass, or a strip of blur that is strongest towards `to`. It hides the weather, unless it `shows` it: the blur a side stands on has the weather fall in front of it. */
+export type Cover = { box: Box; corner: number; layer: number; share: number; to?: 'top' | 'right' | 'bottom' | 'left'; shows?: boolean };
 
 /** How much of the weather a strip of blur leaves out there, from 0 to 1. All of it well before anything stands on it. */
 export function hides({ box, share, to }: Cover, x: number, y: number) {
@@ -41,7 +41,7 @@ export class Marks {
     // From the back to the front: a layer hides the weather under it, then shows its own. What lies on the page stands in the page, see `settled.ts`.
     const layers = [...new Set([page, ...covers.map(({ layer }) => layer), ...ledges.map(({ layer }) => layer)])].sort((a, b) => a - b);
     for (const layer of layers) {
-      for (const cover of covers) if (cover.layer === layer && cover.share) this.#cover(cover);
+      for (const cover of covers) if (cover.layer === layer && cover.share && !cover.shows) this.#cover(cover);
       for (const ledge of ledges) if (ledge.layer === layer && layer !== page) this.#lying(weather, ledge, here * ledge.share);
     }
   }

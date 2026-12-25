@@ -108,7 +108,7 @@ export function settled(weather: Weather, ink: string, ground: string) {
     /** Where all of it stands now, and a new picture for what looks different by now. */
     draw(found: Iterable<{ node: HTMLElement; ledge: Ledge }>, covers: Cover[], density: number) {
       turn++;
-      const sides = covers.filter(({ to }) => to === 'left' || to === 'right');
+      const sides = covers.filter(({ to, shows }) => !shows && (to === 'left' || to === 'right'));
       const gone = new Map(spots), here = String(Math.round(weather.here * 1000) / 1000);
       const now: { spot: Spot; dx: number; dy: number; by: number }[] = [];
       for (const { node, ledge } of found) {

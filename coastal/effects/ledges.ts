@@ -8,7 +8,7 @@ const names = layers.map(({ name }) => name as string);
 export const PAGE = names.indexOf('content');
 const BLURS = names.indexOf('blur'), SHELTERED = names.indexOf('hub');
 
-type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; reach?: HTMLElement; ledge?: Ledge; to?: Cover['to'] };
+type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; reach?: HTMLElement; ledge?: Ledge; to?: Cover['to']; shows: boolean };
 const boxOf = (node: Element) => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
 
 /** How round a box is, as a circle that touches the corner in the same place. See tokens/corners.css. */
@@ -38,7 +38,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       const which = layer === PAGE ? '[data-body]:not([data-material=line], [data-material=none])' : '[data-coast-liquid-material]:not(.coastal-plane)';
       for (const node of frame.querySelectorAll<HTMLElement>(`[data-layer="${name}"] :is(${which}, .coastal-edge)`)) {
         const strip = node.matches('.coastal-edge');
-        if (strip && layer >= BLURS) continue;
+        if (strip && layer >= SHELTERED) continue;
         const box = boxOf(node);
         if (!strip) {
           if (boxes.some((other) => box.x >= other.x - 1 && box.y >= other.y - 1 && box.x + box.width <= other.x + other.width + 1 && box.y + box.height <= other.y + other.height + 1)) continue;
@@ -48,7 +48,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
         for (let at: HTMLElement | null = node; at && !at.dataset.layer; at = at.parentElement) over.push(at);
         found.push({
           node, layer, over, reach: node.closest('.fade.late[data-edge=top]')?.querySelector<HTMLElement>(':scope > [data-reach]') ?? undefined, corner: strip ? 0 : cornerOf(node),
-          to: strip ? (node.parentElement!.dataset.at as Cover['to']) : undefined,
+          to: strip ? (node.parentElement!.dataset.at as Cover['to']) : undefined, shows: strip && layer >= BLURS,
           ledge: strip || layer === SHELTERED ? undefined : before.get(node)?.ledge ?? makeLedge(layer, weather.now),
         });
       }
@@ -62,7 +62,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       const now = performance.now();
       if (stale && now - asked > 250) { asked = now; look(); }
       const covers: Cover[] = [];
-      for (const { node, layer, over, reach, corner, ledge, to } of found) {
+      for (const { node, layer, over, reach, corner, ledge, to, shows } of found) {
         const box = boxOf(node);
         // Far off the screen, where it is says enough.
         const seen = box.width > 0 && box.y < weather.height && box.y + box.height > 0 && box.x < weather.width && box.x + box.width > 0;
@@ -73,7 +73,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
         let out = 0;
         if (share && reach) { const { y, height } = boxOf(reach); if (height) out = 1 - (box.y - y) / height; }
         share *= 1 - ramp(out);
-        if (share && layer !== PAGE) covers.push({ box, corner, layer, share, to });
+        if (share && layer !== PAGE) covers.push({ box, corner, layer, share, to, shows });
         if (!ledge) continue;
         // What lies on it stays sharp, so it is gone before that is out of focus.
         weather.place(ledge, box, layer === PAGE);
@@ -81,7 +81,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       }
       for (const { ledge } of found) if (ledge) {
         const x = ledge.box.x + ledge.box.width / 2;
-        ledge.dry = ledge.share < 0.5 || covers.some((cover) => (cover.to ? true : cover.layer > ledge.layer) && hides(cover, x, ledge.box.y + 1) > 0.5);
+        ledge.dry = ledge.share < 0.5 || covers.some((cover) => !cover.shows && (cover.to ? true : cover.layer > ledge.layer) && hides(cover, x, ledge.box.y + 1) > 0.5);
       }
       return covers;
     },
