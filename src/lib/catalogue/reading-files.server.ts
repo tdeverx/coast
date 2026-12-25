@@ -14,14 +14,20 @@ export class ReadingFileIdentityConflict extends AppError {
   super(409,'This file has conflicting title identifiers. Correct its Jellyfin metadata and rescan before reading.','reading_identity_conflict');
  }
 }
-/** Resolve exact references before opening a transaction; edition lookups use the shared provider cache. */
-export async function readingFileReference(book:JellyfinBook,resolveEdition=true):Promise<ReadingIdentity|null>{
+/** The identifier Jellyfin gives for a file: an exact work or issue, or an edition that still needs a lookup. */
+export function readingFileIdentifier(book:JellyfinBook):ReadingIdentity|string|null{
  const ids=Object.fromEntries(Object.entries(book.ProviderIds).map(([key,value])=>[key.toLowerCase(),value]));
  const comic=jellyfinComicVineId(ids.comicvine);if(comic)return {provider:'comic-vine',externalId:comic};
  const library=jellyfinOpenLibraryId(ids.openlibrary);
  if(library?.endsWith('W'))return {provider:'openlibrary',externalId:library};
  const edition=library??ids.isbn?.replace(/[ -]/g,'').toUpperCase();
- if(!resolveEdition||!edition||!/^(?:OL[1-9][0-9]{0,19}M|[0-9]{9}[0-9X]|[0-9]{13})$/.test(edition))return null;
+ return edition&&/^(?:OL[1-9][0-9]{0,19}M|[0-9]{9}[0-9X]|[0-9]{13})$/.test(edition)?edition:null;
+}
+/** Resolve exact references before opening a transaction; edition lookups use the shared provider cache. */
+export async function readingFileReference(book:JellyfinBook,resolveEdition=true):Promise<ReadingIdentity|null>{
+ const edition=readingFileIdentifier(book);
+ if(typeof edition!=='string')return edition;
+ if(!resolveEdition)return null;
  const externalId=await readingWorkForEdition(edition);return externalId?{provider:'openlibrary',externalId}:null;
 }
 type ReadingAccount = {userId:string;connectionId:string;instanceId:string;generation:string;expectedResetId?:string|null};

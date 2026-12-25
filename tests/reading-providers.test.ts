@@ -227,6 +227,18 @@ test('Open Library edition lookup keeps edition/work identity distinct and refus
  await expect(exact.workForEdition('OL123W')).rejects.toThrow();
 });
 
+test('Open Library finds an ISBN through search and accepts only one work', async () => {
+  const lookup = (...keys: string[]) => new OpenLibraryAdapter(async path => {
+    const url = new URL(path, 'https://openlibrary.org');
+    expect(url.pathname).toBe('/search.json');
+    expect(url.searchParams.get('q')).toBe('isbn:9780000000002');
+    return { docs: keys.map(key => ({ key, title: 'A book' })), numFound: keys.length };
+  }).workForEdition('9780000000002');
+  expect(await lookup('/works/OL123W')).toBe('OL123W');
+  expect(await lookup('/works/OL123W', '/works/OL999W')).toBeNull();
+  expect(await lookup()).toBeNull();
+});
+
 test('Open Library classifies comics and accepts only dedicated issue cross-references', async () => {
   const adapter = new OpenLibraryAdapter(async path => path.startsWith('/works/') ? {
     key: book.key, title: 'A Series #1', subjects: ['Comic books, strips, etc.'],
