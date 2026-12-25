@@ -3,7 +3,7 @@
   import { middle } from '../materials/materials';
 </script>
 
-<div class="divider" role="separator" style:background={middle('var(--fill-quiet)')}></div>
+<div class="divider" role="separator" style:background={middle('color-mix(in srgb, var(--ink) var(--opacity-line), transparent)')}></div>
 
 <style>
   /* It lies in the space there is between two lines and takes none of its own, so every line is as far from the next, in a group or not.
