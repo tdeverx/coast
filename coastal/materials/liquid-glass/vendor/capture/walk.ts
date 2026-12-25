@@ -1194,9 +1194,9 @@ export class Walker {
     return record;
   }
 
-  /** A moving selection resamples its labels twice. Retain the fine strokes on 1x displays. */
+  /** A moving selection resamples its labels twice. Retain the fine strokes on 1x and (Coast) 2x displays. */
   private labelDpr(el: Element | null, owner: number): number {
-    return owner && this.dpr < 2 && el?.closest("[data-lg-segmented]:not([data-lg-native-labels])")
+    return owner && this.dpr <= 2 && el?.closest("[data-lg-segmented]:not([data-lg-native-labels])")
       ? this.dpr * 2
       : this.dpr;
   }
