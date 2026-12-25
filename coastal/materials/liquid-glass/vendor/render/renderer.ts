@@ -414,6 +414,8 @@ export class Renderer {
   private readonly maxTexture: number;
   private readonly maxCanvas: number;
   /** Scratch reused by every frame (one frame renders at a time). */
+  /** Coast: every surface of this frame by its id, to find what one stands on. */
+  private readonly byId = new Map<number, SurfaceFrame>();
   private readonly planned = new Set<number>();
   private readonly regions = new Map<Plan, Box>();
   private readonly active = new Set<Plan>();
@@ -796,6 +798,9 @@ export class Renderer {
     // where they are, or they read where it is). Surfaces that don't overlap share a level, so
     // the number of backdrop layers is how deep glass is stacked, not how many surfaces there
     // are: 32 cards gliding over a page are two or three levels, not 32.
+    const byId = this.byId;
+    byId.clear();
+    for (const surface of surfaces) byId.set(surface.id, surface);
     const groups: Plan[][] = [];
     plans.forEach((plan, index) => {
       let level = 0;
@@ -803,9 +808,13 @@ export class Renderer {
         const below = plans[other];
         if (!below || isHidden(below)) continue;
         if (below.surface.rank >= plan.surface.rank || below.level < level) continue;
-        if (isBeside(below, plan)) continue;
-        if (intersects(below.ink, plan.paint) || intersects(plan.ink, below.paint))
-          level = below.level + 1;
+        if (isBeside(below.surface, plan.surface, byId)) continue;
+        if (intersects(below.ink, plan.paint)) level = below.level + 1;
+        // Coast: where it only draws in what the lower one reads, and reads nothing of it, the same
+        // level keeps it out of that one's backdrop just as well. Both are drawn into the next
+        // backdrop in their order. Upstream gives it a level, and a backdrop, of its own: a plane
+        // that only holds text cost one as large as the screen.
+        else if (intersects(plan.ink, below.paint)) level = below.level;
       }
       plan.level = level;
       (groups[level] ??= []).push(plan);
@@ -2279,14 +2288,31 @@ const isFlat = (material: Material): boolean =>
 const isHidden = (plan: Plan): boolean => plan.surface.opacity <= 0;
 
 /**
- * Coast: whether two surfaces stand next to each other on the same one, like the rows of a list. Then neither
- * is behind the other, however far their frost reads. Upstream stacks them, a backdrop as big as the screen for
- * every row that is closer to the last than its frost reaches.
+ * Coast: whether two surfaces stand next to each other on the same one, like the rows of a list, or stand on
+ * two that do, like the buttons in two rows. Then neither is behind the other, however far their frost reads.
+ * Upstream stacks them, a backdrop as big as the screen for every row that is closer to the last than its
+ * frost reaches, and one more for what stands on it.
  */
-const isBeside = ({ surface: a }: Plan, { surface: b }: Plan): boolean =>
-  a.within !== undefined && a.within === b.within &&
-  (a.screen.x + a.screen.width <= b.screen.x || b.screen.x + b.screen.width <= a.screen.x ||
-    a.screen.y + a.screen.height <= b.screen.y || b.screen.y + b.screen.height <= a.screen.y);
+const isBeside = (a: SurfaceFrame, b: SurfaceFrame, all: ReadonlyMap<number, SurfaceFrame>): boolean => {
+  // What each stands on, from itself outwards.
+  const chain: SurfaceFrame[] = [];
+  for (let at: SurfaceFrame | undefined = a; at && chain.length < 16; at = at.within === undefined ? undefined : all.get(at.within)) chain.push(at);
+  let below: SurfaceFrame | undefined;
+  for (let at: SurfaceFrame | undefined = b, steps = 0; at && steps < 16; steps += 1) {
+    if (at.within === undefined) return false;
+    const index = chain.findIndex((one) => one.within === at!.within);
+    // One stands on the other: that is behind it.
+    if (at === a || chain.includes(at)) return false;
+    if (index >= 0) {
+      below = chain[index];
+      if (!below || below === at) return false;
+      const p = below.screen, q = at.screen;
+      return p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
+    }
+    at = all.get(at.within);
+  }
+  return false;
+};
 
 /** Whether `lower` can show in what `plan` reads: only what is a level below is in there. */
 const isUnder = (lower: Plan, plan: Plan): boolean =>
