@@ -1,0 +1,53 @@
+# Player
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+The small player. It opens out from behind the pill, which then stands in its corner and goes on as always. Its own corner never moves. Pinned, as it starts, it stays opened out. Let go, it is only a frame round the pill until someone points at it or taps it.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `playing` | `Playing` |  | What is playing. Without it there is only the pill. |
+| `shown` | `boolean` | `true` | Lets it go back into the pill, like when the side shows what is playing itself. It plays on. |
+| `aside` | `boolean` |  | The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. |
+| `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
+| `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
+| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. |
+| `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
+| `onplay` | `() => void` | required | Plays or pauses. |
+| `onskip` | `() => void` |  | On to the next one. Only for a song. |
+| `onstop` | `() => void` | required |  |
+| `onseek` | `(seconds: number) => void` | required | Go there, in seconds. |
+| `onfull` | `() => void` |  | Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. |
+| `children` | `Snippet` | required | The `Pill`. |
+
+<!-- /options -->
+
+## Use
+
+Once, in the pill layer, round the `Pill`. It is always there, also when nothing plays: then there is only the pill.
+
+```svelte
+<Player {playing} shown aside={hub} bind:width onplay={play} onskip={next} onstop={stop} onseek={go}>
+  <Pill label="Your hub" pressed={hub} onclick={toggle}>…</Pill>
+</Player>
+```
+
+- `playing` is one `Playing` (`elements/playing.ts`): a `film` or a `song`. The app plays, this only shows it.
+- Pinned is how it starts: it stays opened out, also when the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
+- When something else plays, its name, picture and buttons come into focus in place, and from a film to a song the frame goes to its new height.
+- Let go, it closes to a frame of the picture round the pill. It opens again under a pointer, also one on the pill, and for the keyboard, and closes when the pointer has been away for a moment, on a press outside, and on Escape.
+- On a small screen it would cover the bar, so there it starts closed and has no pin. The first tap opens it, also one on the pill, and the next tap on the pill does what the pill does.
+- The player stands in line with everything at the edge of the screen, and its top right corner stays there however it grows. The pill moves in by `--space-nest` to stand in it.
+- Every corner has one thing: the pin top left, the pill top right, play or pause bottom left, with the next song beside it, and stop bottom right. The name and the time stand between them, under the line. While the pill says something, the pin makes way.
+- It answers the hand as one piece of glass: it lifts, takes the tint, gives when it is pressed and stretches when it is pulled, and the picture, the buttons and the pill go along (`materials/whole.svelte.ts`). A button or the pill in it still answers for itself, the way it does anywhere else.
+- It lifts by the same few px at rest as opened out, so the lift does not change while it opens under the pointer.
+- Its top right corner stays where it is while it opens and closes. Opening and closing bounce at the other sides. The pill bounces along, by the same rule as all glass ([Group](Group.md)): carried on when the player opens, hit when it closes, both slanting, the way the middle of the player goes (`share` with `carries`).
+- When the pill grows or shrinks for something it says, or more splits off below it, the player is knocked along the same way. It gives as its own size does, so a large player gives less than a small one.
+- A film is always cropped to fill the frame, whatever its shape, and grows with it. There are never bars, and no choice about it here. Never make it larger than the frame and cut it off: the glass on top can lose it when the frame changes size.
+- The pill stays itself. Pointing at it opens the player as well.
+- What comes next waits as a drop: past the player at rest, on its picture when it is open.
+- `aside`: while a side is open it stands beside that instead, on its left, opened out and without the pill and the pin, and goes back when the side closes. On a small screen there is no room beside a side, so there it leaves, and the side shows what is playing.
+- `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
+- The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
+- `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.
+- `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. With a `sky` that takes the place of the picture.

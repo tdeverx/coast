@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "skipLibCheck": true, "target": "esnext", "module": "esnext", "moduleResolution": "bundler",
+    "lib": ["esnext", "dom", "dom.iterable"], "types": ["vite/client", "bun"], "verbatimModuleSyntax": true, "allowImportingTsExtensions": true
+  },
+  "include": [".", "../coast-next"]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "coastal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "svelte": "./index.ts",
+  "exports": { ".": { "svelte": "./index.ts", "default": "./index.ts" }, "./studio": { "svelte": "./studio/index.ts", "default": "./studio/index.ts" } },
+  "scripts": {
+    "check": "bun check/check.ts ../coast-next/activity ../coast-next/automations ../coast-next/card ../coast-next/chat ../coast-next/dialog ../coast-next/for-you ../coast-next/friends ../coast-next/full-player ../coast-next/hero ../coast-next/hub ../coast-next/hub-rows ../coast-next/notes ../coast-next/people ../coast-next/pieces ../coast-next/player ../coast-next/progress ../coast-next/search ../coast-next/settings ../coast-next/shimmer ../coast-next/space ../coast-next/states ../coast-next/title ../coast-next/weather",
+    "docs": "bun check/check.ts --write",
+    "test": "bun test ."
+  },
+  "peerDependencies": { "svelte": "^5.60.2" },
+  "dependencies": { "@hugeicons/core-free-icons": "^4.5.0" },
+  "devDependencies": { "postcss": "^8.5.0", "typescript": "^6.0.3" }
+}

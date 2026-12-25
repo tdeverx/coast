@@ -1,0 +1,39 @@
+import type { Attachment } from 'svelte/attachments';
+import { pointed } from './pointed';
+
+/** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. */
+const PRESS = 3;
+/** What is tinted holds as much as something else does while it is held down, and answers on top of that. */
+export const TINTED = PRESS;
+
+/**
+ * How far something answers, in steps: pointed at, reached by keyboard, held down, or on.
+ * Every surface answers through this, so the same state looks the same everywhere. Attach `watch` to what is pressed.
+ */
+export function useAnswer(live: () => boolean, on: () => boolean) {
+  let over = $state(false), focus = $state(false), down = $state(false);
+  const steps = $derived(!live() ? 0 : down ? PRESS : Number(on()) + Number(over || focus));
+  const watch: Attachment<HTMLElement> = (node) => {
+    const stop = new AbortController(), { signal } = stop, view = node.ownerDocument.defaultView!;
+    const listen = (target: EventTarget, names: string[], act: (event: Event) => void) => { for (const name of names) target.addEventListener(name, act, { signal }); };
+    const past = pointed(node, (is) => { over = is; });
+    listen(node, ['focusin'], (event) => { focus = (event.target as Element).matches(':focus-visible'); });
+    // The browser also says this while it takes a focused button off the page, and nothing may change just then.
+    listen(node, ['focusout'], () => queueMicrotask(() => { if (!signal.aborted) focus = down = false; }));
+    listen(node, ['pointerdown'], (event) => { if ((event as PointerEvent).button === 0) down = true; });
+    listen(node, ['keydown'], (event) => { if (['Enter', ' '].includes((event as KeyboardEvent).key)) down = true; });
+    listen(view, ['pointerup', 'pointercancel', 'keyup', 'blur'], () => { down = false; });
+    return () => { stop.abort(); past(); };
+  };
+  return { watch, get steps() { return steps; } };
+}
+
+/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. */
+export const inkOf = (steps: number, off = false) => (off ? 'off' : steps >= PRESS ? 'press' : steps ? 'over' : 'rest');
+
+/** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. */
+export function tintOf(steps: number, node: Element | undefined, colour?: string) {
+  if (!steps || !node) return undefined;
+  const style = getComputedStyle(node), share = parseFloat(style.getPropertyValue('--opacity-hover')) * steps;
+  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, transparent)`;
+}

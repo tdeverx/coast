@@ -18,6 +18,7 @@
   function up() { if (!on) return; on = false; if (moved) land(Math.round(dial.current - speed / 26)); }
   function press(i: number) { if (moved) return; const d = Math.round(off(i)); if (!d && !asking) ondone?.(); else land(Math.round(dial.target) + d); }
   function type(v: string) { pin = v.replace(/\D/g, '').slice(0, 4); if (pin.length === 4) setTimeout(() => { asking = false; pin = ''; onchange(front.id); }, 220); }
+  const ready = (node: HTMLElement) => node.focus({ preventScroll: true });
 </script>
 <svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} />
 <div class="whole" style:--d={`${size}px`}>
@@ -26,7 +27,7 @@
     {#each people as p, i (p.id)}{@const d = off(i)}{@const a = Math.abs(d)}<button type="button" tabindex={a < .5 ? 0 : -1} data-front={a < .5 ? '' : undefined} aria-pressed={value === p.id} aria-label={p.lock && p.id !== value ? `${p.name}, needs a PIN` : p.name} style:transform={place(d)} style:z-index={10 - Math.round(a * 3)} style:opacity={Math.max(0, Math.min(1, 3 - a))} onclick={() => press(i)}><img src={p.face} alt="" draggable="false" style:filter={`brightness(${1 - Math.min(1, a) * .4})`} />{#if p.lock && value !== p.id}<i><Icon name="key" /></i>{/if}</button>{/each}
   </div>
   <div class="under">{#key front.id}<h1 in:moves.pop>{front.name}</h1>{/key}
-    <div class="slot">{#if asking}<!-- svelte-ignore a11y_autofocus --><label class="pin" in:moves.pop><input autofocus inputmode="numeric" autocomplete="off" aria-label={`PIN for ${front.name}`} value={pin} oninput={e => type(e.currentTarget.value)} />{#each [0, 1, 2, 3] as x}<b class:on={pin.length > x}></b>{/each}</label>{:else}{@render children?.()}{/if}</div></div>
+    <div class="slot">{#if asking}<label class="pin" in:moves.pop><input use:ready inputmode="numeric" autocomplete="off" aria-label={`PIN for ${front.name}`} value={pin} oninput={e => type(e.currentTarget.value)} />{#each [0, 1, 2, 3] as x}<b class:on={pin.length > x}></b>{/each}</label>{:else}{@render children?.()}{/if}</div></div>
 </div>
 <style>
   .whole { display: grid; } .dial { position: relative; height: calc(var(--d) + 12px); touch-action: pan-y; cursor: grab; user-select: none; } .dial:active { cursor: grabbing; }

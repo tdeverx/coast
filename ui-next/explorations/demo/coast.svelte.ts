@@ -20,10 +20,10 @@ export type Saved = 'Later' | 'Lists' | 'Recently added';
 const hubRule = (page: HubPage, picture: boolean): How => page.kind === 'faces' ? 'focus' : picture && ['friend', 'title', 'party'].includes(page.kind) ? 'carry' : 'push';
 const appRule = (page: Page, picture: boolean): How => page.kind === 'place' ? 'focus' : picture ? 'carry' : 'push';
 
-export type Take = { id: string; name: string; line: string; home: 'rows' | 'tabs' | 'now'; faces: 'page' | 'unfold' | 'full'; slim: 'pops' | 'opens' | 'pill' };
+export type Take = { id: string; name: string; line: string; home: 'rows' | 'tabs' | 'now'; faces: 'page' | 'line' | 'unfold' | 'full'; slim: 'pops' | 'opens' | 'pill' };
 export const takes: Take[] = [
   { id: 'rows', name: 'Rows', line: 'One long hub. The slim bar pops a card out.', home: 'rows', faces: 'page', slim: 'pops' },
-  { id: 'tabs', name: 'Tabs', line: 'Friends, Activity and Yours a tap apart. The slim bar opens the hub there.', home: 'tabs', faces: 'unfold', slim: 'opens' },
+  { id: 'tabs', name: 'Tabs', line: 'Everyone in a line across the header. Friends, Activity and Yours a tap apart. The slim bar opens the hub there.', home: 'tabs', faces: 'line', slim: 'opens' },
   { id: 'now', name: 'Now', line: 'The hub is one evening on a line. No slim bar, only the pill.', home: 'now', faces: 'full', slim: 'pill' }
 ];
 /** Which kinds of page stand a cover in the hero. Taylor has the last word on each. */
@@ -49,24 +49,27 @@ export class Coast extends Hub {
   #said: ReturnType<typeof setTimeout> | undefined; #beat: ReturnType<typeof setInterval>; #n = 0;
   constructor() {
     super();
-    this.#beat = setInterval(() => { const m = this.music; if (m?.playing) m.at = (m.at + 1) % m.length; }, 1000);
+    this.#beat = setInterval(() => this.tick(), 1000);
   }
+  tick() { const m = this.music; if (m?.playing) m.at = (m.at + 1) % m.length; }
   /** Room for both sides at once. */
   get roomy() { return innerWidth >= 1280; }
   get invite() { return this.joined ? undefined : this.asks.find(a => a.kind === 'party'); }
   open(page?: HubPage, event?: Event) {
-    const was = this.right; this.right = true; if (!this.roomy) this.left = false;
+    const was = this.right; this.right = true; this.left = false;
     if (page && page.kind !== 'home') { if (!was) { this.side.home(); this.side.still = true; } this.side.go(page, event); if (!was) this.side.still = true; }
   }
   /** Leave the sidebar for the full page. */
   full(page: Page, event?: Event) { this.app.go(page, event); this.right = false; }
   visit(medium: Medium, name: string) {
-    this.medium = medium; this.place = name; this.app.swap({ kind: 'place', medium, name }); if (innerWidth < 768) this.left = false;
+    this.medium = medium; this.place = name; this.app.swap({ kind: 'place', medium, name });
   }
-  play(id: string) {
-    if (this.music?.id === id) this.music.playing = !this.music.playing;
-    else this.music = { id, track: id === 'hollow-tide' ? 'Undertow' : titles[id].name, at: 84, length: 262, playing: true };
+  play(id: string, track?: string) {
+    if (this.music?.id === id && (!track || track === this.music.track)) this.music.playing = !this.music.playing;
+    else this.music = { id, track: track ?? (id === 'hollow-tide' ? 'Undertow' : titles[id].name), at: track ? 0 : 84, length: track ? 220 : 262, playing: true };
   }
+  /** Put a film or an episode on. There is no player in this demo, so the pill only says so. */
+  watch(id: string, _part?: { name?: string }) { this.say({ art: id, text: `${titles[id].name} is playing`, line: 'Living room', go: { kind: 'title', id } }); }
   say(toast: Omit<Toast, 'id'>) { clearTimeout(this.#said); this.toast = { ...toast, id: this.#n++ }; this.#said = setTimeout(() => this.toast = null, 5200); }
   hold() { clearTimeout(this.#said); }
   release() { clearTimeout(this.#said); this.#said = setTimeout(() => this.toast = null, 1800); }
@@ -76,8 +79,8 @@ export class Coast extends Hub {
     this.profile = id; const p = this.app.now.page; this.app.swap(p.kind === 'place' ? { ...p } : { kind: 'place', medium: this.medium, name: 'For You' }); this.place = p.kind === 'place' ? p.name : 'For You';
   }
   leave() { this.joined = false; }
-  /** What another demo adds: a different first page, a row under what is live, something under the chosen face, and its own pages. */
-  parts = $state.raw<{ home?: Snippet; row?: Snippet; under?: Snippet; page?: Snippet<[id: string, full: boolean]> }>({});
+  /** What another demo adds: a different first page, its own rows for what is live, a row under what is live, something under the chosen face, and its own pages. */
+  parts = $state.raw<{ home?: Snippet; live?: Snippet; row?: Snippet; under?: Snippet; page?: Snippet<[id: string, full: boolean]> }>({});
   /** Who is on the dial, who is in front, and what the header calls them. */
   get faces(): Home[] { return household; }
   get face() { return this.profile; }
