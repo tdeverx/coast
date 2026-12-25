@@ -12,8 +12,8 @@
   let { edge, late = false, blurs = false, stands, past = false, much = 1, flows = false, children }: {
     /** Where nothing is left of it. */
     edge: 'top' | 'right' | 'bottom' | 'left';
-    /** All of it is there up to the last stretch, as long as a blur reaches, or `long`: one control more. For what moves out of sight there. */
-    late?: boolean | 'long';
+    /** All of it is there up to the last stretch, as long as a blur reaches. For what moves out of sight there. */
+    late?: boolean;
     /** The progressive blur, on what is in it and never on what is behind it. It costs something with every picture something in it changes, so only while something stands there. */
     blurs?: boolean;
     /** For `late`: how long that stretch is, in px, when it is not as long as a blur reaches. */
@@ -41,7 +41,7 @@
   const on = $derived(blurs && stretch.width > 0 && stretch.height > 0);
 </script>
 
-<div class="fade" class:late={!!late} class:long={late === 'long'} class:past class:flows style:mask-image={late ? (much > 0 ? runsOut(edge, much) : undefined) : fade(opposite[edge], 'var(--canvas)')} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
+<div class="fade" class:late class:past class:flows style:mask-image={late ? (much > 0 ? runsOut(edge, much) : undefined) : fade(opposite[edge], 'var(--canvas)')} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
   {@render children()}
   {#if blurs || late}<div class="reach" data-reach {@attach measure}></div>{/if}
 </div>
@@ -65,7 +65,6 @@
 
 <style>
   .fade { --from: 0px; --last: var(--reach-blur); position: absolute; inset: 0; pointer-events: none; }
-  .long { --last: calc(var(--reach-blur) + var(--size-control)); }
   svg { position: absolute; }
   .reach { position: absolute; top: 0; width: 0; height: var(--last); visibility: hidden; }
   .past { --from: var(--space-section); }

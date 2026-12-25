@@ -33,7 +33,7 @@ export const fade = (edge: Edge, colour: string) =>
 export const late = (edge: Edge, much = 1) =>
   `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
 
-/** For now what scrolls away in a side and its `Rail` runs out in opacity, on the curve of the blur, to save work. `blur` brings the progressive blur back. */
+/** For now what scrolls away in a side and its `Rail`, and what is said in a chat, runs out in opacity, on the curve of the blur, to save work. `blur` brings the progressive blur back. */
 export const overflow = 'opacity' as 'opacity' | 'blur';
 
 /** The same curve as a number: how much of it there is at a place between 0 and 1. */

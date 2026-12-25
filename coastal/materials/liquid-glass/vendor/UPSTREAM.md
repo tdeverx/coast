@@ -16,7 +16,7 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - The blurs of one progressive blur share one small texture (`FrostCache.ensureTogether`): three passes a frame instead of fifteen.
 - What a motion writes is measured in the draw that wrote it (`note` in `scene/scene.ts`). Before, a pressed button saw its own movement as a change, drew again at once, moved again, and kept the page still for over a second. This happened to anything pressable in a scene with `presentation: 'direct'`.
 - A progressive blur can go on past the screen without that taking part of its curve (`progressiveOver`). Without it nothing changes.
-- A progressive blur can grow from a sliver into the whole without anything moving (`progressiveSliver`). Without it nothing changes.
+- A progressive blur can grow from a sliver into the whole without anything moving (`progressiveSliver`). A sliver comes up over half of itself, where the whole takes a tenth: a tenth of something that narrow is a line. Without it nothing changes.
 - A progressive blur can let its opacity fall off towards a side, on its own curve (`progressiveFalloff`). Without it nothing changes.
 - `syncScroll` takes the page itself as well as a scroller in it, and the page's scroll event does not draw the same place again.
 - A scroller tells which surface it stands in (`Scroller.owner`). Upstream guessed it from the content, and a surface that held nothing but a list was taken to move along with it: glass above showed the list as it stood before scrolling.
@@ -62,3 +62,4 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - A change to an inline style reads again only what stands between that element and the glass in it (`restacked` in `scene/scene.ts`, `stillRanked` in `scene/stacking.ts`). Upstream puts all glass in order again for each one.
 - In Safari's engine the drawing surface holds at most one and a half screens (`MOST_SCREENS` in `render/renderer.ts`, `isAppleEngine` in `scene/ios/detect.ts`), or its largest piece of glass if that is more. What doesn't fit is drawn in turns, and each turn is shown before the next. All of that surface is copied with every picture there, and with the side open on an iPhone it had grown to 102 MB.
 - The copies of the page that deep glass stands on are let go a second after nothing needs them (`settle` in `render/renderer.ts`), also when no picture follows. Upstream waits for 120 more pictures, which never come at rest. Each is as large as the screen, and the open side has 13.
+- A group draws twelve shapes instead of eight (`MAX_SHAPES` in `render/glass.ts` and `glass.frag.glsl`), for a chat. The shader only goes through the ones there are, so a smaller group draws the same.

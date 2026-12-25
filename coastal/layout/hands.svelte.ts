@@ -53,13 +53,17 @@ export type Held = {
 export class Drop<T> {
   what = $state.raw<T>();
   out = $state(false);
+  /** It is still being drawn as one with the pill. Sent out before that, it would stand there at once. */
+  #waits = false;
   /** The next one changes what it holds. Nothing sends it back, with the last one still in it. */
   set(next: T | undefined) {
-    if (next === undefined) { this.out = false; return; }
+    if (next === undefined) { this.#waits = this.out = false; return; }
     const fresh = this.what === undefined;
     this.what = next;
-    if (!fresh) this.out = true;
-    else void tick().then(() => { this.out = this.what !== undefined; });
+    if (this.#waits) return;
+    if (!fresh) { this.out = true; return; }
+    this.#waits = true;
+    void tick().then(() => { if (this.#waits) this.out = true; this.#waits = false; });
   }
-  joined = () => { if (!this.out) this.what = undefined; };
+  joined = () => { if (!this.out && !this.#waits) this.what = undefined; };
 }

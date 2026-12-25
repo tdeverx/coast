@@ -37,6 +37,8 @@ Give a surface in the group `connected`. On, it is one with the nearest surface 
 ```
 
 - What connects has to be in the same group, so also in the same layer: glass in two layers is drawn apart and cannot flow together.
+- It is small while it touches what it leaves or flows into, so that never bulges: a quarter of its size at half the way. What is in it has blurred and faded away before it runs into the other, and comes only once it stands clear.
+- A group draws twelve pieces at most, with what is on its way out among them.
 - Connected, it cannot be pressed or tabbed to. Its place stays free, so nothing jumps when it comes back.
 - `onjoin` tells when it has flowed in and is out of sight. That is when to change what is in it, before it pulls away again.
 - It can be turned round halfway. With reduced motion it is simply there or not.

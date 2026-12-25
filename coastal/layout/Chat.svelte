@@ -20,6 +20,7 @@
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
+  import { overflow } from '../materials/materials';
   import Group from '../materials/Group.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
@@ -65,8 +66,8 @@
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;
   } = $props();
-  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws eight pieces of glass at most: these, the pill and one on its way out. */
-  const MOST = 6, FEW = 3, STAYS = 6, APART = 200;
+  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws twelve pieces of glass at most: these, the pill and one on its way out. */
+  const MOST = 10, FEW = 5, STAYS = 6, APART = 200;
   const { focus, follow, share } = useMotion(), link = useLink(), side = useAside();
 
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
@@ -107,8 +108,8 @@
   const up = $derived(shown || open || offering);
   const beside = $derived.by(() => {
     if (screen.narrow || !root) return false;
-    const size = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)), room = (innerWidth.current ?? 0) - 2 * (size('--space-edge') + (place === 'middle' ? wide + size('--space-gap') : 0));
-    return !all || room - 2 * size('--size-panel') >= (place === 'middle' ? 0 : wide + size('--space-gap'));
+    const size = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)), room = (innerWidth.current ?? 0) - 2 * size('--space-edge');
+    return !all || room - 2 * size('--size-panel') >= wide + size('--space-gap');
   });
   /** Where it stands now. */
   const aids = $derived(aid.what?.beside);
@@ -117,15 +118,15 @@
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
-  const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; }, node);
+  const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; node.closest<HTMLElement>('.one')?.style.setProperty('--its', `${wide}px`); }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
   /** Right over that place, in the same frame as the hand, and never past the ends of the pill. */
   const placed: Attachment<HTMLElement> = (node) => {
     const what = ahead.what, line = hands?.line, now = player?.playing;
     if (!what || !line || !home || !now || !size.wide) return;
-    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), share = now.length ? what.at / now.length : 0;
-    const left = Math.min(whole.width - size.wide, Math.max(0, track.left - whole.left + share * track.width - size.wide / 2));
+    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), pill = line.closest('.one')!.getBoundingClientRect(), share = now.length ? what.at / now.length : 0;
+    const left = Math.min(pill.right - size.wide, Math.max(pill.left, track.left + share * track.width - size.wide / 2)) - whole.left;
     node.style.setProperty('--ahead', `${left.toFixed(2)}px`);
     link.run(() => false);
   };
@@ -355,7 +356,7 @@
 
 <div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach reach}><div></div></div>
-  <div class="scroll" class:open bind:this={scroller} onscroll={scrolls}><div class="sight"><Fade edge="top" late="long" blurs={tall}><div class="stand"><Group down>
+  <div class="scroll" class:open bind:this={scroller} onscroll={scrolls}><div class="sight"><Fade edge="top" late stands={room.last} blurs={overflow === 'blur' && tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
       <div class="said" role="log" aria-label="Chat" aria-live={back ? 'off' : undefined} bind:this={said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
@@ -376,8 +377,8 @@
             {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
             <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
-          <div class="one">
-          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out} {@attach follow('--aid', () => Number(aid.out), 'push', '')}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
+          <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
+          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
@@ -387,7 +388,7 @@
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player}<div class="play" inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare material="none" icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
           </div>
         </Surface></div></div>
       </div>
@@ -403,13 +404,15 @@
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
     --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --broad: var(--most);
+    /* What is said goes up as high as this, a panel and a half. */
+    --tall: calc(var(--size-panel) * 3 / 2);
     /* What stands at the end of it, once it is open. */
     --ends: var(--size-control);
     position: absolute;
     bottom: 0;
     --under: max(calc(var(--space-edge) + var(--above)), env(safe-area-inset-bottom));
     width: calc(var(--broad) + 2 * var(--space-edge));
-    height: min(100%, calc(var(--size-panel) + var(--height-row) + var(--more) + var(--under)));
+    height: min(100%, calc(var(--tall) + var(--height-row) + var(--more) + var(--under)));
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -424,9 +427,9 @@
   [data-at='middle'] { left: calc(100% / 2); translate: calc(-100% / 2 - var(--aside) * var(--width-side) / 2); }
   .all, .said, .row, .foot { grid-template-columns: minmax(0, 1fr); }
   .stand { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; padding: 0 var(--space-edge) var(--under); }
-  /* What is said has this much, and the blur's reach of it is the way out. */
+  /* What is said has this much, and the upper two thirds of it are the way out. */
   .room { position: absolute; inset: 0 0 calc(var(--under) + var(--height-row) + var(--more)); visibility: hidden; }
-  .room > div { height: calc(var(--reach-blur) + var(--size-control)); }
+  .room > div { height: calc(100% * 2 / 3); }
   /* It says how far, and what there is to see stays in the same place. */
   .scroll { --length: 0px; height: 100%; overflow: hidden; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: none; }
   .scroll.open { overflow-y: auto; }
@@ -444,7 +447,7 @@
   .row { --high: 0px; container-type: inline-size; display: grid; width: 100%; height: var(--high); justify-items: inherit; }
   .row.still { height: auto; }
   /* Done, it goes up as far as anything said can stand, through the way out. */
-  .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--size-panel) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
+  .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--tall) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
   .foot { display: grid; }
   .in { position: relative; display: grid; }
   /* One control high at rest, as the pill in the other corner. */
@@ -476,7 +479,10 @@
   .page:has(> :global(section)) { margin-inline: calc(-1 * var(--space-gap)); }
   .ahead { --ahead: 0px; position: absolute; left: var(--ahead); bottom: 0; width: max-content; padding-block-end: var(--space-gap); }
   /* Behind the pill until it is out, at the end that has room, and in the middle at the right. */
-  .aid { --aid: 0; --far: calc(var(--aid) * (100% + var(--space-gap))); height: calc(var(--aid) * (var(--size-control) + var(--space-gap))); }
+  .one { --aid: 0; --its: 0px; }
+  /* In the middle the two stand there as one, so the pill makes room for it. */
+  [data-at='middle'] .paired { translate: calc(var(--aid) * (var(--its) + var(--space-gap)) / -2); }
+  .aid { --far: calc(var(--aid) * (100% + var(--space-gap))); height: calc(var(--aid) * (var(--size-control) + var(--space-gap))); }
   .aid.beside { position: absolute; inset: 0 auto 0 0; display: grid; align-items: center; height: auto; translate: calc(-1 * var(--far)); }
   .chat:not([data-at='right']) .aid.beside { inset: 0 0 0 auto; translate: var(--far); }
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }

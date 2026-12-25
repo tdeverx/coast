@@ -290,8 +290,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   return problems;
 }
 
-/** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-gap', 'outer-ink', 'corner', 'side'];
+/** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
+const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

@@ -12,6 +12,7 @@ Where something is, on one line from its start to its end. Press or drag along i
 | `onseek` | `(seconds: number) => void` | required | Hears where to go, once it is let go. |
 | `chapters` | `Chapter[]` | `[]` | The line is cut where each of them begins. |
 | `disabled` | `boolean` | `false` | It still says where it is, and cannot be moved, like when someone else has the controls. |
+| `tall` | `boolean` | `false` | All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. |
 | `moving` | `number` | `$bindable()` | Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. |
 | `pointing` | `number` | `$bindable()` | What a mouse points at, in seconds, to say what is there. Nothing while none does. |
 

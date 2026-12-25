@@ -29,6 +29,8 @@ What stands in the pill of a `Chat` that got a `player`. There is no need to pla
 
 - `Hands` goes between the two, since the player stands in the `stage` layer and the pill in the `player` one. The player says when the controls may be there, the pill what someone does with them.
 - Small it is one control high: play, both times, and the chat and the reactions at the end. Grown it is one low row, never wider than two panels: play, the steps, the line with its name and times over it, and the buttons.
+- All of the pill's height goes along the line, its name and times too, so nobody has to aim for it.
+- The button for the volume grows into a container with the slider when it is pressed. In there it turns the sound off and on. A press anywhere else or Escape makes it a button again.
 - Play stands at one end and the chat and the reactions at the other, small and grown. `Chat` draws those three over the room this leaves, so they stay while everything between them changes. With `at="left"` it is the other way round.
 - Each of `pages` gets a button. What it opens splits off from the top of the pill and flows back into it when that button is pressed again. Several `Cells` in one stand side by side, a `Section` of `Card`s fits as well.
 - On a narrow screen the line stands over the buttons. On a phone there is no room for leaving next to the chat, nor for full screen when two `pages` stand there. The arrow at the top goes back to the page, and the small player has it there.
