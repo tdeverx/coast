@@ -3,6 +3,7 @@
   import { ahead, blurs, device, Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
   import { groups as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
+  import { squish } from './squish.svelte';
   import { groups } from './values';
 
   // Only on a test copy: the glass that stands still over the page guesses where the page will be.
@@ -14,6 +15,7 @@
     /** Leaves the foot to what Caption says. */
     above: boolean;
   } = $props();
+  $effect(() => squish.watch());
   let open = $state(false), view = $state<'Notes' | 'Layers' | 'Values'>(import.meta.env.VITE_BLUR_TEST ? 'Layers' : 'Notes');
   const front = layers.map((layer) => layer.name).reverse();
   const title = (name: string) => name[0].toUpperCase() + name.slice(1);
@@ -51,6 +53,10 @@
                 {@render state(['Not at all', 'Fades what scrolls away', 'And half the weather'][device.struggles]!)}
               </Surface>
             {/if}
+            <Surface material="line" onclick={() => void squish.copy()}>
+              <Text>Copy squish notes</Text>
+              {@render state(squish.copied ? 'Copied' : squish.notes.length ? `${squish.notes.length} caught` : 'None caught yet')}
+            </Surface>
             <Surface material="line" pressed={review.materials} onclick={() => (review.materials = !review.materials)}>
               <Text quiet={!review.materials}>Materials</Text>
               <Text role="small" quiet>One of each</Text>
