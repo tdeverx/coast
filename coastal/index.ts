@@ -69,7 +69,7 @@ export { default as Sky } from './materials/Sky.svelte';
 export type { SkyName } from './tokens/sky';
 export { default as Veil } from './materials/Veil.svelte';
 export { clock, saying, type Face, type NoteAction, type NoteContent } from './elements/note';
-export type { Chapter, Playing } from './elements/playing';
+export type { Chapter, Playing, Segment } from './elements/playing';
 export { since, type Moment } from './elements/timeline';
 export type { IconName } from './elements/Icon.svelte';
 export { default as Shimmer } from './materials/Shimmer.svelte';

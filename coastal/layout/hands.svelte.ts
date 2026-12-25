@@ -14,8 +14,7 @@ export class Hands {
   home = $state.raw<HTMLElement>();
   /** Brings the controls, as a hand on the picture does. */
   wake = $state.raw<() => void>();
-  /** From the pill: all of it is there, the keyboard is in it, and how high it stands from the foot of the screen, in px. */
-  grown = $state(false);
+  /** From the pill: the keyboard is in it, and how high it stands from the foot of the screen, in px. */
   keys = $state(false);
   high = $state(0);
   /** What is open in it, by its id. */

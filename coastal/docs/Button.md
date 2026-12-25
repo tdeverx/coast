@@ -28,6 +28,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
 | `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
+| `onjoin` | `() => void` |  | It has flowed back into what it is `connected` with. |
 | `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
 | `submit` | `boolean` |  | Sends the form it stands in. |
 | `form` | `string` |  | The id of the form it sends, when it stands outside it. |

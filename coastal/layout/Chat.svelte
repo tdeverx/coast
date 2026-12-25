@@ -4,8 +4,7 @@
   One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that.
   What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before,
   and what goes down flows into the pill it came from.
-  Over a film the same pill holds its controls, small or in one wide row, and one more button swaps those for the chat and back, in glass that
-  stays as it is. The time and the picture someone goes to on the line come out over it, and so does what its buttons open.
+  Over a film the same pill holds its controls, small or in one wide row, and one more button swaps those for the chat and back. The time and the picture someone goes to on the line come out over it, and so does what its buttons open.
 -->
 <script lang="ts">
   import { flushSync, tick, untrack } from 'svelte';
@@ -17,6 +16,7 @@
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import { clock } from '../elements/note';
+  import { skippable } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -27,6 +27,7 @@
   import Rise from '../materials/Rise.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
+  import { innerWidth } from 'svelte/reactivity/window';
   import { useAside } from './aside.svelte';
   import Controls from './Controls.svelte';
   import { Drop, type Held } from './hands.svelte';
@@ -71,42 +72,69 @@
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
   const text = $derived(draft.trim()), view = $derived(!open || alone ? 'rest' : picking ? 'pick' : 'write'), sends = $derived(view === 'write' && !!text);
 
-  // The controls: what the pointer or a tap asks for. Pointing at a button that is there already is not asking for the rest.
-  let lit = $state(false), tapped = $state(false);
-  const hands = $derived(player?.hands), held = $derived(!!player && !aside), song = $derived(player?.playing.kind === 'song');
-  const all = $derived(held && view === 'rest' && !!hands?.there && (song || lit || tapped || hands.keys || !!hands.page || hands.moving !== undefined));
+  // The controls: all of them once the pill is pressed, until a press anywhere else or until they leave.
+  let grown = $state(false);
+  const hands = $derived(player?.hands), held = $derived(!!player && !aside);
+  const all = $derived(held && view === 'rest' && !!hands?.there && grown);
   const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
   const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
-  $effect(() => { const to = hands; if (!to) return; to.grown = all; return () => { to.grown = to.keys = false; to.page = undefined; }; });
-  $effect(() => { if (hands && (!hands.there || !plays)) { lit = tapped = hands.keys = false; hands.page = undefined; } });
-  const pointing: Attachment<HTMLElement> = (node) => {
-    const stop = new AbortController(), { signal } = stop, away = pointed(node, (is) => { if (!is) lit = false; });
-    node.addEventListener('pointerover', ({ target, pointerType }) => { if (pointerType !== 'touch' && !(target as Element).closest('[data-stays]')) lit = true; }, { signal });
+  $effect(() => { const to = hands; if (!to || !all) return; return () => { to.page = undefined; }; });
+  $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
+  const pressing: Attachment<HTMLElement> = (node) => {
+    const stop = new AbortController(), { signal } = stop;
     node.addEventListener('focusin', ({ target }) => { const to = hands, is = (target as Element).matches(':focus-visible'); if (to && plays) queueMicrotask(() => { to.keys = is; }); }, { signal });
     node.addEventListener('focusout', () => { const to = hands; if (to) queueMicrotask(() => { to.keys = false; }); }, { signal });
-    return () => { away(); stop.abort(); };
+    return () => stop.abort();
   };
+  /** Pressed with the keyboard, that stays in it: what was pressed is gone once all of it is there. */
+  async function grow() {
+    const had = !!home?.querySelector('button.under:focus-visible');
+    // It can be there before the rest of the player is.
+    hands?.wake?.(); await tick();
+    grown = true;
+    if (had) { await tick(); home?.querySelector<HTMLElement>('.play button')?.focus(); }
+  }
   // What comes out over it: the place someone goes to on the line, and what a button opens.
   const ahead = new Drop<{ at: number; still?: string; chapter?: string }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
   $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: now.chapters?.findLast((one) => one.at <= seconds)?.title })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
+  // A way past an intro and the like, for as long as that is on. It stands beside the pill, on the side that has room. Without any there it comes out of the top, and waits for what else does.
+  const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
+  let offering = $state(false), wide = $state(0);
+  // It brings the pill along at first. After that the two come and go together.
+  $effect.pre(() => { if (!news) return; offering = true; const waits = setTimeout(() => { offering = false; }, STAYS * 1000); return () => { clearTimeout(waits); offering = false; }; });
+  const up = $derived(shown || open || offering);
+  const beside = $derived.by(() => {
+    if (screen.narrow || !root) return false;
+    const size = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)), room = (innerWidth.current ?? 0) - 2 * (size('--space-edge') + (place === 'middle' ? wide + size('--space-gap') : 0));
+    return !all || room - 2 * size('--size-panel') >= (place === 'middle' ? 0 : wide + size('--space-gap'));
+  });
+  /** Where it stands now. */
+  const aids = $derived(aid.what?.beside);
+  $effect.pre(() => {
+    const next = label && end !== undefined && up && held && (beside || !(opened || aim !== undefined)) ? { label, end, beside } : undefined, now = aids;
+    // To its other place it goes through the pill.
+    untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
+  });
+  const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
-  /** Where the line and what is said share the width, what is said makes way for it as well. */
-  const shares = $derived(place === 'middle' || screen.narrow);
-  /** Over that place, as far as the line reaches, and clear of what is said where that has a side to itself. */
-  const placed = () => {
+  /** Right over that place, in the same frame as the hand, and never past the ends of the pill. */
+  const placed: Attachment<HTMLElement> = (node) => {
     const what = ahead.what, line = hands?.line, now = player?.playing;
-    if (!what || !line || !home || !said || !now || !size.wide) return;
-    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), taken = shares ? 0 : said.offsetWidth, share = now.length ? what.at / now.length : 0;
-    const start = Math.max(track.left, place === 'left' ? whole.left + taken : 0), end = Math.min(track.right, place === 'left' ? Infinity : whole.right - taken);
-    return start - whole.left + share * Math.max(0, end - start - size.wide);
+    if (!what || !line || !home || !now || !size.wide) return;
+    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), share = now.length ? what.at / now.length : 0;
+    const left = Math.min(whole.width - size.wide, Math.max(0, track.left - whole.left + share * track.width - size.wide / 2));
+    node.style.setProperty('--ahead', `${left.toFixed(2)}px`);
+    link.run(() => false);
   };
   /** What is said makes way for all of the controls, and whatever stands over them hears how high they are. */
+  let taller = 0;
   const high: Attachment<HTMLElement> = (node) => resized(() => {
-    const now = node.offsetHeight;
-    root?.style.setProperty('--high', `${now}px`);
+    const now = node.offsetHeight, size = getComputedStyle(node), more = Math.max(0, now - parseFloat(size.getPropertyValue('--size-control')) - 2 * parseFloat(size.getPropertyValue('--space-nest')));
+    // Only what is over a row, and only when that changes: everything in here is read again for the glass each time.
+    if (more !== taller) root?.style.setProperty('--more', `${(taller = more)}px`);
     if (hands) hands.high = now + (parseFloat(getComputedStyle(node.closest('.stand')!).paddingBottom) || 0);
   }, node);
 
@@ -180,12 +208,14 @@
     flushSync(() => { back = to; });
     link.run(() => false);
   }
+  /** One less with something beside the pill, which is glass as well. */
+  const many = $derived(MOST - Number(!!aid.what));
   /** What there is to see, and how far the lowest of it has gone down into the pill. It is in it by halfway, so no words lie over the line. */
   const sight = $derived.by(() => {
-    if (!open) return { lines: fresh.filter(({ id }, i) => i >= fresh.length - FEW || lingers.has(id)).slice(-MOST), sunk: 0, lowest: 0 };
+    if (!open) return { lines: fresh.filter(({ id }, i) => i >= fresh.length - FEW || lingers.has(id)).slice(-many), sunk: 0, lowest: 0 };
     const seen: ChatLine[] = [];
     let sunk = 0, lowest = 0;
-    for (let i = lines.length - 1; i >= 0 && seen.length < MOST + Number(back > 0); i--) {
+    for (let i = lines.length - 1; i >= 0 && seen.length < many + Number(back > 0); i--) {
       const line = lines[i]!, under = unders.all.get(line.id)! - back, high = highOf(line.id);
       if (under >= room.high) break;
       if (under + high <= 0 && back) continue;
@@ -215,7 +245,7 @@
       const added = now.filter(({ id }) => !rows.some(({ line }) => line.id === id)).map((line) => ({ line, out: scrolled, up: scrolled, still: scrolled, rises: false }));
       rows = [...kept, ...added].sort((a, b) => (place.get(a.line.id) ?? -1) - (place.get(b.line.id) ?? -1));
       // Whatever would be one piece of glass too many is the oldest, which is out of sight by now.
-      while (rows.length > MOST + 1 && rows.some(({ line }) => !ids.has(line.id))) { const oldest = rows.find(({ line }) => !ids.has(line.id)); rows = rows.filter((row) => row !== oldest); }
+      while (rows.length > many + 1 && rows.some(({ line }) => !ids.has(line.id))) { const oldest = rows.find(({ line }) => !ids.has(line.id)); rows = rows.filter((row) => row !== oldest); }
       if (now.length) void tick().then(() => {
         const ids = new Set(wanted.map(({ id }) => id));
         if (rows.some((row) => !row.out && ids.has(row.line.id))) rows = rows.map((row) => (ids.has(row.line.id) ? { ...row, out: true, up: true } : row));
@@ -224,24 +254,24 @@
   });
   const joined = (id: string) => { rows = rows.filter(({ line, out }) => out || line.id !== id); };
 
-  const there = $derived((shown || open || rows.length > 0) && !(aside && screen.narrow));
+  const there = $derived((up || rows.length > 0) && !(aside && screen.narrow));
   const risen = (id: string) => { if (rows.some(({ line, rises }) => rises && line.id === id)) rows = rows.filter(({ line }) => line.id !== id); };
   const stands = (id: string) => { rows = rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
   /** The pill has stepped aside, and what is said stands at the edge by itself. */
-  let away = $state(untrack(() => !shown && !open));
+  let away = $state(untrack(() => !up));
   // It waits for what is still one with it. Once gone it stays gone, whoever leaves after that.
-  $effect.pre(() => { if (shown || open) away = false; else if (rows.every(({ out }) => out)) away = true; });
+  $effect.pre(() => { if (up) away = false; else if (rows.every(({ out }) => out)) away = true; });
   /** Something stands on its way out, or goes there. */
   const tall = $derived(rows.some(({ rises }) => rises) || rows.reduce((sum, { line }) => sum + (highs[line.id] ?? 0), 0) - sight.sunk > room.high - room.last);
 
   /** The keyboard of a phone only comes up in the same breath as the press. */
   function write() { if (!open) before = document.activeElement; flushSync(() => { open = true; picking = false; about = undefined; }); input?.focus(); }
   /** The controls again, all of them: whoever pressed it is there. */
-  async function control({ pointerType }: PointerEvent) {
+  async function control() {
     open = picking = false; about = undefined;
     // The player kept them away while someone was writing.
     await tick(); hands?.wake?.(); await tick();
-    if (pointerType === 'mouse') lit = true; else tapped = true;
+    grown = true;
   }
   function pick() { if (!open) before = document.activeElement; straight = !open; about = undefined; open = picking = true; }
   /** Who had the keyboard before, and gets it back. And whether there was no line to write in first. */
@@ -321,9 +351,9 @@
 </script>
 
 <!-- A press anywhere else closes it. Escape first leaves the reactions. -->
-<svelte:window onpointerdown={(event) => { if (tapped && event.target instanceof Node && !home?.contains(event.target)) tapped = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
+<svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target)) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
 
-<div class="chat" class:held data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
+<div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach reach}><div></div></div>
   <div class="scroll" class:open bind:this={scroller} onscroll={scrolls}><div class="sight"><Fade edge="top" late="long" blurs={tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
@@ -338,26 +368,28 @@
         {/each}
       </div>
       <div class="foot">
-        <div class="home" bind:this={home} {@attach pointing} {@attach high}>
+        <div class="home" bind:this={home} {@attach pressing} {@attach high}>
           {#if sheet.what}<div class="sheet" inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" connected={!sheet.out} onjoin={sheet.joined}>
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
-          <div class="way" {@attach follow('--way', () => (ahead.out && shares ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach follow('--ahead', placed, 'carry', 'px')}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
+          <div class="way" {@attach follow('--way', () => (ahead.out && rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
             {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
             <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
-          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) tapped = true; else if (view !== 'pick') write(); }}>
+          <div class="one">
+          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out} {@attach follow('--aid', () => Number(aid.out), 'push', '')}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
+          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
               {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if unseen}<Badge icon="chat" count={unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
-              {:else}<div class="pick" class:small={screen.phone} role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
+              {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
-            {#if player}<div class="play" data-stays inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" data-stays {@attach share('--end', () => open || all, 'push')}>{#if held && !(screen.phone && view === 'pick')}<Button bare material="none" icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={(event) => (plays ? write() : control(event as PointerEvent))} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if player}<div class="play" inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
+            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare material="none" icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
           </div>
-        </Surface></div>
+        </Surface></div></div>
       </div>
     </div>
   </Group></div></Fade></div><div class="length"></div></div>
@@ -367,7 +399,7 @@
 
 <style>
   .chat {
-    --above: 0px; --aside: 0; --railed: 0; --high: 0px; --more: 0px;
+    --above: 0px; --aside: 0; --railed: 0; --more: 0px;
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
     --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --broad: var(--most);
@@ -382,7 +414,9 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .held { --more: max(0px, var(--high) - var(--height-row)); --broad: min(2.5 * var(--size-panel), 100vw - 2 * var(--space-edge)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  .held { --broad: min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  /* Room for what stands beside the pill, on both sides so the middle stays the middle. */
+  .aided { width: min(100vw, var(--broad) + var(--size-panel)); }
   /* As far from what is in the side as from the edge. */
   [data-at='right'] { right: 0; translate: calc(-1 * var(--aside) * (var(--width-side) - var(--space-edge)) - var(--railed) * (var(--space-edge) + var(--size-control))); }
   [data-at='left'] { left: 0; }
@@ -415,17 +449,15 @@
   .in { position: relative; display: grid; }
   /* One control high at rest, as the pill in the other corner. */
   .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-nest)); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
-  .write, .pick { display: flex; align-items: center; width: calc(var(--broad) - 2 * var(--space-nest)); min-height: var(--size-control); }
+  .write, .pick { display: flex; align-items: center; width: calc(var(--most) - 2 * var(--space-nest)); min-height: var(--size-control); }
   /* The button at the end stands over this. */
   .rest { padding-inline-end: calc(var(--size-control) - var(--space-tight)); }
   .write, .pick { padding-inline-end: calc(var(--ends) + var(--space-nest)); }
   [data-at='left'] .rest { padding-inline: calc(var(--size-control) - var(--space-tight)) 0; }
   [data-at='left'] :is(.write, .pick) { padding-inline: calc(var(--ends) + var(--space-nest)) 0; }
   .pick { justify-content: space-between; }
-  /* In a wide one they stand together, by the buttons. Six of them take all of a phone, so there the way back is through the line. */
-  .held .small { --ends: var(--size-control); }
-  .held .pick:not(.small) { justify-content: end; gap: var(--space-nest); }
-  .held[data-at='left'] .pick:not(.small) { justify-content: start; }
+  /* Six of them take all of it, so there the way back is through the line. */
+  .held .pick { --ends: var(--size-control); }
   /* Whole controls in the line. At rest it is as big as your picture in the other corner, with as little round it. */
   .end, .play { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; inset: auto calc(-1 * var(--less)) calc(-1 * var(--less)) auto; }
   .end { display: flex; gap: var(--space-tight); }
@@ -434,15 +466,19 @@
   /* At the other end, in the room the controls leave for it. */
   .play { right: auto; left: calc(-1 * var(--less)); opacity: 0; visibility: hidden; }
   [data-at='left'] .play { left: auto; right: calc(-1 * var(--less)); }
-  .home { position: relative; display: grid; justify-items: inherit; }
+  .home, .one { position: relative; display: grid; justify-items: inherit; }
   /* Both start out in the pill, and come up out of its top. */
-  .sheet { --sheet: 0px; position: relative; width: min(2 * var(--size-panel), var(--broad)); height: var(--sheet); }
+  .sheet { --sheet: 0px; position: relative; width: var(--broad); height: var(--sheet); }
   .up { position: absolute; inset: 0 0 auto; padding-block-end: var(--space-gap); }
   /* What stands in it stands side by side. */
   .page { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-nest); }
   /* A row of cards runs on to the edge of the glass. */
   .page:has(> :global(section)) { margin-inline: calc(-1 * var(--space-gap)); }
   .ahead { --ahead: 0px; position: absolute; left: var(--ahead); bottom: 0; width: max-content; padding-block-end: var(--space-gap); }
+  /* Behind the pill until it is out, at the end that has room, and in the middle at the right. */
+  .aid { --aid: 0; --far: calc(var(--aid) * (100% + var(--space-gap))); height: calc(var(--aid) * (var(--size-control) + var(--space-gap))); }
+  .aid.beside { position: absolute; inset: 0 auto 0 0; display: grid; align-items: center; height: auto; translate: calc(-1 * var(--far)); }
+  .chat:not([data-at='right']) .aid.beside { inset: 0 0 0 auto; translate: var(--far); }
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
   .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
   .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }

@@ -94,8 +94,8 @@
   };
 
   // The controls.
-  let awake = $state(true), keys = $state(false), shelf = $state(false), moving = $state<number>(), pointing = $state<number>(), fingers = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
-  const stays = $derived(song || !!playing.paused || menu() || shelf || !!hands && (hands.grown && !fingers || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined) || keys || moving !== undefined || pointing !== undefined);
+  let awake = $state(true), keys = $state(false), shelf = $state(false), moving = $state<number>(), pointing = $state<number>(), timer: ReturnType<typeof setTimeout> | undefined;
+  const stays = $derived(song || !!playing.paused || menu() || shelf || !!hands && (!!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined) || keys || moving !== undefined || pointing !== undefined);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
   $effect(() => { const to = hands; if (!to) return; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });
@@ -166,7 +166,7 @@
   }
 </script>
 
-<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; if (hands) hands.keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; fingers = last === 'touch'; busy = quiet; if (there) wake(); }} />
+<svelte:window onkeydown={key} onpointermove={(event) => { if (event.pointerType !== 'touch' && open) { keys = false; if (hands) hands.keys = false; wake(); } }} onpointerdowncapture={(event) => { last = event.pointerType; busy = quiet; if (there) wake(); }} />
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->

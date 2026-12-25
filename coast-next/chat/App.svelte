@@ -41,6 +41,7 @@
   <Cell label="What is on" heading />
   <Cell label="A film" icon="film" onclick={() => play(film)} />
   <Cell label="A series" icon="party" onclick={() => play(season.list[0]!, season)} />
+  <Cell label="The intro of an episode" icon="skip" onclick={() => { const one = season.list[0]!; play({ ...one, at: one.chapters![1]!.at }, season); }} />
   <Cell label="Music" icon="headphones" onclick={() => play(songs.list[0]!, songs)} />
   <Cell label="Where the pill lives" heading />
   <Cell label="Bottom right" pressed={at === 'right'} one keeps onclick={() => (hub.settings.now['chat-side'] = 'right')} />
