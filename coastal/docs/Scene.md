@@ -28,4 +28,6 @@ It stands in the top right corner, as wide as the blur of the side and as high, 
 
 `from` is where the picture stands small, like in a row. It comes out of that and goes back into it, on push, together with whoever [Goes](Goes.md) along. The small one gives way meanwhile. Without a place to come from it comes up where it is.
 
+`within` puts it in the corner of what it stands in instead, as wide as that, like in the panel beside a [Rail](Rail.md). What it stands in clips it to its own corners.
+
 Put it in for as long as the picture is there or on its way, and take it out when `onback` says it is back.

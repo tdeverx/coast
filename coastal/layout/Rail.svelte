@@ -329,7 +329,7 @@
   .body { min-height: 0; }
   .body > div { padding: var(--space-nest); }
   /* Cards as high as in a side. A section goes on to the edge of the glass, and no strip stands over it here. */
-  .body { --size-card: calc(3 * var(--size-control)); }
+  .body { --outer-card: var(--size-dial); }
   .body :global(section) { --clear: 0px; margin: var(--space-gap) calc(-1 * var(--space-nest)); }
   .deep > div { padding-block-start: calc(var(--size-control) + 2 * var(--space-nest)); }
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
