@@ -7,7 +7,7 @@
   "svelte": "./index.ts",
   "exports": { ".": { "svelte": "./index.ts", "default": "./index.ts" }, "./studio": { "svelte": "./studio/index.ts", "default": "./studio/index.ts" }, "./tools": { "svelte": "./tools/index.ts", "default": "./tools/index.ts" }, "./plain": "./plain.ts", "./tokens.css": "./tokens/tokens.css" },
   "scripts": {
-    "check": "bun check/check.ts ../coast-next/activity ../coast-next/automations ../coast-next/card ../coast-next/chat ../coast-next/dialog ../coast-next/for-you ../coast-next/friends ../coast-next/full-player ../coast-next/hero ../coast-next/hub ../coast-next/hub-rows ../coast-next/notes ../coast-next/people ../coast-next/pieces ../coast-next/player ../coast-next/progress ../coast-next/search ../coast-next/settings ../coast-next/shimmer ../coast-next/space ../coast-next/states ../coast-next/title ../coast-next/weather",
+    "check": "bun check/check.ts ../coast-next/activity ../coast-next/automations ../coast-next/card ../coast-next/chat ../coast-next/dialog ../coast-next/for-you ../coast-next/friends ../coast-next/full-player ../coast-next/hero ../coast-next/hub ../coast-next/hub-rows ../coast-next/menu ../coast-next/notes ../coast-next/people ../coast-next/pieces ../coast-next/player ../coast-next/progress ../coast-next/search ../coast-next/settings ../coast-next/shimmer ../coast-next/space ../coast-next/states ../coast-next/title ../coast-next/weather",
     "why": "bun run check --why",
     "docs": "bun check/check.ts --write",
     "test": "bun test ."
