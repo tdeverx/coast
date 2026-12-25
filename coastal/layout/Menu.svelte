@@ -98,6 +98,8 @@
     const still = resized(place, node), stop = new AbortController();
     addEventListener('scroll', place, { capture: true, passive: true, signal: stop.signal });
     addEventListener('resize', place, { signal: stop.signal });
+    // What was pressed can stop being pressable while it saves, and the browser then takes the focus out of the menu. The keys still belong to it.
+    window.addEventListener('keydown', (event) => { if (here && document.activeElement === document.body) key(event); }, { signal: stop.signal });
     place();
     return () => { still(); stop.abort(); };
   };

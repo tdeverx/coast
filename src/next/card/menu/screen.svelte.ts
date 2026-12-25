@@ -36,7 +36,7 @@ const none: WorkListPage = { items: [], page: 0, pages: 0, total: 0 };
 
 export class Screen {
   /** As its card had it. What the server says once the menu opens comes over it. */
-  #item: MediaView;
+  #item = $state.raw() as MediaView;
   #ways: Ways;
   data = $state.raw<MediaActionData | null>(null);
   /** Asking what there is to do. */
@@ -49,6 +49,12 @@ export class Screen {
   #reading?: AbortController;
 
   constructor(item: MediaView, ways: Ways) { this.#item = item; this.#ways = ways; }
+  /** The row was read again. The same title goes on with what it knows, and while its menu is shut that is asked anew next time, since something may have changed elsewhere. */
+  renew(item: MediaView) {
+    if (item === this.#item) return;
+    this.#item = item;
+    if (!this.#opened && !this.working && !this.loading) this.data = null;
+  }
 
   // What it is about.
   get item() { return this.#item; }

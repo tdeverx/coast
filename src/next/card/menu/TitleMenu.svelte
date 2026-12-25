@@ -4,7 +4,7 @@
   It stands round that and not in the menu, because a menu goes away and what it asks has to stay.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating } from 'coastal';
   import { requestStatusLabel } from '#lib/library-feed.js';
@@ -36,12 +36,20 @@
   } = $props();
   const settings = $derived(page.data.user?.settings);
   /** Films, series and their parts. Other kinds get theirs from the catalogue. */
-  const it = $derived(title.item && ['film', 'series', 'season', 'episode', 'collection'].includes(title.kind) ? new Screen(title.item, {
+  // One for a title, however often the row it stands in is read again: what its menu knows and shows stays.
+  let last: { id: string; it: Screen } | undefined;
+  const it = $derived.by(() => {
+    const here = !!title.item && ['film', 'series', 'season', 'episode', 'collection'].includes(title.kind), id = title.id;
+    if (!here) return (last = undefined);
+    if (last?.id === id) return last.it;
+    return (last = { id, it: untrack(() => new Screen(title.item!, {
     say: (words, undo) => told.say(words, undo), failed: (what, cause) => told.failed(what, cause),
     play: (id, how) => plays.media(id, how), start: (source, from) => plays.sequence(source, from),
     settings: () => ({ clearPlaysOnUnwatch: settings?.clearPlaysOnUnwatch, background: settings?.profile?.backgroundMediaId }),
     featured: () => page.data.featuredHeroIds,
-  }) : undefined);
+  })) }).it;
+  });
+  $effect(() => { const item = title.item; if (item) untrack(() => it?.renew(item)); });
 
   /** Subtitles of what plays, for the menu and for the search it leads to. */
   const subs = $derived(it && can.subtitles ? new Subtitles({

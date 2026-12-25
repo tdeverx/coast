@@ -3,7 +3,7 @@
   with what these kinds have of their own. It stands round the card and not in the menu, because a menu goes away and what it asks has to stay.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating } from 'coastal';
@@ -27,7 +27,13 @@
     /** Gets the whole menu and, for each badge, the part of it that the badge is about. Without anything to do there is no menu. */
     children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined]>;
   } = $props();
-  const it = $derived(new Catalogue(thing, { viewer: () => page.data, onplay: (_, how) => plays.other(!!how.read) }));
+  // One for a title, however often the row it stands in is read again: what its menu knows and shows stays.
+  let last: { key: string; it: Catalogue } | undefined;
+  const it = $derived.by(() => {
+    const key = `${thing.id} ${thing.workId}`;
+    if (last?.key !== key) last = { key, it: untrack(() => new Catalogue(thing, { viewer: () => page.data, onplay: (_, how) => plays.other(!!how.read) })) };
+    return last.it;
+  });
   const kind = $derived(thing.kind), name = $derived(thing.name), say = $derived(wordsOf(kind));
   const game = $derived(kind === 'game'), reads = $derived(kind === 'book' || kind === 'comic');
   const now = $derived(it.now), can = $derived(it.can), round = $derived(now.rounds.find(({ id }) => id === now.round));
