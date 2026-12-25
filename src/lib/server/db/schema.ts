@@ -1571,6 +1571,30 @@ export const syncedParticipants = pgTable('synced_participants', {
   unavailable: boolean('unavailable').notNull().default(false),
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.roomId, t.userId] }), index('synced_participants_user_idx').on(t.userId)]);
+/**
+ * What people said and how they reacted in a party. Kept for good: the room row is deleted a week after
+ * it ended, so its id, the title and the second stay here without a reference to it.
+ */
+export const syncedMessages = pgTable('synced_messages', {
+  /** Rises within a room, with gaps from other rooms, and is never used again after a delete. */
+  number: bigint('number', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  roomId: uuid('room_id').notNull(),
+  senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'message' | 'reaction'>().notNull(),
+  body: text('body').notNull(),
+  target: bigint('target', { mode: 'number' }).references((): AnyPgColumn => syncedMessages.number, { onDelete: 'set null' }),
+  mediaId: uuid('media_id'),
+  mediaTitle: text('media_title'),
+  second: integer('second'),
+  /** The host took it out of the live chat. */
+  hidden: boolean('hidden').notNull().default(false),
+  createdAt: createdAt(),
+}, t => [
+  index('synced_messages_room_idx').on(t.roomId, t.number),
+  index('synced_messages_sender_idx').on(t.senderId),
+  index('synced_messages_target_idx').on(t.target).where(sql`${t.target} is not null`),
+  check('synced_messages_kind_check', sql`${t.kind} in ('message','reaction')`),
+]);
 
 /** Provider totals are observations, never fabricated Coast play sessions. */
 export const gameAccountState = pgTable('game_account_state', {

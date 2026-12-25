@@ -19,6 +19,7 @@ import { recommendationRows } from '#lib/recommendations/query.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
 import * as synced from '#lib/playback/synced/service.server.js';
+import * as party from '#lib/playback/synced/messages.server.js';
 
 import { isPublicReadPath } from '#lib/social/public.server.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
@@ -179,10 +180,14 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===1&&method==='POST')return Response.json(await synced.createRoom(uid,await readBody(request)));
       const id=uuid(path[1]);
       if(path.length===2&&method==='GET')return Response.json(await synced.roomState(uid,id));
+      if(path.length===3&&path[2]==='events'&&method==='GET')return await party.partyEvents(uid,id,request);
+      if(path.length===3&&path[2]==='messages'&&method==='GET')return Response.json(await party.readMessages(uid,id,url.searchParams.get('after')));
       if(path[2]==='media'&&method==='GET'){const room=await synced.roomState(uid,id);const cards=room.mediaId?await workCards(uid,uid,[room.mediaId]):[],card=cards[0];const details=await playbackDetails(cards);return Response.json(card?{...card,captionSubtitle:details.get(card.id)?.detail}:null);}
       if(method==='POST') {
         const body=await readBody(request);
-        if(path[2]==='heartbeat')return Response.json(await synced.roomState(uid,id,body));
+        if(path[2]==='heartbeat')return Response.json(await party.heartbeat(uid,id,body));
+        if(path[2]==='messages'&&path.length===3)return Response.json(await party.sendMessage(uid,id,body));
+        if(path[2]==='messages'&&path.length===5&&path[4]==='hide')return Response.json(await party.hideMessage(uid,id,path[3]));
         if(path[2]==='join')return Response.json(await synced.joinRoom(uid,id,body));
         if(path[2]==='invite')return Response.json(await synced.inviteParticipant(uid,id,body));
         if(path[2]==='command')return Response.json(await synced.commandRoom(uid,id,body));

@@ -38,6 +38,8 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
         result = await (await import('#lib/backups/service.server.js')).configureBackups(user, body);
       else if (path[1] === 'backups' && path.length === 2 && method === 'POST')
         result = await (await import('#lib/backups/service.server.js')).queueBackup(user);
+      else if (path[1] === 'party-messages' && path.length === 3 && method === 'DELETE')
+        result = await (await import('#lib/playback/synced/messages.server.js')).deleteMessage(user, path[2]);
       else if (path[1] === 'health' && method === 'GET') result = await systemHealth(user);
       else if (path[1] === 'benchmarks' && path.length === 2 && method === 'GET') result = await listBenchmarks(user,Number(url.searchParams.get('page'))||1);
       else if (path[1] === 'benchmarks' && path.length === 2 && method === 'POST') result = await startBenchmark(user);

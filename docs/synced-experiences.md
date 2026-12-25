@@ -6,17 +6,47 @@ Each participant prepares their own authenticated source. A source must match th
 
 The host owns a durable, revision-checked timeline. Clients heartbeat every two seconds while joined, estimate server clock offset, gently correct small drift and seek for drift over 1.5 seconds. **Pause together** waits for buffering participants; **Continue and catch up** allows them to catch up individually. A missing host heartbeat pauses the session after 15 seconds. Reloading restores the session from the tab's session storage and prepares a new authorized source. Browser autoplay restrictions may still require pressing Play.
 
+See [The open line](#the-open-line) for how the new interface hears of a change without waiting for its heartbeat.
+
 Music keeps queue order, repeated entries and unresolved gaps. Only the host advances; unavailable tracks are skipped with the existing notice. Guests prepare each newly selected track independently. Tracking uses the existing playback session and actual-play listen threshold; synchronization seeks do not create played time. Audio stays alive through browsing. Navigating away from active video leaves its synced session and retains the existing video-navigation pause behavior.
 
 Invitation onboarding is independent of Experimental features. In **Settings → Accounts**, an administrator creates an expiring single-use code (1–30 days). The code is shown once; only its SHA-256 digest is stored. It can be revoked before redemption. Registration creates a normal Coast user with the existing password policy and an authoritative onboarding record, atomically consuming the invitation.
 
 The new user connects an existing administrator-approved Jellyfin service using their Jellyfin credentials. Coast stores the encrypted connection token, not the Jellyfin password, and reuses `jellyfin.sync`. The setup screen displays its progress. Refreshes and subsequent sign-ins resume setup. The server blocks main pages and APIs until a successful, fresh `jellyfin-user` traversal for the linked account generation completes. Shared metadata scans do not satisfy this gate. Failed imports offer reconnect and owner-scoped retry; existing queue deduplication, service ordering, cooldowns and scheduling remain intact. Queueing behind another service job is handled without creating duplicate work.
 
-No new production dependency, scheduler, authentication binding system, player design, chat, guest access or Jellyfin account provisioning was added.
+No new production dependency, scheduler, authentication binding system, player design, guest access or Jellyfin account provisioning was added.
 
 Verification: isolated database fixtures cover atomic invite redemption/revocation/expiry, user traversal gating, source ownership/compatibility, host-only revision control, buffering policies, account-change revocation and ordered/repeated music queue entries. Browser fixtures verify two independent video connections, host play/pause/seek, private invitations, shared music item changes with a missing-track notice, and onboarding through initial import to main-site access. Live multi-device/Jellyfin acceptance and mobile playback remain separate acceptance checks; the in-app browser viewport override did not apply during this pass.
 
 Party item changes use the prepared playback descriptor (identity, transport, edition and duration), rather than the previous item’s category. Video/audio transitions reset obsolete queue state, retain participants and recheck control permissions on bounded revision-conflict retries. Delayed heartbeat responses cannot overwrite a newer transition. Unresolved item changes surface a failure and stop the unmatched local source. Future synchronized media must supply an actual supported playback/timeline adapter; an unsupported medium is not treated as video implicitly. Foreground video hides browsing content and the media-details modal even while paused; hidden hero trailers pause and do not attach new sources until browsing is visible again.
+
+## The open line
+
+`GET /api/v1/synced/{id}/events` is a server-sent event stream for a joined member, one per tab while in a party. It passes the same checks as the other party routes, then holds no database connection. `src/lib/playback/synced/lines.server.ts` keeps the open lines in memory (Coast is one process) and `line.ts` is the browser's side. The classic interface never opens a line and works as before.
+
+| Event | Data |
+| --- | --- |
+| `item` | `{revision, item: {mediaId, mediaType, edition, durationSeconds, readingFormat}}`: another item is on. Each browser prepares its own source. |
+| `timeline` | `{revision, hostId, mediaId, positionSeconds, paused, bufferingPaused, updatedAt, serverTime, seek, start}`, and `reading` in a reading party. `seek` asks for this position however small the jump. |
+| `messages` | `{messages, last, more}`: what was missed, once when the line opens. |
+| `message` | One message or reaction. Its number is the event id; a message that is not stored has none. |
+| `removed` | `{id}`: the host hid it or an administrator deleted it. |
+| `ping` | `{number, serverTime}` every 25 seconds, below the image's 60-second idle timeout. A higher number than the browser has seen shows a gap. |
+| `restart` | Ask again: the server is stopping, the reader fell far behind, or the line is ten minutes old and its session must be checked again. |
+| `closed` | `{reason}`: `ended`, `left`, `kicked` or `access`. Do not ask again. |
+
+A new line starts with `item`, `timeline` (with `start`) and `messages`. A browser that comes back names the last number it saw with `after` or `Last-Event-ID`. A timeline is sent when the room's revision rises, whoever caused it, so a heartbeat that changes nothing sends nothing. The line adds no SQL statement to a command or a heartbeat; `party-line-db.test.ts` counts them. While the line is down, a heartbeat may send `after` and receives `chat: {messages, last, more}`.
+
+A play, pause or seek may say which item it was meant for with `expected: {mediaId, edition}`. When somebody else changed the party first, the server still applies it if that item is on and the person may still control playback. Without `expected`, a late command answers 409. Pausing a paused party or playing a playing one changes nothing.
+
+### Messages and reactions
+
+- `POST /api/v1/synced/{id}/messages` takes `{text}` (up to 500 characters) or `{emoji, target?}`, five in five seconds per person. It neither raises the revision nor locks the room.
+- `GET /api/v1/synced/{id}/messages?after=N` answers up to 100 newer ones, oldest first; without `after`, the latest 100. Numbers rise within a party but have gaps.
+- `POST /api/v1/synced/{id}/messages/{messageId}/hide` lets the host take a message out of the live chat. It stays stored.
+- `DELETE /api/v1/admin/party-messages/{number}` is the only way a stored message is deleted.
+
+Messages are kept in `synced_messages` for good, with the title and the second in the film. They have no reference to the room, which is deleted a week after it ended. They stay without a name when the sender's account is removed. Someone who sets `social.keepPartyMessages` to false is still heard live, but their messages and reactions are not stored, so a browser whose line was down misses them. The host turns chat off, reactions included, with `chat: false` in the party's settings.
 
 ## Reusable playback links
 
