@@ -29,6 +29,17 @@ function wayInto(own: Place, other: Place) {
   return { x: along(own.x, own.width, other.x, other.width), y: along(own.y, own.height, other.y, other.height) };
 }
 
+/**
+ * The part of `own` that leaves `other` or runs into it. Something longer than what it belongs to, like a list under a field,
+ * goes by the end that faces that, as long as the other is. By its own middle it would shrink away from it, and never touch.
+ */
+function facing(own: Place, other: Place): Place {
+  const along = (at: number, size: number, start: number, length: number) =>
+    size <= length ? [at, size] : at >= start + length ? [at, length] : at + size <= start ? [at + size - length, length] : [at, size];
+  const [x, width] = along(own.x, own.width, other.x, other.width), [y, height] = along(own.y, own.height, other.y, other.height);
+  return { x, y, width, height };
+}
+
 /** The nearest glass of the same group that stands on its own. */
 function nearest(node: HTMLElement) {
   const own = placeOf(node);
@@ -50,7 +61,7 @@ function nearest(node: HTMLElement) {
 export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void, from?: () => HTMLElement | undefined): Attachment<HTMLElement> {
   return (node) => {
     const spring = createSpring(1 - Number(untrack(connected)));
-    let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
+    let home: HTMLElement | undefined, way = { x: 0, y: 0 }, lean = { x: 0, y: 0 }, revision = 0;
     /** Which way a finger that holds it goes: out, or back in. */
     let held: boolean | undefined;
     const hand = handSpeed();
@@ -68,7 +79,10 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
       const glass = scene(), apart = spring.value;
       // Only what is in it blurs, the glass takes its shape.
       for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
-      const poseAt = (value: number) => ({ x: way.x * (1 - value), y: way.y * (1 - value), scale: grown(value) });
+      const poseAt = (value: number) => {
+        const scale = grown(value);
+        return { x: way.x * (1 - value) + lean.x * (1 - scale), y: way.y * (1 - value) + lean.y * (1 - scale), scale };
+      };
       const styleAt = (value: number) => {
         const { x, y, scale } = poseAt(value);
         return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: String(there(value)) };
@@ -93,7 +107,12 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
         const next = from?.() ?? nearest(node);
         if (next !== home) { leave(); home = next; leave = home ? resized(size, home) : () => {}; }
       }
-      way = home ? wayInto(placeOf(node), placeOf(home)) : { x: 0, y: 0 };
+      way = lean = { x: 0, y: 0 };
+      if (!home) return;
+      const own = placeOf(node), other = placeOf(home), end = facing(own, other);
+      way = wayInto(end, other);
+      // It is scaled round its own middle, so that end is held in its place.
+      lean = { x: end.x + end.width / 2 - own.x - own.width / 2, y: end.y + end.height / 2 - own.y - own.height / 2 };
     };
     const size = () => { layout(); draw(spring.active); scene()?.requestFrame(); };
     const still = resized(size, node);
