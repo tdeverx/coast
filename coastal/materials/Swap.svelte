@@ -18,8 +18,8 @@
     by?: 'focus' | 'fade' | 'push';
     /** As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. */
     fit?: boolean | 'high';
-    /** With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. */
-    stands?: 'left' | 'middle' | 'right';
+    /** With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. `beside` holds it at the middle of its right side, for what comes out to the left of something: it keeps its place there and never stretches along. One that leaves stays held where it was. */
+    stands?: 'left' | 'middle' | 'right' | 'beside';
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
   } = $props();
@@ -42,7 +42,7 @@
   // A panel with nothing in it closes. In a control or a row the last size stays, for glass that flows back into its neighbour.
   $effect(() => { if (tall && which === undefined) size = { wide: 0, high: 0 }; });
   // Two places that take turns, so the one that leaves keeps what it said until it is out of sight.
-  let slots = $state.raw<{ what?: T; here: boolean; under?: boolean; back?: boolean }[]>([{ here: false }, { here: false }]);
+  let slots = $state.raw<{ what?: T; here: boolean; under?: boolean; back?: boolean; stands?: typeof stands }[]>([{ here: false }, { here: false }]);
   /** The pages on the way to this one. Another one goes further in, one of these goes back. */
   let trail: string[] = [];
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
@@ -57,31 +57,32 @@
   };
 
   $effect.pre(() => {
-    const next = which, item = what;
+    const next = which, item = what, held = stands;
     untrack(() => {
       const swaps = next !== last, had = swaps && !!element?.contains(document.activeElement);
       if (swaps && next !== undefined) turn = 1 - turn;
       last = next;
       const mine = turn, on = next === undefined ? -1 : trail.indexOf(next), back = swaps && on >= 0;
       if (swaps) trail = next === undefined ? [] : back ? trail.slice(0, on + 1) : [...trail, next];
-      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.here && back ? false : slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true, back }));
+      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.here && back ? false : slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true, back, stands: held }));
       // Whoever got here with the keyboard stays here.
       if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true }));
     });
   });
 </script>
 
-<div class="swap" class:fit={fits} class:tall data-stands={stands} bind:this={element} {@attach motion.size(() => size)}>
-  {#each slots as slot, i (i)}<div class="slot" inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
+  {#each slots as slot, i (i)}<div class="slot" data-stands={slot.here ? stands : slot.stands} inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>
   .swap { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; height: 100%; }
   .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
   .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
-  [data-stands] > .slot { inset: auto auto 0 0; transform-origin: 0 100%; }
-  [data-stands='right'] > .slot { inset: auto 0 0 auto; transform-origin: 100% 100%; }
-  [data-stands='middle'] > .slot { left: calc(100% / 2); translate: calc(-100% / 2); transform-origin: bottom; }
+  .fit > .slot[data-stands] { inset: auto auto 0 0; transform-origin: 0 100%; }
+  .fit > .slot[data-stands='right'] { inset: auto 0 0 auto; transform-origin: 100% 100%; }
+  .fit > .slot[data-stands='middle'] { left: calc(100% / 2); translate: calc(-100% / 2); transform-origin: bottom; }
+  .fit > .slot[data-stands='beside'] { inset: calc(100% / 2) 0 auto auto; translate: 0 calc(-100% / 2); transform-origin: right; }
   .tall { --high: 0px; position: relative; display: block; height: var(--high); }
   .tall > .slot { position: absolute; inset: 0 0 auto; }
   /* It stretches with its glass, from the corner it is held at. */

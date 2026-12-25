@@ -32,6 +32,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `tells` | `{ ticked?: boolean; role?: 'menuitem' \| 'menuitemradio' \| 'menuitemcheckbox' \| 'radio'; checked?: boolean; opens?: 'menu' \| 'dialog'; open?: boolean; controls?: string; about?: string; named?: boolean }` | `{}` | What it is beyond a button, for a screen reader: what it opens, whether that is open, and its part in a menu or a list of choices. `named`: its words already tell whether it is on. `ticked`: a tick does, so it takes no tint for it. |
 | `element` | `HTMLElement` | `$bindable()` | The element itself, for what has to stand next to it. |
 | `art` | `string` |  | A picture that lies in it: whole at the end, and nothing left of it under the words at the start. |
+| `whole` | `boolean` |  | With `art`: all of the picture, darker towards the words. `false` for one that may show it. |
 | `onclick` | `(event: MouseEvent) => void` |  | Makes it a button. Every surface then answers the pointer the same way. |
 | `holds` | `boolean` | `false` | With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. |
 | `children` | `Snippet` |  |  |
@@ -57,10 +58,14 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 `holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
 
-`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`.
+`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`. With `whole` all of the picture is there, only darker towards its start and its foot, for something higher than a row.
 
 An icon alone always stands in a circle, and the check looks for one that does not. A circle keeps its size: what stands in it cannot make it higher, and a full row cannot make it narrower.
 
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 
 The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.
+
+## On a slow device
+
+`blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have and costs two blurred copies in place of five. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.

@@ -22,7 +22,7 @@
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
-  import { overflow } from '../materials/materials';
+  import { runsOutBlurred } from '../materials/materials';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Plane from '../materials/Plane.svelte';
@@ -57,7 +57,7 @@
     children: Snippet;
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
-  const runs = Number(overflow === 'opacity');
+  const runs = $derived(Number(!runsOutBlurred()));
   let element = $state<HTMLElement>(), before = untrack(() => open);
   $effect(() => { const over = open && !!onclose; aside.over = over; if (over) aside.near = true; return () => { aside.over = false; }; });
   $effect(() => () => { aside.near = aside.there = false; });

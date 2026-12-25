@@ -9,7 +9,7 @@ const face = (name: string): Face => ({ name, art: Object.entries(pictures).find
 const film = (id: string) => from(0).find((title) => title.id === id)!;
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 
-type Party = { id: string; film: string; with: string[]; how: 'asked' | 'sent' | 'in' | 'joined'; before?: 'asked'; paused?: boolean };
+type Party = { id: string; film: string; with: string[]; how: 'asked' | 'sent' | 'planned' | 'in' | 'joined'; when?: string; before?: 'asked'; paused?: boolean };
 type Mine = { film: string; state: 'Ready to watch' | 'Waiting for an answer' | 'On its way' };
 
 /** You are in it. */
@@ -19,7 +19,7 @@ const on = ({ how }: Party) => how === 'in' || how === 'joined';
 const arrives = 4000;
 
 export class Going {
-  parties = $state.raw<Party[]>([{ id: 'ferry', film: 'night-ferry', with: ['Joss', 'Devi'], how: 'asked' }]);
+  parties = $state.raw<Party[]>([{ id: 'ferry', film: 'night-ferry', with: ['Joss', 'Devi'], how: 'asked' }, { id: 'later', film: 'paper-astronomers', with: ['Wren', 'Theo'], how: 'planned', when: 'Tomorrow at 20:00', before: 'asked' }]);
   mine = $state.raw<Mine[]>([{ film: 'winterkeep', state: 'Ready to watch' }, { film: 'amber-route', state: 'Waiting for an answer' }]);
   watching = $state(3);
   /** All requests are in sight. In Coast the row for the rest will lead to the page of requests, here it shows them. */
@@ -39,16 +39,17 @@ export class Going {
 
   #party(party: Party): NoteContent {
     const { id, how } = party, { name, wide } = film(party.film), [first] = party.with;
-    const line = { asked: `${first} saved you a seat`, sent: `Waiting for ${and(party.with)}`, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
-    const inside = on(party);
+    const line = { asked: party.when ? `${party.when}, with ${first}` : `${first} saved you a seat`, sent: `Waiting for ${and(party.with)}`, planned: party.when, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
+    const inside = on(party) || how === 'planned';
     const actions: NoteAction[] = how === 'sent' ? [{ text: `Take back your invite to ${name}`, icon: 'close', run: () => this.#drop(party) }] : inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', main: true, run: () => this.#join(party) }];
     // They are watching along with you, so you still have the controls.
     if (how === 'joined') actions.unshift({ text: party.paused ? 'Play' : 'Pause', icon: party.paused ? 'play' : 'pause', run: () => this.#swap({ ...party, paused: !party.paused }) });
     if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', run: () => this.#drop(party) });
-    return { id: `party-${id}`, title: name, line, art: wide, faces: (how === 'asked' ? [first] : party.with.slice(0, 2)).map(face), actions };
+    return { id: `party-${id}`, title: name, line, art: wide, faces: (how === 'asked' ? [first] : party.with.slice(0, 2)).map(face), big: inside, actions };
   }
   #swap(party: Party) { this.parties = this.parties.map((one) => (one.id === party.id ? party : one)); }
-  #join(party: Party) { this.#arrive({ ...party, how: 'in', before: 'asked' }); }
+  /** One for later only takes the yes. */
+  #join(party: Party) { if (party.when) this.#swap({ ...party, how: 'planned', before: 'asked' }); else this.#arrive({ ...party, how: 'in', before: 'asked' }); }
   /** Says yes to an invite, wherever it was answered. */
   accept = (film: string, names: string[]) => { if (this.inside?.film !== film) this.#join(this.parties.find((one) => one.film === film) ?? { id: `new-${this.#next++}`, film, with: names, how: 'asked' }); };
   #leave(party: Party) { if (party.before) this.#swap({ ...party, how: party.before, before: undefined }); else this.#drop(party); }

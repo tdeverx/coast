@@ -10,7 +10,7 @@ One thing gives way to the next in the same place: the old one goes out of focus
 | `id` | `string` |  | Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. |
 | `by` | `'focus' \| 'fade' \| 'push'` | `'focus'` | Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and an `id` it came past goes back the way it came. |
 | `fit` | `boolean \| 'high'` |  | As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. |
-| `stands` | `'left' \| 'middle' \| 'right'` |  | With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. |
+| `stands` | `'left' \| 'middle' \| 'right' \| 'beside'` |  | With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. `beside` holds it at the middle of its right side, for what comes out to the left of something: it keeps its place there and never stretches along. One that leaves stays held where it was. |
 | `children` | `Snippet<[what: T, here: boolean]>` | required | Draws it, and hears whether it is still the one that counts. |
 
 <!-- /options -->

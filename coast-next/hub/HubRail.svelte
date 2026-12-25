@@ -18,7 +18,7 @@
   $effect(() => { if (!there && !hub.open && hub.place) hub.home(); });
 </script>
 
-{#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} />{/snippet}
+{#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} whole={page.href} />{/snippet}
 {#snippet theirs(shown: boolean)}<Timeline label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} {shown} />{/snippet}
 
 <Rail label="Your hub, closed" {there} open={hub.open} notes={friends} {foot} {last} {page} {from} back={hub.at.length && !hub.friend ? hub.out : undefined} onclose={hub.home} />
