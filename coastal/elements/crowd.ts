@@ -32,8 +32,14 @@ export class Gathering {
     this.#wake();
     if (first) this.settle();
   }
-  /** Takes one along, to a place. */
-  hold(id: string, x: number, y: number) { const ball = this.balls.find((one) => one.id === id); if (ball) { this.#held = { ball, x, y }; this.#wake(); } }
+  /** Takes one along, to a place, as far as the room goes. */
+  hold(id: string, x: number, y: number) {
+    const ball = this.balls.find((one) => one.id === id), { wide, high, name } = this.#room;
+    if (!ball) return;
+    const within = (at: number, all: number) => Math.max(ball.r, Math.min(all - ball.r, at));
+    this.#held = { ball, x: within(x, wide), y: within(y, high - name) };
+    this.#wake();
+  }
   drop() { this.#held = undefined; this.#wake(); }
   /** Goes on by so many seconds. Gives back whether there is more to come. */
   step(seconds: number) {

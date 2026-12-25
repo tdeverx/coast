@@ -3,7 +3,7 @@
   export const about: About = { screen: true, base: { out: true } };
 </script>
 <script lang="ts">
-  import { Bar, Button, Edge, Frame, Media, Scene, Surface } from '../../index';
+  import { Button, Dock, Edge, Frame, Media, Scene, Surface } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import { ferry } from '../made-up';
   import type { Shown } from '../examples';
@@ -15,5 +15,5 @@
 {#snippet content()}<Behind />{/snippet}
 {#snippet blur()}<Edge at="right" shade />{/snippet}
 {#snippet hub()}{#if away}<Scene art={ferry.wide} out={options.out} from={() => small} onback={() => (away = false)} />{/if}{/snippet}
-{#snippet pill()}<Bar>{#snippet start()}<Surface shape="circle" bind:element={small}><Media art={ferry.wide} name={ferry.name} shape="circle" size="control" /></Surface>{/snippet}{#snippet end()}<Button label={options.out ? 'Send back' : 'Bring out'} onclick={() => change('out', !options.out)} />{/snippet}</Bar>{/snippet}
+{#snippet pill()}<Dock at="top">{#snippet start()}<Surface shape="circle" bind:element={small}><Media art={ferry.wide} name={ferry.name} shape="circle" size="control" /></Surface>{/snippet}{#snippet end()}<Button label={options.out ? 'Send back' : 'Bring out'} onclick={() => change('out', !options.out)} />{/snippet}</Dock>{/snippet}
 <Frame {content} {blur} {hub} {pill} />

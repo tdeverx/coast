@@ -27,3 +27,11 @@ test('whoever comes grows in, and the others only make room', () => {
   expect(all.balls[2]!.size).toBe(third!.r);
 });
 test('nobody is nobody', () => { const all = new Gathering(); all.set([], room); expect(all.step(1)).toBe(false); });
+test('whoever is taken along stays in the room', () => {
+  const all = new Gathering();
+  all.set(crowd(3), room);
+  all.hold('0', -500, 900);
+  for (let i = 0; i < 120; i++) all.step(1 / 60);
+  const [one] = all.balls;
+  expect(one!.x).toBeCloseTo(one!.r, 0); expect(one!.y).toBeCloseTo(room.high - room.name - one!.r, 0);
+});
