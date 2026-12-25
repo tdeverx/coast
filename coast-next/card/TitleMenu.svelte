@@ -249,8 +249,8 @@
   {#if here && can.links && linked(kind)}
     {#if screened}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />
     {:else}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" opens onclick={() => open('link')} />{/if}
+    <Divider />
   {/if}
-  <Divider />
   {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
   {#if can.plan}<Cell icon="calendar" label={say.plan} value={day(now.planned)} opens onclick={() => open('plan')} />{/if}
 {/snippet}
