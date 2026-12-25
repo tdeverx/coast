@@ -57,7 +57,7 @@ run('a friend joins: the film becomes the host’s party where it stands, the ho
   const [after] = await db`select state,position_seconds,updated_at from playback_sessions where id=${fixture.sources[0]}`;
   expect(after).toEqual(before);
   const room = await roomState(fixture.host, id);
-  expect(room).toMatchObject({ hostId: fixture.host, paused: true, positionSeconds: 40 });
+  expect(room).toMatchObject({ hostId: fixture.host, paused: true, positionSeconds: 40, bufferingPolicy: 'catch-up' });
   const [{ count }] = await db`select count(*)::int from notifications where user_id=${fixture.friend} and source_key=${`synced:${id}`}`;
   expect(count).toBe(0);
   const joined = await joinRoom(fixture.friend, id, { playbackId: fixture.sources[1], revision: room.revision });

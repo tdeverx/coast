@@ -10,23 +10,31 @@ import { held, merged, options, read, start, there, write, type Account } from '
 import { needs, same, type Sets } from './sets';
 
 const mine = all.filter(({ path }) => path[0] === 'you');
+const byId = new Map(mine.map((setting) => [setting.id, setting]));
 const deviceKey = 'coast:settings';
 const onDevice = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(deviceKey) ?? '{}'); } catch { return {}; } };
 
 export class Yours implements Sets {
-  #settings = $state.raw<UserSettings>({});
+  /** What the account said the last time it was read. */
+  #read = $state.raw<UserSettings>({});
+  /** What was set here since, by the name Coast keeps it under. It stays over what the account says until the account says the same, so a reading that was on its way while something was saved takes nothing back. */
+  #over = $state.raw<Partial<UserSettings>>({});
+  #settings = $derived<UserSettings>({ ...this.#read, ...this.#over });
   #device = $state.raw<Record<string, string>>(onDevice());
   #last: Promise<unknown> = Promise.resolve();
-  #waits = 0;
-  /** What the account said while something was still on its way. */
-  #newer: UserSettings | undefined;
   constructor(private policy: () => SettingsPreferencePolicy | undefined, private managed: () => boolean,
     /** What was saved, for whoever else keeps a part of it. */
     private saved?: (patch: Record<string, unknown>) => void) {}
 
   get account(): Account { return { settings: this.#settings, policy: this.policy() ?? { allowNotificationSilencing: false, subtitleLanguages: [], subtitlesAlways: false, featurePermissions: {} }, device: this.#device, managed: this.managed() }; }
-  /** What the account says, when it is read again. What is still being saved is not taken back by it. */
-  take(settings: UserSettings | undefined) { if (this.#waits) this.#newer = settings ?? {}; else this.#settings = settings ?? {}; }
+  /** What the account says, when it is read again. */
+  take(settings: UserSettings | undefined) {
+    this.#read = settings ?? {};
+    const still = Object.entries(this.#over).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(this.#read[key as keyof UserSettings]));
+    if (still.length !== Object.keys(this.#over).length) this.#over = Object.fromEntries(still);
+  }
+  /** Lays a change over what the account says, the way Coast itself would take it in. */
+  #lay(patch: Record<string, unknown>) { const next = merged(this.#settings, patch); this.#over = { ...this.#over, ...Object.fromEntries(Object.keys(patch).map(nameOf).map((key) => [key, next[key]])) }; }
 
   value = (setting: Setting) => read(setting, this.account);
   off = (setting: Setting) => held(setting, this.account) || needs(this, mine, setting);
@@ -34,22 +42,27 @@ export class Yours implements Sets {
   back = (setting: Setting) => this.set(setting, start(setting, this.account));
   of = (settings: Setting[]) => settings.filter((setting) => there(setting, this.account));
   options = (setting: Setting) => options(setting, this.account);
+  /** What one is set to, by its name in the list. */
+  now = (id: string) => this.value(byId.get(id)!);
   /** The groups in the sidebar that have something in them for whoever is in use. */
   get near() { return groups.map((group) => ({ ...group, settings: this.of(group.settings) })).filter(({ settings }) => settings.length); }
 
   set = (setting: Setting, value: Value) => {
+    // A line that only comes back to life says what it already is.
+    if (same(value, this.value(setting))) return;
     const { patch, device, features } = write(setting, value, this.account);
     if (device) { this.#device = { ...this.#device, ...device }; try { localStorage.setItem(deviceKey, JSON.stringify(this.#device)); } catch { /* A browser that keeps nothing starts over each time. */ } }
     if (!patch || !Object.keys(patch).length || (patch.features && !Object.keys(patch.features).length)) return;
-    const before = this.#settings;
-    this.#settings = merged(before, patch);
-    this.#waits += 1;
+    const before = Object.fromEntries(Object.keys(patch).map(nameOf).map((key) => [key, this.#settings[key]]));
+    this.#lay(patch);
     this.#last = this.#last.then(() => api('settings', patch)).then(() => { this.saved?.(patch); if (features) void invalidate('coast:session'); }, (cause) => {
-      // Only what this one set goes back: what was set after it stays.
-      this.#settings = { ...this.#settings, ...Object.fromEntries(Object.keys(patch).map((key) => [key === 'socialNotifications' ? 'social' : key, before[(key === 'socialNotifications' ? 'social' : key) as keyof UserSettings]])) };
+      // Only what this one set goes back.
+      this.#over = { ...this.#over, ...before };
       told.failed(setting.label, cause, () => this.again(setting, value));
-    }).finally(() => { this.#waits -= 1; if (!this.#waits && this.#newer) { this.#settings = this.#newer; this.#newer = undefined; } });
+    });
   };
   /** Once more, and it throws while it still does not work. */
-  private again(setting: Setting, value: Value) { const { patch } = write(setting, value, this.account); return api('settings', patch).then(() => { if (patch) { this.#settings = merged(this.#settings, patch); this.saved?.(patch); } }); }
+  private again(setting: Setting, value: Value) { const { patch } = write(setting, value, this.account); return api('settings', patch).then(() => { if (patch) { this.#lay(patch); this.saved?.(patch); } }); }
 }
+/** Under which name Coast keeps what a change sets. */
+const nameOf = (key: string) => (key === 'socialNotifications' ? 'social' : key) as keyof UserSettings;

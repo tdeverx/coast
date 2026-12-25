@@ -15,7 +15,8 @@ async function updateStatus(action:string,body:unknown) {
  } catch(error) {userStatus.error=error instanceof Error?error.message:'Could not update your status.';}
  finally {userStatus.busy=false;}
 }
-export function startPresence(isPlaying:()=>boolean,refreshFriends:()=>boolean) {
+/** `isWatching` says whether something is on here at all, paused or not: that is what a friend can join while this person is Open. */
+export function startPresence(isPlaying:()=>boolean,refreshFriends:()=>boolean,isWatching:()=>boolean=isPlaying) {
  let lastInput=Date.now(),acknowledgedInput=0,inFlight=false,stopped=false,lastBeat=0;
  const controller=new AbortController();
  const input=()=>{lastInput=Date.now();};
@@ -38,8 +39,8 @@ export function startPresence(isPlaying:()=>boolean,refreshFriends:()=>boolean) 
  }
  const visible=()=>{if(document.visibilityState==='visible'){input();void beat();}};
  document.addEventListener('visibilitychange',visible);
- // Someone who is Open and watching can be joined at any moment, so they check every five seconds instead of thirty.
- const timer=setInterval(()=>{if(Date.now()-lastBeat>=(userStatus.preference==='open'&&isPlaying()?5_000:30_000)-500)void beat();},5_000);
+ // Someone who is Open and has something on can be joined at any moment, so they check every five seconds instead of thirty.
+ const timer=setInterval(()=>{if(Date.now()-lastBeat>=(userStatus.preference==='open'&&isWatching()?5_000:30_000)-500)void beat();},5_000);
  void beat();
  return ()=>{stopped=true;controller.abort();clearInterval(timer);events.forEach(event=>window.removeEventListener(event,input));document.removeEventListener('visibilitychange',visible);};
 }

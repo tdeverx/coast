@@ -45,6 +45,8 @@ export async function joinOpen(viewerId: string, input: unknown): Promise<{ id: 
     // The last place the host's player reported, carried on to now. The host's browser sends the exact place when it takes the party up.
     const created = await createRoom(friendId, { playbackId: playing.id, paused: !active, positionSeconds: Math.max(0, Number(playing.position_seconds) + (active ? Math.min(30, Number(playing.age)) : 0)) });
     ({ id } = created);
+    // Nobody waits in a party that began this way: whoever is still loading catches up, and the host's film never stops for them.
+    await sql`update synced_rooms set buffering_policy='catch-up' where id=${id}`;
     made.set(friendId, { id, until: Date.now() + waitsMs });
   }
   await inviteParticipant(friendId, id, { friendId: viewerId }, false);

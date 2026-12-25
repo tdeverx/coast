@@ -3,7 +3,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, screen, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
@@ -13,6 +13,7 @@
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
   import { Hub } from './hub/hub.svelte';
+  import { Yours } from './settings/yours.svelte';
   import HubPill from './hub/HubPill.svelte';
   import HubRail from './hub/HubRail.svelte';
   import HubSide from './hub/HubSide.svelte';
@@ -25,6 +26,7 @@
   import { Talk } from './player/talk.svelte';
   import { reader } from '#lib/reading/client.svelte.js';
   import type { Component } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import Whole from './player/Whole.svelte';
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
@@ -55,8 +57,14 @@
 
   // The hub knows what is going on, for the side, the strip and the pill alike.
   const admin = $derived(user?.role === 'admin'), restricted = $derived(user?.access?.libraryOnly === true);
-  const hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') });
+  const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch));
+  $effect(() => yours.take(user?.settings));
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') }, yours, () => user ?? undefined);
   $effect(() => hub.take(user?.settings));
+  // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
+  $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
+  let counted: number | undefined;
+  $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => void hub.going.read()); counted = unread; });
   const rail = $derived(hub.rail && !screen.phone && hub.may().social);
   $effect(() => { if (user) return hub.watch(() => rail); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
@@ -94,10 +102,24 @@
   const parties = $derived(!!user && data.capabilities.parties);
   $effect(() => { syncedPlayer.userId = user?.id || ''; });
   $effect(() => { if (parties) untrack(() => void restoreSynced()); });
-  $effect(() => { if (!parties || !syncedPlayer.room?.id) return; const timer = setInterval(() => void pollSynced(), 2000); return () => clearInterval(timer); });
+  // By the party's id alone: every pause, play and jump replaces what is known of the party, and must not start the two seconds over.
+  const partyId = $derived(syncedPlayer.room?.id);
+  $effect(() => { if (!parties || !partyId) return; const timer = setInterval(() => void pollSynced(), 2000); return () => clearInterval(timer); });
 
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
+  // What someone chose for a slow device reaches every blur in the kit. Left to Coast, a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
+  const handheld = new MediaQuery('pointer: coarse');
+  $effect(() => {
+    const chosen = yours.now('progressive');
+    blurs.progressive = chosen !== 'off';
+    blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
+  });
+  // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it snows in winter. A device that struggles gets half, unless they set how much themselves.
+  const frozen = new Set(['flurries', 'snow', 'flakes', 'sleet', 'hail', 'graupel', 'diamond']);
+  const season = $derived(yours.account.settings.seasonalEffects), usual = 65;
+  const falling = $derived(season?.mode === 'custom' ? (season.mix.rain === 'off' ? undefined : frozen.has(season.mix.rain) ? 'snow' as const : 'rain' as const) : [11, 0, 1].includes(new Date().getMonth()) ? 'snow' as const : 'rain' as const);
+  const amount = $derived((yours.now('strength') as number) * (yours.now('strength') === usual && device.struggles > 1 ? 0.5 : 1));
 
   // Visits are counted under the address, as the same pages are in the classic interface.
   const collects = $derived(data.analyticsEnabled && user ? data.analyticsPeriod : null);
@@ -111,7 +133,7 @@
     userStatus.sharePresence = (user?.settings.social?.sections?.presence ?? user?.settings.social?.audience ?? 'friends') !== 'private';
   });
   const present = $derived(!!user && data.capabilities.social && data.capabilities.presence);
-  $effect(() => { if (present) return startPresence(() => !!player.session && !player.paused, () => false); });
+  $effect(() => { if (present) return startPresence(() => !!player.session && !player.paused, () => false, () => !!player.session); });
 
   // The session is looked at once a minute and when the window comes back. One that ran out leads to signing in, and back here after.
   onMount(() => {
@@ -152,11 +174,12 @@
 {/snippet}
 
 {#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said ? stands : 0} />{/snippet}
-{#snippet held()}<Whole {playback} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={user?.settings.playerPillSide ?? 'middle'} shown={!alone} />{/snippet}
+{#snippet held()}<Whole {playback} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={yours.now('pill-side') as 'middle'} shown={!alone} />{/snippet}
 
+{#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !playback.whole} />{/if}{/snippet}
 {#snippet toast()}<Caption notes={loud} above={playback.stands} aside={hub.open} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
 {#if Reading}<Reading />{/if}
-<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} player={held} {toast} />
+<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} player={held} {sfx} {toast} />

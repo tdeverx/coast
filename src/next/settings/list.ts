@@ -4,7 +4,7 @@
  */
 import type { Group, Setting } from './kinds';
 import { jellyfin } from './jellyfin';
-import { server } from './server';
+import { server } from './installation';
 import { connected, logins } from './services';
 import { yours } from './yours';
 

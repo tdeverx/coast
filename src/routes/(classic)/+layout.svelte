@@ -405,7 +405,7 @@
   $effect(() => {
     if (!presenceUserId || !presenceEnabled) return;
 
-    return startPresence(() => !!player.session && !player.paused, () => false);
+    return startPresence(() => !!player.session && !player.paused, () => false, () => !!player.session);
   });
 
   $effect(() => {
@@ -413,8 +413,10 @@
 
     void restoreSynced();
   });
+  // By the party's id alone: every pause, play and jump replaces what is known of the party, and must not start the two seconds over.
+  const partyId=$derived(syncedPlayer.room?.id);
   $effect(()=>{
-    if(!presenceUserId||!partiesEnabled||!syncedPlayer.room?.id)return;
+    if(!presenceUserId||!partiesEnabled||!partyId)return;
     const syncTimer=setInterval(()=>void pollSynced(),2000);
     return ()=>clearInterval(syncTimer);
   });
