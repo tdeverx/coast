@@ -16,7 +16,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 | `onopen` | `(title: Featured) => void` |  | What a press anywhere on it does, for one between the rows. The same as its main button. |
 | `onplace` | `(id: string, seconds: number) => void` |  | Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. |
 | `actions` | `Snippet<[title: Featured]>` |  | The `Button`s for a title: the main one first, on clear glass, then icons without glass. |
-| `row` | `Snippet` |  | A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it. |
+| `row` | `Snippet` |  | A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it, and for a `full` one, which has it in the same height. |
 
 <!-- /options -->
 

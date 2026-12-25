@@ -13,8 +13,8 @@
     children?: Snippet;
   } = $props();
   const link = useLink(), { share } = useMotion();
-  /** Goes up to the hero, for when something further down changed what it shows. */
-  export function top() { link.glideTo(document.scrollingElement as HTMLElement, () => 0); }
+  /** Goes up to the hero, for when something further down changed what it shows. Or back to how far down it was before that. */
+  export function top(to = 0) { link.glideTo(document.scrollingElement as HTMLElement, () => to); }
 </script>
 
 <main class:hero={!!hero} class:only={!children}>

@@ -53,7 +53,7 @@
     onplace?: (id: string, seconds: number) => void;
     /** The `Button`s for a title: the main one first, on clear glass, then icons without glass. */
     actions?: Snippet<[title: Featured]>;
-    /** A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it. */
+    /** A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it, and for a `full` one, which has it in the same height. */
     row?: Snippet;
   } = $props();
   const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside();
@@ -230,14 +230,15 @@
       </div>{/if}
     </div>
   </div>
-  {#if row && place === 'across'}<div class="more" {@attach holds}>{@render row()}</div>{/if}</Plane>
+  {#if row && (place === 'across' || full)}<div class="more" {@attach holds}>{@render row()}</div>{/if}</Plane>
 </header>
 {/snippet}
 
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  /* What it stands in can make it lower with `--outer-hero`, when something stays put under it. */
+  header { --copy: var(--width-copy); --more: 0px; --full: 0; --high: var(--outer-hero, var(--size-hero)); position: relative; height: calc(var(--high) + max(0px, 100svh - var(--high)) * var(--full)); }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   /* As wide as a wide card would be at that height, and never wider than the page has room for. */
   [data-place='card'] { width: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); height: var(--size-panel); pointer-events: auto; }

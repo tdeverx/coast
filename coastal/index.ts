@@ -8,6 +8,8 @@ export { flat, passed, type FlowPlace, type FlowStep, type FlowWay } from './lay
 export { default as Side, type SidePage } from './layout/Side.svelte';
 export { default as Rail } from './layout/Rail.svelte';
 export { default as Stage } from './layout/Stage.svelte';
+export { default as Opens, type OpensAs } from './layout/Opens.svelte';
+export { default as Unfolds } from './layout/Unfolds.svelte';
 export { default as Edge } from './layout/Edge.svelte';
 export { default as Dock } from './layout/Dock.svelte';
 export { default as Dialog } from './layout/Dialog.svelte';
