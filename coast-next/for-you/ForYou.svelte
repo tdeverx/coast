@@ -84,7 +84,9 @@
   const titleOf = (id: string) => pageOf(id)?.title ?? known(id);
   let heroes = $state.raw(featured);
   const feature = (id: string) => { const item = known(id); if (item) heroes = heroes.some((one) => one.id === id) ? heroes.filter((one) => one.id !== id) : [...heroes, item]; };
-  const leads = $derived(home ? heroes.map((item) => heroOf(titleOf(item.id) ?? item, { note: item.why, from: seen.get(item.id) })) : []);
+  // With nothing featured, a few from the library, picked once, until something is (Taylor, 25 December).
+  const any = all.filter((item) => item.here && item.medium === 'watch' && item.large).map((item) => [Math.random(), item] as const).sort(([one], [other]) => one - other).slice(0, 5).map(([, item]) => item);
+  const leads = $derived(home ? (heroes.length ? heroes : any).map((item) => heroOf(titleOf(item.id) ?? item, { note: heroes.length ? item.why : undefined, from: seen.get(item.id) })) : []);
   let lead = $state(0);
   const keep = (id: string) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; };
   /** Something lies over the page. */
@@ -125,7 +127,7 @@
   <Button material="clear" icon="info" label="Learn more" onclick={() => open(it.id)} />
   {@const item = titleOf(it.id)}
   {#if item}
-    <Marks title={item} saved={search.later.includes(it.id)} owner={hub.me === 'morgan'} featured onopen={() => open(it.id)} onplay={(start) => play(it.id, start)} onsave={() => keep(it.id)} onfeature={() => feature(it.id)} />
+    <Marks title={item} saved={search.later.includes(it.id)} owner={hub.me === 'morgan'} featured={heroes.some(({ id }) => id === it.id)} onopen={() => open(it.id)} onplay={(start) => play(it.id, start)} onsave={() => keep(it.id)} onfeature={() => feature(it.id)} />
   {/if}
 {/snippet}
 
