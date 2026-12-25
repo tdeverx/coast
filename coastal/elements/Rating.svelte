@@ -19,9 +19,20 @@
   const line = useLine(), HALF = 0.5;
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
   const answer = useAnswer(() => !off, () => value > 0);
-  let element = $state<HTMLElement>(), over = $state<number>();
+  let element = $state<HTMLElement>(), over = $state<number>(), settled = $state<number>();
   $effect(() => line?.holds(() => element?.focus()));
   const shown = $derived(over ?? value);
+  /** What was given is gold. While you point it is only tried on, so it is ink, and red where a press takes it back. */
+  const tone = $derived(over === undefined ? 'warning' as const : over === value ? 'danger' as const : undefined);
+  /** Once it is rated the empty ones step back, until someone is on it. */
+  const aside = $derived(value > 0 && over === undefined && answer.steps < 2);
+  /** Follows the pointer, but not before it has left what it just pressed. */
+  function point(event: PointerEvent) {
+    const at = off || event.pointerType === 'touch' ? undefined : under(event);
+    if (at === settled) return;
+    settled = undefined;
+    over = at;
+  }
   const put = (next: number) => { const to = Math.min(of, Math.max(0, next)); if (off || to === value) return; value = to; onchange?.(to); };
   /** The half star under a point. */
   function under(event: MouseEvent) {
@@ -29,7 +40,7 @@
     const share = getComputedStyle(element!).direction === 'rtl' ? 1 - at : at;
     return Math.min(of, Math.max(HALF, Math.ceil((share * of) / HALF) * HALF));
   }
-  const press = (event: MouseEvent) => { const next = under(event); over = undefined; put(next === value ? 0 : next); };
+  const press = (event: MouseEvent) => { const next = under(event); over = undefined; settled = next; put(next === value ? 0 : next); };
   function key(event: KeyboardEvent) {
     const back = getComputedStyle(element!).direction === 'rtl' ? 1 : -1, menu = !!element!.closest('[role=menu]');
     const digit = /^\d$/.test(event.key) && Number(event.key) <= of ? Number(event.key) : undefined;
@@ -41,8 +52,8 @@
 </script>
 
 <span class="stars" class:alone={line?.alone} role="slider" tabindex={off ? -1 : 0} aria-label={label} aria-labelledby={label ? undefined : line?.id} aria-valuemin={0} aria-valuemax={of} aria-valuenow={value} aria-valuetext={value ? `${value} of ${of} stars` : 'Not rated'} aria-disabled={off || undefined}
-  data-ink={inkOf(answer.steps, off)} bind:this={element} {@attach answer.watch} onclick={press} onkeydown={key} onpointermove={(event) => { over = off || event.pointerType === 'touch' ? undefined : under(event); }} onpointerleave={() => (over = undefined)}>
-  {#each { length: of } as _, i (i)}<span class="star"><Icon name="star" /><span class="fill" data-full={shown >= i + 1 ? 'whole' : shown > i ? 'half' : undefined}><Icon name="star" on /></span></span>{/each}
+  data-ink={inkOf(answer.steps, off)} bind:this={element} {@attach answer.watch} onclick={press} onkeydown={key} onpointermove={point} onpointerleave={() => (over = settled = undefined)}>
+  {#each { length: of } as _, i (i)}{@const full = shown >= i + 1 ? 'whole' : shown > i ? 'half' : undefined}<span class="star" data-full={full}><span class="line" data-ink={inkOf(answer.steps, off || aside)}><Icon name="star" /></span><span class="fill"><Icon name="star" on {tone} /></span></span>{/each}
 </span>
 {#if name}<input type="hidden" {name} {value} disabled={off} />{/if}
 
@@ -54,6 +65,10 @@
   .stars[aria-disabled] { cursor: default; }
   .star { position: relative; padding-block: var(--above); }
   .fill { position: absolute; inset: var(--above) 0; width: 0; overflow: hidden; }
-  .fill[data-full='half'] { width: calc(var(--size-icon) / 2); }
-  .fill[data-full='whole'] { width: var(--size-icon); }
+  /* Every point is painted by one of the two, so where it is let through the other does not show. */
+  .line { display: block; }
+  [data-full='half'] > .fill { width: calc(var(--size-icon) / 2); }
+  [data-full='half'] > .line { clip-path: inset(0 0 0 calc(var(--size-icon) / 2)); }
+  [data-full='whole'] > .fill { width: var(--size-icon); }
+  [data-full='whole'] > .line { visibility: hidden; }
 </style>
