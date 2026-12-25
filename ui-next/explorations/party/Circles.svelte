@@ -1,12 +1,12 @@
 <!-- Everyone in the party as circles. -->
 <script lang="ts">
   import Drift from '../../system/Drift.svelte'; import Icon from '../../components/internal/Icon.svelte'; import type { Ring } from '../../system/drift'; import { useMoves } from '../../system/feel'; import { party as film, titles, wide } from '../shared/data'; import { someone, useParty } from './party.svelte';
-  let { room = false, small = false, onring }: { room?: boolean; small?: boolean; onring?: (r: Ring, over: boolean) => void } = $props(); const party = useParty(), moves = useMoves();
+  let { who, room = false, small = false, onring }: { /** Ids. */ who: string[]; room?: boolean; small?: boolean; onring?: (r: Ring, over: boolean) => void } = $props(); const party = useParty(), moves = useMoves();
   type Who = { id: string; r: number; inside: boolean; near?: boolean };
-  const n = $derived(party.everyone.length), base = $derived((room ? small ? [56, 44, 34, 29] : [76, 66, 54, 46] : [58, 48, 38, 32])[n < 4 ? 0 : n < 7 ? 1 : n < 10 ? 2 : 3]);
+  const n = $derived(who.length), base = $derived((room ? small ? [56, 44, 34, 29] : [76, 66, 54, 46] : [58, 48, 38, 32])[n < 4 ? 0 : n < 7 ? 1 : n < 10 ? 2 : 3]);
   // The closer your taste, the bigger the face. You are always the same.
   const size = (id: string) => id === party.profile ? base : Math.round(base * (.7 + someone(id).taste / 100 * .36));
-  const list = $derived<Who[]>([...party.everyone.map(id => ({ id, r: size(id), inside: true })), ...(room ? party.outside.map(id => ({ id, r: small ? 26 : 36, inside: false, near: party.asked.includes(id) })) : [])]);
+  const list = $derived<Who[]>([...who.map(id => ({ id, r: size(id), inside: true })), ...(room ? party.outside.map(id => ({ id, r: small ? 26 : 36, inside: false, near: party.asked.includes(id) })) : [])]);
   const says = (b: Who) => b.id === party.profile ? party.reacted.ferry : b.id === film.host ? party.echo : '', called = (id: string) => id === party.profile ? 'You' : someone(id).name;
   const line = (b: Who) => b.id === film.host ? 'Host' : b.near ? 'Asked' : '';
 </script>

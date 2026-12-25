@@ -8,8 +8,10 @@ export const ways: Way[] = [
   { id: 'full', name: 'Full sidebar', line: 'The party sits on top of the usual sidebar. An invite is a small row, and a party you are going to is a tall card.', shape: 'edge' },
   { id: 'mini', name: 'Mini sidebar', line: 'The same party in a glass panel beside the strip, and nothing else in it.', shape: 'panel' }
 ];
-/** The one page this demo adds to the sidebar. */
-const more: Extra = { kind: 'extra', id: 'party', name: 'Party' };
+/** The one that is on, asked or in it, or the one you are going to. */
+export type Which = 'party' | 'planned';
+/** The page this demo adds to the sidebar, for either. */
+const pages: Record<Which, Extra> = { party: { kind: 'extra', id: 'party', name: 'Party' }, planned: { kind: 'extra', id: 'planned', name: 'Party' } };
 /** A party you have already said yes to. */
 export const planned = { title: 'understory', when: 'Tomorrow at 20:00', people: ['wren', 'mira', 'ana'] };
 const order = ['joss', 'devi', 'mira', 'ana', 'wren', 'oskar', 'bea', 'rowan', 'june', 'sol', 'pip', 'theo'];
@@ -25,9 +27,12 @@ export class Party extends Coast {
   echo = $state('');
   /** The cell under the header, so the picture knows where to land and where to leave from. */
   cell = $state<HTMLElement>();
+  /** The one whose page is open or was last, and where its card stood when it was pressed. */
+  shown = $state<Which>('party'); stood = $state.raw<DOMRect>();
   #clock = setInterval(() => this.at++, 1000); #waits = new Map<string, ReturnType<typeof setTimeout>>(); #echo: ReturnType<typeof setTimeout> | undefined;
   get on() { return !!this.invite || this.joined; }
   get everyone() { return this.joined ? [this.profile, ...this.here] : this.here; }
+  who(which: Which) { return which === 'planned' ? planned.people : this.everyone; }
   get outside() { return friends.filter(f => f.status !== 'offline' && !this.here.includes(f.id)).map(f => f.id); }
   get with() { const [a, b, ...more] = this.here.map(id => someone(id).name); return !b ? `With ${a}` : more.length ? `With ${a} and ${this.here.length - 1} others` : `With ${a} and ${b}`; }
   ask(id: string) {
@@ -39,8 +44,11 @@ export class Party extends Coast {
   /** Fill the room to this many, counting you. */
   fill(n: number) { this.#stopAsking(); this.here = order.filter(x => x !== this.profile).slice(0, n - 1); }
   react(e: string) { clearTimeout(this.#echo); this.echo = ''; if (e) this.#echo = setTimeout(() => this.echo = e, 1400); }
-  /** The fuller party: reactions, up next and who to ask. It changes the sidebar's page, like Activity does. */
-  see(event?: Event) { if (this.side.now.page.kind === 'extra') this.side.back(); else this.side.go(more, event, 'focus'); }
+  /** The whole party on a page of the sidebar, like Activity. */
+  see(event?: Event, which: Which = 'party') {
+    if (this.side.now.page.kind === 'extra') return this.side.back();
+    this.shown = which; this.stood = document.querySelector(`[data-page=home] [data-party=${which}]`)?.getBoundingClientRect(); this.side.go(pages[which], event, 'focus');
+  }
   override leave() { this.joined = false; this.#stopAsking(); if (['party', 'extra'].includes(this.side.now.page.kind)) this.side.home(); }
   /** Back to the invite, as if nothing had happened. */
   again() { this.leave(); this.app.home(); this.side.home(); this.right = false; this.going = true; this.here = [...film.people]; this.setBusy(true); this.reacted = {}; this.at = 41 * 60 + 8; }

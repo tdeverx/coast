@@ -26,7 +26,7 @@
   function keep(el: HTMLElement, id: string) { els.set(id, el); paint(); return { destroy: () => { els.delete(id); } }; }
 </script>
 <div class="drift" data-own-drag bind:this={box} bind:clientWidth={w} bind:clientHeight={h}>
-  {#each bodies as b, i (b.id)}<button type="button" class:held={held === b.id} use:keep={b.id} aria-label={label(b)} onpointerdown={e => down(e, b)} onpointermove={e => move(e, b)} onpointerup={() => up(b)} onpointercancel={() => up(b)} onclick={e => { if (!moved) onpress?.(b, e); moved = false; }}>
+  {#each bodies as b, i (b.id)}<button type="button" data-body={b.id} class:held={held === b.id} use:keep={b.id} aria-label={label(b)} onpointerdown={e => down(e, b)} onpointermove={e => move(e, b)} onpointerup={() => up(b)} onpointercancel={() => up(b)} onclick={e => { if (!moved) onpress?.(b, e); moved = false; }}>
     <span class="float" style:--n={i} in:moves.pop={{ from: .6 }}>{@render item(b)}</span></button>{/each}
 </div>
 <style>
