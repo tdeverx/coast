@@ -50,7 +50,7 @@
   --accent: #b3c6ff;
   --highlight: var(--ink);   /* what is chosen under clear glass, and what that glass passes over. A person may pick their own, see Frame */
   --success: #34ee91;        /* went well, is there */
-  --warning: #ffbc29;        /* wants a look, is away */
+  --warning: #ffbc29;        /* wants a look, is away, and the stars someone gave */
   --info: #4da3ff;           /* open to you, like someone to join */
   --danger: #ff626e;         /* went wrong, is busy, cannot be undone */
 
