@@ -12,7 +12,7 @@ import { api, change, refreshAfterChange } from '#lib/ui/client.js';
 import type { MediaView, PlaybackView } from '#lib/ui/types.js';
 import { told } from '../notes/told';
 import type { How } from '../plays.svelte';
-import { placeOf } from '../title/pages';
+import { placeOf, seasonName, type Detail } from '../title/pages';
 
 /** Seconds before the end when the next one is offered. */
 const NEXT = 45;
@@ -27,6 +27,10 @@ export class Playback {
   readonly hands = new Hands();
   /** Whether those controls are there, and how high they stand, in px. */
   controls = $state(false);
+  /** What it is one of: the episodes of its season. */
+  among: { title: string; show?: string; list: MediaView[] } | undefined = $state.raw();
+  /** Another one of them. */
+  pick = (id: string) => { if (id !== this.engine.player.session?.mediaId) void this.media(id, { continuationId: this.among?.show }); };
   /** Someone writes in the chat, so the controls keep still. */
   writes = $state(false);
   stands = $state(0);
@@ -51,6 +55,20 @@ export class Playback {
     $effect(() => { if (this.#now) this.#last = this.#now; });
     // The party went somewhere: that is where it is now.
     $effect(() => { void this.engine.partyRoom?.updatedAt; untrack(() => { if (this.#aim !== undefined && !this.#waits) this.#aim = undefined; }); });
+    // An episode comes with the others of its season, for the page that lists them. Read once per season.
+    $effect(() => {
+      const id = this.engine.player.session?.mediaId, episode = this.engine.currentCard.kind === 'episode';
+      if (!id || !episode) { if (!id) this.among = undefined; return; }
+      if (untrack(() => this.among?.list.some((one) => one.id === id))) return;
+      const going = new AbortController(), read = (what: string) => api<Detail | { reading: unknown }>(`media/${what}`, undefined, 'GET', { signal: going.signal });
+      void (async () => {
+        const one = await read(id);
+        const season = 'reading' in one ? undefined : one.parents.find(({ kind }) => kind === 'season');
+        const all = season && await read(season.id);
+        if (season && all && !('reading' in all) && !going.signal.aborted) this.among = { title: seasonName(season.seasonNumber ?? 1), show: 'reading' in one ? undefined : one.parents.find(({ kind }) => kind === 'show')?.id, list: all.episodes };
+      })().catch(() => { /* Without the list there is no page for it, and the film plays on. */ });
+      return () => going.abort();
+    });
     // Whoever asks for the whole screen, there is something on it.
     $effect.pre(() => { if (this.whole) this.there = true; });
     // Nothing plays any more: the whole screen is given back.

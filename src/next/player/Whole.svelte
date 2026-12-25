@@ -6,6 +6,7 @@
   import { Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
   import { setPlaybackMuted } from '#lib/playback/client.svelte.js';
   import type { Playback } from './playback.svelte';
+  import Among from './Among.svelte';
   import Sets from './Sets.svelte';
   import type { Talk } from './talk.svelte';
   let { playback, talk, you, part, covered = false, under = 0, aside = false, at = 'middle', shown = true }: {
@@ -32,11 +33,12 @@
     const song = now.kind === 'song';
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, onskip: song || playback.next ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? [] : [{ id: 'set', icon: 'subtitles' as const, label: 'Subtitles, sound and quality', content: sets }] };
+      pages: song ? [] : [{ id: 'set', icon: 'subtitles' as const, label: 'Subtitles, sound and quality', content: sets }, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
 </script>
 
 {#snippet sets()}<Sets {playback} />{/snippet}
+{#snippet list()}<Among {playback} />{/snippet}
 
 {#if part === 'stage'}
   {#if now}
