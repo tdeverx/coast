@@ -209,11 +209,15 @@
   // The glass may still have to be made for it.
   $effect(() => { const box = page && all[which(from)].box; if (box && untrack(() => nodes.get(from ?? ''))?.querySelector(':focus-visible')) void tick().then(() => box.focus({ preventScroll: true })); });
   const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && page && shown && !event.defaultPrevented) { event.preventDefault(); if (back) back(); else onclose?.(); } };
+  /** Whether one that scrolls stands between the pill and what stays put. Past that it lies under those, and a pointer there means them. */
+  const clear = (node: HTMLElement) => { const box = node.getBoundingClientRect(), room = root!.getBoundingClientRect(), middle = box.top + box.height / 2 - room.top; return middle > top && middle < room.height - bottom; };
   /** It was brought into sight from under the blur, so another one lies under the pointer. That one is only pointed at once the pointer moves. */
   let led = false;
-  const go = (id: string, node: HTMLElement) => {
+  /** Only the keyboard brings one into sight: under a pointer nothing moves. */
+  const go = (id: string, node: HTMLElement, keys = false) => {
+    if (!root || (!keys && !which(id) && !clear(node))) return;
     at = { id, node }; place();
-    if (which(id) || !root) return;
+    if (which(id) || !keys) return;
     const box = node.getBoundingClientRect(), all = root.getBoundingClientRect();
     if (box.top - all.top < top || all.bottom - box.bottom < bottom) { led = true; node.scrollIntoView({ block: 'nearest' }); }
   };
@@ -230,7 +234,7 @@
     // To the next one it goes straight on, without a moment of nothing in between.
     const past = pointed(node, (is) => { if (led) return; if (is) go(id, node); else setTimeout(leave); });
     node.addEventListener('pointermove', () => { if (led) { led = false; go(id, node); } }, { signal });
-    node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) go(id, node); }, { signal });
+    node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) go(id, node, true); }, { signal });
     // The browser also says this while what has the keyboard is taken off the page, and nothing may change just then.
     node.addEventListener('focusout', () => queueMicrotask(() => { if (!signal.aborted) leave(); }), { signal });
     return () => { if (nodes.get(id) === node) nodes.delete(id); stop.abort(); past(); untrack(leave); };
