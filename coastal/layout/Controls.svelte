@@ -7,6 +7,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { clock } from '../elements/note';
+  import { hops } from '../elements/playing';
   import Scrubber from '../elements/Scrubber.svelte';
   import Slider from '../elements/Slider.svelte';
   import Text from '../elements/Text.svelte';
@@ -46,7 +47,7 @@
 
 {#snippet step(back: boolean)}
   {#if song}<Button bare material="none" icon={back ? 'skipBack' : 'skip'} label={back ? 'Previous song' : 'Next song'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
-  {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? 'Back 10 seconds' : 'Forward 30 seconds'} disabled={!!host} onclick={() => go(back ? -10 : 30)} />{/if}
+  {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
 {#snippet where()}<div class="line">
   <div class="lead">
@@ -89,7 +90,7 @@
   .hole { flex: none; width: var(--outer-height); }
   .both { width: calc(2 * var(--outer-height) + var(--space-tight)); }
   /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
-  .all { --full: calc(min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
+  .all { --full: calc(min(var(--width-wide), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
   .all[data-at='left'] { justify-items: start; }
   .all[data-at='middle'] { justify-items: center; }
   .all > :global(*) { width: var(--wide, var(--full)); }
@@ -104,11 +105,12 @@
   /* What is left of it goes out of sight where its name would have too little room. */
   .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
   .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
-  .names { flex: 1 1 calc(2 * var(--size-control)); min-width: 0; }
+  .names { flex: 1 1 var(--width-least); min-width: 0; }
   /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
-  .name > :global(:last-child:not(:first-child)) { flex: 1 1 calc(2 * var(--size-control)); }
+  .name > :global(:last-child:not(:first-child)) { flex: 1 1 var(--width-least); }
   /* The button's own circle, that grows to hold the line too. */
   .volume { --loud: 0; position: relative; }
   .volume::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius-round); background: color-mix(in srgb, var(--fill-quiet) calc(100% * var(--loud)), transparent); }
+  /* by hand: the button and a line beside it */
   .loud { width: calc(max(0, var(--loud)) * 2.5 * var(--size-control)); padding-inline-start: calc(max(0, var(--loud)) * var(--space-gap)); opacity: 0; visibility: hidden; }
 </style>

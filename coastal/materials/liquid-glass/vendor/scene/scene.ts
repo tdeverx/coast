@@ -2008,7 +2008,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           // Coast: glass that comes to follow other glass, or another one than before, fades to
           // its tone as that glass itself would. Taking it at once cut its labels and its dimming
           // over while a side opened. In step with it, the two stay the same.
-          const at = !before.shown || motionQuery.matches ? Infinity : Math.max(0, Math.min(dt, 0.1)) / TONE_FADE_S;
+          const at = motionQuery.matches ? Infinity : Math.max(0, Math.min(dt, 0.1)) / TONE_FADE_S;
           const toward = (from: number, to: number) => (to > from ? Math.min(to, from + at) : Math.max(to, from - at));
           const mix = toward(before.mix, host.mix), labels = toward(before.labels, host.labels);
           if (mix !== host.mix || labels !== host.labels) moving = true;

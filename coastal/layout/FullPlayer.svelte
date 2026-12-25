@@ -7,12 +7,13 @@
   import { onMount, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
-  import type { Playing } from '../elements/playing';
+  import { hops, type Playing } from '../elements/playing';
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
+  import { lasts } from '../tokens/hands';
   import Edge from './Edge.svelte';
   import { useFlight, type Spot } from './flight.svelte';
   import type { Hands } from './hands.svelte';
@@ -57,8 +58,6 @@
     /** How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. */
     stands?: number;
   } = $props();
-  /** Seconds without a hand until the controls leave. */
-  const IDLE = 5;
   const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
 
@@ -89,12 +88,13 @@
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
   $effect(() => { const to = hands; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });
-  function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, IDLE * 1000); }
+  function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, lasts.glance * 1000); }
   $effect(() => { if (!stays) untrack(wake); });
   // What brought it back to the film was a hand on something else, so the controls wait for the next one.
   $effect(() => { if (quiet) return () => { clearTimeout(timer); awake = false; }; });
   $effect(() => () => clearTimeout(timer));
 
+  // by hand: until the film says what it is
   let wide = $state(0), high = $state(0), ratio = $state(16 / 9);
   const foot = $derived(hands.high);
   const screen: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; high = node.offsetHeight; }, node);
@@ -115,7 +115,7 @@
   const free: Record<string, () => void> = {
     Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); },
   };
-  const led: Record<string, () => void> = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-10), ArrowRight: () => go(30) };
+  const led: Record<string, () => void> = { ' ': () => onplay(), k: () => onplay(), ArrowLeft: () => go(-hops.back), ArrowRight: () => go(hops.on) };
   function key(event: KeyboardEvent) {
     if (!open || covered || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || menu()) return;
     const on = event.target as Element;
@@ -191,12 +191,14 @@
     --small: calc(1 - var(--full));
     /* Pulled down it goes along with the finger and gets smaller, down to half. */
     --less: calc(1 - var(--pulled) / 2);
+    /* by hand: round after the first eighth of the way */
     --corner: calc(max(0, var(--small), min(1, var(--pulled) * 8)) * (var(--height-row) / 2 - var(--space-tight)));
     --side: var(--height-row);
     position: absolute;
     /* Where it goes: in the middle, as large as it fits, or over all of the screen. */
     --wide: calc(var(--fit-wide) + (100% - var(--fit-wide)) * var(--crop));
     --high: calc(var(--fit-high) + (100% - var(--fit-high)) * var(--crop));
+    /* by hand: it follows the finger down and stays near the middle */
     left: calc(var(--left) * var(--small) + ((100% - var(--wide)) / 2 + var(--wide) * var(--pulled) / 4) * var(--full));
     top: calc(var(--top) * var(--small) + ((100% - var(--high)) / 2 + 100% * var(--pulled)) * var(--full));
     width: calc((var(--width) * var(--small) + var(--wide) * var(--full)) * var(--less));

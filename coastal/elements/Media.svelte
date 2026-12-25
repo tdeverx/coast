@@ -15,7 +15,7 @@
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>{#if art}<img src={art} alt={name} draggable="false" />{:else if shape === 'circle' && name}<Text role={size === 'control' ? 'small' : 'title'}>{[...name][0]}</Text>{/if}</div>
 
 <style>
-  .media { position: relative; height: var(--size-card); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; }
+  .media { position: relative; height: var(--outer-card, var(--size-card)); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
   [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
   /* A letter is a face like any other: what is behind it shows through it no more than through a picture. */

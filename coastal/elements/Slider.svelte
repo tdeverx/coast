@@ -43,10 +43,10 @@
     --lg-disabled-opacity: var(--opacity-off);
     display: block;
     flex: 1;
-    min-width: calc(2 * var(--size-control));
+    min-width: var(--width-least);
     pointer-events: auto;
   }
-  /* The dots stand under the line, as far as anything stands in what holds it. */
+  /* The dots stand under the line, as far as anything stands in what holds it. by hand: under the middle by the same as over it */
   .slider :global([data-lg-slider-ticks]) { inset-block: calc(2 * var(--space-nest)) 0; align-items: center; }
   .slider :global([data-lg-slider-ticks] > span) { width: var(--size-line); height: var(--size-line); opacity: 1; background: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
 </style>

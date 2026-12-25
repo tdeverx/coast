@@ -1,7 +1,7 @@
 <!-- The player on the whole screen, and how it comes out of the small one: a film, a series, a record, and a film someone else has the controls of. -->
 <script lang="ts">
   import { Button, Caption, Card, Dock, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text, type NoteContent } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';

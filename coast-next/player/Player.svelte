@@ -1,7 +1,7 @@
 <!-- The small player and the way it opens and closes. The pill in its corner is the same one as everywhere, with the hub it opens. -->
 <script lang="ts">
-  import { Dock, Button, Edge, Frame, Hero, Icon, Card, Page, Player, Section, Stack, Surface, Text, type NoteContent } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { Dock, Button, Edge, Frame, Hero, Icon, Card, Page, Player, Section, Stack, Surface, Text, lasts, type NoteContent } from '../../coastal';
+  import { FrameRate } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
@@ -18,8 +18,8 @@
   const tell = () => {
     count += 1;
     const rowan = people[1];
-    notes = [count % 2 ? { id: `note-${count}`, title: 'Rowan joined your party', line: 'Night Ferry, starting soon', faces: [{ name: rowan.name, art: rowan.face! }], stays: 5 }
-      : { id: `note-${count}`, title: 'Winterkeep is ready', line: 'Added to your library', art: title('winterkeep').wide, stays: 5 }, ...notes];
+    notes = [count % 2 ? { id: `note-${count}`, title: 'Rowan joined your party', line: 'Night Ferry, starting soon', faces: [{ name: rowan.name, art: rowan.face! }], stays: lasts.glance }
+      : { id: `note-${count}`, title: 'Winterkeep is ready', line: 'Added to your library', art: title('winterkeep').wide, stays: lasts.glance }, ...notes];
   };
 </script>
 

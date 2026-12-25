@@ -1,7 +1,7 @@
 import type { Attachment } from 'svelte/attachments';
 import { pointed } from './pointed';
 
-/** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. */
+/** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. by hand: steps, see tokens/ink.css */
 const PRESS = 3;
 /** What is tinted holds as much as something else does while it is held down, and answers on top of that. */
 export const TINTED = PRESS;

@@ -30,6 +30,7 @@
     turned?: boolean;
   } = $props();
   const answer = useAnswer(() => !!note.open, () => false);
+  // by hand: as many heads as fit beside the words, and on a picture
   const faces = $derived(note.faces?.slice(0, big ? 6 : 3) ?? []);
 </script>
 
@@ -69,8 +70,8 @@
   .row { display: flex; align-items: center; gap: var(--space-nest); min-height: var(--outer-height, var(--size-control)); }
   .loud > .row { gap: var(--space-gap); }
   /* Two rows high, less the gap round it. */
-  .big { grid-template-rows: 1fr auto; min-height: calc(2 * var(--height-row) - 2 * var(--space-nest)); }
-  /* Three rows and the gaps between them, less the gap round it. */
+  .big { grid-template-rows: 1fr auto; min-height: calc(var(--height-rows) - 2 * var(--space-nest)); }
+  /* Less the gap round it. by hand: three rows and the gaps between them */
   .tall { min-height: calc(3 * var(--height-row) + 2 * var(--space-gap) - 2 * var(--space-nest)); }
   .big > .row { align-items: end; }
   .top { display: flex; }

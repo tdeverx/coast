@@ -11,6 +11,7 @@
   import Swap from '../materials/Swap.svelte';
   import Avatar from './Avatar.svelte';
   import { Gathering, nearer, sizeOf } from './crowd';
+  import { moves } from '../tokens/hands';
   import type { Face } from './note';
   import Text from './Text.svelte';
   type One = Face & {
@@ -75,7 +76,7 @@
   const at = (event: PointerEvent) => { const { x, y } = box!.getBoundingClientRect(); return [event.clientX - x, event.clientY - y] as const; };
   function down(event: PointerEvent, id: string) { taken = false; if (event.pointerType === 'mouse' && !event.button) start = { id, x: event.clientX, y: event.clientY }; }
   function move(event: PointerEvent) {
-    if (!start || (!taken && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5)) return;
+    if (!start || (!taken && Math.hypot(event.clientX - start.x, event.clientY - start.y) < moves.drags)) return;
     if (!taken) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     taken = true;
     all.hold(start.id, ...at(event)); go();
@@ -93,6 +94,7 @@
   <span class="name"><Text>{one.name}</Text>{#if one.line}<Text role="small" quiet>{one.line}</Text>{/if}</span>
 {/snippet}
 
+<!-- by hand: where the circles are at their smallest, see sizeOf -->
 <div class="crowd" class:many={people.length > 9} role="list" aria-label={label} data-arrives bind:this={box} {@attach measure}>
   {#each shown as one (one.name)}
     <div class="one" role="listitem" inert={one.leaves} {@attach keep(one.name)}>

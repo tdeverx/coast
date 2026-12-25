@@ -1,7 +1,7 @@
 <!-- The row as For You has it, and as a profile has it. What you do in one menu shows in both. -->
 <script lang="ts">
   import { Frame, Page } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import Progress from './Progress.svelte';
   const titles = from(0), rate = new URLSearchParams(location.search).has('fps');

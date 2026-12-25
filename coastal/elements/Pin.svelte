@@ -9,6 +9,7 @@
     /** All four are typed. It keeps them until this is done checking, then starts over. */
     onfull: (digits: string) => Promise<unknown>;
   } = $props();
+  // by hand: a PIN has four digits
   const places = [0, 1, 2, 3];
   let busy = false, digits = $state(''), field = $state<HTMLInputElement>();
   async function type() {

@@ -1,11 +1,12 @@
 import { flushSync, tick, untrack } from 'svelte';
+import { lasts, waits } from '../tokens/hands';
 import type { Attachment } from 'svelte/attachments';
 import type { ChatLine } from '../elements/chat';
 import type { Link } from '../materials/linked.svelte';
 import { resized } from '../materials/resized';
 
-/** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. */
-export const MOST = 10, FEW = 5, STAYS = 6, APART = 200;
+/** How many are in sight at once, open and at rest. by hand: as many as the glass can draw, and a handful at rest. */
+export const MOST = 10, FEW = 5;
 
 /** Made while it is still one with the pill, out of it one step later, and gone once it is out at the top: it `rises` there. What nobody came to say flows back instead. */
 export type Row = { line: ChatLine; out: boolean; up: boolean; still: boolean; rises: boolean };
@@ -39,7 +40,7 @@ export class Feed {
   #since = new Map<string, number>();
   #known: Set<string>;
   /** From now on they are there for their whole time, and the oldest leaves first. */
-  stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => this.#since.set(id, from + i * APART));
+  stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => this.#since.set(id, from + i * waits.follows));
   fresh = $derived.by(() => this.#of.lines().filter(({ id }) => !this.old.has(id)));
 
   /** How high a line and the space under it are, also of one that is not there now. */
@@ -121,13 +122,13 @@ export class Feed {
     $effect.pre(() => {
       const lines = of.lines(), news = lines.filter(({ id, writing }) => !writing && !this.#known.has(id)), here = of.open();
       untrack(() => {
-        for (const { id, from } of news) { this.#known.add(id); this.stay([id], Math.max(performance.now(), Math.max(0, ...this.#since.values()) + APART)); if (from && !here) this.unseen += 1; }
+        for (const { id, from } of news) { this.#known.add(id); this.stay([id], Math.max(performance.now(), Math.max(0, ...this.#since.values()) + waits.follows)); if (from && !here) this.unseen += 1; }
         if (here) { this.unseen = 0; if (this.fresh.length) this.old = saidOf(lines); }
       });
     });
     $effect(() => {
       if (of.open() || of.over() || of.about()) return;
-      const waits = this.fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { this.old = new Set([...this.old, id]); }, Math.max(0, STAYS * 1000 - (performance.now() - (this.#since.get(id) ?? 0)))));
+      const waits = this.fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { this.old = new Set([...this.old, id]); }, Math.max(0, lasts.read * 1000 - (performance.now() - (this.#since.get(id) ?? 0)))));
       // Let go by the pointer, they are there for their whole time again.
       return () => { waits.forEach(clearTimeout); if (of.over() || of.about()) this.stay(this.fresh.map(({ id }) => id)); };
     });

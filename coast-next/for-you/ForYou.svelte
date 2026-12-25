@@ -4,7 +4,7 @@
   import { Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, device, screen, watchDevice, type Featured, type NoteContent } from '../../coastal';
   import PartyChat from '../chat/PartyChat.svelte';
   import { Talk } from '../chat/talk.svelte';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import Progress from '../progress/Progress.svelte';
   import { goingOf, savedAtFirst, unseen } from '../progress/titles';
   import { Hub } from '../hub/sidebar.svelte';

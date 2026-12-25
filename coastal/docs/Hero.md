@@ -11,7 +11,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 | `place` | `'top' \| 'across' \| 'card'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and lifts like every card. Between the rows only pictures are shown, no trailers. |
 | `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
 | `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load. |
-| `hold` | `number` | `5` | How long a picture stays, before its trailer and after it, in seconds. |
+| `hold` | `number` | `lasts.glance` | How long a picture stays, before its trailer and after it, in seconds. |
 | `menu` | `Snippet` |  | `Cell`s, on a right click or a long press. The same ones as behind the More button in `actions`. |
 | `onopen` | `(title: Featured) => void` |  | What a press anywhere on it does, for one between the rows. The same as its main button. |
 | `onplace` | `(id: string, seconds: number) => void` |  | Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. |

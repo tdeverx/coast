@@ -220,7 +220,9 @@
   :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
   /* Glass is tinted in the glass itself. A fill and a line are tinted here, by the same steps. */
   :global(.coastal-surface:is([data-material='fill'], [data-material='line'], [data-material='glass'][data-lg-fallback]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
+  /* by hand: as many steps as being held down, see tokens/ink.css */
   :global(.coastal-surface[data-tinted]) { --deep: 3; }
+  /* by hand: one step less, as its colour adds to it */
   :global(.coastal-surface[data-tinted]:not([data-tinted=''])) { --deep: 2; }
   :global(.coastal-surface[data-tinted]:is(:disabled, [aria-disabled='true'], [aria-busy='true'])) { --deep: 1; }
 </style>
