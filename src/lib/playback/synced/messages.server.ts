@@ -128,7 +128,7 @@ export async function hideMessage(userId: string, id: string, messageId: string)
 }
 /** The only way a stored message is ever deleted. */
 export async function deleteMessage(actor: SessionUser | null, messageId: string) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people');
   const [row] = await getSql()`DELETE FROM synced_messages WHERE number=${storedNumber(messageId) ?? 0} RETURNING room_id`;
   if (!row) throw new AppError(404, 'Message not found.');
   publishRemoval(row.room_id, messageId);

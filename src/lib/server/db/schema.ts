@@ -95,6 +95,10 @@ export const users = pgTable(
     passwordHash: text('password_hash'),
     email: text('email'),
     role: text('role').$type<'admin' | 'user'>().notNull().default('user'),
+    /** The one admin who gets everywhere and whom nobody else changes. */
+    owner: boolean('owner').notNull().default(false),
+    /** The group whose access they have. Invite presets are the groups. */
+    groupId: uuid('group_id').references((): AnyPgColumn => invitePresets.id, { onDelete: 'set null' }),
     settings: jsonb('settings').$type<UserSettings>().notNull().default({}),
     accessDefaults: jsonb('access_defaults').$type<import('../../auth/invites').CoastAccess>().notNull().default({}),
     membershipExpiresAt: timestamp('membership_expires_at', { withTimezone: true }),
@@ -107,6 +111,9 @@ export const users = pgTable(
     index('users_account_order_idx').on(t.createdAt,t.id),
     index('users_membership_due_idx').on(t.membershipExpiresAt).where(sql`${t.membershipExpiresAt} is not null and ${t.membershipExpiredAt} is null`),
     check('users_role_check', sql`${t.role} in ('admin', 'user')`),
+    check('users_owner_check', sql`not ${t.owner} or (${t.role} = 'admin' and not ${t.disabled} and ${t.membershipExpiresAt} is null)`),
+    uniqueIndex('users_owner_unique').on(t.owner).where(sql`${t.owner}`),
+    index('users_group_idx').on(t.groupId).where(sql`${t.groupId} is not null`),
   ]
 );
 export const userPresence = pgTable('user_presence', {
@@ -1466,6 +1473,8 @@ export const invitePresets = pgTable('invite_presets', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   defaults: jsonb('defaults').$type<import('../../auth/invites').InviteDefaults>().notNull(),
+  /** What of Coast the people in the group get, by feature. Only what is named here is the group's to say. */
+  features: jsonb('features').$type<import('../../features').FeatureChoices>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('invite_presets_name_idx').on(sql`lower(${t.name})`)]);
@@ -1897,4 +1906,35 @@ export const trackingHashes = pgTable('tracking_hashes', {
   index('tracking_hash_children').on(t.userId,t.category,t.level,t.parent),
   index('tracking_hash_leaf').on(t.node).where(sql`${t.level} = 'leaf'`),
   index('tracking_hash_dirty').on(t.userId,t.category).where(sql`${t.digest} is null`),
+]);
+
+/** Something else than the group says, for one person, by right. With `until` it ends by itself. */
+export const accessExceptions = pgTable('access_exceptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  right: text('right').notNull(),
+  value: jsonb('value').notNull(),
+  /** What they had before, for someone without a group to go back to. */
+  back: jsonb('back'),
+  until: timestamp('until', { withTimezone: true }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, t => [
+  uniqueIndex('access_exceptions_one_idx').on(t.userId, t.right),
+  index('access_exceptions_due_idx').on(t.until).where(sql`${t.until} is not null`),
+]);
+/** What someone asked an admin for. Settled ones stay as the record of what was said. */
+export const accessAsks = pgTable('access_asks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  right: text('right').notNull(),
+  value: jsonb('value').notNull(),
+  why: text('why').notNull().default(''),
+  createdAt: createdAt(),
+  settledAt: timestamp('settled_at', { withTimezone: true }),
+  settledBy: uuid('settled_by').references(() => users.id, { onDelete: 'set null' }),
+  granted: boolean('granted'),
+}, t => [
+  index('access_asks_open_idx').on(t.createdAt).where(sql`${t.settledAt} is null`),
+  uniqueIndex('access_asks_one_open_idx').on(t.userId, t.right).where(sql`${t.settledAt} is null`),
 ]);

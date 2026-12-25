@@ -94,7 +94,7 @@ export class Hub {
   watch = (strip: () => boolean) => {
     this.#looked = Date.now();
     const seen = () => this.open || strip(), { social } = this.may();
-    const stops = [this.going.watch(seen), ...(social ? [this.friends.watch(seen)] : [])];
+    const stops = [this.going.watch(seen, () => this.open), ...(social ? [this.friends.watch(seen)] : [])];
     return () => stops.forEach((stop) => stop());
   };
 }

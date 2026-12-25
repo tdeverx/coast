@@ -13,6 +13,7 @@ import { hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, nextPath } from '#lib/int
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
 import {
+  getConfig,
   refreshDiagnosticConfig,
   withRequestConfig,
   withoutRequestConfig
@@ -55,6 +56,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   if (loginPreview && !dev) error(404, 'Not found');
   const session = loginPreview ? null : await authenticateSession(event.cookies.get(SESSION_COOKIE));
   if (session) {
+    // What the owner lets admins get to goes with the admin for the request, so every check of it is the same one.
+    if (session.user.role === 'admin' && !session.user.owner) session.user.areas = (await getConfig()).adminAreas;
     event.locals.user = session.user;
     event.locals.expiresAt = session.expiresAt;
     event.locals.linkedHomes = session.linkedHomes;

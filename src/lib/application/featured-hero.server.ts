@@ -8,7 +8,7 @@ import {changeConfig} from './configuration.server';
 
 /** Editorial selections keep their exact identity, including seasons and episodes. */
 export async function updateFeaturedHero(actor:SessionUser|null,input:unknown){
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   const {mediaId,featured}=v.parse(v.object({mediaId:v.pipe(v.string(),v.uuid()),featured:v.boolean()}),input);
   if(featured){
     const [target]=await getDb().select({kind:s.media.kind}).from(s.media).where(eq(s.media.id,mediaId));

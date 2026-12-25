@@ -49,7 +49,7 @@ async function presetServers(serverId?: string): Promise<InviteServer[]> {
 }
 
 export function inviteServers(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   return presetServers();
 }
 
@@ -67,7 +67,7 @@ async function resolveInviteDraft(draft: InviteDefaults, reviewedServer?: string
 }
 
 export async function inviteJellyfinAuthority(actor:SessionUser|null,connectionId:string) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   return inviteAuthority(connectionId);
 }
 
@@ -79,7 +79,7 @@ async function validateJellyfin(defaults: InviteDefaults) {
 }
 
 export async function saveInvitePreset(actor: SessionUser | null, raw: unknown) {
-  const admin = requireAdmin(actor);
+  const admin = requireAdmin(actor, 'people');
   const input = v.parse(v.strictObject({id:v.optional(uuid),name:presetName,defaults:inviteDraftSchema,serverId:v.optional(uuid)}),raw);
   const defaults = await resolveInviteDraft(input.defaults, input.serverId);
   await validateJellyfin(defaults);
@@ -94,7 +94,7 @@ export async function saveInvitePreset(actor: SessionUser | null, raw: unknown) 
 }
 
 export async function listInvitePresets(actor: SessionUser | null): Promise<{id:string; name:string; defaults:InviteDefaults; serverId:string|null}[]> {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   return getSql()<{id:string; name:string; defaults:InviteDefaults; serverId:string|null}[]>`
     select p.id,p.name,p.defaults,coalesce((p.defaults->>'serverId')::uuid,c.instance_id,i.id) as "serverId"
     from invite_presets p left join provider_connections c on c.id=(p.defaults->>'connectionId')::uuid
@@ -148,7 +148,7 @@ async function issueInvites(db: Db, userId: string, input: Issue, defaults: Invi
 }
 
 export async function createInvite(actor: SessionUser | null, raw: unknown) {
-  const admin = requireAdmin(actor);
+  const admin = requireAdmin(actor, 'people');
   const input = v.parse(v.strictObject({...issueFields,presetId:v.optional(uuid),defaults:v.optional(inviteDraftSchema),serverId:v.optional(uuid),
     provisionConnectionId:v.optional(uuid),folders:v.optional(v.array(v.string()),[])}),raw);
   const db = getSql();
@@ -165,7 +165,7 @@ export async function createInvite(actor: SessionUser | null, raw: unknown) {
 const statusValues = ['active','claimed','expired','revoked'] as const;
 const statusSql = (db: Db) => db`case when i.revoked_at is not null then 'revoked' when i.claim_count=i.max_uses then 'claimed' when i.expires_at<=now() then 'expired' else 'active' end`;
 export async function listInvites(actor: SessionUser | null, search: URLSearchParams = new URLSearchParams(), member = false) {
-  const user = member ? requireUser(actor) : requireAdmin(actor);
+  const user = member ? requireUser(actor) : requireAdmin(actor, 'people', 'view');
   const parsedStatus = v.safeParse(v.picklist(statusValues),search.get('status'));
   const status = parsedStatus.success ? parsedStatus.output : null;
   const failed = !member && search.get('status')==='setup-failed';
@@ -194,7 +194,7 @@ export async function listInvites(actor: SessionUser | null, search: URLSearchPa
 }
 
 export async function revokeInvite(actor: SessionUser | null, id: string, member = false) {
-  const user = member ? requireUser(actor) : requireAdmin(actor);
+  const user = member ? requireUser(actor) : requireAdmin(actor, 'people');
   await getSql().begin(async db => {
     const [row] = await db`update registration_invites set revoked_at=now() where id=${v.parse(uuid,id)}
       and revoked_at is null and claim_count<max_uses and (not ${member} or (member_issued and created_by=${user.id})) returning id`;
@@ -203,7 +203,7 @@ export async function revokeInvite(actor: SessionUser | null, id: string, member
 }
 
 export async function regenerateInvite(actor: SessionUser | null, id: string) {
-  const admin = requireAdmin(actor);
+  const admin = requireAdmin(actor, 'people');
   v.parse(uuid,id);
   const [{code,hash}] = await prepareCodes(1);
   return getSql().begin(async db => {
@@ -288,7 +288,7 @@ function claimSetupFailed(db:Db) {
 }
 
 export async function inviteClaims(actor: SessionUser | null, id: string, cursor: string | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   const before = cursor ? v.parse(uuid,cursor) : null;
   const db=getSql();
   const rows = await db<{id:string; username:string; userId:string|null; createdAt:Date; readyAt:Date|null; provisioning:string|null;failed:boolean}[]>`
@@ -359,7 +359,7 @@ export async function requestMemberInvite(actor:SessionUser|null, raw:unknown) {
 }
 
 export async function memberInviteGrant(actor:SessionUser|null, userId:string, raw:unknown) {
-  const admin=requireAdmin(actor);
+  const admin=requireAdmin(actor, 'people');
   const {presetId,limit,requestId,decision}=v.parse(v.strictObject({presetId:v.optional(v.nullable(uuid)),limit:v.optional(quota,3),
     requestId:v.optional(uuid),decision:v.optional(v.picklist(['approved','denied']))}),raw);
   await getSql().begin(async tx=>{
@@ -390,7 +390,7 @@ export async function memberInviteGrant(actor:SessionUser|null, userId:string, r
 }
 
 export async function inviteOverview(actor:SessionUser|null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   const db=getSql();
   const [funnel,audit,requests]=await Promise.all([
     db<{event:string;total:number}[]>`select event,count(*)::int as total from account_audit

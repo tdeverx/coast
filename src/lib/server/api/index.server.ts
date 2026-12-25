@@ -262,9 +262,9 @@ export const handler: RequestHandler = async (event) => {
       });
     }
     if (path[0] === 'missing' && method === 'GET') return Response.json(await missingDemand(uid,url));
-    if (path[0] === 'admin' && path[1] === 'demand' && method === 'GET') { requireAdmin(user); return Response.json(await adminDemand(url, request.signal)); }
+    if (path[0] === 'admin' && path[1] === 'demand' && method === 'GET') { requireAdmin(user, 'requests', 'view'); return Response.json(await adminDemand(url, request.signal)); }
     if(path[0]==='providers'&&path[2]==='source-preview'&&method==='GET')return Response.json(await previewSourceChange(uid,uuid(path[1]),'connection'));
-    if(path[0]==='providers'&&path[2]==='instance-source-preview'&&method==='GET'){requireAdmin(user);return Response.json(await previewSourceChange(uid,uuid(path[1]),'instance'));}
+    if(path[0]==='providers'&&path[2]==='instance-source-preview'&&method==='GET'){requireAdmin(user, 'services', 'view');return Response.json(await previewSourceChange(uid,uuid(path[1]),'instance'));}
     if (path[0] === 'heroes' && path.length === 1 && method === 'GET') {
       const ids = v.parse(
         v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(60)),

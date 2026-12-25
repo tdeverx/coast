@@ -6,8 +6,8 @@ import { AppError } from '#lib/server/security/errors.js';
 import { policyPages, selectSettings } from './sections.js';
 
 /** The same accounts the administrator settings pages let in. */
-function requireSettingsAdmin(actor: SessionUser | null) {
-  const user = requireAdmin(actor);
+function requireSettingsAdmin(actor: SessionUser | null, area: 'server' | 'services') {
+  const user = requireAdmin(actor, area, 'view');
   if (user.access?.libraryOnly) throw new AppError(403, 'This page requires Coast admin access.');
   return user;
 }
@@ -22,13 +22,13 @@ const systemFields = [
 
 /** What the policy, logging and developer pages edit, for an interface that has no page load for them. */
 export async function systemSettings(actor: SessionUser | null): Promise<SystemSettings> {
-  requireSettingsAdmin(actor);
+  requireSettingsAdmin(actor, 'server');
   return selectSettings(await getConfig(), systemFields) as SystemSettings;
 }
 
 /** Every configured service, switched off or not, and which optional ones can be added. */
 export async function integrationSettings(actor: SessionUser | null) {
-  const user = requireSettingsAdmin(actor);
+  const user = requireSettingsAdmin(actor, 'services');
   const [features, providers] = await Promise.all([
     getConfig().then(config => sharedProviderFeatures(config)),
     listProviders(user.id, true),

@@ -45,10 +45,11 @@ export class Going {
     if (streams.status === 'fulfilled') this.watching = streams.value?.active;
     this.failed = [rooms, asked, streams].some(({ status }) => status === 'rejected');
   };
-  /** Reads it now and every half minute for as long as `seen` says someone can see it. Gives back how to stop. */
-  watch = (seen: () => boolean) => {
+  /** Reads it now and every half minute for as long as `seen` says someone can see it, and every ten seconds while `close` says they are looking right at it, so an invite does not wait. Gives back how to stop. */
+  watch = (seen: () => boolean, close: () => boolean = () => false) => {
     void this.read();
-    const clock = setInterval(() => { if (!document.hidden && seen()) void this.read(); }, 30_000);
+    let ticks = 0;
+    const clock = setInterval(() => { ticks += 1; if (!document.hidden && (close() || ticks % 3 === 0 && seen())) void this.read(); }, 10_000);
     return () => { clearInterval(clock); this.#reading?.abort(); };
   };
 

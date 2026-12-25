@@ -220,7 +220,7 @@ export async function homeAccessScope(ownerId:string, db=getSql()):Promise<HomeA
 
 async function managedOwner(actor:SessionUser,adminOwner?:string) {
   if (!adminOwner) return actor;
-  requireAdmin(actor);
+  requireAdmin(actor, 'people');
   const [owner] = await getSql()`SELECT * FROM users WHERE id=${checked(uuid,adminOwner)} AND NOT disabled`;
   if (!owner) throw new AppError(404,'Household owner not found.');
   return publicUser(owner);

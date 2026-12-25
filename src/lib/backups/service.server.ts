@@ -54,7 +54,7 @@ async function saveValue(database: SQL, key: string, value: BackupPolicy | Job) 
 }
 
 export async function backupStatus(actor: SessionUser | null): Promise<BackupStatus> {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   const { policy, job } = await readState(getSql());
   return {
     available: Boolean(backupDatabase()), policy, state: job.state,
@@ -63,7 +63,7 @@ export async function backupStatus(actor: SessionUser | null): Promise<BackupSta
 }
 
 export async function configureBackups(actor: SessionUser | null, body: unknown) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   if (!backupDatabase()) throw new AppError(409, 'Backups require Coast’s bundled PostgreSQL.');
   const policy = v.parse(policySchema, body);
   try {
@@ -85,7 +85,7 @@ export async function configureBackups(actor: SessionUser | null, body: unknown)
 }
 
 export async function queueBackup(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   if (!backupDatabase()) throw new AppError(409, 'Backups require Coast’s bundled PostgreSQL.');
   await getSql().begin(async (database) => {
     const [lock] = await database`select pg_try_advisory_xact_lock(hashtextextended(${lease}, 0)) as acquired`;

@@ -233,7 +233,7 @@ export async function markNotification(
 }
 
 export async function broadcast(actor: SessionUser | null, input: unknown) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   const message = v.parse(
     v.object({
       title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(160)),
@@ -259,11 +259,11 @@ export async function broadcast(actor: SessionUser | null, input: unknown) {
 }
 
 export async function listDiagnostics(actor: SessionUser | null, limit = 100) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   return diagnosticStore.recent(Math.max(1, Math.min(500, limit)));
 }
 export async function systemHealth(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   const started = Date.now();
   await getSql()`SELECT 1`;
   const latencyMs = Date.now() - started;

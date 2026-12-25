@@ -19,6 +19,7 @@ const config: CoastConfig = {
   cacheTmdbArtwork:true, cacheServerArtwork:true, metadataSource:'local-preferred',
   notificationLevel:'normal', allowNotificationSilencing:true,
   subtitleDefault:'preferred', subtitleLanguages:['en'], enableTrakt:true, enableRequests:true,
+  adminAreas:{people:'change',requests:'change',automations:'change',services:'change',server:'change'}, adminsMakeAdmins:false,
 };
 const settings = { profile:{displayName:'Alex'}, featurePermissions:{homeProfiles:true,analyticsDashboard:true} };
 const user = { id, username:'alex', email:null, role:'admin' as const, settings };

@@ -10,7 +10,25 @@ import { listBenchmarks, startBenchmark } from '#lib/benchmarks/service.server.j
 export async function handleAdmin(context: ApiContext): Promise<Response | undefined> {
  const { user, path, method, body, url } = context;
  let result: unknown;
- if (path[0] === 'admin') {
+ if (path[0] === 'access' && path[1] === 'asks' && path.length === 2) {
+      const people = await import('#lib/server/auth/people.server.js');
+      result = method === 'POST' ? await people.askAccess(user, body) : method === 'GET' ? await people.ownAsks(user) : undefined;
+      if (result === undefined) throw new AppError(404, 'Action not found.');
+ } else if (path[0] === 'admin' && ['people', 'groups', 'areas', 'owner', 'asks'].includes(path[1])) {
+      requireAdmin(user);
+      const people = await import('#lib/server/auth/people.server.js'), [, at, id, more, last] = path;
+      if (at === 'people' && path.length === 2 && method === 'GET') result = await people.people(user);
+      else if (at === 'people' && path.length === 3 && method === 'GET') result = await people.person(user, id);
+      else if (at === 'people' && path.length === 4 && more === 'group' && method === 'POST') result = await people.moveToGroup(user, id, body);
+      else if (at === 'people' && path.length === 4 && more === 'exceptions' && method === 'POST') result = await people.setException(user, id, body);
+      else if (at === 'people' && path.length === 5 && more === 'exceptions' && method === 'DELETE') result = await people.dropException(user, id, last);
+      else if (at === 'groups' && path.length === 2 && method === 'POST') result = await people.saveGroup(user, body);
+      else if (at === 'groups' && path.length === 3 && method === 'DELETE') result = await people.deleteGroup(user, id);
+      else if (at === 'areas' && path.length === 2 && method === 'POST') result = await people.saveAdminAreas(user, body);
+      else if (at === 'owner' && path.length === 2 && method === 'POST') result = await people.handOver(user, body);
+      else if (at === 'asks' && path.length === 3 && method === 'POST') result = await people.settleAsk(user, id, body);
+      else throw new AppError(404, 'Action not found.');
+ } else if (path[0] === 'admin') {
       requireAdmin(user);
       if (path[1] === 'taste-score' && path.length === 2 && method === 'GET')
         return itemTasteResponse(context, 'recalculate');
@@ -19,6 +37,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (path[1] === 'users' && path.length === 2 && method === 'POST')
         result = await createUser(user, body);
       else if (path[1] === 'users' && path.length === 4 && path[3] === 'features' && method === 'GET') {
+        requireAdmin(user, 'people', 'view');
         const [member] = await getSql()<Pick<import('#lib/server/db/schema.js').UserSettings,'featurePermissions'|'features'>[]>`select
           settings->'featurePermissions' as "featurePermissions", settings->'features' as features from users where id=${uuid(path[2])}`;
         if (!member) throw new AppError(404, 'Account not found.');

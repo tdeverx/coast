@@ -855,6 +855,13 @@
       "when": 1798206708249,
       "tag": "0122_party_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798214546045,
+      "tag": "0123_owner_and_groups",
+      "breakpoints": true
     }
   ]
 }

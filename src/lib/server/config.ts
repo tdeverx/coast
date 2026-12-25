@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { metadataSourceSchema } from '#lib/catalogue/metadata/resolve.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
+import { adminAreas, adminLevels, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
 import { administratorFeatures, type FeatureChoices, type FeaturePermissions } from '#lib/features.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { diagnosticLevels } from '../diagnostics';
@@ -46,6 +47,10 @@ export const configSchema = v.object({
   subtitleLanguages: v.array(v.string()),
   enableTrakt: v.boolean(),
   enableRequests: v.boolean(),
+  /** What admins get to, set by the owner. */
+  adminAreas: v.optional(v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>), openAreas),
+  /** Whether admins may make a member an admin as well. */
+  adminsMakeAdmins: v.optional(v.boolean(), false),
 });
 export type CoastConfig = v.InferOutput<typeof configSchema>;
 export const defaultConfig: CoastConfig = {
@@ -82,6 +87,8 @@ export const defaultConfig: CoastConfig = {
   subtitleLanguages: ['en'],
   enableTrakt: true,
   enableRequests: true,
+  adminAreas: openAreas,
+  adminsMakeAdmins: false,
 };
 
 type ConfigDatabase = ReturnType<typeof getSql> | Pick<Database, 'execute'>;

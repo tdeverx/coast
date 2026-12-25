@@ -1,7 +1,7 @@
 import { pruneAvatars } from '#lib/core/profile/avatar-storage.server.js';
 import { canViewAnalytics } from '#lib/analytics/access.js';
 import { logDiagnostic, classifyFailure } from '#lib/server/diagnostics/index.js';
-import { hasWithdrawnFeatures, type Feature } from '#lib/features.js';
+import { hasWithdrawnFeatures, type Feature, type FeaturePermissions } from '#lib/features.js';
 import { invalidateFeatureSubject } from '#lib/server/config.js';
 import { queueFeatureTransition } from '#lib/application/feature-transition.server.js';
 import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '#lib/server/features.js';
@@ -16,6 +16,7 @@ import { and, eq } from 'drizzle-orm';
 import { getDb, getSql } from '../db';
 import { users, providerConnections, providerInstances, type UserSettings } from '../db/schema';
 import { getConfig } from '../config';
+import { levelOf, mayChange, mayMakeAdmin, reaches, type AdminArea, type AdminAreas, type AdminLevel } from '#lib/auth/admin-areas.js';
 import { AppError } from '../security/errors';
 import { cardPlacesSchema } from '../../card-places';
 
@@ -26,6 +27,10 @@ export interface SessionUser {
   role: 'admin' | 'user';
   settings: UserSettings;
   access?: CoastAccess;
+  /** The one admin who gets everywhere and whom nobody else changes. */
+  owner?: boolean;
+  /** For an admin who is not the owner, on a request: what the owner lets admins get to. */
+  areas?: AdminAreas;
 }
 export interface SessionResult {
   user: SessionUser;
@@ -83,7 +88,7 @@ export function randomToken() {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 }
 export function publicUser(
-  row: Pick<typeof users.$inferSelect, 'id' | 'username' | 'email' | 'role' | 'settings'> & {access_defaults?: CoastAccess}
+  row: Pick<typeof users.$inferSelect, 'id' | 'username' | 'email' | 'role' | 'settings'> & {access_defaults?: CoastAccess; owner?: boolean}
 ): SessionUser {
   return {
     id: row.id,
@@ -92,6 +97,7 @@ export function publicUser(
     role: row.role,
     settings: row.settings || {},
     access: row.access_defaults,
+    ...(row.owner && { owner: true }),
   };
 }
 export function requireUser(actor: SessionUser | null | undefined): SessionUser {
@@ -99,10 +105,34 @@ export function requireUser(actor: SessionUser | null | undefined): SessionUser 
     throw new AppError(401, 'Your session has expired. Sign in to continue.', 'session_expired');
   return actor;
 }
-export function requireAdmin(actor: SessionUser | null | undefined): SessionUser {
+/** An admin, and with an area one who gets far enough into it. Work Coast does by itself carries no areas and is not held back. */
+export function requireAdmin(actor: SessionUser | null | undefined, area?: AdminArea, level: AdminLevel = 'change'): SessionUser {
   const user = requireUser(actor);
   if (user.role !== 'admin') throw new AppError(403, 'Coast Administrator access is required.', 'coast_admin_required');
+  if (area && !user.owner && user.areas && !reaches(user.areas[area], level))
+    throw new AppError(403, level === 'view' ? 'The owner has closed this part of Coast for admins.' : 'Only the owner changes this part of Coast.', 'coast_owner_required');
   return user;
+}
+
+/** An admin who gets far enough into an area. The owner gets everywhere; what the others get to is the owner's to say. */
+export async function requireArea(actor: SessionUser | null | undefined, area: AdminArea, level: AdminLevel = 'change'): Promise<SessionUser> {
+  const admin = requireAdmin(actor);
+  if (admin.owner) return admin;
+  const { adminAreas } = await getConfig();
+  if (!reaches(levelOf(admin, adminAreas, area), level))
+    throw new AppError(403, level === 'view' ? 'The owner has closed this part of Coast for admins.' : 'Only the owner changes this part of Coast.', 'coast_owner_required');
+  return admin;
+}
+/** Someone who may change that account. Only the owner changes an admin, and nobody changes the owner here. */
+async function requireChangeOf(actor: SessionUser | null | undefined, whom: { role: string; owner?: boolean }): Promise<SessionUser> {
+  const admin = await requireArea(actor, 'people');
+  if (whom.owner) throw new AppError(409, 'This is the server’s owner. Hand the server over first.', 'coast_owner_required');
+  if (!mayChange(admin, (await getConfig()).adminAreas, whom)) throw new AppError(403, 'Only the owner changes an admin.', 'coast_owner_required');
+  return admin;
+}
+async function requireMakesAdmins(admin: SessionUser) {
+  const config = await getConfig();
+  if (!mayMakeAdmin(admin, config.adminAreas, config.adminsMakeAdmins)) throw new AppError(403, 'Only the owner makes an admin.', 'coast_owner_required');
 }
 
 export async function setupState() {
@@ -132,7 +162,7 @@ export async function createFirstAdmin(input: unknown): Promise<SessionResult> {
     const [count] = await sql`SELECT EXISTS (SELECT 1 FROM users) AS exists`;
     if (count.exists) throw new AppError(409, 'Coast has already been set up.');
     const [row] =
-      await sql`INSERT INTO users (username, password_hash, email, role, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', ${{profile:{displayName:account.displayName??account.username}}}::jsonb) RETURNING *`;
+      await sql`INSERT INTO users (username, password_hash, email, role, owner, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', true, ${{profile:{displayName:account.displayName??account.username}}}::jsonb) RETURNING *`;
     return publicUser(row);
   });
   return newSession(user);
@@ -163,6 +193,7 @@ export async function verifyPassword(input: unknown, clientKey: string): Promise
 
 type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settings'> & {
   id: string;
+  owner: boolean;
   user_id: string;
   access_defaults: CoastAccess;
   token_hash: string;
@@ -183,7 +214,7 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
 async function readSessionSnapshot(sql: SQL, tokenHash: string) {
   const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
     s.last_seen_at, s.home_picker, s.home_profile_id, s.home_owner_verified,
-    u.username, u.email, u.role, u.settings, u.access_defaults,
+    u.username, u.email, u.role, u.owner, u.settings, u.access_defaults,
     case when s.home_picker or s.home_profile_id is not null then
       coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
         and u.access_defaults->>'libraryOnly' is distinct from 'true' end as home_enabled,
@@ -210,7 +241,7 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
     return null;
   const user = session.active_member_id ? publicUser({
     id: session.active_member_id, username: session.member_username, email: session.member_email,
-    role: 'user', settings: session.member_settings, access_defaults: session.member_access,
+    role: 'user', owner: false, settings: session.member_settings, access_defaults: session.member_access,
   }) : owner;
   return { user, sessionId: session.id, expiresAt, home: {
     sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
@@ -258,8 +289,9 @@ export async function logout(token: string | undefined) {
 }
 
 export async function createUser(actor: SessionUser | null, input: unknown): Promise<SessionUser> {
-  requireAdmin(actor);
+  const admin = await requireArea(actor, 'people');
   const account = v.parse(createAccountSchema, input);
+  if (account.role === 'admin') await requireMakesAdmins(admin);
   const passwordHash = await Bun.password.hash(account.password, {
     algorithm: 'argon2id',
     memoryCost: 19456,
@@ -301,7 +333,7 @@ export async function updatePassword(
 }
 
 export async function listUsers(actor: SessionUser | null, before:string|null = null, memberId?: string) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   const parsed=v.safeParse(v.pipe(v.string(),v.uuid()),before);
   const cursor=parsed.success ? parsed.output : null;
   const rows=await getSql()<{
@@ -330,8 +362,9 @@ export async function deleteUser(actor: SessionUser | null, userId: string): Pro
     throw new AppError(400, 'You cannot delete your current administrator account.');
   const previousAvatar=await getSql().begin(async (sql) => {
     await sql`SELECT pg_advisory_xact_lock(73001602)`;
-    const [target] = await sql`SELECT id, role, disabled, settings#>>'{profile,avatar}' AS avatar FROM users WHERE id = ${userId} FOR UPDATE`;
+    const [target] = await sql<{id:string;role:string;owner:boolean;disabled:boolean;avatar:string|null}[]>`SELECT id, role, owner, disabled, settings#>>'{profile,avatar}' AS avatar FROM users WHERE id = ${userId} FOR UPDATE`;
     if (!target) throw new AppError(404, 'Account not found.');
+    await requireChangeOf(admin, target);
     if (target.role === 'admin' && !target.disabled) {
       const [count] =
         await sql`SELECT count(*)::int AS total FROM users WHERE role = 'admin' AND disabled = FALSE`;
@@ -381,6 +414,10 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     await transaction`SELECT pg_advisory_xact_lock(73001602)`;
     const [target] = await transaction`SELECT * FROM users WHERE id = ${userId} FOR UPDATE`;
     if (!target) throw new AppError(404, 'Account not found.');
+    // Your own email is yours to change; everything else about an account follows who may change whom.
+    if (admin.id !== userId) await requireChangeOf(admin, target);
+    else if (target.owner && (patch.role === 'user' || patch.disabled)) throw new AppError(409, 'This is the server’s owner. Hand the server over first.', 'coast_owner_required');
+    if (patch.role === 'admin' && target.role !== 'admin') await requireMakesAdmins(admin);
     const role = patch.role ?? target.role;
     const disabled = patch.disabled ?? target.disabled;
     if (target.role === 'admin' && !target.disabled && (role !== 'admin' || disabled)) {
@@ -511,8 +548,10 @@ async function closeWithdrawnHome(tx: ReturnType<typeof getSql>,ownerId:string) 
       ${{sessionId:session.id,event:'stop',positionSeconds:session.position_seconds,paused:true,_jobPurpose:'playback'}}::jsonb)`;
 }
 
+/** A permission can also be taken away again with null, which leaves the answer to the server. */
+const featureGrantsSchema = v.partial(v.strictObject(Object.fromEntries(Object.keys(featureChoicesSchema.entries).map(key => [key, v.nullable(v.boolean())])) as Record<Feature, v.NullableSchema<v.BooleanSchema<undefined>, undefined>>));
 const memberFeaturesSchema = v.strictObject({
-  permissions: v.optional(featureChoicesSchema, {}),
+  permissions: v.optional(featureGrantsSchema, {}),
   preferences: v.optional(featureChoicesSchema, {}),
 });
 
@@ -521,14 +560,15 @@ export async function updateMemberFeatures(actor: SessionUser | null, userId: st
   const { permissions, preferences } = v.parse(memberFeaturesSchema, input);
   const result = await getSql().begin(async tx => {
     await tx`select pg_advisory_xact_lock_shared(hashtextextended('coast:configuration',0))`;
-    const [current] = await tx<{role:SessionUser['role'];settings:UserSettings;access:CoastAccess}[]>`select role,settings,access_defaults as access from users where id=${userId} for update`;
+    const [current] = await tx<{role:SessionUser['role'];owner:boolean;settings:UserSettings;access:CoastAccess}[]>`select role,owner,settings,access_defaults as access from users where id=${userId} for update`;
     if (!current) throw new AppError(404, 'Account not found.');
+    if (admin.id !== userId) await requireChangeOf(admin, current);
     const before = await getFeatureConfig(userId, tx);
     if ((permissions.analyticsDashboard || preferences.analyticsDashboard) && !canViewAnalytics(current)) {
       throw new AppError(403, 'Only Coast administrators can use the analytics dashboard.', 'feature_disabled');
     }
     const config = await getConfig(tx);
-    const featurePermissions = { ...current.settings.featurePermissions, ...permissions };
+    const featurePermissions = Object.fromEntries(Object.entries({ ...current.settings.featurePermissions, ...permissions }).filter(([, granted]) => granted !== null)) as FeaturePermissions;
     const features = { ...current.settings.features, ...preferences };
     for (const key of Object.keys(permissions) as Feature[]) {
       if (permissions[key] === true && features[key] === undefined && !userFeatureGrant(config, current, key)) features[key] = false;

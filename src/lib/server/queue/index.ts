@@ -694,7 +694,7 @@ export function stopQueueWorker() {
 }
 
 export async function listActions(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   const limits = {running: 20, pending: 100, failed: 30, succeeded: 40, cancelled: 10};
   const states = ['running','pending','failed','succeeded','cancelled'] as const;
   const db=getSql();
@@ -780,7 +780,7 @@ function jobAttentionSql(action:string){
  * per service/task. Counts cover every current-generation job, not the recent
  * individual-job sample used by diagnostics. */
 export async function listTaskActions(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   const db = getSql();
   const scope = db.unsafe(taskInstanceSql('outbox_actions','provider_connections'));
   const current = db.unsafe(currentTaskGenerationSql('outbox_actions','provider_connections'));
