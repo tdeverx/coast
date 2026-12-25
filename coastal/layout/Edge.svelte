@@ -22,7 +22,7 @@
     by?: 'slide' | 'focus';
     /** Darkens along with the blur, for text to stand on. */
     shade?: boolean;
-    /** Along a side whose `Side` has its `half` out: the blur and its dark reach twice as far in, on the same curve. Without it they end where they always do, and the half stands on the page as it is. */
+    /** Along a side whose `Side` has its `half` out: the blur and its dark begin a column further in, on the same curve, so the half stands on what the side stood on, and the side on all of it. Without it they end where they always do, and the half stands on the page as it is. */
     further?: boolean;
     /** For what stands above the player, along the bottom. */
     above?: boolean;
@@ -43,8 +43,8 @@
   /** The dark carries these itself: glass reads what stands in it anew when that is written to, not when something around it is. */
   const whole = () => part('--whole', () => here, 'push');
   /** How far it goes on past the screen, in px. */
-  let over = $state(0), deep = $state(0), beside = $state(0);
-  const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; beside = within && falloff ? parseFloat(getComputedStyle(node).paddingInlineStart) || 0 : 0; }, node);
+  let over = $state(0), deep = $state(0), beside = $state(0), column = $state(0), out = $state(0);
+  const measure = (node: HTMLElement) => resized(() => { const style = getComputedStyle(node); over = parseFloat(style.getPropertyValue('--space-section')) || 0; column = (parseFloat(style.getPropertyValue('--size-panel')) || 0) + (parseFloat(style.getPropertyValue('--space-gap')) || 0); deep = sliver?.clientWidth ?? 0; beside = within && falloff ? parseFloat(getComputedStyle(node).paddingInlineStart) || 0 : 0; }, node);
   let sliver = $state<HTMLElement>();
   /** Closed, it is no wider than the sliver, so no more than that is drawn. */
   const closed = $derived(rail !== undefined && !share && !here);
@@ -53,10 +53,10 @@
   $effect.pre(() => { if (shown) last = art; });
 </script>
 
-<div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)} {@attach side && follow('--further', () => Number(further), 'push', '')}>
+<div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)} {@attach side && part('--further', () => further, 'push', { hear: (now) => (out = Math.min(1, Math.max(0, now))) })}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
-  <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
+  <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over: over + out * column, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
     {#if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
     {:else if shade}<div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div>{/if}
@@ -65,7 +65,7 @@
 </div>
 
 <style>
-  .edge { --stands: 0px; --here: 1; --whole: 1; --rail: 0; --further: 0; --wide: calc((1 + var(--further)) * var(--reach-side) + var(--space-section)); --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+  .edge { --stands: 0px; --here: 1; --whole: 1; --rail: 0; --further: 0; --flat: calc(var(--further) * (var(--size-panel) + var(--space-gap))); --full: calc(var(--space-section) + var(--flat)); --wide: calc(var(--reach-side) + var(--full)); --most: calc(var(--reach-blur) + var(--stands)); position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
   /* It goes on past the screen as far as everything else that a blur has to see there, so it never ends in sight, also when the spring lands. */
   [data-at='top'] { inset-block: calc(-1 * var(--space-section)) auto; height: calc(var(--most) + var(--space-section)); translate: 0 -100%; }
   [data-at='bottom'] { inset-block: auto calc(-1 * var(--space-section)); height: calc(var(--most) + var(--space-section)); translate: 0 100%; }
@@ -95,12 +95,12 @@
   /* Only as far as the screen goes, so all of its curve is in sight, whatever its size. Past that it stays as strong as it is at the edge. */
   [data-at='bottom'] :is(.art, .dark) { bottom: var(--space-section); }
   [data-at='top'] :is(.art, .dark) { top: var(--space-section); }
-  [data-at='right'] .dark { right: var(--space-section); }
-  [data-at='left'] .dark { left: var(--space-section); }
+  [data-at='right'] .dark { right: var(--full); }
+  [data-at='left'] .dark { left: var(--full); }
   [data-at='bottom'] .past { inset: calc(100% - var(--space-section)) 0 0; }
   [data-at='top'] .past { inset: 0 0 calc(100% - var(--space-section)); }
-  [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--space-section)); }
-  [data-at='left'] .past { inset: 0 calc(100% - var(--space-section)) 0 0; }
+  [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--full)); }
+  [data-at='left'] .past { inset: 0 calc(100% - var(--full)) 0 0; }
   /* It shows through the dark, so words can be read on any picture. */
   img { opacity: var(--opacity-shade); display: block; width: 100%; height: 100%; object-fit: cover; }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
