@@ -17,7 +17,7 @@ export const catalogue: Record<Id, { name: string; icon: IconName; sizes: Size[]
   split: { name: 'What it was', icon: 'layers', sizes: ['wide'] }, pick: { name: 'Pick for me', icon: 'shuffle', sizes: ['big', 'small'] }, rates: { name: 'How you rate', icon: 'star', sizes: ['big'] },
   record: { name: 'Hollow Tide', icon: 'headphones', sizes: ['big', 'small'] }, month: { name: 'Your month', icon: 'calendar', sizes: ['big'] }, year: { name: 'Your year', icon: 'history', sizes: ['wide'] },
   rings: { name: 'Your rings', icon: 'orbit', sizes: ['small', 'big'] }, run: { name: 'Kestrel Station', icon: 'film', sizes: ['wide'] }, plan: { name: 'Plan the week', icon: 'checklist', sizes: ['big'] },
-  finish: { name: 'Finish Emberline', icon: 'gamepad', sizes: ['wide'] }, taste: { name: 'Closest taste', icon: 'friends', sizes: ['wide', 'small'] }, coin: { name: 'Opening Night', icon: 'sparkle', sizes: ['small'] },
+  finish: { name: 'Finish Emberline', icon: 'gamepad', sizes: ['wide'] }, taste: { name: 'Closest taste', icon: 'friends', sizes: ['big', 'small'] }, coin: { name: 'Opening Night', icon: 'sparkle', sizes: ['small'] },
 };
 export const ids = Object.keys(catalogue) as Id[];
 const item = (id: Id, more: Partial<WallItem> = {}): WallItem => ({ id, ...shapes[catalogue[id].sizes[0]], ...more });
@@ -37,6 +37,15 @@ export const reaches = [{ value: 'further', label: 'Under them' }, { value: 'sam
 const kept = (name: string) => { try { return localStorage.getItem(`coast-${name}`); } catch { return null; } };
 const keep = (name: string, value: string) => { try { localStorage.setItem(`coast-${name}`, value); } catch { /* It only lasts as long as the page then. */ } };
 
+/** The half as it was left, if what was kept still names widgets and sizes there are. */
+const arranged = (): WallItem[] | undefined => {
+  try {
+    const was: unknown = JSON.parse(kept('wall') ?? 'null');
+    if (!Array.isArray(was)) return;
+    const seen = new Set<string>();
+    return was.flatMap((one) => { const [id, size] = Array.isArray(one) ? one : []; if (!(id in catalogue) || !(size in shapes) || seen.has(id)) return []; seen.add(id); return [{ id, ...shapes[size as Size] }]; });
+  } catch { return; }
+};
 export class Stats {
   #pointed = $state<number>();
   /** The day everything is turned to: the one pointed at, or else the one open in the sidebar. Without either it is as it is today. */
@@ -55,9 +64,12 @@ export class Stats {
   #reach = $state<Reach>(kept('reach') === 'same' ? 'same' : 'further');
   get reach() { return this.#reach; }
   set reach(reach) { this.#reach = reach; keep('reach', reach); }
-  wall = $state.raw<WallItem[]>(order.map((id) => item(id)));
+  /** What is in the half, in its order and sizes. It stays as someone left it. */
+  #wall = $state.raw<WallItem[]>(arranged() ?? order.map((id) => item(id)));
+  get wall() { return this.#wall; }
+  set wall(wall) { this.#wall = wall; keep('wall', JSON.stringify(wall.map((one) => [one.id, one.tall ? 'big' : one.wide > HALF ? 'wide' : 'small']))); }
   /** The ones on the Stats page. The calendar's have a page of their own. */
-  whole = $state.raw<WallItem[]>([{ id: 'week', wide: 620, tall: true }, { id: 'clock', wide: 420, tall: true }, { id: 'year', wide: 1100 }, { id: 'split', wide: 460 }, { id: 'rates', wide: 620, tall: true }, { id: 'record', wide: 440, tall: true }, { id: 'rings', wide: 440, tall: true }, { id: 'finish', wide: 560 }, { id: 'run', wide: 560 }, { id: 'pick', wide: 620, tall: true }, { id: 'taste', wide: 420, tall: true }, { id: 'sheet', wide: 300 }, { id: 'coin', wide: 300 }]);
+  whole = $state.raw<WallItem[]>([{ id: 'week', wide: 620, tall: true }, { id: 'clock', wide: 420, tall: true }, { id: 'year', wide: 1100 }, { id: 'split', wide: 460 }, { id: 'rates', wide: 620, tall: true }, { id: 'record', wide: 440, tall: true }, { id: 'rings', wide: 440, tall: true }, { id: 'finish', wide: 560 }, { id: 'run', wide: 560 }, { id: 'pick', wide: 620, tall: true }, { id: 'taste', wide: 420, tall: true }, { id: 'sheet', wide: 300, tall: true }, { id: 'coin', wide: 300 }]);
   /** The few in the sidebar itself. */
   few = $state.raw<WallItem[]>([{ id: 'week', ...shapes.wide }, item('clock'), item('sheet'), item('split')]);
   /** Which of the picks is in sight. */
