@@ -10,7 +10,7 @@
   import { Hub } from '../hub/sidebar.svelte';
   import Calendar from './Calendar.svelte';
   import Chart from './Chart.svelte';
-    import Detail from './Detail.svelte';
+  import Detail from './Detail.svelte';
   import { catalogue, Stats, type Full, type Id, type View } from './stats.svelte';
   import { table } from './tables';
 
@@ -63,10 +63,11 @@
 
 {#snippet bar()}<Dock at="top" leave={hub.rest} shown={!hub.over}>{#snippet start()}<Segmented label="Where" options={places} bind:value={() => stats.page, go} />{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open && !hub.canvas} further={stats.halved && stats.reach === 'further'} />{/snippet}
+<!-- On a phone the new ones come before everything, while they are being looked at. Joining something from them then also adds its row below them, not above, so nothing moves away from the finger. -->
 {#snippet rows()}<Stack>
+  {#if stats.inside && stats.fresh.length}<Wall label="New widgets" title="New" still items={stats.fresh}>{#snippet children(item)}<Chart {stats} id={item.id as Id} />{/snippet}</Wall>{/if}
   <Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />
   {#if stats.inside}
-    {#if stats.fresh.length}<Wall label="New widgets" title="New" still items={stats.fresh}>{#snippet children(item)}<Chart {stats} id={item.id as Id} />{/snippet}</Wall>{/if}
     <Stack gap="nest"><Stack across spread><Link label="Your stats" href="#stats" /><Link label="Calendar" href="#calendar" /></Stack><Wall label="Widgets" still items={stats.few}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall></Stack>
   {/if}
   {#if hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}

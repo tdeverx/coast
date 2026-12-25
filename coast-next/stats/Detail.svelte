@@ -22,7 +22,7 @@
     if (id === 'split') return { title: at === undefined ? 'This week' : `${split[at].name}, this week`, notes: at === undefined ? split.filter(({ most }) => most[0]).map(({ name, value, most }) => note(name, most[0].name, `${name}, ${nice(value)}`, most[0].art)) : made(split[at].most) };
     if (id === 'fits') { const span = times.find(({ value }) => value === stats.time)!; return { title: `Fits in ${span.long.toLowerCase()}`, notes: carry.filter(({ minutes }) => minutes <= span.minutes).map(({ id, name, minutes }) => note(id, name, `${nice(minutes)} left, done by ${doneBy(minutes)}`, titleOf(id).tall)) }; }
     if (id === 'coming') return { title: 'You asked for', notes: asked.map(({ id, name, line, art }) => note(id, name, line, art)) };
-    if (id === 'then') return { title: 'Looking back', notes: back.map(({ id, name, when, line }) => note(id, name, `${when}. ${line}`, titleOf(id).tall)) };
+    if (id === 'then') return { title: 'Looking back', notes: back.map(({ id, name, when, line }) => note(id, name, `${when}, ${line}`, titleOf(id).tall)) };
     if (id === 'coin') return { title: 'Earned with', notes: [note('ferry', 'Night Ferry', 'Watched the night it came out', titleOf('night-ferry').tall)] };
     return undefined;
   });
