@@ -1,0 +1,28 @@
+/* How much of the ink there is, for text and icons alike. Six levels, each with one job, and nothing else is let through:
+   whole    100%  what you read and cannot press, and what is in the colour of the tint it stands on
+   over      80%  pointed at, reached by keyboard, or on. As much as leaves room for the shimmer to make it whole
+   rest      70%  anything you can press
+   press     60%  held down, and a little out of focus
+   quiet     60%  the line under something, never more than what it stands in
+   off       40%  cannot be used now, is busy, or another one beside it is picked
+   What can be pressed says which with `data-ink` (`inkOf` in materials/answer.svelte.ts). Each text and icon (`data-share`) lets its own ink through,
+   so levels never pile up when things nest, and a picture or glass in between keeps all of itself. */
+:root { --share: 100%; --share-quiet: var(--opacity-shade); --soft: none; }
+[data-ink] { --share-quiet: min(var(--share), var(--opacity-shade)); --soft: none; }
+[data-ink='whole'] { --share: 100%; }
+[data-ink='over'] { --share: calc(100% - var(--opacity-shimmer)); }
+[data-ink='rest'] { --share: var(--opacity-rest); }
+[data-ink='press'] { --share: var(--opacity-shade); --soft: blur(var(--blur-press)); }
+[data-ink='off'] { --share: var(--opacity-off); }
+
+/* How far what is pressed answers, in steps of `--opacity-hover` (`useAnswer`). A piece puts `data-tint` on what is tinted and never counts for itself. */
+[data-answer='0'] { --steps: 0; }
+[data-answer='1'] { --steps: 1; }
+[data-answer='2'] { --steps: 2; }
+[data-answer='3'] { --steps: 3; }
+/* The tint itself, for what lies on something and is not a surface. It takes the count of what it stands in, unless it has its own. */
+[data-tint] { background: color-mix(in srgb, var(--ink) calc(var(--steps, 0) * var(--opacity-hover)), transparent); transition: background var(--motion); }
+
+/* No glass stands in a text or an icon, so there is nothing the glass would have to chase. */
+[data-share] { opacity: var(--share); filter: var(--soft); transition: opacity var(--motion), filter var(--motion); }
+[data-share='quiet'] { opacity: var(--share-quiet); }

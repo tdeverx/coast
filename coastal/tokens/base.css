@@ -1,0 +1,10 @@
+/* The few things every element starts from. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; background: var(--canvas); }
+body {
+  margin: 0;
+  color: var(--ink);
+  font: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: var(--size-line) solid var(--accent); outline-offset: var(--size-line); }

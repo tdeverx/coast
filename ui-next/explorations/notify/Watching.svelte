@@ -1,0 +1,8 @@
+<!-- Something is playing, and Coast keeps quiet. Only a stand-in: the player has its own concept. -->
+<script lang="ts">
+  import { large } from '../demo/heroes'; import Button from '../../components/Button.svelte'; import { makeMoves, reduced } from '../../system/feel'; import { feels } from '../../system/trail.svelte'; import { useTalk } from './talk.svelte';
+  const talk = useTalk(), f = makeMoves(feels.focus), refocus = (_: Element) => ({ duration: reduced() ? 0 : f.duration, css: (t: number) => { const k = 1 - f.ease(t); return `opacity:${Math.min(1, t * 2.2)};filter:blur(${k * 16}px);transform:scale(${1 + k * .06})`; } });
+</script>
+<svelte:window onkeydown={e => { if (e.key === 'Escape' && !talk.up.length) talk.watching = false; }} />
+<section class="film" aria-label="Playing Saltglass" transition:refocus><img src={large('saltglass')} alt="" /><header><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Stop watching' }} onclick={() => talk.watching = false} /><span class="two"><strong>Saltglass</strong><span>S2 E5, The Low Door</span></span></header></section>
+<style>.film { position: fixed; inset: 0; z-index: 18; background: #000; overflow: hidden; } img { width: 100%; height: 100%; object-fit: cover; animation: drift 40s linear infinite alternate; } @keyframes drift { to { scale: 1.12; } } header { position: absolute; top: 24px; left: var(--page); display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 8px rgb(0 0 0 / .6); } @media (prefers-reduced-motion: reduce) { img { animation: none; } } @media (max-width: 767px) { header { top: 20px; } }</style>
