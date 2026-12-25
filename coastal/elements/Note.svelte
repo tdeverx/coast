@@ -44,7 +44,7 @@
 {/snippet}
 {#snippet does()}
   {#each note.actions as action (action.text)}
-    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={!!action.tone} tone={action.tone} danger={action.tone === 'danger'} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
+    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={!!action.tone} tone={action.tone} danger={action.tone === 'danger'} ends={action.runs ? note.ends : undefined} onclick={action.run} /></div>
   {/each}
 {/snippet}
 

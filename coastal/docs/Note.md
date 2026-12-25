@@ -33,7 +33,7 @@ Only `id` and `title` are needed. The rest is there for the kinds that want it, 
 | `done` | A download or a long job, as a ring round the picture |
 | `left` | An invite that runs out. The app counts |
 | `actions` | Up to two buttons. Its `tone` is what it does: `success` for a yes, `danger` for a no or for what takes something away, and none for the rest. With an `icon` it is a circle, without one it says its `text` |
-| `ends` | When a row goes by itself. A pill and a caption know it from `stays`. An action that `runs`, like Undo, shows it as a line round its icon that runs out |
+| `ends` | When a row goes by itself. A pill and a caption know it from `stays`. An action that `runs`, like Undo, shows it as a tint in the button that runs out |
 | `sign` | What kind of thing it is about, like a film or a game, as an icon at the end. It steps aside for `actions` |
 | `open` | Where pressing the note itself goes |
 | `news` | How many new things are in it, as a badge, for a row that leads to more |

@@ -9,7 +9,7 @@
   import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
-  import { inkOf, TINTED, tintOf, useAnswer } from '../materials/answer.svelte';
+  import { deepOf, inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
   let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, whole, onclick, children }: {
@@ -41,7 +41,7 @@
     busy?: boolean;
     /** Takes something away or cannot be undone. What it says and how it answers are in `--danger`. */
     danger?: boolean;
-    /** Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too, on a shade that keeps it readable on any picture. */
+    /** Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too, on a little shade that keeps it readable on any picture. */
     tinted?: boolean | 'success' | 'warning' | 'info' | 'danger';
     /** Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. */
     answers?: boolean;
@@ -82,12 +82,12 @@
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
   const steps = $derived(Math.max(Number(pointed), does ? answer.steps : Math.min(1, answer.steps)));
   provideRoom({ get now() { return size === 'panel' ? 'fill' : 'fit'; } });
-  const deep = $derived(!tinted ? 0 : disabled || busy ? 1 : TINTED), tone = $derived(typeof tinted === 'string' ? tinted : undefined);
+  const tone = $derived(typeof tinted === 'string' ? tinted : undefined), deep = $derived(tinted ? deepOf(steps, !!tone, disabled || busy) : steps);
   // What cannot be pressed leaves the ink as it finds it.
   const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy || (passed && !steps && !on), !!tone) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
-  // A colour stands on a shade, so that red still reads on something red.
-  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep + steps, element, tone && `var(--${tone})`, tone && 'var(--fill-shade)') : undefined);
+  // A colour stands on a little shade, so that red still reads on something red and what is behind it still comes through.
+  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep, element, tone && `var(--${tone})`, tone && 'color-mix(in srgb, var(--fill-shade), transparent)') : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
   const link = $derived(href && !disabled && !busy ? href : undefined);
   const as = $derived(!button ? 'div' as const : href ? 'a' as const : 'button' as const);
@@ -215,5 +215,6 @@
   /* Glass is tinted in the glass itself. A fill and a line are tinted here, by the same steps. */
   :global(.coastal-surface:is([data-material='fill'], [data-material='line'], [data-material='glass'][data-lg-fallback]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
   :global(.coastal-surface[data-tinted]) { --deep: 3; }
+  :global(.coastal-surface[data-tinted]:not([data-tinted=''])) { --deep: 2; }
   :global(.coastal-surface[data-tinted]:is(:disabled, [aria-disabled='true'], [aria-busy='true'])) { --deep: 1; }
 </style>

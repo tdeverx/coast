@@ -5,6 +5,8 @@ import { pointed } from './pointed';
 const PRESS = 3;
 /** What is tinted holds as much as something else does while it is held down, and answers on top of that. */
 export const TINTED = PRESS;
+/** A tint in a colour holds less, so that it stays a tint of what is behind it, and answers in one step more than the rest. */
+export const deepOf = (steps: number, coloured: boolean, off: boolean) => (off ? 1 : coloured ? TINTED - 1 + steps + Math.sign(steps) : TINTED + steps);
 
 /**
  * How far something answers, in steps: pointed at, reached by keyboard, held down, or on.

@@ -10,7 +10,7 @@ export type NoteAction = {
   icon?: IconName;
   /** What it does, as the colour it is tinted in: `success` says yes or starts what the note offers, `danger` says no, leaves, or takes something away. Without one it is plain, for all that does neither, like Undo or Try again. */
   tone?: 'success' | 'danger';
-  /** Only for as long as the note is there, like Undo: with an `icon`, a line round it runs out until the note goes. */
+  /** Only for as long as the note is there, like Undo: with an `icon`, a tint in the button runs out until the note goes. */
   runs?: boolean;
   run: () => void;
 };
