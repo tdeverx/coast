@@ -1,5 +1,5 @@
 <!-- The pill and the sidebar are one thing at two sizes. The film travels with it as a single
-     picture: in the pill, in the invite, and across the top once you are in. -->
+     picture: in the pill, in the bar, and across the top of the party: the panel's first page, and See more. -->
 <script lang="ts">
   import { untrack } from 'svelte'; import ProgressiveBlur from '#lib/ui/components/ProgressiveBlur.svelte'; import Grown, { between, type Box } from '../../system/Grown.svelte'; import Pages from '../../system/Pages.svelte'; import { Spring } from '../../system/spring.svelte'; import { reduced } from '../../system/feel';
   import { setNav, type Nav } from '../sidebar/system/hub.svelte'; import HubPage from '../demo/hub/HubPage.svelte'; import { large } from '../demo/heroes'; import { party as film } from '../shared/data'; import Home from './Home.svelte'; import More from './More.svelte'; import { useParty } from './party.svelte';
@@ -9,7 +9,7 @@
   $effect(() => { const most = H - 32, to = party.side.now.page.kind === 'home' && inner ? Math.min(most, inner) : most; untrack(() => tall.set(to, { instant: reduced() || open.current < .05 })); });
   const follow = (s: Spring<number>, on: boolean) => untrack(() => s.set(on ? 1 : 0, { instant: reduced() }));
   $effect(() => { void follow(open, party.right); });
-  $effect(() => { const on = party.joined; untrack(() => inside.set(on ? 1 : 0, { instant: reduced() || !party.right })); });
+  $effect(() => { const on = party.joined && (panel || party.side.now.page.kind === 'extra'); untrack(() => inside.set(on ? 1 : 0, { instant: reduced() || !party.right })); });
   $effect(() => { const v = Math.max(0, Math.min(1, open.current)); untrack(() => party.amount.right = panel ? Math.min(.9, v) : v); });
   $effect(() => { if (!party.right) { party.unfolded = false; if (party.amount.right < .01 && party.side.deep) { party.side.home(); party.side.still = true; } } });
   const o = $derived(open.current), k = $derived(Math.max(0, Math.min(1, o))), j = $derived(Math.max(0, inside.current));
@@ -22,11 +22,18 @@
   const seat = $derived.by<Box>(() => { void [o, j, top, H, W]; const r = home ? party.cell?.getBoundingClientRect() : undefined; return r?.width ? { x: r.left, y: r.top, w: r.width, h: r.height, r: 24 } : { x: hub.x, y: hub.y, w: hub.w, h: 200, r: 24 }; });
   const sky = $derived<Box>({ x: hub.x + hub.w - 568, y: hub.y - top * .55, w: 568, h: 560, r: 0 });
   // It fills the glass while the glass is small, then settles into its place.
-  const art = $derived(between(box, between(seat, sky, j), k * k)), soft = $derived((1 - k) * (panel ? .9 : 1)), low = $derived(Math.min(1, j * 2.5) * k);
-  const bare = $derived(!settled), seen = $derived(party.on && !settled ? home || more ? 1 : 1 - k : 0);
-  // Once you are in, it fades from the top right corner down to the opposite one, and is gone before it has an edge.
-  const fall = $derived(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(0 0 0 / ${(1 - low * t * t * (3 - 2 * t)).toFixed(3)}) ${(20 + t * 30).toFixed(1)}%`; }).join(', '));
-  const mask = $derived(`linear-gradient(to right, rgb(0 0 0 / ${1 - soft}), rgb(0 0 0 / ${1 - soft * .35}) 26%, #000 58%), linear-gradient(to bottom left, ${fall})`);
+  // In the full sidebar it stays in the bar, and See more brings the one across the top up in its place.
+  const there = $derived(panel ? j : j > .004 ? 1 : 0), shows = $derived(panel || o < .98 ? 1 : Math.min(1, j));
+  const art = $derived(between(box, between(seat, sky, there), k * k)), soft = $derived((1 - k) * (panel ? .9 : 1)), low = $derived(Math.min(1, there * 2.5) * k);
+  const bare = $derived(panel ? !settled : o <= .995), seen = $derived(party.on && !settled ? home || more ? 1 : 1 - k : 0);
+  // Once you are in, it fades from the top right corner to the opposite one, over the whole way and on the curve of the
+  // progressive blur. Its two free sides run out on that curve too, so it has no edge. `most`: a little shows through even where it is brightest.
+  const most = .8, curve = (t: number) => t * t * (3 - 2 * t);
+  const run = (to: string, end: number, full = 1) => `linear-gradient(${to}, ${Array.from({ length: 13 }, (_, i) => `rgb(0 0 0 / ${(1 - low * (1 - full * curve(1 - i / 12))).toFixed(3)}) ${(i / 12 * end).toFixed(1)}%`).join(', ')})`;
+  const back = (to: string, end: number) => `linear-gradient(${to}, ${Array.from({ length: 13 }, (_, i) => `rgb(0 0 0 / ${(1 - low * (1 - curve(i / 12))).toFixed(3)}) ${(i / 12 * end).toFixed(1)}%`).join(', ')})`;
+  const mask = $derived(`linear-gradient(to right, rgb(0 0 0 / ${1 - soft}), rgb(0 0 0 / ${1 - soft * .35}) 26%, #000 58%), ${run('to bottom left', 100, most)}, ${back('to right', 50)}, ${back('to top', 60)}`);
+  // The sidebar's black makes way under it, or there would be nothing to see through it.
+  const light = $derived(`radial-gradient(circle at top right, ${Array.from({ length: 13 }, (_, i) => `rgb(0 0 0 / ${(1 - Math.min(1, j) * k * .7 * curve(1 - i / 12)).toFixed(3)}) ${(i / 12 * 560).toFixed(0)}px`).join(', ')})`);
   // The panel has no close button: a press anywhere else, Escape or a drag puts it away.
   // Drag it back towards the pill, and it goes back into the pill.
   let held = false, live = false, sx = 0, sy = 0, last = 0, speed = 0, from = 0;
@@ -37,15 +44,15 @@
 </script>
 <svelte:window bind:innerWidth={W} bind:innerHeight={H} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keys} />
 {#if party.right || o > .002}<Grown {box} bind:el label="Your hub" inert={!party.right} glass={panel ? 1 : Math.max(0, 1 - k * 1.8)} edge={panel ? 1 : Math.max(0, 1 - k * 1.6)}>
-  {#if !panel}<div class="veil" class:phone style:opacity={1}>{#if !phone}<ProgressiveBlur edge="right" size="100%" radius={16} steps={5} trimBands /><ProgressiveBlur edge="right" size="100%" radius={0} tint="black" tintOpacity={.9} />{/if}</div>{/if}
-  {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" style:object-position={`${50 - 11 * Math.min(1, j) * k}% 50%`} /></div>{/if}
+  {#if !panel}<div class="veil" class:phone style:opacity={1}>{#if !phone}<ProgressiveBlur edge="right" size="100%" radius={16} steps={5} trimBands /><div class="black" style:mask-image={light}><ProgressiveBlur edge="right" size="100%" radius={0} tint="black" tintOpacity={.9} /></div>{/if}</div>{/if}
+  {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * shows * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" decoding="sync" style:object-position={`${50 - 11 * Math.min(1, there) * k}% 50%`} /></div>{/if}
   <div class="column" class:boxed={panel} style:left={`${W - wide - (panel ? pad + strip : 0)}px`} style:top={`${panel ? pad : 0}px`} style:width={`${wide}px`} style:height={`${panel ? hub.h : H}px`} style:--hub-width={`${wide}px`} style:opacity={phone ? Math.min(1, Math.max(0, (k - .2) * 2)) : k > .98 ? 1 : Math.max(0, (k - .2) * 1.6)}>
     <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'home'}<div class="content" bind:offsetHeight={inner}><Home {bare} mini={panel} /></div>{:else if page.kind === 'extra'}<div class="content"><More /></div>{:else}<HubPage {page} />{/if}{/snippet}</Pages>
     {#if top > 6}<div class="lip"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="lip shade"></div>{/if}{#if !panel || inner > H - 32 || party.side.now.page.kind !== 'home'}<div class="lip low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div>{/if}
   </div>
 </Grown>{/if}
 <style>
-  .veil { position: absolute; inset: 0 0 0 auto; width: 568px; pointer-events: none; } .veil::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to left, rgb(0 0 0 / .6), rgb(0 0 0 / .52) 40%, transparent 84%); } .veil.phone { width: 100%; background: rgb(4 5 9 / .7); backdrop-filter: blur(22px) saturate(1.4); }
+  .veil { position: absolute; inset: 0 0 0 auto; width: 568px; pointer-events: none; } .black { position: absolute; inset: 0; } .black::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to left, rgb(0 0 0 / .6), rgb(0 0 0 / .52) 40%, transparent 84%); } .veil.phone { width: 100%; background: rgb(4 5 9 / .7); backdrop-filter: blur(22px) saturate(1.4); }
   .art { position: absolute; overflow: hidden; mask-composite: intersect; pointer-events: none; } .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .column { position: absolute; overflow: hidden; --hub-gutter: 24px; } .boxed { border-radius: 34px; --hub-gutter: 16px; } @media (max-width: 767px) { .column { --hub-gutter: 16px; } }
   .content { display: grid; gap: var(--group-gap); align-content: start; padding: 24px var(--hub-gutter) 104px; min-width: 0; } .boxed .content { padding-block: 16px; } .content > :global(*) { min-width: 0; }
