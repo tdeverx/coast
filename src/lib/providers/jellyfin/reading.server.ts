@@ -47,7 +47,7 @@ export async function jellyfinBook(call: ProviderTransport, userId: string, exte
   return {...item,Id:jellyfinItemKey(item.Id)};
 }
 export async function jellyfinBookPage(call: ProviderTransport, userId: string, search: string, offset = 0) {
-  const query = new URLSearchParams({userId,IncludeItemTypes:'Book',Recursive:'true',StartIndex:String(offset),Limit:'60',Fields:'Path,ProviderIds,DateModified,DateCreated,Size',SortBy:'SortName',SortOrder:'Ascending'});
+  const query = new URLSearchParams({userId,IncludeItemTypes:'Book',Recursive:'true',StartIndex:String(offset),Limit:'60',Fields:'Path,ProviderIds,DateModified,DateCreated,Size',SortBy:'SortName,DateCreated',SortOrder:'Ascending'});
   if(search)query.set('SearchTerm',search);
   const page=v.parse(v.object({Items:v.array(bookSchema),TotalRecordCount:v.number(),StartIndex:v.optional(v.number())}),await call(`/Items?${query}`));
   validateJellyfinPage(page,offset,60,'library');
